@@ -380,7 +380,7 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
         if electorate.is_empty() || folded.len() < floor.max(1) {
             return Err(ViewStop::Floor);
         }
-        // the count reads no age row and no binding (CC 4.5.13, ruled at pin rc24 5c34e9c1): every person of the electorate may be named
+        // the count reads no age row and no binding (CC 4.5.13, ruled at pin rc24 53f85465): every person of the electorate may be named
         Ok(AcceptView { election: e, roster, electorate, folded, declined, floor })
     }
 

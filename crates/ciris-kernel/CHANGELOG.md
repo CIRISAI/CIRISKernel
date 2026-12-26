@@ -2,7 +2,7 @@
 
 ## [0.13.0]
 
-Voting. Pinned text: CIRISConstitution rc24 `5c34e9c1` (202 families).
+Voting. Pinned text: CIRISConstitution rc24 `53f85465` (202 families).
 
 **What a user notices.** A room whose last moderator has gone chooses a new one: its members rank up to three names, and where everybody has voted the result is there at once, otherwise after a day. Until then the room is locked: everything in it stays readable, and nobody posts, joins or is removed. A family lets a person back in after they lose every key, if nobody objects within three days. A report on which votes were cast but nothing carried keeps the item behind a notice.
 
@@ -14,7 +14,7 @@ Voting. Pinned text: CIRISConstitution rc24 `5c34e9c1` (202 families).
 - `moderation::item_state` takes `window_closed`, after `vote`: whether the report's window has closed at your instant.
 - **Tips under different record versions now wait at their common members until the host answers three new `SeatRow` items** (CC 2.7.8, "The protocol and policy in force at a head": the record version's `consensus_protocol`, `consensus_protocol_entrenched`, `policy` and, for a room, `membership`, "compared by equality"). `seat::SeatRow::regime_entrenched()`, `regime_policy()` and `regime_membership()` each return `seat::Fact`: `Unread` (the default), `Unstated` or `Stated(v)`. **The default is `Unread`, and a member the host does not read is equal to nothing but itself**, so two tips under two different record versions wait at the members common to them. Two tips under one record version are equal with nothing read, and a host that answers none of the three still folds tips that stand on one version. Before 0.13.0 the kernel compared the protocol and a founders' seating only, so tips under two versions that differ in one of the other three folded; they now wait.
 
-**The moderator election and the lock, as CC 4.5.13 and CC 4.5.4 state them at `5c34e9c1`** (the model first: `models/causal_kernel/ELECTION.md`, rules R1 to R28, each with a case and a planted break).
+**The moderator election and the lock, as CC 4.5.13 and CC 4.5.4 state them at `53f85465`** (the model first: `models/causal_kernel/ELECTION.md`, rules R1 to R28, each with a case and a planted break).
 
 - **Nothing signed opens an election** and there is no opening, receipt or close. `SeatKind::ElectionOpen`, the `election_open` act, `seat::election_closed` and the election-close test and fixture are gone. A community with no duty holder is locked; its election's id is named by what every node holds (`seat::ElectionId`).
 - **An acceptance concludes over its own causal past and stands over the rows held** (`CutSpec::election_counts`, `CutSpec::election_stands`): its id, the lock, its set (exactly the election's ballots, withdrawals, declines, resignations and the rows that show a person has no key that stands), the electorate (a person with no key that stands is no voter and no candidate; the count reads no age row and no guardian's binding), the floor of two, the ranked count with options no first choice counts going out together, a decline struck and recounted, the ballot window and the candidate's grace on one member's own two instants, the early close where every person of the electorate has a counted ballot in the set, and the larger set standing (two different sets of equal size stand for nobody).
@@ -44,7 +44,7 @@ Voting. Pinned text: CIRISConstitution rc24 `5c34e9c1` (202 families).
 
 **New in the tables**
 
-- **The policy tables in `data/`** are the Constitution's at `5c34e9c1` (policy pin 48f8195b), with one dropped row kept, `election_open`, which the kernel's election still reads. Take both the acts table and the policy table: (admit, member, family) now lists `family_lone_admit`, and `self_roster_evict`'s `target_voice` reads `assent`, as the kernel already answered.
+- **The policy tables in `data/`** are the Constitution's at `53f85465` (policy pin 48f8195b), with one dropped row kept, `election_open`, which the kernel's election still reads. Take both the acts table and the policy table: (admit, member, family) now lists `family_lone_admit`, and `self_roster_evict`'s `target_voice` reads `assent`, as the kernel already answered.
 - `duty_seat:end` (CC 3.1.3, CC 4.5.13 "Recall"): the row that ends one holder's seat for one duty, however the holder was seated. The seat reading is unchanged: present it as a counted `SeatKind::Unseat` of that duty, as ADOPTING.md says. It is placed in its room, its voices are the room's members, and a withdrawal of it concludes nothing.
 
 **Same signature, different answer** (`seat::seat_rule`, `seat::SeatRow::protocol_entrenched`; CC 3.3.4 "Consensus-protocol amendment", ruled 2026-12-25)
@@ -57,6 +57,14 @@ Voting. Pinned text: CIRISConstitution rc24 `5c34e9c1` (202 families).
 - **A vote in which nothing carries** (CC 4.5.13, "How the fallback closes"; ruled 2026-12-24). Where members voted on a report and neither side carried, a tie or a single vote below the floor, the item goes behind the notice when the window closes. It was removed. Only a report on which no vote was counted is removed.
 
 **Not in this release**: the moderator election as the text now states it (CC 4.5.13 "The moderator election", `ballot:moderator_decline`); it is the next one. Until then the kernel's election reads an opening row, `election_open`.
+## [0.12.3]
+
+**What a user notices.** Somebody cut off from a call gets back in as soon as another person in it has joined the line the room follows. Until now that person's device had to change the call first. A patch: no signature changes, no new accessor. Pinned text: CIRISConstitution rc24 `53f85465`, CC 5.1 "A reader's start" (the sentence on a row that names no roster head).
+
+**Condition 7, rows that name no head.** On the wire a KeyPackage and a Welcome name no roster head (Verify refuses any `refs` member there but `also.voice` and `also.cites`). 0.12.2 skipped any row whose `head()` is empty, so on real rows only a Commit was ever a second voice. Now a Commit must be signed by a person seated at the head IT names, as before; a KeyPackage or a Welcome names none, and its signer has to be a person of O (the persons seated at the newest roster heads held, less the reader's person and X's signer's person), or another device of the reader's own person; the signer of such a row is read at those newest heads in every case, so another device of the reader's person counts only while that person is seated there. Agents and owners as before: an agent endorses nothing and an agent's owner goes with the agent. A person removed before the newest head is not in O, so its KeyPackage or Welcome is no voice. `welcome_starts` answers yes for more Welcomes and never fewer than 0.12.2.
+
+**Tests.** `tests/fixtures/mls_m13.json` holds the new cases (a KeyPackage and a Welcome as the second voice, the removed person, the reader's own person removed, an agent, an owner); no case states a head on a KeyPackage or a Welcome, and the builder refuses one. Planted breaks: a headless row counted as not seated (0.12.2's reading), any signer counted where no head is named, and a sibling device not asked to be seated.
+
 ## [0.12.2]
 
 **What a user notices.** Two people adding someone to a call at the same moment no longer leaves a device cut off from it. And an ordinary message, or a leaver's resignation that happens to name a Commit, no longer counts as having joined a group. A patch: no signature changes, no new required method. Pinned text: CIRISConstitution rc24 `0e67aeec`, CC 5.1 "A reader's start".

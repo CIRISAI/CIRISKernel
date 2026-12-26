@@ -1,4 +1,4 @@
-//! The moderator election and the lock, as CC 4.5.13 and CC 4.5.4 state them at `5c34e9c1` (`models/causal_kernel/ELECTION.md`
+//! The moderator election and the lock, as CC 4.5.13 and CC 4.5.4 state them at `53f85465` (`models/causal_kernel/ELECTION.md`
 //! holds each rule with its sentence). The reference is `models/causal_kernel/seat.py`, the section "the moderator election",
 //! and this file follows its functions in its order and by its names, so the two can be read side by side.
 //!

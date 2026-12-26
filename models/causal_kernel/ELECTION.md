@@ -6,7 +6,7 @@ before any of the model was run. `seat.py` (the section "the moderator election"
 `check_election.py` and `check_election_close.py` carry it out; `check_election.py` reads every case below, in every
 arrival order of its rows, and each rule has a planted break that a case catches.
 
-The text is the Constitution at `5c34e9c1`: CC 4.5.13 ("The moderator election", "One result on every node", "The floor in
+The text is the Constitution at `53f85465`: CC 4.5.13 ("The moderator election", "One result on every node", "The floor in
 a small room", "Ranked choice is one count", "The clock of a window"), CC 4.5.4 rule 2, rule 3, "The authority set" and
 "Named-moderator binding", and Part 3 (the rows `ballot:moderator`, `ballot:moderator_acceptance`,
 `ballot:moderator_decline`, `window:{state}`). The rules author's own small model is
@@ -128,7 +128,7 @@ unseats on arrival order alone, and every node holding the same rows seats the s
 and acceptance it receives rather than refusing a late one."
 
 R25. **The seat.** The winner is a member (it is on the roster at the head). The count reads no age row and no guardian's binding, and
-the lock neither (CC 4.5.13, ruled at pin rc24 5c34e9c1): a member in a minor band is barred at their own node, which signs no
+the lock neither (CC 4.5.13, ruled at pin rc24 53f85465): a member in a minor band is barred at their own node, which signs no
 acceptance for them; they may decline; the members may recall. So `cands` is the electorate. The host's client offers no acceptance to a
 person whose own band is minor (ADOPTING). (An earlier reading, that a minor or a person with no accountable root is struck as a
 candidate from facts the caller states, is withdrawn.)

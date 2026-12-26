@@ -2617,7 +2617,7 @@ def own_keys(by, obj):
 
 
 # ---- the moderator election (CC 4.5.13 "The moderator election", "One result on every node"; CC 4.5.4 rule 2) ----
-# As the text of the Constitution at 5c34e9c1 states it (models/causal_kernel/ELECTION.md carries every rule with the
+# As the text of the Constitution at 53f85465 states it (models/causal_kernel/ELECTION.md carries every rule with the
 # sentence it rests on). NOTHING SIGNED OPENS AN ELECTION. The rows:
 #   ballot      kind `ballot`, `ranking` best first, `of` the election id: the tuple ("election", room, tips), tips the
 #               sorted ids of the latest seating rows that count, or () for a room never seated (the roster's genesis)
@@ -2646,7 +2646,7 @@ LAW_LOCK = ["text"]
 LAW_EARLY = ["on"]
 
 # The count reads no age row and no guardian's binding, and the lock neither; a duty seat's stated end does nothing until a landing closes
-# it, which is no part of this release (CC 4.5.13, ruled at pin rc24 5c34e9c1): a member in a minor band is barred at their own node, which
+# it, which is no part of this release (CC 4.5.13, ruled at pin rc24 53f85465): a member in a minor band is barred at their own node, which
 # signs no acceptance for them; they may decline; the members may recall. Nothing of it is read here.
 
 # THE ONE TABLE of what a locked room's rows may still do (CC 4.5.13: "nobody may post, admit or act until a moderator
