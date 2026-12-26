@@ -623,7 +623,7 @@ person [G25].
 | `prev` | `refs.prev` then `refs.further_prev` | row ids of the author's own content rows in the same room |
 | `tips` | `refs.trusted_through` (at most 64) | row ids |
 | `retracts` | the `refs.target` of a `withdraws` or `recants` of a content row | row id |
-| `extends` | a `membership:keeps` row's one end under `refs.also.cites` | row id |
+| `extends` | on a `membership:keeps` row, the one row under `refs.also.cites` that is a removal or a resignation of the row's own `member`, compared by person; other citations (the places of the voices' room keys, other members' resignations) are read as on any counted row and are never the end; none, or two ends of that member: give `None`, the row adds nothing | row id |
 | `seat` | **D**: what the roster version is to the member (`SeatAt`), from the version's `members` or the change's `member` | |
 | `parents` | a roster version's `refs.head` and `refs.further_heads` | row ids |
 | `room` | payload `community_id` or `family_id`; a roster change (a widening or removal) carries `group`: the room is that group resolved to the founding row's id, the id the seat lane presents as `Obj::Row` [G4] | founding row id |
