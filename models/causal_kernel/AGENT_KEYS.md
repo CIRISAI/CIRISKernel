@@ -1,8 +1,8 @@
-# An agent with several keys (rules page, draft 1: nothing here is modelled or built yet)
+# An agent with several keys (rules page, draft 2: nothing here is modelled or built yet)
 
-Text: CIRISConstitution `rc25` `ce69bae9`, CC 3.3.6 ("An agent in several places", "What an added key signs", "How an added key ends"), CC 2.6.1.7,
+Text: CIRISConstitution `rc25` `59a7f514`, CC 3.3.6 ("An agent in several places", "What an added key signs", "How an added key ends"), CC 2.6.1.7,
 CC 2.4.1.1, and the wording on two agents settled on 2026-12-27. No clock and no arrival order: every answer is read from the rows held and
-their pasts. Where the text does not decide, the question is at the end and the rule is marked (Q).
+their pasts. The answers of the text's owner of 2026-12-27 are in; the one rule still open is K13.
 
 An agent is named by its first key, `A`. Its owner `O` adds a further key `K` by one row, the add.
 
@@ -10,7 +10,11 @@ An agent is named by its first key, `A`. Its owner `O` adds a further key `K` by
 1. **K1 An add.** An `identity:occurrence` row adds `K` to `A` where all of these hold in the row's own past:
    its identity is `A` and its occurrence key is `K`; it states the class `agent`; `K` made its own verified statement over the same payload; it
    names an owner-binding of `A`, and that binding stands there; and the owner that binding names signed it, from any live device of that person.
-   The binding may be of leaf `node` or `agent`.
+   The binding may be of leaf `node` or `agent`. Besides:
+   - the binding carries the agent's own cosign (`A`'s statement). A binding with the owner's statement only makes the add wait;
+   - `A` is an agent's by its own word: a held record of it states `agent`, or it cosigned a binding of leaf `agent`. Where its own word states
+     `node` alone the add fails, once every row it names is held with its statements; until then it waits;
+   - the row names `A`'s first key record in `refs.head`.
 2. **K2 What adds nothing.** A row a key of the agent authored, whatever class it states; a row with another class or none; a row without `K`'s
    statement; a row by anyone who is not the owner at that row. This holds for stored rows too: such a key is added when the owner adds it.
 3. **K3 Kind is not membership.** `K`'s own statement over a row of class `agent` that names it makes `K` a machine's key, whoever authored the
@@ -21,10 +25,16 @@ An agent is named by its first key, `A`. Its owner `O` adds a further key `K` by
 5. **K4 The row.** A row `x` signed by `K` is `A`'s where an add of `K` to `A` is in the past of `x`, and `x` stands against every end held of
    (a) the add, (b) the owner-binding the add names, (c) the key `K`. `x` stands against an end where the end has `x` in its past, or names it, or
    a row that has it in its past, in `trusted_through`. An end in the past of `x`, or one concurrent with it that does not reach it, leaves `x`
-   with no authority. (Q1: whether a row the reader signed also keeps `x`, as it does for a seat's end.)
+   with no authority. No row the reader signed
+   keeps `x` otherwise: whose a row is reads alike on every node.
 6. **K5 The ends.** Of the add: the owner's `identity:occurrence_revocation` of `K` under `A`, one row, no window. Of the binding: its withdrawal,
-   its owner's revocation of it, a change of owner. Of the key: its own revocation and the end of its term.
+   its owner's revocation of it, a change of owner, and the instant it states for its own
+   end (`delegation_valid_until`), read against the instant `x` states, and for "now" as the host says it has passed. Of the key: its own revocation and the end of its term.
    **The end of `A`'s first key is none of these.** `A` stays the agent's name, and its added keys speak for it while the binding stands.
+   The binding stands on `A`'s cosign, though: an end of `A`'s first key that does not reach the binding ends the binding, as it ends every row of that
+   key it does not reach. So whoever revokes an agent's first key names the binding (or a row that has it in its past) in `trusted_through`, or the
+   added keys fall with it.
+   An add falls also where the owner's device that signed it is ended and that end does not reach the add.
 7. **K6 An add and an eviction** of one key with neither in the other's past: evicted. An add that has the eviction in its past is a new add: rows
    that have the new add in their past are read by it, and earlier rows by the add they stand on.
 8. **K7 A change of owner** silences every added key. What `K` signed under the old add counts where it stands against the old binding's end. What it
@@ -55,10 +65,19 @@ Persist's five, and the ones beside them:
 - removed from a room by `A`'s name: a row of `K` there is out as a row of `A`'s first key is;
 - each case in every order of the rows held.
 
-## Questions
-- **Q1** Is a row of `K` that the reader took up before it held the end kept for that reader, as for a seat's end (CC 2.4.1.1), or is an owner-binding's
-  end read alike by everyone? An owner must read alike on every node, so this page says: no reader is read.
-- **Q2** The same owner withdraws the binding and binds the agent again. This page reads the old adds as ended, and the owner adds the keys again. A second
-  live binding of the same owner, with no end of the first, changes nothing.
-- **Q3** The owner's device that signed the add is evicted later. This page reads the add as any row of that device: it stands where the eviction
-  reaches it, and otherwise the add falls, and `K` with it.
+- the same owner withdraws the binding and binds the agent again: the old adds are ended, and each key is added again; a second live binding of the
+  same owner with no end of the first changes nothing; the end of the binding at one placement ends the adds that name it and no other;
+- the first key revoked with the binding in the revocation's reach: `K` counts; with the binding out of its reach: `K` does not;
+- the two owners of K13, each arrangement.
+
+## Open: two owners (K13)
+A key with standing bindings by two distinct owners has no owner (CC 2.4.1.1 rule 5). The case: somebody else holds `A`'s first key, cosigns with it a
+binding `R` of their own over `A` beside the true owner's `T`, and adds a key of theirs under `R`.
+- An add that has both bindings in its past, both standing there, adds nothing.
+- That alone does not settle the case: the holder of the first key need not have `T` in the past of `R` or of the add. Then the add under `R` and the
+  adds under `T` have the same shape, and no reading of the rows held tells them apart without a tie-break. Reading both as nothing would let that holder
+  silence the true owner's keys.
+- So this page reads each add by its own past, and the add under `R` counts until the repair. Until then its holder signs as the agent with the first key anyway,
+  so the add gives nothing more. The repair is the revocation of the first key, holding `T` good and not reaching `R`: `R` falls, and with it every add
+  under it, whenever it arrives. `T` and its adds stand.
+- What is wanted from the model: after that repair no key added under `R` counts for any row or is live, and no key added under `T` lost a row.
