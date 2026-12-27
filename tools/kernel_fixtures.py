@@ -1994,6 +1994,7 @@ def moderation_cases():
     assert not MDC.problems()
     out = MDC.fixture(with_refs)
     out["reports"] = reports_cases()
+    out["keeps"] = keeps_cases()
     return out
 
 
@@ -2011,6 +2012,19 @@ def reports_cases():
                     "secs": CR.SECS, "now": CR.NOW[now], "own": own, "cannot_say": name in CR.CANNOT, "want_item": item, "want_word": word,
                     # what each flag on the item is by itself (seat.content_withhold): no | stands | lifted | out
                     "withholds": {r["id"]: CR.ST.content_withhold(S, r["id"], own) for r in S.Cs if r["kind"].startswith("content_class:")}})
+    return out
+
+
+def keeps_cases():
+    """check_reports.py's keep cases (REPORTS.md R11): does a moderator's approve-to-keep `k1` count at the reader."""
+    import check_reports as CR
+    out = []
+    for name, rows, own, want in CR.KEEPS:
+        refs = {}
+        S = CR.conclude(rows)
+        assert CR.M.keep_counts(S, "k1", own) == want, name
+        out.append({"name": name, "rows": with_refs(rows, refs), "refs": refs, "concluded": sorted(r["id"] for r in rows if S.C.get(r["id"])),
+                    "own": own, "want": want})
     return out
 
 

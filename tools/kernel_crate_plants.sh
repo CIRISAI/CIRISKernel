@@ -3297,12 +3297,13 @@ plant "keeps: a family under founder_only is counted over its members" src/seat.
 plant "keeps: the lock stops a keeps row" src/seat/vote.rs 'LockClass { class: "keeps", may_conclude: true,' 'LockClass { class: "keeps", may_conclude: false,'
 
 # what a report is after a withhold (REPORTS.md): the plants of check_reports.py; tests/moderation.rs holds the crate to its cases
-plant "reports: an unvoted second report removes an item whose other report was voted on (r10_no_inherit)" src/moderation.rs 'words[o] == ReportWord::NotAnswered && decided(k, o))' 'words[o] == ReportWord::NotAnswered && decided(k, o) && k == o)'
-plant "reports: ballots set aside by a withhold save a later report (set_aside_answers)" src/moderation.rs 'words[o] == ReportWord::NotAnswered && decided(k, o))' '(words[o] == ReportWord::NotAnswered || true) && decided(k, o))'
-plant "reports: a keep beside an against shows (keep_beats_against)" src/moderation.rs '} else if votes.iter().any(|v| *v == Vote::Against || (*v == Vote::Uncarried && closed)) {' '} else if votes.iter().all(|v| *v != Vote::For) && votes.iter().any(|v| *v == Vote::Against || (*v == Vote::Uncarried && closed)) {'
+plant "reports: an unvoted second report removes an item whose other report was voted on (r10_no_inherit)" src/moderation.rs 'filter(|&o| counted(o) && !landing_past(k, o))' 'filter(|&o| counted(o) && !landing_past(k, o) && k == o)'
+plant "reports: ballots set aside by a withhold save a later report (set_aside_answers)" src/moderation.rs 'filter(|&o| counted(o) && !landing_past(k, o))' 'filter(|&o| (counted(o) || true) && !landing_past(k, o))'
+plant "reports: a keep beside an against shows (keep_beats_against)" src/moderation.rs 'if votes.iter().any(|v| *v == Vote::Against || (*v == Vote::Uncarried && closed)) {' 'if votes.iter().all(|v| *v != Vote::For) && votes.iter().any(|v| *v == Vote::Against || (*v == Vote::Uncarried && closed)) {'
 plant "reports: keys are compared as keys, not as persons (key_compare)" src/seat.rs '    let one = |k: &R::Key| pp.base(&core::iter::once(k.clone()).collect());
     one(a).intersection(&one(b)).next().is_some()' '    let _ = pp;
     false'
+plant "reports: a withhold that fell goes before one its signer took back (fallen_before_kept)" src/moderation.rs 'ReportWord::Lifted, ReportWord::TakenBack, ReportWord::OutOfForce]' 'ReportWord::Lifted, ReportWord::OutOfForce, ReportWord::TakenBack]'
 plant "reports: only a standing withhold is read (only_standing_read)" src/moderation.rs '        words.push(*word);' '        if *word == ReportWord::Standing {
             words.push(*word);
         }'
@@ -3319,9 +3320,16 @@ plant "reports: the votes of an answered window are tallied after the release (a
                     }
                 }'
 plant "reports: a withdrawal of a lifted withhold shows the item (withdrawn_lifted_shows)" src/moderation.rs '        if keeps.iter().any(|&k| lifts.iter().any(|&l| g.in_past(k, l))) {' '        if !keeps.is_empty() {'
-plant "reports: a withhold out of force shows the item (out_shows)" src/moderation.rs '                    if r.readings.vote == Vote::For {
-                        Item::Shown' '                    if true || r.readings.vote == Vote::For {
-                        Item::Shown'
+plant "reports: a withhold out of force shows the item (out_shows)" src/moderation.rs '} else if fell && !votes.contains(&Vote::For) {' '} else if false && fell && !votes.contains(&Vote::For) {'
+plant "reports: after a withhold fell, another report's votes are not read (fallen_votes_unread)" src/moderation.rs 'matches!(words[o], ReportWord::NotAnswered | ReportWord::OutOfForce);' 'matches!(words[o], ReportWord::NotAnswered);'
+plant "reports: another moderator's keep is not read after a withhold fell (out_keep_unread)" src/moderation.rs 'if (0..reports.len()).any(|o| reports[o].readings.keep && !keep_past(k, o)) {' 'if !fell && (0..reports.len()).any(|o| reports[o].readings.keep && !keep_past(k, o)) {'
+plant "reports: the report by itself does not read a keep after a withhold fell" src/moderation.rs 'return if r.keep || r.vote == Vote::For { ReportState::Keep }' 'return if r.vote == Vote::For { ReportState::Keep }'
+plant "reports: a withhold that answers no report does not hold the item (item_withhold_unread)" src/moderation.rs '        if !stands.is_empty() {' '        if false && !stands.is_empty() {'
+plant "reports: a lifted withhold that answers no report does not gate the item" src/moderation.rs '        } else if !others.is_empty() {' '        } else if false && !others.is_empty() {'
+plant "reports: a keep falls with its signer's seat (keep_as_act_in_force)" src/moderation.rs '    row_counts(c, law, &q, &pp, i, r.signer(), &obj, own)
+}' '    row_counts(c, law, &q, &pp, i, r.signer(), &obj, own) && crate::seat::lone_act_in_force(c, law, spec, keep, own, "moderate")
+}'
+plant "reports: a keep by a member who is no moderator counts" src/moderation.rs '    if !c.concluded(i) || !held_at_head(c, law, spec, i, &obj, "moderate") {' '    if !c.concluded(i) || (false && !held_at_head(c, law, spec, i, &obj, "moderate")) {'
 plant "reports: cannot say removes the item (cannot_say_removes)" src/moderation.rs '                ReportWord::Lifted | ReportWord::CannotSay => Item::Gated,' '                ReportWord::Lifted => Item::Gated,
                 ReportWord::CannotSay => Item::Removed,'
 

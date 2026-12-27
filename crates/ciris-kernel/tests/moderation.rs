@@ -402,7 +402,7 @@ fn what_an_item_is() {
     assert_eq!(bad, 0);
 }
 
-/// What an item is over its reports (CC 4.5.13, `REPORTS.md` R1 to R10): `check_reports.py`'s cases, rows as the model concluded them, in both orders.
+/// What an item is over its reports (CC 4.5.13, `REPORTS.md` R1 to R12): `check_reports.py`'s cases, rows as the model concluded them, in both orders.
 #[test]
 fn what_a_report_is_after_a_withhold() {
     use ciris_kernel::graph::Graph;
@@ -485,6 +485,35 @@ fn what_a_report_is_after_a_withhold() {
                 eprintln!("  {} (reversed {reversed}): crate {item_word} {word}", case.at("name").s());
             }
         }
+    }
+    // R11: a moderator's approve-to-keep counts by the cases a withhold does, and does not fall with its signer's seat
+    for case in fx.at("keeps").arr() {
+        for reversed in [false, true] {
+            let refs = case.at("refs").obj().iter().map(|(k, v)| (k.clone(), v.s().to_string())).collect();
+            let mut rows = rows_with_refs(case.at("rows").arr(), &refs);
+            if reversed {
+                rows.reverse();
+            }
+            let done = case.at("concluded").str_set();
+            let g = Graph::new(rows.iter());
+            let flags: Vec<bool> = (0..g.len()).map(|i| done.contains(Row::id(g.row(i)))).collect();
+            let c = Concluded::with(g, Some(flags));
+            let own = if case.at("own").is_null() { None } else { Some(case.at("own").s().to_string()) };
+            let got = ciris_kernel::moderation::keep_counts(&c, &law, &DictCut, &"k1".to_string(), own.as_ref());
+            n += 1;
+            if got != case.at("want").b() {
+                bad += 1;
+                eprintln!("  {} (reversed {reversed}): crate {got}", case.at("name").s());
+            }
+        }
+    }
+    // the report by itself after a withhold fell: another moderator's keep keeps it
+    let mut fell = Readings::new(Some(0i64), Vote::None);
+    fell.word = ReportWord::OutOfForce;
+    fell.keep = true;
+    n += 1;
+    if state_word(report_state(&spec(10), &fell, 20)) != "keep" {
+        bad += 1;
     }
     report("what a report is after a withhold (check_reports.py)", n, bad);
     assert!(n > 0);

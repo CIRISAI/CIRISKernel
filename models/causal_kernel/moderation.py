@@ -457,7 +457,8 @@ def report_word(S, item, report, own=None, cannot_say=False):
             if any(q["kind"] == "rlanding" and q.get("of") == report and q["id"] in S.anc[f["id"]] for q in S.Cs):
                 continue
         words.append(state)
-    for w in ("standing", "lifted", "out_of_force", "taken_back"):
+    # a withdrawal that counts is its signer's approve-to-keep, so it goes before a withhold that merely fell (MUTATION fallen_before_kept)
+    for w in ("standing", "lifted") + (("out_of_force", "taken_back") if "fallen_before_kept" in MUT else ("taken_back", "out_of_force")):
         if w in words:
             return w
     return "not_answered"
@@ -481,10 +482,26 @@ def report_result(S, item, report, r, secs, now, own=None, cannot_say=False):
         if "answered_votes_tallied" in MUT and r.get("vote") == "against":
             return word, "gated"
         return word, "shown"
-    # out_of_force (R6): no moderator's act stands, so the votes are read; the vote to keep carried keeps, else gated, never removed
+    # out_of_force (R6): the withhold no longer stands, so another moderator's keep or the votes are read; a keep, or the vote to keep carried,
+    # keeps, else gated, never removed
     if "out_shows" in MUT:
         return word, "shown"
-    return word, "shown" if r.get("vote") == "for" else "gated"
+    return word, "shown" if r.get("vote") == "for" or (r.get("keep") and "out_keep_unread" not in MUT) else "gated"
+
+
+def keep_counts(S, keep, own=None):
+    """Whether a moderator's approve-to-keep, the row `keep`, counts at this reader (R11): its signer held `moderate` at the head it names, and it
+    counts by the cases of R1 (`row_counts`). It is NOT read as an act in force: a keep signed before its signer's seat ended goes on counting,
+    receipt or none, so an item a moderator kept is never removed because that moderator left. MUTATION keep_as_act_in_force."""
+    r = S.by.get(keep)
+    if r is None or not S.C.get(keep) or not r.get("head") or not isinstance(r.get("obj"), str):
+        return False
+    P = [q for q in S.Cs if q["id"] in S.anc[keep]]
+    if not ST.lone_holder(r["signer"], P, lambda a, b: a in S.anc.get(b, ()), r["obj"], r["head"], "moderate", keep):
+        return False
+    if "keep_as_act_in_force" in MUT:
+        return ST.act_in_force(S, keep, own, duty="moderate")
+    return row_counts(S, keep, r["signer"], r["obj"], own)
 
 
 def item_result(S, item, reports, secs, now, own=None, cannot_say=False):
@@ -494,35 +511,49 @@ def item_result(S, item, reports, secs, now, own=None, cannot_say=False):
     if not reports:
         word = report_word(S, item, None, own, cannot_say)
         return word, {"standing": "held", "lifted": "gated", "cannot_say": "gated"}.get(word, "shown")
-    return combine_reports([_effective(S, item, rid, r, reports, secs, now, own, cannot_say) for rid, r in reports])
+    res = [_effective(S, item, rid, r, reports, secs, now, own, cannot_say) for rid, r in reports]
+    # R12: a withhold that counts holds the item while it stands, and gates it once lifted, also where it answers none of the reports (their votes had
+    # landed before it, or they are new matters). MUTATION item_withhold_unread
+    if not cannot_say and "item_withhold_unread" not in MUT:
+        whole = report_word(S, item, None, own)
+        if whole in ("standing", "lifted"):
+            res.append((whole, {"standing": "held", "lifted": "gated"}[whole]))
+    return combine_reports(res)
 
 
 def _effective(S, item, rid, r, reports, secs, now, own, cannot_say):
     """(word, state) of report `rid` with the decisions of the item's other reports (R10): a decision on one report answers every other report
     that does not have it in its past. A decision is a moderator's act that counts (a withhold: report_word; a keep) or a count of ballots,
-    whatever it carried; the ballots of a window a withhold answered were set aside and answer nothing."""
+    whatever it carried; the ballots of a window a withhold answered were set aside and answer nothing, except where the withhold fell out of force
+    (R6): then they are read, and answer as any count does."""
     word, state = report_result(S, item, rid, r, secs, now, own, cannot_say)
-    if word != "not_answered" or state == "taken_down" or "r10_no_inherit" in MUT:
+    if word not in ("not_answered", "out_of_force") or state == "taken_down" or "r10_no_inherit" in MUT or "out_shows" in MUT:
         return word, state
     opened = r.get("opened")
     mine = lambda d: d is None or d not in S.anc[rid]          # the decision is not in this report's past
     keeps, votes = [], []
     for oid, o in reports:
-        if oid != rid and report_word(S, item, oid, own, cannot_say) != "not_answered" and "set_aside_answers" not in MUT:
-            continue                                            # answered by a withhold: its ballots were set aside
-        if o.get("keep") and (oid == rid or mine(o.get("keep_row"))):
-            keeps.append(oid)
+        if o.get("keep") and (oid == rid or mine(o.get("keep_row"))) and not (word == "out_of_force" and "out_keep_unread" in MUT):
+            keeps.append(oid)                                   # a moderator's keep, whatever became of a withhold on its report
+        read = ("not_answered",) if "fallen_votes_unread" in MUT and oid != rid else ("not_answered", "out_of_force")
+        if report_word(S, item, oid, own, cannot_say) not in read and "set_aside_answers" not in MUT:
+            continue                                            # a withhold answered it and did not fall: its ballots were set aside
         if o.get("vote", "none") != "none" and (oid == rid or mine(o.get("landing"))):
             votes.append(o["vote"])
     if keeps:
-        return word, "shown"                                    # a moderator's keep
-    if not votes:
-        return word, "shown" if opened is None or not closed(opened, secs, now) else "removed"
-    against = [v for v in votes if v == "against" or (v == "uncarried" and opened is not None and closed(opened, secs, now))]
+        return word, "shown"
+    shut = opened is not None and closed(opened, secs, now)
+    against = [v for v in votes if v == "against" or (v == "uncarried" and shut)]
     kept = [v for v in votes if v == "for"]
     if "keep_beats_against" in MUT and kept:
         return word, "shown"
-    return word, "gated" if against else "shown"
+    if against:
+        return word, "gated"
+    if word == "out_of_force":                                  # never removed, and shown only where a count kept it
+        return word, "shown" if kept else "gated"
+    if not votes:
+        return word, "removed" if shut else "shown"
+    return word, "shown"
 
 
 def combine_reports(res):

@@ -5,6 +5,11 @@ moderation.item_result read it. Each case is the item's state at one reader; eve
 report's state and the item's state come from the one reading (R8).
 
 Planted breaks (moderation.MUT), each of which must change a case's answer:
+    fallen_before_kept       a withhold that fell goes before one its signer took back
+    item_withhold_unread     a withhold that answers no report (signed after the votes landed) does not hold the item
+    fallen_votes_unread      after a withhold fell, each report reads its own votes alone
+    out_keep_unread          another moderator's keep is not read after a withhold fell
+    keep_as_act_in_force     a keep falls with its signer's seat, as a withhold does
     reseat_unread            an end in the row's past counts though the key was seated again after it
     r10_no_inherit           an unvoted second report removes an item whose other report was voted on
     set_aside_answers        ballots set aside by a withhold save a later report
@@ -55,6 +60,7 @@ def lift_after(*names):
 OBJ_ROWS = ILIFTED[1:4]                              # the members' objections to f1
 LAY_CONC = ST.withdraw("ld", "p1", "g", ("g",), scope="moderate")      # p1 lays `moderate` down, naming no withhold
 RP, RP2 = report("rp"), report("rp2")
+RL = CK.row("rl", "rlanding", "p3", ("rp",), of="rp")                              # the row where the ballots of `rp` landed
 REPORT = ("rp", {"opened": OPENED, "vote": "none"})
 NOW = {"open": OPEN_NOW, "closed": CLOSED_NOW}
 # (name, rows, [(report id, its state)], now, own, vote override, want the item, want the first report's word)
@@ -132,6 +138,41 @@ CASES = [
     ("R10: a moderator's keep on one report, none on the second: shown", IW + [RP, RP2],
      [("rp", {"opened": OPENED, "vote": "none", "keep": True}), ("rp2", {"opened": OPENED, "vote": "none"})], "closed", None, "shown",
      "not_answered"),
+    # R12: a withhold signed after a report's votes landed answers no report of that window, and still holds the item
+    ("votes to keep landed, then a moderator withholds, naming the landing: held while it stands", IW + [RP, RL, flag("f1", "p1", names=("rl",))],
+     [("rp", {"opened": OPENED, "vote": "for", "landing": "rl"})], "closed", None, "held", "not_answered"),
+    ("votes against landed, then a withhold that names the landing: held", IW + [RP, RL, flag("f1", "p1", names=("rl",))],
+     [("rp", {"opened": OPENED, "vote": "against", "landing": "rl"})], "closed", None, "held", "not_answered"),
+    ("the same withhold lifted by the members: gated, never plain again", IW + [RP, RL, flag("f1", "p1", names=("rl",))] + OBJ_ROWS + [lift_after()],
+     [("rp", {"opened": OPENED, "vote": "for", "landing": "rl"})], "closed", None, "gated", "not_answered"),
+    ("the same withhold taken back: the members' count before it decides, kept: shown",
+     IW + [RP, RL, flag("f1", "p1", names=("rl",)), fw("w1", "p1")], [("rp", {"opened": OPENED, "vote": "for", "landing": "rl"})], "closed", None,
+     "shown", "not_answered"),
+    ("the same, the count went against: the withdrawal keeps only what the withhold answered: gated",
+     IW + [RP, RL, flag("f1", "p1", names=("rl",)), fw("w1", "p1")], [("rp", {"opened": OPENED, "vote": "against", "landing": "rl"})], "closed", None,
+     "gated", "not_answered"),
+    ("two withholds, one taken back and one fallen with its signer's seat: the withdrawal is a moderator's keep, shown",
+     IW + [flag("f1", "p1"), ILAY("f1"), flag("f2", "p2"), CK.row("w2", "flag_withdraw", "p2", ("f2",), target="f2"), RP],
+     [("rp", {"opened": OPENED, "vote": "against"})], "closed", None, "shown", "taken_back"),
+    ("two withholds, one taken back and one lifted by the members: gated",
+     IW + ILIFTED + [flag("f2", "p2"), CK.row("w2", "flag_withdraw", "p2", ("f2",), target="f2"), RP], [REPORT], "closed", None, "gated", "lifted"),
+    # R6 with R10: a fallen withhold gives every count of the item back
+    ("fallen, a vote to keep on one report and none on the second: shown", IW + [flag("f1", "p1"), ILAY("f1"), RP, RP2],
+     [("rp", {"opened": OPENED, "vote": "for"}), ("rp2", {"opened": OPENED, "vote": "none"})], "closed", None, "shown", "out_of_force"),
+    ("fallen, a vote to keep on one and against on the second: gated", IW + [flag("f1", "p1"), ILAY("f1"), RP, RP2],
+     [("rp", {"opened": OPENED, "vote": "for"}), ("rp2", {"opened": OPENED, "vote": "against"})], "closed", None, "gated", "out_of_force"),
+    ("fallen, a vote to keep on one and a contested count on the second: shown", IW + [flag("f1", "p1"), ILAY("f1"), RP, RP2],
+     [("rp", {"opened": OPENED, "vote": "for"}), ("rp2", {"opened": OPENED, "vote": "contested"})], "closed", None, "shown", "out_of_force"),
+    ("fallen, a contested count alone: no count kept it, gated", IW + [flag("f1", "p1"), ILAY("f1"), RP],
+     [("rp", {"opened": OPENED, "vote": "contested"})], "closed", None, "gated", "out_of_force"),
+    ("fallen, and a later report that names the seat's end: the count that kept the item answers it, not removed",
+     IW + [flag("f1", "p1"), ILAY("f1"), RP, report("rp2", ("ld",))],
+     [("rp", {"opened": OPENED, "vote": "for"}), ("rp2", {"opened": OPENED, "vote": "none"})], "closed", None, "shown", "out_of_force"),
+    ("fallen, another moderator's approve-to-keep counts: shown", IW + [flag("f1", "p1"), ILAY("f1"), RP],
+     [("rp", {"opened": OPENED, "vote": "none", "keep": True})], "closed", None, "shown", "out_of_force"),
+    ("taken back, a keep by another moderator on the first report, a second report that names the release and not the keep: the keep answers it, shown",
+     IW + [flag("f1", "p1"), fw("w1", "p1"), RP, report("rp2", ("w1",))],
+     [("rp", {"opened": OPENED, "vote": "none", "keep": True}), ("rp2", {"opened": OPENED, "vote": "none"})], "closed", None, "shown", "taken_back"),
     ("the host cannot say: gated, never removed", IW + [RP], [REPORT], "closed", None, "gated", "cannot_say"),
     ("a report whose window's landing is in the withhold's past is not answered by it",
      IW + [RP, CK.row("rl", "rlanding", "p3", ("rp",), of="rp"), flag("f1", "p1", names=("rl",))], [REPORT], "closed", None, "removed",
@@ -200,13 +241,28 @@ SEATS = [
      [("rp2", {"opened": OPENED, "vote": "none"})], "closed", None, "held", "standing"),
 ]
 CASES += SEATS
+
+KEEP = lambda i="k1", by="p1", names=(): dict(flag(i, by, names=names), kind="approve_keep")
+RECEIPT = CK.row("rk", "ack", "p4", ("k1",), of="k1")
+# R11: does a moderator's approve-to-keep count? (name, rows, reader, want)
+KEEPS = [
+    ("a moderator's keep", IW + [KEEP()], None, True),
+    ("a keep by a member who is no moderator", IW + [KEEP(by="p3")], None, False),
+    ("a keep that names no head", IW + [dict(KEEP(), head=())], None, False),
+    ("the moderator later lays the duty down, the keep in that row's past, no receipt: it goes on counting", IW + [KEEP(), ILAY("k1")], None, True),
+    ("the moderator is later recalled, the keep in the recall's past: it goes on counting",
+     IW + [KEEP(), dict(RECALL, names=tuple(RECALL["names"]) + ("k1",))], None, True),
+    ("the end is in the keep's past: it does not count", IW + [LAY_CONC, KEEP(names=("ld",))], None, False),
+    ("the end and the keep concurrent, no row of the reader: it does not count", IW + [LAY_CONC, KEEP()], None, False),
+    ("the same, a row the reader signed took the keep up before the end: it counts", IW + [LAY_CONC, KEEP(), RECEIPT], "p4", True),
+]
 CANNOT = {"the host cannot say: gated, never removed"}
-PLANTS = ("reseat_unread", "r10_no_inherit", "set_aside_answers", "keep_beats_against", "key_compare", "only_standing_read", "seat_end_gates", "late_withdrawal_keeps", "release_in_past_unread", "answered_votes_tallied",
+PLANTS = ("fallen_before_kept", "item_withhold_unread", "fallen_votes_unread", "out_keep_unread", "keep_as_act_in_force", "reseat_unread", "r10_no_inherit", "set_aside_answers", "keep_beats_against", "key_compare", "only_standing_read", "seat_end_gates", "late_withdrawal_keeps", "release_in_past_unread", "answered_votes_tallied",
           "withdrawn_lifted_shows", "out_shows", "cannot_say_removes")
 
 
 def conclude(rows):
-    rule = lambda r, P, past: True if r["kind"] in ("view_consent", "view_withdraw", "flag_withdraw", "report", "rlanding") else WN.rule(r, P, past)
+    rule = lambda r, P, past: True if r["kind"] in ("view_consent", "view_withdraw", "flag_withdraw", "report", "rlanding", "approve_keep") else WN.rule(r, P, past)
     return CK.concluded(CK.kept(list(rows[::-1] if REV[0] else rows)), rule)
 
 
@@ -216,13 +272,17 @@ def read(case):
     item = M.item_result(S, "c1", reports, SECS, NOW[now], own, name in CANNOT)
     first = M.report_result(S, "c1", reports[0][0], reports[0][1], SECS, NOW[now], own, name in CANNOT) if reports else item
     # R8: the report's state and the item's come from the one word, so a single report always gives the item's state
-    if len(reports) == 1 and first[1] != item[1]:
+    # (but for a withhold that stands or was lifted and answers no report: it holds or gates the item, R12)
+    if len(reports) == 1 and first[1] != item[1] and not (first[0] == "not_answered" and item[0] in ("standing", "lifted")):
         return ("DISAGREE", first, item)
     return item[1], first[0]
 
 
 def answers():
-    return [read(c) for c in CASES]
+    return [read(c) for c in CASES] + [M.keep_counts(conclude(rows), "k1", own) for _n, rows, own, _w in KEEPS]
+
+
+WANT = [(c[0], (c[5], c[6])) for c in CASES] + [(n, w) for n, _r, _o, w in KEEPS]
 
 
 def main():
@@ -235,14 +295,14 @@ def main():
             bad.append("ORDER: an answer differs with the rows in reverse")
     finally:
         REV[0] = False
-    for c, got in zip(CASES, fwd):
-        if got != (c[5], c[6]):
-            bad.append("%s: got %r, want %r" % (c[0], got, (c[5], c[6])))
+    for (name, want), got in zip(WANT, fwd):
+        if got != want:
+            bad.append("%s: got %r, want %r" % (name, got, want))
     missed = 0
     for p in PLANTS:
         M.MUT.add(p)
         try:
-            hit = [c[0] for c, g in zip(CASES, answers()) if g != (c[5], c[6])]
+            hit = [n for (n, w), g in zip(WANT, answers()) if g != w]
         finally:
             M.MUT.discard(p)
         print("  plant %-24s %s" % (p, "caught by %d cases, first: %s" % (len(hit), hit[0][:80]) if hit else "NOT CAUGHT"))
@@ -250,7 +310,7 @@ def main():
     for b in bad:
         print("DIFF", b)
     print("RESULT: %s: %d cases, %d of %d planted breaks caught"
-          % ("ok" if not bad and not missed else "%d problems" % (len(bad) + missed), len(CASES), len(PLANTS) - missed, len(PLANTS)))
+          % ("ok" if not bad and not missed else "%d problems" % (len(bad) + missed), len(WANT), len(PLANTS) - missed, len(PLANTS)))
     return 1 if bad or missed else 0
 
 

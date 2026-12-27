@@ -18,11 +18,11 @@ Pinned text: CIRISConstitution `028097f3` (rc25), CC 8.3.4 "A key's kind across 
 Pinned text: CIRISConstitution `v1.0-rc24` (`c44b7c16`). The report rules are agreed with the Constitution and get their sentences in its next edition; until then its CC 8.3.4 lists them as open.
 
 **What a user notices.** A reported item no longer disappears for want of votes because a moderator acted on it. An item whose withhold the moderator took back is
-shown again; one the members lifted stays behind the consent gate; one whose withhold fell with the moderator's seat is gated, or shown where the members voted to keep
-it; and where several reports of one item were made, a decision on one (a keep, a count of ballots, a withhold) answers the others too, except one made after that decision was seen. An item is
-removed only where nobody acted on any report of it and no ballot was counted. Where the host cannot say, the item is gated, never removed.
+shown again; one the members lifted stays behind the consent gate; one whose withhold fell with the moderator's seat is gated, or shown where another moderator or the members kept
+it; an item a moderator kept stays kept after that moderator leaves; and where several reports of one item were made, a decision on one (a keep, a count of ballots, a withhold) answers the others too, except one made after that decision was seen. An item is
+removed only on a report that nobody answered and on which no ballot was counted. Where the host cannot say, the item is gated, never removed.
 
-**Breaking for a host** (`models/causal_kernel/REPORTS.md`, rules R1 to R10; the model first)
+**Breaking for a host** (`models/causal_kernel/REPORTS.md`, rules R1 to R13; the model first)
 - **One reading.** `moderation::report_word` (words `ReportWord::{NotAnswered, Standing, TakenBack, Lifted, OutOfForce, CannotSay}`, non-exhaustive) is the one
   reading of a report after a withhold, computed from the rows beside `seat::content_withhold`. `Readings` loses `withhold` and `lifted` and gains `word`; it is
   `#[non_exhaustive]` now: build it with `Readings::new(opened, vote)` and set `keep`, `taken_down` and `word` (`report_word`). `report_state` reads `word`.
@@ -30,6 +30,8 @@ removed only where nobody acted on any report of it and no ballot was counted. W
   longer takes `same_author` or `vote`/`window_closed` (every report states its own `Readings`; present each as `ItemReport::new(id, readings)` and set `landing`
   (the row where its ballots landed) and `keep_row` where you hold them). `Item` is non-exhaustive and gains `Removed` and `TakenDown`. `item_held_for` still
   takes `same_author`.
+- **`moderation::keep_counts`** (new): whether a moderator's approve-to-keep counts. Fill `Readings::keep` from it, no longer from `seat::act_in_force`: a keep does not fall
+  with its signer's seat.
 - **A fact the host does not give reads `cannot_say`: gated, never removed.**
 - **The producer's duty (R9).** A new report after a release (a withdrawal of the withhold, or a lift) is a new matter only where it has the release in its past:
   a producer that holds the release names it (`refs.also.cites` or its head). A report that does not name it is answered by the withhold's end.

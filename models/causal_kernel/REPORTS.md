@@ -18,20 +18,31 @@ Model: `moderation.py` (`seat_ends`, `row_counts`, `withhold_reading`, `report_w
    withdrawal signed after the seat's end ends the withhold but is no keep: read as R6.
 5. **R5 Lifted.** Lifted by the members: consent-gated, never plain again. Withdrawal in the lift's past: taken back (shown); lift in the
    withdrawal's past: lifted (gated); neither in the other's past: gated.
-6. **R6 Out of force.** A counting withhold whose signer's seat ended with no clean receipt by another holder of `moderate`. No moderator's act
-   stands in the window, so the votes are read: `for` carried keeps; anything else gates; never removed. A clean receipt keeps it standing. It
-   gates only through a report the withhold answered: an unreported item is shown.
+6. **R6 Out of force.** A counting withhold whose signer's seat ended with no clean receipt by another holder of `moderate`. A clean receipt keeps
+   it standing. Another moderator's approve-to-keep that counts then keeps the item. Else the votes are read, those of all the item's reports
+   together (R10): shown where every count kept it and at least one did; anything else gates; never removed. Those counts answer a later report as
+   any count does. It gates only through a report the withhold answered: an unreported item is shown.
 7. **R7** Where the host cannot say (a reading waits or a fact is not given), the item is gated and never removed.
 8. **R8** One reading per report (not answered, standing, taken back, lifted, out of force, cannot say) that `report_result` and `item_result`
    both use, so they never disagree.
 9. **R9** A new report after a release is a new matter only where it has the release in its past: a producer that holds the release names it.
+
+10. **R10** Several reports of one item: below.
+11. **R11 A moderator's approve-to-keep counts** by the cases of R1, its signer having held `moderate` at the head it names (`keep_counts`). It is
+    not an act that must stay in force: one signed before its signer's seat ended goes on counting, receipt or none. Before 0.15.0 a host read it
+    with `act_in_force`, so an item a moderator kept could be removed because that moderator left.
+12. **R12 The item under a withhold that answers no report.** A withhold signed after the votes of a report landed, with the landing in its past,
+    answers no report of that window (R2) and still holds the item while it stands, and gates it once lifted. Taken back, it leaves what the
+    earlier count decided: the withdrawal is a keep for the reports the withhold answered and for no other.
+13. **R13 Several withholds that answer one report.** Held while any stands; else gated where any was lifted; else shown where any was taken back (the
+    withdrawal is a moderator's keep); else, where they all fell, R6.
 
 A takedown under a legal basis, a contested count and a private report stay as they are.
 
 ## What the model reads
 The seat end of a signer is its own lay-down of `moderate` or a counted unseat naming it (`seat_ends`). R6 is the end rule of
 `seat.act_in_force` (E1 to E8, receipts included). The item over several reports is removed where any report reads removed, else taken down, held,
-gated, shown. Cases and plants: `check_reports.py` (61 cases in both arrival orders; 13 plants).
+gated, shown. Cases and plants: `check_reports.py` (83 cases in both arrival orders; 18 plants).
 
 ## Settled with the text's owner
 - A withhold signed after an undefended close stands and is held ("gated" meant only "never removed").
@@ -53,12 +64,14 @@ moderator recalled and seated again counts again (cases; plant `reseat_unread`).
 filter has no plant of its own: such a row never concludes in the model's world).
 
 ## R10 Several reports of one item (settled with the text's owner)
-"Undefended" belongs to the item's matter, not to one report. A decision on one report answers every other report of the item that does not
-have the decision in its past. A decision is a moderator's act that counts (a withhold, a keep) or a count of ballots, whatever it carried. An
-item is removed only where no report of it was answered and none had a ballot counted.
+A decision on one report answers every other report of the item that does not
+have the decision in its past. A decision is a moderator's act that counts (a withhold, a keep) or a count of ballots, whatever it carried, and
+one that is concurrent with the report answers it too. A report is undefended only where no decision answers it and no ballot was counted on it. A
+report that has a decision in its past is a new matter as to that decision, so an item decided once is still removed on a later report that names the
+decision and that nobody answers.
 Combination (`moderation.combine_reports`, each report read first with the others' decisions by `_effective`): taken down first; a moderator's
 act that counts decides as R3 to R6 say, and no ballots are tallied beside it; else over the counts: kept only where every count kept it,
 otherwise gated (one counted but uncarried is enough once the window closed); else removed once closed, shown while open. A report that has
 the decision in its past is a new matter and is read alone. Only COUNTED ballots answer another report: ballots in a window a withhold answered
-were set aside and answer nothing. A contested count sets no gate and writes no tombstone (CC 4.5.13): it answers the item's other reports like any count, and keep beside contested is shown; contested alone is shown. Cases and plants `r10_no_inherit`,
+were set aside and answer nothing, unless that withhold fell (R6). A contested count sets no gate and writes no tombstone (CC 4.5.13): it answers the item's other reports like any count, and keep beside contested is shown; contested alone is shown. Cases and plants `r10_no_inherit`,
 `set_aside_answers`, `keep_beats_against` in `check_reports.py`.
