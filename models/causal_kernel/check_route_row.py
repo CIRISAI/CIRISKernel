@@ -260,6 +260,41 @@ class Run:
                 self.fail("undecided_sound", rows, "without %s: %s, plain %s" % (h["id"], dark, plain))
 
 
+def gap_problems():
+    """A chain r1 to r5, each superseding the one before, held in part (kernel 0.15.0). (the rows held, the answer)."""
+    chain = [RR.route("r1")] + [RR.sup("r%d" % i, "r%d" % (i - 1)) for i in range(2, 6)]
+    bad = []
+    for ids_, want in GAPS:
+        held = [r for r in chain if r["id"] in ids_]
+        gone = {r["id"] for r in chain} - set(ids_)
+
+        def past(a, b, by={r["id"]: r for r in held}, gone=gone):
+            todo, seen, need = [b], set(), None
+            while todo:
+                x = todo.pop()
+                if x in gone:
+                    need = need or x
+                    continue
+                for n in by[x]["names"]:
+                    if n == a:
+                        return True
+                    if n not in seen:
+                        seen.add(n)
+                        todo.append(n)
+            if need:
+                raise RR.Need(need)
+            return False
+        for o in (held, held[::-1]):
+            got = RR.answer(o, past=past)
+            if got != want:
+                bad.append("chain held as %s: %s, wants %s" % (" ".join(ids_), got, want))
+    return bad
+
+
+GAPS = [(("r5",), ("in_force", "r5")), (("r4", "r5"), ("in_force", "r5")), (("r3", "r4", "r5"), ("in_force", "r5")),
+        (("r1", "r5"), ("undecided", "r4")), (("r1", "r4", "r5"), ("undecided", "r3")), (("r1", "r2", "r3", "r4", "r5"), ("in_force", "r5"))]
+
+
 def worlds_fixture(max_rows=2):
     """Every history of up to `max_rows` rows with the reference's answer, for tests/route.rs (the crate's run
     over them, in each order and reversed)."""
@@ -294,7 +329,12 @@ def main():
         problems.append("%s: %s\n    %s" % (prop, note, "\n    ".join(map(str, rows))))
     if run.undecided == 0:
         problems.append("undecided_sound: no history was undecided")
-    caught = 0
+    problems += gap_problems()
+    RR.MUT.add("order_unread")
+    caught = int(bool(gap_problems()))
+    RR.MUT.clear()
+    if not caught:
+        problems.append("plant order_unread: not caught by the chains held in part")
     for mut, case in PLANTS:
         RR.MUT.clear()
         RR.MUT.add(mut)
@@ -311,7 +351,7 @@ def main():
     print("RESULT: %s: %d cases; %d histories of up to %d rows, undecided with one row not held %d times; "
           "plants caught %d of %d"
           % ("ok" if not problems else "%d problems" % len(problems), n, run.worlds, rows_max, run.undecided,
-             caught, len(PLANTS)))
+             caught, len(PLANTS) + 1))
     return 1 if problems else 0
 
 

@@ -1,18 +1,5 @@
 # Changelog — ciris-kernel
 
-## [Unreleased]
-
-Pinned text: CIRISConstitution `028097f3` (rc25), CC 8.3.4 "A key's kind across its records" (an open item there; the rules are agreed and get their sentences in the next edition), CC 2.6.1.7, CC 3.2 "Who owns a key".
-
-**What a user notices.** An agent's or a node's key can no longer become an owner, a founder or a voter by a later `user` or `accord_holder` record of its own: where its owner-binding was withdrawn or not held, the kernel used to read such a key as an owner, and now it reads it as a machine's in every reading. A key that was taken and then evicted from a person's roster cannot turn the whole person into a machine by signing an `agent` record of itself; the person's other devices keep their votes and the person keeps what they own. A machine's key whose `node` or `agent` record states an end stays ended: a later `user` record of it gives it no longer term.
-
-**New for a host** (`models/causal_kernel/KEY_KIND.md`; the model first)
-- `SeatRow::target_kind() -> Option<MachineKind>` (default `None`, which types nobody) and `seat::MachineKind::{Node, Agent}` (non-exhaustive): the `{target_kind}` of an owner-binding. Present it from the family name's dimension (WIRE_MAP 7.2).
-- `seat::is_machine_key(c, law, spec, k)` and `seat::is_machine_person(c, law, spec, k, reader)`: the two asks of the one reading. The first asks the KEY (a row the key signed itself types it `node` or `agent`, whatever else is held and whatever became of the key since); the second asks the PERSON a genesis key names, which a typing row types only where it stands against the key's ends (in the end's past, or taken up by a row the reader signed). Fill a caller's fact (a trust-root grant's or a manifest's `identity`) by them.
-- A row another key signs over a key types nobody, however it is held (`CutSpec::held_records`).
-
-**Changed answers.** Only the cases above: a key typed a machine's by one of its own records, and a `user` record after it. A key no row types is read as before, with one lookup. `agent_keys_of` and `registered_agents` are unchanged.
-
 ## [0.15.0]
 
 Pinned text: CIRISConstitution `v1.0-rc24` (`c44b7c16`). The report rules are agreed with the Constitution and get their sentences in its next edition; until then its CC 8.3.4 lists them as open.
@@ -39,6 +26,21 @@ removed only on a report that nobody answered and on which no ballot was counted
 - Seat lane, new and public: `seat::lifts_of`, `seat::seat_ends`, `seat::row_counts`, `seat::persons_over` and `seat::same_person` (the persons reading is built once per withhold); `moderation::flag_readings` and `moderation::word_of` (the item's withholds read once). A withhold counts at a reader unless an end of its
   signer's seat is in its past and the key was not seated again after it there, or a seat end is held that it is not in the past of and no row the reader (any device of their person) signed has it in its past and not
   the end. A counted unseat ends the seat of the key it names only.
+
+**An agent's or a node's key** (`models/causal_kernel/KEY_KIND.md`; the model first)
+
+What a user notices: an agent's or a node's key can no longer become an owner, a founder or a voter by a later `user` or `accord_holder` record of its own: where its owner-binding was withdrawn or not held, the kernel used to read such a key as an owner, and now it reads it as a machine's in every reading. A key that was taken and then evicted from a person's roster cannot turn the whole person into a machine by signing an `agent` record of itself; the person's other devices keep their votes and the person keeps what they own. A machine's key whose `node` or `agent` record states an end stays ended: a later `user` record of it gives it no longer term.
+
+New for a host:
+- `SeatRow::target_kind() -> Option<MachineKind>` (default `None`, which types nobody) and `seat::MachineKind::{Node, Agent}` (non-exhaustive): the `{target_kind}` of an owner-binding. Present it from the family name's dimension (WIRE_MAP 7.2).
+- `seat::is_machine_key(c, law, spec, k)` and `seat::is_machine_person(c, law, spec, k)`: the two asks of the one reading. The first asks the KEY (a row the key signed itself types it `node` or `agent`, whatever else is held and whatever became of the key since); the second asks the PERSON a genesis key names, which a typing row types only where it stands against the key's ends (in the end's past, or named by it). Fill a caller's fact (a trust-root grant's or a manifest's `identity`) by them.
+- A row another key signs over a key types nobody, however it is held (`CutSpec::held_records`).
+- A host that remembers an owner's answer drops it when any record of the owner's key arrives.
+
+Changed answers: only the cases above: a key typed a machine's by one of its own records, and a `user` record after it. A key no row types is read as before, with one lookup. An agent known only by its owner-binding's `target_kind` is now recognised as one by `agent_keys` and `agent_keys_of`, so it is in no count of members and its consent is read as an agent's.
+
+**The route row in force** (`route::in_force`). A device that restates its address many times keeps a usable one: with the newest row and the row it supersedes held, that row
+is in force, and the answer no longer asks for the rows before them. A reader that still holds an older row, and not the rows between, is `Undecided` as before. No rule and no API changes.
 
 **The rest.** `check_call_groups.py` holds which MLS rows of a room's other calls a store may leave out of a question (ADOPTING). `conferral_content.json` gains a reader's own reply as the acknowledgement that keeps a message after its key's removal. `check_reports.py` and its fixture section (`moderation.json` `reports`), `tests/moderation.rs` `what_a_report_is_after_a_withhold`, and a crate plant for every
 model plant.

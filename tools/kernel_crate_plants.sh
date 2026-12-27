@@ -91,6 +91,7 @@ plant "one say unread on a cut at an older head"       src/head.rs 'let rc = if 
 plant "a cut at a concurrent head reaches the act"     src/head.rs 'if !self.later(&act.head, &c.head) || !self.conc(&c.id, a) {' 'if c.head == act.head || !self.conc(&c.id, a) {'
 plant "a key's end read inclusively"                   src/lib.rs 'until.is_none_or(|u| *t < u)' 'until.is_none_or(|u| *t <= u)'
 plant "a record whose end is its own instant is kept"    src/key_end.rs 'x.from >= u || u - x.from > ceil' 'x.from > u || u - x.from > ceil'
+plant "route: a row known to be older is asked for what lies below it" src/route.rs '            if u.names().contains(v.id())' '            if false && u.names().contains(v.id())'
 plant "route: a binding without the key's own statement is read"         src/route.rs '&& r.voices().contains(key) && r.of() == Some(key)' '&& r.of() == Some(key)'
 plant "route: only the signer's statement is read (Q4)"                  src/route.rs 'r.voices().contains(key) && r.of()' 'r.signer() == key && r.of()'
 plant "route: the bundle's row for a pinned seat is not read"            src/route.rs 'if let Some(pin) = pinned {' 'if let Some(pin) = pinned.filter(|_| false) {'

@@ -45,7 +45,9 @@
 //!    read as held, and no binding). A re-bind held is [`Answer::Pinned`] with its id, not held [`Answer::Undecided`]
 //!    with it. Which re-bind, and that it counted, is `root::Root::pinned`'s answer.
 //! 8. Where the caller's past cannot tell whether a binding is in another's past, [`Answer::Undecided`] with the
-//!    row to fetch. A binding a held row names directly is read from the row and never asked of the past.
+//!    row to fetch. A binding a held row names directly is read from the row and never asked of the past, and a row
+//!    known to be in another's past never has that other in its own: with `r5` superseding `r4`, both held, `r5` is in
+//!    force though the older `r3` is not held (0.15.0; before it the answer asked for `r3`).
 //! 9. **Eviction** (the Constitution's ruling of 2026-11-30; 0.5.6). "An eviction is a `withdraws` against the
 //!    `identity_occurrence` row" (CC 3.3.6), and "an occurrence is evicted only by an eviction that has
 //!    concluded" (CC 2.6.1.7). The wire eviction (`identity:occurrence_revocation`) names the occurrence by its key
@@ -268,7 +270,18 @@ fn behind<R: RouteRow, P: Past<R::Id>>(past: &P, u: &R, v: &R) -> Result<bool, R
     if v.names().contains(u.id()) || v.kind() == Kind::Supersedes(u.id()) {
         return Ok(true);
     }
-    past.in_past(u.id(), v.id())
+    match past.in_past(u.id(), v.id()) {
+        // a row is never in the past of a row it has in its own: where the walk below `v` meets a row not held, but `u` has `v` in its past, the
+        // answer is known and nothing is fetched
+        Err(_)
+            if u.names().contains(v.id())
+                || u.kind() == Kind::Supersedes(v.id())
+                || past.in_past(v.id(), u.id()) == Ok(true) =>
+        {
+            Ok(false)
+        }
+        told => told,
+    }
 }
 
 /// Whether `key` was ever bound (CC 5.4.6 item 1: an identity is anonymous "from its first run or never ... no later act
