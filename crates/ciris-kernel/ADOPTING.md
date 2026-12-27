@@ -1110,6 +1110,8 @@ name a content row's `refs.prev` or `refs.further_prev` in `names()`, nor the `r
 row or a key's end: no row waits for them, and no rule reads them from the graph. `content::answers` reads them through
 `ContentRow::prev` and `ContentRow::tips`. The `prev` of an MLS Commit, a window row or a bundle stays a name.
 
+`refs.answers` of a content row is left out of `names()` too. For the READER's own rows, given as `Kind::Ack` (its reply, naming the message it answers), the past oracle still answers yes for the message they answer: CC 2.4.1.1 at v1.0-rc24, "A reader's own row shows that the reader held the message it answers and every row in its past". So after a key removal that the reply does not have in its past the message stands for that reader, the author's earlier message behind it by `prev` does not (unless the reply names it), and a reply with the removal in its past cuts the message.
+
 **A removal in a room's content**, for `content::answers`. Give a member's removal once, as `Kind::End`. A
 content row that names it as its head is read as naming a head at which the member is out.
 

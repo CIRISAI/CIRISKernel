@@ -1,6 +1,8 @@
 # Changelog — ciris-kernel
 
-## [Unreleased]
+## [0.15.0]
+
+Pinned text: CIRISConstitution `v1.0-rc24` (`c44b7c16`). The report rules are agreed with the Constitution and get their sentences in its next edition; until then its CC 8.3.4 lists them as open.
 
 **What a user notices.** A reported item no longer disappears for want of votes because a moderator acted on it. An item whose withhold the moderator took back is
 shown again; one the members lifted stays behind the consent gate; one whose withhold fell with the moderator's seat is gated, or shown where the members voted to keep
@@ -23,10 +25,10 @@ removed only where nobody acted on any report of it and no ballot was counted. W
   signer's seat is in its past and the key was not seated again after it there, or a seat end is held that it is not in the past of and no row the reader (any device of their person) signed has it in its past and not
   the end. A counted unseat ends the seat of the key it names only.
 
-**The rest.** `check_reports.py` and its fixture section (`moderation.json` `reports`), `tests/moderation.rs` `what_a_report_is_after_a_withhold`, and a crate plant for every
+**The rest.** `check_call_groups.py` holds which MLS rows of a room's other calls a store may leave out of a question (ADOPTING). `conferral_content.json` gains a reader's own reply as the acknowledgement that keeps a message after its key's removal. `check_reports.py` and its fixture section (`moderation.json` `reports`), `tests/moderation.rs` `what_a_report_is_after_a_withhold`, and a crate plant for every
 model plant.
 
-Ruled 2026-12-26: a duty seat held by a minor counts until the members recall it, and no node reads an age row for who holds a duty. The models of the void of a duty appointment (`MinorVoid.tla`, `MinorVoid.lean`, `VoidAt`, `Inv_GraduationLeavesVoid`, `Inv_VoidKeepsWhatStandingLifts`) are removed; `MinorSuspend.tla` and `StandingProtection.tla` read a person's band only for standing protection. No crate source changes.
+Ruled 2026-12-26: a duty seat held by a minor counts until the members recall it, and no node reads an age row for who holds a duty. The models of the void of a duty appointment (`MinorVoid.tla`, `MinorVoid.lean`, `VoidAt`, `Inv_GraduationLeavesVoid`, `Inv_VoidKeepsWhatStandingLifts`) are removed; `MinorSuspend.tla` and `StandingProtection.tla` read a person's band only for standing protection. No crate source changes for this.
 
 ## [0.14.0]
 
