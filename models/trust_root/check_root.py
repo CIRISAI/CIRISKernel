@@ -589,7 +589,17 @@ SJ = bare(nxt("j", ("b3", "rc2"), _H + ("h4", "h5"), ("h1", "h2"), version=4,
 XB1 = nxt("b1", "b0", H3, ("h1", "h2", "h3"))
 XB2 = nxt("b2", "b1", H3 + ("h4",), ("h1", "h2", "h3"), version=2)
 XRC = nxt("rx", "b0", ("h1", "h2", "h3z"), ("r:h3",), recovers=("h3", "h3z"), recovery={"h1": "r:h1", "h2": "r:h2", "h3z": "r:h3z"})
+def R5(i, holders, signers):
+    return nxt(i, "b0", holders, signers, recovery={h: "r:" + h for h in holders})
+
+
 CASES += [
+    ("rule5", "two siblings each remove h3, and one needs h3's own voice for its count (h2 and h3 of three), the other does not (all "
+              "three): the dependent one falls and the reader is at the other", [B0, R5("s0", ("h1", "h2"), ("h2", "h3")), R5("s1", ("h1", "h2"), H3)],
+     (), (), RD(anchor="b0", acks=("s0", "s1")), {"concluded": {"s0": T, "s1": T}, "heads": ("s1",), "holders": {"h1", "h2"}}),
+    ("rule5", "each needs the voice of a holder the other removes, and no holder is cut by one and kept by the other: contested, both fall, the "
+              "reader is at b0", [B0, R5("s0", ("h1",), ("h2", "h3")), R5("s1", ("h1",), ("h1", "h2"))],
+     (), (), RD(anchor="b0", acks=("s0", "s1")), {"concluded": {"s0": T, "s1": T}, "heads": ("b0",), "holders": set(H3)}),
     ("attack", "RJ0: a removed holder's recovery at b0 (h1, removed at b2, recovers to h1x). Its prev b0 is what b1, "
                "which h1 signed, extends: ra is b1's sibling, a fork of siblings, both valid (the Constitution's reading "
                "3; was recovery_behind_head before it). The reader at b2 stays there", RL + [RA], (), (),
@@ -1446,7 +1456,7 @@ def waits_planted(where, plant):
         mut.discard(plant)
 
 
-PLANTS = ("rotation_first_only", "rotation_all_or_none", "bound_any", "first_bound_read", "first_majority", "count_over_own", "iat_unread", "revoked_counts", "foreign_revocation", "one_voice_concludes", "one_voice_grants", "settle_adds", "bound_unread", "version_unread",
+PLANTS = ("rule5_unread", "rotation_first_only", "rotation_all_or_none", "bound_any", "first_bound_read", "first_majority", "count_over_own", "iat_unread", "revoked_counts", "foreign_revocation", "one_voice_concludes", "one_voice_grants", "settle_adds", "bound_unread", "version_unread",
           "family_unread", "commitments_unread", "recovery_other_seat", "spent_unread", "fold_common", "fold_union",
           "charter_folds", "anchor_unread", "ack_per_bundle", "root_sf_unread", "root_t_unread",
           "grant_count_unread", "grant_charter_unread", "grant_scope_unread", "recovery_fork_both", "joins_fork_both",

@@ -1051,7 +1051,7 @@ plant "the root: T unread" src/root.rs 'if ko.difference(&km).count() > km.diffe
 plant "the root: two recoveries of one seat both stand" src/root.rs 'if !line.is_disjoint(&tied) && !tied.is_subset(&line) {' 'if false {'
 plant "the root: forked joins both stand" src/root.rs '            if self.contested_join(c.id()) {' '            if false && self.contested_join(c.id()) {'
 plant "the root: a grant's head rule unread" src/root.rs 'return false; // the head rule' '// the head rule'
-plant "the root: a recovery exempt from S''" src/root.rs 'let first = b.prev().is_empty(); // a recovery is no exemption' 'let first = b.prev().is_empty() || b.recovers().is_some();'
+# no plant for a recovery exempt from S'' in src/root.rs (void_of): such a recovery's holder signed a bundle it is behind, and `counted` already refuses it (recovery_behind_head), so it never reaches S''
 plant "the root: recoveries of one seat not settled by T" src/root.rs 'tv.insert(r.clone()); // short of the most: void' ''
 plant "the root: a grant's bundles need not be an antichain" src/root.rs '!named.iter().any(|a| named.iter().any(|b| self.in_past(a, b)))' 'true'
 plant "the root: a join counted over its predecessors' common holders (join_common_base)" src/root.rs '.filter(|k| !gone.contains(k) && within.is_none_or(|w| w.contains(k)))' '.filter(|k| prevs.iter().all(|x| self.b(x).is_some_and(|xb| xb.holders().contains(k))) && within.is_none_or(|w| w.contains(k)))'

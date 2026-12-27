@@ -1,4 +1,11 @@
 function	src	reference	reference_status	lean	tla	class	tests	runs	fixtures
+accord_halt::Halts::count	crates/ciris-kernel/src/accord_halt.rs:148		none			unlisted			
+accord_halt::Halts::new	crates/ciris-kernel/src/accord_halt.rs:137		none			unlisted	accord_halt.rs	the life of a halt (check_accord_halt.py)	accord_halt.json<-check_accord_halt.py
+accord_halt::HeldHalt::new	crates/ciris-kernel/src/accord_halt.rs:51		none			unlisted	accord_halt.rs	the life of a halt (check_accord_halt.py)	accord_halt.json<-check_accord_halt.py
+accord_halt::Halts::paused	crates/ciris-kernel/src/accord_halt.rs:206		none			unlisted	accord_halt.rs	the life of a halt (check_accord_halt.py)	accord_halt.json<-check_accord_halt.py
+accord_halt::HaltState::pauses	crates/ciris-kernel/src/accord_halt.rs:94		none			unlisted			
+accord_halt::Halts::record	crates/ciris-kernel/src/accord_halt.rs:211		none			unlisted	accord_halt.rs	the life of a halt (check_accord_halt.py)	accord_halt.json<-check_accord_halt.py
+accord_halt::Halts::state	crates/ciris-kernel/src/accord_halt.rs:201		none			unlisted	accord_halt.rs	the life of a halt (check_accord_halt.py)	accord_halt.json<-check_accord_halt.py
 agent_consent::acts_under	crates/ciris-kernel/src/agent_consent.rs:698		none			unlisted	agent_consent.rs	a row acts under a consent (check_agent_consent.py)	agent_consent.json<-check_agent_consent.py; seat.json<-seat.py
 agent_consent::may_act	crates/ciris-kernel/src/agent_consent.rs:796		none			unlisted	agent_consent.rs	a key may act in a room (check_agent_consent.py)	agent_consent.json<-check_agent_consent.py; seat.json<-seat.py
 amendment::Answer::as_str	crates/ciris-kernel/src/amendment.rs:191	module: models/causal_kernel/amendment.py	module-only			unlisted			
@@ -297,8 +304,8 @@ layers::Past::row	crates/ciris-kernel/src/layers.rs:193		none			unlisted	causal.
 layers::Past::rows	crates/ciris-kernel/src/layers.rs:198		none			unlisted	acts.rs; causal.rs; fast_paths.rs; held.rs; root.rs; seat.rs; slice3.rs; tables.rs	an infrastructure room's recovery widening against check_acts.py; causal (check.py worlds); cut (check_cut.py worlds); members at a head, count_members and seat::conclude against the rows; recorded rules: other_rules; recorded rules: rosters; recorded rules: witnesses; seat, line, tips, window (attacks.py and window.py scenarios); stalled recovery against the trust root, against check_root.py; the act-to-policy refusal against check_acts.py; waits on a named row, in the model's arrival orders, against check_root.py	acts.json<-check_acts.py; causal.json<-check.py+seat.py; cut.json<-check_cut.py; root.json<-check_root.py; seat.json<-seat.py; tables.json<-check_rosters.py
 layers::Past::sub	crates/ciris-kernel/src/layers.rs:175		none			unlisted			
 layers::Concluded::with	crates/ciris-kernel/src/layers.rs:72		none	(prose) no theorem: the proofs assume a kept set, which has no cycle		cases only (`tests/cycle.rs`: rows wait, and views hold, exactly what `kept` keeps; 54,160 and 3,000 cases)	agent_consent.rs; amendment.rs; claims.rs; config.rs; consent.rs; consent_state.rs; fold_default.rs; moderation.rs; refused_peer_gather.rs; roster_change.rs; study.rs; tables.rs; vote_shortcut.rs; withdraws.rs	a claim's withdrawal by another key (check_claims.py, claims_withdrawn); a config key is a slot (check_config.py, config_value); a key may act in a room (check_agent_consent.py); a party's stance toward a target (check_consent_state.py, stance_fold); a row acts under a consent (check_agent_consent.py); a row that changes the known set touches every part; a signer's claim by what its rows name (the rule's cases and every order of seven rows); fold default (CC 3.5.1 rules and every order of six rows); recorded rules: other_rules; recorded rules: rosters; recorded rules: witnesses; rule 5 over seat::live_binding, the owner's several rows; the consent read, a row's party is the person at that row (check_consent_state.py, consent_read); the gather over a store of its own is the full reading (every row as the arriving one); the joint consent reading and the consent-scope rule (check_consent_state.py, joint); the kind of a roster change against check_roster_change.py; the lock's shortcuts against the seats; what a report is after a withhold (check_reports.py); what an item is under a moderator's withhold (check_moderation.py items)	agent_consent.json<-check_agent_consent.py; claims_withdrawn.json<-check_claims.py; config.json<-check_config.py; consent_state.json<-check_consent_state.py; moderation.json<-check_moderation.py; owner_lane.json<-check_owner_lane.py; refused_peer.json<-seat.py; refused_peer_gather.json<-check_refused_peer_gather.py; roster_change.json<-check_roster_change.py; seat.json<-seat.py; study.json<-check_study.py; tables.json<-check_rosters.py
-lib::covers_at	crates/ciris-kernel/src/lib.rs:174		none			unlisted	slice3.rs		
-lib::parents	crates/ciris-kernel/src/lib.rs:141		none			unlisted	family_lone_admit.rs	a family's lone admission of a member whose keys are lost (check_family_lone_admit.py)	family_lone_admit.json<-check_family_lone_admit.py
+lib::covers_at	crates/ciris-kernel/src/lib.rs:175		none			unlisted	slice3.rs		
+lib::parents	crates/ciris-kernel/src/lib.rs:142		none			unlisted	family_lone_admit.rs	a family's lone admission of a member whose keys are lost (check_family_lone_admit.py)	family_lone_admit.json<-check_family_lone_admit.py
 line::counted_acts	crates/ciris-kernel/src/line.rs:84		none	Reader.lean:122:Reader.line_voids_old_fork; Reader.lean:130:Reader.old_fork_void_for_ever; Reader.lean:228:Reader.sibling_by_acknowledgement; Reader.lean:220:Reader.sibling_void; Reader.lean:212:Reader.sibling_waits; Reader.lean:242:Reader.merge_accepted	models/tla/ReaderLine.tla	Lean, TLA+	fast_paths.rs	line::settle against the settle it replaced	
 line::own_line	crates/ciris-kernel/src/line.rs:91		none	Reader.lean:122:Reader.line_voids_old_fork; Reader.lean:130:Reader.old_fork_void_for_ever; Reader.lean:228:Reader.sibling_by_acknowledgement; Reader.lean:220:Reader.sibling_void; Reader.lean:212:Reader.sibling_waits; Reader.lean:242:Reader.merge_accepted	models/tla/ReaderLine.tla	Lean, TLA+	fast_paths.rs	line::settle against the settle it replaced	
 line::own_line_with	crates/ciris-kernel/src/line.rs:107		none			unlisted			
@@ -430,40 +437,41 @@ refused_peer_gather::step	crates/ciris-kernel/src/refused_peer_gather.rs:930		no
 refused_peer_gather::touched_by	crates/ciris-kernel/src/refused_peer_gather.rs:1166		none			unlisted	refused_peer_gather.rs	a row in an answer touches its question; a row that changes the known set touches every part; the gather over a store of its own is the full reading (every row as the arriving one); the prepared part answers 1.5 and says what a row touches	refused_peer.json<-seat.py; refused_peer_gather.json<-check_refused_peer_gather.py
 refused_peer_gather::touched_by_part	crates/ciris-kernel/src/refused_peer_gather.rs:1193		none			unlisted	refused_peer_gather.rs	a row that changes the known set touches every part; the prepared part answers 1.5 and says what a row touches	refused_peer_gather.json<-check_refused_peer_gather.py
 refused_peer_gather::yes	crates/ciris-kernel/src/refused_peer_gather.rs:1114		none			unlisted	refused_peer_gather.rs	the prepared part answers 1.5 and says what a row touches	refused_peer_gather.json<-check_refused_peer_gather.py
-root::Reader::ack_pasts	crates/ciris-kernel/src/root.rs:254		none			unlisted			
-root::Root::bounded_settler	crates/ciris-kernel/src/root.rs:936		none			unlisted			
-root::Root::contested	crates/ciris-kernel/src/root.rs:1505		none			unlisted			
-root::Root::counted	crates/ciris-kernel/src/root.rs:813		none			unlisted	root.rs	the trust root's lineage against check_root.py	root.json<-check_root.py
-root::Root::descends	crates/ciris-kernel/src/root.rs:1998		none			unlisted	root_descent.rs	descent from a bundle (check_root_descent.py)	root_descent.json<-check_root_descent.py
-root::detail_of	crates/ciris-kernel/src/root.rs:311		none			unlisted			
-root::Root::first	crates/ciris-kernel/src/root.rs:1230		none			unlisted			
-root::Root::fold	crates/ciris-kernel/src/root.rs:1605		none			unlisted			
-root::Root::grant	crates/ciris-kernel/src/root.rs:1950		none			unlisted			
-root::Root::grant_in_force	crates/ciris-kernel/src/root.rs:1870		none			unlisted	root.rs	the trust root's lineage against check_root.py	root.json<-check_root.py
-root::Root::grant_row	crates/ciris-kernel/src/root.rs:1755		none			unlisted	root.rs	the trust root's lineage against check_root.py	root.json<-check_root.py
-root::Root::grant_voices	crates/ciris-kernel/src/root.rs:1809		none			unlisted			
-root::Root::grant_waits	crates/ciris-kernel/src/root.rs:1935		none			unlisted			
-root::Root::halt_in_force	crates/ciris-kernel/src/root.rs:1905		none			unlisted	root.rs	the trust root's lineage against check_root.py	root.json<-check_root.py
-root::Root::heads	crates/ciris-kernel/src/root.rs:1342		none			unlisted	root.rs	the trust root's lineage against check_root.py	root.json<-check_root.py
-root::Root::holder_at	crates/ciris-kernel/src/root.rs:636		none			unlisted			
-root::Root::in_force	crates/ciris-kernel/src/root.rs:1597		none			unlisted	root.rs	the trust root's lineage against check_root.py	root.json<-check_root.py
-root::Root::join_signers	crates/ciris-kernel/src/root.rs:698		none			unlisted			
-root::Root::new	crates/ciris-kernel/src/root.rs:348		none			unlisted	manifest_rows.rs; root.rs; root_descent.rs; root_suites.rs	a counted withdrawal of a grant (check_root_descent.py); a root grant's acceptance is the owner's, against check_delegation.py; a seat's pinned binding, the canonical re-bind, against check_root.py; a steward purge's count, against check_root.py; chains from a root grant, against check_delegation.py; descent from a bundle (check_root_descent.py); does a manifest row stand, from rows (check_manifest_rows.py); stalled recovery against the trust root, against check_root.py; the suites in force against check_root_suites.py; the trust root's lineage against check_root.py; waits on a named row, in the model's arrival orders, against check_root.py	manifest_rows.json<-check_manifest_rows.py; root.json<-check_root.py; root_chains.json<-unmapped; root_descent.json<-check_root_descent.py; root_suites.json<-check_root_suites.py
-root::Root::no_say	crates/ciris-kernel/src/root.rs:1454		none			unlisted			
-root::Revocation::own	crates/ciris-kernel/src/root.rs:231		none			unlisted			
-root::Root::past	crates/ciris-kernel/src/root.rs:414		none			unlisted			
-root::Root::pinned	crates/ciris-kernel/src/root.rs:2126		none			unlisted	root.rs	a seat's pinned binding, the canonical re-bind, against check_root.py	root.json<-check_root.py
-root::Root::reader_line	crates/ciris-kernel/src/root.rs:1250		none			unlisted			
-root::Root::rebind_counts	crates/ciris-kernel/src/root.rs:2079		none			unlisted			
-root::Root::refusal	crates/ciris-kernel/src/root.rs:827		none			unlisted	root.rs; root_suites.rs	the suites in force against check_root_suites.py; the trust root's lineage against check_root.py	root.json<-check_root.py; root_suites.json<-check_root_suites.py
-root::Root::scope_in_force	crates/ciris-kernel/src/root.rs:1831		none			unlisted			
-root::Root::seen_of	crates/ciris-kernel/src/root.rs:1792		none			unlisted			
-root::Root::sub_delegation	crates/ciris-kernel/src/root.rs:1823		none			unlisted	root.rs	the trust root's lineage against check_root.py	root.json<-check_root.py
-root::Root::suites_in_force	crates/ciris-kernel/src/root.rs:1853		none			unlisted	root_suites.rs	the suites in force against check_root_suites.py	root_suites.json<-check_root_suites.py
-root::Root::void	crates/ciris-kernel/src/root.rs:1033		none			unlisted	root.rs	the trust root's lineage against check_root.py	root.json<-check_root.py
-root::Root::void_reason	crates/ciris-kernel/src/root.rs:1025		none			unlisted	root.rs	the trust root's lineage against check_root.py	root.json<-check_root.py
-root::Root::waits_on	crates/ciris-kernel/src/root.rs:819		none			unlisted			
-root::Root::withdrawal_counts	crates/ciris-kernel/src/root.rs:2037		none			unlisted	root_descent.rs	a counted withdrawal of a grant (check_root_descent.py)	root_descent.json<-check_root_descent.py
+root::Reader::ack_pasts	crates/ciris-kernel/src/root.rs:262		none			unlisted			
+root::Root::bounded_settler	crates/ciris-kernel/src/root.rs:944		none			unlisted			
+root::Root::contested	crates/ciris-kernel/src/root.rs:1513		none			unlisted			
+root::Root::counted	crates/ciris-kernel/src/root.rs:821		none			unlisted	root.rs	the trust root's lineage against check_root.py	root.json<-check_root.py
+root::Root::descends	crates/ciris-kernel/src/root.rs:2049		none			unlisted	root_descent.rs	descent from a bundle (check_root_descent.py)	root_descent.json<-check_root_descent.py
+root::detail_of	crates/ciris-kernel/src/root.rs:319		none			unlisted			
+root::Root::first	crates/ciris-kernel/src/root.rs:1238		none			unlisted			
+root::Root::fold	crates/ciris-kernel/src/root.rs:1613		none			unlisted			
+root::Root::grant	crates/ciris-kernel/src/root.rs:2001		none			unlisted			
+root::Root::grant_in_force	crates/ciris-kernel/src/root.rs:1878		none			unlisted	root.rs	the trust root's lineage against check_root.py	root.json<-check_root.py
+root::Root::grant_row	crates/ciris-kernel/src/root.rs:1763		none			unlisted	root.rs	the trust root's lineage against check_root.py	root.json<-check_root.py
+root::Root::grant_voices	crates/ciris-kernel/src/root.rs:1817		none			unlisted			
+root::Root::grant_waits	crates/ciris-kernel/src/root.rs:1986		none			unlisted			
+root::Root::halt_fuse_secs	crates/ciris-kernel/src/root.rs:1942		none			unlisted	accord_halt.rs		
+root::Root::halt_in_force	crates/ciris-kernel/src/root.rs:1957		none			unlisted	root.rs	the trust root's lineage against check_root.py	root.json<-check_root.py
+root::Root::heads	crates/ciris-kernel/src/root.rs:1350		none			unlisted	accord_halt.rs; root.rs	the life of a halt (check_accord_halt.py); the trust root's lineage against check_root.py	accord_halt.json<-check_accord_halt.py; root.json<-check_root.py
+root::Root::holder_at	crates/ciris-kernel/src/root.rs:644		none			unlisted			
+root::Root::in_force	crates/ciris-kernel/src/root.rs:1605		none			unlisted	root.rs	the trust root's lineage against check_root.py	root.json<-check_root.py
+root::Root::join_signers	crates/ciris-kernel/src/root.rs:706		none			unlisted			
+root::Root::new	crates/ciris-kernel/src/root.rs:356		none			unlisted	accord_halt.rs; manifest_rows.rs; root.rs; root_descent.rs; root_suites.rs	a counted withdrawal of a grant (check_root_descent.py); a root grant's acceptance is the owner's, against check_delegation.py; a seat's pinned binding, the canonical re-bind, against check_root.py; a steward purge's count, against check_root.py; chains from a root grant, against check_delegation.py; descent from a bundle (check_root_descent.py); does a manifest row stand, from rows (check_manifest_rows.py); stalled recovery against the trust root, against check_root.py; the life of a halt (check_accord_halt.py); the suites in force against check_root_suites.py; the trust root's lineage against check_root.py; waits on a named row, in the model's arrival orders, against check_root.py	accord_halt.json<-check_accord_halt.py; manifest_rows.json<-check_manifest_rows.py; root.json<-check_root.py; root_chains.json<-unmapped; root_descent.json<-check_root_descent.py; root_suites.json<-check_root_suites.py
+root::Root::no_say	crates/ciris-kernel/src/root.rs:1462		none			unlisted			
+root::Revocation::own	crates/ciris-kernel/src/root.rs:239		none			unlisted			
+root::Root::past	crates/ciris-kernel/src/root.rs:422		none			unlisted			
+root::Root::pinned	crates/ciris-kernel/src/root.rs:2177		none			unlisted	root.rs	a seat's pinned binding, the canonical re-bind, against check_root.py	root.json<-check_root.py
+root::Root::reader_line	crates/ciris-kernel/src/root.rs:1258		none			unlisted			
+root::Root::rebind_counts	crates/ciris-kernel/src/root.rs:2130		none			unlisted			
+root::Root::refusal	crates/ciris-kernel/src/root.rs:835		none			unlisted	root.rs; root_suites.rs	the suites in force against check_root_suites.py; the trust root's lineage against check_root.py	root.json<-check_root.py; root_suites.json<-check_root_suites.py
+root::Root::scope_in_force	crates/ciris-kernel/src/root.rs:1839		none			unlisted			
+root::Root::seen_of	crates/ciris-kernel/src/root.rs:1800		none			unlisted			
+root::Root::sub_delegation	crates/ciris-kernel/src/root.rs:1831		none			unlisted	root.rs	the trust root's lineage against check_root.py	root.json<-check_root.py
+root::Root::suites_in_force	crates/ciris-kernel/src/root.rs:1861		none			unlisted	root_suites.rs	the suites in force against check_root_suites.py	root_suites.json<-check_root_suites.py
+root::Root::void	crates/ciris-kernel/src/root.rs:1041		none			unlisted	root.rs	the trust root's lineage against check_root.py	root.json<-check_root.py
+root::Root::void_reason	crates/ciris-kernel/src/root.rs:1033		none			unlisted	root.rs	the trust root's lineage against check_root.py	root.json<-check_root.py
+root::Root::waits_on	crates/ciris-kernel/src/root.rs:827		none			unlisted			
+root::Root::withdrawal_counts	crates/ciris-kernel/src/root.rs:2088		none			unlisted	root_descent.rs	a counted withdrawal of a grant (check_root_descent.py)	root_descent.json<-check_root_descent.py
 route::Pin::as_ref	crates/ciris-kernel/src/route.rs:131	module: models/causal_kernel/route_row.py	module-only			unlisted	root.rs; route.rs	a root grant's acceptance is the owner's, against check_delegation.py; chains from a root grant, against check_delegation.py; stalled recovery against the trust root, against check_root.py; the route row in force (route_row.py case table); the trust root's lineage against check_root.py; waits on a named row, in the model's arrival orders, against check_root.py	root.json<-check_root.py; root_chains.json<-unmapped; route_row.json<-route_row.py+seat.py
 route::Answer::as_str	crates/ciris-kernel/src/route.rs:234	module: models/causal_kernel/route_row.py	module-only			unlisted			
 route::ever_bound	crates/ciris-kernel/src/route.rs:299	module: models/causal_kernel/route_row.py	module-only			unlisted	route.rs	a key ever bound (route_row.py EVER)	route_row.json<-route_row.py+seat.py
