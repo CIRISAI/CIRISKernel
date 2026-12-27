@@ -1846,6 +1846,8 @@ plant "erasure: a steward purge naming a bundle not in force counts" src/erasure
 
 # 0.6.11: the MLS Commit readings (tests/mls_commit.rs)
 plant "mls commit: a Commit stands without realising a removal concluded in its head's past" src/mls.rs '.map(|at| tree.iter().all(|k| at.contains(k)))' '.map(|_| tree.iter().all(|_| true))'
+plant "mls commit: a held end of a device's key fells the Commits before it" src/mls.rs 'if link_person(c, vc, law, spec, v, d).as_ref() != Some(m)' 'if seat::author_person_at(vc, v, law, spec, d).as_ref() != Some(m)'
+plant "mls commit: an end of a device's key in the Commit's past unread" src/mls.rs 'vc.g.in_past(q, v) || in_c(q)' 'vc.g.in_past(q, v)'
 plant "mls commit: a Commit stands on Commits it names that do not" src/mls.rs 'let subs: Vec<Result<bool, R::Id>> = names.iter().map(|n| self.stands(n)).collect();' 'let subs: Vec<Result<bool, R::Id>> = names.iter().map(|n| self.stands(n).map(|_| true)).collect();'
 plant "mls commit: a deciding Commit shadows only its prev" src/mls.rs 'shadowed.extend(r.commit_prev().into_iter().chain(r.commit_further_prev()));' 'shadowed.extend(r.commit_prev());'
 plant "mls commit: a call key from a held Commit that does not stand" src/mls.rs 'Stands::new(c, law, spec, who, room).stands(commit).map_err(Wait)' 'Stands::new(c, law, spec, who, room).stands(commit).map(|_| true).map_err(Wait)'

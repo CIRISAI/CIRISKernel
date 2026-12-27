@@ -9686,6 +9686,17 @@ fn revocation_unreached<R: SeatRow + crate::key_end::KeyEndRow>(c: &Concluded<'_
     key_revocations(c, k).into_iter().any(|e| !end_reaches(c, e, at))
 }
 
+/// Whether a concluded row of `c` may be an end of key `k` (a cheap question asked before a reading is rebuilt over fewer rows): an unseat of
+/// `k`, its revocation, or any landing of a removal.
+pub(crate) fn names_key_end<R: SeatRow>(c: &Concluded<'_, R>, k: &R::Key) -> bool {
+    c.cs().iter().map(|&q| c.g.row(q)).any(|r| {
+        is_key_end(&c.g, r)
+            && (r.landing().is_some()
+                || r.key_revocation() == Some(k)
+                || r.seat_kind() == SeatKind::Unseat && r.to().contains(k))
+    })
+}
+
 /// The concluded evictions of `k` from a self roster that have landed (the set [`evicted_from`] reads): an unseat of `k`
 /// over a self roster's founding row, in the roster's own scope; a counted one only where it stands at the reading
 /// ([`quorum_standing`]).

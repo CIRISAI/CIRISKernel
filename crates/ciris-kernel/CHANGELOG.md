@@ -19,6 +19,11 @@ nothing until a join. A reader with one bundle in force gets the answer it got. 
 **New on `RootBundle`:** `halt_fuse_secs()` (default: absent, which means `root::HALT_FUSE_SECS`, 86400), and `Root::halt_fuse_secs(reader)`: the fuse in force, the longest where siblings differ. Present the
 charter's member.
 
+**Corrected: a room's encrypted group does not stop because one device was removed** (`mls::branch_standing`, `commit_head`, `members_for_commit`, `vouches_for_commit` and what reads
+them). The removal or revocation of a device's key counted against every Commit that carried the device, unless it named the device's vouch: other members' Commits stopped standing and
+the group had no head. It counts now only for a Commit that has it in its past (CC 5.1): the Commits before it stand, and the next one takes the device out. A second person's list that
+names the key is read the same way. In every release from 0.6.20 to 0.15.0; a group stopped by it has its head again, with nothing to send. `members_at` and `leaf_vouch_live` are unchanged.
+
 ## [0.15.0]
 
 Pinned text: CIRISConstitution `v1.0-rc24` (`c44b7c16`). The report rules are agreed with the Constitution and get their sentences in its next edition; until then its CC 8.3.4 lists them as open.

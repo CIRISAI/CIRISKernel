@@ -2409,6 +2409,12 @@ yours (see above) and you gather the Commits of a group.
   the Commit's `asserted_at`) is read as before. Since 0.6.12 and before 0.6.21 the ends were read over the held set, so a
   held withdrawal ended the vouch for every Commit carrying the leaf, past ones included, and the room's chain stopped
   standing for that reader. `members_at` (the Add row) and `leaf_vouch_live` (the instant) are unchanged.
+- **The end of a device's KEY binds only the Commits it is in the past of (0.16.0, CC 5.1).** The removal of a device from its person's list, or the
+  revocation of its key, ends its vouch for a Commit only where that end is in the Commit's causal past; so does a second person's list that names the
+  key. The Commits before it stand, whoever sent them, and the next one takes the leaf out. From 0.6.20 to 0.15.0 an end that neither had the vouch in its
+  past nor named it in `trusted_through` ended the leaf for every Commit that carried it, and the group had no head at that reader. Nothing to do: the
+  answer is read from the rows held, so such a group has its head again. A removal still names the device's vouches in `trusted_through` while nodes on
+  an older kernel read it.
 - **A last-resort KeyPackage (0.6.21, M12).** An `mls:key_package` row may state `last_resort` (literal true):
   `CommitRow::key_package_last_resort() -> bool`, default false. Several standing Commits may cite it and
   `key_package_spent_by` names none: it is never spent. A KeyPackage that states none is consume-once as before.
