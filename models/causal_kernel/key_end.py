@@ -164,7 +164,13 @@ def arrived(order):
 
 # ---- derived ---------------------------------------------------------------------------------------------
 def recs(S, k):
-    return [r for r in K.sel(S.Cs, kind="rec") if r["key"] == k]
+    """The key records of k that state an end for it. A record of a machine's key (some record of k types it `node` or `agent`) that states `user` or
+    `accord_holder` states no end and gives the key no term (CC 8.3.4 "A key's kind across its records": "for the key's kind and for its term"): it is
+    skipped by live, ended and the latest end, whatever order the records came in. MUTATION machine_user_record_counts."""
+    rs = [r for r in K.sel(S.Cs, kind="rec") if r["key"] == k]
+    if "machine_user_record_counts" not in MUT and any(r["typ"] in END_REQUIRED for r in rs):
+        rs = [r for r in rs if r["typ"] not in END_FORBIDDEN]
+    return rs
 
 
 def rev_bound(S, k):

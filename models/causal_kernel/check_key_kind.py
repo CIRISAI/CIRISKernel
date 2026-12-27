@@ -117,6 +117,9 @@ PLANTS = [
     ("ended_record_unread", "the agent's key revokes itself, its record not in the end's past: still a machine's"),
     ("any_binding_types", "a guardian's binding (target_kind person) of a person's key types nobody"),
     ("binding_kind_unread", "a binding stating target_kind agent types its key, though its record says user"),
+    ("typing_signer_unread", "a stranger's agent record over a person's key"),
+    ("identity_standing_unread", "p1 evicted, then p1 signs an agent record"),
+    ("key_standing_read", "p1 evicted, then p1 signs an agent record"),
 ]
 
 
@@ -137,23 +140,112 @@ def trace_problems():
     return bad
 
 
+# ---- who signed it; key and identity; the term -----------------------------------------------------------------------------
+Q1 = reg("q1", "p1", "user")                                                    # (the person's own record is the genesis founding, below)
+G1 = ST.offer("G1", "p1", ("p1",), "self", "@", "self", identity=("user",))     # the genesis of person p1
+A1 = ST.offer("a1", "p1", "p1b", "self", "G1", "group", ("G1",), head=("G1",), policy="self_roster_add", counted="self", cosigners=("p1b",))
+A2 = ST.offer("a2", "p1", "p1c", "self", "G1", "group", ("a1",), head=("a1",), policy="self_roster_add", counted="self", cosigners=("p1c", "p1b"))
+EV = ST.unseat("ev", "p1b", "p1", "self", "G1", "group", ("a2",), head=("a2",), policy="self_roster_evict", counted="self", cosigners=("p1c",))
+BP1 = own("bp1", "N", "p1")
+AGENT_NAMING_END = reg("rag", "p1", "agent")
+AFTER = dict(AGENT_NAMING_END, names=("ev",))                                   # signed by p1 after its eviction
+KR = KE.rec("kr1", "p1", 1, None, typ="user")
+REVP = KE.revoke("rvp", "p1", None, names=("kr1",))                             # p1 revokes itself
+ROT = KE.rec("kr2", "p1c", 1, None, typ="user", names=("kr1",), succ_of="p1", at_old=5)
+AFTER_ROT = dict(AGENT_NAMING_END, names=("kr2",))
+FOUND_B = ST.found("fb", "p1b", ["p1b"], {"moderate": ("p1b",)})                  # a founding signed by the person's other device
+
+
+def view(rows, held=()):
+    S = CK.concluded(CK.kept(list(rows)), RULE)
+    Cs = list(S.Cs)
+    with ST.holding(held):
+        return {"key:p1": bool(ST.machine_kinds(Cs, "p1")), "id:p1": bool(ST.machine_kinds(Cs, "p1", identity=True)),
+                "p1b_person": not ST.not_a_person(Cs, "p1b"), "p1c_person": not ST.not_a_person(Cs, "p1c"),
+                "owns": ST.owner_is_person(Cs, "p1"), "fb_stands": ST.no_person_founder(S.by["fb"], Cs) is False if "fb" in S.by else None}
+
+
+STR = lambda t, **kw: dict(reg("rs", "p1", t), signer="z", **kw)                # a stranger's record over p1's key
+BSTR = dict(BP1, id="bs", signer="z", target_kind="agent")                       # a stranger's binding (target_kind agent) over p1
+IDCASES = [
+    # (name, rows, held, wanted view)
+    ("a stranger's agent record over a person's key, held: types nobody", [G1], [STR("agent")],
+     {"key:p1": F, "id:p1": F}),
+    ("a stranger's node record over a person's key, held: types nobody", [G1], [STR("node")], {"key:p1": F, "id:p1": F}),
+    ("a stranger's binding stating target_kind agent over a person's key, held: types nobody", [G1], [BSTR], {"key:p1": F, "id:p1": F}),
+    ("p1 evicted, then p1 signs an agent record: the KEY is a machine's, the PERSON is not; p1b still votes, the person still owns N, p1b's founding stands",
+     [G1, A1, A2, EV, AFTER, BP1, FOUND_B], [], {"key:p1": T, "id:p1": F, "p1b_person": T, "p1c_person": T, "owns": T, "fb_stands": T}),
+    ("the same, the agent record signed before the eviction and in its past: the person is a machine's", [G1, A1, A2, dict(EV, names=("a2", "rag")), dict(reg("rag", "p1", "agent")), BP1],
+     [], {"key:p1": T, "id:p1": T, "owns": F}),
+    ("p1 revokes itself, then signs an agent record: the person is not a machine's", [G1, KR, REVP, dict(AGENT_NAMING_END, names=("rvp",)), BP1], [],
+     {"key:p1": T, "id:p1": F, "owns": T}),
+    ("a rotation p1 to p1c, then p1 states agent: p1c stays a person's", [G1, KR, ROT, AFTER_ROT], [], {"key:p1": T, "id:p1": F, "p1c_person": T}),
+]
+
+
+def id_problems(first=False):
+    bad = []
+    for name, rows, held, want in IDCASES:
+        for order in (rows, rows[::-1]):
+            got = view(order, held)
+            diff = {k: (got[k], v) for k, v in want.items() if got[k] != v}
+            if diff:
+                bad.append("%s: %r (got, wanted)" % (name, diff))
+                break
+        if first and bad:
+            break
+    return bad
+
+
+def term_problems():
+    """CC 8.3.4 "for its term": a record of a machine's key that states user or accord_holder gives it no term."""
+    bad = []
+    a = KE.rec("e1", "AG", 1, 10, typ="agent")
+    for typ in ("user", "accord_holder"):
+        u = KE.rec("e2", "AG", 1, None, typ=typ, names=("e1",))
+        for order in ([a, u], [u, a]):
+            S = KE.state(list(order))
+            if KE.live(S, "AG", 11) or not KE.ended(S, "AG", 11) or not KE.live(S, "AG", 5):
+                bad.append("agent record ending at 10, later %s record: live at 11 %r, ended %r, live at 5 %r" % (
+                    typ, KE.live(S, "AG", 11), KE.ended(S, "AG", 11), KE.live(S, "AG", 5)))
+    p = KE.rec("p1r", "PK", 1, None, typ="user")                      # a person's key: a record of it states no end, and is live as before
+    S = KE.state([p])
+    if not KE.live(S, "PK", 50) or KE.ended(S, "PK", 50):
+        bad.append("a person's key with one user record is not live at 50")
+    # plant check: with the user record counted, the machine's key stays live past its own end
+    return bad
+
+
+def term_plant():
+    KE.MUT.add("machine_user_record_counts")
+    try:
+        return term_problems()
+    finally:
+        KE.MUT.discard("machine_user_record_counts")
+
+
 def main():
     ST.MUT.clear()
-    bad = problems_of_cases() + trace_problems()
+    bad = problems_of_cases() + trace_problems() + id_problems() + term_problems()
     caught = 0
     for m, _case in PLANTS:
         ST.MUT.clear(); ST.MUT.add(m)
         try:
-            h = problems_of_cases(first=True) or trace_problems()
+            h = problems_of_cases(first=True) or trace_problems() or id_problems(first=True)
         finally:
             ST.MUT.clear()
         caught += bool(h)
         print("  plant %-28s %s" % (m, "caught: %s" % h[0][:70] if h else "NOT CAUGHT"))
         if not h:
             bad.append("plant %s not caught" % m)
+    h = term_plant()
+    caught += bool(h)
+    print("  plant %-28s %s" % ("machine_user_record_counts", "caught: %s" % h[0][:70] if h else "NOT CAUGHT"))
+    if not h:
+        bad.append("plant machine_user_record_counts not caught")
     for b in bad[:20]:
         print(b)
-    print("RESULT: %s: %d cases in every order, %d of %d planted breaks caught" % ("ok" if not bad else "%d problems" % len(bad), len(CASES), caught, len(PLANTS)))
+    print("RESULT: %s: %d cases in every order, %d of %d planted breaks caught" % ("ok" if not bad else "%d problems" % len(bad), len(CASES) + len(IDCASES) + 1, caught, len(PLANTS) + 1))
     return 1 if bad else 0
 
 

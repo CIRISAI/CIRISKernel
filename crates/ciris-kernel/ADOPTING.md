@@ -2772,3 +2772,10 @@ record or a change of the record (a counted offer of scope `record` that states 
 - Do not return the row's own `policy()`, the act's word, and do not return `private_room()` for `regime_membership()`: that reads the founding row only and cannot say it is unread.
 - Answer `protocol_entrenched()` and `regime_entrenched()` both. `protocol_entrenched()` is the flag the version states: `Some(true)`, or `None` where it states none (`Some(false)` and `None` are one act). A version that names an entrenched head and does not return `Some(true)` concludes nothing, so a host that does not read the flag sees its changes of an entrenched room stop, which is the safe side.
 - A host that answers all three from its rows gets the text's comparison; one that answers none gets the wait between record versions and no other change.
+
+## A key's kind across its records (0.15.1, model first; the crate follows)
+
+CC 8.3.4. A key that any held row types `node` or `agent` is a machine's key in every reading, whatever other record of it says (`models/causal_kernel/KEY_KIND.md`).
+**Where the kernel is given an `Identity` as a caller's fact** (a trust-root grant's, a manifest's `identity`), the host fills it by that one rule: `user` or `accord_holder`
+only where no held record or owner-binding (`target_kind`) of the key types it `node` or `agent`; a row signed by another key types nobody. For a person named by a genesis
+key, a record of the key types the person only where it stands against the key's ends.

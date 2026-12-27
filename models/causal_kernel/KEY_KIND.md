@@ -12,8 +12,27 @@ record of it says and in whatever order the rows are held. A record of such a ke
 - an agent voice's room key.
 A binding that states no `target_kind`, or states `person` (a guardian's binding of a ward's key), types nobody. A key no row types is a person's.
 
+**2a. Who signed it.** Only a row signed by the key itself types the KEY. A stranger's record or binding over a key types nobody, however it is held
+(`HELD_RECORDS`, the owner gate's rows).
+
 **3. A record types its own key** whatever has happened to the key since: a revocation, a rotation, a withdrawal. The key of an agent that revokes
 itself, leaving its agent record out of the end's past, is still a machine's.
+
+**3a. Key and identity are two asks.** A person is named by their genesis key (the founder of their self roster), so asking about that name asks about
+the PERSON. A key that was taken and then evicted could otherwise make the whole person a machine's by signing an `agent` record of itself: every other
+device would lose its vote. So `machine_kinds(P, k)` types the KEY (the row's signer is k; no end of k is read), and `machine_kinds(P, k, identity=True)`
+types the PERSON k names only where the typing row, signed by k or by another key of its person for k, STANDS against every end of k: it is in the end's
+past, or named by it, or taken up by a row the reader signs (`key_end.stands`; an eviction counts as an end). A key that founds no person is its own
+identity and the key rule applies. Per reading: a signer of a row (`not_a_person` in a founding's signers, counts, `node_typed`, `is_agent_key`, entries and
+seats) asks the KEY; who owns a key (`owner_is_person`, `owner_qualifies`, the presentation of an owner's record) and a person named in a founding's `to`
+(`infra_person_unsigned`) ask the PERSON. Cases: P1 (genesis), P1b, P1c; P1 evicted then signs an agent record: the key is a machine's, the person is not,
+P1b still counts, the person still owns N, P1b's founding stands; the same with P1 revoking itself; a rotation P1 to P1c, then P1 states `agent`: P1c stays a person's.
+
+**3b. The term** (`key_end.recs`). A key record of a machine's key that states `user` or `accord_holder` states no end and gives the key no term: it is
+skipped by `live`, `ended` and the latest end, in any order. A person's key is unaffected.
+
+**3c. The host's `Identity`.** The root grant's and the manifest's `Identity` stay the caller's fact. The host must fill them by this one rule: a grantee's
+key is a person's unless a held row types it `node` or `agent` (key rule for a signer, person rule for an owner).
 
 **4. Which rows are read.** The rows the reader holds, not only the row's own past (as `not_a_person` always did). Whether a row CONCLUDES depends on
 its own past alone, and is not changed by this: a later `user` record of an agent's key may conclude, and gives nothing.
