@@ -1,8 +1,9 @@
-# An agent with several keys (rules page, draft 2: nothing here is modelled or built yet)
+# An agent with several keys (rules page, draft 4: a first model, nothing built in the crate yet)
 
 Text: CIRISConstitution `rc25` `59a7f514`, CC 3.3.6 ("An agent in several places", "What an added key signs", "How an added key ends"), CC 2.6.1.7,
 CC 2.4.1.1, and the wording on two agents settled on 2026-12-27. No clock and no arrival order: every answer is read from the rows held and
-their pasts. The answers of the text's owner of 2026-12-27 are in; the one rule still open is K13.
+their pasts. The answers of the text's owner of 2026-12-27 are in; K13 is settled the same day. Model: `agent_keys.py`, checked by
+`check_agent_keys.py`. Not in it yet: K3 and K12 (KEY_KIND.md's reading) and K11 (the seat lane's).
 
 An agent is named by its first key, `A`. Its owner `O` adds a further key `K` by one row, the add.
 
@@ -79,7 +80,7 @@ Persist's five, and the ones beside them:
 **To tell hosts** (ADOPTING, when built): where the owner withdraws the binding and binds the agent again, every added key has to be added again, or the
 agent's other places stop without a visible reason.
 
-## Open: two owners (K13)
+## Two owners (K13)
 A key with standing bindings by two distinct owners has no owner (CC 2.4.1.1 rule 5). The case: somebody else holds `A`'s first key, cosigns with it a
 binding `R` of their own over `A` beside the true owner's `T`, and adds a key of theirs under `R`.
 - An add that has both bindings in its past, both standing there, adds nothing.
@@ -89,4 +90,9 @@ binding `R` of their own over `A` beside the true owner's `T`, and adds a key of
 - So this page reads each add by its own past, and the add under `R` counts until the repair. Until then its holder signs as the agent with the first key anyway,
   so the add gives nothing more. The repair is the revocation of the first key, holding `T` good and not reaching `R`: `R` falls, and with it every add
   under it, whenever it arrives. `T` and its adds stand.
-- What is wanted from the model: after that repair no key added under `R` counts for any row or is live, and no key added under `T` lost a row.
+- The limit, stated and not repaired: whoever holds an agent's first key can end the agent. The key's own revocation, or one signed as "owner" under `R`, may name `R` and
+  not `T`: `T` and its adds fall. Beside the true owner's revocation both bindings fall and nothing is left. No row held says which of two owners is the true one, so no
+  revocation wins over another. The agent begins again under a new first key.
+- What the model shows over every set of the ten rows of that case: with the true owner's revocation held, no key added under `R` counts for a row or is live,
+  whatever else is held; and an add under `T` is lost only where an end that does not reach `T` is held.
+- A second repair needs no revocation: a finding of seizure on the recovery path (CC 3.2) takes `R` away. The model reads it as no row of its own yet.
