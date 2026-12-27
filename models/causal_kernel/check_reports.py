@@ -240,6 +240,34 @@ SEATS = [
      IW + [flag("f1", "p1"), dict(RECALL, names=("g", "f1")), report("rp2", ("rc",)), flag("f2", "p2")],
      [("rp2", {"opened": OPENED, "vote": "none"})], "closed", None, "held", "standing"),
 ]
+# a person who holds the seat by one key and acts from another device: a lay-down is the person's from any device, a recall names the key that holds
+# the seat, and the act stands on that key's seat
+LAYB = lambda past=(): ST.withdraw("ld", "p1b", "g", ("g", "mb1", "aoa") + past, scope="moderate")
+RCB = lambda past=(): ST.unseat("rc", "p2", "p1", "moderate", "g", "group", ("mb1",) + past, head=("mb1",), policy="moderator_recall",
+                                cosigners=("p3", "p4"))
+FB = lambda names=(): flag("f1", "p1b", heads=("mb1",), names=("mb1",) + names)
+NEW = [("rp2", {"opened": OPENED, "vote": "none"})]
+SEATS += [
+    ("laid down from another device, the withhold concurrent with it: as if not held", IW + DEV + [LAYB(), flag("f1", "p1"), RP], [REPORT], "closed",
+     None, "removed", "not_answered"),
+    ("laid down from another device, a report that names the lay-down: a new matter, removed",
+     IW + DEV + [flag("f1", "p1"), LAYB(("f1",)), report("rp2", ("ld",))], NEW, "closed", None, "removed", "not_answered"),
+    ("laid down from another device, the moderator then withdraws the withhold: no keep, gated",
+     IW + DEV + [flag("f1", "p1"), LAYB(("f1",)), fw("w1", "p1", ("ld",)), RP], [REPORT], "closed", None, "gated", "out_of_force"),
+    ("withheld from another device than the one that holds the seat: held", IW + DEV + [FB(), RP], [REPORT], "closed", None, "held", "standing"),
+    ("the same, then a recall that names the key that holds the seat: out of force, gated", IW + DEV + [FB(), RCB(("f1",)), RP], [REPORT],
+     "closed", None, "gated", "out_of_force"),
+    ("the same, and a report that names the recall: a new matter, removed", IW + DEV + [FB(), RCB(("f1",)), report("rp2", ("rc",))], NEW,
+     "closed", None, "removed", "not_answered"),
+    ("the same, the recall concurrent: as if not held", IW + DEV + [FB(), RCB(), RP], [REPORT], "closed", None, "removed", "not_answered"),
+    ("a person with two seated keys lays down once, the withhold by the other key concurrent: the person's end, as if not held",
+     [TWO, DEV[0], DEV[1], DEV[2], CM.IC1, flag("f1", "p1b"), ST.withdraw("ld", "p1", "g", ("g", "aoa"), scope="moderate"), RP], [REPORT], "closed",
+     None, "removed", "not_answered"),
+    ("a keep beside votes against, and a report that has the keep and not the votes in its past: the votes answer it, gated",
+     IW + [RP, RL, dict(flag("k1", "p2", names=("rp",)), kind="approve_keep"), report("rp2", ("k1",))],
+     [("rp2", {"opened": OPENED, "vote": "none"}), ("rp", {"opened": OPENED, "vote": "against", "keep": True, "keep_row": "k1", "landing": "rl"})],
+     "closed", None, "gated", "not_answered"),
+]
 CASES += SEATS
 
 KEEP = lambda i="k1", by="p1", names=(): dict(flag(i, by, names=names), kind="approve_keep")
@@ -255,9 +283,10 @@ KEEPS = [
     ("the end is in the keep's past: it does not count", IW + [LAY_CONC, KEEP(names=("ld",))], None, False),
     ("the end and the keep concurrent, no row of the reader: it does not count", IW + [LAY_CONC, KEEP()], None, False),
     ("the same, a row the reader signed took the keep up before the end: it counts", IW + [LAY_CONC, KEEP(), RECEIPT], "p4", True),
+    ("the moderator laid the duty down from another device, concurrent with the keep: it does not count", IW + DEV + [LAYB(), KEEP()], None, False),
 ]
 CANNOT = {"the host cannot say: gated, never removed"}
-PLANTS = ("fallen_before_kept", "item_withhold_unread", "fallen_votes_unread", "out_keep_unread", "keep_as_act_in_force", "reseat_unread", "r10_no_inherit", "set_aside_answers", "keep_beats_against", "key_compare", "only_standing_read", "seat_end_gates", "late_withdrawal_keeps", "release_in_past_unread", "answered_votes_tallied",
+PLANTS = ("lay_down_by_key", "seat_of_signer", "fallen_before_kept", "item_withhold_unread", "fallen_votes_unread", "out_keep_unread", "keep_as_act_in_force", "reseat_unread", "r10_no_inherit", "set_aside_answers", "keep_beats_against", "key_compare", "only_standing_read", "seat_end_gates", "late_withdrawal_keeps", "release_in_past_unread", "answered_votes_tallied",
           "withdrawn_lifted_shows", "out_shows", "cannot_say_removes")
 
 

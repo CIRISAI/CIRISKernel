@@ -611,8 +611,8 @@ where
     S: crate::cut::CutSpec<R>,
 {
     use crate::seat::{
-        content_withhold, lifts_of, lone_act_in_force, persons_over, row_counts, same_person, seat_ends, Seats,
-        Withhold,
+        content_withhold, lifts_of, lone_act_in_force, persons_over, row_counts, same_person, seat_ends, seat_key,
+        Seats, Withhold,
     };
     let g = &c.g;
     let f = g.row(fi);
@@ -622,7 +622,8 @@ where
     }
     let q = Seats::new(c, law, spec, own);
     let pp = persons_over(c, law, spec, &obj);
-    if !row_counts(c, law, &q, &pp, fi, f.signer(), &obj, own) {
+    let key = seat_key(c, law, spec, fi, &obj);
+    if !row_counts(c, law, &q, &pp, fi, &key, &obj, own) {
         return None;
     }
     let lifts = lifts_of(c, &q, f.id());
@@ -635,8 +636,7 @@ where
             x.flag_withdraws() == Some(f.id()) && same_person(&pp, x.signer(), f.signer())
         })
         .collect();
-    let keeps: Vec<usize> =
-        ws.iter().copied().filter(|&w| row_counts(c, law, &q, &pp, w, f.signer(), &obj, own)).collect();
+    let keeps: Vec<usize> = ws.iter().copied().filter(|&w| row_counts(c, law, &q, &pp, w, &key, &obj, own)).collect();
     let late: Vec<usize> = ws.iter().copied().filter(|w| !keeps.contains(w)).collect();
     if !lifts.is_empty() {
         if keeps.iter().any(|&k| lifts.iter().any(|&l| g.in_past(k, l))) {
@@ -653,7 +653,7 @@ where
     if lone_act_in_force(c, law, spec, f.id(), own, "moderate") {
         Some((ReportWord::Standing, Vec::new()))
     } else {
-        Some((ReportWord::OutOfForce, seat_ends(c, law, &q, &pp, f.signer(), &obj)))
+        Some((ReportWord::OutOfForce, seat_ends(c, law, &q, &pp, &key, &obj)))
     }
 }
 
@@ -672,7 +672,7 @@ where
     R: ModerationRow + crate::seat::SeatRow,
     S: crate::cut::CutSpec<R>,
 {
-    use crate::seat::{held_at_head, persons_over, row_counts, Seats};
+    use crate::seat::{held_at_head, persons_over, row_counts, seat_key, Seats};
     let Some(i) = c.g.idx(keep) else { return false };
     let r = c.g.row(i);
     let Some(obj) = r.obj() else { return false };
@@ -681,7 +681,7 @@ where
     }
     let q = Seats::new(c, law, spec, own);
     let pp = persons_over(c, law, spec, &obj);
-    row_counts(c, law, &q, &pp, i, r.signer(), &obj, own)
+    row_counts(c, law, &q, &pp, i, &seat_key(c, law, spec, i, &obj), &obj, own)
 }
 
 /// The one word of a report (or of an item with no report: `report` `None`) from the withholds already read ([`flag_readings`]): see [`report_word`].

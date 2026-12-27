@@ -364,33 +364,63 @@ def same_person(S, a, b, room):
     return bool(ST.as_persons(frozenset({a}), S.Cs, room) & ST.as_persons(frozenset({b}), S.Cs, room))
 
 
-def seat_ends(S, signer, room, own=None):
-    """The held rows that end the `moderate` seat of the key `signer` over `room`, read from what seat.py already reads as an end (`ends_of`:
-    a counted unseat of the duty or of the member seat ends the seat of the key it NAMES, not of its person; a lay-down naming the room, an offer
-    or its acceptance) and the member's own resignation, which is its person's from any device (`same_person`; the seat lane concludes it
-    only where the link is in its own past). Whose seat ended is the seat lane's answer, never a person comparison of a named key."""
+def seat_key(S, act, room):
+    """The key whose `moderate` seat over `room` the lone act `act` (a withhold, a keep) stands on: its signer's own where that key holds the duty at
+    the head the act names, else the key the signer speaks for that holds it there (a moderator's act is its person's from any live device:
+    `seat.remover_keys`). MUTATION seat_of_signer: the signing key, whichever key holds the seat."""
+    k = act["signer"]
+    if "seat_of_signer" in MUT:
+        return k
+    P = [q for q in S.Cs if q["id"] in S.anc[act["id"]]]
+    holds = ST.members_at(P, lambda a, b: a in S.anc.get(b, ()), room, tuple(act.get("head") or ()), "moderate")
+    return k if k in holds else next(iter(sorted(ST.remover_keys(S, act) & holds)), k)
+
+
+def lays_down(S, q, key, room):
+    """The withdrawal `q` is the lay-down, by the person of `key`, of a seat of theirs over `room` that carries `moderate` (the duty or the
+    member seat): signed by any device of the person, of an offer (or the founding row) that seats a key of theirs or of an acceptance one of
+    their keys signed. It ends the person's seat whichever device signed it and whichever of their keys it seats, as `act_in_force` reads it
+    (`standing_ends`). MUTATION lay_down_by_key: only the key that signed it."""
+    if q["kind"] != "withdraw" or "lay_down_by_key" in MUT or not same_person(S, q["signer"], key, room):
+        return False
+    t = S.by.get(q.get("target"))
+    if t is None or ST.end_scope(S.by, q) not in ("moderate", "duty", "member"):
+        return False
+    if t["kind"] == "accept":
+        o = S.by.get(t["of"]) if t.get("of") is not None else t
+        return o is not None and o.get("obj") == room and same_person(S, t["signer"], key, room)
+    return t["kind"] == "offer" and t.get("obj") == room and any(same_person(S, k, key, room) for k in t["to"])
+
+
+def seat_ends(S, key, room, own=None):
+    """The held rows that end the `moderate` seat of the key `key` (`seat_key`) over `room`, read from what seat.py already reads as an end (`ends_of`:
+    a counted unseat of the duty or of the member seat ends the seat of the key it NAMES, not of its person) and what a person ends themselves,
+    which is the person's from any device (`same_person`): the resignation, and a lay-down of a seat of theirs (`lays_down`)."""
     out = []
     Q = ST.Seats(S, own=own)
     for q in S.Cs:
         if not Q.cut.counts(q) or q["id"] in Q.stale:      # a recall that is contested, cut or behind the reader's line ends nothing
             continue
-        if ST.resigns(q) and q.get("obj") == room and same_person(S, q["signer"], signer, room):
+        if ST.resigns(q) and q.get("obj") == room and same_person(S, q["signer"], key, room):
             out.append(q["id"])
-        elif any(o == room and sc in ("moderate", "duty", "member") and k == signer for k, sc, o in ST.ends_of(q, S.by)):
+        elif any(o == room and sc in ("moderate", "duty", "member") and k == key for k, sc, o in ST.ends_of(q, S.by)):
+            out.append(q["id"])
+        elif lays_down(S, q, key, room):
             out.append(q["id"])
     return out
 
 
-def row_counts(S, x, signer, room, own, withdrawal=False):
-    """R1 (a withhold) and R4 (a withdrawal): the row counts at this reader unless (a) the end of its signer's seat is in its own past, or
-    (c) a seat end is held, the row is not in that end's past, and no row the READER signed has the row in its past and not the end.
-    No arrival order and no instant is read."""
-    ends = seat_ends(S, signer, room, own)
+def row_counts(S, x, act, room, own, withdrawal=False):
+    """R1 (a withhold, a keep: the row `x` is the act) and R4 (a withdrawal `x` of the withhold `act`): the row counts at this reader unless
+    (a) the end of the seat the act stands on (`seat_key`) is in the row's own past, or (c) a seat end is held, the row is not in that end's
+    past, and no row the READER signed has the row in its past and not the end. No arrival order and no instant is read."""
+    key = seat_key(S, act, room)
+    ends = seat_ends(S, key, room, own)
     # an end is relevant only where no later seating of that key in `moderate` stands after it in the row's own past (a moderator recalled and
     # seated again counts again; MUTATION reseat_unread)
     P = [q for q in S.Cs if q["id"] in S.anc[x]]
     past = lambda a, b: a in S.anc.get(b, ())
-    live = lambda e: "reseat_unread" in MUT or not ST.seated_after(P, past, room, signer, S.by[e], lambda m: m.get("scope") in ("moderate", "duty"))
+    live = lambda e: "reseat_unread" in MUT or not ST.seated_after(P, past, room, key, S.by[e], lambda m: m.get("scope") in ("moderate", "duty"))
     if any(e in S.anc[x] and live(e) for e in ends) and not ("late_withdrawal_keeps" in MUT and withdrawal):
         return False
     for e in ends:
@@ -411,13 +441,13 @@ def withhold_reading(S, f, own=None):
     """What the `content_class:*` row `f` is: None (no withhold, or it does not count here: as if not held), else (state, the rows that end it):
     state in standing | taken_back | lifted | out_of_force."""
     room = f.get("obj")
-    if ST.content_withhold(S, f["id"], own) == "no" or not row_counts(S, f["id"], f["signer"], room, own):
+    if ST.content_withhold(S, f["id"], own) == "no" or not row_counts(S, f["id"], f, room, own):
         return None
     Q = ST.Seats(S, own=own)
     lifts = [q["id"] for q in S.Cs if q["kind"] == "offer" and q.get("scope") == "act" and ST.the_cite(q) == f["id"]
              and q.get("conf") == "group" and Q.cut.counts(q) and q["id"] not in Q.stale]
     ws = _withdrawals(S, f)
-    keeps = [w["id"] for w in ws if row_counts(S, w["id"], f["signer"], room, own, True)]
+    keeps = [w["id"] for w in ws if row_counts(S, w["id"], f, room, own, True)]
     # a signer may always withdraw their own row: a withdrawal that is no keep (it fails (a) or (c)) still ends the withhold, read as R6
     late = [w["id"] for w in ws if w["id"] not in keeps]
     if lifts:
@@ -432,7 +462,7 @@ def withhold_reading(S, f, own=None):
         return ("out_of_force", tuple(late))
     if ST.act_in_force(S, f["id"], own, duty="moderate"):
         return ("standing", ())
-    return ("out_of_force", tuple(seat_ends(S, f["signer"], room, own)))
+    return ("out_of_force", tuple(seat_ends(S, seat_key(S, f, room), room, own)))
 
 
 def report_word(S, item, report, own=None, cannot_say=False):
@@ -501,7 +531,7 @@ def keep_counts(S, keep, own=None):
         return False
     if "keep_as_act_in_force" in MUT:
         return ST.act_in_force(S, keep, own, duty="moderate")
-    return row_counts(S, keep, r["signer"], r["obj"], own)
+    return row_counts(S, keep, r, r["obj"], own)
 
 
 def item_result(S, item, reports, secs, now, own=None, cannot_say=False):

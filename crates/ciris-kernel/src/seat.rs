@@ -2936,9 +2936,56 @@ pub fn same_person<R: SeatRow>(pp: &Persons<'_, R>, a: &R::Key, b: &R::Key) -> b
     one(a).intersection(&one(b)).next().is_some()
 }
 
-/// The held rows (by index) that end the `moderate` seat of the key `signer` over `obj`, read from what the seat lane reads as an end
-/// (`ends_of`: a counted unseat of the duty or of the member seat ends the seat of the key it NAMES; a lay-down naming the room, an offer or
-/// its acceptance) and the member's own resignation, which is its person's from any device ([`same_person`]). Only ends that count for the reader
+/// The key whose `moderate` seat over `obj` the lone act `act` (by index: a withhold, an approve-to-keep) stands on: its signer's own where that
+/// key holds the duty at the heads the act names, else the key the signer speaks for that holds it there (a moderator's act is its person's from
+/// any live device). What [`seat_ends`] and [`row_counts`] are asked about. `moderation.py` `seat_key`.
+pub fn seat_key<R: SeatRow, S: CutSpec<R>>(
+    c: &Concluded<'_, R>,
+    law: &SeatLaw,
+    spec: &S,
+    act: usize,
+    obj: &ObjOf<R>,
+) -> R::Key {
+    let r = c.g.row(act);
+    let anc: Vec<usize> = in_past_of(&c.g, c.cs().iter().copied(), act);
+    let holds = members_at(&Past::new(&c.g, act, &anc), law, spec, obj, r.head(), "moderate");
+    if holds.contains(r.signer()) {
+        return r.signer().clone();
+    }
+    act_signs_held(c, law, spec, act, r.signer())
+        .into_iter()
+        .find(|k| holds.contains(k))
+        .unwrap_or_else(|| r.signer().clone())
+}
+
+/// The withdrawal `r` is the lay-down, by the person of `key`, of a seat of theirs over `obj` that carries `moderate` (the duty or the member
+/// seat): signed by any device of the person, of an offer (or the founding row) that seats a key of theirs, or of an acceptance one of their keys
+/// signed. It ends the person's seat whichever device signed it and whichever of their keys it seats, as [`lone_act_in_force`] reads it.
+/// `moderation.py` `lays_down`.
+fn lays_down<R: SeatRow>(by: &BTreeMap<&R::Id, &R>, pp: &Persons<'_, R>, r: &R, key: &R::Key, obj: &ObjOf<R>) -> bool {
+    if r.seat_kind() != SeatKind::Withdraw || !same_person(pp, r.signer(), key) {
+        return false;
+    }
+    let Some(t) = r.target().and_then(|t| by.get(t)).copied() else { return false };
+    if !end_scope(by, r).is_some_and(|s| matches!(s.as_ref(), "moderate" | "duty" | "member")) {
+        return false;
+    }
+    match t.seat_kind() {
+        SeatKind::Accept => {
+            let o = match t.of() {
+                Some(of) => by.get(of).copied(),
+                None => Some(t),
+            };
+            o.is_some_and(|o| o.obj().as_ref() == Some(obj)) && same_person(pp, t.signer(), key)
+        }
+        SeatKind::Offer => t.obj().as_ref() == Some(obj) && t.to().iter().any(|k| same_person(pp, k, key)),
+        _ => false,
+    }
+}
+
+/// The held rows (by index) that end the `moderate` seat of the key `key` ([`seat_key`]) over `obj`, read from what the seat lane reads as an end
+/// (`ends_of`: a counted unseat of the duty or of the member seat ends the seat of the key it NAMES) and what a person ends themselves, which is
+/// the person's from any device ([`same_person`]): the resignation, and a lay-down of a seat of theirs. Only ends that count for the reader
 /// are read (`cut().counts`, not stale): a recall that is contested, cut or behind the reader's line ends nothing. Whose seat ended is the seat
 /// lane's answer, never a person comparison of a named key. `moderation.py` `seat_ends`.
 pub fn seat_ends<R: SeatRow, S: CutSpec<R>>(
@@ -2946,7 +2993,7 @@ pub fn seat_ends<R: SeatRow, S: CutSpec<R>>(
     law: &SeatLaw,
     q: &Seats<'_, '_, R, S>,
     pp: &Persons<'_, R>,
-    signer: &R::Key,
+    key: &R::Key,
     obj: &ObjOf<R>,
 ) -> Vec<usize> {
     let by: BTreeMap<&R::Id, &R> = c.cs().iter().map(|&i| (c.g.row(i).id(), c.g.row(i))).collect();
@@ -2962,18 +3009,19 @@ pub fn seat_ends<R: SeatRow, S: CutSpec<R>>(
                 && r.target().is_none()
                 && r.resigns()
                 && r.obj().as_ref() == Some(obj)
-                && same_person(pp, r.signer(), signer);
+                && same_person(pp, r.signer(), key);
             resigns
                 || ends_of(Some(law), &by, r).iter().any(|(k, sc, o)| {
                     o.as_ref() == Some(obj)
                         && matches!(*sc, Some("moderate") | Some("duty") | Some("member"))
-                        && *k == signer
+                        && *k == key
                 })
+                || lays_down(&by, pp, r, key, obj)
         })
         .collect()
 }
 
-/// Whether row `x` (index), signed by `signer`, COUNTS at this reader (CC 4.5.13, "A moderator's withhold"; `REPORTS.md` R1 and R4): unless (a) an end
+/// Whether row `x` (index) COUNTS, read for the seat of `key` (the one the act stands on, [`seat_key`]: for a withdrawal, the withhold's), at this reader (CC 4.5.13, "A moderator's withhold"; `REPORTS.md` R1 and R4): unless (a) an end
 /// of its signer's seat is in its own past and no later seating of the key in `moderate` stands after it there (a moderator recalled and seated
 /// again counts again), or (c) a seat end is held, the row is not in that end's past, and no row the READER signed (any device of its person) has
 /// the row in its past and not the end. No arrival order and no instant is read. `moderation.py` `row_counts`.
@@ -2984,15 +3032,15 @@ pub fn row_counts<R: SeatRow, S: CutSpec<R>>(
     q: &Seats<'_, '_, R, S>,
     pp: &Persons<'_, R>,
     x: usize,
-    signer: &R::Key,
+    key: &R::Key,
     obj: &ObjOf<R>,
     own: Option<&R::Key>,
 ) -> bool {
-    let ends = seat_ends(c, law, q, pp, signer, obj);
+    let ends = seat_ends(c, law, q, pp, key, obj);
     let anc: Vec<usize> = in_past_of(&c.g, c.cs().iter().copied(), x);
     let p = Past::new(&c.g, x, &anc);
     let seats = |m: &R| m.scope().is_some_and(|s| matches!(s.as_ref(), "moderate" | "duty"));
-    if ends.iter().any(|&e| c.g.in_past(e, x) && !seated_after(&p, obj, signer, c.g.row(e).id(), seats)) {
+    if ends.iter().any(|&e| c.g.in_past(e, x) && !seated_after(&p, obj, key, c.g.row(e).id(), seats)) {
         return false;
     }
     // (an end in the row's own past is settled above: the key was seated again after it)

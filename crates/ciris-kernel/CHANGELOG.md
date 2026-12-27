@@ -25,7 +25,7 @@ removed only on a report that nobody answered and on which no ballot was counted
 - `ModerationRow::landing_of` (default none): on the row where a report's ballots landed, the report it landed.
 - Seat lane, new and public: `seat::lifts_of`, `seat::seat_ends`, `seat::row_counts`, `seat::persons_over` and `seat::same_person` (the persons reading is built once per withhold); `moderation::flag_readings` and `moderation::word_of` (the item's withholds read once). A withhold counts at a reader unless an end of its
   signer's seat is in its past and the key was not seated again after it there, or a seat end is held that it is not in the past of and no row the reader (any device of their person) signed has it in its past and not
-  the end. A counted unseat ends the seat of the key it names only.
+  the end. The seat is the one the act stands on (`seat::seat_key`, new and public): its signer's own where that key holds the duty at the head the act names, else that of the key it speaks for. A counted unseat ends the seat of the key it names only; a lay-down and a resignation end the person's seats, from whichever device they were signed.
 
 **An agent's or a node's key** (`models/causal_kernel/KEY_KIND.md`; the model first)
 

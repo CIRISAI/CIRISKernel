@@ -3308,8 +3308,8 @@ plant "reports: a withhold that fell goes before one its signer took back (falle
 plant "reports: only a standing withhold is read (only_standing_read)" src/moderation.rs '        words.push(*word);' '        if *word == ReportWord::Standing {
             words.push(*word);
         }'
-plant "reports: every withhold whose seat ended gates, the void ones too (seat_end_gates)" src/moderation.rs '    if !row_counts(c, law, &q, &pp, fi, f.signer(), &obj, own) {' '    if false && !row_counts(c, law, &q, &pp, fi, f.signer(), &obj, own) {'
-plant "reports: a withdrawal after the seat's end is a keep (late_withdrawal_keeps)" src/moderation.rs 'filter(|&w| row_counts(c, law, &q, &pp, w, f.signer(), &obj, own)).collect();' 'filter(|&w| true || row_counts(c, law, &q, &pp, w, f.signer(), &obj, own)).collect();'
+plant "reports: every withhold whose seat ended gates, the void ones too (seat_end_gates)" src/moderation.rs '    if !row_counts(c, law, &q, &pp, fi, &key, &obj, own) {' '    if false && !row_counts(c, law, &q, &pp, fi, &key, &obj, own) {'
+plant "reports: a withdrawal after the seat's end is a keep (late_withdrawal_keeps)" src/moderation.rs 'filter(|&w| row_counts(c, law, &q, &pp, w, &key, &obj, own)).collect();' 'filter(|&w| true || row_counts(c, law, &q, &pp, w, &key, &obj, own)).collect();'
 plant "reports: a report with the release in its past is read as answered (release_in_past_unread)" src/moderation.rs '            if ends.iter().any(|&e| c.g.in_past(e, ri)) {
                 continue;' '            if false && ends.iter().any(|&e| c.g.in_past(e, ri)) {
                 continue;'
@@ -3327,14 +3327,16 @@ plant "reports: another moderator's keep is not read after a withhold fell (out_
 plant "reports: the report by itself does not read a keep after a withhold fell" src/moderation.rs 'return if r.keep || r.vote == Vote::For { ReportState::Keep }' 'return if r.vote == Vote::For { ReportState::Keep }'
 plant "reports: a withhold that answers no report does not hold the item (item_withhold_unread)" src/moderation.rs '        if !stands.is_empty() {' '        if false && !stands.is_empty() {'
 plant "reports: a lifted withhold that answers no report does not gate the item" src/moderation.rs '        } else if !others.is_empty() {' '        } else if false && !others.is_empty() {'
-plant "reports: a keep falls with its signer's seat (keep_as_act_in_force)" src/moderation.rs '    row_counts(c, law, &q, &pp, i, r.signer(), &obj, own)
-}' '    row_counts(c, law, &q, &pp, i, r.signer(), &obj, own) && crate::seat::lone_act_in_force(c, law, spec, keep, own, "moderate")
+plant "reports: a keep falls with its signer's seat (keep_as_act_in_force)" src/moderation.rs '    row_counts(c, law, &q, &pp, i, &seat_key(c, law, spec, i, &obj), &obj, own)
+}' '    row_counts(c, law, &q, &pp, i, &seat_key(c, law, spec, i, &obj), &obj, own) && crate::seat::lone_act_in_force(c, law, spec, keep, own, "moderate")
 }'
 plant "reports: a keep by a member who is no moderator counts" src/moderation.rs '    if !c.concluded(i) || !held_at_head(c, law, spec, i, &obj, "moderate") {' '    if !c.concluded(i) || (false && !held_at_head(c, law, spec, i, &obj, "moderate")) {'
 plant "reports: cannot say removes the item (cannot_say_removes)" src/moderation.rs '                ReportWord::Lifted | ReportWord::CannotSay => Item::Gated,' '                ReportWord::Lifted => Item::Gated,
                 ReportWord::CannotSay => Item::Removed,'
 
-plant "reports: a recalled and seated again moderator never counts again (reseat_unread)" src/seat.rs '&& !seated_after(&p, obj, signer, c.g.row(e).id(), seats)) {' '&& true) {'
+plant "reports: a lay-down is read only for the key that signed it (lay_down_by_key)" src/seat.rs '                || lays_down(&by, pp, r, key, obj)' '                || (false && lays_down(&by, pp, r, key, obj))'
+plant "reports: an act stands on the signing key's seat, whichever key holds it (seat_of_signer)" src/seat.rs '    if holds.contains(r.signer()) {' '    if true || holds.contains(r.signer()) {'
+plant "reports: a recalled and seated again moderator never counts again (reseat_unread)" src/seat.rs '&& !seated_after(&p, obj, key, c.g.row(e).id(), seats)) {' '&& true) {'
 
 # a key's kind across its records (0.15.1), caught by tests/key_kind.rs (fixture key_kind.json, check_key_kind.py)
 plant 'kind: the owner reading ignores a machine'\''s record' src/seat.rs 'registered && !bound && !machine_of_person(law, spec, rows, gate, owner)' 'registered && !bound'
