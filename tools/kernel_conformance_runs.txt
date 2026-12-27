@@ -83,6 +83,7 @@ the person line reads the key view (check_key_person.py)
 the protocol set against check_acts.py
 the roster merge against check_roster_merge.py
 the route row in force (route_row.py case table)
+the route row in force, a chain held in part (check_route_row.py GAPS)
 the route row in force, an eviction presented as withdrawals (check_route_row.py histories)
 the route row in force, a pinned seat and an ended key (check_route_row.py histories)
 the route row in force, histories built row by row (check_route_row.py)
@@ -204,6 +205,7 @@ the heads and cites the next change must name (check_next_names.py)
 the policy cell target_voice (check_target_assent.py)
 the target's silence past the cited row (check_lone_silence.py)
 what an item is under a moderator's withhold (check_moderation.py items)
+what a report is after a withhold (check_reports.py)
 a contact has ended (check_contact_end.py)
 a node takes or refuses a row from a peer (check_refused_peer.py)
 an unset host fact never turns a refusal into a yes
@@ -236,4 +238,5 @@ the host's answer for a room against check_election.py (locked, since, id)
 the moderator election's acceptances against check_election.py and check_election_close.py
 the election and the lock read alike for every reader
 the pass's memo of the lock against the model's rows concluded
+a key's kind across its records (check_key_kind.py)
 the lock's shortcuts against the seats

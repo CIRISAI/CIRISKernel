@@ -1,6 +1,6 @@
 # The seat rules of 0.14.0
 
-Text: CIRISConstitution rc24 at `c5bf97f0`. Model: `seat.py`, checked by `check_duty_seats.py`, `check_delegation.py`, `check_keeps.py`,
+Text: CIRISConstitution rc24 at `c44b7c16`. Model: `seat.py`, checked by `check_duty_seats.py`, `check_delegation.py`, `check_keeps.py`,
 `check_lock_table.py`, `check_lock_classes.py` and `check_presenter.py`. Crate: `seat` (`deputy_edge`, `record_duties`, `keeps_counts`).
 
 ## 1. A deputy's edge seats nobody (CC 4.5.5)

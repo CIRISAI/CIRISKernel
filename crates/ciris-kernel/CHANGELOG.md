@@ -1,5 +1,52 @@
 # Changelog — ciris-kernel
 
+## [0.15.0]
+
+Pinned text: CIRISConstitution `v1.0-rc24` (`c44b7c16`). The report rules are agreed with the Constitution and get their sentences in its next edition; until then its CC 8.3.4 lists them as open.
+
+**What a user notices.** A reported item no longer disappears for want of votes because a moderator acted on it. An item whose withhold the moderator took back is
+shown again; one the members lifted stays behind the consent gate; one whose withhold fell with the moderator's seat is gated, or shown where another moderator or the members kept
+it; an item a moderator kept stays kept after that moderator leaves; and where several reports of one item were made, a decision on one (a keep, a count of ballots, a withhold) answers the others too, except one made after that decision was seen. An item is
+removed only on a report that nobody answered and on which no ballot was counted. Where the host cannot say, the item is gated, never removed.
+
+**Breaking for a host** (`models/causal_kernel/REPORTS.md`, rules R1 to R13; the model first)
+- **One reading.** `moderation::report_word` (words `ReportWord::{NotAnswered, Standing, TakenBack, Lifted, OutOfForce, CannotSay}`, non-exhaustive) is the one
+  reading of a report after a withhold, computed from the rows beside `seat::content_withhold`. `Readings` loses `withhold` and `lifted` and gains `word`; it is
+  `#[non_exhaustive]` now: build it with `Readings::new(opened, vote)` and set `keep`, `taken_down` and `word` (`report_word`). `report_state` reads `word`.
+- **`moderation::item_state`** has new inputs and reads the same word: `(c, law, spec, item, own, reports: &[ItemReport], &window, now, cannot_say, report_class)`; it no
+  longer takes `same_author` or `vote`/`window_closed` (every report states its own `Readings`; present each as `ItemReport::new(id, readings)` and set `landing`
+  (the row where its ballots landed) and `keep_row` where you hold them). `Item` is non-exhaustive and gains `Removed` and `TakenDown`. `item_held_for` still
+  takes `same_author`.
+- **`moderation::keep_counts`** (new): whether a moderator's approve-to-keep counts. Fill `Readings::keep` from it, no longer from `seat::act_in_force`: a keep does not fall
+  with its signer's seat.
+- **A fact the host does not give reads `cannot_say`: gated, never removed.**
+- **The producer's duty (R9).** A new report after a release (a withdrawal of the withhold, or a lift) is a new matter only where it has the release in its past:
+  a producer that holds the release names it (`refs.also.cites` or its head). A report that does not name it is answered by the withhold's end.
+- `ModerationRow::landing_of` (default none): on the row where a report's ballots landed, the report it landed.
+- Seat lane, new and public: `seat::lifts_of`, `seat::seat_ends`, `seat::row_counts`, `seat::persons_over` and `seat::same_person` (the persons reading is built once per withhold); `moderation::flag_readings` and `moderation::word_of` (the item's withholds read once). A withhold counts at a reader unless an end of its
+  signer's seat is in its past and the key was not seated again after it there, or a seat end is held that it is not in the past of and no row the reader (any device of their person) signed has it in its past and not
+  the end. The seat is the one the act stands on (`seat::seat_key`, new and public): its signer's own where that key holds the duty at the head the act names, else that of the key it speaks for. A counted unseat ends the seat of the key it names only; a lay-down and a resignation end the person's seats, from whichever device they were signed.
+
+**An agent's or a node's key** (`models/causal_kernel/KEY_KIND.md`; the model first)
+
+What a user notices: an agent's or a node's key can no longer become an owner, a founder or a voter by a later `user` or `accord_holder` record of its own: where its owner-binding was withdrawn or not held, the kernel used to read such a key as an owner, and now it reads it as a machine's in every reading. A key that was taken and then evicted from a person's roster cannot turn the whole person into a machine by signing an `agent` record of itself; the person's other devices keep their votes and the person keeps what they own. A machine's key whose `node` or `agent` record states an end stays ended: a later `user` record of it gives it no longer term.
+
+New for a host:
+- `SeatRow::target_kind() -> Option<MachineKind>` (default `None`, which types nobody) and `seat::MachineKind::{Node, Agent}` (non-exhaustive): the `{target_kind}` of an owner-binding. Present it from the family name's dimension (WIRE_MAP 7.2).
+- `seat::is_machine_key(c, law, spec, k)` and `seat::is_machine_person(c, law, spec, k)`: the two asks of the one reading. The first asks the KEY (a row the key signed itself types it `node` or `agent`, whatever else is held and whatever became of the key since); the second asks the PERSON a genesis key names, which a typing row types only where it stands against the key's ends (in the end's past, or named by it). Fill a caller's fact (a trust-root grant's or a manifest's `identity`) by them.
+- A row another key signs over a key types nobody, however it is held (`CutSpec::held_records`).
+- A host that remembers an owner's answer drops it when any record of the owner's key arrives.
+
+Changed answers: only the cases above: a key typed a machine's by one of its own records, and a `user` record after it. A key no row types is read as before, with one lookup. An agent known only by its owner-binding's `target_kind` is now recognised as one by `agent_keys` and `agent_keys_of`, so it is in no count of members and its consent is read as an agent's.
+
+**The route row in force** (`route::in_force`). A device that restates its address many times keeps a usable one: with the newest row and the row it supersedes held, that row
+is in force, and the answer no longer asks for the rows before them. A reader that still holds an older row, and not the rows between, is `Undecided` as before. No rule and no API changes.
+
+**The rest.** `check_call_groups.py` holds which MLS rows of a room's other calls a store may leave out of a question (ADOPTING). `conferral_content.json` gains a reader's own reply as the acknowledgement that keeps a message after its key's removal. `check_reports.py` and its fixture section (`moderation.json` `reports`), `tests/moderation.rs` `what_a_report_is_after_a_withhold`, and a crate plant for every
+model plant.
+
+Ruled 2026-12-26: a duty seat held by a minor counts until the members recall it, and no node reads an age row for who holds a duty. The models of the void of a duty appointment (`MinorVoid.tla`, `MinorVoid.lean`, `VoidAt`, `Inv_GraduationLeavesVoid`, `Inv_VoidKeepsWhatStandingLifts`) are removed; `MinorSuspend.tla` and `StandingProtection.tla` read a person's band only for standing protection. No crate source changes for this.
+
 ## [0.14.0]
 
 The seat rules of CIRISConstitution rc24 `c5bf97f0` (rules page `models/causal_kernel/SEAT_RULES_0_14.md`, each rule with its sentence, a case and a planted break).

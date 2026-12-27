@@ -1,0 +1,86 @@
+# What a report is after a withhold
+
+Model: `moderation.py` (`seat_key`, `seat_ends`, `row_counts`, `withhold_reading`, `report_word`, `report_result`, `item_result`), checked by
+`check_reports.py`. Text: CC 4.5.13 at `v1.0-rc24`, which gets these sentences in its next edition (CC 8.3.4 lists them as open). Before 0.15.0
+`report_state` read only whether a withhold stands, so an item whose withhold was taken back after the window closed with no vote was removed, and
+`item_state` showed an item whose withhold was out of force.
+
+## The rules
+1. **R1 A withhold counts.** A withhold is a `content_class:*` flag on the item signed by a holder of `moderate` at the head it names. It counts at
+   a reader unless (a) the end of its signer's seat is in the withhold's own past, or (c) the seat's end is held, the withhold is not in that
+   end's past, and no row the reader signed has the withhold in its past and not the end. In (a) and (c) the row answers nothing and is as if not
+   held. No arrival order and no instant is read. **The seat** is the one the act stands on: the seat its signer's own key holds at the head it
+   names, else the seat held there by the key its signer speaks for (a moderator acts from any live device). A counted end or a counted removal
+   from the room ends the seat of the key it names. A lay-down and a resignation are the person's: they end the person's seats, whichever of
+   their devices signed.
+2. **R2 It answers reports.** A counting withhold answers every report of its item, except a report that has the withhold's end in its past, or
+   whose window's landing is in the withhold's past. Reports of one item are one matter.
+3. **R3** An answered report is never removed for want of votes, and its votes are not tallied (a moderator acted), except as R6 says.
+4. **R4 Taken back.** A withdrawal by the withhold's signer (any live device of the person) that ended a standing withhold: the item is shown
+   again. The withdrawal is a keep only where it counts by cases (a) and (c) of R1, read for the withdrawal against the end of the seat the
+   withhold stood on; it needs no head. A
+   withdrawal signed after the seat's end ends the withhold but is no keep: read as R6.
+5. **R5 Lifted.** Lifted by the members: consent-gated, never plain again. Withdrawal in the lift's past: taken back (shown); lift in the
+   withdrawal's past: lifted (gated); neither in the other's past: gated.
+6. **R6 Out of force.** A counting withhold whose signer's seat ended with no clean receipt by another holder of `moderate`. A clean receipt keeps
+   it standing. Another moderator's approve-to-keep that counts then keeps the item. Else the votes are read, those of all the item's reports
+   together (R10): shown where every count kept it and at least one did; anything else gates; never removed. Those counts answer a later report as
+   any count does. It gates only through a report the withhold answered: an unreported item is shown.
+7. **R7** Where the host cannot say (a reading waits or a fact is not given), the item is gated and never removed.
+8. **R8** One reading per report (not answered, standing, taken back, lifted, out of force, cannot say) that `report_result` and `item_result`
+   both use, so they never disagree.
+9. **R9** A new report after a release is a new matter only where it has the release in its past: a producer that holds the release names it.
+
+10. **R10** Several reports of one item: below.
+11. **R11 A moderator's approve-to-keep counts** by the cases of R1, its signer having held `moderate` at the head it names (`keep_counts`). It is
+    not an act that must stay in force: one signed before its signer's seat ended goes on counting, receipt or none. Before 0.15.0 a host read it
+    with `act_in_force`, so an item a moderator kept could be removed because that moderator left.
+12. **R12 The item under a withhold that answers no report.** A withhold signed after the votes of a report landed, with the landing in its past,
+    answers no report of that window (R2) and still holds the item while it stands, and gates it once lifted. Taken back, it leaves what the
+    earlier count decided: the withdrawal is a keep for the reports the withhold answered and for no other.
+13. **R13 Several withholds that answer one report.** Held while any stands; else gated where any was lifted; else shown where any was taken back (the
+    withdrawal is a moderator's keep); else, where they all fell, R6.
+
+Votes beside a moderator's keep decide nothing on that report, and still answer a later report that has the keep in its past and not the votes.
+
+A takedown under a legal basis, a contested count and a private report stay as they are.
+
+## What the model reads
+The seat end of a signer is its own lay-down of `moderate`, a counted unseat naming it, or its person's resignation (`seat_ends`). R6 is the end rule of
+`seat.act_in_force` (E1 to E8, receipts included). The item over several reports is the first of these that any
+report reads: taken down, removed, held, gated, shown. Cases and plants: `check_reports.py` (93 cases in both arrival orders; 20 plants).
+
+## Settled with the text's owner
+- A withhold signed after an undefended close stands and is held ("gated" meant only "never removed").
+- A signer may always withdraw their own row. A withdrawal that fails (a) or (c) still ends the withhold, is no keep, and reads as out of force
+  (R6), also where another holder's clean receipt had kept the withhold standing: gated without votes, shown where `for` carried.
+- An answered report's votes are not tallied at all (R3), except R6.
+- The seat's end is read as the member's lay-down of the duty, a counted unseat (the members' recall, or their removal of the member from the room) or the member's own resignation from the
+  room, each with a case for (a), (b), (c) and the reader's own row.
+
+## What the model reads as an end (R1, R4)
+`seat_ends` takes the ends from `seat.ends_of` and the member's resignation. A counted unseat ends the seat of the key it NAMES, not of its
+person: a recall naming another key of the moderator's person ends nothing here (case: the withhold stands, held). A resignation is its
+person's from any device, as the seat lane reads it (the link must be in the row's own past). Whose seat ended is the seat lane's answer
+(`act_in_force`); `same_person` is kept for who signed a withdrawal and for the reader. A lay-down is the person's and ends both seats of a person seated by
+two keys, and it is read from any device of theirs, the one that signed the withhold or another (`lays_down`; plant `lay_down_by_key`). A withhold
+signed on a device that holds no seat stands on the seat of the key it speaks for, so a recall naming that key ends it (`seat_key`; plant
+`seat_of_signer`). A counted unseat naming one of a person's two seated keys ends that key's seat only, so the withhold by the other key stands (case). An end is
+relevant to a row only where no later seating of that key in `moderate` stands after it in the row's own past (`seat.seated_after`): a
+moderator recalled and seated again counts again (cases; plant `reseat_unread`). `seat_ends` reads only ends that count for the reader
+(`cut().counts`, not stale); a recall whose count is contested by a concurrent removal of a voice is not concluded and ends nothing (case; the
+filter has no plant of its own: such a row never concludes in the model's world).
+
+## R10 Several reports of one item (settled with the text's owner)
+A decision on one report answers every other report of the item that does not
+have the decision in its past. A decision is a moderator's act that counts (a withhold, a keep) or a count of ballots, whatever it carried, and
+one that is concurrent with the report answers it too. A report is undefended only where no decision answers it and no ballot was counted on it. A
+report that has a decision in its past is a new matter as to that decision, so an item decided once is still removed on a later report that names the
+decision and that nobody answers.
+Each report is read first with the others' decisions (`moderation._effective`), and the readings are then combined in the order above
+(`moderation.combine_reports`). Within one report: taken down first; a moderator's
+act that counts decides as R3 to R6 say, and no ballots are tallied beside it; else over the counts: kept only where every count kept it,
+otherwise gated (one counted but uncarried is enough once the window closed); else removed once closed, shown while open. A report that has
+the decision in its past is a new matter and is read alone. Only COUNTED ballots answer another report: ballots in a window a withhold answered
+were set aside and answer nothing, unless that withhold fell (R6). A contested count sets no gate and writes no tombstone (CC 4.5.13): it answers the item's other reports like any count, and keep beside contested is shown; contested alone is shown. Cases and plants `r10_no_inherit`,
+`set_aside_answers`, `keep_beats_against` in `check_reports.py`.

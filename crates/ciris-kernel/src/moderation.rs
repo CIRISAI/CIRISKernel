@@ -15,7 +15,7 @@
 //! 2. [`ReportState::Gated`] where a moderator's withhold stands (it is immediate: "a withhold is immediate"), or where
 //!    the members' lift undid a withhold or a takedown inside its window: "An item restored by a lift returns
 //!    consent-gated, behind the interstitial below, and is never restored to plain view." A lift is read as the flag
-//!    [`Readings::lifted`] ([`LiftStanding::Lifted`], and the act it lifted no longer in force).
+//!    `ReportWord::Lifted` ([`LiftStanding::Lifted`], and the act it lifted no longer in force).
 //! 3. [`ReportState::Open`] with no window: "a report filed privately with the duty holder opens no window".
 //! 4. [`ReportState::Keep`] where a moderator's approve-to-keep is held (at once, at any point in the window: "A moderator
 //!    acts unilaterally ... by a single signature, at any point in the window"), or the members' vote-to-keep carried
@@ -122,22 +122,50 @@ impl Vote {
     }
 }
 
-/// What the caller's lanes conclude about one report.
+/// What a report is, in the one reading both [`report_state`] and [`item_state`] use (`REPORTS.md` R8): whether a counting withhold answers it,
+/// and how.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum ReportWord {
+    /// No counting withhold answers it: the window and the votes read it.
+    NotAnswered,
+    /// A counting withhold stands: the item is held.
+    Standing,
+    /// The withhold was ended by its signer's withdrawal that counts: the item is shown again.
+    TakenBack,
+    /// The members lifted it: consent-gated, never plain again.
+    Lifted,
+    /// The withhold's signer's seat ended with no clean receipt: it no longer stands, so another moderator's keep or the votes are read (a keep, or
+    /// `for` carried, keeps; else gated).
+    OutOfForce,
+    /// A reading waits or a fact is not given: gated, never removed.
+    CannotSay,
+}
+
+/// What the caller's lanes conclude about one report. Build it with [`Readings::new`].
 #[derive(Clone, Copy, Debug)]
+#[non_exhaustive]
 pub struct Readings<T> {
     /// The instant the report's window opened at the caller's node (its holding of the `content_class:reported` row
     /// raised in the room); `None` for a report filed privately with the duty holder, which opens no window.
     pub opened: Option<T>,
-    /// A moderator's approve-to-keep is held ([`crate::seat::act_in_force`] over it).
+    /// A moderator's approve-to-keep is held and counts: [`keep_counts`] over it, never [`crate::seat::act_in_force`] (a keep signed before its signer's
+    /// seat ended goes on counting, so an item a moderator kept is not removed because that moderator left).
     pub keep: bool,
-    /// A moderator's withhold stands ([`crate::seat::act_in_force`]: concluded, live, not lifted).
-    pub withhold: bool,
-    /// The members' lift undid a withhold, or a takedown inside its window ([`lift_standing`] is [`LiftStanding::Lifted`]).
-    pub lifted: bool,
+    /// What a counting withhold makes of the report ([`report_word`]); [`ReportWord::NotAnswered`] where none answers it.
+    pub word: ReportWord,
     /// A duty holder's takedown notice under a legal basis stands ([`crate::withdraws::taken_down`] is not empty).
     pub taken_down: bool,
     /// The members' count ([`Vote::read`]).
     pub vote: Vote,
+}
+
+impl<T> Readings<T> {
+    /// A report opened at `opened` (`None`: filed privately) with the members' `vote`; no keep, no withhold, no takedown. Set the fields it
+    /// answers.
+    pub fn new(opened: Option<T>, vote: Vote) -> Self {
+        Readings { opened, keep: false, word: ReportWord::NotAnswered, taken_down: false, vote }
+    }
 }
 
 fn elapsed<T: Ord + Copy + Sub<Output = T>>(from: T, secs: T, now: T) -> bool {
@@ -151,8 +179,13 @@ pub fn report_state<T: Ord + Copy + Sub<Output = T>>(w: &WindowSpec<T>, r: &Read
     if r.taken_down {
         return ReportState::TakenDown;
     }
-    if r.withhold || r.lifted {
-        return ReportState::Gated;
+    match r.word {
+        ReportWord::Standing | ReportWord::Lifted | ReportWord::CannotSay => return ReportState::Gated,
+        ReportWord::TakenBack => return ReportState::Open,
+        ReportWord::OutOfForce => {
+            return if r.keep || r.vote == Vote::For { ReportState::Keep } else { ReportState::Gated };
+        }
+        ReportWord::NotAnswered => {}
     }
     let Some(opened) = r.opened else { return ReportState::Open };
     if r.keep {
@@ -216,6 +249,10 @@ pub trait ModerationRow: Row {
     }
     /// On a `withdraws` of a content flag: the row it withdraws. Default: none.
     fn flag_withdraws(&self) -> Option<&Self::Id> {
+        None
+    }
+    /// On the row where a report's ballots landed (the window's landing): the report it landed. Default: none.
+    fn landing_of(&self) -> Option<&Self::Id> {
         None
     }
 }
@@ -456,15 +493,20 @@ pub fn objections_missing<K: Ord + Clone, T: Ord + Copy + Sub<Output = T>>(
     Missing { needed, unheard }
 }
 
-/// What an item is, from the concluded rows (CC 4.5.13, "A moderator's withhold").
+/// What an item is, from the concluded rows (CC 4.5.13, "A moderator's withhold"; `REPORTS.md`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Item {
-    /// No withhold stands, none was lifted and no vote went against it.
+    /// No withhold stands and nothing gates it.
     Shown,
-    /// After a lift or a vote against: consent-gated, never plain.
+    /// After a lift, a vote against or a withhold out of force: consent-gated, never plain.
     Gated,
     /// Held by a withhold that stands.
     Held,
+    /// A report of it was undefended: no decision answered that report, no ballot was counted on it, and its window closed (R10).
+    Removed,
+    /// A duty holder's takedown notice under a legal basis stands.
+    TakenDown,
 }
 
 /// A withhold that stands: the flag row, its signer and its class.
@@ -481,7 +523,7 @@ pub struct Flag<I, K> {
 /// [`item_state`]'s answer.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ItemRead<I, K> {
-    /// Held, gated or shown.
+    /// The item.
     pub item: Item,
     /// Every withhold that stands, ascending by id: "the flag" for a single display is the first.
     pub flags: Vec<Flag<I, K>>,
@@ -490,33 +532,28 @@ pub struct ItemRead<I, K> {
     pub needs: Vec<String>,
 }
 
-/// What an item is (CC 4.5.13, "A moderator's withhold"). A WITHHOLD is a `content_class:{class}` row against the item
-/// ([`ModerationRow::flag_item`]), signed by a holder of `moderate` at the head it names ([`crate::seat::content_withhold`]: a flag that names no
-/// head, or whose signer holds no such duty there, is the proposal that opens the window, and no withhold). It is a lone act of that duty and
-/// reads through the end rule (E1 to E8) as slash, takedown and quarantine do, with no carve-out. It ends by its signer's withdrawal
-/// ([`ModerationRow::flag_withdraws`]), or by the members' lift (`moderation_overturn`). Another moderator's act does not end it (a second flag
-/// is a second withhold) and a reconsideration row alone ends nothing. [`Item::Held`] while any withhold stands; [`Item::Gated`] after a lift or
-/// where the members' `vote` gated it (never plain): it went against, or `window_closed` and votes were counted and nothing carried
-/// ([`Vote::Uncarried`]); else [`Item::Shown`]. `window_closed`: the report's window has closed at the caller's instant. `report_class`: the class a vote against gates under
-/// (`reported`). [`report_state`] is untouched; a host passes `withhold` to it as `item != Shown` where it wants one word. Persist passed
-/// `withhold: false` until this read. `moderation.py`'s `item_state`.
-#[allow(clippy::too_many_arguments)]
-pub fn item_state<R, S>(
-    c: &Concluded<'_, R>,
-    law: &crate::seat::SeatLaw,
-    spec: &S,
-    same_author: &dyn Fn(&R::Key, &R::Key) -> bool,
-    item: &R::Id,
-    own: Option<&R::Key>,
-    vote: Vote,
-    window_closed: bool,
-    report_class: &str,
-) -> ItemRead<R::Id, R::Key>
-where
-    R: ModerationRow + crate::seat::SeatRow,
-    S: crate::cut::CutSpec<R>,
-{
-    use crate::seat::{content_withhold, Withhold};
+/// One report of an item as the host reads it. Build it with [`ItemReport::new`]; `readings.word` is set by [`item_state`] (the host's value is ignored).
+#[derive(Clone, Debug)]
+#[non_exhaustive]
+pub struct ItemReport<I, T> {
+    /// The report row's id (the row `content_class:reported`, the window's opening).
+    pub id: I,
+    /// What the host's lanes conclude about it: the window's opening instant, a keep, a takedown, the vote.
+    pub readings: Readings<T>,
+    /// The row where its ballots landed, if the host states one: a report that has it in its past is a new matter (R10).
+    pub landing: Option<I>,
+    /// The moderator's keep row, if the host states one: a report that has it in its past is a new matter (R10).
+    pub keep_row: Option<I>,
+}
+
+impl<I, T> ItemReport<I, T> {
+    /// A report with no stated landing and no stated keep row.
+    pub fn new(id: I, readings: Readings<T>) -> Self {
+        ItemReport { id, readings, landing: None, keep_row: None }
+    }
+}
+
+fn flags_of<R: ModerationRow + crate::seat::SeatRow>(c: &Concluded<'_, R>, item: &R::Id) -> Vec<usize> {
     let mut idx: Vec<usize> = c
         .cs()
         .iter()
@@ -527,29 +564,285 @@ where
         })
         .collect();
     idx.sort_by(|&a, &b| c.g.row(a).id().cmp(c.g.row(b).id()));
-    let (mut stands, mut lifted): (Vec<usize>, Vec<usize>) = (Vec::new(), Vec::new());
-    for i in idx {
-        let w = content_withhold(c, law, spec, c.g.row(i).id(), own);
-        if w == Withhold::No || withdrawn(c, same_author, i, true) {
-            continue;
+    idx
+}
+
+/// The withholds of an item that count at a reader, read once (the persons reading and the seat reading are built once per withhold, and an item with
+/// no flag costs nothing): each flag's word and the rows that ended it. See [`withhold_reading`].
+pub struct FlagReadings<R: Row> {
+    /// `(flag index, its word, the indices of the rows that ended it)`, ascending by flag id.
+    pub flags: Vec<(usize, ReportWord, Vec<usize>)>,
+    _row: core::marker::PhantomData<R>,
+}
+
+/// Read the withholds of `item` ([`withhold_reading`] for each flag).
+pub fn flag_readings<R, S>(
+    c: &Concluded<'_, R>,
+    law: &crate::seat::SeatLaw,
+    spec: &S,
+    item: &R::Id,
+    own: Option<&R::Key>,
+) -> FlagReadings<R>
+where
+    R: ModerationRow + crate::seat::SeatRow,
+    S: crate::cut::CutSpec<R>,
+{
+    let flags = flags_of(c, item)
+        .into_iter()
+        .filter_map(|fi| withhold_reading(c, law, spec, fi, own).map(|(w, ends)| (fi, w, ends)))
+        .collect();
+    FlagReadings { flags, _row: core::marker::PhantomData }
+}
+
+/// What the content flag `fi` (an index) is, when it counts at this reader (`REPORTS.md` R1 to R6): `None` where it is no withhold or does not
+/// count (as if not held), else its word and the rows (indices) that ended it (a withdrawal or a lift; the seat's end where it fell out of
+/// force). A signer may always withdraw their own row: a withdrawal that is no keep still ends the withhold and reads as out of force. The
+/// seat lane's own readings carry it: [`crate::seat::content_withhold`], [`crate::seat::lifts_of`], [`crate::seat::row_counts`],
+/// [`crate::seat::lone_act_in_force`]; the seat and persons readings are built once here. `moderation.py` `withhold_reading`.
+pub fn withhold_reading<R, S>(
+    c: &Concluded<'_, R>,
+    law: &crate::seat::SeatLaw,
+    spec: &S,
+    fi: usize,
+    own: Option<&R::Key>,
+) -> Option<(ReportWord, Vec<usize>)>
+where
+    R: ModerationRow + crate::seat::SeatRow,
+    S: crate::cut::CutSpec<R>,
+{
+    use crate::seat::{
+        content_withhold, lifts_of, lone_act_in_force, persons_over, row_counts, same_person, seat_ends, seat_key,
+        Seats, Withhold,
+    };
+    let g = &c.g;
+    let f = g.row(fi);
+    let obj = f.obj()?;
+    if content_withhold(c, law, spec, f.id(), own) == Withhold::No {
+        return None;
+    }
+    let q = Seats::new(c, law, spec, own);
+    let pp = persons_over(c, law, spec, &obj);
+    let key = seat_key(c, law, spec, fi, &obj);
+    if !row_counts(c, law, &q, &pp, fi, &key, &obj, own) {
+        return None;
+    }
+    let lifts = lifts_of(c, &q, f.id());
+    let ws: Vec<usize> = c
+        .cs()
+        .iter()
+        .copied()
+        .filter(|&w| {
+            let x = g.row(w);
+            x.flag_withdraws() == Some(f.id()) && same_person(&pp, x.signer(), f.signer())
+        })
+        .collect();
+    let keeps: Vec<usize> = ws.iter().copied().filter(|&w| row_counts(c, law, &q, &pp, w, &key, &obj, own)).collect();
+    let late: Vec<usize> = ws.iter().copied().filter(|w| !keeps.contains(w)).collect();
+    if !lifts.is_empty() {
+        if keeps.iter().any(|&k| lifts.iter().any(|&l| g.in_past(k, l))) {
+            return Some((ReportWord::TakenBack, keeps));
         }
-        match w {
-            Withhold::Stands => stands.push(i),
-            Withhold::Lifted => lifted.push(i),
+        return Some((ReportWord::Lifted, lifts));
+    }
+    if !keeps.is_empty() {
+        return Some((ReportWord::TakenBack, keeps));
+    }
+    if !late.is_empty() {
+        return Some((ReportWord::OutOfForce, late));
+    }
+    if lone_act_in_force(c, law, spec, f.id(), own, "moderate") {
+        Some((ReportWord::Standing, Vec::new()))
+    } else {
+        Some((ReportWord::OutOfForce, seat_ends(c, law, &q, &pp, &key, &obj)))
+    }
+}
+
+/// Whether a moderator's approve-to-keep, the row `keep`, counts at this reader (CC 4.5.13; `REPORTS.md` R11): it has concluded, its signer held
+/// `moderate` over its room at the head it names, and it counts by the cases a withhold does ([`crate::seat::row_counts`]). It does not fall with its
+/// signer's seat: one signed before the seat ended goes on counting, receipt or none. What [`Readings::keep`] is filled from. `moderation.py`
+/// `keep_counts`.
+pub fn keep_counts<R, S>(
+    c: &Concluded<'_, R>,
+    law: &crate::seat::SeatLaw,
+    spec: &S,
+    keep: &R::Id,
+    own: Option<&R::Key>,
+) -> bool
+where
+    R: ModerationRow + crate::seat::SeatRow,
+    S: crate::cut::CutSpec<R>,
+{
+    use crate::seat::{held_at_head, persons_over, row_counts, seat_key, Seats};
+    let Some(i) = c.g.idx(keep) else { return false };
+    let r = c.g.row(i);
+    let Some(obj) = r.obj() else { return false };
+    if !c.concluded(i) || !held_at_head(c, law, spec, i, &obj, "moderate") {
+        return false;
+    }
+    let q = Seats::new(c, law, spec, own);
+    let pp = persons_over(c, law, spec, &obj);
+    row_counts(c, law, &q, &pp, i, &seat_key(c, law, spec, i, &obj), &obj, own)
+}
+
+/// The one word of a report (or of an item with no report: `report` `None`) from the withholds already read ([`flag_readings`]): see [`report_word`].
+pub fn word_of<R: ModerationRow>(
+    c: &Concluded<'_, R>,
+    read: &FlagReadings<R>,
+    report: Option<&R::Id>,
+    cannot_say: bool,
+) -> ReportWord {
+    if cannot_say {
+        return ReportWord::CannotSay;
+    }
+    let ri = report.and_then(|r| c.g.idx(r));
+    let mut words: Vec<ReportWord> = Vec::new();
+    for (fi, word, ends) in &read.flags {
+        if let Some(ri) = ri {
+            if ends.iter().any(|&e| c.g.in_past(e, ri)) {
+                continue;
+            }
+            if c.cs().iter().any(|&q| c.g.row(q).landing_of() == report && c.g.in_past(q, *fi)) {
+                continue;
+            }
+        }
+        words.push(*word);
+    }
+    // a withdrawal that counts is its signer's approve-to-keep, so it goes before a withhold that merely fell
+    [ReportWord::Standing, ReportWord::Lifted, ReportWord::TakenBack, ReportWord::OutOfForce]
+        .into_iter()
+        .find(|w| words.contains(w))
+        .unwrap_or(ReportWord::NotAnswered)
+}
+
+/// THE ONE READING of a report after a withhold (`REPORTS.md` R2, R7, R8, R9): the withholds of its item that count answer it, except where the
+/// report has what ended the withhold in its past (a new matter), or its window's landing is in the withhold's past. `report` `None`: the item
+/// with no report. `cannot_say`: the host cannot say (a reading waits or a fact is not given): [`ReportWord::CannotSay`], gated, never removed.
+/// Priority where several withholds answer: standing, lifted, taken back, out of force. `moderation.py` `report_word`.
+pub fn report_word<R, S>(
+    c: &Concluded<'_, R>,
+    law: &crate::seat::SeatLaw,
+    spec: &S,
+    item: &R::Id,
+    report: Option<&R::Id>,
+    own: Option<&R::Key>,
+    cannot_say: bool,
+) -> ReportWord
+where
+    R: ModerationRow + crate::seat::SeatRow,
+    S: crate::cut::CutSpec<R>,
+{
+    word_of(c, &flag_readings(c, law, spec, item, own), report, cannot_say)
+}
+
+/// What an item is over ALL its reports (CC 4.5.13, `REPORTS.md` R1 to R10), from the concluded rows. Each report is read by [`report_word`] and, where no
+/// withhold answers it, with the decisions of the item's other reports: a decision on one report (a moderator's keep, or a count of ballots,
+/// whatever it carried) answers every other report that does not have it in its past; the ballots of a window a withhold answered were set aside
+/// and answer nothing, except where the withhold fell out of force: then they are read and answer as any count does. Then: taken down first; a report a
+/// withhold answers reads as [`ReportWord`] says (held, gated, shown), no ballots tallied beside it; else a moderator's keep shows it; else over the
+/// counts, gated where one went against or, the window closed, was uncarried, otherwise shown (a contested count sets no gate); else removed once closed
+/// and shown while open. After a fallen withhold it is shown only where a keep or a count kept it, and never removed. A withhold that stands holds the
+/// item, and a lifted one gates it, also where it answers none of the reports (R12: their votes had landed before it was signed). The item is the worst
+/// of these: taken down, removed, held, gated, shown. With no report it is read by its withholds alone. `window_closed` is read from `w` and `now`. `cannot_say`: a
+/// fact the host does not give ([`ReportWord::CannotSay`]). `report_class`: the class a vote against gates under (`reported`).
+/// `moderation.py` `item_result`.
+#[allow(clippy::too_many_arguments)]
+pub fn item_state<R, S, T>(
+    c: &Concluded<'_, R>,
+    law: &crate::seat::SeatLaw,
+    spec: &S,
+    item: &R::Id,
+    own: Option<&R::Key>,
+    reports: &[ItemReport<R::Id, T>],
+    w: &WindowSpec<T>,
+    now: T,
+    cannot_say: bool,
+    report_class: &str,
+) -> ItemRead<R::Id, R::Key>
+where
+    R: ModerationRow + crate::seat::SeatRow,
+    S: crate::cut::CutSpec<R>,
+    T: Ord + Copy + Sub<Output = T>,
+{
+    let read = flag_readings(c, law, spec, item, own);
+    let (mut stands, mut others): (Vec<usize>, Vec<usize>) = (Vec::new(), Vec::new());
+    for (fi, word, _) in &read.flags {
+        match word {
+            ReportWord::Standing => stands.push(*fi),
+            ReportWord::Lifted => others.push(*fi),
             _ => {}
         }
     }
-    let class = |i: usize| c.g.row(i).flag_class().unwrap_or("").to_string();
-    let against = vote == Vote::Against || (vote == Vote::Uncarried && window_closed);
-    let state = if !stands.is_empty() {
-        Item::Held
-    } else if !lifted.is_empty() || against {
-        Item::Gated
-    } else {
-        Item::Shown
+    let words: Vec<ReportWord> = reports.iter().map(|r| word_of(c, &read, Some(&r.id), cannot_say)).collect();
+    // a decision on report `o` (the row `d`) answers report `k` unless it is another report's and in `k`'s past
+    let past = |k: usize, o: usize, d: &Option<R::Id>| match (d, c.g.idx(&reports[k].id)) {
+        (Some(d), Some(ki)) => k != o && c.g.idx(d).is_some_and(|di| c.g.in_past(di, ki)),
+        _ => false,
     };
-    let mut needs: BTreeSet<String> = stands.iter().chain(lifted.iter()).map(|&i| class(i)).collect();
-    if against {
+    let keep_past = |k: usize, o: usize| past(k, o, &reports[o].keep_row);
+    let landing_past = |k: usize, o: usize| past(k, o, &reports[o].landing);
+    let mut gated_by_votes = false;
+    let mut states: Vec<Item> = Vec::new();
+    for (k, r) in reports.iter().enumerate() {
+        let st = if r.readings.taken_down {
+            Item::TakenDown
+        } else {
+            match words[k] {
+                ReportWord::Standing => Item::Held,
+                ReportWord::Lifted | ReportWord::CannotSay => Item::Gated,
+                ReportWord::TakenBack => Item::Shown,
+                ReportWord::NotAnswered | ReportWord::OutOfForce => {
+                    let fell = words[k] == ReportWord::OutOfForce;
+                    let closed = r.readings.opened.is_some_and(|o| elapsed(o, w.secs, now));
+                    // a moderator's keep answers whatever became of a withhold on its own report; the ballots of a window a withhold answered
+                    // were set aside, unless that withhold fell
+                    let counted = |o: usize| matches!(words[o], ReportWord::NotAnswered | ReportWord::OutOfForce);
+                    if (0..reports.len()).any(|o| reports[o].readings.keep && !keep_past(k, o)) {
+                        Item::Shown
+                    } else {
+                        let votes: Vec<Vote> = (0..reports.len())
+                            .filter(|&o| counted(o) && !landing_past(k, o))
+                            .map(|o| reports[o].readings.vote)
+                            .filter(|v| *v != Vote::None)
+                            .collect();
+                        if votes.iter().any(|v| *v == Vote::Against || (*v == Vote::Uncarried && closed)) {
+                            gated_by_votes = true;
+                            Item::Gated
+                        } else if fell && !votes.contains(&Vote::For) {
+                            Item::Gated
+                        } else if votes.is_empty() && closed {
+                            Item::Removed
+                        } else {
+                            Item::Shown
+                        }
+                    }
+                }
+            }
+        };
+        states.push(st);
+    }
+    // R12: a withhold that counts holds the item while it stands and gates it once lifted, also where it answers no report
+    if !cannot_say {
+        if !stands.is_empty() {
+            states.push(Item::Held);
+        } else if !others.is_empty() {
+            states.push(Item::Gated);
+        }
+    }
+    let state = if reports.is_empty() {
+        match word_of(c, &read, None, cannot_say) {
+            ReportWord::Standing => Item::Held,
+            ReportWord::Lifted | ReportWord::CannotSay => Item::Gated,
+            _ => Item::Shown,
+        }
+    } else {
+        [Item::TakenDown, Item::Removed, Item::Held, Item::Gated]
+            .into_iter()
+            .find(|s| states.contains(s))
+            .unwrap_or(Item::Shown)
+    };
+    let class = |i: usize| c.g.row(i).flag_class().unwrap_or("").to_string();
+    let mut needs: BTreeSet<String> = stands.iter().chain(others.iter()).map(|&i| class(i)).collect();
+    if gated_by_votes {
         needs.insert(report_class.to_string());
     }
     ItemRead {
@@ -573,6 +866,9 @@ pub fn item_held_for<R: ModerationRow>(
 ) -> Viewer {
     if read.item == Item::Shown {
         return Viewer::Shown;
+    }
+    if matches!(read.item, Item::Removed | Item::TakenDown) {
+        return Viewer::Held;
     }
     if !read.needs.is_empty() && read.needs.iter().all(|k| consented(c, same_author, viewer, item, k)) {
         Viewer::ShownByChoice

@@ -227,6 +227,7 @@ GROUP_CHECKS = {
     "links.json": ['check_links'],
     "node_claims.json": ['check_node_claims'],
     "acts_person.json": ['check_acts_by_person'],
+    "key_kind.json": ['check_key_kind'],
     "founding.json": ['check_key_person'],
     "founding_refusal.json": ['check_duty_seats'],
     "signer_links.json": ['check_key_person'],
@@ -248,7 +249,7 @@ GROUP_CHECKS = {
     "mls_m11.json": ['check_commit'],
     "mls_m13.json": ['check_commit'],
     "location.json": ['check_location'],
-    "moderation.json": ['check_moderation'],
+    "moderation.json": ['check_moderation', 'check_reports'],
     "key_end_counts.json": ['check_key_view'],
     "acts.json": ['check_acts'],
     "policy_spec.json": ['check_policy_spec'],
@@ -1961,6 +1962,16 @@ def founding_refusal_cases():
     return {"cases": out, "law": key_person_cases()["law"]}
 
 
+def key_kind_cases():
+    """check_key_kind.py's cases: a key's kind across its records (CC 8.3.4): the key ask, the person ask and the owner of a node, with the
+    rows the reader holds beside them (`held`). tests/key_kind.rs replays it in three arrival orders."""
+    import check_key_kind as KK
+    assert not KK.problems_of_cases() and not KK.id_problems() and not KK.trace_problems()
+    out = KK.fixture(with_refs)
+    out["law"] = key_person_cases()["law"]
+    return out
+
+
 def acts_person_cases():
     """check_acts_by_person.py's cases (R1, R3, R3a): any live device acts for its person; a removed one does not."""
     import check_acts_by_person as AP
@@ -1981,7 +1992,40 @@ def moderation_cases():
     """check_moderation.py's cases (CC 4.5.13, CC 4.5.5): a report's state, held for a viewer, the members' lift."""
     import check_moderation as MDC
     assert not MDC.problems()
-    return MDC.fixture(with_refs)
+    out = MDC.fixture(with_refs)
+    out["reports"] = reports_cases()
+    out["keeps"] = keeps_cases()
+    return out
+
+
+def reports_cases():
+    """check_reports.py's cases (REPORTS.md R1 to R10): the item's state at one reader over a report's rows, each report with its window's
+    opening instant, vote, keep and the rows (landing, keep) a report in its past is a new matter of. The rows concluded are the model's."""
+    import check_reports as CR
+    out = []
+    for name, rows, reports, now, own, item, word in CR.CASES:
+        refs = {}
+        S = CR.conclude(rows)
+        out.append({"name": name, "rows": with_refs(rows, refs), "refs": refs, "concluded": sorted(r["id"] for r in rows if S.C.get(r["id"])),
+                    "reports": [{"id": rid, "opened": r.get("opened"), "vote": r.get("vote", "none"), "keep": bool(r.get("keep")),
+                                 "landing": r.get("landing"), "keep_row": r.get("keep_row")} for rid, r in reports],
+                    "secs": CR.SECS, "now": CR.NOW[now], "own": own, "cannot_say": name in CR.CANNOT, "want_item": item, "want_word": word,
+                    # what each flag on the item is by itself (seat.content_withhold): no | stands | lifted | out
+                    "withholds": {r["id"]: CR.ST.content_withhold(S, r["id"], own) for r in S.Cs if r["kind"].startswith("content_class:")}})
+    return out
+
+
+def keeps_cases():
+    """check_reports.py's keep cases (REPORTS.md R11): does a moderator's approve-to-keep `k1` count at the reader."""
+    import check_reports as CR
+    out = []
+    for name, rows, own, want in CR.KEEPS:
+        refs = {}
+        S = CR.conclude(rows)
+        assert CR.M.keep_counts(S, "k1", own) == want, name
+        out.append({"name": name, "rows": with_refs(rows, refs), "refs": refs, "concluded": sorted(r["id"] for r in rows if S.C.get(r["id"])),
+                    "own": own, "want": want})
+    return out
 
 
 def agent_consent_cases():
@@ -2082,6 +2126,7 @@ def main():
     dump("links.json", under("links.json", lambda: links_cases()), out)
     dump("node_claims.json", under("node_claims.json", lambda: node_claims_cases()), out)
     dump("acts_person.json", under("acts_person.json", lambda: acts_person_cases()), out)
+    dump("key_kind.json", under("key_kind.json", lambda: key_kind_cases()), out)
     dump("founding.json", under("founding.json", lambda: founding_cases()), out)
     dump("founding_refusal.json", under("founding_refusal.json", lambda: founding_refusal_cases()), out)
     dump("signer_links.json", under("signer_links.json", lambda: signer_links_cases()), out)

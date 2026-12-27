@@ -2014,7 +2014,7 @@ def agent_owners(P, k):
 
 
 def is_agent_key(P, k):
-    return k in registered_agents(P) or any("agent" in r for r in key_records(P, k))
+    return "agent" in machine_kinds(P, k)
 
 
 def founding_entries(r, P=()):
@@ -2653,7 +2653,7 @@ def own_keys(by, obj):
 
 
 # ---- the moderator election (CC 4.5.13 "The moderator election", "One result on every node"; CC 4.5.4 rule 2) ----
-# As the text of the Constitution at c5bf97f0 states it (models/causal_kernel/ELECTION.md carries every rule with the
+# As the text of the Constitution at c44b7c16 states it (models/causal_kernel/ELECTION.md carries every rule with the
 # sentence it rests on). NOTHING SIGNED OPENS AN ELECTION. The rows:
 #   ballot      kind `ballot`, `ranking` best first, `of` the election id: the tuple ("election", room, tips), tips the
 #               sorted ids of the latest seating rows that count, or () for a room never seated (the roster's genesis)
@@ -4096,8 +4096,9 @@ class Seats:
         Pc = list(self.S.Cs)
         cls = {}                      # the class of each owner key (owner_class)
         klass = lambda k: cls.setdefault(k, owner_class(Pc, k))
-        # the owner must be a person (or a room key) over THE SET READ: monotone in the held rows, so a registration
-        # arriving later can only make an owner qualify; read at a head's past, a past without it gives no owner
+        # the owner must be a person (or a room key) over THE SET READ: a registration
+        # arriving later can make an owner qualify, and a record of the owner key typed node or agent (machine_kinds) can take it back (CC 8.3.4);
+        # read at a head's past, a past without it gives no owner
         # (MUTATION owner_any_key)
         if "owner_any_key" not in MUT:
             P = list(self.S.Cs)
@@ -5808,10 +5809,16 @@ def registered_agents(P):
     if "agent_by_seat_only" in MUT: return frozenset()
     # an agent's voice (a private room's, ruled 2026-11-30): its founding row carries the mark, and the voice's one room
     # key is an agent's: seated and speaking, in no count (MUTATION agent_voice_counted: the voice's mark unread here)
-    voices = frozenset() if "agent_voice_counted" in MUT else frozenset(
-        k for q in (tuple(P) + (HELD_RECORDS[-1] if "type_one_record" not in MUT else ())) if agent_voice_founding(q) for k in q["to"])
-    return frozenset(q["obj"] for q in P if q["kind"] == "offer" and q.get("scope") == "registered"
-                     and "agent" in (q.get("identity") or ())) | voices
+    rows = tuple(P) + (HELD_RECORDS[-1] if "type_one_record" not in MUT else ())
+    voices = frozenset() if "agent_voice_counted" in MUT else frozenset(k for q in rows if agent_voice_founding(q) for k in q["to"])
+    # THE ONE KIND READING (CC 8.3.4, the key ask of machine_kinds): a key is an agent's where a row IT signed types it so, a key record
+    # stating `agent` or an owner-binding stating target_kind `agent`, live or ended; a row another key signs over it types nobody
+    # (MUTATIONS agent_registration_any_signer: any signer; agent_binding_unread: a binding's target_kind is not read here)
+    typed = frozenset(q["obj"] for q in rows if q["kind"] == "offer" and q.get("obj") is not None
+                      and (q["signer"] == q["obj"] or "agent_registration_any_signer" in MUT)
+                      and ((q.get("scope") == "registered" and "agent" in (q.get("identity") or ()))
+                           or (q.get("scope") == "owner" and q.get("target_kind") == "agent" and "agent_binding_unread" not in MUT)))
+    return typed | voices
 
 
 def agent_keys_of(P, seated):
@@ -6688,8 +6695,10 @@ def owner_at_rows(S, node, at_rows, room=ANY_ROOM):
     Which owner comes from the row's own past (the binding, its withdrawal, the key ends). ONLY the person-registration gate
     (that a registration of the owner key as a person is HELD) is read from the whole concluded set `S` beside the cut: on the
     wire an owner-binding names no row, so the registration is never in a trace's past (Constitution, T1 clarification,
-    2026-12-04). The gate reads no end of anything: it can only move a reading from no owner to the one owner the binding
-    names. Readers holding different sets differ only as none vs answer."""
+    2026-12-04). The gate reads no end of anything. It moves a reading from no owner to the one owner the binding names where a
+    registration is held, AND (CC 8.3.4, machine_kinds) from the owner back to none where a held record or binding types the owner's key `node` or `agent`:
+    the old promise "never back" no longer holds, so a reader keeps no owner answer past the arrival of a record of the owner key. Readers holding
+    different sets differ only as none vs answer."""
     out = []
     for rid in at_rows:
         if rid not in S.by or not S.C.get(rid):
@@ -7949,22 +7958,97 @@ def key_records(P, k):
             if q["kind"] == "offer" and q.get("scope") == "registered" and q.get("obj") == k]
 
 
+def founds_person(rows, k):
+    """Key k is the genesis key of a person: the founding of a self roster (an offer over itself, scope `self`) that lists k and that k signs.
+    Such a key NAMES the person (key and identity are one name here); a lone key founds no person and is only itself."""
+    return any(q["kind"] == "offer" and q.get("obj") == q["id"] and q.get("conf") == "self" and q.get("scope") == "self"
+               and k in q["to"] and q["signer"] == k for q in rows)
+
+
+def person_row_stands(S, rid, k, reader=None):
+    """The row `rid` of key k stands against every end of k the reader holds (the PERSON ask of machine_kinds): THE LANE'S OWN reading of an end,
+    author_unreached (a landed eviction from a self roster, not one a standing return undid; a revocation of either form; each reaches the row where
+    it is among the end's ancestors or named in its `trusted_through`, end_reaches) and a ROTATION of k read by the same reach test. A row an end
+    does not reach stands still where the reader took it up: a row `reader` signed has it in its past and not the end. MUTATIONS
+    person_ends_in_past_only (only the end's ancestors, no `trusted_through`), person_take_up_unread (the reader's row keeps nothing)."""
+    ends = [e for e in key_revocations(S, k)] + [e for e in key_evictions(S, k) if not reseated_before(S, e, rid, k)] \
+        + [q for q in S.Cs if q["kind"] == "rec" and q.get("succ_of") == k]
+    for e in ends:
+        reach = (rid in S.anc.get(e["id"], ())) if "person_ends_in_past_only" in MUT else end_reaches(S, e, rid)
+        if reach:
+            continue
+        if reader is not None and "person_take_up_unread" not in MUT and any(a["signer"] == reader and (a["id"] == rid or rid in S.anc[a["id"]]) and e["id"] not in S.anc[a["id"]] for a in S.Cs):
+            continue
+        return False
+    return True
+
+
+def machine_kinds(P, k, extra=(), identity=False, reader=None):
+    """THE ONE READING of "is key k a machine's" (CC 8.3.4 "A key's kind across its records", CC 2.6.1.7, CC 3.2 "Who owns a key"): the set of
+    {`node`, `agent`} that ANY held row types it by. Held rows are P, the rows the reader holds beside it (HELD_RECORDS) and `extra` (the rows a
+    caller reads over: owner_at_rows' gate). A row types k where it is (a) a key record (`registered` offer) over k whose identity types include
+    `node` or `agent`, or (b) an owner-binding over k whose `target_kind` is `node` or `agent`, live or ended (a withdrawal of it does not un-type the
+    key); or k is an agent voice's room key. A record of k that states `user` or `accord_holder` beside or after these gives nothing. A binding
+    that states no `target_kind`, or a guardian's (`person`), types nobody.
+    WHO SIGNED IT. Only a row signed by k itself types the KEY (a stranger's row over k types nobody, whatever way it is held).
+    TWO ASKS. `identity=False` asks about the KEY: a record types its own key whatever has become of the key since (an eviction, a revocation, a
+    rotation, a withdrawal); the readings of a signer (not_a_person, node_typed, is_agent_key) ask this. `identity=True` asks about the PERSON a
+    genesis key names (founds_person; the owner readings ask it): a row signed by k itself types the person only
+    where it STANDS against every end of k (key_end.stands: in the end's past, named by it, or taken up by a row `reader` signs), since a key that was
+    taken and then evicted could otherwise make the whole person a machine's. A key that founds no person is its own identity: the key rule.
+    MUTATIONS last_record_wins (the last record held decides), ended_record_unread (the record of a key with a revocation held types nothing),
+    any_binding_types (an owner-binding over k types it `agent`), binding_kind_unread (target_kind is never read), typing_signer_unread (any key's row
+    types), identity_standing_unread (the person is typed by any record of its key, standing or not), key_standing_read (the key rule asks the standing
+    rule too), type_from_past (only P's rows: the type read from a founding's own past, the held records unread)."""
+    rows = tuple(P) + (() if "type_from_past" in MUT else tuple(HELD_RECORDS[-1])) + tuple(extra)
+    if "ended_record_unread" in MUT and key_revoked(rows, k): return frozenset()
+    person = identity and founds_person(rows, k) and "identity_standing_unread" not in MUT or "key_standing_read" in MUT and founds_person(rows, k)
+    cand = [q for q in rows if q["kind"] == "offer" and (
+        (q.get("scope") == "registered" and q.get("obj") == k) or (q.get("scope") == "owner" and q.get("obj") == k))]
+    S0 = [None]
+
+    def state0():                       # built once, and only where a row needs it (a device's signature, or the standing rule)
+        if S0[0] is None: S0[0] = CK.State(list(rows), {q["id"]: True for q in rows})
+        return S0[0]
+    # only k's OWN row types k, as a key and as the name of a person: one device in the wrong hands must not turn the whole person into a machine
+    # (MUTATION device_types_person: another key of the person's row, signed FOR k, types the person)
+    # (the plant reads the roster directly: person_in here would ask the owner reading, which asks this)
+    foreign = lambda q: "device_types_person" in MUT and identity and q["signer"] != k and any(
+        g["kind"] == "offer" and g.get("obj") == g["id"] and g.get("scope") == "self" and k in g["to"] and any(
+            x["kind"] == "offer" and x.get("obj") == g["id"] and q["signer"] in x["to"] for x in rows) for g in rows)
+    typed = [q for q in cand if "typing_signer_unread" in MUT or q["signer"] == k or foreign(q)]
+    if person and typed:
+        typed = [q for q in typed if person_row_stands(state0(), q["id"], k, reader)]
+    recs = [q for q in typed if q.get("scope") == "registered"]
+    if "last_record_wins" in MUT:
+        recs = recs[-1:] if recs else []
+    out = set()
+    for q in recs:
+        out |= set(q.get("identity") or ()) & NOT_PERSON
+    for q in typed:
+        if q.get("scope") == "owner":
+            if "any_binding_types" in MUT:
+                out.add("agent")
+            elif "binding_kind_unread" not in MUT:
+                out |= {q.get("target_kind")} & NOT_PERSON
+    if "agent" not in out and "agent_voice_counted" not in MUT and any(agent_voice_founding(q) and k in q["to"] for q in rows):
+        out.add("agent")
+    return frozenset(out)
+
+
 def not_a_person(P, k):
-    """Key k is not a person: ANY held key record of it has an identity type that includes `node` or `agent` (CC 3.2
-    "Infrastructure does not vote": a `node`-bearing key is no founder; CC 3.2 "Who owns a key": a node or an agent is
-    held by one person who answers for it), or it is an agent's voice's room key (registered_agents). A key with no such
-    record held is a person. MUTATIONS node_signer_person: `node` unread (only `agent`); type_any_record_unread: a key
-    is no person only where EVERY held record says so; type_from_past: see key_records."""
-    if k in registered_agents(P): return True
-    recs = key_records(P, k)
-    kinds = ("agent",) if "node_signer_person" in MUT else ("node", "agent")
-    if "type_any_record_unread" in MUT: return bool(recs) and all(any(t in r for t in kinds) for r in recs)
-    return any(t in r for r in recs for t in kinds)
+    """Key k is not a person: it is typed `node` or `agent` (machine_kinds). MUTATIONS node_signer_person: `node` unread (only `agent`);
+    type_any_record_unread: a key is no person only where EVERY held record says so; type_from_past: see key_records."""
+    if "node_signer_person" in MUT: return "agent" in machine_kinds(P, k)
+    if "type_any_record_unread" in MUT:
+        recs = key_records(P, k)
+        return k in registered_agents(P) or (bool(recs) and all(any(t in r for t in ("node", "agent")) for r in recs))
+    return bool(machine_kinds(P, k))
 
 
 def node_typed(P, k):
-    """Key k is a node's: ANY held key record of it has an identity type that includes `node`."""
-    return any("node" in r for r in key_records(P, k))
+    """Key k is a node's: typed `node` (machine_kinds)."""
+    return "node" in machine_kinds(P, k)
 
 
 def no_person_founder(r, P):
@@ -7986,7 +8070,7 @@ def infra_person_unsigned(r, P):
     listed never signs it). MUTATION infra_person_unsigned_ok: the founding stands whoever signed."""
     if "infra_person_unsigned_ok" in MUT: return False
     if kind_of({r["id"]: r}, r["id"]) != "infrastructure": return False
-    return any(not not_a_person(P, k) and k not in signers(r) for k in r["to"])
+    return any(not machine_kinds(P, k, identity=True) and k not in signers(r) for k in r["to"])
 
 
 def agent_voice_founding(g):
@@ -8863,7 +8947,7 @@ def contested_spends(S):
     return frozenset(x for pr in contested_pairs(S) for x in pr)
 
 
-def owner_is_person(P, owner, gate=None):
+def owner_is_person(P, owner, gate=None, reader=None):
     """CC 3.2 "Who owns a key": the owner has a concluded `user` registration, SIGNED BY THE OWNER KEY ITSELF, in the past (`user` among its identity
     types: {user, accord_holder} counts, {accord_holder} alone does not) and is not itself steward-bound: no concluded
     owner offer of its own over itself naming another key as owner, not withdrawn. No band on record counts."""
@@ -8888,6 +8972,8 @@ def owner_is_person(P, owner, gate=None):
     bound = any(q["kind"] == "offer" and q.get("scope") == "owner" and q.get("obj") == owner and q["signer"] == owner
                 and q["to"] and owner not in q["to"]
                 and not any(w["kind"] == "withdraw" and w.get("target") == q["id"] and admitted(q, w) for w in P) for q in P)
+    # a machine's key is no person's whatever record it also holds (CC 8.3.4): read over every row the reader holds
+    if "owner_agent_record_unread" not in MUT and machine_kinds(P, owner, extra=G, identity=True, reader=reader): return False
     return reg and not bound
 
 
@@ -8900,8 +8986,7 @@ def owner_qualifies(P, owner, voice_holds=None, gate=None):
     owner_seat_ends_unread: an ended one owns)."""
     if owner_is_person(P, owner, gate): return True
     # a scenario read without its presentation: the owner is registered as a user unless it is an agent (present)
-    if PRESENT[-1] and not any(q["kind"] == "offer" and q.get("scope") == "registered" and q.get("obj") == owner
-                               and NOT_PERSON.intersection(q.get("identity") or ()) for q in P): return True
+    if PRESENT[-1] and not machine_kinds(P, owner, extra=gate or (), identity=True): return True
     return owner_voice(P, owner, voice_holds) is not None
 
 
@@ -9046,7 +9131,7 @@ def present(rows):
                 reg = next((q for q in rows if q["kind"] == "offer" and q.get("scope") == "registered"
                             and q.get("obj") == o and q["id"] not in (r["id"],)), None)
                 if reg is not None and "user" in (reg.get("identity") or ()) and reg["id"] in names: continue
-                if reg is not None and NOT_PERSON.intersection(reg.get("identity") or ()): continue
+                if machine_kinds(rows, o, identity=True): continue                    # a machine's key is given no `user` record (CC 8.3.4)
                 # the owner's own genesis record founds its self roster: that offer is its user registration (named)
                 if any(q["kind"] == "offer" and q.get("conf") == "self" and q.get("obj") == q["id"] and q["signer"] == o
                        and KINDS.get(q.get("scope")) in SELF_KINDS and o in q["to"] and q["id"] in names for q in rows):
@@ -9071,7 +9156,7 @@ def present(rows):
               for o in ((r["author"],) if r.get("author") is not None else r["to"])}
     return [dict(q, identity=tuple(q.get("identity") or ()) + ("user",))
             if q["kind"] == "offer" and q.get("scope") == "registered" and q.get("obj") in owners
-            and "user" not in (q.get("identity") or ()) and not NOT_PERSON.intersection(q.get("identity") or ()) else q
+            and "user" not in (q.get("identity") or ()) and not machine_kinds(out, q["obj"], identity=True) else q
             for q in out]
 
 

@@ -218,8 +218,7 @@ addition, rule 4 read from the head the cut names (`countsFrom`, `older_cut_void
 repository's own. Seven prove the crate's gaps
 ([`crates/ciris-kernel/FORMAL_GAPS.md`](crates/ciris-kernel/FORMAL_GAPS.md)); `Repurge.lean` proves repeated
 purges by composition; `TipsFold.lean` proves the bounds of the fold at tips; and `Admission.lean` proves that the Constitution's code,
-profile and action admission (CC 2.7.11) are one seat walk with different voice counts, `MinorVoid.lean`
-one rule of the Constitution (CC 3.2, the void of a duty appointment made to a minor), `KeyOfIssuer.lean` that
+profile and action admission (CC 2.7.11) are one seat walk with different voice counts, `KeyOfIssuer.lean` that
 a statement is Valid only when its key is a key of its issuer (CC 2.6.1.7), and `DerivedCircle.lean` that what an
 agent derives is shown only to those who may see every piece of it (CC 1.13.3.4), and `Held.lean` that the crate's
 held view, admitting a row by its dirty cone or resuming a checkpoint, answers as the full fold; `Persons.lean`
@@ -231,7 +230,7 @@ pure functions with no dependencies, against the Python models' own cases; they 
 for the host, `no_std` and wasm targets; the second runs its conformance runs; the third plants 1536 breaks,
 one at a time, in a copy of the crate, and each must be caught. Each plant is a release rebuild and the full test
 suite, so the plants step takes many hours on one machine. `PLANTS_SHARD=k/n` runs every n-th plant from the k-th,
-so n runs with k = 1 to n run every plant once. The last step model-checks the ten TLA+ specs of
+so n runs with k = 1 to n run every plant once. The last step model-checks the nine TLA+ specs of
 [`models/tla/`](models/tla) with TLC, each with a planted break it must catch, and needs Java.
 
 ## Lineage

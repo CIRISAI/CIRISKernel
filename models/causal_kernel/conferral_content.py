@@ -977,6 +977,16 @@ CASES = [
      "knowing the key was removed, and m2 is cut",
      [H0, M1, act("m2", "H0", "m1"), keyend("k", "B", signer="B", names=("m1",)), ack("a1", ["m2", "k"])], {},
      {"m1": (T, T, "no_end"), "m2": (F, F, "K.key_removed")}),
+    # CC 2.4.1.1 at v1.0-rc24: "A reader's own row shows that the reader held the message it answers and every row in its past. Where that own row
+    # does not have the end in its past, the reader held those rows before the end." The reader's own REPLY is its acknowledgement (`ack`, naming the
+    # message answered): the message stands, the author's EARLIER message behind it by `prev` (not in the reply's past) does not, unless named
+    ("key_cut_reader_reply_stands", "the reader's own reply to m2 (an ack naming m2) has no removal in its past: m2 stands for it; the author's "
+     "earlier m1 behind m2 by prev is not in the reply's past and is cut, and so is m3, which it never answered",
+     [H0, M1, act("m2", "H0", "m1"), act("m3", "H0", "m2"), keyend("k", "B", signer="B"), ack("a1", ["m2"])], {},
+     {"m1": (F, F, "K.key_removed"), "m2": (T, T, "no_end"), "m3": (F, F, "K.key_removed")}),
+    ("key_cut_reader_reply_after_removal", "the reply to m2 has the removal in its past: the reader held m2 only after the end: m2 is cut",
+     [H0, M1, act("m2", "H0", "m1"), keyend("k", "B", signer="B"), ack("a1", ["m2", "k"])], {},
+     {"m1": (F, F, "K.key_removed"), "m2": (F, F, "K.key_removed")}),
     # a key's own revocation naming nothing (the Constitution's ruling of review r82; review r83): the residual, and
     # no anchor but the reader's own line
     ("thief_revokes_naming_nothing", "a thief holding B2 revokes it naming nothing: B2's rows the reader had not taken "

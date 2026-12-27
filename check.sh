@@ -75,6 +75,8 @@ step "proofs/build.sh"                    lean      bash proofs/build.sh
 step "check_purge (checkpoint, purge)"    purge     python3 -I models/causal_kernel/check_purge.py
 step "check_retain (K29, drop beneath own checkpoint)" retain python3 -I models/causal_kernel/check_retain.py
 step "check_time (two notions of time)"   time      python3 -I models/causal_kernel/check_time.py
+step "check_call_groups (MLS rows of other calls a store may leave out)" call_groups python3 -I models/causal_kernel/check_call_groups.py
+step "check_key_kind (a key's kind across its records)" key_kind python3 -I models/causal_kernel/check_key_kind.py
 step "check_key_end (a key's own end)"    key_end   python3 -I models/causal_kernel/check_key_end.py
 step "check_key_view (the end rule at the voices step)"  keyview  python3 -I models/causal_kernel/check_key_view.py
 step "check_conferral_end (an end)"      conferral python3 -I models/causal_kernel/check_conferral_end.py
@@ -84,6 +86,7 @@ step "check_route_row (a node key's route)" route    python3 -I models/causal_ke
 step "check_amendment (an agent's profile)" amend    python3 -I models/causal_kernel/check_amendment.py
 step "check_delegation (a chain)"         deleg     python3 -I models/causal_kernel/check_delegation.py
 step "check_duty_seats (on a member)"     dutyseat  python3 -I models/causal_kernel/check_duty_seats.py
+step "check_reports (a report after a withhold)" reports python3 -I models/causal_kernel/check_reports.py
 step "check_keeps (a keeps row counts)"   keeps     python3 -I models/causal_kernel/check_keeps.py
 step "check_presenter (who presents a founding row)" presenter python3 -I models/causal_kernel/check_presenter.py
 step "check_readmit (re-admitted counts)" readmit   python3 -I models/causal_kernel/check_readmit.py
@@ -176,7 +179,7 @@ if [ "${CHECK_SKIP_PLANTS:-}" = 1 ]; then
 else
   step "ciris-kernel plants"                 plants    bash tools/kernel_crate_plants.sh
 fi
-step "tla (TLC, ten specs, plants)"       tla       bash tools/tla_check.sh
+step "tla (TLC, nine specs, plants)"       tla       bash tools/tla_check.sh
 
 echo "---"
 if [ $keep -eq 1 ]; then

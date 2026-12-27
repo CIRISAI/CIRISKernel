@@ -1,0 +1,58 @@
+# A key's kind across its records (rules page, draft 1)
+
+Text: CIRISConstitution rc25 `028097f3`, CC 8.3.4 "A key's kind across its records" (an open item there), CC 2.6.1.7, CC 3.2 "Who owns a key".
+Model: `seat.machine_kinds`; check: `check_key_kind.py`. No clock, no arrival order.
+
+**1. The rule.** A key is a machine's where any HELD row types it `node` or `agent`. It is then a machine's in every reading, whatever other
+record of it says and in whatever order the rows are held. A record of such a key that states `user` or `accord_holder` gives it nothing.
+
+**2. What types a key.**
+- a key record (a `registered` offer over the key) whose identity types include `node` or `agent`;
+- an owner-binding over the key whose `target_kind` is `node` or `agent`, live or ended (a withdrawal of the binding does not un-type the key);
+- an agent voice's room key.
+A binding that states no `target_kind`, or states `person` (a guardian's binding of a ward's key), types nobody. A key no row types is a person's.
+
+**2a. Who signed it.** Only a row signed by the key itself types the KEY. A stranger's record or binding over a key types nobody, however it is held
+(`HELD_RECORDS`, the owner gate's rows).
+
+**3. A record types its own key** whatever has happened to the key since: a revocation, a rotation, a withdrawal. The key of an agent that revokes
+itself, leaving its agent record out of the end's past, is still a machine's.
+
+**3a. Key and identity are two asks.** A person is named by their genesis key (the founder of their self roster), so asking about that name asks about
+the PERSON. A key that was taken and then evicted could otherwise make the whole person a machine's by signing an `agent` record of itself: every other
+device would lose its vote. So `machine_kinds(P, k)` types the KEY (the row's signer is k; no end of k is read), and `machine_kinds(P, k, identity=True)`
+types the PERSON k names only where the typing row, signed by k or by another key of its person for k, STANDS against every end of k: it is in the end's
+past or named in its `trusted_through` (`seat.person_row_stands`: the lane's own `author_unreached` reading of a landed eviction not undone by a standing return and of a revocation, and a rotation, each by `end_reaches`), or, for a host's own display, taken up by a row the reader signs. The crate's owner readings read no reader: an owner must read alike on every node. A key that founds no person is its own
+identity and the key rule applies. Per reading: a signer of a row (`not_a_person` in a founding's signers, counts, `node_typed`, `is_agent_key`, entries and
+seats) asks the KEY; who owns a key (`owner_is_person`, `owner_qualifies`, the presentation of an owner's record) and a person named in a founding's `to`
+(`infra_person_unsigned`) ask the PERSON. Cases: P1 (genesis), P1b, P1c; P1 evicted then signs an agent record: the key is a machine's, the person is not,
+P1b still counts, the person still owns N, P1b's founding stands; the same with P1 revoking itself; a rotation P1 to P1c, then P1 states `agent`: P1c stays a person's.
+
+**3b. The term** (`key_end.recs`). A key record of a machine's key that states `user` or `accord_holder` states no end and gives the key no term: it is
+skipped by `live`, `ended` and the latest end, in any order. A person's key is unaffected.
+
+**3c. The host's `Identity`.** The root grant's and the manifest's `Identity` stay the caller's fact. The host must fill them by this one rule: a grantee's
+key is a person's unless a held row types it `node` or `agent` (key rule for a signer, person rule for an owner).
+
+**4. Which rows are read.** The rows the reader holds, not only the row's own past (as `not_a_person` always did). Whether a row CONCLUDES depends on
+its own past alone, and is not changed by this: a later `user` record of an agent's key may conclude, and gives nothing.
+
+**5. One function.** Every reading that asks "is this key a person, a user, an accord holder" reads `machine_kinds`: the counts and founders
+(`not_a_person`), node and agent entries and seats (`node_typed`, `is_agent_key`), who qualifies as an owner (`owner_is_person`, `owner_qualifies`).
+Before, `owner_is_person` read the `user` record alone: an agent's key with a later self-signed `user` record was an owner wherever its own
+binding was withdrawn or not held. Changed answers: that case, and nothing else in the checks.
+
+**6. Not in this page** (open, asked): a grant's own `identity` field (the trust root: root seat, recovery, `manifest.owner_of_identity`); a door's
+`persons_only` read of a founding row's `identity_type`; `key_end`'s read of a record's own type for its end ("for its term").
+
+**7. The owner gate can now take a reading back** (`owner_at_rows`, `live_binding`, `Seats.owner`). They said the person gate "can only move a reading from
+no owner to the one owner, never back". With 1 to 5 a held record or binding that types the owner's key `node` or `agent` takes an owner reading back
+to none, whenever it is held and whether or not it is in the row's past. Case (`check_key_kind.trace_problems`): a trace row names the binding of N
+by AG, AG has a `user` record: the row reads the owner AG. An agent record of AG held later and in no past: none; held first: none.
+Readings checked for a cached or concluded use of the old promise. In the model: none. `Seats` keeps its answers per object (one held set, one gate);
+`refused_peer`'s `_owners_cache`, `_refusals_cache`, `_nkeys_cache` are per concluded state; the seat memos are keyed by the rows and by
+`HELD_RECORDS`; none keeps an owner across a change of the held set. For the crate (not read here, to check in its review): a kept owner or
+refusal answer must be dropped by a row that types the owner key, not only by a binding over it: `refused_peer_gather::touched_by` for
+`Owners(k)` reads bindings over `k` alone, and the reading's other questions (`Seats(k)`, `KeyRows(k)`) must be asked for the OWNER key so that a
+`registered` record of it touches them; `Prepared::rests_on` is only as complete as that. Hosts that keep an owner answer across arrivals
+(Persist's) must drop it on any record of the owner key.

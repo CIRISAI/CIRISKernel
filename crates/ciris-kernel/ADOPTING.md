@@ -386,7 +386,7 @@ the seat: onward hops under it are ordinary `Conf::Seat` offers signed by the gr
 (`RootView::sub_delegation`), never the row's `sub` mark. The grantee does not accept the seat itself: the owner's acceptance
 is the consent (`seat::root_reading` is public, for the reason of a refusal).
 
-**The moderator election and the lock** (CC 4.5.13 and CC 4.5.4 at `c5bf97f0`, 0.13.0; `models/causal_kernel/ELECTION.md` holds each rule with its sentence and a case for it). Nothing signed opens an election, and nothing closes one. A community with no duty holder is LOCKED, from its founding where the founding seats nobody. Its election is named by what every node holds: the room and the latest seating rows that count, read in the causal past of the row that names it (`seat::ElectionId`: the host hashes it, the kernel never does). **Read this first: an adopter with its own `CutSpec` that does not answer `election_counts`, `election_stands` and `room_locked` gets rooms that can never elect, with no word** (the defaults fail closed: no acceptance concludes or stands, every room is locked). Run `seat::election_wiring(c, law, &your_spec, acceptance, &locked_room, &open_room)` once over a small world of your own rows (an acceptance that concludes and stands over a room locked in its past, and a room with a duty holder), the world concluded under your own spec: it returns the names of the answers your spec does not give like the kernel's, empty when wired (`tests/vote_wiring.rs`). Every wrapper in the crate (`WithOrder`, `WithRosters`) forwards all three. `SeatCut` cannot answer them (its rows are not `KeyEndRow`): wrap it, or implement the three over your row type.
+**The moderator election and the lock** (CC 4.5.13 and CC 4.5.4 at `c44b7c16`, 0.13.0; `models/causal_kernel/ELECTION.md` holds each rule with its sentence and a case for it). Nothing signed opens an election, and nothing closes one. A community with no duty holder is LOCKED, from its founding where the founding seats nobody. Its election is named by what every node holds: the room and the latest seating rows that count, read in the causal past of the row that names it (`seat::ElectionId`: the host hashes it, the kernel never does). **Read this first: an adopter with its own `CutSpec` that does not answer `election_counts`, `election_stands` and `room_locked` gets rooms that can never elect, with no word** (the defaults fail closed: no acceptance concludes or stands, every room is locked). Run `seat::election_wiring(c, law, &your_spec, acceptance, &locked_room, &open_room)` once over a small world of your own rows (an acceptance that concludes and stands over a room locked in its past, and a room with a duty holder), the world concluded under your own spec: it returns the names of the answers your spec does not give like the kernel's, empty when wired (`tests/vote_wiring.rs`). Every wrapper in the crate (`WithOrder`, `WithRosters`) forwards all three. `SeatCut` cannot answer them (its rows are not `KeyEndRow`): wrap it, or implement the three over your row type.
 
 Present:
 - each ballot as `SeatKind::Ballot` (its `ranking()` best first, up to three; more is a void ballot), each decline as `SeatKind::Decline`, and both with `election_id()` the id they name; a withdrawal of a ballot or a decline as `SeatKind::Withdraw` with `target()`;
@@ -481,7 +481,7 @@ it with the reference's own tables.
 | `window_secs`, `window_class` | `secs`, in the caller's instant units: `window_secs` (seconds) times `ticks_per_second` (`1000` for the wire's millisecond `asserted_at`; overflow refused `Unknown`); the class must give the same length; `0` is refused, `NoWindow`. A length the caller's instant type `T` cannot hold is refused (`window_secs`, `Unknown`): a refusal of the crate alone, as `window.py` has no instant type |
 | `at_window`, `landed_means`, `refused_means`, `family`, `cc_ref`, `model`, `status`, `note` | carried; no spec cell (`at_window` is the text's description; the two `_means` say what a leaf means for the row) |
 
-At policy pin 48f8195b (CIRISConstitution rc24 `c5bf97f0`) eight rows give a table: `default_content`, `default_standing`,
+At policy pin 48f8195b (CIRISConstitution rc24 `c44b7c16`) eight rows give a table: `default_content`, `default_standing`,
 `default_irreversible`, `community_invite`, `self_roster_add`, `self_roster_evict`, `moderation_action` and
 `moderation_overturn`. `accord_halt` is refused on its `local` concluder, and `family_lone_admit` on its `cancel_rule`: the kernel
 builds that window itself, with the family's own length.
@@ -1110,6 +1110,8 @@ name a content row's `refs.prev` or `refs.further_prev` in `names()`, nor the `r
 row or a key's end: no row waits for them, and no rule reads them from the graph. `content::answers` reads them through
 `ContentRow::prev` and `ContentRow::tips`. The `prev` of an MLS Commit, a window row or a bundle stays a name.
 
+`refs.answers` of a content row is left out of `names()` too. For the READER's own rows, given as `Kind::Ack` (its reply, naming the message it answers), the past oracle still answers yes for the message they answer: CC 2.4.1.1 at v1.0-rc24, "A reader's own row shows that the reader held the message it answers and every row in its past". So after a key removal that the reply does not have in its past the message stands for that reader, the author's earlier message behind it by `prev` does not (unless the reply names it), and a reply with the removal in its past cuts the message.
+
 **A removal in a room's content**, for `content::answers`. Give a member's removal once, as `Kind::End`. A
 content row that names it as its head is read as naming a head at which the member is out.
 
@@ -1401,21 +1403,38 @@ takes `seat::kind_of`'s answer through `OnBehalf`, and the host never passes its
 
 CC 4.5.13, "A moderator's withhold". Present each `content_class:{class}` row as a `seat::SeatRow` with `content_flag()` true (its object the room,
 its `head` the roster head it names) and a `moderation::ModerationRow` (`flag_class`, `flag_item`; a `withdraws` of a flag gives `flag_withdraws`),
-then call `moderation::item_state(&concluded, &law, &spec, &same_author, &item, own, vote, window_closed, "reported")`. Answer: `Item::Held` (a withhold stands),
-`Item::Gated` (after a lift of a withhold, or where the members' vote went against), `Item::Shown`, with every withhold that stands (`flags`: row
+then call `moderation::item_state(&concluded, &law, &spec, &item, own, &reports, &window, now, cannot_say, "reported")` (0.15.0: read the next section first). Answer: `Item::Held`
+(a withhold stands), `Item::Gated` (after a lift of a withhold, or where the members' vote went against), `Item::Shown`, `Item::Removed`, `Item::TakenDown`, with every withhold that stands (`flags`: row
 id, signer, class, ascending by id; "the flag" of a single display is the first) and the classes a reader's consent must answer (`needs`).
 - A WITHHOLD is a flag against the item whose signer holds `moderate` at the head the flag names. A flag that names no head, or whose signer
-  holds no `moderate` there (even if they gain it later), is the member's proposal that opens the window, or nothing. Persist passed
-  `withhold: false` to `report_state` until now; pass `item != Item::Shown` where you want one word, or read `item_state` directly.
+  holds no `moderate` there (even if they gain it later), is the member's proposal that opens the window, or nothing. Where
+  you want one answer for the item, read `item_state`.
 - It is a lone act of a `moderate` holder and reads through the end rule (E1 to E8) as slash, takedown and quarantine do, with no carve-out: after any end
   of its signer's `moderate` seat a withhold with no clean receipt by ANOTHER holder is out of force from the end's head.
 - It ends by its signer's withdrawal, or by the members' lift (`moderation_overturn`: a strict majority of the members at the head the act names, the
   flagging moderator apart, floor of two, within 48 hours; the window enters as before, by your `first_held` facts: the kernel reads no clock). Another
-  moderator's act does not end it (a second flag is a second withhold); a reconsideration row alone ends nothing.
+  moderator's act does not end it (a second flag is a second withhold); a reconsideration row alone ends nothing. What the item is after each
+  end is the next section's.
 - Each class is its own withhold: the item is held while any withhold stands; after a lift it stays consent-gated, never plain. A withhold signed
   after a lift is a further act and holds again. A reader's own standing `view_consent:{class}` naming the item serves that reader alone
   (`item_held_for`): the item is shown to them only where their consents answer the class of EVERY entry of `needs`.
-`report_state` is unchanged. `seat::act_in_force` is unchanged; `seat::lone_act_in_force(.., duty)` reads any lone act under a duty.
+`seat::act_in_force` is unchanged; `seat::lone_act_in_force(.., duty)` reads any lone act under a duty.
+
+**What a report is after a withhold (0.15.0; `models/causal_kernel/REPORTS.md`).** One reading, `moderation::report_word(&concluded, &law, &spec, &item, Some(&report), own,
+cannot_say) -> ReportWord`, that `report_state` and `item_state` both read; set `Readings::word` from it (`Readings::new(opened, vote)` is the constructor; the struct is
+non-exhaustive). Present every report of the item as an `ItemReport` (`id`, `readings`, and `landing` / `keep_row` where you hold the row where its ballots landed or the
+moderator's keep). Present the row where a report's ballots landed with `ModerationRow::landing_of` (the report it landed) and a withdrawal of a withhold with `flag_withdraws`.
+- A withhold counts at the reader unless the end of its signer's seat is in its past, or an end is held that it is not in the past of and no row the READER (any device of
+  their person) signed has it in its past and not the end; then it is as if not held. A withdrawal by the signer (any device) ends it and is a keep only on the same terms.
+- It answers every report of its item except one that has what ended it in its past, or whose window's landing is in the withhold's past. **The producer's duty:** a new report
+  after a release names the release it holds (in its past); one that does not is answered.
+- A decision on one report (a keep, a count of ballots) answers the item's other reports that do not have it in their past; ballots of a window a withhold answered were set aside.
+  A report is undefended, and the item removed, only where no decision answers that report and no ballot was counted on it. A withhold holds the item while it stands and
+  gates it once lifted, also where it answers no report (their votes had landed before it). After a withhold fell with its signer's seat, another moderator's keep or the
+  counts of all the item's reports together decide, and nothing is removed.
+- **`Readings::keep`: fill it from `moderation::keep_counts(&concluded, &law, &spec, &keep_row, own)`, not from `seat::act_in_force`.** A keep signed before its signer's
+  seat ended goes on counting, receipt or none; read as an act in force it fell when that moderator left, and an item they had kept could be removed. Give the row as
+  `ItemReport::keep_row`. A fact you cannot give: `cannot_say` (gated, never removed).
 
 ## Manifest standing (`manifest`, 0.9.0): what a host implements, and the one call
 
@@ -2538,15 +2557,15 @@ reading CC 4.5.13 states over it. `models/causal_kernel/moderation.py` is the re
 `moderation.json`).
 
 - **`moderation::report_state(&window_spec, &Readings, now) -> ReportState::{Open, Keep, Gated, Removed, TakenDown}`** (#914).
+  **0.15.0: `Readings` has `word` (`ReportWord`, from `moderation::report_word`) in place of `withhold` and `lifted`; build it with `Readings::new`. A `TakenBack` word reads `Open`, an `OutOfForce` one `Keep` where a keep counts or the vote was `For`, else `Gated`, a `CannotSay` one `Gated`.**
   A `content_class:reported` row raised in the room opens a 48 h window ("The proposal opens a 48-hour participation
   window"); `window_spec` is the `moderation_action` table (`window::spec_from_policy`), of which only `secs` is read. You
   present `Readings`: `opened` (the instant your node's window opened; `None` for a report filed privately with the duty
   holder, which "opens no window" and changes no state), `keep` (a moderator's approve-to-keep is held:
-  `seat::act_in_force`), `withhold` (a moderator's withhold stands: `act_in_force`, which already drops a lifted act),
-  `lifted` (`LiftStanding::Lifted` of a withhold or of a takedown inside its window), `taken_down`
+  `moderation::keep_counts`), `word` (what a moderator's withhold makes of the report: `report_word`, never your own reading), `taken_down`
   (`withdraws::taken_down` is not empty: a duty holder's notice under a legal basis, "executed without a window"), and `vote`
-  (`Vote::read` over two outcomes of the window lane, below). The order: `TakenDown`; `Gated` for a withhold or a lift
-  ("An item restored by a lift returns consent-gated ... and is never restored to plain view"); `Open` with no window;
+  (`Vote::read` over two outcomes of the window lane, below). The order: `TakenDown`; what `word` says where a withhold answers the report (`Gated` where it stands or was lifted:
+  "An item restored by a lift returns consent-gated ... and is never restored to plain view"); `Open` with no window;
   `Keep` for an approve-to-keep or a carried vote-to-keep; `Gated` for a carried vote against ("auto-hidden behind an active
   interstitial, and that vote never deletes it": no tombstone, and nothing later reverses it); `Gated` once the window has closed on votes that carried
   nothing (`Vote::Uncarried`: a tie, or one vote below the floor); `Removed` once the window has
@@ -2758,3 +2777,13 @@ record or a change of the record (a counted offer of scope `record` that states 
 - Do not return the row's own `policy()`, the act's word, and do not return `private_room()` for `regime_membership()`: that reads the founding row only and cannot say it is unread.
 - Answer `protocol_entrenched()` and `regime_entrenched()` both. `protocol_entrenched()` is the flag the version states: `Some(true)`, or `None` where it states none (`Some(false)` and `None` are one act). A version that names an entrenched head and does not return `Some(true)` concludes nothing, so a host that does not read the flag sees its changes of an entrenched room stop, which is the safe side.
 - A host that answers all three from its rows gets the text's comparison; one that answers none gets the wait between record versions and no other change.
+
+## A key's kind across its records (0.15.1, model first; the crate follows)
+
+CC 8.3.4. A key that any held row types `node` or `agent` is a machine's key in every reading, whatever other record of it says (`models/causal_kernel/KEY_KIND.md`).
+**Where the kernel is given an `Identity` as a caller's fact** (a trust-root grant's, a manifest's `identity`), the host fills it by that one rule: `user` or `accord_holder`
+only where no held record or owner-binding (`target_kind`) of the key types it `node` or `agent`; a row signed by another key types nobody. For a person named by a genesis
+key, a record of the key types the person only where it stands against the key's ends.
+
+**What the crate reads (0.15.1).** `seat::is_machine_key` and `seat::is_machine_person` are the two asks; `not_a_person`, the founding readings and the term in `key_end::records` read them. Present `SeatRow::target_kind()` on an owner-binding (the `{target_kind}` of the family name): a binding that states `node` or `agent` types its key, `person` or none types nobody. Fill a trust-root grant's and a manifest's `identity` by the same rule. **Drop host caches of an owner answer on any row that is a record of the owner's key** (a `registered` record, an owner-binding over it, a revocation, a rotation, an eviction), not only on a binding over the node: a record of the owner key typed an agent's takes an owner reading back to none (`refused_peer_gather::touched_by(Seats(owner_key), row)` says yes to such a record; the gather asks `Seats(owner_key)`). The key ask costs one lookup in `Records`; the person ask reads the rows only where a row typed the key a machine's.
+
