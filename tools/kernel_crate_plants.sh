@@ -1109,7 +1109,7 @@ plant "the root: owners from every held row (r116 K2)" src/root.rs 'if !ids.cont
 plant "the root: a settler read as adding its sibling's holders" src/root.rs '}) && (self.bounded_settler(b)' '}) && (false'
 plant "the root: an unsigned rotation leaves a key (K5)" src/root.rs '.filter(|(old, _)| voices.contains(*old))' '.filter(|(old, _)| voices.contains(*old) || true)'
 plant "the root: a detail given as the name" src/root.rs 'self.counted_raw(i).map_err(|why| detail_of(why).unwrap_or(why))' 'self.counted_raw(i)'
-plant "the root: in force global" src/root.rs 'held.iter().filter(|i| accepted.contains(*i)).cloned().collect();' 'held.iter().cloned().collect();'
+# no plant for "in force global" (every tip of the lineage whatever the reader acknowledged) in src/root.rs (heads): retired in root.py too: under the present rule what is not on the reader's line is void for it already
 plant "the root: a grant's charter unread" src/root.rs 'self.b(n).is_none_or(|b| !carries(b.duties(), g.duty()))' 'false'
 plant "the root: the scope in force unread" src/root.rs 'if !hs.iter().all(|h| self.b(h).is_some_and(|b| carries(b.duties(), g.duty()))) {' 'if false {'
 plant "the root: a charter's duty read by exact match, no sub-scope covered" src/root.rs 'held.iter().any(|d| crate::seat::covers(d.as_ref(), duty.as_ref()))' 'held.iter().any(|d| d.as_ref() == duty.as_ref())'

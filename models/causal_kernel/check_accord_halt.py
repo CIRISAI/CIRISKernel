@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """ACCORD_HALT.md against accord_halt.py: named cases, a node that runs every order of a small world, planted breaks."""
 import itertools
+import os
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import accord_halt as M
 
 # the bundles of the cases: (id, the bundles it extends, the holders it seats, who signs it, the rotations it states)
