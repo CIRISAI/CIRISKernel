@@ -1997,7 +1997,9 @@ def reports_cases():
         out.append({"name": name, "rows": with_refs(rows, refs), "refs": refs, "concluded": sorted(r["id"] for r in rows if S.C.get(r["id"])),
                     "reports": [{"id": rid, "opened": r.get("opened"), "vote": r.get("vote", "none"), "keep": bool(r.get("keep")),
                                  "landing": r.get("landing"), "keep_row": r.get("keep_row")} for rid, r in reports],
-                    "secs": CR.SECS, "now": CR.NOW[now], "own": own, "cannot_say": name in CR.CANNOT, "want_item": item, "want_word": word})
+                    "secs": CR.SECS, "now": CR.NOW[now], "own": own, "cannot_say": name in CR.CANNOT, "want_item": item, "want_word": word,
+                    # what each flag on the item is by itself (seat.content_withhold): no | stands | lifted | out
+                    "withholds": {r["id"]: CR.ST.content_withhold(S, r["id"], own) for r in S.Cs if r["kind"].startswith("content_class:")}})
     return out
 
 

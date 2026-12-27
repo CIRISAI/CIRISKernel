@@ -465,6 +465,20 @@ fn what_a_report_is_after_a_withhold() {
                 Item::TakenDown => "taken_down",
                 _ => "other",
             };
+            // what each flag is by itself (`seat::content_withhold`)
+            for (id, want) in case.at("withholds").obj() {
+                let got = match ciris_kernel::seat::content_withhold(&c, &law, &DictCut, id, own.as_ref()) {
+                    ciris_kernel::seat::Withhold::No => "no",
+                    ciris_kernel::seat::Withhold::Stands => "stands",
+                    ciris_kernel::seat::Withhold::Lifted => "lifted",
+                    ciris_kernel::seat::Withhold::Out => "out",
+                };
+                n += 1;
+                if got != want.s() {
+                    bad += 1;
+                    eprintln!("  {}: the flag {id} reads {got}, the model {}", case.at("name").s(), want.s());
+                }
+            }
             n += 1;
             if item_word != case.at("want_item").s() || word != case.at("want_word").s() {
                 bad += 1;

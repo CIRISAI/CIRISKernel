@@ -629,8 +629,8 @@ plant "an agent's key of a person's roster speaks for that person" src/seat.rs '
 plant "a count of keys, not persons" src/seat.rs '        let b = self.base(base);
         voices.iter().filter_map(|v| self.seat_voice(v, &b)).collect()' '        voices.intersection(base).cloned().collect()'
 plant "the base read by key: a person seated by two keys is two members" src/seat.rs '        keys.iter().map(|k| self.member(k)).collect()' '        keys.clone()'
-plant "the lift reads the author's devices as other voices" src/seat.rs '        let (mem, v) = pp.count(&mem, &v, None, &[author]);' '        let (mem, mut v) = pp.count(&mem, &v, None, &[author.clone()]);
-        v.extend(pp.voice(&author));'
+# retired: "the lift reads the author's devices as other voices" (count_of counts a lift's voices among the members alone, and the author is
+# none of them, so the break changed no answer; "the re-seating counts the author over" holds the rule)
 plant "the fold's lift takes the author out by key before the base is read by person (KP-B)" src/seat.rs '                        let (mem, v) = pp.count(&mem, &v, None, &apart);' '                        let mem: BTreeSet<R::Key> = mem.iter().filter(|k| !apart.contains(*k)).cloned().collect();
                         let (mem, v) = pp.count(&mem, &v, None, &[]);'
 plant "a named key set apart by key only, not by person" src/seat.rs '                ks.push(self.member(k));
@@ -698,7 +698,8 @@ plant "a runoff step's tie goes on"                      src/ranked.rs 'let Some
 plant 'the runoff order stops at its winner'             src/ranked.rs 'opts.retain(|o| *o != w);' 'opts.clear();'
 plant 'options holding no ballot eliminated one by one'  src/ranked.rs 'if s.standing.iter().any(|o| n(o) == 0) {' 'if false {'
 plant 'the duty gate reads the stated policy'           src/seat.rs '    let pol = fs.first().and_then(|f| f.pol);' '    let pol = law.policy_of(r.policy().map(|x| x.as_ref()));'
-plant 'the lift told by its policy only'                src/seat.rs '        Some((act, _, _)) => act == Act::Lift,' '        Some(_) => pol == Some(Policy::Lift),'
+# retired: 'the lift told by its policy only' (the acts table fixes a lift's policy, `moderation_overturn`, and gives it to no other act, so the
+# act and the policy in force tell the same rows)
 plant "a change of the record's protocol unread"         src/seat.rs '    if am.is_empty() {
         return Some(g);' '    if true {
         return Some(g);'
