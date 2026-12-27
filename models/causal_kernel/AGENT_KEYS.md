@@ -27,7 +27,8 @@ An agent is named by its first key, `A`. Its owner `O` adds a further key `K` by
    a row that has it in its past, in `trusted_through`. An end in the past of `x`, or one concurrent with it that does not reach it, leaves `x`
    with no authority. No row the reader signed
    keeps `x` otherwise: whose a row is reads alike on every node.
-6. **K5 The ends.** Of the add: the owner's `identity:occurrence_revocation` of `K` under `A`, one row, no window. Of the binding: its withdrawal,
+6. **K5 The ends.** Of the add: the owner's `identity:occurrence_revocation` of `K` under `A`, one row, no window; and the end of the
+   term the add states (`valid_until`), read as the binding's is. Of the binding: its withdrawal,
    its owner's revocation of it, a change of owner, and the instant it states for its own
    end (`delegation_valid_until`), read against the instant `x` states, and for "now" as the host says it has passed. Of the key: its own revocation and the end of its term.
    **The end of `A`'s first key is none of these.** `A` stays the agent's name, and its added keys speak for it while the binding stands.
@@ -46,7 +47,10 @@ An agent is named by its first key, `A`. Its owner `O` adds a further key `K` by
 ## The answers
 10. **K9 For a row:** counts for `A`; does not count; waits on row X, where a row that decides it is named and not held. Waiting is never counting.
 11. **K10 For now:** `K` is live for `A` where an add of it stands against every end held of the add, the binding and the key, and no add to a second
-    agent stands beside it. Only a live key is given content. This asks about the rows held now, never about one row.
+    agent stands beside it. Only a live key is given content. The answer names every add that stands
+    and that no other standing add of `K` to `A` has in its past, since the content keys are stated on the add; where there are several, all are named and
+    none is picked. The terms (the add's, the binding's, the key record's) are read against one instant the caller hands in. The same is asked of `A`
+    itself: its first key may be ended while its added keys go on. This asks about the rows held now, never about one row.
 12. **K11 In a room that seats identities** a seat, a consent or a removal that names `A` reaches every key that signs as `A`. A removed agent speaks
     on through no other key. In a private room each room key of an agent is a voice of its own, admitted and removed by itself.
 13. **K12 An added key is an agent's** wherever a rule asks for the kind: in no count, no voter, no owner, no founder.
@@ -65,10 +69,15 @@ Persist's five, and the ones beside them:
 - removed from a room by `A`'s name: a row of `K` there is out as a row of `A`'s first key is;
 - each case in every order of the rows held.
 
+- the add's own term: a row that states an instant at or after it does not count, and `K` is not live once the caller's instant has reached it;
+- the first key ended, an added key live: `A`'s own key is not live, `K` is;
 - the same owner withdraws the binding and binds the agent again: the old adds are ended, and each key is added again; a second live binding of the
   same owner with no end of the first changes nothing; the end of the binding at one placement ends the adds that name it and no other;
 - the first key revoked with the binding in the revocation's reach: `K` counts; with the binding out of its reach: `K` does not;
 - the two owners of K13, each arrangement.
+
+**To tell hosts** (ADOPTING, when built): where the owner withdraws the binding and binds the agent again, every added key has to be added again, or the
+agent's other places stop without a visible reason.
 
 ## Open: two owners (K13)
 A key with standing bindings by two distinct owners has no owner (CC 2.4.1.1 rule 5). The case: somebody else holds `A`'s first key, cosigns with it a
