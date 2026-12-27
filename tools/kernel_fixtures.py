@@ -227,6 +227,7 @@ GROUP_CHECKS = {
     "links.json": ['check_links'],
     "node_claims.json": ['check_node_claims'],
     "acts_person.json": ['check_acts_by_person'],
+    "key_kind.json": ['check_key_kind'],
     "founding.json": ['check_key_person'],
     "founding_refusal.json": ['check_duty_seats'],
     "signer_links.json": ['check_key_person'],
@@ -1961,6 +1962,16 @@ def founding_refusal_cases():
     return {"cases": out, "law": key_person_cases()["law"]}
 
 
+def key_kind_cases():
+    """check_key_kind.py's cases: a key's kind across its records (CC 8.3.4): the key ask, the person ask and the owner of a node, with the
+    rows the reader holds beside them (`held`). tests/key_kind.rs replays it in three arrival orders."""
+    import check_key_kind as KK
+    assert not KK.problems_of_cases() and not KK.id_problems() and not KK.trace_problems()
+    out = KK.fixture(with_refs)
+    out["law"] = key_person_cases()["law"]
+    return out
+
+
 def acts_person_cases():
     """check_acts_by_person.py's cases (R1, R3, R3a): any live device acts for its person; a removed one does not."""
     import check_acts_by_person as AP
@@ -2101,6 +2112,7 @@ def main():
     dump("links.json", under("links.json", lambda: links_cases()), out)
     dump("node_claims.json", under("node_claims.json", lambda: node_claims_cases()), out)
     dump("acts_person.json", under("acts_person.json", lambda: acts_person_cases()), out)
+    dump("key_kind.json", under("key_kind.json", lambda: key_kind_cases()), out)
     dump("founding.json", under("founding.json", lambda: founding_cases()), out)
     dump("founding_refusal.json", under("founding_refusal.json", lambda: founding_refusal_cases()), out)
     dump("signer_links.json", under("signer_links.json", lambda: signer_links_cases()), out)

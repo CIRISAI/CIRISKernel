@@ -118,6 +118,8 @@ PLANTS = [
     ("any_binding_types", "a guardian's binding (target_kind person) of a person's key types nobody"),
     ("binding_kind_unread", "a binding stating target_kind agent types its key, though its record says user"),
     ("typing_signer_unread", "a stranger's agent record over a person's key"),
+    ("device_types_person", "a device's agent record FOR the person's key (the key the record names): the key is not typed, nor the person"),
+    ("ke:taken_up_unread", "p1 evicted, then signs an agent record that no end has in its past; a row the reader signed has the record in its past and not the end: it stands, the person is a machine's"),
     ("identity_standing_unread", "p1 evicted, then p1 signs an agent record"),
     ("key_standing_read", "p1 evicted, then p1 signs an agent record"),
 ]
@@ -156,25 +158,35 @@ AFTER_ROT = dict(AGENT_NAMING_END, names=("kr2",))
 FOUND_B = ST.found("fb", "p1b", ["p1b"], {"moderate": ("p1b",)})                  # a founding signed by the person's other device
 
 
-def view(rows, held=()):
+def view(rows, held=(), reader=None):
     S = CK.concluded(CK.kept(list(rows)), RULE)
     Cs = list(S.Cs)
     with ST.holding(held):
-        return {"key:p1": bool(ST.machine_kinds(Cs, "p1")), "id:p1": bool(ST.machine_kinds(Cs, "p1", identity=True)),
+        return {"key:p1": bool(ST.machine_kinds(Cs, "p1")), "id:p1": bool(ST.machine_kinds(Cs, "p1", identity=True, reader=reader)),
                 "p1b_person": not ST.not_a_person(Cs, "p1b"), "p1c_person": not ST.not_a_person(Cs, "p1c"),
-                "owns": ST.owner_is_person(Cs, "p1"), "fb_stands": ST.no_person_founder(S.by["fb"], Cs) is False if "fb" in S.by else None}
+                "owns": ST.owner_is_person(Cs, "p1", reader=reader), "fb_stands": ST.no_person_founder(S.by["fb"], Cs) is False if "fb" in S.by else None}
 
 
 STR = lambda t, **kw: dict(reg("rs", "p1", t), signer="z", **kw)                # a stranger's record over p1's key
 BSTR = dict(BP1, id="bs", signer="z", target_kind="agent")                       # a stranger's binding (target_kind agent) over p1
+DEVREC = dict(reg("rdev", "p1", "agent"), signer="p1b", names=("a2",))          # a device of the person (p1b) signs an agent record FOR p1
+READER = CK.row("rdr", "note", "R", ("rag",), family="chat:message")           # a row the reader signed: it has the agent record in its past, not the end
+READER_D = CK.row("rdr2", "note", "R", (), family="chat:message")
+READER_D = dict(READER_D, names=("rdev",))     # a row the reader signed holds the device's record (so it stands against the eviction)
 IDCASES = [
-    # (name, rows, held, wanted view)
+    # (name, rows, held, wanted view, the reader)
+    ("a device's agent record FOR the person's key (the key the record names), taken up by the reader: the key is not typed, nor the person", [G1, A1, A2, EV, BP1],
+     [DEVREC, READER_D], {"key:p1": F, "id:p1": F, "owns": T}, "R"),
     ("a stranger's agent record over a person's key, held: types nobody", [G1], [STR("agent")],
      {"key:p1": F, "id:p1": F}),
     ("a stranger's node record over a person's key, held: types nobody", [G1], [STR("node")], {"key:p1": F, "id:p1": F}),
     ("a stranger's binding stating target_kind agent over a person's key, held: types nobody", [G1], [BSTR], {"key:p1": F, "id:p1": F}),
     ("p1 evicted, then p1 signs an agent record: the KEY is a machine's, the PERSON is not; p1b still votes, the person still owns N, p1b's founding stands",
      [G1, A1, A2, EV, AFTER, BP1, FOUND_B], [], {"key:p1": T, "id:p1": F, "p1b_person": T, "p1c_person": T, "owns": T, "fb_stands": T}),
+    ("p1 evicted, then signs an agent record that no end has in its past; a row the reader signed has the record in its past and not the end: it stands, the person is a machine's",
+     [G1, A1, A2, EV, AGENT_NAMING_END, READER, BP1], [], {"key:p1": T, "id:p1": T, "owns": F}, "R"),
+    ("the same without the reader's row: the record does not stand against the eviction, the person is not a machine's",
+     [G1, A1, A2, EV, AGENT_NAMING_END, BP1], [], {"key:p1": T, "id:p1": F, "owns": T}, "R"),
     ("the same, the agent record signed before the eviction and in its past: the person is a machine's", [G1, A1, A2, dict(EV, names=("a2", "rag")), dict(reg("rag", "p1", "agent")), BP1],
      [], {"key:p1": T, "id:p1": T, "owns": F}),
     ("p1 revokes itself, then signs an agent record: the person is not a machine's", [G1, KR, REVP, dict(AGENT_NAMING_END, names=("rvp",)), BP1], [],
@@ -185,9 +197,9 @@ IDCASES = [
 
 def id_problems(first=False):
     bad = []
-    for name, rows, held, want in IDCASES:
+    for name, rows, held, want, *rd in IDCASES:
         for order in (rows, rows[::-1]):
-            got = view(order, held)
+            got = view(order, held, rd[0] if rd else None)
             diff = {k: (got[k], v) for k, v in want.items() if got[k] != v}
             if diff:
                 bad.append("%s: %r (got, wanted)" % (name, diff))
@@ -224,16 +236,41 @@ def term_plant():
         KE.MUT.discard("machine_user_record_counts")
 
 
+def fixture(with_refs):
+    """The cases for the crate (tools/kernel_fixtures.py writes it to tests/fixtures/key_kind.json): each case its rows, the rows the reader holds
+    beside them (`held`), and probes: ask `key` (is the key a machine's: seat.machine_kinds, the key ask), `person` (the person it names, with the
+    reader's key where one is given) or `owner_of` (the live owner of a node), with the model's answer."""
+    out = []
+    for name, rows, per, own_, ofs in CASES:
+        refs = {}
+        probes = [{"ask": "key", "key": k, "reader": None, "want": not v} for k, v in sorted(per.items())]
+        probes += [{"ask": "owner_of", "key": n, "reader": None, "want": v} for n, v in sorted(ofs.items())]
+        out.append({"name": name, "rows": with_refs(rows, refs), "held": [], "refs": refs, "probes": probes})
+    for name, rows, held, want, *rd in IDCASES:
+        refs = {}
+        S = CK.concluded(CK.kept(list(rows)), RULE)
+        probes = []
+        for k in ("p1", "p1b", "p1c"):
+            with ST.holding(held):
+                probes.append({"ask": "key", "key": k, "reader": None, "want": bool(ST.machine_kinds(list(S.Cs), k))})
+        with ST.holding(held):
+            probes.append({"ask": "person", "key": "p1", "reader": rd[0] if rd else None,
+                           "want": bool(ST.machine_kinds(list(S.Cs), "p1", identity=True, reader=rd[0] if rd else None))})
+        out.append({"name": name, "rows": with_refs(rows, refs), "held": with_refs(list(held), refs), "refs": refs, "probes": probes})
+    return {"source": "models/causal_kernel/check_key_kind.py", "cases": out}
+
+
 def main():
     ST.MUT.clear()
     bad = problems_of_cases() + trace_problems() + id_problems() + term_problems()
     caught = 0
     for m, _case in PLANTS:
-        ST.MUT.clear(); ST.MUT.add(m)
+        ST.MUT.clear(); KE.MUT.clear()
+        (KE.MUT if m.startswith("ke:") else ST.MUT).add(m.replace("ke:", ""))
         try:
             h = problems_of_cases(first=True) or trace_problems() or id_problems(first=True)
         finally:
-            ST.MUT.clear()
+            ST.MUT.clear(); KE.MUT.clear()
         caught += bool(h)
         print("  plant %-28s %s" % (m, "caught: %s" % h[0][:70] if h else "NOT CAUGHT"))
         if not h:

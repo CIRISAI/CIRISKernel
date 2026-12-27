@@ -1,5 +1,18 @@
 # Changelog — ciris-kernel
 
+## [Unreleased]
+
+Pinned text: CIRISConstitution `028097f3` (rc25), CC 8.3.4 "A key's kind across its records" (an open item there; the rules are agreed and get their sentences in the next edition), CC 2.6.1.7, CC 3.2 "Who owns a key".
+
+**What a user notices.** An agent's or a node's key can no longer become an owner, a founder or a voter by a later `user` or `accord_holder` record of its own: where its owner-binding was withdrawn or not held, the kernel used to read such a key as an owner, and now it reads it as a machine's in every reading. A key that was taken and then evicted from a person's roster cannot turn the whole person into a machine by signing an `agent` record of itself; the person's other devices keep their votes and the person keeps what they own. A machine's key whose `node` or `agent` record states an end stays ended: a later `user` record of it gives it no longer term.
+
+**New for a host** (`models/causal_kernel/KEY_KIND.md`; the model first)
+- `SeatRow::target_kind() -> Option<MachineKind>` (default `None`, which types nobody) and `seat::MachineKind::{Node, Agent}` (non-exhaustive): the `{target_kind}` of an owner-binding. Present it from the family name's dimension (WIRE_MAP 7.2).
+- `seat::is_machine_key(c, law, spec, k)` and `seat::is_machine_person(c, law, spec, k, reader)`: the two asks of the one reading. The first asks the KEY (a row the key signed itself types it `node` or `agent`, whatever else is held and whatever became of the key since); the second asks the PERSON a genesis key names, which a typing row types only where it stands against the key's ends (in the end's past, or taken up by a row the reader signed). Fill a caller's fact (a trust-root grant's or a manifest's `identity`) by them.
+- A row another key signs over a key types nobody, however it is held (`CutSpec::held_records`).
+
+**Changed answers.** Only the cases above: a key typed a machine's by one of its own records, and a `user` record after it. A key no row types is read as before, with one lookup. `agent_keys_of` and `registered_agents` are unchanged.
+
 ## [0.15.0]
 
 Pinned text: CIRISConstitution `v1.0-rc24` (`c44b7c16`). The report rules are agreed with the Constitution and get their sentences in its next edition; until then its CC 8.3.4 lists them as open.

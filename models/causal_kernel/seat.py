@@ -7969,7 +7969,7 @@ def machine_kinds(P, k, extra=(), identity=False, reader=None):
     WHO SIGNED IT. Only a row signed by k itself types the KEY (a stranger's row over k types nobody, whatever way it is held).
     TWO ASKS. `identity=False` asks about the KEY: a record types its own key whatever has become of the key since (an eviction, a revocation, a
     rotation, a withdrawal); the readings of a signer (not_a_person, node_typed, is_agent_key) ask this. `identity=True` asks about the PERSON a
-    genesis key names (founds_person; the owner readings ask it): a row signed by k itself or by another key of k's person FOR k types the person only
+    genesis key names (founds_person; the owner readings ask it): a row signed by k itself types the person only
     where it STANDS against every end of k (key_end.stands: in the end's past, named by it, or taken up by a row `reader` signs), since a key that was
     taken and then evicted could otherwise make the whole person a machine's. A key that founds no person is its own identity: the key rule.
     MUTATIONS last_record_wins (the last record held decides), ended_record_unread (the record of a key with a revocation held types nothing),
@@ -7986,7 +7986,12 @@ def machine_kinds(P, k, extra=(), identity=False, reader=None):
     def state0():                       # built once, and only where a row needs it (a device's signature, or the standing rule)
         if S0[0] is None: S0[0] = CK.State(list(rows), {q["id"]: True for q in rows})
         return S0[0]
-    foreign = lambda q: identity and q["signer"] != k and person_in(list(state0().Cs), q["signer"]) == k
+    # only k's OWN row types k, as a key and as the name of a person: one device in the wrong hands must not turn the whole person into a machine
+    # (MUTATION device_types_person: another key of the person's row, signed FOR k, types the person)
+    # (the plant reads the roster directly: person_in here would ask the owner reading, which asks this)
+    foreign = lambda q: "device_types_person" in MUT and identity and q["signer"] != k and any(
+        g["kind"] == "offer" and g.get("obj") == g["id"] and g.get("scope") == "self" and k in g["to"] and any(
+            x["kind"] == "offer" and x.get("obj") == g["id"] and q["signer"] in x["to"] for x in rows) for g in rows)
     typed = [q for q in cand if "typing_signer_unread" in MUT or q["signer"] == k or foreign(q)]
     if person and typed:
         import key_end as _KE
@@ -8920,7 +8925,7 @@ def contested_spends(S):
     return frozenset(x for pr in contested_pairs(S) for x in pr)
 
 
-def owner_is_person(P, owner, gate=None):
+def owner_is_person(P, owner, gate=None, reader=None):
     """CC 3.2 "Who owns a key": the owner has a concluded `user` registration, SIGNED BY THE OWNER KEY ITSELF, in the past (`user` among its identity
     types: {user, accord_holder} counts, {accord_holder} alone does not) and is not itself steward-bound: no concluded
     owner offer of its own over itself naming another key as owner, not withdrawn. No band on record counts."""
@@ -8946,7 +8951,7 @@ def owner_is_person(P, owner, gate=None):
                 and q["to"] and owner not in q["to"]
                 and not any(w["kind"] == "withdraw" and w.get("target") == q["id"] and admitted(q, w) for w in P) for q in P)
     # a machine's key is no person's whatever record it also holds (CC 8.3.4): read over every row the reader holds
-    if "owner_agent_record_unread" not in MUT and machine_kinds(P, owner, extra=G, identity=True): return False
+    if "owner_agent_record_unread" not in MUT and machine_kinds(P, owner, extra=G, identity=True, reader=reader): return False
     return reg and not bound
 
 

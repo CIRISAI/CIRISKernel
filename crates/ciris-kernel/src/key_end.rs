@@ -170,12 +170,23 @@ pub fn conclude_rule_with_seat<R: KeyEndRow + SeatRow>(p: &Past<'_, '_, R>) -> b
     conclude_rule(p)
 }
 
+/// The key records of `k` that state an end for it (the reference is `key_end.recs`). A record of a machine's key (some record of `k` types it
+/// `node` or `agent`: [`EndRule::Required`]) that states `user` or `accord_holder` ([`EndRule::Forbidden`]) states no end and gives the key no term (CC 8.3.4
+/// "A key's kind across its records": "for the key's kind and for its term"): it is skipped by [`live`], [`ended`] and [`greatest_end`], whatever
+/// order the records came in.
 fn records<'c, R: KeyEndRow>(c: &'c Concluded<'_, R>, k: &R::Key) -> impl Iterator<Item = Record<'c, R::Key, R::T>> + 'c
 where
     R::Key: 'c,
 {
-    let k = k.clone();
-    c.cs().iter().filter_map(move |&i| c.g.row(i).record()).filter(move |x| *x.key == k)
+    let kk = k.clone();
+    let all = move || {
+        c.cs().iter().filter_map(move |&i| c.g.row(i).record()).filter({
+            let kk = kk.clone();
+            move |x| *x.key == kk
+        })
+    };
+    let machine = all().any(|x| x.end == EndRule::Required);
+    all().filter(move |x| !(machine && x.end == EndRule::Forbidden))
 }
 
 /// Whether key `k` has revoked itself by `now`: some self-revocation states no `revoked_after` (revoke-all, negative
