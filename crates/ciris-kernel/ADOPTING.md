@@ -2552,7 +2552,7 @@ reading CC 4.5.13 states over it. `models/causal_kernel/moderation.py` is the re
 `moderation.json`).
 
 - **`moderation::report_state(&window_spec, &Readings, now) -> ReportState::{Open, Keep, Gated, Removed, TakenDown}`** (#914).
-  **0.15.0: `Readings` has `word` (`ReportWord`, from `moderation::report_word`) in place of `withhold` and `lifted`; build it with `Readings::new`. A `TakenBack` word reads `Open`, an `OutOfForce` one `Keep` where the vote was `For`, else `Gated`, a `CannotSay` one `Gated`. **
+  **0.15.0: `Readings` has `word` (`ReportWord`, from `moderation::report_word`) in place of `withhold` and `lifted`; build it with `Readings::new`. A `TakenBack` word reads `Open`, an `OutOfForce` one `Keep` where the vote was `For`, else `Gated`, a `CannotSay` one `Gated`.**
   A `content_class:reported` row raised in the room opens a 48 h window ("The proposal opens a 48-hour participation
   window"); `window_spec` is the `moderation_action` table (`window::spec_from_policy`), of which only `secs` is read. You
   present `Readings`: `opened` (the instant your node's window opened; `None` for a report filed privately with the duty
