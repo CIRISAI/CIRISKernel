@@ -2848,12 +2848,7 @@ pub fn content_withhold<R: SeatRow, S: CutSpec<R>>(
     let Some(i) = g.idx(flag) else { return Withhold::No };
     let r = g.row(i);
     let (Some(obj), false) = (r.obj(), r.head().is_empty()) else { return Withhold::No };
-    if !c.concluded(i) || !r.content_flag() {
-        return Withhold::No;
-    }
-    let anc: Vec<usize> = in_past_of(g, c.cs().iter().copied(), i);
-    let p = Past::new(g, i, &anc);
-    if !lone_holder(&p, law, spec, r.signer(), r.id(), &obj, r.head(), "moderate", None) {
+    if !c.concluded(i) || !r.content_flag() || !held_at_head(c, law, spec, i, &obj, "moderate") {
         return Withhold::No;
     }
     let q = Seats::new(c, law, spec, own);
@@ -2864,6 +2859,24 @@ pub fn content_withhold<R: SeatRow, S: CutSpec<R>>(
     } else {
         Withhold::Out
     }
+}
+
+/// Whether the signer of row `i` (a person, from any live device) held `duty` over `obj` at the head the row names. A row that names no head: no.
+pub(crate) fn held_at_head<R: SeatRow, S: CutSpec<R>>(
+    c: &Concluded<'_, R>,
+    law: &SeatLaw,
+    spec: &S,
+    i: usize,
+    obj: &ObjOf<R>,
+    duty: &str,
+) -> bool {
+    let r = c.g.row(i);
+    if r.head().is_empty() {
+        return false;
+    }
+    let anc: Vec<usize> = in_past_of(&c.g, c.cs().iter().copied(), i);
+    let p = Past::new(&c.g, i, &anc);
+    lone_holder(&p, law, spec, r.signer(), r.id(), obj, r.head(), duty, None)
 }
 
 /// The members' lifts of the act `flag` among the concluded rows (`moderation_overturn`: a counted offer of scope `act` citing it), by index,
