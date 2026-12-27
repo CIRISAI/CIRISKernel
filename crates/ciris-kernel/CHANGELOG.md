@@ -1,5 +1,29 @@
 # Changelog — ciris-kernel
 
+## [0.16.0]
+
+Pinned text: CIRISConstitution `v1.0-rc24` (`c44b7c16`). The halt's rules are settled with the Constitution (2026-12-27) and get their sentences in its next edition.
+
+**What a user notices.** Nothing by itself: a host has to ask. Then: every halt of a holder counts by itself, so a second one that comes while a first stands is never lost; a halt one holder signed
+lasts its fuse (24 hours where the charter states none) and no longer, however many were signed; a majority's confirmation or resumption counts whichever came first, it or the halt, and a later change of
+holders undoes neither.
+
+**New: `accord_halt`** (`models/causal_kernel/ACCORD_HALT.md`, H1 to H11; the model first). `accord_halt::Halts::new(root, reader, halts, lifecycle_rows)` answers
+`paused()` (the act gate's question, asked before every effectful act of an agent), `state(halt)` (`HaltState::{Unreached, Waits, ToLatch, Stands, Lapsed, Resumed}`), `count(row)`
+(`Count::{Counted, Short, Waits, Replaced}`) and `record()` (what the host writes down after each accord row or bundle it admits). No clock is read: the host hands in the elapsed
+time since the latch. A fact it leaves out keeps the agents paused. See ADOPTING.
+
+**Changed answer: `Root::halt_in_force`.** Where sibling bundles are in force at a reader, a live holder of ANY of them halts. It asked for a holder common to them, so a holder only one of them seats stopped
+nothing until a join. A reader with one bundle in force gets the answer it got. Grants and later bundles are counted as before.
+
+**New on `RootBundle`:** `halt_fuse_secs()` (default: absent, which means `root::HALT_FUSE_SECS`, 86400), and `Root::halt_fuse_secs(reader)`: the fuse in force, the longest where siblings differ. Present the
+charter's member.
+
+**Corrected: a room's encrypted group does not stop because one device was removed** (`mls::branch_standing`, `commit_head`, `members_for_commit`, `vouches_for_commit` and what reads
+them). The removal or revocation of a device's key counted against every Commit that carried the device, unless it named the device's vouch: other members' Commits stopped standing and
+the group had no head. It counts now only for a Commit that has it in its past (CC 5.1): the Commits before it stand, and the next one takes the device out. A second person's list that
+names the key is read the same way. In every release from 0.6.20 to 0.15.0; a group stopped by it has its head again, with nothing to send. `members_at` and `leaf_vouch_live` are unchanged.
+
 ## [0.15.0]
 
 Pinned text: CIRISConstitution `v1.0-rc24` (`c44b7c16`). The report rules are agreed with the Constitution and get their sentences in its next edition; until then its CC 8.3.4 lists them as open.

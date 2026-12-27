@@ -589,7 +589,17 @@ SJ = bare(nxt("j", ("b3", "rc2"), _H + ("h4", "h5"), ("h1", "h2"), version=4,
 XB1 = nxt("b1", "b0", H3, ("h1", "h2", "h3"))
 XB2 = nxt("b2", "b1", H3 + ("h4",), ("h1", "h2", "h3"), version=2)
 XRC = nxt("rx", "b0", ("h1", "h2", "h3z"), ("r:h3",), recovers=("h3", "h3z"), recovery={"h1": "r:h1", "h2": "r:h2", "h3z": "r:h3z"})
+def R5(i, holders, signers):
+    return nxt(i, "b0", holders, signers, recovery={h: "r:" + h for h in holders})
+
+
 CASES += [
+    ("rule5", "two siblings each remove h3, and one needs h3's own voice for its count (h2 and h3 of three), the other does not (all "
+              "three): the dependent one falls and the reader is at the other", [B0, R5("s0", ("h1", "h2"), ("h2", "h3")), R5("s1", ("h1", "h2"), H3)],
+     (), (), RD(anchor="b0", acks=("s0", "s1")), {"concluded": {"s0": T, "s1": T}, "heads": ("s1",), "holders": {"h1", "h2"}}),
+    ("rule5", "each needs the voice of a holder the other removes, and no holder is cut by one and kept by the other: contested, both fall, the "
+              "reader is at b0", [B0, R5("s0", ("h1",), ("h2", "h3")), R5("s1", ("h1",), ("h1", "h2"))],
+     (), (), RD(anchor="b0", acks=("s0", "s1")), {"concluded": {"s0": T, "s1": T}, "heads": ("b0",), "holders": set(H3)}),
     ("attack", "RJ0: a removed holder's recovery at b0 (h1, removed at b2, recovers to h1x). Its prev b0 is what b1, "
                "which h1 signed, extends: ra is b1's sibling, a fork of siblings, both valid (the Constitution's reading "
                "3; was recovery_behind_head before it). The reader at b2 stays there", RL + [RA], (), (),
@@ -1216,12 +1226,13 @@ CASES += [
      {"heads": ("b0",), "holders": set(H3), "halt": {"hn": (False, "halt_signer_not_in_force"), "ho": (True, None)}}),
     ("identity", "and a removal on the sibling's own line: s2 on s removes h2 (h1 and h3); r here signed by all three. "
                  "A reader whose two devices acknowledged r and s2 (neither naming the other) is at both tips; the holder "
-                 "is out, and the key r rotated it to goes out with it (neither key halts)",
+                 "is out of every count, and the key r rotated it to goes out with it; r is in force and seats h2x, so a halt under h2x "
+                 "still fires until a join (ruled 2026-12-27: a holder of any bundle in force fires), and one under h2 does not",
      [B0, dict(ROT, stmts=(("h1", 0), ("h2", 0), ("h3", 0))), SIB, nxt("s2", "s", ("h1", "h3"), ("h1", "h3"), version=2, seats=("n1", "n2"),
                         recovery={"h1": "r:h1", "h3": "r:h3"})],
      (), RHALTS, RD(anchor="b0", acks=("r", "s2"), after=((), ())),
      {"heads": ("r", "s2"), "holders": {"h1", "h3"},
-      "halt": {"hn": (False, "halt_signer_not_in_force"), "ho": (False, "halt_signer_not_in_force")}}),
+      "halt": {"hn": (True, None), "ho": (False, "halt_signer_not_in_force")}}),
     ("identity", "HOSTILE: a 'rotation' of h2 to x that h2 does not sign (h1, h3 and x) is a removal of h2 and an "
                  "addition of x: beside s it is a cut (h1 and h3 signed both), the reader is at b0, x does not halt",
      [B0, nxt("r", "b0", ("h1", "x", "h3"), ("h1", "h3"), recovery={"h1": "r:h1", "x": "r:x", "h3": "r:h3"},
@@ -1445,7 +1456,7 @@ def waits_planted(where, plant):
         mut.discard(plant)
 
 
-PLANTS = ("rotation_first_only", "rotation_all_or_none", "bound_any", "first_bound_read", "first_majority", "count_over_own", "iat_unread", "revoked_counts", "foreign_revocation", "one_voice_concludes", "one_voice_grants", "settle_adds", "bound_unread", "version_unread",
+PLANTS = ("rule5_unread", "rotation_first_only", "rotation_all_or_none", "bound_any", "first_bound_read", "first_majority", "count_over_own", "iat_unread", "revoked_counts", "foreign_revocation", "one_voice_concludes", "one_voice_grants", "settle_adds", "bound_unread", "version_unread",
           "family_unread", "commitments_unread", "recovery_other_seat", "spent_unread", "fold_common", "fold_union",
           "charter_folds", "anchor_unread", "ack_per_bundle", "root_sf_unread", "root_t_unread",
           "grant_count_unread", "grant_charter_unread", "grant_scope_unread", "recovery_fork_both", "joins_fork_both",
@@ -1461,7 +1472,7 @@ PLANTS = ("rotation_first_only", "rotation_all_or_none", "bound_any", "first_bou
           "concurrent_keep_bundle_only",
           "settler_closed_by_line", "settler_overturns_settled", "join_signers_unread", "recovery_behind_sibling", "thumbs_pick_first", "detail_as_name", "retired_reseat_allowed", "spent_on_branch_unread", "added_signers_join_only", "owner_any_row", "settler_signs_for_added", "rotation_unsigned_leaves",
           "rotation_is_removal", "fold_by_key", "rotation_outlives_removal", "rotation_shape_unread", "grant_count_by_key",
-          "double_rotation_say", "double_signer_tips_unread", "double_signer_halt_by_key",
+          "double_rotation_say", "double_signer_tips_unread", "double_signer_halt_by_key", "halt_at_fold",
           "double_rotation_consent_dropped", "subscope_unread", "subscope_widens")
 
 
