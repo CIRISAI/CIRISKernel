@@ -6,7 +6,7 @@ mod common;
 use ciris_kernel::layers::{conclude, kept};
 use ciris_kernel::moderation::{
     held_for, lift_standing, objections_missing, report_state, voices_needed, LiftStanding, ModerationRow, Objection,
-    Readings, ReportState, Viewer, Vote, WindowCloses,
+    Readings, ReportState, ReportWord, Viewer, Vote, WindowCloses,
 };
 use ciris_kernel::seat::{group_count, GroupCount, Policy};
 use ciris_kernel::window::{Outcome, WindowSpec};
@@ -55,6 +55,13 @@ impl ModerationRow for TRow {
         match self.m.get("of") {
             Some(J::Str(s)) if self.kind.starts_with("content_class:") => Some(s),
             _ => None,
+        }
+    }
+    fn landing_of(&self) -> Option<&String> {
+        if self.kind == "rlanding" {
+            self.of.as_ref()
+        } else {
+            None
         }
     }
     fn flag_withdraws(&self) -> Option<&String> {
@@ -189,13 +196,18 @@ fn a_reports_state_at_an_instant() {
     let (mut cases, mut bad) = (0usize, 0usize);
     for case in fx.at("report").arr() {
         let r = case.at("readings");
-        let readings = Readings {
-            opened: if r.at("opened").is_null() { None } else { Some(r.at("opened").i()) },
-            keep: r.at("keep").b(),
-            withhold: r.at("withhold").b(),
-            lifted: r.at("lifted").b(),
-            taken_down: r.at("taken_down").b(),
-            vote: vote_of(r.at("vote").s()),
+        let mut readings = Readings::new(
+            if r.at("opened").is_null() { None } else { Some(r.at("opened").i()) },
+            vote_of(r.at("vote").s()),
+        );
+        readings.keep = r.at("keep").b();
+        readings.taken_down = r.at("taken_down").b();
+        readings.word = if r.at("withhold").b() {
+            ReportWord::Standing
+        } else if r.at("lifted").b() {
+            ReportWord::Lifted
+        } else {
+            ReportWord::NotAnswered
         };
         let got = state_word(report_state(&w, &readings, case.at("now").i()));
         cases += 1;
@@ -329,7 +341,7 @@ fn voices_needed_is_the_seat_lanes_lift_count() {
 fn what_an_item_is() {
     use ciris_kernel::graph::Graph;
     use ciris_kernel::layers::Concluded;
-    use ciris_kernel::moderation::{item_held_for, item_state, Item};
+    use ciris_kernel::moderation::{item_held_for, item_state, Item, ItemReport};
     use ciris_kernel::Row;
     let fx = fixture("moderation.json");
     let law = law_of(fixture("owner_lane.json").at("law"));
@@ -347,12 +359,22 @@ fn what_an_item_is() {
             let c = Concluded::with(g, Some(flags));
             let vote = vote_of(case.at("vote").s());
             let item = "c1".to_string();
-            let read =
-                item_state(&c, &law, &DictCut, &same, &item, None, vote, case.at("window_closed").b(), "reported");
+            // the model's item cases state the item-level vote and whether the window closed: one report, opened at 0
+            let w = spec(fx.at("secs").i());
+            let reports: Vec<ItemReport<String, i64>> = if vote == Vote::None {
+                Vec::new()
+            } else {
+                vec![ItemReport::new("rp".to_string(), Readings::new(Some(0), vote))]
+            };
+            let now = if case.at("window_closed").b() { fx.at("secs").i() } else { 0 };
+            let read = item_state(&c, &law, &DictCut, &item, None, &reports, &w, now, false, "reported");
             let word = match read.item {
                 Item::Held => "held",
                 Item::Gated => "gated",
                 Item::Shown => "shown",
+                Item::Removed => "removed",
+                Item::TakenDown => "taken_down",
+                _ => "other",
             };
             let flags: Vec<(String, String, String)> =
                 read.flags.iter().map(|f| (f.id.clone(), f.signer.clone(), f.class.clone())).collect();
@@ -377,5 +399,123 @@ fn what_an_item_is() {
         }
     }
     report("what an item is under a moderator's withhold (check_moderation.py items)", n, bad);
+    assert_eq!(bad, 0);
+}
+
+/// What an item is over its reports (CC 4.5.13, `REPORTS.md` R1 to R12): `check_reports.py`'s cases, rows as the model concluded them, in both orders.
+#[test]
+fn what_a_report_is_after_a_withhold() {
+    use ciris_kernel::graph::Graph;
+    use ciris_kernel::layers::Concluded;
+    use ciris_kernel::moderation::{item_state, report_word, Item, ItemReport};
+    use ciris_kernel::Row;
+    let fx = fixture("moderation.json");
+    let law = law_of(fixture("owner_lane.json").at("law"));
+    let (mut n, mut bad) = (0usize, 0usize);
+    for case in fx.at("reports").arr() {
+        for reversed in [false, true] {
+            let refs = case.at("refs").obj().iter().map(|(k, v)| (k.clone(), v.s().to_string())).collect();
+            let mut rows = rows_with_refs(case.at("rows").arr(), &refs);
+            if reversed {
+                rows.reverse();
+            }
+            let done = case.at("concluded").str_set();
+            let g = Graph::new(rows.iter());
+            let flags: Vec<bool> = (0..g.len()).map(|i| done.contains(Row::id(g.row(i)))).collect();
+            let c = Concluded::with(g, Some(flags));
+            let secs = case.at("secs").i();
+            let w = spec(secs);
+            let now = case.at("now").i();
+            let cannot = case.at("cannot_say").b();
+            let own = if case.at("own").is_null() { None } else { Some(case.at("own").s().to_string()) };
+            let opt = |j: &J| if j.is_null() { None } else { Some(j.s().to_string()) };
+            let reports: Vec<ItemReport<String, i64>> = case
+                .at("reports")
+                .arr()
+                .iter()
+                .map(|r| {
+                    let mut rd = Readings::new(
+                        if r.at("opened").is_null() { None } else { Some(r.at("opened").i()) },
+                        vote_of(r.at("vote").s()),
+                    );
+                    rd.keep = r.at("keep").b();
+                    let mut ir = ItemReport::new(r.at("id").s().to_string(), rd);
+                    ir.landing = opt(r.at("landing"));
+                    ir.keep_row = opt(r.at("keep_row"));
+                    ir
+                })
+                .collect();
+            let item = "c1".to_string();
+            let read = item_state(&c, &law, &DictCut, &item, own.as_ref(), &reports, &w, now, cannot, "reported");
+            let word =
+                match report_word(&c, &law, &DictCut, &item, reports.first().map(|r| &r.id), own.as_ref(), cannot) {
+                    ReportWord::NotAnswered => "not_answered",
+                    ReportWord::Standing => "standing",
+                    ReportWord::TakenBack => "taken_back",
+                    ReportWord::Lifted => "lifted",
+                    ReportWord::OutOfForce => "out_of_force",
+                    ReportWord::CannotSay => "cannot_say",
+                    _ => "other",
+                };
+            let item_word = match read.item {
+                Item::Held => "held",
+                Item::Gated => "gated",
+                Item::Shown => "shown",
+                Item::Removed => "removed",
+                Item::TakenDown => "taken_down",
+                _ => "other",
+            };
+            // what each flag is by itself (`seat::content_withhold`)
+            for (id, want) in case.at("withholds").obj() {
+                let got = match ciris_kernel::seat::content_withhold(&c, &law, &DictCut, id, own.as_ref()) {
+                    ciris_kernel::seat::Withhold::No => "no",
+                    ciris_kernel::seat::Withhold::Stands => "stands",
+                    ciris_kernel::seat::Withhold::Lifted => "lifted",
+                    ciris_kernel::seat::Withhold::Out => "out",
+                };
+                n += 1;
+                if got != want.s() {
+                    bad += 1;
+                    eprintln!("  {}: the flag {id} reads {got}, the model {}", case.at("name").s(), want.s());
+                }
+            }
+            n += 1;
+            if item_word != case.at("want_item").s() || word != case.at("want_word").s() {
+                bad += 1;
+                eprintln!("  {} (reversed {reversed}): crate {item_word} {word}", case.at("name").s());
+            }
+        }
+    }
+    // R11: a moderator's approve-to-keep counts by the cases a withhold does, and does not fall with its signer's seat
+    for case in fx.at("keeps").arr() {
+        for reversed in [false, true] {
+            let refs = case.at("refs").obj().iter().map(|(k, v)| (k.clone(), v.s().to_string())).collect();
+            let mut rows = rows_with_refs(case.at("rows").arr(), &refs);
+            if reversed {
+                rows.reverse();
+            }
+            let done = case.at("concluded").str_set();
+            let g = Graph::new(rows.iter());
+            let flags: Vec<bool> = (0..g.len()).map(|i| done.contains(Row::id(g.row(i)))).collect();
+            let c = Concluded::with(g, Some(flags));
+            let own = if case.at("own").is_null() { None } else { Some(case.at("own").s().to_string()) };
+            let got = ciris_kernel::moderation::keep_counts(&c, &law, &DictCut, &"k1".to_string(), own.as_ref());
+            n += 1;
+            if got != case.at("want").b() {
+                bad += 1;
+                eprintln!("  {} (reversed {reversed}): crate {got}", case.at("name").s());
+            }
+        }
+    }
+    // the report by itself after a withhold fell: another moderator's keep keeps it
+    let mut fell = Readings::new(Some(0i64), Vote::None);
+    fell.word = ReportWord::OutOfForce;
+    fell.keep = true;
+    n += 1;
+    if state_word(report_state(&spec(10), &fell, 20)) != "keep" {
+        bad += 1;
+    }
+    report("what a report is after a withhold (check_reports.py)", n, bad);
+    assert!(n > 0);
     assert_eq!(bad, 0);
 }

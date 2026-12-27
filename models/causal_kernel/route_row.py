@@ -76,7 +76,8 @@ Q7). Each is marked "ruled 2026-11-30".
    UNDECIDED with it). Which re-bind is the newest, and that it counted over the bundle in force, is the root's
    answer (`trust_root/root.py`, `pinned`).
 8. UNDECIDED: where the caller's past cannot tell whether a binding is in another's past, the answer waits on
-   the row it names. A binding a held row names directly is read from the row and never asked of the past.
+   the row it names. A binding a held row names directly is read from the row and never asked of the past. A row known to be in another's past
+   never has that other in its own, so nothing below it is asked for: with r5 superseding r4, both held, r5 is in force though r3 is not held.
 9. EVICTION (the Constitution's ruling of 2026-11-30, for 0.5.6): "an eviction is a `withdraws` against the
    `identity_occurrence` row" (CC 3.3.6, part_3 line 1959), and "a key binds only through an occurrence not
    evicted. An occurrence is evicted only by an eviction that has concluded" (CC 2.6.1.7, part_2 line 1326). The
@@ -261,7 +262,21 @@ def answer(rows, key=N, key_state="live", pinned=None, past=None, pin_kind="cite
         return ("pinned", pinned) if binds(p, key) else ("none",)
     if key_state != "live" and "key_end_unread" not in MUT:  # MUTATION key_end_unread
         return ("none",)
-    past = past or past_of(rows)
+    raw = past or past_of(rows)
+
+    def past(a, b):
+        # a row is never in the past of a row it has in its own: where the walk below `b` meets a row not held, but `a` is known to have `b` in its
+        # past, the answer is known (point 8; MUTATION order_unread: it asks for the row not held)
+        try:
+            return raw(a, b)
+        except Need:
+            if "order_unread" not in MUT and a in held:
+                try:
+                    if b in held[a]["names"] or raw(b, a):
+                        return False
+                except Need:
+                    pass
+            raise
     bs = [r for r in rows if binds(r, key)]
     by = {r["id"]: r for r in bs}
 

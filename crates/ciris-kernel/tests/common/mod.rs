@@ -379,6 +379,8 @@ pub struct TRow {
     pub peers: Vec<String>,
     /// The ids the row names as `refs.prev` and `refs.further_prev` and in no other role (the model's `series_prev`; the gather's `prev_names`); empty where it states none.
     pub series_prev: Vec<String>,
+    /// An owner-binding's `target_kind` (`node`, `agent`; anything else types nobody).
+    pub target_kind: Option<String>,
     pub commits: Vec<String>,
     pub for_key: Option<String>,
     /// The record's `policy` member as one comparable word (the Debug of its sorted map): the model's `record_policy`.
@@ -582,6 +584,7 @@ impl TRow {
                 _ => strs(&m, "refused_peers"),
             },
             series_prev: strs(&m, "series_prev"),
+            target_kind: opt(&m, "target_kind"),
             commits: strs(&m, "commits"),
             for_key: opt(&m, "for_key"),
             record_policy: match m.get("record_policy") {
@@ -791,6 +794,13 @@ impl SeatRow for TRow {
     }
     fn node_registration(&self) -> bool {
         self.identity.iter().any(|i| i == "node")
+    }
+    fn target_kind(&self) -> Option<ciris_kernel::seat::MachineKind> {
+        match self.target_kind.as_deref() {
+            Some("node") => Some(ciris_kernel::seat::MachineKind::Node),
+            Some("agent") => Some(ciris_kernel::seat::MachineKind::Agent),
+            _ => None,
+        }
     }
     // `user` among the identity types: {user, accord_holder} qualifies, {accord_holder} alone does not (Q17)
     fn user_registration(&self) -> bool {

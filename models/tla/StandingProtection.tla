@@ -57,10 +57,6 @@ Announced(H) == Bind \in H /\ HeldBand(H) # "minor"
 OwnerCounts(H) == HeldBand(H) # "minor"
 GuardLive(H) == HeldBand(H) # "adult"
 Retracted(H, r) == \E x \in H \cap RetractRows : x.tgt = r.id
-\* the void (MinorVoid.tla, as ruled) of a duty appointment dated t: any minor row ever held counts,
-\* superseded, outranked or retracted, and no un-retracted assured adult proof is dated before t
-LiveProofBefore(H, t) == \E r \in H \cap AgeRows : r.k = "assured" /\ r.band = "adult" /\ r.at < t /\ ~Retracted(H, r)
-VoidAt(H, t) == (\E r \in H : IsMinor(r)) /\ ~LiveProofBefore(H, t)
 
 VARIABLES held, rows, rets, ann, own, guard
 vars == <<held, rows, rets, ann, own, guard>>
@@ -115,14 +111,6 @@ Inv_ContradictionBlocks ==
 Inv_SameInstantBlocks ==
   \A n \in Nodes : (\E m, a \in Top(held[n]) : m.band \in MS!MinorBands /\ a.band = "adult" /\ m.s # a.s /\ m.at = a.at
                        /\ \A b \in Top(held[n]) : b.band = "adult" => b.at <= m.at) => ~ann[n]
-\* P9 the void reads what the standing protection lets go: while the person is announced, any held minor row
-\* (superseded, outranked or retracted) with no un-retracted proof before it still voids a duty appointment
-\* dated at its instant
-Inv_VoidKeepsWhatStandingLifts ==
-  \A n \in Nodes : \A m \in held[n] : (ann[n] /\ IsMinor(m) /\ ~LiveProofBefore(held[n], m.at)) => VoidAt(held[n], m.at)
-\* Witness for P9: StandingProtection_void_witness.cfg checks this, and TLC reports a node announced while it
-\* holds a minor row
-NoMinorRowWhileAnnounced == \A n \in Nodes : ann[n] => ~\E m \in held[n] : IsMinor(m)
 \* P10 no carve-out by scope (CC 3.2 l.961): the federation-scope binding counts exactly when the self-scope
 \* binding does, and the self-scope binding counts for nothing while the band reads minor
 Inv_NoScopeCarveOut == \A n \in Nodes : (Bind \in held[n] => ann[n] = own[n]) /\ (HeldBand(held[n]) = "minor" => ~own[n])

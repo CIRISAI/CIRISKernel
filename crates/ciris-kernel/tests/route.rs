@@ -286,6 +286,63 @@ fn a_past_that_cannot_tell() {
     assert_eq!(bad, 0);
 }
 
+/// A chain r1 to r5, each superseding the one before, held in part (`check_route_row.py` `GAPS`): the newest row and the one it names are enough;
+/// a reader that still holds an older row and not the rows between is undecided.
+#[test]
+fn a_chain_held_in_part() {
+    let chain: Vec<RRow> = (1..=5)
+        .map(|i| RRow {
+            id: format!("r{i}"),
+            kind: if i == 1 { K::Route } else { K::Supersedes },
+            signer: "N".to_string(),
+            of: Some("N".to_string()),
+            target: (i > 1).then(|| format!("r{}", i - 1)),
+            names: if i > 1 { vec![format!("r{}", i - 1)] } else { vec![] },
+            expired: false,
+            concludes: false,
+            voices: vec!["N".to_string()],
+            waits: None,
+            pair: false,
+            identity: None,
+            self_scoped: false,
+        })
+        .collect();
+    let force = |i: &str| Answer::InForce(i.to_string());
+    let fetch = |i: &str| Answer::Undecided(i.to_string());
+    let mut n = 0;
+    for (ids, want) in [
+        (vec![5], force("r5")),
+        (vec![4, 5], force("r5")),
+        (vec![3, 4, 5], force("r5")),
+        (vec![1, 5], fetch("r4")),
+        (vec![1, 4, 5], fetch("r3")),
+        (vec![1, 2, 3, 4, 5], force("r5")),
+    ] {
+        let mut held: Vec<&RRow> = ids.iter().map(|&i: &usize| &chain[i - 1]).collect();
+        let by: BTreeMap<&str, &RRow> = held.iter().map(|r| (r.id.as_str(), *r)).collect();
+        let past = |a: &String, b: &String| -> Result<bool, String> {
+            let (mut todo, mut need) = (vec![b.clone()], None);
+            while let Some(x) = todo.pop() {
+                let Some(r) = by.get(x.as_str()) else {
+                    need = need.or(Some(x));
+                    continue;
+                };
+                if r.names.contains(a) {
+                    return Ok(true);
+                }
+                todo.extend(r.names.iter().cloned());
+            }
+            need.map_or(Ok(false), Err)
+        };
+        for _ in 0..2 {
+            held.reverse();
+            n += 1;
+            assert_eq!(in_force(&held, &"N".to_string(), KeyState::Live, None, &past), want, "held {ids:?}");
+        }
+    }
+    report("the route row in force, a chain held in part (check_route_row.py GAPS)", n, 0);
+}
+
 /// The presentation before 0.5.6 gives the same answer: over every history holding an eviction that is read
 /// without a wait, the eviction presented as another row, with a withdrawal said to conclude of each binding of N it
 /// reaches (one without the eviction in its past; every one under the pair's identity or none stated, for the genesis
