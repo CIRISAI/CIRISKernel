@@ -20,7 +20,9 @@ class Facts:
 
 class World:
     def __init__(self, halts, life, rosters, tips, fuse=3, ident=None):
-        self.halts, self.life, self.rosters, self.tips, self.fuse = halts, life, rosters, tuple(tips), fuse
+        self.halts, self.life, self.rosters, self.tips = halts, life, rosters, tuple(tips)
+        # the charter's fuse: one number, or one for each bundle; where the bundles in force differ the longer is taken (Q7)
+        self.fuse = (min if "shorter_fuse" in MUT else max)(fuse[b] for b in self.tips) if isinstance(fuse, dict) else fuse
         self.ident = (lambda k: (ident or {}).get(k, k))
 
     def holders(self, b):
@@ -32,7 +34,8 @@ def majority(w, b, voices):
     if "by_key" in MUT:
         hs, vs = set(w.rosters[b]), {k for k in voices if w.ident(k) in w.holders(b)}
     else:
-        hs = w.holders(b); vs = {w.ident(k) for k in voices} & hs
+        # a key counts where some bundle in force seats it: a key its holder has left everywhere is no voice
+        hs = w.holders(b); vs = {w.ident(k) for k in voices if any(k in w.rosters[t] for t in w.tips)} & hs
     if "one_voice" in MUT: return bool(vs)
     return 2 * len(vs) > len(hs) and len(vs) >= min(2, len(hs))
 
@@ -63,8 +66,8 @@ def life_of(w, f, h, kind):
 
 
 def signer_holds(w, h):
-    k = w.ident(w.halts[h])
-    return any(k in w.holders(b) for b in w.tips) if "every_tip_fires" not in MUT else all(k in w.holders(b) for b in w.tips)
+    k = w.halts[h]
+    return (all if "every_tip_fires" in MUT else any)(k in w.rosters[b] for b in w.tips)
 
 
 def halt(w, f, h):

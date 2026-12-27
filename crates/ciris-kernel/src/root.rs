@@ -85,6 +85,9 @@ fn same_set<T: Ord>(a: &[T], b: &[T]) -> bool {
     a.len() == b.len() && a.iter().collect::<BTreeSet<&T>>() == b.iter().collect::<BTreeSet<&T>>()
 }
 
+/// The fuse where a charter states none, in seconds: 24 hours (CC 4.2.1.1).
+pub const HALT_FUSE_SECS: u64 = 86_400;
+
 /// A genesis bundle (`ceg-genesis-bundle/2`) as the store presents it, its statements' signatures checked.
 pub trait RootBundle {
     /// A bundle's id (and the family key id's type).
@@ -116,6 +119,11 @@ pub trait RootBundle {
     /// member itself. A recovery that changes it is `recovery_changes_other_seat`. Default: absent (additive: 0.8.0).
     /// `root.py`'s `suites_of`.
     fn suites(&self) -> Option<&Suites> {
+        None
+    }
+    /// The charter's `halt_fuse_secs`: how long a halt one holder signed stands unconfirmed. Default: absent, which means
+    /// [`HALT_FUSE_SECS`] (CC 4.2.1.1).
+    fn halt_fuse_secs(&self) -> Option<u64> {
         None
     }
     /// The duties for which the charter carries sub_delegation.
@@ -1898,15 +1906,58 @@ where
         Ok(())
     }
 
-    /// A halt halts for the reader where its signer is a holder in force there (live), under a key a bundle in force
+    /// The live holder keys of any bundle in force for the reader: who may fire a halt there. Beside an open sibling, a holder
+    /// only one of the bundles seats is among them (CC 4.2.1.1, ruled 2026-12-27: a missed halt cannot be recovered, and a
+    /// wrong one costs one fuse); the counts read [`Root::fold`], the holders common to them.
+    pub(crate) fn halters(&self, hs: &[B::Id]) -> BTreeSet<B::Key> {
+        self.live(hs.iter().flat_map(|t| self.fold(core::slice::from_ref(t)).0))
+    }
+
+    /// The key fires a halt for the reader at the heads `hs`: a live holder of any bundle in force, or a double signer there.
+    pub(crate) fn fires(&self, k: &B::Key, hs: &[B::Id], rd: &Reader<B::Id, B::Key>) -> bool {
+        let held = self.halters(hs);
+        held.contains(k) || self.double_signer_key(k, hs, &held, rd)
+    }
+
+    /// The voices are a strict majority at EVERY bundle in force `hs` of the holders it seats, one voice a holder, with the floor
+    /// of two (CC 4.2.1.3, 2.6.1.11): the count of a halt's confirmation or resumption. A holder a sibling rotated is one holder under
+    /// either key; a double signer has no say.
+    pub(crate) fn majority_at_each(&self, voices: &[B::Key], hs: &[B::Id], rd: &Reader<B::Id, B::Key>) -> bool {
+        let (idn, ns, held) = (self.holder_ident(hs), self.no_say(rd), self.halters(hs));
+        let who = |k: &B::Key| Self::find_in(&idn, k);
+        let vs: BTreeSet<B::Key> =
+            voices.iter().filter(|k| held.contains(*k) && !ns.contains(&self.owner(k))).map(&who).collect();
+        !hs.is_empty()
+            && hs.iter().all(|t| {
+                let listed = self.fold(core::slice::from_ref(t)).0;
+                let seats: BTreeSet<B::Key> = listed.iter().map(&who).collect();
+                let live: BTreeSet<B::Key> = self.live(listed).iter().map(&who).collect();
+                let n = vs.intersection(&live).count();
+                2 * n > live.len() && n >= core::cmp::min(2, seats.len())
+            })
+    }
+
+    /// The fuse in force for the reader, in seconds: `halt_fuse_secs` of the charter of the bundle in force, 86400 where it states none;
+    /// where sibling bundles state different ones, the longest (CC 4.2.1.1). A halt runs the one in force when it latches.
+    pub fn halt_fuse_secs(&self, rd: &Reader<B::Id, B::Key>) -> u64 {
+        let hs = self.heads(rd).unwrap_or_default();
+        let of = |t: &B::Id| self.b(t).and_then(|b| b.halt_fuse_secs()).unwrap_or(HALT_FUSE_SECS);
+        hs.iter().map(of).max().unwrap_or(HALT_FUSE_SECS)
+    }
+
+    /// Whether the bundle `i` is held.
+    pub(crate) fn holds(&self, i: &B::Id) -> bool {
+        self.by.contains_key(i)
+    }
+
+    /// A halt halts for the reader where its signer is a live holder of any bundle in force there, under a key that bundle
     /// seats it at: beside an open sibling, a holder one tip rotated halts under either key (0.5.2). A halt counts
     /// nobody, so a double signer's halt at that head still halts, under any of its keys there (the old key and the
     /// keys its two rotations seat: `double_signer_key`): losing a say never removes the stop.
     pub fn halt_in_force(&self, hid: &B::Id, rd: &Reader<B::Id, B::Key>) -> Result<(), Reason> {
         let h = self.lane.idx(hid).map(|i| self.lane.row(i)).filter(|r| r.halts()).ok_or("halt_unknown")?;
         let hs = self.heads(rd).ok_or("genesis_bundle_not_anchored")?;
-        let held = self.live(self.fold(&hs).0);
-        if !held.contains(h.signer()) && !self.double_signer_key(h.signer(), &hs, &held, rd) {
+        if !self.fires(h.signer(), &hs, rd) {
             return Err("halt_signer_not_in_force");
         }
         Ok(())

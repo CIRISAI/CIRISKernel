@@ -250,6 +250,7 @@ GROUP_CHECKS = {
     "mls_m13.json": ['check_commit'],
     "location.json": ['check_location'],
     "moderation.json": ['check_moderation', 'check_reports'],
+    "accord_halt.json": ['check_accord_halt'],
     "key_end_counts.json": ['check_key_view'],
     "acts.json": ['check_acts'],
     "policy_spec.json": ['check_policy_spec'],
@@ -2269,6 +2270,8 @@ def main():
     import check_amendment as AMC
     dump("amendment.json", under("amendment.json", lambda: AMM.fixture()), out)
     dump("amendment_worlds.json", under("amendment_worlds.json", lambda: AMC.worlds_fixture(2)), out)
+    import check_accord_halt as CAH
+    dump("accord_halt.json", under("accord_halt.json", lambda: CAH.fixture()), out)
     import check_charter as CHC
     dump("charter.json", under("charter.json", lambda: CHC.fixture(with_refs)), out)
     import check_trust_rows as CTR

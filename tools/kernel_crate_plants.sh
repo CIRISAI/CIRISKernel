@@ -1072,7 +1072,7 @@ plant "the root: two rotations of one holder give no double signer" src/root.rs 
 plant "the root: a double signer has its say at its unjoined tips" src/root.rs '                    .count()
                     >= 2' '                    .count()
                     >= usize::MAX'
-plant "the root: a double signer halts only under a key in force" src/root.rs 'if !held.contains(h.signer()) && !self.double_signer_key(h.signer(), &hs, &held, rd) {' 'if !held.contains(h.signer()) {'
+plant "the root: a double signer halts only under a key in force" src/root.rs 'held.contains(k) || self.double_signer_key(k, hs, &held, rd)' 'held.contains(k)'
 plant "the root: a rotating holder's own consent dropped with its say" src/root.rs '                    cons.insert(old.clone());' '                    let _ = old;'
 plant "the root: the join's prev unread" src/root.rs 'if first.map(|q| q.id()) != Some(&b.prev()[0]) {' 'if false {'
 plant "the root: a join revives a retired key" src/root.rs 'let gone = if prevs.len() >= 2 { self.retired(prevs) } else { BTreeSet::new() };' 'let gone: BTreeSet<B::Key> = BTreeSet::new();'
@@ -1081,7 +1081,7 @@ plant "the root: a grant's cosignatures unread" src/root.rs '            if r.co
 plant "the root: a double signer a voice on both siblings (rule 6)" src/root.rs 'self.voices(b).iter().map(|k| self.owner_opt(k, at)).filter(|k| oc.contains(k)).collect();' 'Vec::new();'
 plant "the root: a double signer a voice for a grant at that head" src/root.rs 'self.grant_voices(gid).into_iter().filter(|k| held.contains(k) && !ns.contains(&self.owner(k))).collect();' 'self.grant_voices(gid).into_iter().filter(|k| held.contains(k) || ns.is_empty() && false).collect();'
 plant "the root: a double signer a voice for settling (only on the successors it signed)" src/root.rs 'let d = ds.get(&p).unwrap_or(&none);' 'let d = if bs.iter().any(|c| self.siblings(b, c) && (self.cuts_kept(b, c) || self.cuts_kept(c, b))) { ds.get(&p).unwrap_or(&none) } else { &none };'
-plant "the root: a double signer's halt suppressed" src/root.rs 'if !held.contains(h.signer()) && !self.double_signer_key(h.signer(), &hs, &held, rd) {' 'if !held.contains(h.signer()) && !self.double_signer_key(h.signer(), &hs, &held, rd) || self.no_say(rd).contains(&self.owner(h.signer())) {'
+plant "the root: a double signer's halt suppressed" src/root.rs 'if !self.fires(h.signer(), &hs, rd) {' 'if !self.fires(h.signer(), &hs, rd) || self.no_say(rd).contains(&self.owner(h.signer())) {'
 plant "the root: the double signer's mark carried to later heads" src/root.rs '.filter(|(p, _)| at(p))' '.filter(|(p, _)| !p.is_empty() || at(p))'
 plant "the root: rule 5 unread" src/root.rs '        out.extend(dep);' '        let _ = dep;'
 plant "the root: a recovery behind its holder's head concludes" src/root.rs 'if behind_head {' 'if false {'
@@ -3337,6 +3337,28 @@ plant "reports: cannot say removes the item (cannot_say_removes)" src/moderation
 plant "reports: a lay-down is read only for the key that signed it (lay_down_by_key)" src/seat.rs '                || lays_down(&by, pp, r, key, obj)' '                || (false && lays_down(&by, pp, r, key, obj))'
 plant "reports: an act stands on the signing key's seat, whichever key holds it (seat_of_signer)" src/seat.rs '    if holds.contains(r.signer()) {' '    if true || holds.contains(r.signer()) {'
 plant "reports: a recalled and seated again moderator never counts again (reseat_unread)" src/seat.rs '&& !seated_after(&p, obj, key, c.g.row(e).id(), seats)) {' '&& true) {'
+
+# the life of a halt (ACCORD_HALT.md): the plants of check_accord_halt.py; tests/accord_halt.rs holds the crate to its cases
+plant "halt: a holder of one side of a fork does not fire (halt_at_fold, every_tip_fires)" src/root.rs 'self.live(hs.iter().flat_map(|t| self.fold(core::slice::from_ref(t)).0))' 'self.live(self.fold(hs).0)'
+plant "halt: one holder's two keys are two voices (by_key)" src/root.rs 'let who = |k: &B::Key| Self::find_in(&idn, k);' 'let who = |k: &B::Key| if false { Self::find_in(&idn, k) } else { k.clone() };'
+plant "halt: one voice is a majority (one_voice)" src/root.rs '2 * n > live.len() && n >= core::cmp::min(2, seats.len())' 'n > 0'
+plant "halt: a majority at one side is enough (one_tip)" src/root.rs '&& hs.iter().all(|t| {
+                let listed' '&& hs.iter().any(|t| {
+                let listed'
+plant "halt: a row over a replaced bundle counts (head_unread)" src/accord_halt.rs '        if !same {' '        if false && !same {'
+plant "halt: a lifecycle row counts for any halt (any_target)" src/accord_halt.rs 'l.kind == kind && l.halt == id' 'l.kind == kind && (true || l.halt == id)'
+plant "halt: a row once counted is counted again (recount)" src/accord_halt.rs '        if l.counted.is_some() {' '        if false && l.counted.is_some() {'
+plant "halt: a resumption held before its halt does not hold it (resumption_held_unread)" src/accord_halt.rs '        if self.counted_for(h, Lifecycle::Active).next().is_some() {' '        if h.latch.is_some() && self.counted_for(h, Lifecycle::Active).next().is_some() {'
+plant "halt: a node that does not state its edge is free (edge_unstated_free)" src/accord_halt.rs 'h.edge == Some(false)' 'h.edge != Some(true)'
+plant "halt: any key fires (stranger_fires)" src/accord_halt.rs 'return if self.root.fires(&h.signer, &self.heads, self.rd) {' 'return if true || self.root.fires(&h.signer, &self.heads, self.rd) {'
+plant "halt: a confirmation after the fuse confirms (late_confirms)" src/accord_halt.rs '.any(|t| t < latch.fuse)' '.any(|t| t < latch.fuse || true)'
+plant "halt: a lapsed halt stands" src/accord_halt.rs '        if latch.elapsed >= latch.fuse {' '        if false && latch.elapsed >= latch.fuse {'
+plant "halt: a holder removed since ends the latch (removed_unlatches)" src/accord_halt.rs '        if self.counted_for(h, Lifecycle::Confirmed)' '        if !self.root.fires(&h.signer, &self.heads, self.rd) {
+            return HaltState::Waits;
+        }
+        if self.counted_for(h, Lifecycle::Confirmed)'
+plant "halt: only the first halt pauses (one_latch)" src/accord_halt.rs '.filter(|(_, s)| s.pauses()).collect()' '.filter(|(_, s)| s.pauses()).take(1).collect()'
+plant "halt: the shorter fuse of two siblings (shorter_fuse)" src/root.rs 'hs.iter().map(of).max()' 'hs.iter().map(of).min()'
 
 # a key's kind across its records (0.15.1), caught by tests/key_kind.rs (fixture key_kind.json, check_key_kind.py)
 plant 'kind: the owner reading ignores a machine'\''s record' src/seat.rs 'registered && !bound && !machine_of_person(law, spec, rows, gate, owner)' 'registered && !bound'

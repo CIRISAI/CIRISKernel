@@ -5,46 +5,69 @@ import sys
 
 import accord_halt as M
 
-R3 = {"b1": ("a", "b", "c")}
-FORK = {"b1": ("a", "b", "c"), "s1": ("a", "b", "c", "d"), "s2": ("a", "b", "e")}
+# the bundles of the cases: (id, the bundles it extends, the holders it seats, who signs it, the rotations it states)
+G = ("b1", (), ("a", "b", "c"), ("a", "b", "c"), ())
+nxt = lambda i, *hs: (i, ("b1",), hs, tuple(sorted({"a", "b", "c"} | set(hs))), ())      # a holder added signs too
+# at a fork: r rotates b to bx, s keeps b; s2 follows s and removes b
+ROT = ("r", ("b1",), ("a", "bx", "c"), ("b", "c"), (("b", "bx"),))
+SIB = ("s", ("b1",), ("a", "b", "c"), ("a", "c"), ())
+CUT = ("s2", ("s",), ("a", "c"), ("a", "c"), ())
+ROT3 = ROT[:3] + (("a", "b", "c"),) + ROT[4:]
+TWO_KEYS, ONE_SIDE = (G, ROT, SIB), (G, ROT3, SIB, CUT)
 C = lambda *v, h="h1", heads=("b1",): {"c": ("confirmed", h, heads, v)}
 A = lambda *v, h="h1", heads=("b1",): {"r": ("active", h, heads, v)}
 F = M.Facts
 L = lambda e=0, h="h1", fuse=3: {h: (e, fuse)}
-W = lambda halts=None, life=None, rosters=R3, tips=("b1",), **kw: M.World(halts or {"h1": "a"}, life or {}, rosters, tips, **kw)
+def W(halts=None, life=None, bundles=(G,), tips=("b1",), **kw):
+    ident = {new: old for b in bundles for old, new in b[4]}
+    w = M.World(halts or {"h1": "a"}, life or {}, {b[0]: b[2] for b in bundles}, tips, ident=ident, **kw)
+    w.bundles = bundles
+    return w
+
+
 CASES = [
     ("one holder's halt latches", W(), F(), ("latch",)),
     ("the edge unstated: reached", W(), F(edge={}), ("latch",)),
     ("no edge when it was admitted: not reached", W(), F(edge={"h1": False}), ("unreached",)),
     ("a signer no bundle held seats: waits", W({"h1": "x"}), F(), ("waits",)),
-    ("a rotated holder's halt under the old key latches", W({"h1": "a0"}, ident={"a0": "a"}), F(), ("latch",)),
+    ("a rotated holder's halt under the key it left waits", W({"h1": "b"}, bundles=(G, ROT), tips=("r",)), F(), ("waits",)),
+    ("a rotated holder's halt under its new key latches", W({"h1": "bx"}, bundles=(G, ROT), tips=("r",)), F(), ("latch",)),
     ("latched, time left", W(), F(latch=L(1)), ("stands", 2)),
     ("latched, the fuse has run", W(), F(latch=L(3)), ("lapsed",)),
-    ("latched, its holder removed since", W(rosters={"b2": ("b", "c")}, tips=("b2",)), F(latch=L(1)), ("stands", 2)),
+    ("lapsed long ago, its record kept, asked again", W(), F(latch=L(900)), ("lapsed",)),
+    ("resumed long ago, its record and the resumption kept", W(life=A("a", "b")), F(latch=L(900), counted={"r": 1}), ("resumed",)),
+    ("latched, its holder removed since", W(bundles=(G, nxt("b2", "b", "c")), tips=("b2",)), F(latch=L(1)), ("stands", 2)),
     ("the fuse in force at the latch is the one that runs", W(fuse=9), F(latch=L(3)), ("lapsed",)),
     ("confirmed by two of three", W(life=C("a", "b")), F(latch=L(1)), ("stands", None)),
     ("a confirmation by the firer alone", W(life=C("a")), F(latch=L(1)), ("stands", 2)),
     ("the halt row is no voice: one other holder does not confirm", W(life=C("b")), F(latch=L(1)), ("stands", 2)),
-    ("one holder under two keys is one voice", W(life=C("a", "a0"), ident={"a0": "a"}), F(latch=L(1)), ("stands", 2)),
+    ("at a fork one holder under two keys is one voice", W(life=C("b", "bx", heads=("r", "s")), bundles=TWO_KEYS, tips=("r", "s")), F(latch=L(1)),
+     ("stands", 2)),
+    ("at a fork two holders, one under the key of one side only", W(life=C("a", "bx", heads=("r", "s")), bundles=TWO_KEYS, tips=("r", "s")), F(latch=L(1)),
+     ("stands", None)),
     ("confirmed in time, long after", W(life=C("a", "b")), F(latch=L(99), counted={"c": 2}), ("stands", None)),
     ("a confirmation after the fuse confirms nothing", W(life=C("a", "b")), F(latch=L(4)), ("lapsed",)),
     ("a confirmation counted late confirms nothing", W(life=C("a", "b")), F(latch=L(9), counted={"c": 3}), ("lapsed",)),
     ("a confirmation of another halt", W({"h1": "a", "h2": "b"}, C("a", "b", h="h2")), F(latch=L(1)), ("stands", 2)),
-    ("confirmed, then the roster changed", W(life=C("a", "b"), rosters=dict(R3, b2=("c", "d", "e")), tips=("b2",)), F(latch=L(9), counted={"c": 1}),
+    ("confirmed, then the roster changed", W(life=C("a", "b"), bundles=(G, nxt("b2", "a", "c", "d")), tips=("b2",)), F(latch=L(9), counted={"c": 1}),
      ("stands", None)),
-    ("a confirmation over a replaced bundle", W(life=C("a", "b"), rosters=dict(R3, b2=("a", "b", "d")), tips=("b2",)), F(latch=L(1)), ("stands", 2)),
+    ("a confirmation over a replaced bundle", W(life=C("a", "b"), bundles=(G, nxt("b2", "a", "b", "d")), tips=("b2",)), F(latch=L(1)), ("stands", 2)),
     ("a confirmation over a bundle not held waits", W(life=C("a", "b", heads=("b9",))), F(latch=L(1)), ("stands", 2)),
     ("resumed by two of three, unconfirmed", W(life=A("b", "c")), F(latch=L(1)), ("resumed",)),
     ("resumed, though confirmed", W(life=dict(C("a", "b"), **A("b", "c"))), F(latch=L(9), counted={"c": 1}), ("resumed",)),
     ("one holder resumes nothing", W(life=A("a")), F(latch=L(1)), ("stands", 2)),
     ("a resumption of another halt", W({"h1": "a", "h2": "b"}, A("a", "b", h="h2")), F(latch=L(1)), ("stands", 2)),
+    ("a confirmation held before its halt: it confirms the halt when it latches", W(life=C("a", "b")), F(latch=L(0)), ("stands", None)),
+    ("a confirmation counted before its halt came, long after", W(life=C("a", "b")), F(latch=L(50), counted={"c": 0}), ("stands", None)),
     ("a resumption held before its halt: it never latches", W(life=A("b", "c")), F(), ("resumed",)),
-    ("resumed, then the roster changed: it stays resumed", W(life=A("b", "c"), rosters=dict(R3, b2=("a", "d", "e")), tips=("b2",)),
+    ("resumed, then the roster changed: it stays resumed", W(life=A("b", "c"), bundles=(G, nxt("b2", "a", "b", "d")), tips=("b2",)),
      F(latch=L(1), counted={"r": 1}), ("resumed",)),
     # two bundles in force: a halt fires for a holder of either, a majority is asked at each
-    ("at a fork a holder of one side fires", W({"h1": "e"}, rosters=FORK, tips=("s1", "s2")), F(), ("latch",)),
-    ("at a fork a majority at each side resumes", W(life=A("a", "b", "c", heads=("s1", "s2")), rosters=FORK, tips=("s1", "s2")), F(latch=L(1)), ("resumed",)),
-    ("at a fork a majority of one side resumes nothing", W(life=A("a", "b", heads=("s1", "s2")), rosters=FORK, tips=("s1", "s2")), F(latch=L(1)),
+    ("at a fork a holder of one side fires", W({"h1": "bx"}, bundles=ONE_SIDE, tips=("r", "s2")), F(), ("latch",)),
+    ("at a fork a majority at each side resumes", W(life=A("a", "c", heads=("r", "s2")), bundles=ONE_SIDE, tips=("r", "s2")), F(latch=L(1)), ("resumed",)),
+    ("at a fork a majority of one side resumes nothing", W(life=A("a", "bx", heads=("r", "s2")), bundles=ONE_SIDE, tips=("r", "s2")), F(latch=L(1)),
+     ("stands", 2)),
+    ("at a fork a row that names one side only is not counted", W(life=A("a", "c", heads=("r",)), bundles=ONE_SIDE, tips=("r", "s2")), F(latch=L(1)),
      ("stands", 2)),
 ]
 
@@ -99,14 +122,33 @@ def orders():
     return bad, n
 
 
+def fuses():
+    w = W(bundles=TWO_KEYS, tips=("r", "s"), fuse={"r": 2, "s": 5})
+    f = M.record(w, F())
+    return [] if f.latch == {"h1": (0, 5)} else [("sibling charters: the longer fuse", f.latch, 5)]
+
+
 def problems():
     bad = [(n, M.halt(w, f, "h1"), want) for n, w, f, want in CASES if M.halt(w, f, "h1") != want]
     more, n = orders()
-    return bad + more, n
+    return bad + more + fuses(), n
+
+
+def fixture():
+    """What the crate's tests replay: the cases, and a node's life over every order of six events, each step's answer."""
+    word = lambda s: [s[0], s[1] if len(s) > 1 else None]
+    cases = [{"name": n, "bundles": [list(map(list, (b[1], b[2], b[3], b[4]))) + [b[0]] for b in w.bundles], "tips": list(w.tips), "halts": w.halts,
+              "life": {l: [k, h, list(hs), list(v)] for l, (k, h, hs, v) in w.life.items()}, "edge": f.edge, "latch": f.latch, "counted": f.counted,
+              "want": word(want)} for n, w, f, want in CASES]
+    ev = {"H1": H1, "H2": H2, "C": CON, "R": RES, "B": B2, "T": "tick"}
+    lives = [{"order": list(o), "steps": [{h: word(s) for h, s in each.items()} for _e, _on, each in run([ev[k] for k in o])]}
+             for o in itertools.permutations(ev)]
+    return {"cases": cases, "lives": lives}
 
 
 PLANTS = ("by_key", "one_voice", "head_unread", "one_tip", "any_target", "recount", "every_tip_fires", "resumption_held_unread", "edge_unstated_free",
-          "stranger_fires", "removed_unlatches", "late_confirms", "one_latch")
+          "stranger_fires", "removed_unlatches", "late_confirms", "one_latch",
+          "shorter_fuse")
 
 
 def main():
@@ -120,7 +162,7 @@ def main():
         print("  plant %-24s %s" % (p, "caught by %d: %s" % (len(hit), str(hit[0][:1])[:90]) if hit else "NOT CAUGHT"))
         missed += not hit
     print("RESULT: %s: %d cases, %d orders of a node's life, %d of %d planted breaks caught"
-          % ("ok" if not bad and not missed else "%d problems" % (len(bad) + missed), len(CASES), n, len(PLANTS) - missed, len(PLANTS)))
+          % ("ok" if not bad and not missed else "%d problems" % (len(bad) + missed), len(CASES) + 1, n, len(PLANTS) - missed, len(PLANTS)))
     return 1 if bad or missed else 0
 
 

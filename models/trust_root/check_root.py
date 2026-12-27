@@ -1216,12 +1216,13 @@ CASES += [
      {"heads": ("b0",), "holders": set(H3), "halt": {"hn": (False, "halt_signer_not_in_force"), "ho": (True, None)}}),
     ("identity", "and a removal on the sibling's own line: s2 on s removes h2 (h1 and h3); r here signed by all three. "
                  "A reader whose two devices acknowledged r and s2 (neither naming the other) is at both tips; the holder "
-                 "is out, and the key r rotated it to goes out with it (neither key halts)",
+                 "is out of every count, and the key r rotated it to goes out with it; r is in force and seats h2x, so a halt under h2x "
+                 "still fires until a join (ruled 2026-12-27: a holder of any bundle in force fires), and one under h2 does not",
      [B0, dict(ROT, stmts=(("h1", 0), ("h2", 0), ("h3", 0))), SIB, nxt("s2", "s", ("h1", "h3"), ("h1", "h3"), version=2, seats=("n1", "n2"),
                         recovery={"h1": "r:h1", "h3": "r:h3"})],
      (), RHALTS, RD(anchor="b0", acks=("r", "s2"), after=((), ())),
      {"heads": ("r", "s2"), "holders": {"h1", "h3"},
-      "halt": {"hn": (False, "halt_signer_not_in_force"), "ho": (False, "halt_signer_not_in_force")}}),
+      "halt": {"hn": (True, None), "ho": (False, "halt_signer_not_in_force")}}),
     ("identity", "HOSTILE: a 'rotation' of h2 to x that h2 does not sign (h1, h3 and x) is a removal of h2 and an "
                  "addition of x: beside s it is a cut (h1 and h3 signed both), the reader is at b0, x does not halt",
      [B0, nxt("r", "b0", ("h1", "x", "h3"), ("h1", "h3"), recovery={"h1": "r:h1", "x": "r:x", "h3": "r:h3"},
@@ -1461,7 +1462,7 @@ PLANTS = ("rotation_first_only", "rotation_all_or_none", "bound_any", "first_bou
           "concurrent_keep_bundle_only",
           "settler_closed_by_line", "settler_overturns_settled", "join_signers_unread", "recovery_behind_sibling", "thumbs_pick_first", "detail_as_name", "retired_reseat_allowed", "spent_on_branch_unread", "added_signers_join_only", "owner_any_row", "settler_signs_for_added", "rotation_unsigned_leaves",
           "rotation_is_removal", "fold_by_key", "rotation_outlives_removal", "rotation_shape_unread", "grant_count_by_key",
-          "double_rotation_say", "double_signer_tips_unread", "double_signer_halt_by_key",
+          "double_rotation_say", "double_signer_tips_unread", "double_signer_halt_by_key", "halt_at_fold",
           "double_rotation_consent_dropped", "subscope_unread", "subscope_widens")
 
 

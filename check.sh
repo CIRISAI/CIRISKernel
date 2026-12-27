@@ -86,6 +86,7 @@ step "check_route_row (a node key's route)" route    python3 -I models/causal_ke
 step "check_amendment (an agent's profile)" amend    python3 -I models/causal_kernel/check_amendment.py
 step "check_delegation (a chain)"         deleg     python3 -I models/causal_kernel/check_delegation.py
 step "check_duty_seats (on a member)"     dutyseat  python3 -I models/causal_kernel/check_duty_seats.py
+step "check_accord_halt (the life of a halt)" accord_halt python3 -I models/causal_kernel/check_accord_halt.py
 step "check_reports (a report after a withhold)" reports python3 -I models/causal_kernel/check_reports.py
 step "check_keeps (a keeps row counts)"   keeps     python3 -I models/causal_kernel/check_keeps.py
 step "check_presenter (who presents a founding row)" presenter python3 -I models/causal_kernel/check_presenter.py
