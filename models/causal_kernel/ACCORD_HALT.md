@@ -38,7 +38,8 @@ The kernel reads no clock. What only a node can know it records and hands in, an
 11. **H11 Notify, drill, lifecycle.** A notify and a drill are one holder's rows and pause nothing. The words are compared exactly; an unknown kind is
     unknown, never a notify. A constitutional row that shares an `invocation_id` or a nonce with another is a halt of its own: it latches at its own
     receipt, and a lifecycle row names one halt by its row id. A shared id or nonce never ranks, joins or clears a halt. The same row held twice is one
-    row. A second notify or drill with an `invocation_id` or nonce already held within `valid_until` is kept and changes nothing.
+    row. A lifecycle row is counted by its own statements: an `invocation_id` or nonce it shares with another row neither joins the two nor keeps either
+    from being counted. A second notify or drill with an `invocation_id` or nonce already held within `valid_until` is kept and changes nothing.
 
 ## The answers
 - **For one halt:** not reached; waits (on which bundle, or on a bundle that seats the signer); to latch now; standing, with confirmed or not and the time

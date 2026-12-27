@@ -2786,7 +2786,7 @@ CC 4.2.1, 4.2.1.1, 4.2.1.3; the rules page is `models/causal_kernel/ACCORD_HALT.
   recorded), and each `accord:lifecycle:confirmed` or `accord:lifecycle:active` row as a `LifecycleRow` (the halt its `refs.target` names, the bundles its `refs.head` names, the keys whose
   statements are held, `counted`: what the node recorded). Present no notify and no drill: they pause nothing. Present the charter's `halt_fuse_secs` on the bundle.
 - **Present every constitutional row held, each under its own row id.** Two rows that share an `invocation_id` or a nonce are two halts. Never rank them, keep one of them, join them, or clear a latch
-  because another row came.
+  because another row came. The same holds for lifecycle rows: present each one held, with its own statements only.
 - **Record.** After every accord row and every bundle admitted, and once at start, call `record()` and store what it says before the next one: each latch (elapsed 0, the fuse in force) and each row counted,
   with the elapsed time it names. Never recompute a stored fuse or a stored count.
 - **Keep the record of a halt that lapsed or was resumed for as long as the row is held.** A held halt with no latch recorded latches when it is asked: a node that never applied it must, and a node that forgot it cannot be told
