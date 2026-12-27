@@ -52,7 +52,8 @@
 //! `Some(map)` says a key not in it is nobody's, the page's own default; [`RoomKey::Unread`] waits. [`Facts::voices`] is the node's
 //! own binding of its person to a voice in a private room (never a row): a proposal into a private room naming a key no held row
 //! places waits for it ([`WaitOn::Voice`]). A proposal into a room whose founding row is not held waits on that row
-//! ([`WaitOn::Row`]) unless the rows already place the key it names. A row not held, or not concluded, waits on itself. A head a row names that is not held
+//! ([`WaitOn::Row`]) unless the rows already place the key it names. A row not held waits on itself; the arriving row's own flag `concluded` is read by line 2 alone (an end that has not concluded ends nothing). A refusal row
+//! of the two families that states no subject makes every row wait on it ([`Take::Waits`]); a refusal about another node never does. A head a row names that is not held
 //! waits on the head. No row that commits to a digest held: the bytes wait ([`WaitOn::Commit`]). A claim the host cannot read waits
 //! ([`Claim::Unread`]).
 
@@ -108,6 +109,17 @@ pub trait RefusedPeerRow: ContactRow {
     /// What the gather reads a row to be ([`RowKinds`]): a change of a roster (an offer, an unseat, a proposal, an opener of a change, an
     /// acceptance or decline, a resignation), a vote, receipt, landing or reply on one, both, or neither. **Required**, for the same reason.
     fn row_kinds(&self) -> RowKinds;
+    /// The ids the row names as `refs.prev` and `refs.further_prev` (its series), and in no other role. Empty by default: a row then names no
+    /// predecessor this way, and the gather lets no gap pass (the answer of 0.13). CC 3.1.3.2 "The series": a content row does not wait for a row it
+    /// names this way. Read only with [`RefusedPeerRow::is_content`].
+    fn prev_names(&self) -> &[Self::Id] {
+        &[]
+    }
+    /// Whether the row is a content row (a message or a post), not a change of a roster, a vote, an end, a key row, a binding, a refusal or an admission.
+    /// `false` by default: an adapter that has not said so is never read as content, so no gap behind its `prev` is passed over.
+    fn is_content(&self) -> bool {
+        false
+    }
 }
 
 /// What the gather reads a row to be ([`RefusedPeerRow::row_kinds`]).
@@ -165,7 +177,7 @@ impl<I, K> Default for Facts<I, K> {
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 #[non_exhaustive]
 pub enum WaitOn<I, K, D> {
-    /// A row not held or not concluded, a head not held, or the row itself where its owner or a room-key binding cannot be told.
+    /// A row not held, a refusal row that states no subject, a head not held, or the row itself where its owner or a room-key binding cannot be told.
     Row(I),
     /// The voice of the node's person in this private room: the host's binding.
     Voice(I),
@@ -225,6 +237,9 @@ pub enum RoomKeyAnswer<I> {
     Refuses(I),
     /// The claim cannot be read.
     WaitsOnClaim,
+    /// A refusal row that states no subject (or several, this node among them) and that the node or its live owner signed is held: it may be about the
+    /// claimed person, so the key is not returned yet. The row waited on.
+    Waits(I),
 }
 
 /// Whether a yes to be shown an address stands.
@@ -235,6 +250,9 @@ pub enum Yes<I> {
     Stands,
     /// It ends while the refusal row stands.
     Ended(I),
+    /// A refusal row that states no subject (or several, this node among them) and that the node or its live owner signed is held: it may be about the
+    /// person, so the yes is not read to stand yet. The row waited on.
+    Waits(I),
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -293,6 +311,9 @@ pub struct Reader<'c, 'a, R: RefusedPeerRow, S: CutSpec<R>> {
     node: R::Key,
     facts: &'c Facts<R::Id, R::Key>,
     refusals: Vec<(R::Id, R::Key)>,
+    // the held rows of the two refusal families that state no subject and could be a refusal in force here (signed by the node or its live owner), sorted:
+    // no row is taken until they do
+    unstated: Vec<R::Id>,
     n_keys: BTreeSet<R::Key>,
     // the rows named by a held row of a known signer, as a store's own join says it (the gather): `None` reads them from the rows held
     named_by_known: Option<BTreeSet<R::Id>>,
@@ -319,6 +340,7 @@ impl<'c, 'a, R: RefusedPeerRow, S: CutSpec<R>> Reader<'c, 'a, R, S> {
             node: node.clone(),
             facts,
             refusals: Vec::new(),
+            unstated: Vec::new(),
             n_keys: BTreeSet::new(),
             named_by_known: None,
             cache: RefCell::new(Cache {
@@ -338,6 +360,23 @@ impl<'c, 'a, R: RefusedPeerRow, S: CutSpec<R>> Reader<'c, 'a, R, S> {
         if !any {
             return rd;
         }
+        // A refusal that states no subject (on the wire its `sub`), or several with this node among them (on the wire there is exactly one), may be about this node: it is never read as about another one. One signed by anybody but the
+        // node or a key of its live owner could not be a refusal in force here and is ignored whatever it leaves out; one that states a subject, another
+        // node's, never makes this node wait.
+        let mut un: Vec<R::Id> = c
+            .cs()
+            .iter()
+            .copied()
+            .filter(|&i| {
+                matches!(c.g.row(i).family(), Some(REFUSED_PEER) | Some(ADMISSION))
+                    && (c.g.row(i).subjects().is_empty()
+                        || (c.g.row(i).subjects().len() > 1 && c.g.row(i).subjects().contains(&rd.node)))
+                    && rd.signed_by_node_or_owner(i)
+            })
+            .map(|i| c.g.row(i).id().clone())
+            .collect();
+        un.sort();
+        rd.unstated = un;
         rd.refusals = rd.compute_refusals();
         if !rd.refusals.is_empty() {
             rd.n_keys = rd.compute_n_keys();
@@ -362,6 +401,11 @@ impl<'c, 'a, R: RefusedPeerRow, S: CutSpec<R>> Reader<'c, 'a, R, S> {
     pub(crate) fn with_named(mut self, named: BTreeSet<R::Id>) -> Self {
         self.named_by_known = Some(named);
         self
+    }
+
+    // the ids of the held refusal rows that state no subject (or several, this node among them) and could be one in force here, sorted (the gather keeps them in `Prepared`)
+    pub(crate) fn unstated_ids(&self) -> Vec<R::Id> {
+        self.unstated.clone()
     }
 
     /// The refusals in force: `(row, peer)`, sorted. Empty: every row is taken.
@@ -783,9 +827,14 @@ impl<'c, 'a, R: RefusedPeerRow, S: CutSpec<R>> Reader<'c, 'a, R, S> {
     }
 
     // 2: the row ends something the node holds
+    // An end that has not concluded (a withdrawal, an unseat, a revocation, an erasure or a takedown that lacks voices or a past) ends nothing: this line
+    // does not take it. The flag is read here and in no other line.
     fn line_ends(&self, ri: usize) -> Line {
         let c = self.c;
         let r = self.row(ri);
+        if !c.concluded(ri) {
+            return Line::No;
+        }
         let held = |t: Option<&R::Id>| t.is_some_and(|t| c.g.idx(t).is_some());
         let ends = match r.seat_kind() {
             SeatKind::Withdraw => held(r.target()),
@@ -1022,12 +1071,16 @@ impl<'c, 'a, R: RefusedPeerRow, S: CutSpec<R>> Reader<'c, 'a, R, S> {
     /// Does the node take row `id`.
     pub fn take(&self, id: &R::Id) -> TakeOf<R> {
         match self.c.g.idx(id) {
-            Some(i) if self.c.concluded(i) => self.take_at(i),
-            _ => Take::Waits(WaitOn::Row(id.clone())),
+            Some(i) => self.take_at(i), // the row's own flag is read by line 2 alone
+            None => Take::Waits(WaitOn::Row(id.clone())),
         }
     }
 
     fn take_at(&self, ri: usize) -> TakeOf<R> {
+        // a refusal that states no subject: nobody is taken until it does (the row asked about is never one it waits on: an arriving row is not held)
+        if let Some(u) = self.unstated.iter().find(|u| *u != self.row(ri).id()) {
+            return Take::Waits(WaitOn::Row(u.clone()));
+        }
         if self.refusals.is_empty() {
             return Take::Taken;
         }
@@ -1135,6 +1188,9 @@ impl<'c, 'a, R: RefusedPeerRow, S: CutSpec<R>> Reader<'c, 'a, R, S> {
 
     /// Whether a room key is returned to a sealed invitation that makes this claim (the same fact as 1.2's room-key binding).
     pub fn room_key(&self, claim: &Claim<R::Key>) -> RoomKeyAnswer<R::Id> {
+        if let Some(u) = self.unstated.first() {
+            return RoomKeyAnswer::Waits(u.clone());
+        }
         match claim {
             Claim::Unread => RoomKeyAnswer::WaitsOnClaim,
             Claim::Nobody => RoomKeyAnswer::Returns,
@@ -1148,6 +1204,9 @@ impl<'c, 'a, R: RefusedPeerRow, S: CutSpec<R>> Reader<'c, 'a, R, S> {
     /// Whether a yes to be shown an address, given to `person` by the node's person (a fact on its devices, no row), stands: it
     /// ends while the node refuses `person`.
     pub fn yes(&self, person: &R::Key) -> Yes<R::Id> {
+        if let Some(u) = self.unstated.first() {
+            return Yes::Waits(u.clone());
+        }
         match self.refusal_of(person) {
             Some(i) => Yes::Ended(i),
             None => Yes::Stands,

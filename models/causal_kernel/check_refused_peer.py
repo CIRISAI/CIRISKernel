@@ -142,6 +142,13 @@ def PRG(to, extra=()):
     return ST.proposal("pr", "p1", to, "pg", "g", 9, names=tuple(extra))
 
 
+# rows that have not concluded (they lack the voices the seat rules count): an eviction with no cosigner, a roster add with no policy
+EVF_LACK = ST.unseat("evf", "p1", "o1", "member", "f", "group", ("f",), head=("f",), cosigners=())
+EVZ_LACK = ST.unseat("evz", "t1", "z", "member", "H", "group", ("H",), head=("H",), cosigners=())
+EVH_LACK = ST.unseat("evh", "p1", "y", "member", "H", "group", ("H",), head=("H",), cosigners=())
+ADD_LACK = ST.offer("x1", "p1", "p5", "self", "PS", "group", ("pa4",), head=("pa4",), cosigners=())
+
+
 def case(name, rows, rid, want, facts=None, effects=(), **kw):
     return {"name": name, "rows": BASE + list(rows), "rid": rid, "want": want, "facts": facts or {}, "effects": list(effects), **kw}
 
@@ -517,6 +524,57 @@ CASES = [
          [REF, *RX, *RX3, *RX2, R("r", "X", ("rbx", "rbx3", "rbx2"))], "r", NOT("rf1"), facts={"room_keys": {"xk": "p1", "xk2": "p1"}}),
     case("owners: the peer's room key owns the node in its room, another person owns it outside rooms: the peer's (the one owner of a room class counts)",
          [REF, BX2, *RX, R("r", "X", ("TS", "bX2", "rbx"))], "r", NOT("rf1"), facts={"room_keys": {"xk": "p1"}}),
+    # ---- a refusal row that states no subject (1.6): an unset fact is never the permissive answer
+    case("unstated: a refusal that states no subject: a row of the peer waits on it (it may be about this node)",
+         [RF("rf1", "N", "p1", subjects=()), R("r", "p1")], "r", WAITS("rf1")),
+    case("unstated: the same, a row of someone never refused waits too (the refusal's peer is not read)",
+         [RF("rf1", "N", "p1", subjects=()), R("r", "t1", ("TS",))], "r", WAITS("rf1")),
+    case("unstated: an admission that states no subject waits too", [AD("ad1", "N", ("p1",), subjects=()), R("r", "p1")], "r", WAITS("ad1")),
+    case("unstated: beside a refusal in force, a row waits on the one that states none", [REF, RF("rf0", "N", "p4", subjects=()), R("r", "p1")], "r",
+         WAITS("rf0")),
+    case("unstated: two that state none: the row waits on the least", [RF("rf3", "N", "p1", subjects=()), RF("rf2", "N", "p4", subjects=()),
+                                                                     R("r", "p1")], "r", WAITS("rf2")),
+    case("unstated: the row that states none, arriving, is not held: it does not wait on itself", [RF("rf1", "N", "p1", subjects=())], "rf1", TAKEN),
+    case("unstated: one withdrawn by the node still waits (a withdrawal reads the subject it cannot read)",
+         [RF("rf1", "N", "p1", subjects=()), WDR("w", "N", "rf1"), R("r", "p1", extra=("w",))], "r", WAITS("rf1")),
+    case("unstated: a refusal that states no subject, signed by a stranger, is ignored whatever it leaves out",
+         [RF("rf1", "z", "p1", subjects=()), R("r", "p1")], "r", TAKEN),
+    case("unstated: the same, an admission signed by a stranger", [AD("ad1", "z", ("p1",), subjects=()), R("r", "p1")], "r", TAKEN),
+    case("unstated: the same, beside a refusal in force: the peer's row is still not taken, no wait",
+         [REF, RF("rf0", "z", "p4", subjects=()), R("r", "p1")], "r", NOT("rf1")),
+    case("unstated: signed by the node's live owner it waits", [RF("rf1", "o1", "p1", ("bN",), subjects=()), R("r", "p1")], "r", WAITS("rf1")),
+    case("unstated: signed by another person's key it is ignored", [RF("rf1", "t1", "p1", ("TS",), subjects=()), R("r", "p1")], "r", TAKEN),
+    case("unstated: several subjects, this node among them (on the wire there is one), signed by the node: it waits",
+         [RF("rf1", "N", "p1", subjects=(N, "M")), R("r", "p1")], "r", WAITS("rf1")),
+    case("unstated: several subjects, this node not among them: about others, ignored", [RF("rf1", "N", "p1", subjects=("M", "Q")), R("r", "p1")], "r", TAKEN),
+    case("unstated: several subjects, this node among them, signed by a stranger: ignored", [RF("rf1", "z", "p1", subjects=(N, "M")), R("r", "p1")], "r", TAKEN),
+    case("unstated: an admission of several subjects, this node among them, signed by the node: it waits",
+         [AD("ad1", "N", ("p1",), subjects=("M", N)), R("r", "p1")], "r", WAITS("ad1")),
+    case("unstated: 1.5, a sealed invitation that claims a person waits while a refusal that states no subject is held",
+         [RF("rf1", "N", "p1", subjects=())], ("claim", "p1"), WAITS("rf1")),
+    case("unstated: 1.5, a yes waits while a refusal that states no subject is held", [RF("rf1", "N", "p1", subjects=())], ("yes", "t1"), WAITS("rf1")),
+    case("unstated: 1.5, the one a stranger signed changes nothing: the claim returns, the yes stands",
+         [RF("rf1", "z", "p1", subjects=())], ("claim", "p1"), ("returns",)),
+    case("unstated: 1.5, the yes, the same", [RF("rf1", "z", "p1", subjects=())], ("yes", "p1"), ("stands",)),
+    case("unstated: a refusal about another node (a subject stated) never makes this node wait: the row is taken",
+         [RF("rf1", "N", "p1", subjects=("M",)), R("r", "p1")], "r", TAKEN),
+    case("unstated: a refusal about another node beside this node's own: the other's peer is taken", [REF, RF("rf2", "N", "p4", subjects=("M",)),
+                                                                                                R("r", "p4", ("P4S",))], "r", TAKEN),
+    case("unstated: the same, the node's own peer is still not taken", [REF, RF("rf2", "N", "p4", subjects=("M",)), R("r", "p1")], "r", NOT("rf1")),
+    case("unstated: an admission about another node never makes this node wait", [AD("ad1", "N", ("p1",), subjects=("M",)), R("r", "p1")], "r", TAKEN),
+    # ---- the flag `concluded` of the arriving row (1.7): read by line 2 alone
+    case("flag: no refusal in force: a row that has not concluded is taken", [EVF_LACK], "evf", TAKEN, effects=[("flag", "evf", False)]),
+    case("flag: a refusal in force, a row of someone never refused that has not concluded: taken", [REF, EVZ_LACK], "evz", TAKEN,
+         effects=[("flag", "evz", False)]),
+    case("flag: a refusal in force, the peer's roster row that has not concluded: line 3 takes it", [REF, ADD_LACK], "x1", TAKEN,
+         effects=[("flag", "x1", False)]),
+    case("flag: a refusal in force, the peer's node's owner-binding that only the peer stated has not concluded: line 4 takes it", [REF, BXH], "bXh",
+         TAKEN, effects=[("flag", "bXh", False)]),
+    case("flag: an eviction by the peer of a seat the node holds that has not concluded ends nothing: line 2 does not take it",
+         [REF, EVH_LACK], "evh", NOT("rf1"), effects=[("flag", "evh", False)]),
+    case("flag: the same eviction, concluded: line 2 takes it", [REF, EVH], "ev", TAKEN, effects=[("flag", "ev", True)]),
+    case("flag: a peer's row that has not concluded, named by a held row of the node: line 5 takes it",
+         [REF, EVH_LACK, R("h", "N", ("bN",), extra=("evh",))], "evh", TAKEN, effects=[("flag", "evh", False)]),
     # ---- 1.4 bytes
     case("bytes: one of two citing rows is taken: the bytes are taken",
          [REF, R("ra", "p1", commits=("d1",)), R("rb", "z", commits=("d1",))], ("bytes", "d1"), TAKEN),
@@ -583,6 +641,9 @@ def effect_problems(c):
         elif e[0] == "persons_held":
             _, rid, k, want = e
             got = sorted(RP._held_persons(S, rid, k))
+        elif e[0] == "flag":
+            _, rid, want = e
+            got = bool(S.C.get(rid))
         elif e[0] == "known":
             _, k, want = e
             got = RP.knows(S, N, k, c["facts"])
@@ -821,6 +882,13 @@ PLANTS = [
     ("bytes_none_refused", "bytes: no row that commits to them is held: they wait"),
     ("room_key_returned_unread", "1.5: a sealed invitation that claims the refused peer gets no room key"),
     ("yes_unread", "1.5: a yes to the refused peer ends while the refusal stands"),
+    ("subject_unset_unread", "unstated: a refusal that states no subject: a row of the peer waits on it (it may be about this node)"),
+    ("unstated_any_signer", "unstated: a refusal that states no subject, signed by a stranger, is ignored whatever it leaves out"),
+    ("unstated_multi_unread", "unstated: several subjects, this node among them (on the wire there is one), signed by the node: it waits"),
+    ("claim_unstated_unread", "unstated: 1.5, a sealed invitation that claims a person waits while a refusal that states no subject is held"),
+    ("yes_unstated_unread", "unstated: 1.5, a yes waits while a refusal that states no subject is held"),
+    ("unconcluded_waits", "flag: no refusal in force: a row that has not concluded is taken"),
+    ("line_ends_flag_unread", "flag: an eviction by the peer of a seat the node holds that has not concluded ends nothing: line 2 does not take it"),
 ]
 
 

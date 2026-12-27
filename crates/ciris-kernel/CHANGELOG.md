@@ -1,5 +1,71 @@
 # Changelog — ciris-kernel
 
+## [0.14.0]
+
+The seat rules of CIRISConstitution rc24 `c5bf97f0` (rules page `models/causal_kernel/SEAT_RULES_0_14.md`, each rule with its sentence, a case and a planted break).
+
+**What a user notices.** Nothing by itself. It lets apps finish four things: when somebody leaves a room or is removed, the people who remain can keep that person's earlier messages in view, alone in a chat of two, and in a locked room too; somebody asked to act for a moderator no longer becomes one; a refusal of a person that a host states incompletely holds rows back where it let everything in; and one message that has not arrived no longer holds back the later ones of a refused person in a shared room.
+
+**Breaking for a host**
+
+- **A deputy's edge seats nobody** (CC 4.5.5). An offer over a community (not its founding row) whose scope is a duty there and that states
+  `under()` now concludes nothing, `Conf::Own` or `Conf::Seat`, accepted or not, the lone holder included. Until now a lone holder's edge to a
+  member made a full holder. **Present the conferral of a lone holder who is a listed founder as `Conf::Own` with no `under()`; any other lone holder (an elected one, say) confers by the counted row, `Conf::Group`, which one voice carries.** A host that filled `under()` in from a
+  holder's seat must stop (`under()` is only what the wire states): its conferrals seat nobody, with no error. Not touched: scopes that are
+  no duty (`detect:*`, `infra:*`, licence, owner, a delegation over a key object), counted rows, rows with no `under()`, and a hop that hangs
+  from a root grant's seat (the charter decides it, as before).
+- **An `infra:*` name in a record's `duties` declares no duty** (CC 4.5.13, Roles): it is read as if absent, in what the record declares and
+  in the founding refusal (`founding_duty_unheld` is no longer asked of it). The list is read from the record's first version alone, as it
+  was. Every reader of the list now reads it the same way (`record_duties`), so a roster word (`member`, `agent`) in it is ignored in the
+  counts of a leaver too, as it was in the founding rules.
+- `Seats::stands_at` and `holders_at` read the seating offer's stated end: not the reading for a duty seat, whose own end closes by a
+  landing. Ask `stands` and `holders`. (Documentation only: no answer changes.)
+- A lock that stops no keeps row: `LOCK_CLASSES` gains `keeps` (`may_conclude`), and `data/lock_table.tsv` `membership:{stage}` says
+  `keeps=exempt`. A host with its own copy of the table adds the label (`tests/lock_table.rs` holds the crate to the file).
+
+**A refused peer** (`refused_peer`, `refused_peer_gather`; found by Persist running the gather beside its own door)
+
+- **A refusal row that states no subject waits.** A held `config:refused_peer` or `config:admission` row whose `subjects()` (the wire's `sub`) is empty, signed by the node or a key of its live owner (a stranger's is ignored), used to be
+  ignored, so every refusal was ignored and every row taken. Now `Reader::take` and `Reader::bytes` answer `Waits(that row)` (the least id) for every row, and the
+  gather answers the same where the row is given beside `Refusals(node)`; the arriving row itself is not held and never waits on itself. A refusal about another node (a subject stated) stays ignored
+  and never makes this node wait. `touched_by(Refusals(node), row)` is also true for such a row.
+- **The flag `concluded` of the arriving row is read by line 2 alone.** `step` and `Reader::take` no longer wait on a row that has not concluded: with no refusal in
+  force, or a row from nobody refused, the answer is `Taken`. For a row from a refused peer, an end that has not concluded ends nothing, so line 2 does not take it;
+  lines 1, 3, 4 and 5 do not read the flag, so a counted row that lacks voices is still stored where one of them takes it.
+- **A gap behind `prev` does not make a content row wait** (CC 3.1.3.2). New provided methods on `RefusedPeerRow`: `is_content()` (default `false`) and
+  `prev_names()` (default empty). The gather ignores a `Waits(x)` of the arriving content row where `x` is named only as prev or further_prev, and reads the answer
+  over the rows held. The host's `in_past` names, among the rows not held, one that is not behind prev first. The missing past can leave the answer the same or
+  stricter except for a seat or a binding behind the gap, which can make it more permissive (as a row not yet held does): see ADOPTING.md. No adapter has to
+  change: with the defaults every gap waits as before.
+- **`RoomKeyAnswer::Waits(id)` and `Yes::Waits(id)` are new variants** (both `#[non_exhaustive]`, a minor release): a claim and a yes wait while a refusal row that states no subject,
+  or several with this node among them, signed by the node or its owner, is held. In the gather, `claim` and `yes` do the same.
+- A content row with a gap only behind prev gets the answer the same row gets without that predecessor (`prev_equal_problems`).
+- Host duty: hand over an arriving owner-binding only when both statements are on it.
+
+**Added**
+
+- `seat::Act::Keeps`, the act `keeps` of the acts table. **Take the crate and `data/governance_policy_acts.tsv` together**: a crate before 0.14.0 does not know the act and refuses the new table whole.
+- `seat::keeps_counts(p, law, spec)`: whether the `membership:keeps` row `p.row()` counts (CC 3.1.3.2, "The tips"). Present the row as
+  `SeatKind::Other` with `obj()` the room, `head()` the roster head it names, `to()` the member whose end it extends and `cites()` the rows
+  it cites; answer it from the `other` callback of `seat_rule`, or ask it directly. It extends the ONE cited row that is a removal or a
+  resignation of that member, compared by person (none, or two: it concludes nothing, `keeps_cites_no_end`; a cited end is read whether or not it counts itself, any held row of the keeps row's past, and one that does not count adds nothing). The count is the removal's: the
+  members at the head less each seat whose end is in its past, counted by person, the agents out and the member the row is about apart, the room's protocol over them with the community's
+  floor of two voices; where one voice remains, that voice's signature meets it. The Python twin is `seat.keeps_counts`
+  (`check_keeps.py`). The row names the newest heads in its own past, as every counted row does (after a counted removal it names the removal; after a resignation the head stays). A family under `founder_only` counts its founders as its removal does. The ended seats are taken out by key: a person whose other room key still sits is still counted. **Not in this release: an affiliation answers `false`.**
+- What the kernel does where an elected or founding lone moderator confers `takedown` on itself and on another member by its own
+  signature: both seats stand (a case, no rule changed).
+- Who presents a founding row of a room or a family changes no answer: `check_presenter.py` runs every such case of the duty, lone-act and
+  election checks again with each other signer as the presenter (765 swaps).
+
+**Documented**
+
+- ADOPTING: `stands_at`/`holders_at` and a duty seat; `under()` is only what the wire states; any signer of a several-founder founding row of
+  a room or family may present it, never a person's or a voice's key list; `Conf::Own` for the lone holder's conferral; a file row's `prev` is
+  only the file it revises; what `names()` of a content row and of a membership end leaves out; which MLS rows of a room's other calls a
+  store may leave out of a question.
+- The pin is CIRISConstitution rc24 `c5bf97f0` (the act `keeps`); no table value the kernel read before changed. The comment at
+  `audience.rs` on a targeted row's producer quotes the pinned sentence.
+
 ## [0.13.0]
 
 Voting. Pinned text: CIRISConstitution rc24 `53f85465` (202 families).

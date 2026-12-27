@@ -156,3 +156,30 @@ This replaces point 2 of the second round.
   unreadable), so `in_past` answers Waits only for the arriving row; any Waits makes the row wait on the row it names.
 
 The model's roles and families of `NamersIn` are its own row kinds. The wire's are `VOTE_ROLES` and `VOTE_FAMILIES` in the crate.
+
+## Fourth round (0.14): three answers Persist asked for
+
+- **A refusal row that states no subject.** The store gives every row of the two refusal families whose subject is empty beside each `Refusals(node)` answer
+  (it cannot say whom the row is about). Where one is given and is signed by the node or a key of its live owner (a row of anybody else is ignored), the step answers `Waits(that row)` (the least) before
+  anything else; the arriving row is not held and never waits on itself: not Taken (an unset fact is never the permissive answer), not NotTaken. A row that states a subject, another node's, is not one. `touched_by`
+  `Refusals(node)` is a row of those families that names the node or none. The full reading is `refused_peer.unstated` (page 1.6).
+- **The flag `concluded` of the arriving row.** The step no longer waits on a row the store has not concluded. With no refusal in force, or a row from nobody
+  refused, the answer is Taken; for a row from a refused peer the flag is read by line 2 only (page 1.7). The full reading and the gather agree in every case.
+- **A gap behind `prev`** (CC 3.1.3.2 "The series": "A content row does not wait for a row it names this way"). The contract on `in_past` for the arriving row
+  was: any `Waits` makes the row wait. It is now: the answer names, among the rows not held that the row names, the least one it names in a role other than
+  `prev` and `further_prev`; it names a row named only that way only where there is no other. The step ignores a `Waits(x)` of the ARRIVING CONTENT row where `x`
+  is named only as `prev` or `further_prev` by it, and reads the answer as the full reading reads it, over the rows held, as if `x` were not named. A row
+  that is no content row (a change of a roster, a vote, an end, a key row, a binding, a refusal, an admission) still waits on any gap. `RefusedPeerRow::is_content`
+  and `prev_names` say which, and default to "not content" and "names none", so an adapter that says nothing keeps the old contract.
+  **Why it gives a refused person nothing** (checked by `prev_equal_problems`, over every content case and random worlds): the answer for a content row with a
+  gap only behind prev is the answer the SAME row gets with that predecessor left out and no gap; its signer could always have signed it without naming it.
+  What the missing past lacks: the removals and re-adds of the signer's devices, and the owner-bindings of its node, behind `x`: the full reading reads them in
+  the row's own past, and the rows behind `x` are not held. Which direction the answer moves against the answer once those rows are held
+  (`gap_direction_problems`: every content case, every held row `h` left out with all that rests on it, the row naming a row that has `h` in its past only
+  through prev): over 1,385 such pairs, 17 were more permissive, and in each the row left out is a seat or a binding (an offer); hiding a removal, a withdrawal,
+  an end, a key record, a note or a vote only left the answer the same or stricter. Smallest case: the removal of a device `prm` is in the row's past, its re-add
+  `rea` lies behind prev and is not held. Held, the re-add answers the removal and the row is the peer's (not taken); not held, the removal counts, the device is
+  nobody's, and the row is Taken, as it would be if the re-add had simply not arrived. A Taken is stored, so this page does not claim the gap can only make the
+  answer stricter.
+- **`claim` and `yes` wait too** while a subject-less refusal the node or its owner signed is held (`Waits(id)` in `RoomKeyAnswer` and `Yes`). A refusal that
+  lists several subjects with this node among them counts as subject-less.

@@ -377,6 +377,8 @@ pub struct TRow {
     /// digests it commits to (`commits`) and the contact an owner-binding is addressed to (`for_key`).
     pub family: Option<String>,
     pub peers: Vec<String>,
+    /// The ids the row names as `refs.prev` and `refs.further_prev` and in no other role (the model's `series_prev`; the gather's `prev_names`); empty where it states none.
+    pub series_prev: Vec<String>,
     pub commits: Vec<String>,
     pub for_key: Option<String>,
     /// The record's `policy` member as one comparable word (the Debug of its sorted map): the model's `record_policy`.
@@ -579,6 +581,7 @@ impl TRow {
                 Some(J::Arr(a)) => a.iter().map(|x| x.s().to_string()).collect(),
                 _ => strs(&m, "refused_peers"),
             },
+            series_prev: strs(&m, "series_prev"),
             commits: strs(&m, "commits"),
             for_key: opt(&m, "for_key"),
             record_policy: match m.get("record_policy") {
@@ -1669,6 +1672,17 @@ impl ciris_kernel::refused_peer::RefusedPeerRow for TRow {
     }
     fn commits(&self) -> &[String] {
         &self.commits
+    }
+    fn prev_names(&self) -> &[String] {
+        &self.series_prev
+    }
+    // a content row: a plain note that is no refusal, admission, erasure or takedown (the model's `is_content`)
+    fn is_content(&self) -> bool {
+        self.kind == "note"
+            && !matches!(
+                self.family.as_deref(),
+                Some("config:refused_peer" | "config:admission" | "erasure" | "takedown_notice")
+            )
     }
     // a room row's room: its `room`, a key grant's, or the group a proposal invites into
     fn row_room(&self) -> Option<Obj<String, String>> {

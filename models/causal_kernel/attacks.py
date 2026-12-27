@@ -248,7 +248,7 @@ def t03(t):
     mk = ST.offer("mk", "f1", "K", "member", "g", "group", ("g",), head=("g",), policy="community_invite", cosigners=("f2", "f3", "K"))
     c3 = dict(c3, names=("mk",))
     xf = dict(xf, names=("mk", "c3"), head=("mk",))
-    ref, bad = free([g, mk, ST.offer("d1", "f1", "K", "moderate", "g", "seat", ("mk",), under="g"), ST.accept("ak", "K", "d1")], SEAT,
+    ref, bad = free([g, mk, ST.offer("d1", "f1", "K", "moderate", "g", "self", ("mk",)), ST.accept("ak", "K", "d1")], SEAT,
                     lambda S: ST.Seats(S).stands("K", "moderate", "g")); t.order(bad)
     t.fact("one duty holder of three confers alone: K holds moderate = %s (CC 4.5.4 (iv): only a lone holder confers alone)" % ref, ref is False)
     d = ST.offer("d", "f1", "K", "moderate", "g", "group", ("mk",), head=("mk",), policy="duty_confer", counted="duty", cosigners=("f2",))
@@ -370,14 +370,14 @@ def t06(t):
     g = ST.offer("g", "A", "A", "duty", "@", "self")
     # a duty seat stands only on a member (seat.py, `member`): K is admitted to the roster first, and stays a member throughout
     mk = ST.offer("mk", "A", "K", "member", "g", "group", ("g",), head=("g",), policy="community_invite", cosigners=("K",))
-    o1 = ST.offer("o1", "A", "K", "moderate", "g", "seat", ("mk",), under="g")
+    o1 = ST.offer("o1", "A", "K", "moderate", "g", "self", ("mk",))
     a1 = ST.accept("a1", "K", "o1")
     wd1 = ST.withdraw("wd1", "K", "a1")                                         # leave
     # A, the lone holder, withdraws its first offer before conferring again. Since rule (2) (no second end of a seat) that
     # withdrawal concludes nothing, K's leaving having ended the seat; nor is it needed: an offer K accepted and then
     # left is consumed, and no standing offer (check_duty_seats.py) keeps the lone holder from conferring again
     wo1 = ST.withdraw("wo1", "A", "o1", ("wd1",))
-    o2 = ST.offer("o2", "A", "K", "moderate", "g", "seat", ("wo1",), under="g")
+    o2 = ST.offer("o2", "A", "K", "moderate", "g", "self", ("wo1",))
     a2 = ST.accept("a2", "K", "o2")                                             # join again
     wd3 = ST.withdraw("wd3", "K", "o1")                                         # leave, on the old branch: names only the first offer
     ans = lambda S: ST.Seats(S).stands("K", "moderate", "g")
@@ -387,7 +387,7 @@ def t06(t):
     t.fact("leave, join, then a leave that names only the first offer: K is in = %s (a withdrawal ends the offer it names and no other)" % ref, ref is True)
     ref, bad = free(H([g, mk, o1, a1, wd1, wo1, o2, a2, wd3, ST.withdraw("wd4", "K", "a2")]), SEAT, ans); t.order(bad)
     t.fact("with a leave that names the second acceptance: K is in = %s" % ref, ref is False)
-    ref, bad = free(H([g, mk, o1, a1, wd1, ST.offer("o3", "A", "K", "moderate", "g", "seat", ("wd1",), under="g", consent="one")]), SEAT, ans); t.order(bad)
+    ref, bad = free(H([g, mk, o1, a1, wd1, ST.offer("o3", "A", "K", "moderate", "g", "self", ("wd1",), consent="one")]), SEAT, ans); t.order(bad)
     t.fact("the conferrer cannot put a key that left back in without its acceptance, even claiming single consent: %s" % ref, ref is False)
     base = room_rows(*ROOM)
     ac2 = in_room(ST.accept("ac2", "C", None, ("x",), scope="member", obj="g"))
@@ -1271,9 +1271,9 @@ def t33(t):
     g = ST.offer("g", "F", "F", "duty", "@", "self")
     # H is admitted to the roster first: a duty seat stands only on a member (seat.py, `member`)
     mh = ST.offer("mh", "F", "H", "member", "g", "group", ("g",), head=("g",), policy="community_invite", cosigners=("H",))
-    dm = ST.offer("dm", "F", "H", "duty", "g", "seat", ("mh",), under="g")
+    dm = ST.offer("dm", "F", "H", "duty", "g", "self", ("mh",))
     ahm = ST.accept("ahm", "H", "dm")
-    onem = ST.offer("sybm", "H", syb, "moderate", "g", "seat", ("ahm",), under="dm", cosigners=syb)
+    onem = ST.offer("sybm", "H", syb, "moderate", "g", "self", ("ahm",), cosigners=syb)
     S = conc([g, mh, dm, ahm, onem], SEAT)
     nm = len(ST.Seats(S).holders("moderate", "g")) - 2
     t.fact("in a community the same fan-out seats %d: with two duty holders, one confers nothing alone (CC 4.5.4 (iv))" % nm, nm == 0)
