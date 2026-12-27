@@ -1,9 +1,9 @@
 # What a report is after a withhold
 
 Model: `moderation.py` (`seat_ends`, `row_counts`, `withhold_reading`, `report_word`, `report_result`, `item_result`), checked by
-`check_reports.py`. Text: CC 4.5.13 at `e7fd4ec6`, which gets these sentences in its next edition. Today `report_state` reads only whether a
-withhold stands, so an item whose withhold was taken back after the window closed with no vote is removed, and `item_state` shows an item whose
-withhold is out of force.
+`check_reports.py`. Text: CC 4.5.13 at `v1.0-rc24`, which gets these sentences in its next edition (CC 8.3.4 lists them as open). Before 0.15.0
+`report_state` read only whether a withhold stands, so an item whose withhold was taken back after the window closed with no vote was removed, and
+`item_state` showed an item whose withhold was out of force.
 
 ## The rules
 1. **R1 A withhold counts.** A withhold is a `content_class:*` flag on the item signed by a holder of `moderate` at the head it names. It counts at

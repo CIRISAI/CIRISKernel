@@ -178,7 +178,7 @@ if [ "${CHECK_SKIP_PLANTS:-}" = 1 ]; then
 else
   step "ciris-kernel plants"                 plants    bash tools/kernel_crate_plants.sh
 fi
-step "tla (TLC, ten specs, plants)"       tla       bash tools/tla_check.sh
+step "tla (TLC, nine specs, plants)"       tla       bash tools/tla_check.sh
 
 echo "---"
 if [ $keep -eq 1 ]; then
