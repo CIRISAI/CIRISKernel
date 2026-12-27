@@ -3328,7 +3328,7 @@ plant "reports: cannot say removes the item (cannot_say_removes)" src/moderation
 plant "reports: a recalled and seated again moderator never counts again (reseat_unread)" src/seat.rs '&& !seated_after(&p, obj, signer, c.g.row(e).id(), seats)) {' '&& true) {'
 
 # a key's kind across its records (0.15.1), caught by tests/key_kind.rs (fixture key_kind.json, check_key_kind.py)
-plant 'kind: the owner reading ignores a machine'\''s record' src/seat.rs 'registered && !bound && !machine_of_person(law, spec, rows, gate, owner, None)' 'registered && !bound'
+plant 'kind: the owner reading ignores a machine'\''s record' src/seat.rs 'registered && !bound && !machine_of_person(law, spec, rows, gate, owner)' 'registered && !bound'
 plant 'kind: the last record held wins' src/seat.rs '    recs.get(k).is_some_and(|rs| rs.iter().any(|&(n, a)| n || a))
 }' '    recs.get(k).is_some_and(|rs| rs.last().is_some_and(|&(n, a)| n || a))
 }'
@@ -3347,18 +3347,17 @@ plant 'kind: a row another key signed types the key' src/seat.rs '    if q.signe
         return None;
     }
     if q.scope().is_some_and(|s| s.as_ref() == "registered") {'
-plant 'kind: the person is typed by any record of its key, standing or not' src/seat.rs '        ends.iter()
-            .all(|&e| c.g.in_past(i, e)' '        ends.iter().all(|&_e| true) || ends.iter()
-            .all(|&e| c.g.in_past(i, e)'
+plant 'kind: the person is typed by any record of its key, standing or not' src/seat.rs '        ends.iter().flatten().all(|&e| end_reaches(&c, e, i))' '        true'
+plant 'kind: an end reaches only by its past, trusted_through unread' src/seat.rs '        ends.iter().flatten().all(|&e| end_reaches(&c, e, i))' '        ends.iter().flatten().all(|&e| c.g.in_past(i, e))'
+plant 'kind: an eviction a standing return undid still ends the key' src/seat.rs 'end_reaches(&c, ev.0, i) || reseated_before(&c, law, spec, ev, i, k)' 'end_reaches(&c, ev.0, i)'
 plant 'kind: the key ask reads the standing rule' src/seat.rs '    machine_of_key::<R>(&agents, &recs, k)
 }
 
 /// Whether the PERSON' '    let _ = (&agents, &recs);
-    machine_of_person(law, spec, &rows, &rows, k, None)
+    machine_of_person(law, spec, &rows, &rows, k)
 }
 
 /// Whether the PERSON'
-plant 'kind: a row the reader took up does not stand' src/seat.rs '|| own.iter().any(|&a| (a == i || c.g.in_past(i, a)) && !c.g.in_past(e, a))' '|| false'
 plant 'kind: a user record of a machine'\''s key gives it a term' src/key_end.rs '    all().filter(move |x| !(machine && x.end == EndRule::Forbidden))' '    all().filter(move |_x| !machine || true)'
 
 if [ "$n" -eq 1 ]; then

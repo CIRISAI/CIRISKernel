@@ -8561,18 +8561,22 @@ fn not_a_person<R: SeatRow>(agents: &BTreeSet<R::Key>, recs: &Records<R>, k: &R:
 /// THE ONE READING of "is this PERSON a machine's", the ask about the identity a genesis key names (CC 8.3.4; the owner readings and a founding's
 /// `to` ask it): `owner` is typed by a row it signed itself (as `machine_of_key`), but where it is the genesis key of a self roster (a person) the
 /// typing row types the PERSON only where it STANDS against every end of the key, so that a key that was taken and then evicted cannot make the
-/// whole person a machine's by signing an `agent` record of itself. An end is the key's own revocation, a rotation of it, an eviction of it from a
-/// self roster. A record stands against an end where it is in the end's past, or the reader (`reader`) took it up: a row it signed has the record in
-/// its past and not the end. A key that founds no person is its own identity: the key rule. `rows` and `gate` are the rows read, `spec` supplies the
-/// records the reader holds beside them. The reference is `seat.machine_kinds` (`identity=True`).
-/// MUTATIONS identity_standing_unread (any typing row types the person), key_standing_read (the key ask reads the standing rule too).
+/// whole person a machine's by signing an `agent` record of itself. The ends are the lane's own: a landed eviction of the key from a self roster
+/// (`key_evictions_of`, not one a standing return undid, `reseated_before`), the key's own revocation in either lane, and a rotation of it; each
+/// REACHES the typing row (`end_reaches`, the reading [`author_person_at`] uses: the row is among the end's ancestors, or named in its
+/// `trusted_through` or in the past of a row named there). A key that founds no person is its own identity: the key rule. `rows` and `gate` are
+/// the rows read, `spec` supplies the records the reader holds beside them. **No reader's take-up is read here**: an owner must read alike on every
+/// node, so the owner readings pass none; a host that shows a person to its own reader reads the rule on the page (`KEY_KIND.md`). The bound is
+/// [`SeatRow`] alone: every read above is a `SeatRow` accessor (`key_revocation`, `rotates`, `trusted_through`), none needs `KeyEndRow`.
+/// The reference is `seat.machine_kinds` (`identity=True`) over `seat.person_row_stands`.
+/// MUTATIONS identity_standing_unread (any typing row types the person), key_standing_read (the key ask reads the standing rule too),
+/// person_ends_in_past_only (only the end's ancestors).
 pub fn machine_of_person<R: SeatRow, S: CutSpec<R>>(
     law: &SeatLaw,
     spec: &S,
     rows: &[&R],
     gate: &[&R],
     k: &R::Key,
-    reader: Option<&R::Key>,
 ) -> bool {
     // the common answer first, with no allocation: no row types the key and it is no agent voice's room key
     let held = || rows.iter().chain(gate.iter()).chain(spec.held_records().iter()).copied();
@@ -8592,11 +8596,6 @@ pub fn machine_of_person<R: SeatRow, S: CutSpec<R>>(
     if all.iter().any(|&q| agent_voice_founding(law, q) && q.to().contains(k)) {
         return true;
     }
-    let typed: Vec<usize> =
-        (0..all.len()).filter(|&i| key_record(all[i]).is_some_and(|(kk, n, a)| &kk == k && (n || a))).collect();
-    if typed.is_empty() {
-        return false;
-    }
     let founds_person = all.iter().any(|q| {
         q.conf() == Some(Conf::Own)
             && q.to().contains(k)
@@ -8608,23 +8607,25 @@ pub fn machine_of_person<R: SeatRow, S: CutSpec<R>>(
         return true;
     }
     let c = Concluded::with(Graph::new(all.iter().copied()), None);
-    let ends: Vec<usize> = (0..all.len())
-        .filter(|&e| {
-            let er = all[e];
-            (er.key_revocation() == Some(k) && er.signer() == k)
-                || er.rotates().is_some_and(|(old, _)| old == k)
-                || (er.seat_kind() == SeatKind::Unseat
-                    && er.to().contains(k)
-                    && matches!(er.obj(), Some(Obj::Row(g)) if c.g.idx(&g).is_some_and(|gi| self_founding(law, c.g.row(gi)))))
-        })
+    // the typing rows and the ends are rows of `c`, by `c.g.idx(id)` (never a position in `all`)
+    let typed: Vec<usize> = all
+        .iter()
+        .filter(|q| key_record(**q).is_some_and(|(kk, n, a)| &kk == k && (n || a)))
+        .filter_map(|q| c.g.idx(q.id()))
         .collect();
-    let own: Vec<usize> = match reader {
-        Some(o) => (0..all.len()).filter(|&a| all[a].signer() == o).collect(),
-        None => Vec::new(),
-    };
+    let evictions = key_evictions_of(&c, law, spec, k);
+    let ends: Vec<Option<usize>> = all
+        .iter()
+        .filter(|er| {
+            (er.key_revocation() == Some(k) && er.signer() == k)
+                || registered_self_unseat(**er, k)
+                || er.rotates().is_some_and(|(old, _)| old == k)
+        })
+        .map(|er| c.g.idx(er.id()))
+        .collect();
     typed.into_iter().any(|i| {
-        ends.iter()
-            .all(|&e| c.g.in_past(i, e) || own.iter().any(|&a| (a == i || c.g.in_past(i, a)) && !c.g.in_past(e, a)))
+        ends.iter().flatten().all(|&e| end_reaches(&c, e, i))
+            && evictions.iter().all(|ev| end_reaches(&c, ev.0, i) || reseated_before(&c, law, spec, ev, i, k))
     })
 }
 
@@ -8637,17 +8638,10 @@ pub fn is_machine_key<R: SeatRow, S: CutSpec<R>>(c: &Concluded<'_, R>, law: &Sea
     machine_of_key::<R>(&agents, &recs, k)
 }
 
-/// Whether the PERSON a genesis key `k` names is a machine's over `c` and the held records ([`machine_of_person`]); `reader` is the key whose
-/// take-up of a record counts as standing.
-pub fn is_machine_person<R: SeatRow, S: CutSpec<R>>(
-    c: &Concluded<'_, R>,
-    law: &SeatLaw,
-    spec: &S,
-    k: &R::Key,
-    reader: Option<&R::Key>,
-) -> bool {
+/// Whether the PERSON a genesis key `k` names is a machine's over `c` and the held records (`machine_of_person`). No reader's take-up is read: see there.
+pub fn is_machine_person<R: SeatRow, S: CutSpec<R>>(c: &Concluded<'_, R>, law: &SeatLaw, spec: &S, k: &R::Key) -> bool {
     let rows: Vec<&R> = c.cs().iter().map(|&q| c.g.row(q)).collect();
-    machine_of_person(law, spec, &rows, &rows, k, reader)
+    machine_of_person(law, spec, &rows, &rows, k)
 }
 
 /// `r` is a founding record no person's signature stands behind: every signer a node's or an agent's key
@@ -8682,7 +8676,7 @@ fn infra_person_unsigned<R: SeatRow, S: CutSpec<R>>(law: &SeatLaw, spec: &S, r: 
     }
     let rows: Vec<&R> = p.rows().collect();
     // a person listed who did not sign: the PERSON ask (a key named in `to` names the identity it founded)
-    r.to().iter().any(|k| !signed_by(r, k) && !machine_of_person(law, spec, &rows, &rows, k, None))
+    r.to().iter().any(|k| !signed_by(r, k) && !machine_of_person(law, spec, &rows, &rows, k))
 }
 
 /// `g` is the founding row of an AI agent's voice: a founding row whose kind is [`CommunityKind::Voice`] and that
@@ -14028,7 +14022,7 @@ fn owner_is_person<R: SeatRow, S: CutSpec<R>>(
             })
     });
     // a machine's key is no person's whatever record it also holds (CC 8.3.4), read over every row the reader holds: the PERSON ask
-    registered && !bound && !machine_of_person(law, spec, rows, gate, owner, None)
+    registered && !bound && !machine_of_person(law, spec, rows, gate, owner)
 }
 
 /// Whether withdrawal `w` of row `t` is one the seat rule admits: a key its signer signs as (`signs`: itself and the person it

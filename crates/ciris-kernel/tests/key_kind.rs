@@ -83,13 +83,9 @@ fn a_keys_kind_across_its_records() {
             let c = conclude(kept(&rs, |_| true), |p| seat_rule(p, &law, &spec, &|_| true), None);
             for probe in case.at("probes").arr() {
                 let key = probe.at("key").s().to_string();
-                let reader = match probe.at("reader") {
-                    J::Str(r) => Some(r.clone()),
-                    _ => None,
-                };
                 let got = match probe.at("ask").s() {
                     "key" => J::Bool(is_machine_key(&c, &law, &spec, &key)),
-                    "person" => J::Bool(is_machine_person(&c, &law, &spec, &key, reader.as_ref())),
+                    "person" => J::Bool(is_machine_person(&c, &law, &spec, &key)),
                     _ => live_owner(&c, &law, &spec, &key).map_or(J::Null, J::Str),
                 };
                 cases += 1;

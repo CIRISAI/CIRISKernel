@@ -22,7 +22,7 @@ itself, leaving its agent record out of the end's past, is still a machine's.
 the PERSON. A key that was taken and then evicted could otherwise make the whole person a machine's by signing an `agent` record of itself: every other
 device would lose its vote. So `machine_kinds(P, k)` types the KEY (the row's signer is k; no end of k is read), and `machine_kinds(P, k, identity=True)`
 types the PERSON k names only where the typing row, signed by k or by another key of its person for k, STANDS against every end of k: it is in the end's
-past, or named by it, or taken up by a row the reader signs (`key_end.stands`; an eviction counts as an end). A key that founds no person is its own
+past or named in its `trusted_through` (`seat.person_row_stands`: the lane's own `author_unreached` reading of a landed eviction not undone by a standing return and of a revocation, and a rotation, each by `end_reaches`), or, for a host's own display, taken up by a row the reader signs. The crate's owner readings read no reader: an owner must read alike on every node. A key that founds no person is its own
 identity and the key rule applies. Per reading: a signer of a row (`not_a_person` in a founding's signers, counts, `node_typed`, `is_agent_key`, entries and
 seats) asks the KEY; who owns a key (`owner_is_person`, `owner_qualifies`, the presentation of an owner's record) and a person named in a founding's `to`
 (`infra_person_unsigned`) ask the PERSON. Cases: P1 (genesis), P1b, P1c; P1 evicted then signs an agent record: the key is a machine's, the person is not,

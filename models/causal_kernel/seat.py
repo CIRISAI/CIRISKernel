@@ -7959,6 +7959,24 @@ def founds_person(rows, k):
                and k in q["to"] and q["signer"] == k for q in rows)
 
 
+def person_row_stands(S, rid, k, reader=None):
+    """The row `rid` of key k stands against every end of k the reader holds (the PERSON ask of machine_kinds): THE LANE'S OWN reading of an end,
+    author_unreached (a landed eviction from a self roster, not one a standing return undid; a revocation of either form; each reaches the row where
+    it is among the end's ancestors or named in its `trusted_through`, end_reaches) and a ROTATION of k read by the same reach test. A row an end
+    does not reach stands still where the reader took it up: a row `reader` signed has it in its past and not the end. MUTATIONS
+    person_ends_in_past_only (only the end's ancestors, no `trusted_through`), person_take_up_unread (the reader's row keeps nothing)."""
+    ends = [e for e in key_revocations(S, k)] + [e for e in key_evictions(S, k) if not reseated_before(S, e, rid, k)] \
+        + [q for q in S.Cs if q["kind"] == "rec" and q.get("succ_of") == k]
+    for e in ends:
+        reach = (rid in S.anc.get(e["id"], ())) if "person_ends_in_past_only" in MUT else end_reaches(S, e, rid)
+        if reach:
+            continue
+        if reader is not None and "person_take_up_unread" not in MUT and any(a["signer"] == reader and (a["id"] == rid or rid in S.anc[a["id"]]) and e["id"] not in S.anc[a["id"]] for a in S.Cs):
+            continue
+        return False
+    return True
+
+
 def machine_kinds(P, k, extra=(), identity=False, reader=None):
     """THE ONE READING of "is key k a machine's" (CC 8.3.4 "A key's kind across its records", CC 2.6.1.7, CC 3.2 "Who owns a key"): the set of
     {`node`, `agent`} that ANY held row types it by. Held rows are P, the rows the reader holds beside it (HELD_RECORDS) and `extra` (the rows a
@@ -7994,9 +8012,7 @@ def machine_kinds(P, k, extra=(), identity=False, reader=None):
             x["kind"] == "offer" and x.get("obj") == g["id"] and q["signer"] in x["to"] for x in rows) for g in rows)
     typed = [q for q in cand if "typing_signer_unread" in MUT or q["signer"] == k or foreign(q)]
     if person and typed:
-        import key_end as _KE
-        ends = [e for e in _KE.key_ends(state0(), k)] + list(key_evictions(state0(), k))
-        typed = [q for q in typed if all(_KE.stands(state0(), q["id"], e, reader) for e in ends)]
+        typed = [q for q in typed if person_row_stands(state0(), q["id"], k, reader)]
     recs = [q for q in typed if q.get("scope") == "registered"]
     if "last_record_wins" in MUT:
         recs = recs[-1:] if recs else []

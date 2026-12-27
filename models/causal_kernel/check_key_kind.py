@@ -118,8 +118,9 @@ PLANTS = [
     ("any_binding_types", "a guardian's binding (target_kind person) of a person's key types nobody"),
     ("binding_kind_unread", "a binding stating target_kind agent types its key, though its record says user"),
     ("typing_signer_unread", "a stranger's agent record over a person's key"),
+    ("person_ends_in_past_only", "p1 evicted by an honest eviction that names the agent record (trusted_through): the record stands, the person is a machine's"),
     ("device_types_person", "a device's agent record FOR the person's key (the key the record names): the key is not typed, nor the person"),
-    ("ke:taken_up_unread", "p1 evicted, then signs an agent record that no end has in its past; a row the reader signed has the record in its past and not the end: it stands, the person is a machine's"),
+    ("person_take_up_unread", "p1 evicted, then signs an agent record that no end has in its past; a row the reader signed has the record in its past and not the end: it stands, the person is a machine's"),
     ("identity_standing_unread", "p1 evicted, then p1 signs an agent record"),
     ("key_standing_read", "p1 evicted, then p1 signs an agent record"),
 ]
@@ -187,6 +188,16 @@ IDCASES = [
      [G1, A1, A2, EV, AGENT_NAMING_END, READER, BP1], [], {"key:p1": T, "id:p1": T, "owns": F}, "R"),
     ("the same without the reader's row: the record does not stand against the eviction, the person is not a machine's",
      [G1, A1, A2, EV, AGENT_NAMING_END, BP1], [], {"key:p1": T, "id:p1": F, "owns": T}, "R"),
+    ("p1 evicted by an honest eviction that names the agent record (trusted_through): the record stands, the person is a machine's",
+     [G1, A1, A2, dict(EV, tt=("rag",), names=("a2", "rag")), reg("rag", "p1", "agent"), BP1], [], {"key:p1": T, "id:p1": T, "owns": F}),
+    ("the eviction names a later row of p1 that has the agent record in its past: the record stands",
+     [G1, A1, A2, dict(EV, tt=("later",), names=("a2", "later")), dict(reg("rag", "p1", "agent")), dict(CK.row("later", "note", "p1", ("rag",), family="chat:message")), BP1],
+     [], {"key:p1": T, "id:p1": T, "owns": F}),
+    ("an eviction whose window has not landed is no end: the record stands", [G1, A1, A2, dict(EV, cosigners=()), dict(AGENT_NAMING_END, names=("ev",)), BP1], [],
+     {"key:p1": T, "id:p1": T, "owns": F}),
+    ("an eviction followed by a re-add of the genesis key (the first key is never added back, D9): the eviction still ends it, the record does not stand",
+     [G1, A1, A2, EV, ST.offer("a3", "p1b", "p1", "self", "G1", "group", ("ev",), head=("ev",), policy="self_roster_add", counted="self", cosigners=("p1", "p1c")), dict(AGENT_NAMING_END, names=("a3",)), BP1], [],
+     {"key:p1": T, "id:p1": F, "owns": T}),
     ("the same, the agent record signed before the eviction and in its past: the person is a machine's", [G1, A1, A2, dict(EV, names=("a2", "rag")), dict(reg("rag", "p1", "agent")), BP1],
      [], {"key:p1": T, "id:p1": T, "owns": F}),
     ("p1 revokes itself, then signs an agent record: the person is not a machine's", [G1, KR, REVP, dict(AGENT_NAMING_END, names=("rvp",)), BP1], [],
@@ -250,6 +261,8 @@ def fixture(with_refs):
         refs = {}
         S = CK.concluded(CK.kept(list(rows)), RULE)
         probes = []
+        if rd:                                  # a reader's take-up is read by a host only (the crate's owner readings pass none): not replayed
+            continue
         for k in ("p1", "p1b", "p1c"):
             with ST.holding(held):
                 probes.append({"ask": "key", "key": k, "reader": None, "want": bool(ST.machine_kinds(list(S.Cs), k))})
