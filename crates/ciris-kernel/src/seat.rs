@@ -8461,7 +8461,9 @@ where
 /// seated ones read through [`Seats`]. What `withdraws::WithdrawRow::agent` is filled from.
 pub fn agent_keys<R: SeatRow, S: CutSpec<R>>(c: &Concluded<'_, R>, law: &SeatLaw, spec: &S) -> BTreeSet<R::Key> {
     let seats = Seats::new(c, law, spec, None);
-    agent_keys_of(law, c.cs().iter().map(|&q| c.g.row(q)), seats.recs().iter().map(|r| (&r.k, r.scope.as_ref())))
+    // the rows and the records the reader holds beside them: the key ask reads both
+    let rows: Vec<&R> = c.cs().iter().map(|&q| c.g.row(q)).chain(spec.held_records().iter().copied()).collect();
+    agent_keys_of(law, rows, seats.recs().iter().map(|r| (&r.k, r.scope.as_ref())))
 }
 
 /// The keys an agent registration names among `rows`: a `registered` offer over a key whose
@@ -8476,13 +8478,10 @@ pub(crate) fn registered_agents<'r, R: SeatRow + 'r>(
 ) -> BTreeSet<R::Key> {
     let mut out = BTreeSet::new();
     for q in rows {
-        if q.seat_kind() == SeatKind::Offer
-            && q.scope().is_some_and(|s| s.as_ref() == "registered")
-            && q.agent_registration()
-        {
-            if let Some(Obj::Key(k)) = q.obj() {
-                out.insert(k);
-            }
+        // THE ONE KIND READING (CC 8.3.4, the key ask [`machine_of_key`]): a key is an agent's where a row IT signed types it so, a key record
+        // stating `agent` or an owner-binding stating `target_kind` agent, live or ended ([`key_record`]); a row another key signs over it types nobody
+        if let Some((k, _, true)) = key_record(q) {
+            out.insert(k);
         } else if agent_voice_founding(law, q) {
             out.extend(q.to().iter().cloned());
         }
@@ -15963,11 +15962,7 @@ pub(crate) fn registered_agents_held<'r, R: SeatRow + 'r, S: CutSpec<R>>(
     rows: impl IntoIterator<Item = &'r R>,
 ) -> BTreeSet<R::Key> {
     let mut out: BTreeSet<R::Key> = registered_agents(law, rows);
-    for q in spec.held_records().iter().copied() {
-        if agent_voice_founding(law, q) {
-            out.extend(q.to().iter().cloned());
-        }
-    }
+    out.extend(registered_agents(law, spec.held_records().iter().copied()));
     out
 }
 

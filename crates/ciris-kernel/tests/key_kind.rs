@@ -7,7 +7,7 @@
 mod common;
 use ciris_kernel::cut::CutSpec;
 use ciris_kernel::layers::{conclude, kept, Concluded};
-use ciris_kernel::seat::{is_machine_key, is_machine_person, live_owner, seat_rule, SeatLaw};
+use ciris_kernel::seat::{agent_keys, is_machine_key, is_machine_person, live_owner, seat_rule, SeatLaw};
 use common::*;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -85,6 +85,7 @@ fn a_keys_kind_across_its_records() {
                 let key = probe.at("key").s().to_string();
                 let got = match probe.at("ask").s() {
                     "key" => J::Bool(is_machine_key(&c, &law, &spec, &key)),
+                    "agent" => J::Bool(agent_keys(&c, &law, &spec).contains(&key)),
                     "person" => J::Bool(is_machine_person(&c, &law, &spec, &key)),
                     _ => live_owner(&c, &law, &spec, &key).map_or(J::Null, J::Str),
                 };

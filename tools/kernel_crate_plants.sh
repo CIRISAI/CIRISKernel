@@ -1530,8 +1530,8 @@ plant "a decline of the proposal is unread" src/seat.rs 'let declined = reply_he
 plant "a reply's withdrawal by its key is unread" src/seat.rs 'w.seat_kind() == SeatKind::Withdraw && w.target() == Some(q.id()) && w.signer() == q.signer()' 'false'
 plant "a withdrawn proposal still admits" src/seat.rs 'q.seat_kind() == SeatKind::Withdraw && q.target() == Some(pid) && q.signer() == pr.signer()' 'false'
 plant "the owner reading ignores person-ness" src/seat.rs 'or_insert_with(|| self.owner_qualifies(&owner))' 'or_insert_with(|| true)'
-plant "the owner reading is not gated by the registration held in the set" src/seat.rs '    owner_is_person(law, rows, gate.unwrap_or(rows), owner)
-        || owner_voice_in(' '    owner_is_person(law, rows, gate.unwrap_or(rows), owner) || true
+plant "the owner reading is not gated by the registration held in the set" src/seat.rs '    owner_is_person(law, spec, rows, gate.unwrap_or(rows), owner)
+        || owner_voice_in(' '    owner_is_person(law, spec, rows, gate.unwrap_or(rows), owner) || true
         || owner_voice_in('
 plant "k06-owner-person: the founding of a person's self roster is no owner registration" src/seat.rs '|| (q.conf() == Some(Conf::Own)
                     && q.to().contains(owner)' '|| (false
@@ -1599,7 +1599,7 @@ plant "node claims: a binding by a key that revoked itself stands" src/seat.rs '
 plant "node claims: a voice's nodes are owned by its first room key alone" src/seat.rs '                    || (g.to().contains(owner) && {' '                    || (false && {'
 plant "an ended room key owns" src/seat.rs 'voice_holds(&obj, sc.as_ref(), owner)' '({ let _ = (&voice_holds, sc); g.to().contains(owner) })'
 plant "a room key owns by no voice seat (the room-key reading dropped)" src/seat.rs '            && kind_of(law, get, &obj) == Some(CommunityKind::Voice)' '            && kind_of(law, get, &obj) != Some(CommunityKind::Voice)'
-plant "the agent duty seat's owner need not be a person" src/seat.rs 'if sc.s() == "owner" && owner_qualifies_in(law, &all_rows, None, &get_row, &voice_holds, k2) {' 'if sc.s() == "owner" && (true || owner_qualifies_in(law, &all_rows, None, &get_row, &voice_holds, k2)) {'
+plant "the agent duty seat's owner need not be a person" src/seat.rs 'if sc.s() == "owner" && owner_qualifies_in(law, spec, &all_rows, None, &get_row, &voice_holds, k2) {' 'if sc.s() == "owner" && (true || owner_qualifies_in(law, spec, &all_rows, None, &get_row, &voice_holds, k2)) {'
 plant "two concurrent widenings spending one acceptance both seat" src/seat.rs '        stale.extend(pairs.iter().flat_map(|&(i, j)| [i, j]));' '        let _ = &pairs;'
 plant "an owner may itself be steward-bound" src/seat.rs '    registered && !bound' '    registered'
 plant "a resignation concludes where no stay stands at its head" src/seat.rs '    stands && !resigned_stays_by(by, &|a, b| p.past(a, b), r, &sgw, &sg).is_empty()' '    !resigned_stays_by(by, &|a, b| p.past(a, b), r, &sgw, &sg).is_empty()'
@@ -2320,12 +2320,12 @@ plant "acts by person: an end that names the act as trusted is not spared for a 
 plant "node claims: an end that names the act as trusted is not spared" src/seat.rs '                && !(is_end(r) && end_reaches(c, q, at))' '                && !(is_end(r) && c.g.in_past(at, q))'
 # 0.7.16, the founding rules (CC 3.1.3.2 "A node gives no acceptance" and "A node at founding"; CC 3.2 "Infrastructure does not
 # vote" and Trust + serve), caught by: tests/founding.rs
-plant "a node signature on a founding is a founder voice (CC 3.2 Infrastructure does not vote)" src/seat.rs '    recs.get(k).is_some_and(|rs| rs.iter().any(|&(n, a)| n || a)) // any held record of the key says node or agent' '    recs.get(k).is_some_and(|rs| rs.iter().any(|&(_, a)| a))'
-plant "a key is no person only where every held key record of it says node or agent" src/seat.rs '    recs.get(k).is_some_and(|rs| rs.iter().any(|&(n, a)| n || a)) // any held record of the key says node or agent' '    recs.get(k).is_some_and(|rs| !rs.is_empty() && rs.iter().all(|&(n, a)| n || a))'
+plant "a node signature on a founding is a founder voice (CC 3.2 Infrastructure does not vote)" src/seat.rs '    recs.get(k).is_some_and(|rs| rs.iter().any(|&(n, a)| n || a))' '    recs.get(k).is_some_and(|rs| rs.iter().any(|&(_, a)| a))'
+plant "a key is no person only where every held key record of it says node or agent" src/seat.rs '    recs.get(k).is_some_and(|rs| rs.iter().any(|&(n, a)| n || a))' '    recs.get(k).is_some_and(|rs| !rs.is_empty() && rs.iter().all(|&(n, a)| n || a))'
 plant "a key identity type is read from the founding own past, not from the key records held" src/seat.rs '    for &q in spec.held_records() {' '    for &q in spec.held_records().iter().take(0) {'
 plant "a founder listed in a room that is not infrastructure is seated though its key is a node (CC 3.2 Trust + serve)" src/seat.rs '                return node_typed(k); // a founder listed in a room that is not infrastructure' '                return false; // a founder listed in a room that is not infrastructure'
 plant "an admission of a node key to a room that is not infrastructure seats it (CC 3.2 Trust + serve)" src/seat.rs '            node_typed(k) // a later admission of a node key' '            false // a later admission of a node key'
-plant "an infrastructure founding stands though a listed person did not sign it (CC 3.1.3.2 A node at founding)" src/seat.rs '    r.to().iter().any(|k| !not_a_person::<R>(&agents, &recs, k) && !signed_by(r, k))' '    { let _ = (&agents, &recs); false }'
+plant "an infrastructure founding stands though a listed person did not sign it (CC 3.1.3.2 A node at founding)" src/seat.rs '    r.to().iter().any(|k| !signed_by(r, k) && !machine_of_person(law, spec, &rows, &rows, k))' '    { let _ = &rows; false }'
 plant "an infrastructure founding seats a listed node only where the node signed it (CC 3.1.3.2 A node at founding)" src/seat.rs '                && !signed_by(o, k) // a node never signs the founding' '                && false'
 plant "a node that signed an infrastructure founding is seated as a founder (CC 3.2 Infrastructure does not vote)" src/seat.rs '            if infra_founding(o) && node_typed(k) && !scopes.is_empty() {' '            if false {'
 plant "a key own roster of keys is read as a room: a node or an agent own founding concludes nothing (CC 3.3.6.4)" src/seat.rs '    if kind.is_none() || is_self_kind(kind) {' '    if false {'
@@ -3358,6 +3358,10 @@ plant 'kind: the key ask reads the standing rule' src/seat.rs '    machine_of_ke
 }
 
 /// Whether the PERSON'
+plant 'kind: an agent known only by its owner-binding is no agent' src/seat.rs 'if let Some((k, _, true)) = key_record(q) {' 'if let Some((k, _, true)) = key_record(q).filter(|_| q.scope().is_some_and(|s| s.as_ref() == "registered")) {'
+plant 'kind: the agent recognition does not read the records the reader holds' src/seat.rs '.chain(spec.held_records().iter().copied()).collect();
+    agent_keys_of' '.collect();
+    agent_keys_of'
 plant 'kind: a user record of a machine'\''s key gives it a term' src/key_end.rs '    all().filter(move |x| !(machine && x.end == EndRule::Forbidden))' '    all().filter(move |_x| !machine || true)'
 
 if [ "$n" -eq 1 ]; then

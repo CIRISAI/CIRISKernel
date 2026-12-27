@@ -119,6 +119,8 @@ PLANTS = [
     ("binding_kind_unread", "a binding stating target_kind agent types its key, though its record says user"),
     ("typing_signer_unread", "a stranger's agent record over a person's key"),
     ("person_ends_in_past_only", "p1 evicted by an honest eviction that names the agent record (trusted_through): the record stands, the person is a machine's"),
+    ("agent_registration_any_signer", "a stranger's agent record over a person's key"),
+    ("agent_binding_unread", "an agent known only by its owner-binding is recognised"),
     ("device_types_person", "a device's agent record FOR the person's key (the key the record names): the key is not typed, nor the person"),
     ("person_take_up_unread", "p1 evicted, then signs an agent record that no end has in its past; a row the reader signed has the record in its past and not the end: it stands, the person is a machine's"),
     ("identity_standing_unread", "p1 evicted, then p1 signs an agent record"),
@@ -270,18 +272,55 @@ def fixture(with_refs):
             probes.append({"ask": "person", "key": "p1", "reader": rd[0] if rd else None,
                            "want": bool(ST.machine_kinds(list(S.Cs), "p1", identity=True, reader=rd[0] if rd else None))})
         out.append({"name": name, "rows": with_refs(rows, refs), "held": with_refs(list(held), refs), "refs": refs, "probes": probes})
+    for name, rows, want, *held in AGENT_CASES:
+        refs = {}
+        out.append({"name": name, "rows": with_refs(rows, refs), "held": with_refs(list(held[0]) if held else [], refs), "refs": refs,
+                    "probes": [{"ask": "agent", "key": k, "reader": None, "want": v} for k, v in sorted(want.items())]})
     return {"source": "models/causal_kernel/check_key_kind.py", "cases": out}
+
+
+# ---- the agent recognition reads the same ask (seat.registered_agents, agent_keys_of, agents_at; the consent reading) ----------------------------
+AX = own("bax", "AX", "P", target_kind="agent")                                # an agent known only by its owner-binding's target_kind
+AXW = ST.withdraw("axw", "P", "bax", ("bax",))
+AXN = own("bxn", "AX", "P", target_kind="node")
+STR_AG = dict(reg("rsa", "P", "agent"), signer="z")                               # a stranger's agent record over a person's key
+
+
+AGENT_CASES = [
+    ("an agent known only by its owner-binding is recognised", [RP, AX], {"AX": T, "P": F}),
+    ("the same, the binding withdrawn: still an agent's key", [RP, AX, AXW], {"AX": T, "P": F}),
+    ("a binding stating node is no agent", [RP, AXN], {"AX": F}),
+    ("a stranger's agent record over a person's key, held beside the rows", [RP], {"P": F}, [STR_AG]),
+    ("a key's own agent record", [RP, AG], {"AG": T})
+]
+
+
+def agent_problems(first=False):
+    """The one agent recognition (registered_agents, so agent_keys_of, agents_at, the person map and the consent reading) is typed by the key ask:
+    an agent known only by its binding (live or ended) is one; a node's binding is not an agent; a stranger's record over a person types nobody."""
+    bad = []
+    for name, rows, want, *held in AGENT_CASES:
+        S = CK.concluded(CK.kept(list(rows)), RULE)
+        Cs = list(S.Cs)
+        for k, w in want.items():
+            with ST.holding(held[0] if held else ()):
+                got = (k in ST.registered_agents(Cs), k in ST.agent_keys_of(Cs, ()), k in ST.agents_at(Cs, lambda a, b: False, "none", ()))
+            if got != (w, w, w):
+                bad.append("%s: %s %r (registered_agents, agent_keys_of, agents_at), wants %r" % (name, k, got, w))
+        if first and bad:
+            return bad
+    return bad
 
 
 def main():
     ST.MUT.clear()
-    bad = problems_of_cases() + trace_problems() + id_problems() + term_problems()
+    bad = problems_of_cases() + trace_problems() + id_problems() + term_problems() + agent_problems()
     caught = 0
     for m, _case in PLANTS:
         ST.MUT.clear(); KE.MUT.clear()
         (KE.MUT if m.startswith("ke:") else ST.MUT).add(m.replace("ke:", ""))
         try:
-            h = problems_of_cases(first=True) or trace_problems() or id_problems(first=True)
+            h = problems_of_cases(first=True) or trace_problems() or id_problems(first=True) or agent_problems(first=True)
         finally:
             ST.MUT.clear(); KE.MUT.clear()
         caught += bool(h)

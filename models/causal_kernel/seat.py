@@ -5809,10 +5809,16 @@ def registered_agents(P):
     if "agent_by_seat_only" in MUT: return frozenset()
     # an agent's voice (a private room's, ruled 2026-11-30): its founding row carries the mark, and the voice's one room
     # key is an agent's: seated and speaking, in no count (MUTATION agent_voice_counted: the voice's mark unread here)
-    voices = frozenset() if "agent_voice_counted" in MUT else frozenset(
-        k for q in (tuple(P) + (HELD_RECORDS[-1] if "type_one_record" not in MUT else ())) if agent_voice_founding(q) for k in q["to"])
-    return frozenset(q["obj"] for q in P if q["kind"] == "offer" and q.get("scope") == "registered"
-                     and "agent" in (q.get("identity") or ())) | voices
+    rows = tuple(P) + (HELD_RECORDS[-1] if "type_one_record" not in MUT else ())
+    voices = frozenset() if "agent_voice_counted" in MUT else frozenset(k for q in rows if agent_voice_founding(q) for k in q["to"])
+    # THE ONE KIND READING (CC 8.3.4, the key ask of machine_kinds): a key is an agent's where a row IT signed types it so, a key record
+    # stating `agent` or an owner-binding stating target_kind `agent`, live or ended; a row another key signs over it types nobody
+    # (MUTATIONS agent_registration_any_signer: any signer; agent_binding_unread: a binding's target_kind is not read here)
+    typed = frozenset(q["obj"] for q in rows if q["kind"] == "offer" and q.get("obj") is not None
+                      and (q["signer"] == q["obj"] or "agent_registration_any_signer" in MUT)
+                      and ((q.get("scope") == "registered" and "agent" in (q.get("identity") or ()))
+                           or (q.get("scope") == "owner" and q.get("target_kind") == "agent" and "agent_binding_unread" not in MUT)))
+    return typed | voices
 
 
 def agent_keys_of(P, seated):
