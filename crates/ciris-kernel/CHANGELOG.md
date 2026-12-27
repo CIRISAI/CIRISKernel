@@ -6,7 +6,7 @@ Pinned text: CIRISConstitution `v1.0-rc24` (`c44b7c16`). The report rules are ag
 
 **What a user notices.** A reported item no longer disappears for want of votes because a moderator acted on it. An item whose withhold the moderator took back is
 shown again; one the members lifted stays behind the consent gate; one whose withhold fell with the moderator's seat is gated, or shown where the members voted to keep
-it; and where several reports of one item were made, a decision on one (a keep, a count of ballots, a withhold) answers the others that were made before it. An item is
+it; and where several reports of one item were made, a decision on one (a keep, a count of ballots, a withhold) answers the others too, except one made after that decision was seen. An item is
 removed only where nobody acted on any report of it and no ballot was counted. Where the host cannot say, the item is gated, never removed.
 
 **Breaking for a host** (`models/causal_kernel/REPORTS.md`, rules R1 to R10; the model first)
