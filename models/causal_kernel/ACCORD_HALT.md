@@ -36,7 +36,9 @@ The kernel reads no clock. What only a node can know it records and hands in, an
 10. **H10 What reads it.** The act gate of an agent and the gate before an admitted unit's effect. Nothing else: no row, serving, message or audience
     answer reads a halt. Raising a deferral to a person is no effectful act.
 11. **H11 Notify, drill, lifecycle.** A notify and a drill are one holder's rows and pause nothing. The words are compared exactly; an unknown kind is
-    unknown, never a notify. A second row with an `invocation_id` or nonce already held is kept and changes nothing.
+    unknown, never a notify. A constitutional row that shares an `invocation_id` or a nonce with another is a halt of its own: it latches at its own
+    receipt, and a lifecycle row names one halt by its row id. A shared id or nonce never ranks, joins or clears a halt. The same row held twice is one
+    row. A second notify or drill with an `invocation_id` or nonce already held within `valid_until` is kept and changes nothing.
 
 ## The answers
 - **For one halt:** not reached; waits (on which bundle, or on a bundle that seats the signer); to latch now; standing, with confirmed or not and the time
@@ -46,7 +48,8 @@ The kernel reads no clock. What only a node can know it records and hands in, an
 
 ## Settled with the text's owner (2026-12-27)
 Q1 each halt latches by itself (H9). Q2 the roster is the one the row names, and counted stays counted (H6, H7). Q3 the halt row is no voice (H8). Q4 a majority at
-every head in force. Q5 a resumption held before its halt keeps it from latching, whatever `valid_until` says (H1).
+every head in force. Q5 a resumption held before its halt keeps it from latching, whatever `valid_until` says (H1). A shared `invocation_id` or nonce joins no
+two halts (H11).
 
 Q6 a holder of ANY bundle in force fires at a fork: a missed halt cannot be recovered, and a wrong one costs one fuse. (Up to 0.15.0 `halt_in_force` asks the fold.)
 Q7 a halt runs the fuse in force when it latches, and a later bundle changes no running fuse; where sibling bundles state different fuses, the longer is taken.
