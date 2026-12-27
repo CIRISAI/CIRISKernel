@@ -40,16 +40,16 @@ Model: `moderation.py` (`seat_ends`, `row_counts`, `withhold_reading`, `report_w
 A takedown under a legal basis, a contested count and a private report stay as they are.
 
 ## What the model reads
-The seat end of a signer is its own lay-down of `moderate` or a counted unseat naming it (`seat_ends`). R6 is the end rule of
-`seat.act_in_force` (E1 to E8, receipts included). The item over several reports is removed where any report reads removed, else taken down, held,
-gated, shown. Cases and plants: `check_reports.py` (83 cases in both arrival orders; 18 plants).
+The seat end of a signer is its own lay-down of `moderate`, a counted unseat naming it, or its person's resignation (`seat_ends`). R6 is the end rule of
+`seat.act_in_force` (E1 to E8, receipts included). The item over several reports is the first of these that any
+report reads: taken down, removed, held, gated, shown. Cases and plants: `check_reports.py` (83 cases in both arrival orders; 18 plants).
 
 ## Settled with the text's owner
 - A withhold signed after an undefended close stands and is held ("gated" meant only "never removed").
 - A signer may always withdraw their own row. A withdrawal that fails (a) or (c) still ends the withhold, is no keep, and reads as out of force
   (R6), also where another holder's clean receipt had kept the withhold standing: gated without votes, shown where `for` carried.
 - An answered report's votes are not tallied at all (R3), except R6.
-- The seat's end is read as the member's lay-down of the duty, a counted unseat (the members' recall) or the member's own resignation from the
+- The seat's end is read as the member's lay-down of the duty, a counted unseat (the members' recall, or their removal of the member from the room) or the member's own resignation from the
   room, each with a case for (a), (b), (c) and the reader's own row.
 
 ## What the model reads as an end (R1, R4)
@@ -69,7 +69,8 @@ have the decision in its past. A decision is a moderator's act that counts (a wi
 one that is concurrent with the report answers it too. A report is undefended only where no decision answers it and no ballot was counted on it. A
 report that has a decision in its past is a new matter as to that decision, so an item decided once is still removed on a later report that names the
 decision and that nobody answers.
-Combination (`moderation.combine_reports`, each report read first with the others' decisions by `_effective`): taken down first; a moderator's
+Each report is read first with the others' decisions (`moderation._effective`), and the readings are then combined in the order above
+(`moderation.combine_reports`). Within one report: taken down first; a moderator's
 act that counts decides as R3 to R6 say, and no ballots are tallied beside it; else over the counts: kept only where every count kept it,
 otherwise gated (one counted but uncarried is enough once the window closed); else removed once closed, shown while open. A report that has
 the decision in its past is a new matter and is read alone. Only COUNTED ballots answer another report: ballots in a window a withhold answered
