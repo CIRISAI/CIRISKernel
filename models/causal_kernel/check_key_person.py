@@ -1042,6 +1042,21 @@ R74_CASES += [
      [AGG, AGRAG, AGAM, agadm(("m1", "m2", "m3"))], "ay", True, RULE),
 ]
 
+# an agent typed ONLY by its owner-binding's target_kind (CC 8.3.4: the one kind reading, registered_agents): the same room, no registered record
+AGBIND = ST.offer("bagk", "AG", "m1", "owner", "AG", "self", ("g",), cosigners=("m1",), target_kind="agent")
+AGBINDW = ST.withdraw("bagkw", "m1", "bagk", ("bagk",))
+AGAMB = dict(AGAM, names=("g", "bagk"))
+R74_CASES += [
+    ("an agent known only by its owner-binding, admitted as a member, is no voice: AG, m2 and m3 do not admit y",
+     [AGG, AGBIND, AGAMB, agadm(("AG", "m2", "m3"))], "ay", False, RULE),
+    ("and it is in no count's base: m1, m2 and m3 are three of the four persons, and admit y",
+     [AGG, AGBIND, AGAMB, agadm(("m1", "m2", "m3"))], "ay", True, RULE),
+    ("the same with the binding withdrawn: the key is still an agent's, still in no base",
+     [AGG, AGBIND, AGBINDW, AGAMB, agadm(("m1", "m2", "m3"), ("bagkw",))], "ay", True, RULE),
+    ("control, the agent typed by nothing: AG is a person in the base (three of five), and m1, m2 and m3 do not admit y",
+     [AGG, AGAMB, agadm(("m1", "m2", "m3"))], "ay", False, RULE),
+]
+
 
 # 0.5.1 (review-48 r120): a voice's roster of room keys (founding scope `key`, CC 3.1.3.2) names the voice by its first
 # room key v1, as a self roster names its person by its genesis key. Its first key evicted is no voice of it, and

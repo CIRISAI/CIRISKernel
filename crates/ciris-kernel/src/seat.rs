@@ -8466,12 +8466,11 @@ pub fn agent_keys<R: SeatRow, S: CutSpec<R>>(c: &Concluded<'_, R>, law: &SeatLaw
     agent_keys_of(law, rows, seats.recs().iter().map(|r| (&r.k, r.scope.as_ref())))
 }
 
-/// The keys an agent registration names among `rows`: a `registered` offer over a key whose
-/// [`SeatRow::agent_registration`] says so. With the agent seats, THE ONE agent recognition (an agent seat over any
-/// room, or an agent registration, whatever scope the key was admitted under): Seats' duty reading and the person map
-/// ([`Persons`]) both read it. The room key of an agent's voice is an agent's too ([`agent_voice_founding`]: the mark
-/// on the voice's founding row; ruled 2026-11-30): seated and speaking, in no count. The reference is
-/// `seat.registered_agents` / `seat.agent_keys`.
+/// The keys that are agents' among `rows`: THE ONE agent recognition (an agent seat over any room, or an agent typed by the key ask whatever scope the key
+/// was admitted under): Seats' duty reading and the person map ([`Persons`]) both read it. A key is an agent's where a row IT signed types it so (a
+/// `registered` offer stating `agent`, or an owner-binding stating `target_kind` agent, live or ended: `key_record`, the rows the key ask `machine_of_key`
+/// reads); a row another key signs over it types nobody. The room key of an agent's voice is an agent's too ([`agent_voice_founding`]: the mark on the
+/// voice's founding row; ruled 2026-11-30): seated and speaking, in no count. The reference is `seat.registered_agents` / `seat.agent_keys`.
 pub(crate) fn registered_agents<'r, R: SeatRow + 'r>(
     law: &SeatLaw,
     rows: impl IntoIterator<Item = &'r R>,

@@ -37,7 +37,7 @@ import seat as ST  # noqa: E402
 CK = ST.CK
 RULE = lambda r, P, past: ST.seat_rule(r, P, past)
 ST.LAW_LOCK[0] = "not_read"
-ST.PRESENT[-1] = False
+# the cases state their own records: they are read without the presentation, inside this check only (the generator makes other groups after it)
 
 reg = lambda i, k, *t: ST.offer(i, k, k, "registered", k, "self", identity=tuple(t))
 own = lambda i, k, o, **kw: ST.offer(i, k, o, "owner", k, "self", cosigners=(o,), **kw)
@@ -336,6 +336,19 @@ def main():
         print(b)
     print("RESULT: %s: %d cases in every order, %d of %d planted breaks caught" % ("ok" if not bad else "%d problems" % len(bad), len(CASES) + len(IDCASES) + 1, caught, len(PLANTS) + 1))
     return 1 if bad else 0
+
+
+def unpresented(f):
+    def g(*a, **k):
+        ST.PRESENT.append(False)
+        try: return f(*a, **k)
+        finally: ST.PRESENT.pop()
+    g.__doc__ = f.__doc__
+    return g
+
+
+for _n in ("problems_of_cases", "id_problems", "trace_problems", "fixture", "main"):
+    globals()[_n] = unpresented(globals()[_n])
 
 
 if __name__ == "__main__":
