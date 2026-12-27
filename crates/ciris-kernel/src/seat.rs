@@ -16703,6 +16703,29 @@ mod tests {
         assert_eq!(owner(&[binding(1, 8, vec![]), binding(2, 8, vec![1])]), Some(8), "a re-binding to the same owner");
     }
 
+    /// The person test of an owner, asked alone ([`owner_is_person`]; `check_admission.owner_person_units`): the founding of a person's own
+    /// list of devices states them a user; the founding of a voice's list of room keys does not. A public owner reading tells a room key
+    /// from a person before it asks this, so only the test itself shows it.
+    #[test]
+    fn a_voices_founding_is_no_registration_of_a_person() {
+        let mut law = SeatLaw::default();
+        law.kinds.insert("self".into(), CommunityKind::SelfRoster);
+        law.kinds.insert("key".into(), CommunityKind::Voice);
+        let founds = |scope: &str| {
+            let mut f = row(1, vec![], 8, SeatKind::Offer);
+            f.to = vec![8];
+            f.scope = Some(scope.into());
+            f.obj = Some(Obj::Row(1));
+            f.user = true;
+            f
+        };
+        let person = |f: &T| owner_is_person(&law, &NoCut, &[f], &[f], &8);
+        let (own, voice) = (founds("self"), founds("key"));
+        assert!(self_founding(&law, &own) && self_founding(&law, &voice), "both found a list of keys");
+        assert!(person(&own), "a person's own list");
+        assert!(!person(&voice), "a voice's list");
+    }
+
     /// An owner binding as the wire has it (the Constitution's ruling for 0.5.1): one row of the ownership family,
     /// statements over one payload (kid, iss), its `sub` the owned key and its `author` the owner.
     struct Wire {

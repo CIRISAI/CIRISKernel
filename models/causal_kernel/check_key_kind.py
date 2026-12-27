@@ -56,6 +56,10 @@ NN = reg("rnn", "NN", "node")
 BNN = own("bnn", "N2", "NN")
 NODE_LATE = reg("rnu", "N", "user")
 
+VOICE = ST.offer("vf", "V", ("V",), "key", "@", "self", identity=("user",))      # the founding of a voice (its first room key V)
+WV = ST.withdraw("wv", "V", "vf", ("vf",))
+BNV = own("bnv", "N", "V", names=("vf",))
+
 P_, T, F = "person", True, False
 CASES = [
     # (name, rows, the keys: person?, the keys: qualifies as an owner?, owner of a node)
@@ -79,6 +83,11 @@ CASES = [
     ("a guardian's binding (target_kind person) of a person's key types nobody", [W, BW(target_kind="person")], {"W": T}, {"W": F}, {}),    # (a ward is bound: not an owner, still a person)
     ("a ward with a guardian's binding, withdrawn: still a person", [W, BW(target_kind="person"), GW], {"W": T}, {"W": T}, {}),
     ("a binding that states no target_kind types nobody", [W, BW()], {"W": T}, {"W": F}, {}),
+    # a room key owns by its live seat in its voice; the voice's founding states `user` too, and is no registration of a person: once the seat has
+    # ended, nothing makes the key an owner
+    ("a person's room key with a live seat in its voice owns a node", [RN, VOICE, BNV], {"V": T}, {"V": F}, {"N": "V"}),
+    ("the same, its seat ended: the voice's founding is no registration, it owns nothing", [RN, VOICE, WV, dict(BNV, names=("vf", "wv"))],
+     {"V": T}, {"V": F}, {"N": None}),
 ]
 
 
@@ -203,6 +212,10 @@ IDCASES = [
      [], {"key:p1": T, "id:p1": T, "owns": F}),
     ("p1 revokes itself, then signs an agent record: the person is not a machine's", [G1, KR, REVP, dict(AGENT_NAMING_END, names=("rvp",)), BP1], [],
      {"key:p1": T, "id:p1": F, "owns": T}),
+    ("p1 revokes itself and names its agent record in trusted_through, the record in no end's past: the record stands, the person is a machine's",
+     [G1, KR, dict(REVP, tt=("rag",)), reg("rag", "p1", "agent"), BP1], [], {"key:p1": T, "id:p1": T, "owns": F}),
+    ("the same, the revocation naming nothing: the record does not stand", [G1, KR, REVP, reg("rag", "p1", "agent"), BP1], [],
+     {"key:p1": T, "id:p1": F, "owns": T}),
     ("a rotation p1 to p1c, then p1 states agent: p1c stays a person's", [G1, KR, ROT, AFTER_ROT], [], {"key:p1": T, "id:p1": F, "p1c_person": T}),
 ]
 
@@ -221,23 +234,33 @@ def id_problems(first=False):
     return bad
 
 
+def term_cases():
+    """(name, rows, key, {instant: (live, ended)}): CC 8.3.4 "for its term": a record of a machine's key that states user or accord_holder gives it no term."""
+    out = []
+    for m in ("agent", "node"):
+        a = KE.rec("e1", "AG", 1, 10, typ=m)
+        for typ in ("user", "accord_holder"):
+            u = KE.rec("e2", "AG", 1, None, typ=typ, names=("e1",))
+            out.append(("%s record ending at 10, later %s record" % (m, typ), [a, u], "AG", {5: (True, False), 11: (False, True)}))
+    out.append(("a person's key: its user record states no end, and it is live", [KE.rec("p1r", "PK", 1, None, typ="user")], "PK", {50: (True, False)}))
+    return out
+
+
 def term_problems():
-    """CC 8.3.4 "for its term": a record of a machine's key that states user or accord_holder gives it no term."""
     bad = []
-    a = KE.rec("e1", "AG", 1, 10, typ="agent")
-    for typ in ("user", "accord_holder"):
-        u = KE.rec("e2", "AG", 1, None, typ=typ, names=("e1",))
-        for order in ([a, u], [u, a]):
+    for name, rows, k, want in term_cases():
+        for order in (rows, rows[::-1]):
             S = KE.state(list(order))
-            if KE.live(S, "AG", 11) or not KE.ended(S, "AG", 11) or not KE.live(S, "AG", 5):
-                bad.append("agent record ending at 10, later %s record: live at 11 %r, ended %r, live at 5 %r" % (
-                    typ, KE.live(S, "AG", 11), KE.ended(S, "AG", 11), KE.live(S, "AG", 5)))
-    p = KE.rec("p1r", "PK", 1, None, typ="user")                      # a person's key: a record of it states no end, and is live as before
-    S = KE.state([p])
-    if not KE.live(S, "PK", 50) or KE.ended(S, "PK", 50):
-        bad.append("a person's key with one user record is not live at 50")
-    # plant check: with the user record counted, the machine's key stays live past its own end
+            for now, w in want.items():
+                got = (KE.live(S, k, now), KE.ended(S, k, now))
+                if got != w:
+                    bad.append("%s: (live, ended) at %d %r, wants %r" % (name, now, got, w))
     return bad
+
+
+def term_fixture(with_refs):
+    return [{"name": name, "rows": with_refs(rows, {}), "key": k, "want": [[now, lv, en] for now, (lv, en) in sorted(want.items())]}
+            for name, rows, k, want in term_cases()]
 
 
 def term_plant():
@@ -275,7 +298,7 @@ def fixture(with_refs):
         refs = {}
         out.append({"name": name, "rows": with_refs(rows, refs), "held": with_refs(list(held[0]) if held else [], refs), "refs": refs,
                     "probes": [{"ask": "agent", "key": k, "reader": None, "want": v} for k, v in sorted(want.items())]})
-    return {"source": "models/causal_kernel/check_key_kind.py", "cases": out}
+    return {"source": "models/causal_kernel/check_key_kind.py", "cases": out, "terms": term_fixture(with_refs)}
 
 
 # ---- the agent recognition reads the same ask (seat.registered_agents, agent_keys_of, agents_at; the consent reading) ----------------------------
@@ -290,7 +313,8 @@ AGENT_CASES = [
     ("the same, the binding withdrawn: still an agent's key", [RP, AX, AXW], {"AX": T, "P": F}),
     ("a binding stating node is no agent", [RP, AXN], {"AX": F}),
     ("a stranger's agent record over a person's key, held beside the rows", [RP], {"P": F}, [STR_AG]),
-    ("a key's own agent record", [RP, AG], {"AG": T})
+    ("a key's own agent record", [RP, AG], {"AG": T}),
+    ("a key's own agent record held beside the rows", [RP], {"AG": T, "P": F}, [AG]),
 ]
 
 

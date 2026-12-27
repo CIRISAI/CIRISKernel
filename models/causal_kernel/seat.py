@@ -7999,8 +7999,8 @@ def machine_kinds(P, k, extra=(), identity=False, reader=None):
     MUTATIONS last_record_wins (the last record held decides), ended_record_unread (the record of a key with a revocation held types nothing),
     any_binding_types (an owner-binding over k types it `agent`), binding_kind_unread (target_kind is never read), typing_signer_unread (any key's row
     types), identity_standing_unread (the person is typed by any record of its key, standing or not), key_standing_read (the key rule asks the standing
-    rule too)."""
-    rows = tuple(P) + tuple(HELD_RECORDS[-1]) + tuple(extra)
+    rule too), type_from_past (only P's rows: the type read from a founding's own past, the held records unread)."""
+    rows = tuple(P) + (() if "type_from_past" in MUT else tuple(HELD_RECORDS[-1])) + tuple(extra)
     if "ended_record_unread" in MUT and key_revoked(rows, k): return frozenset()
     person = identity and founds_person(rows, k) and "identity_standing_unread" not in MUT or "key_standing_read" in MUT and founds_person(rows, k)
     cand = [q for q in rows if q["kind"] == "offer" and (

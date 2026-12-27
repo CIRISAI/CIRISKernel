@@ -6,6 +6,7 @@
 
 mod common;
 use ciris_kernel::cut::CutSpec;
+use ciris_kernel::key_end::{conclude_rule, ended, live, EndRule};
 use ciris_kernel::layers::{conclude, kept, Concluded};
 use ciris_kernel::seat::{agent_keys, is_machine_key, is_machine_person, live_owner, seat_rule, SeatLaw};
 use common::*;
@@ -98,6 +99,31 @@ fn a_keys_kind_across_its_records() {
                         probe.at("ask").s(),
                         probe.at("want")
                     );
+                }
+            }
+        }
+    }
+    // for its term: a machine's key's later `user` or `accord_holder` record states no end and gives it no term
+    for case in fx.at("terms").arr() {
+        let mut rows = rows_of(case.at("rows").arr());
+        for r in rows.iter_mut() {
+            r.end = match r.fs("typ").unwrap_or("") {
+                "user" | "accord_holder" => EndRule::Forbidden,
+                "node" | "agent" => EndRule::Required,
+                _ => EndRule::Optional,
+            };
+        }
+        let key = case.at("key").s().to_string();
+        for _ in 0..2 {
+            rows.reverse();
+            let c = conclude(kept(&rows, |_| true), conclude_rule, None);
+            for w in case.at("want").arr() {
+                let now = w.arr()[0].i();
+                let got = (live(&c, &key, now), ended(&c, &key, now));
+                cases += 1;
+                if got != (w.arr()[1].b(), w.arr()[2].b()) {
+                    bad += 1;
+                    eprintln!("  {}: (live, ended) at {now}: got {got:?}", case.at("name").s());
                 }
             }
         }
