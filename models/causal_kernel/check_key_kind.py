@@ -36,7 +36,6 @@ import seat as ST  # noqa: E402
 
 CK = ST.CK
 RULE = lambda r, P, past: ST.seat_rule(r, P, past)
-ST.LAW_LOCK[0] = "not_read"
 # the cases state their own records: they are read without the presentation, inside this check only (the generator makes other groups after it)
 
 reg = lambda i, k, *t: ST.offer(i, k, k, "registered", k, "self", identity=tuple(t))

@@ -237,4 +237,5 @@ the host's answer for a room against check_election.py (locked, since, id)
 the moderator election's acceptances against check_election.py and check_election_close.py
 the election and the lock read alike for every reader
 the pass's memo of the lock against the model's rows concluded
+a key's kind across its records (check_key_kind.py)
 the lock's shortcuts against the seats
