@@ -1137,7 +1137,8 @@ RCV_CASES += [
     ("and it does not reach the voice's key", RW, ["v3"], "v1", False),
     ("but it reaches itself", RW, ["v3"], "v3", True),
     ("a node room key owned by the ended room key reaches neither the voice's keys", RW, ["v1", "v2"], "nr3", False),
-    ("an agent's room key is its own person: its node room key receives for it", RW, ["a1"], "nra", True),
+    # (an agent owns nothing, CC 3.2 "Who owns a key"; up to 0.15.0 the scenario's presentation gave the agent's key a `user` record, and it owned)
+    ("an agent's room key is no owner: a node room key bound to it receives for no key through it", RW, ["a1"], "nra", False),
     ("and no person's room key reaches the agent's", RW, ["v1", "w1"], "a1", False),
     ("another voice's room key does not reach this voice", RW, ["w1"], "v1", False),
     ("and not its owned node key", RW, ["w1"], "nr2", False),

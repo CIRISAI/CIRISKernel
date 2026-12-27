@@ -3349,7 +3349,7 @@ plant 'kind: a row another key signed types the key' src/seat.rs '    if q.signe
     if q.scope().is_some_and(|s| s.as_ref() == "registered") {'
 plant 'kind: the person is typed by any record of its key, standing or not' src/seat.rs '        ends.iter().flatten().all(|&e| end_reaches(&c, e, i))' '        true'
 plant 'kind: an end reaches only by its past, trusted_through unread' src/seat.rs '        ends.iter().flatten().all(|&e| end_reaches(&c, e, i))' '        ends.iter().flatten().all(|&e| c.g.in_past(i, e))'
-plant 'kind: an eviction a standing return undid still ends the key' src/seat.rs 'end_reaches(&c, ev.0, i) || reseated_before(&c, law, spec, ev, i, k)' 'end_reaches(&c, ev.0, i)'
+# retired: 'kind: an eviction a standing return undid still ends the key' (a genesis key is never seated again, D9, so the clause changes no answer here)
 plant 'kind: the key ask reads the standing rule' src/seat.rs '    machine_of_key::<R>(&agents, &recs, k)
 }
 
