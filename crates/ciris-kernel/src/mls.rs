@@ -85,6 +85,12 @@
 //! with every Commit it names standing for the reader; recursion stops at a start. No counting Welcome for `me`: exactly the
 //! plain readings, at the cost of one pass over the held rows.
 //!
+//! **A Commit of a leaf that has ended** (0.17.0, CC 5.1; `models/causal_kernel/MLS_ENDED_LEAF.md`, `mls_ended.py`). A leaf ends by a held row: the removal or
+//! resignation of its member, the removal or revocation of its device's key, the withdrawal of its vouch. A Commit whose sender's leaf has such an end that is not in
+//! the Commit's past waits ([`CommitWait::Unrealised`]) until a Commit of the same group that has the end in its past, and is not itself such a Commit, stands: beneath
+//! that one it stands as history, elsewhere it does not stand, nor does what is built on it. A Commit that has its own sender's end in its past stands only with a return
+//! after it there too. A line is read back to a reader's start and no further. A reader that holds no such end reads as before.
+//!
 //! **A Commit that arrives before something it names does not stand until that arrives** (RULE.md: "No refusal is named
 //! for it"): a Commit with an unheld name (head, prev, further_prev or a cite) is no candidate in [`commit_head`] and
 //! spends no KeyPackage, so no Commit of anyone's can freeze a group's head by naming a row nobody holds. On a single
@@ -1177,9 +1183,10 @@ where
 }
 
 /// Whether the Commit `commit` stands (see the module): a call key is derived only from a standing branch. A standing
-/// Commit need not be a head. `Err(Wait(x))` (the least missing id) where the Commit, a row it cites (head, prev,
+/// Commit need not be a head. `Err(CommitWait::Unrealised(ends))` where a sender on its line has ended and no standing Commit has realised it (0.17.0; read
+/// after every row is held). `Err(CommitWait::Row(x))` (the least missing id) where the Commit, a row it cites (head, prev,
 /// further_prev, a KeyPackage) or a Commit it names, through its lineage, is not held; that is per Commit. The
-/// reference is `mls.branch_standing`.
+/// reference is `mls_ended.branch_standing` over `mls.branch_standing`.
 pub fn branch_standing<R, S>(
     c: &Concluded<'_, R>,
     law: &SeatLaw,
@@ -1199,8 +1206,8 @@ where
 /// Commit names in `prev` or `further_prev`. [`CommitHead::Empty`] where none stands. Two Commits on one predecessor are
 /// both heads ([`CommitHead::Fork`]) until a later Commit names both; no instant, arrival order or digest picks one.
 /// A Commit with an unheld name (or not held itself) does not stand and is no candidate: the others are decided without
-/// it. [`CommitHead::Waits`] (the least missing id) only where none stands and one waits. The reference is
-/// `mls.commit_head`.
+/// it. [`CommitHead::Waits`] (the least missing id) only where none stands and one waits. Beside the heads, [`GroupHead::waiting`]: the tips of the lines
+/// that wait for an end to be realised (0.17.0), which are no heads. The reference is `mls_ended.heads` over `mls.commit_head`.
 pub fn commit_head<R, S>(
     c: &Concluded<'_, R>,
     law: &SeatLaw,

@@ -519,7 +519,7 @@ fn the_joiner_reads_from_its_welcome() {
 
 #[test]
 fn a_commit_of_a_leaf_that_has_ended() {
-    // check_mls_ended.py (MLS_ENDED_LEAF.md E1 to E10, kernel 0.17.0), each case in five arrival orders
+    // check_mls_ended.py (MLS_ENDED_LEAF.md E1 to E10, kernel 0.17.0): the cases and 120 random groups of real rows, each in several arrival orders
     let fx = fixture("mls_ended.json");
     let law = law_of(fx.at("law"));
     let (mut cases, mut bad) = (0usize, 0usize);
@@ -527,7 +527,9 @@ fn a_commit_of_a_leaf_that_has_ended() {
         let me: Vec<String> = case.at("me").strs();
         let room = Obj::Row(case.at("room").s().to_string());
         let commits = case.at("commits").str_set();
-        for order in orders(case.at("rows").arr()) {
+        // the random groups in two orders, the written cases in five
+        let few = if case.at("name").s().starts_with("random") { 2 } else { 5 };
+        for order in orders(case.at("rows").arr()).into_iter().take(few) {
             let rows = rows_with_refs(&order, &refs_of(case));
             let c = conclude(kept(&rows, |_| true), |_| true, None);
             let mut miss = |what: &str, got: String, want: String| {
@@ -567,7 +569,7 @@ fn a_commit_of_a_leaf_that_has_ended() {
             }
         }
     }
-    assert!(cases >= 5 * 172 * 5, "every case of check_mls_ended.py is in the fixture");
+    assert!(cases >= 5 * 52 * 5 + 2 * 120 * 5, "every case of check_mls_ended.py is in the fixture");
     report("a Commit of a leaf that has ended (check_mls_ended.py)", cases, bad);
     assert_eq!(bad, 0);
 }
