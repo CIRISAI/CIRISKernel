@@ -92,6 +92,23 @@ CASES = [
      [S0, b2, b3, p, rm, a("an", "n", "p"), K.ans("as", "k3", "p", "assent")], "n", ("g1", "k3", "t")),
 ]
 
+# a lost first key g1 adds two keys of its own at the founding head beside k2's bind, and the three sign what comes after: none of the three
+# is a key of the list for a reader that holds k2's bind, so they do not speak for each other (CC 2.7.8: a version is counted
+# over "the newest counted versions among the heads it names"; CC 3.3.6.4: "A sibling is void for that reader")
+_t1, _t2 = K.add("t1", "S", "u1", ("g1",), ("S",)), K.add("t2", "S", "u2", ("g1",), ("S",))
+_ad = K.add("ad", "S", "u3", ("g1", "u1", "u2"), ("b2", "t1", "t2"))
+_rk = K.evict("rk", "S", "k2", ("g1", "u1", "u2"), ("b2", "t1", "t2"))
+for _nm, _d in (("add a third", _ad), ("remove k2", _rk)):
+    CASES += [("two keys the first key added alone beside k2's bind, and the three %s, naming every head: void for a contact that marked k2" % _nm,
+               [S0, b2, _t1, _t2, _d, a("m0", "f", "b2")], "f", ("g1", "k2")),
+              ("... and for k2 itself, which signed its own bind", [S0, b2, _t1, _t2, _d], "k2", ("g1", "k2"))]
+# ... while the owner's own devices repair such a list: each later one added again, naming every head, by all of them
+_h3 = K.add("h3", "S", "k3", ("g1",), ("S",))
+_again = [K.add("n2", "S", "k2", ("g1", "k2", "k3"), ("b2", "h3")), K.add("n3", "S", "k3", ("g1", "k2", "k3"), ("b2", "h3"))]
+for _m in ("b2", "h3"):
+    CASES.append(("a list whose devices were all added at the founding head, each added again by all of them: whole for a contact that marked %s" % _m,
+                  [S0, b2, _h3] + _again + [a("m0", "f", _m)], "f", ("g1", "k2", "k3")))
+
 # two changes at one head, a reader that marked none, the first, the second or both (D7, D15): an addition beside an addition,
 # and an addition beside a removal of k3
 d = K.add("d", "S", "kd", ("g1", "k2"), ("b3",))
@@ -219,7 +236,7 @@ def orders(rows, n=24):
 
 
 PLANTS = ("contested_self_list", "fold_seated_base_self", "self_line_sibling_safe", "self_line_any_change", "line_not_sibling_safe", "device_list_recount", "marked_behind",
-          "line_beside_one_key", "line_beside_void", "line_merge_unread", "line_merge_own_voice")
+          "line_beside_one_key", "line_beside_void", "line_merge_unread", "line_merge_own_voice", "line_merge_sibling_voices")
 
 
 def problems():

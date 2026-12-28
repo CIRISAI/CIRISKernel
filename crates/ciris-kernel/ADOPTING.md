@@ -525,7 +525,9 @@ version stating its roster outright: a merge) or `Other`; `None` where the row i
 `roster_removals` the rows that unseat (`RosterChange::unseats`). What the caller can rely on:
 - the change is the row whose arrival completes it: the acceptance completing a two-consent seat (the offer before it
   is `Other`), a widening naming its joiner's standing acceptance, a lone-path window's `landed` landing (not its
-  opener), the founding row for its signing founders;
+  opener), the answer that completes the count of a list's change (0.16.1), the founding row for its signing founders;
+  where approvals of a list's change stand beside each other and none completes its count alone, no row is the change:
+  read the list itself (`seat::person_keys`), and for a mint who got its key, `epoch::seal_under_entitled`;
 - a removal the reading does not take is `Other`: void behind the reader's line, built on a void act, contested
   (CC 2.7.7 rule 5, and two landed evictions of each other), a moderator's lone removal out of force;
 - a key re-admitted later is still reported as unseated by the removal; two concurrent rows that each complete one
@@ -545,26 +547,37 @@ epoch); one device mints one key per epoch, so no two keys share the three.
   from: the count of the minter's own mints plus one (CC 2.7.8: "The epoch is the count of the writer's mint rows").
   `NextEpoch::regular` is `false` where the minter's epochs held are not exactly 1 to that count (a gap, or a number
   past it): the answer still follows the count, which may then name an epoch already held, and the store reports it;
-- the writer's duty before a sealed write: `epoch::seal_under(&past, &grants, &room, &own_device, &removals)` with
-  `removals = seat::room_removals(&seats, &room)`. `Some(mint)`: seal under it, the writer's own current key
-  (`epoch::current`: its mint with the greatest epoch). `None`: mint first. A writer never seals under another
-  minter's key;
-- a key just minted has no grant row yet, and `epoch::mint_covers` answers `false` for it: no writer seals under a key nobody was
-  given. Its FIRST grants need no such answer: until they are made nobody else holds the key. They go to the wrap set, each with every
-  removal held in its past. Store each grant row before sending it; where it is not certain that no grant went out (a restored store),
+- the writer's duty before a sealed write (0.16.1): `epoch::seal_under_entitled(&own_mints, &room, &own_device, &entitled)`. `Some(mint)`:
+  seal under it, the writer's own current key (`epoch::current`: its mint with the greatest epoch). `None`: mint first. A writer never
+  seals under another minter's key, nor goes back to an older epoch. It reads WHO GOT THE KEY (CC 4.4.3.10: "A rotation is due at a minter
+  when its current epoch key was wrapped to a device that is not entitled at the minter's head"):
+  - `EpochGrant::recipient` is the row's `recipient_key`. Left out, every write mints;
+  - `entitled(key)`: whether you would wrap a new epoch to that key now, so your wrap set. For each key on `Seats::roster(room)` those are
+    the keys `seat::person_keys` gives for it (in a private room the voice's live room keys), over ALL the rows you hold: a device off
+    the list is not among them however it went off, nor is one that revoked itself. Never answer `true` for a key you cannot place;
+  - present every held row of the mint, and **only rows signed by the minting device itself**: a row of the same number signed by another
+    device, of the same person too, is no row of it (CC 4.4.3.10: "Only the minter grants its own epochs");
+  - `epoch::seal_under` with `seat::room_removals` (0.5.2) asks instead that every removal be in the mint's past. Do not use it for
+    this any more: a key can go off a list with no row that is a removal, and whether a new key is due is read from who got the last one, never from other keys' rows;
+- a key just minted has no grant row yet, and a mint with no rows is due for rotation: no writer seals under a key nobody was
+  given. Its FIRST grants need no such answer: until they are made nobody else holds the key. They go to the wrap set. Store each grant row before sending it; where it is not certain that no grant went out (a restored store),
   drop the key and mint again; and never keep two keys that have no grant row, since both would take the same epoch number;
 - `seat::room_removals` is the room's roster removals (a resignation among them) and, for each key on the room's
   roster, the concluded removals of the self or voice roster it holds a seat of: an occurrence evicted from its
   person's self roster, or a room key evicted from its voice (CC 4.4.3.22: "A device revoked from a member who stays
-  is a removal for this purpose"). Present each member's self or voice roster rows among the rows; a member whose
+  is a removal for this purpose"). A member's list is found also where the key it is seated under is off it (0.16.1).
+  It says what changed, for a log or a notice; it is no test of whether a new key is due (above). Present each member's self or voice roster rows among the rows; a member whose
   roster rows are not presented has its device evictions missed, and **a revoked device of a staying member keeps
   reading until the member is removed or a writer rotates for another reason**;
 - an admission wraps the current epoch's key to the joiner's occurrences, and never rotates (CC 4.4.3.10).
 What stays the producer's: the coalescing of removals within T (2 s by default, CC 5.1), which is timing and no rule
 over rows; the wrap set (the roster's current occurrences); and the bytes. A store that holds only a later row of a
-mint (a joiner's own wrap of an old epoch) reads that mint as covering removals its first rows did not have in their
-past: present every held row of each mint. Two mints under one epoch number by one device are not detected (they read
+mint (a joiner's own wrap of an old epoch) does not know whom its first rows reached: present every held row of each mint. Two mints under one epoch number by one device are not detected (they read
 as one mint's rows).
+
+**The object of a list's change comes from its head.** `SeatRow::obj` of a change to a person's or a voice's list is the founding row its
+`refs.head` leads back to, never a member the row merely states (`identity_key_id`): that is text the signer typed, and a row over
+somebody's own list may name anybody.
 
 ## Points to settle before adoption
 
@@ -2760,6 +2773,8 @@ person who joined the room.
 - **Make a new memo whenever the law, the key view, the links, the held records, the trust root or `order()` may differ.** The memo is keyed by row ids alone. A host that concludes in steps, the key
   view from the first and the links from the second, makes one for each step.
 - A `CutSpec` that wraps another forwards `roster_memo()`, as it forwards every other method. `cut::WithRosters` wraps a spec and gives it a memo; several questions over one conclusion may share it.
+- Since 0.16.1 the memo also keeps which landings of a list's one-day changes stand and which of its counts are met. A `CutSpec` of a host's own that returns no memo from `roster_memo()` answers
+  `CutSpec::landing_stands_in` as `SeatCut` does (`window::self_roster_stands` over `cut::WithRosters::new(self, memo)`); with the default the answers are the same, and the cost multiplies with every one-day change built on another.
 - All the key grants of one mint may be asked over one set, the room's rows and all of them, in place of a set for each grant.
 
 ## Tips of a roster, and a key grant that names several heads (`seat`, 0.13.0; CC 2.7.8)

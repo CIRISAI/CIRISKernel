@@ -21,7 +21,13 @@ key to the joiner: one grant row of that epoch, naming the admission (an admissi
     own         a writer seals under its own key only (CC 3.3.2: the sealer is the minter)
     order_free  every answer of Part 1 is the same with the grant rows in reverse order
 
+Each history is played twice: the writers ask seal_under over the removals they hold, and seal_entitled over who got the key (CC 4.4.3.10,
+CC 4.4.3.22; there `no_spare` is: a mint exactly where the current key reached a key that is no member now).
+
 Planted breaks (epoch.py's `plant`):
+    due_first_row     only the first row of a mint is read for whom its key reached
+    due_unknown_ok    a recipient the row does not say is read as entitled
+    seal_older_mint   a writer goes back to an older epoch that nobody left
     mint_any_row      a mint covers a removal in the past of any one of its rows: the joiner's wrap of an old epoch makes
                       it cover a removal its first rows did not have, and a writer seals under a key the removed member
                       holds
@@ -48,8 +54,8 @@ def row(i, names=()):
     return {"id": i, "names": tuple(names)}
 
 
-def grant(i, minter, epoch, names=(), community=ROOM):
-    return {"id": i, "names": tuple(names), "community": community, "minter": minter, "epoch": epoch}
+def grant(i, minter, epoch, names=(), community=ROOM, to=None):
+    return {"id": i, "names": tuple(names), "community": community, "minter": minter, "epoch": epoch, "recipient": to}
 
 
 def ancestors(rows):
@@ -110,6 +116,29 @@ CASES = [
 ]
 
 
+def W(i, minter, epoch, to, community=ROOM):
+    return grant(i, minter, epoch, ("h0",), community, to)
+
+
+# who got the key (CC 4.4.3.10, 4.4.3.22): (name, grants, the keys entitled now, {minter: the key it seals under, or None: mint first})
+E1 = [W("g1a", "w", 1, "a"), W("g1b", "w", 1, "b")]
+ENTITLED = [
+    ("nothing minted: mint first", [], "ab", {"w": None}),
+    ("every key it was wrapped to is entitled: no rotation", E1, "abw", {"w": ("w", 1)}),
+    ("b is not entitled any more: mint first", E1, "aw", {"w": None}),
+    ("the last row's key is the one not entitled", E1, "bw", {"w": None}),
+    ("the next epoch reached the entitled keys only", E1 + [W("g2a", "w", 2, "a")], "aw", {"w": ("w", 2)}),
+    ("a key that is entitled again: nothing is due (it holds what it was given while it was)", E1, "ab", {"w": ("w", 1)}),
+    ("a key that joined has no row yet: an admission never rotates", E1, "abc", {"w": ("w", 1)}),
+    ("a wrap of the epoch to a later joiner that has left since: the epoch reached it", E1 + [W("g1c", "w", 1, "c")], "ab", {"w": None}),
+    ("a recipient the row does not say: mint first", E1 + [W("g1c", "w", 1, None)], "ab", {"w": None}),
+    ("the greatest epoch is the one read: an older one that nobody left is no key to go back to",
+     [W("g1a", "w", 1, "a"), W("g2a", "w", 2, "a"), W("g2b", "w", 2, "b")], "a", {"w": None}),
+    ("another minter's wrap and another room's say nothing of this one's",
+     E1 + [W("v1", "v", 1, "x"), W("h1", "w", 7, "x", community="h")], "ab", {"w": ("w", 1), "v": None}),
+]
+
+
 def answer(rows, removals, minters, plant=None, reverse=False):
     grants = [r for r in rows if "epoch" in r]
     if reverse: grants = grants[::-1]
@@ -126,6 +155,10 @@ def check_cases(plant=None):
         got = answer(rows, removals, ms, plant)
         if got != ({m: nxt[m] for m in ms}, {m: seal[m] for m in ms}): bad.append(("case", "%s: got %s" % (name, got)))
         if answer(rows, removals, ms, plant, reverse=True) != got: bad.append(("order_free", name))
+    for name, gs, keys, seal in ENTITLED:
+        got = {m: EP.seal_entitled(gs, ROOM, m, set(keys), plant) for m in seal}
+        if got != seal: bad.append(("case", "%s: got %s" % (name, got)))
+        if {m: EP.seal_entitled(gs[::-1], ROOM, m, set(keys), plant) for m in seal} != got: bad.append(("order_free", name))
     return bad
 
 
@@ -149,8 +182,9 @@ def histories(n=BOUND):
     yield from go([], frozenset(START))
 
 
-def run(h, plant=None):
-    """Play history h with each writer following the duty: the problems found (property names)."""
+def run(h, plant=None, by_recipient=False):
+    """Play history h with each writer following the duty: the problems found (property names). `by_recipient`: a writer asks
+    seal_entitled over the members it holds; else seal_under over the removals."""
     rows, grants, removals = [row("h0")], [], []
     holds = {}                 # (minter, epoch) -> the keys granted it
     members, gone = set(START), {}      # gone: k -> the removal row of its last end, while it stays out
@@ -170,7 +204,7 @@ def run(h, plant=None):
             add(row("e%d" % n, (last,)))
             for w in WRITERS:                  # each writer with a key wraps its current key to the joiner
                 if w in current:
-                    add(grant("g%s.%d.%s.%d" % (w, current[w], k, n), w, current[w], (last,)))
+                    add(grant("g%s.%d.%s.%d" % (w, current[w], k, n), w, current[w], (last,), to=k))
                     grants.append(rows[-1])
                     holds[(w, current[w])].add(k)
         elif ev[0] == "rm":
@@ -181,14 +215,18 @@ def run(h, plant=None):
             for w in WRITERS: due[w] = True
         else:
             w = ev[1]
-            key = EP.seal_under(past_of(rows), grants, ROOM, w, removals, plant)
+            if by_recipient:
+                key = EP.seal_entitled(grants, ROOM, w, members, plant)
+                due[w] = w not in current or not holds[(w, current[w])] <= members
+            else:
+                key = EP.seal_under(past_of(rows), grants, ROOM, w, removals, plant)
             minted = key is None
             if minted:
                 e, regular = EP.next_epoch(grants, ROOM, w, plant)
                 if not regular: bad.append("regular")
                 head = last
                 for k in sorted(members):
-                    g = grant("g%s.%d.%s" % (w, e, k), w, e, (head,))
+                    g = grant("g%s.%d.%s" % (w, e, k), w, e, (head,), to=k)
                     grants.append(g); rows.append(g)
                     holds.setdefault((w, e), set()).add(k)
                 last = rows[-1]["id"]
@@ -210,7 +248,7 @@ def check(plant=None):
     n = 0
     for h in histories():
         n += 1
-        for p in sorted(set(run(h, plant))):
+        for p in sorted(set(run(h, plant)) | set(run(h, plant, by_recipient=True))):
             problems.append((p, " ".join("-".join(e) for e in h)))
     return n, problems
 
@@ -226,10 +264,13 @@ def fixture():
                     "removals": list(removals),
                     "next": {m: {"epoch": e, "regular": reg} for m, (e, reg) in nxt.items()},
                     "seal": {m: None if k is None else list(k) for m, k in seal.items()}})
-    return {"cases": out}
+    reach = [{"name": name, "community": ROOM, "entitled": sorted(keys), "seal": {m: None if k is None else list(k) for m, k in seal.items()},
+              "grants": [{f: g[f] for f in ("id", "community", "minter", "epoch", "recipient")} for g in gs]} for name, gs, keys, seal in ENTITLED]
+    return {"cases": out, "entitled": reach}
 
 
-PLANTS = ("mint_any_row", "next_any_minter", "next_by_greatest", "seal_any_mint", "mint_ignores_concurrent")
+PLANTS = ("mint_any_row", "next_any_minter", "next_by_greatest", "seal_any_mint", "mint_ignores_concurrent",
+          "due_first_row", "due_unknown_ok", "seal_older_mint")
 
 
 def main():
@@ -244,7 +285,7 @@ def main():
         print("  plant %-16s %s (%s)" % (plant, "caught" if ok else "NOT CAUGHT", ", ".join(sorted({p for p, _ in b}))))
         if not ok: problems.append(("plant", plant))
     print("RESULT: %s: %d cases, %d histories to %d events, 5 properties; %d of %d planted breaks caught"
-          % ("ok" if not problems else "FAIL", len(CASES), n, BOUND, caught, len(PLANTS)))
+          % ("ok" if not problems else "FAIL", len(CASES) + len(ENTITLED), n, BOUND, caught, len(PLANTS)))
     return 1 if problems else 0
 
 

@@ -16,17 +16,20 @@
 //!   epoch's key when a minter's roster gains them, and no earlier epoch's. The epoch rotates because of a removal
 //!   and never because of an admission").
 //! - **The writer's duty**: a writer seals under its own current mint ([`current`]: its mint of the room with the
-//!   greatest epoch) only where that mint has in its past every removal the writer holds; otherwise it mints first
-//!   (CC 4.4.3.22: "After a removal each minter whose current epoch key reached a departed device rotates it before its
-//!   next sealed write"). [`seal_under`] answers it; [`mint_covers`] answers one mint. The removals are
-//!   [`crate::seat::room_removals`]: the room's roster removals, a resignation among them, and the devices evicted
-//!   from its members' self or voice rosters ("A device revoked from a member who stays is a removal for this
-//!   purpose").
+//!   greatest epoch) only where no rotation of it is due; otherwise it mints first (CC 4.4.3.22: "After a removal each minter whose
+//!   current epoch key reached a departed device rotates it before its next sealed write"). **Ask [`seal_under_entitled`]** (0.16.1).
+//!   It reads who got the key: "A rotation is due at a minter when its current epoch key was wrapped to a device that is not
+//!   entitled at the minter's head" (CC 4.4.3.10), and "A mint reached a key exactly when a row of the mint names that key in
+//!   `recipient_key`" (CC 4.4.3.22). However a key went off a list, it is not entitled, and no row but the minter's own is read, so
+//!   nobody else can make a rotation due by writing rows.
 //!
-//! **A mint covers a removal where the removal is in the past of every row of the mint the caller presents**, not of
-//! one: a later wrap of an old epoch's key to a joiner names the admission and so the removals before it, while the
-//! epoch's first rows, which reached the removed member, do not. A caller that holds only such a later row of a mint
-//! reads it as covering: present every held row of the mint.
+//! [`seal_under`] and [`mint_covers`] (0.5.2) read a mint against removals named to them: a mint covers a removal where the removal is in
+//! the past of every row of the mint. That is stricter than the text and depends on every way off a list being a named row; they stay
+//! for a caller that has them.
+//!
+//! **Present every held row of the minter's own mint, and only rows the minter itself signed.** A later wrap of an old epoch's key to a
+//! joiner says nothing of whom the epoch's first rows reached. A row signed by another device, of the same person too, is no row of
+//! the mint (CC 4.4.3.10: "Only the minter grants its own epochs").
 //!
 //! What stays the producer's: the coalescing of removals within its window T (2 s by default, CC 5.1), which is its
 //! timing and not a rule over rows; the wrap set (the roster's current occurrences); and the bytes (the key, the wrap,
@@ -57,6 +60,11 @@ pub trait EpochGrant {
     fn minter(&self) -> &Self::Key;
     /// The epoch index (`epoch`).
     fn epoch(&self) -> u64;
+    /// The one key the wrap is made to (`recipient_key`). [`rotation_due`] reads it. Default `None`, not known: a rotation is
+    /// due, so a caller that does not answer it mints at every write and never seals under a key that reached somebody it cannot name.
+    fn recipient(&self) -> Option<&Self::Key> {
+        None
+    }
 }
 
 /// One mint: the grant rows of one room sharing a minter and an epoch, in id order.
@@ -153,4 +161,26 @@ pub fn seal_under<'g, G: EpochGrant, P: Past<G::Id>>(
 ) -> Result<Option<Mint<'g, G>>, G::Id> {
     let Some(m) = current(grants, community, minter) else { return Ok(None) };
     Ok(if mint_covers(past, &m, removals)? { Some(m) } else { None })
+}
+
+/// Whether a rotation of `mint` is due (CC 4.4.3.10: "when its current epoch key was wrapped to a device that is not entitled at the
+/// minter's head"): one of its rows wraps to a key `entitled` refuses, or does not say to which. A mint with no rows is due.
+///
+/// `entitled`: whether the minter would wrap a new epoch's key to that key now, over all the rows it holds. For a room's member that is
+/// each of its live keys: [`crate::seat::person_keys`] of the key the member is seated under, which leaves out a device that is off the
+/// list however it went off, and one that revoked itself. The reference is `epoch.rotation_due`.
+pub fn rotation_due<G: EpochGrant>(mint: &Mint<'_, G>, entitled: &dyn Fn(&G::Key) -> bool) -> bool {
+    mint.rows.is_empty() || mint.rows.iter().any(|g| !g.recipient().is_some_and(entitled))
+}
+
+/// The key writer `minter` seals a write in `community` under: its own [`current`] mint where no rotation of it is due
+/// ([`rotation_due`]). `None`: it mints [`next_epoch`] first, to the entitled keys, and seals under that. An older epoch is never gone
+/// back to. The reference is `epoch.seal_entitled`.
+pub fn seal_under_entitled<'g, G: EpochGrant>(
+    grants: &[&'g G],
+    community: &G::Group,
+    minter: &G::Key,
+    entitled: &dyn Fn(&G::Key) -> bool,
+) -> Option<Mint<'g, G>> {
+    current(grants, community, minter).filter(|m| !rotation_due(m, entitled))
 }

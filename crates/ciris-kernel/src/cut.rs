@@ -102,6 +102,20 @@ pub trait CutSpec<R: Row> {
     ) -> bool {
         true
     }
+    /// [`CutSpec::landing_stands`] with the memo of the reading in hand, for a spec that has none of its own to return from
+    /// [`CutSpec::roster_memo`]: the answer reads the list again, each landing in its past judged in turn, and with no memo the cost
+    /// multiplies with every one-day change built on another. Answer it as `landing_stands`, over the spec wrapped with `memo`
+    /// ([`WithRosters::new`]), as [`crate::seat::SeatCut`] does. Default: `landing_stands`, the same answer, slower.
+    fn landing_stands_in(
+        &self,
+        c: &crate::layers::Concluded<'_, R>,
+        law: &crate::seat::SeatLaw,
+        l: usize,
+        _memo: &crate::seat::RosterMemo<R::Id, R::Key>,
+        cut_counts: &dyn Fn(usize) -> bool,
+    ) -> bool {
+        self.landing_stands(c, law, l, cut_counts)
+    }
     /// Whether community `obj` is LOCKED over the concluded rows of `c` (CC 4.5.13: "A community with no duty holder left locks:
     /// read-only to everyone"), the seats read over the rows less `untaken`. Asked only where `law.lock` reads the lock and a row's
     /// class is one the lock stops. **Default `true`**: a spec that does not answer it stops what the lock stops, because a fact
@@ -438,6 +452,16 @@ impl<R: Row, S: CutSpec<R>> CutSpec<R> for WithOrder<'_, S, R::Id> {
     ) -> bool {
         self.inner.landing_stands(c, law, l, cut_counts)
     }
+    fn landing_stands_in(
+        &self,
+        c: &crate::layers::Concluded<'_, R>,
+        law: &crate::seat::SeatLaw,
+        l: usize,
+        memo: &crate::seat::RosterMemo<R::Id, R::Key>,
+        cut_counts: &dyn Fn(usize) -> bool,
+    ) -> bool {
+        self.inner.landing_stands_in(c, law, l, memo, cut_counts)
+    }
     fn family_lone_stands(
         &self,
         c: &crate::layers::Concluded<'_, R>,
@@ -555,7 +579,18 @@ impl<R: Row, Slot: Ord + Clone, Say: Ord + Clone> CutSpec<R> for WithRosters<'_,
         l: usize,
         cut_counts: &dyn Fn(usize) -> bool,
     ) -> bool {
-        self.inner.landing_stands(c, law, l, cut_counts)
+        // the inner spec answers with itself, not with this one: it is handed the memo
+        self.inner.landing_stands_in(c, law, l, self.memo, cut_counts)
+    }
+    fn landing_stands_in(
+        &self,
+        c: &crate::layers::Concluded<'_, R>,
+        law: &crate::seat::SeatLaw,
+        l: usize,
+        memo: &crate::seat::RosterMemo<R::Id, R::Key>,
+        cut_counts: &dyn Fn(usize) -> bool,
+    ) -> bool {
+        self.inner.landing_stands_in(c, law, l, memo, cut_counts)
     }
     fn family_lone_stands(
         &self,

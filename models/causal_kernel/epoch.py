@@ -21,6 +21,13 @@ names}; `past(a, b)` says whether row a is in the past of row b.
                  mint first (CC 4.4.3.22: "After a removal each minter whose current epoch key reached a departed
                  device rotates it before its next sealed write").
 
+    seal_entitled  THE ANSWER A WRITER ASKS (0.16.1): its own current mint, where every key the mint was wrapped to is entitled now;
+                 None: mint first. CC 4.4.3.10: "A rotation is due at a minter when its current epoch key was wrapped to a device
+                 that is not entitled at the minter's head"; CC 4.4.3.22: "A mint reached a key exactly when a row of the mint
+                 names that key in `recipient_key`". It reads who got the key and no row of anybody else, so nobody's row but the
+                 minter's own can ask for a mint; seal_under reads the removals named to it, and whoever may write a row that is
+                 named can ask again and again. A grant's `recipient` None (not known): not entitled.
+
 The epoch rotates on a removal only, never on an admission (CC 4.4.3.10: a new member "is granted the current epoch's
 key when a minter's roster gains them, and no earlier epoch's. The epoch rotates because of a removal and never because
 of an admission"). The producer coalesces removals inside its window T, 2 s by default (CC 5.1), and that timing is
@@ -79,4 +86,24 @@ def seal_under(past, grants, community, minter, removals, plant=None):
         return cov[-1] if cov else None
     cur = current(grants, community, minter)
     if cur is None or not mint_covers(past, cur[1], removals, plant): return None
+    return minter, cur[0]
+
+
+def rotation_due(rows, entitled, plant=None):
+    """Whether a mint's key was wrapped to a key not in `entitled`, or to one the row does not say (no rows: no mint, due). PLANTS
+    due_first_row: its first row is read alone; due_unknown_ok: a recipient not known is entitled."""
+    if not rows: return True
+    if plant == "due_first_row": rows = rows[:1]
+    if plant == "due_unknown_ok": rows = [g for g in rows if g.get("recipient") is not None]
+    return any(g.get("recipient") is None or g["recipient"] not in entitled for g in rows)
+
+
+def seal_entitled(grants, community, minter, entitled, plant=None):
+    """The key writer `minter` seals under, as (minter, epoch), its current mint where no rotation of it is due, else None (mint first).
+    PLANT seal_older_mint: the greatest of its mints that is not due, though a later one is."""
+    if plant == "seal_older_mint":
+        ok = [e for (m, e), rows in mints(grants, community).items() if m == minter and not rotation_due(rows, entitled)]
+        return (minter, max(ok)) if ok else None
+    cur = current(grants, community, minter)
+    if cur is None or rotation_due(cur[1], entitled, plant): return None
     return minter, cur[0]

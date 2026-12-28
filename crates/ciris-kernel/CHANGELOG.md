@@ -1,5 +1,32 @@
 # Changelog — ciris-kernel
 
+## [0.16.1]
+
+Pinned text: CIRISConstitution `v1.0-rc24` (`c44b7c16`), as 0.16.0.
+
+**What a user notices.** Once a device is off somebody's list, each room that person is in gets a new key before anything more is written there, however the device went off, also when it ended its own key.
+A room gets no new key where everybody who got the last one may still have it. Keys that a removed or lost first device put on a list by itself do not speak for each other to somebody who already holds the owner's own change.
+
+**New: `epoch::seal_under_entitled`, and `epoch::rotation_due`** (CC 4.4.3.10: "A rotation is due at a minter when its current epoch key was wrapped to a device that is not entitled at the minter's head"; CC 4.4.3.22: "A
+mint reached a key exactly when a row of the mint names that key in `recipient_key`"; `check_epoch.py`: 11 cases, and 19,531 histories to six events). Before a sealed write a writer asks whether everybody its current key was wrapped
+to may still have it. It reads who got the key and nobody else's rows. New with a default: `EpochGrant::recipient`; left out, every write mints. **Ask this in place of `epoch::seal_under`**, which reads the
+rows of `seat::room_removals`: a device can go off a list by no row that is a removal, and `room_removals` missed some that are.
+
+**Corrected: `seat::room_removals`** names the removals from a member's list also where the member's FIRST key is off it (the member keeps the seat in the room under that key, and the list was looked for by the keys still live on it),
+a one-day removal presented as ADOPTING says, and one the last approval completes. It says what changed; whether a new key is due is `seal_under_entitled`'s to say.
+
+**Changed answer: `seat::roster_change`** for a landing whose request is the counted change itself, and for the answer that completes a count: `Removal` or `Admission`, where it was `Other`. A landing
+the reading does not hold, and an answer to a change whose count is not met, are `Other`.
+
+**Corrected: the reader's line over a person's list and a voice's list of room keys** (CC 2.7.8, CC 3.3.6.4; `check_self_line.py`). A later change that names a change the reader holds void is counted without
+every change void for that reader and what is built on one. Only the change asked about was left out, so two changes that one key carried alone gave each other their voices. A list without such changes reads as before.
+
+**Faster: one-day changes built on one another** (`tests/list_memo.rs`). Each further one made reading the list 20 to 30 times as long: five took half a minute, optimized. They take some milliseconds. `seat::RosterMemo`
+keeps now, for the reading in hand, which landings stand and which counts are met, each under every row it was judged over. A host whose `CutSpec` returns a memo from `roster_memo()`, or that uses `SeatCut`, has nothing to do. New,
+with a default: `CutSpec::landing_stands_in`; a spec that has no memo of its own answers it as `SeatCut` does.
+
+**What a host does.** Answer `EpochGrant::recipient` and ask `epoch::seal_under_entitled` before a sealed write, with your wrap set as `entitled` (ADOPTING, "A room's content epochs"). Everything else is called as before.
+
 ## [0.16.0]
 
 Pinned text: CIRISConstitution `v1.0-rc24` (`c44b7c16`). The halt's rules are settled with the Constitution (2026-12-27) and get their sentences in its next edition.

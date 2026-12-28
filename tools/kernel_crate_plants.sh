@@ -228,7 +228,7 @@ plant "the line's first pass reads the cut (H5)"       src/seat.rs '            
                 own,
                 |i| Cut::new(c, spec).counts(i),'
 plant "a reader's line read from explicit acks only (H6)" src/line.rs '        if !named.is_empty() || spec.acknowledges(r, own, &get).is_some_and(|o| o == *obj) {' '        if !named.is_empty() {'
-plant "the cut read before the reader's line"          src/seat.rs 'let cut = Cut::new_without(c, spec, &behind);' 'let cut = Cut::new(c, spec);'
+plant "the cut read before the reader's line"          src/seat.rs 'let cut = Cut::new_without(c, host, &behind);' 'let cut = Cut::new(c, spec);'
 plant "a met count is read only by a landing" src/window.rs 'return (if got == "open" { Outcome::Open } else { Outcome::Landed(got) }, Vec::new());' 'return (Outcome::Open, Vec::new());'
 plant "a withdrawal takes back the proposer's approval" src/window.rs 'let by = ops::group_by(answers.iter().copied().filter(|a| person(a).is_some() && !is_wd(a)), |a| {' 'let by = ops::group_by(answers.iter().copied().filter(|a| person(a).is_some()), |a| {'
 plant "an approval that names the withdrawal still approves" src/window.rs '        .filter(|a| !says(*a).is_some_and(|v| words.contains(v)) || !wd.contains(&(a.id(), a.signer())))' '        .filter(|_| { let _ = &wd; true })'
@@ -1443,12 +1443,33 @@ pub(crate) fn concurrent_growth<R: SeatRow>(
                 && !c.g.ancestors(x).has(q)
                 && !one_batch(c, law, q, x, o)'
 # the kind of a concluded roster change (0.5.2, seat::roster_change; check_roster_change.py's plants and more)
-plant "a roster change reads the reading's void rows" src/seat.rs 'let void = |j: usize| seats.stale.contains(&j) || seats.dropped.contains(g.row(j).id());' 'let void = |_: usize| false;'
-plant "a roster change reads no live seat (a removal not taken reported)" src/seat.rs 'b.difference(&a).filter(|k| !still(k)).cloned().collect();' 'b.difference(&a).cloned().collect();'
+plant "a roster change reads the reading's void rows" src/seat.rs 'let out = |j: usize| seats.stale.contains(&j) || seats.dropped.contains(g.row(j).id());' 'let out = |_: usize| false;'
+# (no plant for `still`, the removal of a key this reading still seats: since 0.16.1 a landing the reading does not hold is no change by
+# itself, and no case or random world tells the two apart)
 plant "a resignation read as a removal" src/seat.rs '(true, false) if kind == SeatKind::Withdraw && removed.len() == 1 && removed.contains(xr.signer()) => {' '(true, false) if false => {'
-plant "a member's evicted device no removal of the room" src/seat.rs 'core::iter::once(room.clone()).chain(objs).collect();' 'core::iter::once(room.clone()).chain(objs.into_iter().take(0)).collect();'
+plant "a member's evicted device no removal of the room" src/seat.rs 'core::iter::once(room.clone()).chain(lists_of(seats, room, &members)).collect();' 'core::iter::once(room.clone()).chain(lists_of(seats, room, &members).into_iter().take(0)).collect();'
+# how a device goes off a member's list (0.16.1; check_roster_change.py's cases)
+plant "room removals: an open request is left out of what its landing changes" src/seat.rs 'let void = |j: usize| out(j) && !seats.open_requests.contains(&j);' 'let void = |j: usize| out(j);'
+plant "room removals: a landing that was undone is a change" src/seat.rs 'if out(x) || seats.undone.contains(&x) ||' 'if out(x) ||'
+plant "room removals: an answer to a change whose count is not met is one" src/seat.rs '|| asked.is_some_and(|q| seats.stale.contains(&q)) {' '{'
+plant "room removals: an answer completes no count" src/seat.rs 'xr.answers().and_then(|q| g.idx(q)).filter(|&q| self_roster_change(g.row(q)))' 'None'
+plant "room removals: a list is not looked for by the key it was founded for" src/seat.rs '            (q.seat_kind() == SeatKind::Offer || q.adds().is_some())
+                && q.to()' '            ((q.seat_kind() == SeatKind::Offer && !founding(q)) || q.adds().is_some())
+                && q.to()'
+# caught by: tests/list_memo.rs (the lists read once: the same answers, and no multiplying cost)
+plant "list memo: a landing is kept without the rows it is judged in" src/seat.rs '    rows.sort_unstable();
+    (g.row(i).id().clone(), rows, g.order().to_vec())' '    rows.clear();
+    (g.row(i).id().clone(), rows, g.order().to_vec())'
+plant "list memo: a landing is judged again in every reading" src/seat.rs '    let known = memo.landings.borrow().get(&key).copied();' '    let known: Option<bool> = None;'
+plant "list memo: the spec a landing is judged by is not handed the memo" src/cut.rs '        self.inner.landing_stands_in(c, law, l, self.memo, cut_counts)' '        self.inner.landing_stands(c, law, l, cut_counts)'
+# (no plant for the reading state in the key of a kept count: the rows of the key already differ wherever the state does, in every case
+# and random world tried; it is kept so that an answer never rests on that)
 plant "a self roster's change read over the community seats" src/seat.rs 'if is_self_kind(kind_of(law, &get, room)) {' 'if false && is_self_kind(kind_of(law, &get, room)) {'
 # a room's content epochs (0.5.2, epoch; check_epoch.py's plants and more)
+plant "who got an epoch's key read from its first row alone" src/epoch.rs 'mint.rows.is_empty() || mint.rows.iter().any(' 'mint.rows.is_empty() || mint.rows.iter().take(1).any('
+plant "a recipient the grant does not say is entitled" src/epoch.rs '!g.recipient().is_some_and(entitled)' '!g.recipient().is_none_or(entitled)'
+plant "a mint with no rows is not due" src/epoch.rs 'mint.rows.is_empty() || mint.rows.iter()' 'mint.rows.iter()'
+plant "a writer seals under a key that reached somebody not entitled" src/epoch.rs '.filter(|m| !rotation_due(m, entitled))' '.filter(|m| !rotation_due(m, entitled) || true)'
 plant "a mint covers a removal in its last row's past only" src/epoch.rs 'for g in &mint.rows {' 'for g in mint.rows.iter().rev().take(1) {'
 plant "the next epoch read over every minter" src/epoch.rs '.filter(|g| g.community() == community && g.minter() == minter)' '.filter(|g| g.community() == community)'
 plant "the next epoch read as the greatest held plus one, not the count" src/epoch.rs 'NextEpoch { epoch: n.saturating_add(1), regular }' 'NextEpoch { epoch: held.last().copied().unwrap_or(0).saturating_add(1), regular }'
@@ -1807,7 +1828,7 @@ plant "seat: a change on a landing that no longer stands stays in force" src/sea
 ' '            false && !standing.contains(&p)
 '
 plant "seat: after a lone landing the tip is the proposal" src/seat.rs 'ob == o && self.cut.counts(*i) && !skip.contains(i))' 'ob == o && false && self.cut.counts(*i) && !skip.contains(i))'
-plant "seat: a landing that does not stand ends and seats" src/seat.rs 'spec.landing_stands(c, law, i, cut_counts).then_some(LandedWindow' 'true.then_some(LandedWindow'
+plant "seat: a landing that does not stand ends and seats" src/seat.rs 'landing_stands_known(c, law, spec, i, cut_counts).then_some(LandedWindow' 'true.then_some(LandedWindow'
 plant "seat: a landing of any window is a landed window" src/seat.rs '            if !roster_change_opener(c, law, pi) {
                 return None;' '            if false {
                 return None;'
@@ -2102,28 +2123,31 @@ plant "device list: a change on an undone landing is counted over the head as it
 plant "device list: an undone landing named as a head stands for no heads" src/seat.rs 'Some(&p) => todo.extend(g.row(p).head().iter().rev()),' 'Some(_) => {}'
 # caught by: tests/key_person.rs (the same worlds)
 plant "device list: a change on an undone landing is counted with the landing in its rows" src/seat.rs 'let rows: Vec<usize> = cs.iter().copied().filter(|x| !dead.contains_key(x)).collect();' 'let rows: Vec<usize> = cs.to_vec();'
-# caught by: tests/key_person.rs (D7b: a change beside an acknowledged one)
+# caught by: tests/seat.rs (D7b: a change beside an acknowledged one)
 plant "device list: a strict line leaves a change two keys carried behind the acknowledged one (spares unread)" src/seat.rs '        line_spares(c, self.law, self.spec, r, m)
 ' '        false
 '
-# caught by: tests/key_person.rs (a change one key carried alone is void beside the acknowledged one)
+# caught by: tests/seat.rs (a change one key carried alone is void beside the acknowledged one)
 plant "device list: one key's change stands beside an acknowledged one" src/seat.rs '&Past::new(g, r, &anc), law, spec, &obj, rr.head(), counted, None).len() >= 2' '&Past::new(g, r, &anc), law, spec, &obj, rr.head(), counted, None).len() >= 1'
-# caught by: tests/key_person.rs (a change two keys carried beside an acknowledged one)
+# caught by: tests/seat.rs (a change two keys carried beside an acknowledged one)
 plant "device list: no change stands beside an acknowledged one" src/seat.rs '    if rr.head().iter().all(|h| rm.head().contains(h))
 ' '    if false && rr.head().iter().all(|h| rm.head().contains(h))
 '
-# caught by: tests/key_person.rs (a later change that names both)
+# caught by: tests/seat.rs (a later change that names both)
 plant "device list: a later change that names both does not bring the spared one back" src/seat.rs '        if d == r
             || d == m
             || !g.in_past(r, d)' '        if true
             || d == r
             || d == m
             || !g.in_past(r, d)'
-# caught by: tests/key_person.rs (the merge worlds: r gives no voice for itself)
-plant "device list: the merge is counted with the change's own voice" src/seat.rs '!on_r(x) || x == d || (g.row(x).seat_kind() == SeatKind::Answer' 'true || !on_r(x) || x == d || (g.row(x).seat_kind() == SeatKind::Answer'
-# caught by: tests/key_person.rs (D7b worlds)
+# caught by: tests/seat.rs (the merge worlds: r gives no voice for itself)
+# (both places: the heads the count is read at leave the void changes out by themselves, so the rows alone tell nothing apart)
+plant "device list: the merge is counted with the change's own voice" src/seat.rs 'let on_r = |x: usize| void.iter().any(|&v| x == v || g.in_past(v, x));' 'let on_r = |_: usize| void.is_empty();'
+# caught by: tests/seat.rs (two keys of a lost first key that speak for each other)
+plant "device list: the merge is counted with the voices of other void changes" src/seat.rs 'filter(|&q| q == r || beside_void(c, law, spec, q, &obj, m)).collect();' 'filter(|&q| q == r || (false && beside_void(c, law, spec, q, &obj, m))).collect();'
+# caught by: tests/seat.rs (D7b worlds)
 plant "device list: the line leaves no change behind by what it spares" src/line.rs 'older(c, pa, hr, core::slice::from_ref(c.g.row(m).id())) && !spec.spares(c, r, m)' 'older(c, pa, hr, core::slice::from_ref(c.g.row(m).id()))'
-# caught by: tests/key_person.rs (D15 worlds: two changes the reader marked itself)
+# caught by: tests/seat.rs (D15 worlds: two changes the reader marked itself)
 plant "device list: two marked changes put one another behind the strict line (D15)" src/line.rs '&& !(marked.contains(&r) && marked.contains(&m) && !older(c, pa, heads(r), heads(m)))' ''
 # caught by: tests/key_person.rs (D9: a removed first key is never added back) and tests/key_end.rs
 plant "device list: the first key of a list is added back (D9, reseated)" src/seat.rs '    if first_key_of::<R>(law, &|i: &R::Id| g.idx(i).map(|j| g.row(j)), obj).as_ref() == Some(k) {' '    if false && first_key_of::<R>(law, &|i: &R::Id| g.idx(i).map(|j| g.row(j)), obj).as_ref() == Some(k) {'
