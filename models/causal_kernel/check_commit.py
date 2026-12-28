@@ -174,6 +174,7 @@ STANDING = [
                                                                                                 leaves=None)), "c7",
      ("wait", "zz")),
     ("a row that is not a Commit is not a standing branch", world(commit("c1", NV, kind="note")), "c1", False),
+    ("a KeyPackage row that states all a Commit states is still no Commit", world(commit("c1", NV, kind="key_package")), "c1", False),
     # M10 (2026-12-04): a device-signed vouch names its roster head (`also.voice`); its member-to-device link is read in the
     # vouch's own past, where the device's self-roster add is, not in the Commit's (which names the room head only)
     ("M10.1 a device-signed vouch naming its roster head: the leaf is live and the Commit holding it stands",
