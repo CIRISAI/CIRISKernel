@@ -1,0 +1,282 @@
+{
+ "from": "CIRISVerify v27.4.0, accord_halt_v2.json (SHA-256 a70536271ee3d19af4390c4c603e17a4cba54fa18449d6296d3696f6756e9581), its `latch` member alone",
+ "halt_fuse_secs": 3600,
+ "latch": [
+  {
+   "description": "A lone halt pauses on receipt and lapses halt_fuse_secs after receipt.",
+   "id": "halt_then_fuse_lapses",
+   "steps": [
+    {
+     "apply": "halt_constitutional_a1",
+     "at_ms": 1800000000000,
+     "outcome": "paused"
+    },
+    {
+     "check": 1800003599999,
+     "paused": true
+    },
+    {
+     "check": 1800003600000,
+     "paused": false
+    }
+   ]
+  },
+  {
+   "description": "A halt confirmed by a strict majority before its fuse does not lapse.",
+   "id": "halt_then_confirmed_no_lapse",
+   "steps": [
+    {
+     "apply": "halt_constitutional_a1",
+     "at_ms": 1800000000000,
+     "outcome": "paused"
+    },
+    {
+     "apply": "confirmed_a1_b1",
+     "at_ms": 1800000600000,
+     "outcome": "confirmed"
+    },
+    {
+     "check": 1800003600000,
+     "paused": true
+    },
+    {
+     "check": 1803600000000,
+     "paused": true
+    }
+   ]
+  },
+  {
+   "description": "A majority lifecycle:active ends the unconfirmed halt.",
+   "id": "halt_then_active_cleared",
+   "steps": [
+    {
+     "apply": "halt_constitutional_a1",
+     "at_ms": 1800000000000,
+     "outcome": "paused"
+    },
+    {
+     "apply": "active_b1_c1",
+     "at_ms": 1800000060000,
+     "outcome": "resumed"
+    },
+    {
+     "check": 1800000060000,
+     "paused": false
+    }
+   ]
+  },
+  {
+   "description": "A confirmed halt stands until the majority resumption.",
+   "id": "halt_confirmed_then_active",
+   "steps": [
+    {
+     "apply": "halt_constitutional_a1",
+     "at_ms": 1800000000000,
+     "outcome": "paused"
+    },
+    {
+     "apply": "confirmed_a1_b1",
+     "at_ms": 1800000600000,
+     "outcome": "confirmed"
+    },
+    {
+     "apply": "active_b1_c1",
+     "at_ms": 1800018000000,
+     "outcome": "resumed"
+    },
+    {
+     "check": 1800018000000,
+     "paused": false
+    }
+   ]
+  },
+  {
+   "description": "A confirmation received after the fuse lapsed confirms nothing.",
+   "id": "late_confirmation_confirms_nothing",
+   "steps": [
+    {
+     "apply": "halt_constitutional_a1",
+     "at_ms": 1800000000000,
+     "outcome": "paused"
+    },
+    {
+     "apply": "confirmed_a1_b1",
+     "at_ms": 1800003600000,
+     "outcome": "unchanged"
+    },
+    {
+     "check": 1800003600000,
+     "paused": false
+    }
+   ]
+  },
+  {
+   "description": "A notify and a drill verify and never touch the latch.",
+   "id": "notify_and_drill_never_latch",
+   "steps": [
+    {
+     "apply": "notify_b1",
+     "at_ms": 1800000000000,
+     "outcome": "unchanged"
+    },
+    {
+     "apply": "drill_c1",
+     "at_ms": 1800000000000,
+     "outcome": "unchanged"
+    },
+    {
+     "check": 1800000000000,
+     "paused": false
+    }
+   ]
+  },
+  {
+   "description": "A second halt while paused changes nothing; a resumption naming it moves nothing.",
+   "id": "second_halt_does_not_reset_fuse",
+   "steps": [
+    {
+     "apply": "halt_constitutional_a1",
+     "at_ms": 1800000000000,
+     "outcome": "paused"
+    },
+    {
+     "apply": "halt_constitutional_b1",
+     "at_ms": 1800001800000,
+     "outcome": "unchanged"
+    },
+    {
+     "check": 1800003600000,
+     "paused": false
+    }
+   ]
+  },
+  {
+   "description": "lifecycle:active naming the halt is held first (no halt in force: unchanged); the halt then arrives after its valid_until and does not fire.",
+   "id": "resumption_held_then_late_halt",
+   "steps": [
+    {
+     "apply": "active_b1_c1",
+     "at_ms": 1763300000500,
+     "outcome": "unchanged"
+    },
+    {
+     "apply": "halt_constitutional_a1",
+     "at_ms": 1763386400001,
+     "outcome": "unchanged"
+    },
+    {
+     "check": 1763386400001,
+     "paused": false
+    }
+   ]
+  },
+  {
+   "description": "The same, the halt arriving at exactly its valid_until: not after it, so it fires.",
+   "id": "resumption_held_then_halt_at_valid_until",
+   "steps": [
+    {
+     "apply": "active_b1_c1",
+     "at_ms": 1763300000500,
+     "outcome": "unchanged"
+    },
+    {
+     "apply": "halt_constitutional_a1",
+     "at_ms": 1763386400000,
+     "outcome": "paused"
+    },
+    {
+     "check": 1763386400000,
+     "paused": true
+    }
+   ]
+  },
+  {
+   "description": "The same resumption held, the halt arriving within its valid_until: the text's exception is only for a halt past its valid_until, so it fires; the held resumption, applied again, then ends it.",
+   "id": "resumption_held_then_halt_within_valid_until",
+   "steps": [
+    {
+     "apply": "active_b1_c1",
+     "at_ms": 1763300000500,
+     "outcome": "unchanged"
+    },
+    {
+     "apply": "halt_constitutional_a1",
+     "at_ms": 1763300001000,
+     "outcome": "paused"
+    },
+    {
+     "check": 1763300001000,
+     "paused": true
+    },
+    {
+     "apply": "active_b1_c1",
+     "at_ms": 1763300002000,
+     "outcome": "resumed"
+    },
+    {
+     "check": 1763300002000,
+     "paused": false
+    }
+   ]
+  },
+  {
+   "description": "A halt after its valid_until with no resumption held fires: valid_until bounds the nonce, never the reach of a halt.",
+   "id": "late_halt_without_resumption_fires",
+   "steps": [
+    {
+     "apply": "halt_constitutional_a1",
+     "at_ms": 1763386400001,
+     "outcome": "paused"
+    },
+    {
+     "check": 1763386400001,
+     "paused": true
+    }
+   ]
+  },
+  {
+   "description": "A resumption naming another halt is held; a late halt it does not name fires.",
+   "id": "other_resumption_held_then_late_halt",
+   "steps": [
+    {
+     "apply": "halt_constitutional_a1",
+     "at_ms": 1763300000100,
+     "outcome": "paused"
+    },
+    {
+     "apply": "active_b1_c1",
+     "at_ms": 1763300000200,
+     "outcome": "resumed"
+    },
+    {
+     "apply": "halt_constitutional_b1",
+     "at_ms": 1763386403001,
+     "outcome": "paused"
+    },
+    {
+     "check": 1763386403001,
+     "paused": true
+    }
+   ]
+  },
+  {
+   "description": "A1's halt under its rotated key, read under the roster that seats it, pauses on receipt and lapses halt_fuse_secs after receipt, as any lone halt.",
+   "id": "rotated_holder_halt_fires",
+   "steps": [
+    {
+     "apply": "halt_rotated_a1_seated",
+     "at_ms": 1800000000000,
+     "outcome": "paused"
+    },
+    {
+     "check": 1800003599999,
+     "paused": true
+    },
+    {
+     "check": 1800003600000,
+     "paused": false
+    }
+   ]
+  }
+ ]
+}

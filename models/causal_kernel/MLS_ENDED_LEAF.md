@@ -1,6 +1,6 @@
 # A Commit of a leaf that has ended (CIRISKernel#172), draft 1
 
-Text: CC 5.1 "A Commit of a leaf that has ended", CIRISConstitution `rc25` f235fecd (`formal/mls_commit/ended_leaf.py`, RULE.md rows 8 to 18). Model:
+Text: CC 5.1 "A Commit of a leaf that has ended", CIRISConstitution `rc25` 64b30068 (`formal/mls_commit/ended_leaf.py`, RULE.md rows 8 to 18). Model:
 `mls_ended.py`, checks `check_mls_ended.py`. It is read OVER the readings of `mls.py`: "stands by the other rules" is `branch_standing`, or
 `branch_standing_from` for a reader that has a start.
 

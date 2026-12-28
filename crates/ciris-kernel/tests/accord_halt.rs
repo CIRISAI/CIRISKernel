@@ -329,3 +329,131 @@ fn a_count_and_a_fuse() {
     let none = Reader { anchor: Some("zz".to_string()), thumbs: None, acks: vec![], after: None };
     assert_eq!(Halts::new(&root, &none, &halts, &[]).state(&"h".into()), Some(HaltState::Waits));
 }
+
+/// Verify's latch sequences (CIRISVerify v27.4.0, tests/vectors/accord_halt): the 17 of v3 as released, byte for byte, and the 13 of v2, three of which v3
+/// replaced. The node here keeps what the kernel tells it to record and hands in whole seconds since the latch, rounded down.
+#[test]
+fn verifys_latch_sequences() {
+    // what v3 changed: a second halt latches by itself; a resumption held before its halt stops it whenever the halt comes
+    const MOVED: [&str; 3] = [
+        "second_halt_does_not_reset_fuse",
+        "resumption_held_then_halt_at_valid_until",
+        "resumption_held_then_halt_within_valid_until",
+    ];
+    let read = |f: &str| {
+        let p = format!("{}/tests/vectors/verify_{f}", env!("CARGO_MANIFEST_DIR"));
+        common::parse(&std::fs::read_to_string(&p).unwrap_or_else(|e| panic!("{p}: {e}")))
+    };
+    let abc = ["a", "b", "c"].map(S::from);
+    let (mut n, mut bad) = (0, 0);
+    let mut moved: Vec<S> = Vec::new();
+    for f in ["accord_halt_latch_v2.json", "accord_halt_latch_v3.json"] {
+        let fx = read(f);
+        let fuse = fx.at("halt_fuse_secs").i() as u64;
+        for q in fx.at("latch").arr() {
+            let id = q.at("id").s();
+            let mut bs = vec![bundle("g", &[], &abc, &abc, vec![], 0, Some(fuse))];
+            let rd = Reader { anchor: Some("g".to_string()), thumbs: None, acks: vec![], after: None };
+            let mut halts: Vec<HeldHalt<S, S>> = Vec::new();
+            let mut rows: Vec<LifecycleRow<S, S>> = Vec::new();
+            // the clock reading at which each halt was latched, each statement counted
+            let mut since: std::collections::BTreeMap<S, i64> = Default::default();
+            let row = |i: &str| LifecycleRow {
+                id: i.to_string(),
+                kind: if i == "active_b1_c1" { Lifecycle::Active } else { Lifecycle::Confirmed },
+                halt: "halt_constitutional_a1".to_string(),
+                heads: vec!["g".into()],
+                voices: if i == "active_b1_c1" { vec!["b".into(), "c".into()] } else { vec!["a".into(), "b".into()] },
+                counted: None,
+            };
+            let start = q.get("start_latch");
+            if let Some(h) = start.and_then(|s| s.get("halt")).filter(|h| !h.is_null()) {
+                let at = start.expect("read").at("checkpoint").at("monotonic_ms").i();
+                let k = "halt_constitutional_a1".to_string();
+                let elapsed = h.at("elapsed_ms").i();
+                since.insert(k.clone(), at - elapsed);
+                halts.push(HeldHalt {
+                    latch: Some(Latch { elapsed: elapsed as u64 / 1000, fuse }),
+                    ..HeldHalt::new(k, "a".into())
+                });
+            }
+            if start.and_then(|s| s.get("held_resumptions")).is_some_and(|r| !r.arr().is_empty()) {
+                rows.push(row("active_b1_c1"));
+            }
+            for s in q.at("steps").arr() {
+                let now = s.get("at_ms").or_else(|| s.get("check")).expect("a clock reading").i();
+                let secs = |t: &i64| ((now - t) / 1000) as u64;
+                for h in halts.iter_mut() {
+                    if let Some(l) = h.latch.as_mut() {
+                        l.elapsed = secs(&since[&h.id]);
+                    }
+                }
+                for r in rows.iter_mut().filter(|r| r.counted.is_some()) {
+                    r.counted = Some(secs(&since[&r.id]));
+                }
+                if let Some(a) = s.get("apply") {
+                    match a.s() {
+                        i @ ("halt_constitutional_a1" | "halt_constitutional_b1" | "halt_rotated_a1_seated") => {
+                            let by = match i {
+                                "halt_constitutional_a1" => "a",
+                                "halt_constitutional_b1" => "b",
+                                _ => "ar",
+                            };
+                            if !halts.iter().any(|h| h.id == i) {
+                                halts.push(HeldHalt::new(i.to_string(), by.into()));
+                            }
+                            if by == "ar" && bs.len() == 1 {
+                                let after = ["ar", "b", "c"].map(S::from);
+                                bs.push(bundle(
+                                    "g2",
+                                    &["g".into()],
+                                    &after,
+                                    &["b".into(), "c".into()],
+                                    vec![("a".into(), "ar".into())],
+                                    1,
+                                    Some(fuse),
+                                ));
+                            }
+                        }
+                        i @ ("active_b1_c1" | "confirmed_a1_b1") => {
+                            if !rows.iter().any(|r| r.id == i) {
+                                rows.push(row(i));
+                            }
+                        }
+                        // a notify and a drill halt nothing: a host does not present them
+                        "notify_b1" | "drill_c1" => {}
+                        x => panic!("a row {x}"),
+                    }
+                }
+                let root: Root<'_, B, NoGrant> = Root::new(&bs, &[], &[]);
+                let rec = Halts::new(&root, &rd, &halts, &rows).record();
+                for (i, l) in rec.latches {
+                    since.insert(i.clone(), now);
+                    halts.iter_mut().find(|h| h.id == i).expect("held").latch = Some(l);
+                }
+                for (i, l) in rec.counted {
+                    since.insert(i.clone(), now - l as i64 * 1000);
+                    rows.iter_mut().find(|r| r.id == i).expect("held").counted = Some(l);
+                }
+                let Some(want) = s.get("paused") else { continue };
+                let mut on: Vec<S> =
+                    Halts::new(&root, &rd, &halts, &rows).paused().into_iter().map(|(i, _)| i.clone()).collect();
+                on.sort();
+                let same = want.b() != on.is_empty()
+                    && s.get("standing").is_none_or(|w| w.str_set().into_iter().eq(on.iter().cloned()));
+                n += 1;
+                if !same && f.contains("v2") && MOVED.contains(&id) {
+                    moved.push(id.to_string());
+                } else if !same {
+                    bad += 1;
+                    eprintln!("{f} {id} at {now}: got {on:?}, want {want:?}");
+                }
+            }
+        }
+    }
+    moved.dedup();
+    eprintln!("moved by v3: {moved:?}");
+    report("Verify's latch sequences (v2 and v3)", n, bad);
+    assert_eq!(bad, 0);
+    assert_eq!(moved.len(), MOVED.len(), "v2 sequences that v3 replaced: {moved:?}");
+}

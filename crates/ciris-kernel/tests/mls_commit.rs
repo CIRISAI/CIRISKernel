@@ -740,7 +740,11 @@ fn the_field_case_of_a_call_and_a_room() {
                     // D reads its old line and the start y as two heads: it holds no tree for X, so y shadows nothing
                     let all: BTreeSet<String> = ["g0", "pa", "pb", "x", "y"].iter().map(|x| x.to_string()).collect();
                     let h = with_who(|who| commit_head_from(&c, &law, &DictCut, who, &room, &me, &all));
-                    assert_eq!(h.head, CommitHead::Fork(["pb", "y"].iter().map(|x| x.to_string()).collect()), "call {call}");
+                    assert_eq!(
+                        h.head,
+                        CommitHead::Fork(["pb", "y"].iter().map(|x| x.to_string()).collect()),
+                        "call {call}"
+                    );
                     assert!(h.waiting.is_empty(), "call {call}");
                 }
             }

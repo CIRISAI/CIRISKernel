@@ -242,3 +242,4 @@ the pass's memo of the lock against the model's rows concluded
 a key's kind across its records (check_key_kind.py)
 the lock's shortcuts against the seats
 the life of a halt (check_accord_halt.py)
+Verify's latch sequences (v2 and v3)

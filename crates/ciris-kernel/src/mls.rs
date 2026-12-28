@@ -722,7 +722,9 @@ where
         let mut out = self.ends_of_device(d);
         if self.unseats.is_none() {
             let seats = Seats::new(c, self.law, self.spec, None);
-            let of = |(id, ch): (R::Id, seat::RosterChange<R::Key>)| ch.unseats().then(|| Some((c.g.idx(&id)?, ch.removed())))?;
+            let of = |(id, ch): (R::Id, seat::RosterChange<R::Key>)| {
+                ch.unseats().then(|| Some((c.g.idx(&id)?, ch.removed())))?
+            };
             self.unseats = Some(seat::roster_changes(&seats, room).into_iter().filter_map(of).collect());
         }
         let unseats = self.unseats.as_deref().unwrap_or(&[]);
@@ -763,7 +765,8 @@ where
             c.g.ancestors(i).iter().filter(|q| c.cs().binary_search(q).is_ok()).map(|q| c.g.row(q)).collect();
         let sub = Concluded::with(c.g.sub(past), None);
         let roster = seat::live_roster(&sub, self.law, self.spec, self.room);
-        !live_in(&sub, c, self.law, self.spec, self.who, &roster, self.room, r.asserted_at(), true).contains_key(r.signer())
+        !live_in(&sub, c, self.law, self.spec, self.who, &roster, self.room, r.asserted_at(), true)
+            .contains_key(r.signer())
     }
 
     // the Commits (held) that the one at `i` names, where its line goes on: none at a start (E9)
@@ -794,15 +797,18 @@ where
     }
 
     // E4 to E7 over one group: from every Commit that stands by the other rules, down to the largest set
-    fn read(&self, base: &mut dyn Base<R>, of: &GroupOf<R>, ended: &mut dyn FnMut(usize) -> (BTreeSet<usize>, bool)) -> Kept {
+    fn read(
+        &self,
+        base: &mut dyn Base<R>,
+        of: &GroupOf<R>,
+        ended: &mut dyn FnMut(usize) -> (BTreeSet<usize>, bool),
+    ) -> Kept {
         let c = self.c;
         let st: Vec<usize> = c
             .cs()
             .iter()
             .copied()
-            .filter(|&i| {
-                c.g.row(i).is_commit() && self.group(i) == *of && base.stands(c.g.row(i).id()) == Ok(true)
-            })
+            .filter(|&i| c.g.row(i).is_commit() && self.group(i) == *of && base.stands(c.g.row(i).id()) == Ok(true))
             .collect();
         let below: BTreeMap<usize, Vec<usize>> = st.iter().map(|&i| (i, self.below(base, i))).collect();
         // `st` with what a Commit names before it: the order the lines are walked up in
@@ -836,11 +842,13 @@ where
                 }
                 above.insert(*i, mine);
             }
-            settled = keep.iter().copied().filter(|i| above.get(i).is_some_and(|a| !a.is_disjoint(&lacks[i]))).collect();
+            settled =
+                keep.iter().copied().filter(|i| above.get(i).is_some_and(|a| !a.is_disjoint(&lacks[i]))).collect();
             // E5: out where an end it lacks is realised and it is not settled, with what is built on it
             let mut next: BTreeSet<usize> = BTreeSet::new();
             for &i in order.iter().filter(|i| keep.contains(i)) {
-                if below[&i].iter().all(|n| next.contains(n)) && (lacks[&i].is_disjoint(&done) || settled.contains(&i)) {
+                if below[&i].iter().all(|n| next.contains(n)) && (lacks[&i].is_disjoint(&done) || settled.contains(&i))
+                {
                     next.insert(i);
                 }
             }
@@ -907,11 +915,8 @@ where
             }
         });
         // a waiting Commit that a kept one builds on is no tip (what is built on it waits too)
-        let named: BTreeSet<usize> = tips
-            .keys()
-            .filter_map(|id| self.c.g.idx(id))
-            .flat_map(|i| self.below(base, i))
-            .collect();
+        let named: BTreeSet<usize> =
+            tips.keys().filter_map(|id| self.c.g.idx(id)).flat_map(|i| self.below(base, i)).collect();
         tips.retain(|id, _| self.c.g.idx(id).is_some_and(|i| !named.contains(&i)));
         GroupHead { head, waiting: tips }
     }
@@ -1794,11 +1799,8 @@ where
     // the deciders that stand as the reader reads them, found once
     // ... with the ends read over that same reading: a Commit that waits, or is out, decides against nothing
     ended.clear();
-    let loose: Vec<usize> = deciders
-        .iter()
-        .copied()
-        .filter(|&x| ended.stands(&mut Loose(&mut *st), c.g.row(x).id()) == Ok(true))
-        .collect();
+    let loose: Vec<usize> =
+        deciders.iter().copied().filter(|&x| ended.stands(&mut Loose(&mut *st), c.g.row(x).id()) == Ok(true)).collect();
     // a row's person: where the rows show whose key it is, else the key
     let person = |i: usize| {
         let r = c.g.row(i);
