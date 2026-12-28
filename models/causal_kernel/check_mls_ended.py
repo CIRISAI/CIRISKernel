@@ -17,7 +17,7 @@ VA, VB = M.vouch("va", "a", "a", "f", 0, 99), M.vouch("vb", "b", "b", "f", 0, 99
 BASE = MC.BASE + [M.vouch("v%d" % i, "d%d" % i, "p1", "f", 0, 99, ("a3",)) for i in (1, 2, 3)] + [VA, VB]
 N = ("addp", "a3")
 ALL, NOP, NO3 = ("a", "b", "d1", "d2", "d3"), ("a", "b"), ("a", "b", "d1", "d2")
-KPS = [CK.row(k, "key_package", "d2", ()) for k in ("k1", "k2")]
+KPS = [CK.row(k, "key_package", "d2", ()) for k in ("k1", "k2")] + [CK.row("kb", "key_package", "b", ())]
 
 
 def C(i, who, prev=None, also=(), leaves=ALL, head=("addp",), further=(), cites=(), **kw):
@@ -36,13 +36,14 @@ OTHER = [M.vouch("v3g", "d3", "p1", "g", 0, 99, ("a3",)), M.withdraws("wg", "d3"
 
 P0, P1 = C("p0", "d3"), C("p1c", "a", "p0")
 LINE = [P0, P1]
+WB, VB2 = M.withdraws("wb", "b", "vb"), M.vouch("vb2", "b", "b", "f", 0, 99)      # b withdraws its vouch and gives another
 CALL = dict(mls={"gen": 1, "suite": M.S0})
 
 
 def r_of(end, i="r", prev="p1c", who="a", **kw):
     """The Commit of a member that realises `end`, on the head the end leaves."""
     room = end["id"] in ("x", "res")
-    return C(i, who, prev, (end["id"],), NOP if room else NO3, ("x",) if end["id"] == "x" else ("addp",), **kw)
+    return C(i, who, prev, (end["id"],) + tuple(kw.pop("also2", ())), NOP if room else NO3, ("x",) if end["id"] == "x" else ("addp",), **kw)
 
 
 ST_, NO = ("stands",), ("no",)
@@ -95,6 +96,29 @@ CASES += [
      [dict(MC.ADDP, **CALL), C("g0", "d3", **CALL), X, C("k0", "a", also=("x",), head=("x",), leaves=NOP, call="q", **CALL)], {"g0": W("x"), "k0": ST_}, None, None),
 ]
 
+# E9, a reader that starts from a Welcome: b, added by p1c (by a, on top of the ended device's p0, whose tree b does not hold), or by q (by the ended device itself)
+WEL = lambda i, by, c: CK.row(i, "welcome", by, (c,), sub="b", cites=c)
+P0N, ADDS, WA = C("p0", "d3", leaves=None), C("p1c", "a", "p0", cites=("kb",)), WEL("wa", "a", "p1c")
+Q, WQ = C("q", "d3", cites=("kb",)), WEL("wq", "d3", "q")
+JOINER = [P0N, ADDS, WA, X]
+R0 = r_of(X, "r0", None)                             # the end realised on another branch, from the group's first Commit
+JR = r_of(X, "jr", "p1c", "b")                       # the joiner realises the end itself, on its start
+# (name, rows, reader, {commit: verdict}, head, waiting tips, its starts)
+FROM = [
+    ("a member in good standing adds b on top of the ended device's Commit, then the end arrives: b's start stands", JOINER, "b", {"p1c": ST_}, ("one", "p1c"), (), {"p1c"}),
+    ("the same rows for a member that has every tree: the line waits", [P0, ADDS, WA, X], None, {"p0": W("x"), "p1c": W("x")}, ("empty",), ("p1c",), None),
+    ("a member realises the end on b's start: b goes on there", JOINER + [r_of(X)], "b", {"p1c": ST_, "r": ST_}, ("one", "r"), (), {"p1c"}),
+    ("the end is realised on another branch: b's start still stands for b, beside it", JOINER + [R0], "b", {"p1c": ST_, "r0": ST_}, ("fork", ["p1c", "r0"]), (), {"p1c"}),
+    ("then b realises the end on its start: b's line stands for b", JOINER + [R0, JR], "b", {"p1c": ST_, "jr": ST_}, ("fork", ["jr", "r0"]), (), {"p1c"}),
+    ("and for every member: b's Commit settles the line beneath", [P0, ADDS, WA, X, R0, JR], None, {"p0": ST_, "p1c": ST_, "jr": ST_, "r0": ST_}, ("fork", ["jr", "r0"]), (), None),
+    ("the ended device itself added b: b's start waits for the end to be realised, and stays a start", [Q, WQ, X], "b", {"q": W("x")}, ("empty",), ("q",), {"q"}),
+    ("realised on b's start: it stands", [Q, WQ, X, r_of(X, "r", "q")], "b", {"q": ST_, "r": ST_}, ("one", "r"), (), {"q"}),
+    ("realised elsewhere: b's start does not stand, and b asks again", [Q, WQ, X, R0], "b", {"q": NO, "r0": ST_}, ("one", "r0"), (), {"q"}),
+    ("a withdrawal of b's vouch is an ask; an ended device's Commit that names it does not answer it: b starts at the member's Commit",
+     [C("g0", "b"), WB, VB2, C("xa", "d3", "g0", ("wb",), cites=("kb",), leaves=NO3 + ("d3",)), X, r_of(X, "r1", "g0", also2=("wb",)), dict(C("y", "a", None, ("wb", "x", "r1"), NOP, ("x",), cites=("kb",)), prev="gone"), WEL("wy", "a", "y")],
+     "b", {"xa": NO, "y": ST_}, None, None, {"y"}),
+]
+
 
 def conclude(rows):
     ids = {}
@@ -123,6 +147,15 @@ def over_rows():
                 spent = E.spent_by(S, "f", cs, k)
                 ok = [i for i in cs if k in S.by[i]["cites"] and (want.get(i) == ST_)]
                 if spent != ok: bad.append((nm, "spent", spent, ok))
+    for nm, rows, me, want, head, tips, starts in FROM:
+        S, me = state(nm, rows), me and (me,)
+        for i, w in want.items():
+            got = E.branch_standing(S, "f", i, me)
+            if got != w: bad.append((nm, i, got, w))
+        if head is not None:
+            got = E.heads(S, "f", [q["id"] for q in rows if q["kind"] == "commit"], me)
+            if got != (head, tips): bad.append((nm, "heads", got, (head, tips)))
+        if me and set(E.welcome_starts(S, "f", me)) != starts: bad.append((nm, "starts", E.welcome_starts(S, "f", me), starts))
     # E10: with no end held every Commit reads as before
     S = state("no end", [q for q in CASES[1][1] if q["id"] != "x" and q["id"] != "r"])
     for i in ("p0", "p1c", "x1", "x2", "x0"):
@@ -183,7 +216,7 @@ def toys(n=1500, seed=7):
 
 
 PLANTS = ("off", "no_past", "no_clean", "strike_all", "per_row", "any_group", "seat_end_unread", "device_end_unread", "vouch_end_unread", "other_room_end",
-          "own_end_named", "built_on_own_end", "waiting_heads", "waiting_spends")
+          "own_end_named", "built_on_own_end", "waiting_heads", "waiting_spends", "starts_unread", "start_line_read_on")
 
 
 def model_plants():
@@ -209,7 +242,7 @@ def main():
         print("  plant %-20s %s" % (p, "caught by %d: %s" % (len(hit), str(hit[0][:2])[:110]) if hit else "NOT CAUGHT")); missed += not hit
     bad += more
     print("RESULT: %s: %d cases, %d random groups against the definition, %d of %d planted breaks caught"
-          % ("ok" if not bad and not missed else "%d problems" % (len(bad) + missed), len(CASES), n, len(PLANTS) + 1 - missed, len(PLANTS) + 1))
+          % ("ok" if not bad and not missed else "%d problems" % (len(bad) + missed), len(CASES) + len(FROM), n, len(PLANTS) + 1 - missed, len(PLANTS) + 1))
     return 1 if bad or missed else 0
 
 

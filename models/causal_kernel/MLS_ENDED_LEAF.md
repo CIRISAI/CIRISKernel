@@ -26,7 +26,10 @@ is a head, and spends KeyPackages.
   Its device stays on the line, and a member realises the end by a Commit on that line.
 - **E7 Largest set.** The kept Commits are the largest set that meets E4 and E5.
 - **E8 A missing row comes first.** A Commit that waits on a row not held says so, before anything here is asked.
-- **E9 A reader's start.** For a reader that has a start, the line is read back to the start and no further.
+- **E9 A reader's start.** For a reader that has a start, the line is read back to the start and no further. A start whose sender's leaf has not ended stands for its
+  reader though a Commit beneath it waits: the reader goes in, and may realise the end on it, which settles the line for everybody. A start the ended leaf sent waits,
+  and does not stand once the end is realised elsewhere. No end takes a start away. Where the reading of a start asks whether another Commit stands (an ask already
+  answered; a Commit that decides against a start), it is asked with the ends read: one that waits or is out does neither.
 - **E10** A reader that does not hold the end reads as before.
 
 ## Answers

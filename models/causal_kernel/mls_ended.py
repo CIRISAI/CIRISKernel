@@ -15,7 +15,9 @@ Planted breaks (MUT), each must fail check_mls_ended.py:
     own_end_named       a Commit that has its own sender's end in its past, and no return after it, stands
     built_on_own_end    what is built on such a Commit stands
     waiting_heads       a waiting Commit is a head
-    waiting_spends      a waiting Commit spends"""
+    waiting_spends      a waiting Commit spends
+    starts_unread       a reader's starts are found without the ends (E9)
+    start_line_read_on  the line of a reader's start is read on below the start"""
 import os
 import sys
 
@@ -75,7 +77,7 @@ class Ended:
     def names(self, i):
         """The Commits it names that its line is read through; none at a start (E9)."""
         only = getattr(self.base, "only_start", None)
-        return [] if only and only(i) else M._names(self.S.by[i])
+        return [] if only and only(i) and "start_line_read_on" not in MUT else [n for n in M._names(self.S.by[i]) if n in self.S.by]
 
     def line(self, i):
         out, todo = set(), [i]
@@ -114,6 +116,11 @@ class Ended:
         waits = {i: frozenset().union(*(open_[x] for x in line[i])) for i in keep}
         return keep, {i: w for i, w in waits.items() if w}
 
+    def stands(self, i):
+        """The verdict as mls.py says one: True, False, ("wait", id). A Commit that waits for an end does not stand (yet)."""
+        v = self.verdict(i)
+        return v if v[0] == "wait" else v[0] == "stands"
+
     def verdict(self, i):
         b = self.base.stands(i)
         if b is not True: return tuple(b) if isinstance(b, tuple) else ("no",)      # E8
@@ -123,7 +130,10 @@ class Ended:
 
 
 def reader(S, room, me=None):
-    return Ended(S, room, _once(S, ("base", room, me), lambda: M._Stands(S, room) if me is None else M._StandsFrom(S, room, me)))
+    return Ended(S, room, _once(S, ("base", room, me, "starts_unread" in MUT), lambda: M._Stands(S, room) if me is None else M._StandsFrom(S, room, me, None if "starts_unread" in MUT else Ended)))
+
+
+def welcome_starts(S, room, me): return M.welcome_starts(S, room, me, Ended)
 
 
 def branch_standing(S, room, commit, me=None): return reader(S, room, me).verdict(commit)
