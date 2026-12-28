@@ -9017,6 +9017,19 @@ pub fn statement_voice_at<R: SeatRow, S: CutSpec<R>>(
     Some(Persons::over(&rows, law, spec, None, kv_of::<R, _>(spec)).statement_voice(kid, iss, own_row))
 }
 
+/// The voice key `k` speaks as over the concluded rows in row `at`'s own causal past, the row included, with no end of the key from outside it.
+/// `None` for a key of two persons and for one that revoked itself there. The reference is `seat.voice_at`.
+pub(crate) fn voice_in_past<R: SeatRow, S: CutSpec<R>>(
+    c: &Concluded<'_, R>,
+    at: usize,
+    law: &SeatLaw,
+    spec: &S,
+    k: &R::Key,
+) -> Option<R::Key> {
+    let rows: Vec<&R> = c.cs().iter().copied().filter(|&q| q == at || c.g.in_past(q, at)).map(|q| c.g.row(q)).collect();
+    Persons::over(&rows, law, spec, None, kv_of::<R, _>(spec)).voice(k)
+}
+
 /// The person key `k` is at row `at` of `c`, as a function of rows (ruled on CIRISConstitution#224), with no
 /// instant: the self roster (an object of kind [`CommunityKind::SelfRoster`]: a person's own key roster, CC
 /// 3.3.6.4, or a voice's room keys in a private room, CC 3.1.3.2) where, in the row's own past, `k` is the genesis
@@ -9799,7 +9812,7 @@ pub(crate) fn reseated_before<R: SeatRow, S: CutSpec<R>>(
 
 /// The concluded revocations of `k`, either lane: a key-lane revocation, a concluded registered self-unseat
 /// ([`crate::key_end::key_ends`] filtered as [`crate::key_end::revoked_at`] reads them).
-fn key_revocations<R: SeatRow + crate::key_end::KeyEndRow>(c: &Concluded<'_, R>, k: &R::Key) -> Vec<usize> {
+pub(crate) fn key_revocations<R: SeatRow + crate::key_end::KeyEndRow>(c: &Concluded<'_, R>, k: &R::Key) -> Vec<usize> {
     crate::key_end::key_ends(c, k, &BTreeSet::new())
         .into_iter()
         .map(|(e, _)| e)

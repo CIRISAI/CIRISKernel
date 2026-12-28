@@ -38,6 +38,7 @@ P0, P1 = C("p0", "d3"), C("p1c", "a", "p0")
 LINE = [P0, P1]
 WB, VB2 = M.withdraws("wb", "b", "vb"), M.vouch("vb2", "b", "b", "f", 0, 99)      # b withdraws its vouch and gives another
 CALL = dict(mls={"gen": 1, "suite": M.S0})
+QCALL = "71" * 32                                                                             # a call id, as the 64 hex digits of its bytes
 
 
 def r_of(end, i="r", prev="p1c", who="a", **kw):
@@ -93,7 +94,7 @@ CASES += [
      {"pe": W("ev3"), "p2": W("ev3"), "xd": W("ev2")}, ("empty",), ("p2", "xd")),
     ("a missing row comes first", LINE + [X, C("x1", "d3", "zz")], {"x1": ("wait", "x1")}, None, None),
     ("a call of the room is a group of its own: a Commit there realises nothing here",
-     [dict(MC.ADDP, **CALL), C("g0", "d3", **CALL), X, C("k0", "a", also=("x",), head=("x",), leaves=NOP, call="q", **CALL)], {"g0": W("x"), "k0": ST_}, None, None),
+     [dict(MC.F, **CALL), dict(MC.ADDP, **CALL), C("g0", "d3", **CALL), dict(X, **CALL), C("k0", "a", also=("x",), head=("x",), leaves=NOP, call=QCALL, **CALL)], {"g0": W("x"), "k0": ST_}, None, None),
 ]
 
 # E9, a reader that starts from a Welcome: b, added by p1c (by a, on top of the ended device's p0, whose tree b does not hold), or by q (by the ended device itself)
@@ -161,6 +162,25 @@ def over_rows():
     for i in ("p0", "p1c", "x1", "x2", "x0"):
         if E.branch_standing(S, "f", i) != ST_ or M.branch_standing(S, "f", i) is not True: bad.append(("no end held", i))
     return bad
+
+
+
+def fixture(with_refs):
+    """`mls_ended.json`: every case above, for the crate (tests/mls_commit.rs). A verdict is true, false, ["wait", id] or ["unrealised", [ends]]."""
+    def say(v):
+        if len(v) == 1: return v[0] == "stands"
+        return [v[0], list(v[1]) if isinstance(v[1], tuple) else v[1]]
+    out = []
+    for nm, rows, me in [(c[0], c[1], None) for c in CASES] + [(c[0], c[1], c[2]) for c in FROM] + [("no end is held", [q for q in CASES[1][1] if q["id"] not in ("x", "r")], None)]:
+        ids = {q["id"]: q for q in BASE + KPS + list(rows)}
+        S, refs, my = state("fx " + nm, rows), {}, me and (me,)
+        cs = [q["id"] for q in rows if q["kind"] == "commit"]
+        h, tips = E.heads(S, "f", cs, my)
+        out.append({"name": nm, "rows": with_refs(list(ids.values()), refs), "refs": refs, "room": "f", "me": list(my or ()), "commits": cs,
+                    "verdicts": {i: say(E.branch_standing(S, "f", i, my)) for i in cs}, "head": [h[0]] + [list(x) if isinstance(x, (list, tuple)) else x for x in h[1:]],
+                    "waiting": {t: list(E.branch_standing(S, "f", t, my)[1]) for t in tips},
+                    "starts": sorted(E.welcome_starts(S, "f", my)) if my else [], "spent": {k: E.spent_by(S, "f", cs, k) for k in ("k1", "k2", "kb")}})
+    return out
 
 
 class Toy(E.Ended):

@@ -1964,8 +1964,21 @@ def fixture_m11(with_refs):
     return out
 
 
-def fixture_m13(with_refs):
-    """The fixture `mls_m13.json` (Part 8): the joiner's reading. `me` is a list of device keys."""
+def fixture_m13(with_refs, ended=None):
+    """The fixture `mls_m13.json` (Part 8): the joiner's reading. `me` is a list of device keys. With `ended` (mls_ended) the answers are said again with
+    the ends of the senders' leaves read (CC 5.1; kernel 0.17.0), and a heads case has `waiting` {tip: ends}."""
+    def stand_want(rows, me, c, want):
+        v = ended.branch_standing(conclude(rows), "f", c, tuple(me)) if ended else None
+        return norm(want) if v is None else {"stands": True, "no": False}.get(v[0], list(v))
+
+    def starts_want(rows, me, want): return sorted(ended.welcome_starts(conclude(rows), "f", tuple(me))) if ended else norm(want)
+
+    def heads_want(rows, me, cs, want):
+        if not ended: return {"want": norm(want)}
+        S = conclude(rows)
+        h, tips = ended.heads(S, "f", cs, tuple(me))
+        return {"want": norm(h), "waiting": {t: list(ended.branch_standing(S, "f", t, tuple(me))[1]) for t in tips}}
+
     def enc(rows):
         refs = {}
         return with_refs(rows, refs), refs
@@ -1986,7 +1999,7 @@ def fixture_m13(with_refs):
             seat_by[x["id"]] = {k: (None if isinstance(at, tuple) or k not in at else next(
                 iter(sorted(q["id"] for q in S.Cs if q["kind"] == "accept" and "~" not in q["id"] and q["signer"] == k
                             and q["id"] in past)), None)) for k in me}
-        return sorted(M.welcome_starts(S, "f", me)), seated, seat_by
+        return starts_want(rows, me, sorted(M.welcome_starts(S, "f", me))), seated, seat_by
 
     def extra(rows, me):
         st, seated, seat_by = derived(rows, me)
@@ -2000,11 +2013,11 @@ def fixture_m13(with_refs):
     for (name, rows, me, c, want) in M13:
         r, refs = enc(rows)
         out["standing"].append(dict({"name": name, "rows": r, "refs": refs, "room": "f", "me": me, "commit": c,
-                                     "want": norm(want)}, **extra(rows, me)))
+                                     "want": stand_want(rows, me, c, want)}, **extra(rows, me)))
     for (name, rows, me, cs, want) in M13_HEADS:
         r, refs = enc(rows)
-        out["heads"].append(dict({"name": name, "rows": r, "refs": refs, "room": "f", "me": me, "commits": cs,
-                                  "want": norm(want)}, **extra(rows, me)))
+        out["heads"].append(dict({"name": name, "rows": r, "refs": refs, "room": "f", "me": me, "commits": cs},
+                                 **heads_want(rows, me, cs, want), **extra(rows, me)))
     for (name, rows, me, c, want) in M13_DELTA:
         r, refs = enc(rows)
         out["delta"].append(dict({"name": name, "rows": r, "refs": refs, "room": "f", "me": me, "commit": c,
@@ -2026,15 +2039,15 @@ def fixture_m13(with_refs):
     # the rule (conditions 1 to 7): the DA cases and DC, and the DM cases that answer under the rule (no candidate switch on)
     for (name, rows, me, want) in DA + DC + [(n, r, m, w) for (n, r, m, fl, w) in DMC if not fl]:
         r, refs = encd(rows)
-        out["starts"].append({"name": name, "rows": r, "refs": refs, "room": "f", "me": me, "want": norm(want)})
+        out["starts"].append({"name": name, "rows": r, "refs": refs, "room": "f", "me": me, "want": starts_want(rows, me, want)})
     for (name, rows, me, c, want) in DAS:
         r, refs = enc(rows)
         out["standing"].append(dict({"name": name, "rows": r, "refs": refs, "room": "f", "me": me, "commit": c,
-                                     "want": norm(want)}, **extra(rows, me)))
+                                     "want": stand_want(rows, me, c, want)}, **extra(rows, me)))
     for (name, rows, me, cs, want) in DAH:
         r, refs = enc(rows)
-        out["heads"].append(dict({"name": name, "rows": r, "refs": refs, "room": "f", "me": me, "commits": cs,
-                                  "want": norm(want)}, **extra(rows, me)))
+        out["heads"].append(dict({"name": name, "rows": r, "refs": refs, "room": "f", "me": me, "commits": cs},
+                                 **heads_want(rows, me, cs, want), **extra(rows, me)))
     return out
 
 
