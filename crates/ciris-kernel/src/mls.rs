@@ -229,6 +229,37 @@ fn withdrawn<R: LeafVouchRow>(
     })
 }
 
+// The person the device `d` vouches for by the vouch at `v` of `vc`, for a Commit whose past is `c` (CC 5.1): the authored-row reading (M10, M10.5)
+// over the rows of the Commit's past and of the vouch's own past alone. The removal or revocation of a device's key, and a second list that
+// names the key, end the link for a Commit only where they are in the Commit's past: the Commits before stand, whoever sent them, and the next
+// takes the leaf out. The reference is `mls._link_person`.
+fn link_person<R, S>(
+    c: &Concluded<'_, R>,
+    vc: &Concluded<'_, R>,
+    law: &SeatLaw,
+    spec: &S,
+    v: usize,
+    d: &R::Key,
+) -> Option<R::Key>
+where
+    R: LeafVouchRow,
+    S: CutSpec<R>,
+{
+    // where no end of `d` is held, a person read from the rows held is the person read from fewer of them
+    if !seat::names_key_end(vc, d) {
+        let held = seat::author_person_at(vc, v, law, spec, d);
+        if held.is_some() {
+            return held;
+        }
+    }
+    let in_c = |q: usize| c.g.idx(vc.g.row(q).id()).is_some_and(|i| c.cs().binary_search(&i).is_ok());
+    let rows: Vec<&R> =
+        vc.cs().iter().copied().filter(|&q| q == v || vc.g.in_past(q, v) || in_c(q)).map(|q| vc.g.row(q)).collect();
+    let both = Concluded::with(vc.g.sub(rows), None);
+    let at = both.g.idx(vc.g.row(v).id())?;
+    seat::author_person_at(&both, at, law, spec, d)
+}
+
 // the live vouches over the concluded set `c`: each device key with the ids of its live vouches for `room` at `t`,
 // for the members `roster` counts as. The one reading [`leaf_vouch_live`] and [`members_at`] share.
 //
@@ -280,10 +311,9 @@ where
         }
         if vouch_link {
             // M10: a Commit reads each vouch's member-to-device link in the VOUCH's own causal past (the device's self-roster
-            // add is never in the Commit's past), through the authored-row reading (M10.5: an end of the device's voice
-            // held in `vc` that does not reach the vouch ends the link); an eviction of the device in the Commit's own
-            // past still removes the leaf. The vouch's past is read in `vc`, the whole held set.
-            if seat::author_person_at(vc, v, law, spec, d).as_ref() != Some(m)
+            // add is never in the Commit's past), through the authored-row reading (`link_person`); an eviction of the device
+            // in the Commit's own past still removes the leaf.
+            if link_person(c, vc, law, spec, v, d).as_ref() != Some(m)
                 || seat::key_evicted_for(c, vc, law, spec, r.id(), d)
             {
                 continue;
@@ -366,7 +396,8 @@ where
 /// not those in the Commit's causal past. M11'' (Constitution, 2026-12-05): an END of a vouch, its withdrawal or a later
 /// vouch of the same device that replaces it, binds a Commit only where the end is in the Commit's causal past: a Commit
 /// with the end in its past stands only where its tree does not carry that leaf under that vouch, a Commit without it is
-/// untouched. The withdrawal is placed at the room's scope, one per room, and a committer names it under `refs.also.cites`
+/// untouched. The same holds for the removal or revocation of the device's key (0.16.0; from 0.6.20 on, one that neither had the vouch in its
+/// past nor named it in `trusted_through` felled every Commit that carried the leaf). The withdrawal is placed at the room's scope, one per room, and a committer names it under `refs.also.cites`
 /// (a Commit that names a Commit with it in its past has it in its own); no `trusted_through` on it. A term's lapse
 /// stays read at the Commit's own `asserted_at`. CC 5.1: "A Commit does not name
 /// vouches ... The vouch is the leaf's door, checked by whoever reads the tree"; a vouch cannot be a cited row, since

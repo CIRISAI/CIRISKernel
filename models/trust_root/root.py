@@ -1330,14 +1330,15 @@ class Root:
         return {k: comb(*[m.get(k, frozenset()) for m in ms]) for k in SUITE_KINDS}
 
     def halt_in_force(self, hid, rd):
-        """(True|False, reason): a halt halts for the reader where its signer is a holder in force there (live,
-        under the same key). A halt counts nobody, so a double signer's halt at that head still halts: losing a say
+        """(True|False, reason): a halt halts for the reader where its signer is a live holder, under the same key, of ANY
+        bundle in force there: beside an open sibling a holder only one of them seats halts too, since a missed halt cannot be
+        recovered and a wrong one costs one fuse (CC 4.2.1.1, ruled 2026-12-27; MUTATION halt_at_fold: the holders common to them). A halt counts nobody, so a double signer's halt at that head still halts: losing a say
         never removes the stop (MUTATION double_signer_halt_suppressed: it does not)."""
         h = self.rows.get(hid)
         if h is None or h["kind"] != "halt": return (False, "halt_unknown")
         hs = self.heads(rd)
         if hs is None: return (False, "genesis_bundle_not_anchored")
-        held = self.live(self.fold(hs)[0])
+        held = self.live(self.fold(hs)[0]) if "halt_at_fold" in MUT else self.live(k for t in hs for k in self.fold([t])[0])
         if h["signer"] not in held and not self.double_signer_key(h["signer"], hs, held, rd):
             return (False, "halt_signer_not_in_force")
         if "double_signer_halt_suppressed" in MUT and self.owner(h["signer"]) in self.no_say(rd):

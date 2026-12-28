@@ -61,6 +61,7 @@
 
 extern crate alloc;
 
+pub mod accord_halt;
 pub mod agent_consent;
 pub mod amendment;
 pub mod audience;

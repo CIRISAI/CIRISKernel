@@ -226,7 +226,7 @@ bytes (the crate cannot see them; `key_end::bytes_retained` and `withdraws::kept
   statement over the sibling and the grant on the one tip are held evidence the other holders can cite when they name
   both tips.
 - A holder's halt is a row of the root's lane with `RootGrant::halts()` true, its signer the holder; `Root::halt_in_force`
-  says whether it halts for a reader. A halt counts nobody, so it halts wherever its signer is a holder in force,
+  says whether it halts for a reader (0.16.0: a holder of ANY bundle in force there, not only one common to them; its life is `accord_halt`). A halt counts nobody, so it halts wherever its signer is a holder in force,
   a rule-6 double signer included. In every count at a head (a grant resolving there, a rule-3 bundle settling
   it) a double signer at that head has no say, under either key, and at a later head it counts as any holder. The
   residual: "a reader stalled at b0 leaves it by acknowledging a bundle that counts over its own past without the
@@ -2409,6 +2409,12 @@ yours (see above) and you gather the Commits of a group.
   the Commit's `asserted_at`) is read as before. Since 0.6.12 and before 0.6.21 the ends were read over the held set, so a
   held withdrawal ended the vouch for every Commit carrying the leaf, past ones included, and the room's chain stopped
   standing for that reader. `members_at` (the Add row) and `leaf_vouch_live` (the instant) are unchanged.
+- **The end of a device's KEY binds only the Commits it is in the past of (0.16.0, CC 5.1).** The removal of a device from its person's list, or the
+  revocation of its key, ends its vouch for a Commit only where that end is in the Commit's causal past; so does a second person's list that names the
+  key. The Commits before it stand, whoever sent them, and the next one takes the leaf out. From 0.6.20 to 0.15.0 an end that neither had the vouch in its
+  past nor named it in `trusted_through` ended the leaf for every Commit that carried it, and the group had no head at that reader. Nothing to do: the
+  answer is read from the rows held, so such a group has its head again. A removal still names the device's vouches in `trusted_through` while nodes on
+  an older kernel read it.
 - **A last-resort KeyPackage (0.6.21, M12).** An `mls:key_package` row may state `last_resort` (literal true):
   `CommitRow::key_package_last_resort() -> bool`, default false. Several standing Commits may cite it and
   `key_package_spent_by` names none: it is never spent. A KeyPackage that states none is consume-once as before.
@@ -2777,6 +2783,26 @@ record or a change of the record (a counted offer of scope `record` that states 
 - Do not return the row's own `policy()`, the act's word, and do not return `private_room()` for `regime_membership()`: that reads the founding row only and cannot say it is unread.
 - Answer `protocol_entrenched()` and `regime_entrenched()` both. `protocol_entrenched()` is the flag the version states: `Some(true)`, or `None` where it states none (`Some(false)` and `None` are one act). A version that names an entrenched head and does not return `Some(true)` concludes nothing, so a host that does not read the flag sees its changes of an entrenched room stop, which is the safe side.
 - A host that answers all three from its rows gets the text's comparison; one that answers none gets the wait between record versions and no other change.
+
+## The life of a halt (`accord_halt`, 0.16.0): what a node records and asks
+
+CC 4.2.1, 4.2.1.1, 4.2.1.3; the rules page is `models/causal_kernel/ACCORD_HALT.md`. Verify reads the rows' bytes and statements and counts the elapsed time; the kernel says which halts stand.
+
+- **Present** each `accord:invoke:constitutional` row held as a `HeldHalt` (its signer; `edge`: whether the node held a live acceptance edge when it admitted the row; `latch`: what the node
+  recorded), and each `accord:lifecycle:confirmed` or `accord:lifecycle:active` row as a `LifecycleRow` (the halt its `refs.target` names, the bundles its `refs.head` names, the keys whose
+  statements are held, `counted`: what the node recorded). Present no notify and no drill: they pause nothing. Present the charter's `halt_fuse_secs` on the bundle.
+- **Present every constitutional row held, each under its own row id.** Two rows that share an `invocation_id` or a nonce are two halts. Never rank them, keep one of them, join them, or clear a latch
+  because another row came. The same holds for lifecycle rows: present each one held, with its own statements only.
+- **Record.** After every accord row and every bundle admitted, and once at start, call `record()` and store what it says before the next one: each latch (elapsed 0, the fuse in force) and each row counted,
+  with the elapsed time it names. Never recompute a stored fuse or a stored count.
+- **Keep the record of a halt that lapsed or was resumed for as long as the row is held.** A held halt with no latch recorded latches when it is asked: a node that never applied it must, and a node that forgot it cannot be told
+  from one that never did. A node that takes this reading over from a latch that kept no record may pause once more, for one fuse at most, for each such row held (side by side, not in a chain); a counted
+  resumption that names the row prevents it.
+- **Elapsed time** is a count no setting of the wall clock moves, carried across restarts. Time the node cannot account for counts as none.
+- **Ask `paused()`** before every effectful act of an agent and before an admitted unit's effect, with the elapsed times of that moment. The agents act only where it is empty. No other
+  code asks it: serving, storing, messages and audiences go on. Raising a deferral to a person is no effectful act.
+- **A gathering screen** asks `count(row)`: `Short` wants more statements, `Waits` a bundle not held, `Replaced` means the holders sign again over the bundles in force.
+- `HaltState::Waits` is no "no": keep the row and ask again when a bundle comes.
 
 ## A key's kind across its records (0.15.1, model first; the crate follows)
 

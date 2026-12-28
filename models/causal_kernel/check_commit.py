@@ -18,7 +18,7 @@ Part 2  branch_standing.   Part 3  commit_delta.   Part 4  key_package_spent_by 
         A Commit names no vouch (CC 5.1): its tree's vouches are the held rows, not those in its past (STANDING).
 Part 5  planted breaks (mls.MUT), each of which must change a case's answer; the seven of the TLA model among them.
 Part 7  a vouch's end binds only the Commits it is in the past of (M11''), a last-resort KeyPackage (M12): M11.1 to M11.7, M12.1,
-        M12.2; the crate fixture mls_m11.json; plants vouch_end_held_whole, vouch_end_unread, last_resort_spent.
+        M12.2; the crate fixture mls_m11.json; plants link_ends_held, vouch_end_held_whole, vouch_end_unread, last_resort_spent.
 Part 8  the joiner reads from its Welcome's Commit (M13): commit_stands_alone, welcome_counts, the starts and the `_from` forms;
         the crate fixture mls_m13.json; plants welcome_reads_ancestry, welcome_kp_unread, start_reads_ancestry, start_free.
 Part 6  the group and suite change (M2, mls.py; the crate fixture mls_m2.json, `fixture_m2`): a Commit stands on the mls {gen, suite}
@@ -388,7 +388,24 @@ M11 = [
     ("M11.7 the stranded device: a fresh vouch and a KeyPackage, the withdrawal cited, the leaf Added again: stands",
      WNR + KP + [V3C, WD3, C1, commit("m117", NV + ("c1", "wd3", "v3c"), prev="c1", cites=("kp3",), at=6)], "m117", True),
 ]
+# the end of a device's KEY binds a Commit only from the Commit's past too (CC 5.1, 0.16.0): EV3N and RV3N neither have the vouch v3 in their past
+# nor name it in `trusted_through`; L2 is a second person's list that names d3
+EV3N = M.ST.unseat("ev3n", "p1", "d3", "self", "S", "group", ("a3",), head=("a3",), policy="self_roster_evict", counted="self", cosigners=("d1", "d2"))
+RV3N = dict(MC.KE.revoke("rv3n", "d3", 3, names=("a3",)), tt=())
+L2 = [MC.found("S2", "z2"), MC.add("l2a", "S2", "d3", ("z2",), ("S2",))]
+wk = lambda *cs: WNR + KP + list(cs)
+M11 += [
+    ("KE.1 a device removed by a row that does not name its vouch: a Commit from before, carrying the leaf, stands", wk(C1, EV3N), "c1", True),
+    ("KE.2 the same for a revocation", wk(C1, RV3N), "c1", True),
+    ("KE.3 a Commit with the removal in its past that keeps the leaf does not stand", wk(C1, EV3N, commit("k3", NV + ("c1", "ev3n"), prev="c1")), "k3", False),
+    ("KE.4 one that takes the leaf out stands on the line", wk(C1, EV3N, commit("k4", NV + ("c1", "ev3n"), prev="c1", leaves=("d1", "d2"))), "k4", True),
+    ("KE.5 a Commit with the revocation in its past that keeps the leaf does not stand", wk(C1, RV3N, commit("k5", NV + ("c1", "rv3n"), prev="c1")), "k5", False),
+    ("KE.6 a second person's list that names the device's key, not in the Commit's past: the Commit stands", wk(C1, *L2), "c1", True),
+    ("KE.7 that list in the Commit's past: the key is nobody's device there", wk(*L2, commit("k7", NV + ("l2a",))), "k7", False),
+]
 M11_HEADS = [
+    ("KE.8 the head after such a removal is the last Commit that stands, and not none", wk(C1, commit("k8", NV + ("c1",), prev="c1", at=6), EV3N), ["c1", "k8"],
+     ("one", "k8")),
     ("M11.3h the room's head after the withdrawal is the Commit that cites it and removes the leaf",
      world(C1, commit("m113", NV + ("wd3", "c1"), prev="c1", leaves=("d1", "d2"), at=6), extra=[WD3]),
      ["c1", "m113"], ("one", "m113")),
@@ -1743,7 +1760,7 @@ def m11_problems():
     return out
 
 
-M11_PLANTS = ["served_by_whole_key", "ended_device_served", "vouch_end_held_whole", "vouch_end_unread", "last_resort_spent", "last_resort_always_served"]
+M11_PLANTS = ["link_ends_held", "served_by_whole_key", "ended_device_served", "vouch_end_held_whole", "vouch_end_unread", "last_resort_spent", "last_resort_always_served"]
 
 
 def m2_answers():

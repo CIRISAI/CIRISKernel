@@ -53,6 +53,7 @@ Planted breaks (MUT), each must change a case of check_mls.py:
     evicted_by_whole_key    any eviction of the device held ends its leaf, whatever return follows (CC 3.3.6.4)
     served_by_whole_key     any eviction of the device held ends its KeyPackage's service, whatever return follows
     vouch_link_in_head_past a Commit reads each vouch's member-to-device link in its own past, not in the vouch's (M10)
+    link_ends_held          a held end of a device's key that is not in a Commit's past ends the leaf in that Commit's tree (0.6.20 to 0.16.0)
     vouch_unread            every device of every seated member is a leaf: no vouch read
     revocation_unread       a revoked device key stays a leaf
     withdraw_unread         a withdrawn vouch stays live
@@ -188,6 +189,16 @@ def _withdrawn(S, v, only=None):
                and WD.admits(WD.row(w["id"], w["signer"]), t, {})[0] == "admitted" for w in S.Cs)
 
 
+def _link_person(S, V, v, d):
+    """The person the device d vouches for by the vouch v, for a Commit whose past is S (CC 5.1): the authored-row reading (M10, M10.5) over the
+    rows of the Commit's past and of the vouch's own past alone. The removal or revocation of a device's key, and a second list that names the key,
+    end the link for a Commit only where they are in the Commit's past: the Commits before stand, whoever sent them, and the next takes the leaf
+    out. V: the rows the vouch is held in. MUTATION link_ends_held: every end held is read (0.6.20 to 0.16.0)."""
+    if "link_ends_held" in MUT: return ST.author_person_at(V, v, d)
+    P = [q for q in V.Cs if q["id"] == v or q["id"] in V.anc[v] or q["id"] in S.C]
+    return ST.author_person_at(CK.State(P, {q["id"]: True for q in P}), v, d)
+
+
 def _evicted_for(S, V, rid, d):
     """The device key d is ended for the row `rid` (a vouch or a KeyPackage, held in V) by an eviction held in S (CC 3.3.6.4: a
     return stands for the row only where it is in the row's own past, after that eviction). S is the past the eviction is read
@@ -225,7 +236,7 @@ def _live(S, room, roster, t, V=None, commit=False):
             # add is never in the Commit's past), through the authored-row reading (M10.5: a held end that does not reach
             # the vouch ends the link); an eviction of the device in the Commit's own past still removes the leaf
             # CC 3.3.6.4: an eviction of the device ends the leaf unless a standing return is in the VOUCH's own past
-            if ST.author_person_at(V, v["id"], d) != m or _evicted_for(S, V, v["id"], d):
+            if _link_person(S, V, v["id"], d) != m or _evicted_for(S, V, v["id"], d):
                 continue
         elif "not_by_member_unread" not in MUT:
             if m not in keys:
