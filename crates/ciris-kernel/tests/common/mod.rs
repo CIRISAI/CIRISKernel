@@ -1188,6 +1188,22 @@ impl CutSpec<TRow> for DictCut {
     ) -> bool {
         ciris_kernel::window::self_roster_stands(c, law, self, l, cut_counts)
     }
+    fn landing_stands_in(
+        &self,
+        c: &ciris_kernel::layers::Concluded<'_, TRow>,
+        law: &ciris_kernel::seat::SeatLaw,
+        l: usize,
+        memo: &ciris_kernel::seat::RosterMemo<String, String>,
+        cut_counts: &dyn Fn(usize) -> bool,
+    ) -> bool {
+        ciris_kernel::window::self_roster_stands(
+            c,
+            law,
+            &ciris_kernel::cut::WithRosters::new(self, memo),
+            l,
+            cut_counts,
+        )
+    }
     fn family_lone_stands(
         &self,
         c: &ciris_kernel::layers::Concluded<'_, TRow>,
@@ -1291,6 +1307,22 @@ impl CutSpec<TRow> for CellCut {
     ) -> bool {
         ciris_kernel::window::self_roster_stands(c, law, self, l, cut_counts)
     }
+    fn landing_stands_in(
+        &self,
+        c: &ciris_kernel::layers::Concluded<'_, TRow>,
+        law: &ciris_kernel::seat::SeatLaw,
+        l: usize,
+        memo: &ciris_kernel::seat::RosterMemo<String, String>,
+        cut_counts: &dyn Fn(usize) -> bool,
+    ) -> bool {
+        ciris_kernel::window::self_roster_stands(
+            c,
+            law,
+            &ciris_kernel::cut::WithRosters::new(self, memo),
+            l,
+            cut_counts,
+        )
+    }
     fn family_lone_stands(
         &self,
         c: &ciris_kernel::layers::Concluded<'_, TRow>,
@@ -1369,6 +1401,22 @@ impl CutSpec<TRow> for ElectCut {
         cut_counts: &dyn Fn(usize) -> bool,
     ) -> bool {
         ciris_kernel::window::self_roster_stands(c, law, self, l, cut_counts)
+    }
+    fn landing_stands_in(
+        &self,
+        c: &ciris_kernel::layers::Concluded<'_, TRow>,
+        law: &ciris_kernel::seat::SeatLaw,
+        l: usize,
+        memo: &ciris_kernel::seat::RosterMemo<String, String>,
+        cut_counts: &dyn Fn(usize) -> bool,
+    ) -> bool {
+        ciris_kernel::window::self_roster_stands(
+            c,
+            law,
+            &ciris_kernel::cut::WithRosters::new(self, memo),
+            l,
+            cut_counts,
+        )
     }
     fn family_lone_stands(
         &self,

@@ -5,7 +5,9 @@
 //! grant rows in the order given and reversed.
 
 mod common;
-use ciris_kernel::epoch::{current, mint_covers, mints, next_epoch, seal_under, EpochGrant, Mint, NextEpoch};
+use ciris_kernel::epoch::{
+    current, mint_covers, mints, next_epoch, rotation_due, seal_under, seal_under_entitled, EpochGrant, Mint, NextEpoch,
+};
 use common::{fixture, report, J};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -15,6 +17,7 @@ struct Grant {
     community: String,
     minter: String,
     epoch: u64,
+    recipient: Option<String>,
 }
 
 impl EpochGrant for Grant {
@@ -33,10 +36,13 @@ impl EpochGrant for Grant {
     fn epoch(&self) -> u64 {
         self.epoch
     }
+    fn recipient(&self) -> Option<&String> {
+        self.recipient.as_ref()
+    }
 }
 
 fn grant(id: &str, minter: &str, epoch: u64) -> Grant {
-    Grant { id: id.to_string(), community: "g".to_string(), minter: minter.to_string(), epoch }
+    Grant { id: id.to_string(), community: "g".to_string(), minter: minter.to_string(), epoch, recipient: None }
 }
 
 fn anc_of(
@@ -78,6 +84,7 @@ fn epoch_replay() {
                     community: g.at("community").s().to_string(),
                     minter: g.at("minter").s().to_string(),
                     epoch: uint(g.at("epoch")),
+                    recipient: None,
                 });
             }
         }
@@ -115,6 +122,50 @@ fn epoch_replay() {
     }
     report("a room's content epochs against check_epoch.py", cases, bad);
     assert_eq!(bad, 0);
+}
+
+/// Who got the key decides whether a new one is due (CC 4.4.3.10, CC 4.4.3.22): `check_epoch.py`'s ENTITLED cases, in either order.
+#[test]
+fn a_rotation_is_due_by_who_got_the_key() {
+    let fx = fixture("epoch.json");
+    let (mut cases, mut bad) = (0usize, 0usize);
+    for case in fx.at("entitled").arr() {
+        let grants: Vec<Grant> = case
+            .at("grants")
+            .arr()
+            .iter()
+            .map(|g| Grant {
+                id: g.at("id").s().to_string(),
+                community: g.at("community").s().to_string(),
+                minter: g.at("minter").s().to_string(),
+                epoch: uint(g.at("epoch")),
+                recipient: g.at("recipient").opt_s(),
+            })
+            .collect();
+        let entitled = case.at("entitled").str_set();
+        let room = case.at("community").s().to_string();
+        for reversed in [false, true] {
+            let mut held: Vec<&Grant> = grants.iter().collect();
+            if reversed {
+                held.reverse();
+            }
+            for (m, want) in case.at("seal").obj() {
+                let got = seal_under_entitled(&held, &room, m, &|k| entitled.contains(k)).map(|x| (x.minter, x.epoch));
+                let want =
+                    if want.is_null() { None } else { Some((want.arr()[0].s().to_string(), uint(&want.arr()[1]))) };
+                cases += 1;
+                if got != want {
+                    bad += 1;
+                    eprintln!("{}: {m} seals under {got:?}, expected {want:?}", case.at("name").s());
+                }
+            }
+        }
+    }
+    report("a rotation is due by who got the key (check_epoch.py)", cases, bad);
+    assert_eq!(bad, 0);
+    assert!(cases >= 20, "{cases}");
+    let none: Mint<'_, Grant> = Mint { minter: "w".to_string(), epoch: 1, rows: Vec::new() };
+    assert!(rotation_due(&none, &|_| true), "a mint with no rows is due");
 }
 
 #[test]

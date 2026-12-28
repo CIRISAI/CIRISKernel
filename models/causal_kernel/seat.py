@@ -3416,6 +3416,7 @@ class Seats:
         # (MUTATION line_void_unlisted: the acts of the first pass not listed as void)
         self.stale = V = (frozenset() if "line_void_unlisted" in MUT else L) | CP.void(S, C, own, checkpoint, rescued=RR, void_heads=RV)     # counted acts built on one that does not count (unless rescued), or behind the reader's line
         V0 = V
+        self.open_requests = frozenset()        # the counted changes of a list whose count is not met here (below)
         self.contested = frozenset()
         if "contested_unread" not in MUT:      # two concurrent widenings spending one acceptance seat nobody
             self.contested = contested_pairs(S, lambda m: m["id"] in V0 or not C.counts(m))
@@ -3437,6 +3438,8 @@ class Seats:
                              and quorum_standing(Cs, lambda i: S.anc[i], q) != "landed")
             # the removals that together would leave a device list with nobody conclude nothing here too (D9b)
             pend |= frozenset(q["id"] for q in Cs if q["id"] in group_void(S) and q["id"] not in V and q["kind"] == "unseat")
+            # a request that is open here is void for this reading, but the landing that carries it is a change (roster_change)
+            self.open_requests = pend - group_void(S)
             if pend:
                 self.stale = V = V | pend | open_window_void(S, Cs, pend, V)
         # a change whose head is a landing that no longer stands is counted over the list as that head reads, like any other (CC
@@ -7570,8 +7573,8 @@ def line_spares(S, r, c):
       beside   r is at c's own head (or at one of the heads c joins) and two or more keys met its count (the count's base there holds two or more: more than half of
                that is two). A change one key carried alone is void beside c: a lost first key's addition at the founding head
                (MUTATION line_beside_one_key: one is enough; line_beside_void: no change stands beside c);
-      merge    a later change that has both in its past is in force by its count over the list as it is without r, so r gives
-               no voice for itself (MUTATIONS line_merge_unread; line_merge_own_voice: counted with r in it)."""
+      merge    a later change that has both in its past is in force by its count over the list as it is without r and
+               without every other change void beside c, so none gives a voice for itself or another (MUTATIONS line_merge_unread; line_merge_own_voice: counted with r in it)."""
     key = (id(S), r["id"], c["id"], "spares", frozenset(MUT))
     got = _STRICT_MEMO.get(key)
     if got is None:
@@ -7579,15 +7582,35 @@ def line_spares(S, r, c):
     return got[1]
 
 
+def met_beside(S, r, c):
+    """Change r stands beside c by itself: at c's own head (or one of the heads c joins), its count met by two or more keys."""
+    if not (set(r["head"]) <= set(c.get("head", ())) and "line_beside_void" not in MUT and self_roster_change(r)
+            and quorum_standing(S.Cs, lambda i: S.anc[i], r) == "landed"): return False
+    P = [x for x in S.Cs if x["id"] in S.anc[r["id"]]]
+    base = counted_keys(P, lambda a, b: a in S.anc.get(b, ()), r["obj"], r["head"], r.get("counted", "member"))[0]
+    return len(base) >= 2 or "line_beside_one_key" in MUT
+
+
+def beside_void(S, q, obj, c):
+    """Row q is a change of list obj beside c (neither in the other's past) that names only heads in c's past and does not stand there
+    by itself (met_beside): a sibling, void for a reader that acknowledged c. A one-day landing is read by its request."""
+    p = S.by.get(q.get("of")) if q["kind"] == "landing" and q.get("says") == "landed" else q
+    if p is None or p.get("obj") != obj or not (self_roster_change(p) or (q is not p and p.get("window") in SELF_ROSTER_POLICIES)):
+        return False
+    if q["id"] == c["id"] or q["id"] in S.anc[c["id"]] or c["id"] in S.anc[q["id"]] or p["id"] == c["id"]: return False
+    heads = p.get("head") or ()
+    return bool(heads) and all(h in S.anc[c["id"]] for h in heads) and not met_beside(S, p, c)
+
+
 def _line_spares(S, r, c):
     anc = lambda i: S.anc[i]
-    if set(r["head"]) <= set(c.get("head", ())) and "line_beside_void" not in MUT and self_roster_change(r) \
-            and quorum_standing(S.Cs, anc, r) == "landed":
-        P = [x for x in S.Cs if x["id"] in S.anc[r["id"]]]
-        base = counted_keys(P, lambda a, b: a in S.anc.get(b, ()), r["obj"], r["head"], r.get("counted", "member"))[0]
-        if len(base) >= 2 or "line_beside_one_key" in MUT: return True
+    if met_beside(S, r, c): return True
     if "line_merge_unread" in MUT: return False
-    on_r = {x["id"] for x in S.Cs if x["id"] == r["id"] or r["id"] in S.anc[x["id"]]}
+    # what the reader holds void beside c gives d no voice and no head: r, every other change one key carried there, and what is built on
+    # one (CC 2.7.8: a version is counted over "the newest counted versions among the heads it names", and a sibling is none for this
+    # reader). Two such changes would else speak for each other (MUTATION line_merge_sibling_voices: r alone is left out)
+    void = {r["id"]} | ({q["id"] for q in S.Cs if beside_void(S, q, r["obj"], c)} if "line_merge_sibling_voices" not in MUT else set())
+    on_r = {x["id"] for x in S.Cs if x["id"] in void or void & S.anc[x["id"]]}
     for d in CP.counted_acts(S, r["obj"]):
         if d["id"] in (r["id"], c["id"]) or not {r["id"], c["id"]} <= set(S.anc[d["id"]]) or not self_roster_change(d): continue
         if "line_merge_own_voice" in MUT:  # planted
@@ -9317,6 +9340,12 @@ def roster_keys(Q, obj, is_key=False):
     return out
 
 
+def list_answer(S, x):
+    """An answer to a counted change of a self roster or a voice's roster: the row that can complete its count."""
+    q = S.by.get(x.get("of")) if x["kind"] == "answer" else None
+    return q is not None and self_roster_change(q)
+
+
 def roster_change(Q, obj, rid, is_key=False):
     """What concluded row `rid` changed on obj's roster, in reading Q (Seats, for a reader or for none): None where the
     row is not held or did not conclude; else (kind, admitted, removed) with kind one of admission, removal,
@@ -9336,11 +9365,20 @@ def roster_change(Q, obj, rid, is_key=False):
     S = Q.S
     if rid not in S.by or not S.C.get(rid): return None
     x = S.by[rid]
-    if x["kind"] not in CHANGE_KINDS: return ("other", frozenset(), frozenset())
+    if x["kind"] not in CHANGE_KINDS and not (list_answer(S, x) and "change_answer_unread" not in MUT):
+        return ("other", frozenset(), frozenset())
     full = "change_full_unread" not in MUT
     out = lambda q: full and (q["id"] in Q.stale or q["id"] in Q.dropped)
     if out(x): return ("other", frozenset(), frozenset())
-    before = [q for q in S.Cs if q["id"] in S.anc[rid] and not out(q)]
+    undone = dead_landings(S, S.Cs, Q.stale) if full and "change_undone_landing" not in MUT else frozenset()
+    if rid in undone: return ("other", frozenset(), frozenset())
+    if full and x["kind"] == "answer" and x["of"] in Q.stale: return ("other", frozenset(), frozenset())    # its count is not met here
+    # a request that is open at this reading is no change, but the landing or the answer that carries it is one: the request is
+    # in what that row is read over (MUTATION change_open_request_void: it is left out, so its landing changes nothing)
+    void = out
+    if "change_open_request_void" not in MUT:
+        void = lambda q: out(q) and q["id"] not in Q.open_requests
+    before = [q for q in S.Cs if q["id"] in S.anc[rid] and not void(q)]
 
     def read(rows):
         st = CK.State(list(rows), {q["id"]: True for q in rows})
@@ -9378,18 +9416,32 @@ def roster_removals(Q, obj, is_key=False):
 
 
 def room_removals(Q, obj):
-    """The removals a writer's mint in room obj must have in its past (CC 4.4.3.22), in row order: obj's own roster
-    removals, and those of the self or voice rosters of each key on obj's roster in Q (rosters_of: the rosters it holds
-    a live seat of over Q's concluded rows): "A device revoked from a member who stays is a removal for this purpose".
-    Only the rosters of the keys seated now are read: a member since removed has its room removal among the first.
-    (MUTATION device_removals_unread: the room's own roster only.)"""
+    """The rows that took a key off room obj's roster or off a member's list, in row order: obj's own roster removals, and those of
+    the self or voice rosters of each key on obj's roster in Q (lists_of): "A device revoked from a member who stays is a removal
+    for this purpose" (CC 4.4.3.22). A member since removed has its room removal among the first. (MUTATION
+    device_removals_unread: the room's own roster only.) WHAT CHANGED, not whether a writer owes a new key: that is read from who got
+    the key (epoch.seal_entitled). A key can go off a list with no row that is a removal (approvals beside each other, an addition
+    undone, its own revocation), and a row by a key that is off the list may be one more removal of it, for ever."""
     out = set(roster_removals(Q, obj))
     if "device_removals_unread" not in MUT:
-        P = list(Q.S.Cs)
-        for k in sorted(roster_keys(Q, obj)):
-            for g in rosters_of(P, k):
-                if g != obj: out |= set(roster_removals(Q, g))
+        for g in lists_of(Q, roster_keys(Q, obj)):
+            if g != obj: out |= set(roster_removals(Q, g))
     return [q["id"] for q in Q.S.Cs if q["id"] in out]
+
+
+def lists_of(Q, members):
+    """The self and voice rosters of the keys `members`: each roster one of them founded, is on, or was ever put on. A member
+    whose first key is off its own list keeps its seat in the room under that key, so the list is not found by the keys live on
+    it (MUTATION lists_by_live_key: it is looked for so)."""
+    S = Q.S
+    if "lists_by_live_key" in MUT:
+        P = list(S.Cs)
+        return sorted({g for k in members for g in rosters_of(P, k)})
+    lists = {g["id"]: g for g in S.Cs if g["kind"] == "offer" and g.get("obj") == g["id"] and kind_of(S.by, g["id"]) in SELF_KINDS}
+    out = set()
+    for q in S.Cs:
+        if q.get("obj") in lists and set(q.get("to") or ()) & members and q["kind"] in ("offer", "open"): out.add(q["obj"])
+    return sorted(out)
 
 
 # the table data/lock_table.tsv (CC 4.5.13, one row a family) reads each class of LOCK_TABLE as (family, label): the one value
