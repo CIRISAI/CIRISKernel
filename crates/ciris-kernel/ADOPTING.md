@@ -2407,6 +2407,8 @@ yours (see above) and you gather the Commits of a group.
   Y that such a Welcome cites is another's and is acknowledged by a row the reader signed. Otherwise (a member added again to a call it took
   part in) give the whole set: an ask is one for the room, and the newest heads and a key's newest rows are read over every group. Where the
   answer is a wait, the row it names may be another of the missing ones.
+  0.17.0: the same rule word for word, for `CommitWait`, `GroupHead::waiting` and the `_from` readings too (`check_call_groups.py`). An end is the room's and is always given; what
+  realises it is a Commit of the group asked about.
 - **`mls::commit_delta(&c, &law, &spec, &who, &room, &commit) -> Result<Delta, Wait<Id>>`**: `delta` from the Commit it extends
   (`prev`; none is the empty group) to the Commit; a Commit that does not stand has one too; `Wait` on that Commit's own unheld names. A node holding a key under the
   epoch of the earlier Commit refuses it while `removes` is not empty.
