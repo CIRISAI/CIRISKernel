@@ -356,7 +356,7 @@ fn verifys_latch_sequences() {
             let rd = Reader { anchor: Some("g".to_string()), thumbs: None, acks: vec![], after: None };
             let mut halts: Vec<HeldHalt<S, S>> = Vec::new();
             let mut rows: Vec<LifecycleRow<S, S>> = Vec::new();
-            // the clock reading at which each halt was latched, each statement counted
+            // the clock reading at which each halt was latched
             let mut since: std::collections::BTreeMap<S, i64> = Default::default();
             let row = |i: &str| LifecycleRow {
                 id: i.to_string(),
@@ -388,9 +388,6 @@ fn verifys_latch_sequences() {
                         l.elapsed = secs(&since[&h.id]);
                     }
                 }
-                for r in rows.iter_mut().filter(|r| r.counted.is_some()) {
-                    r.counted = Some(secs(&since[&r.id]));
-                }
                 if let Some(a) = s.get("apply") {
                     match a.s() {
                         i @ ("halt_constitutional_a1" | "halt_constitutional_b1" | "halt_rotated_a1_seated") => {
@@ -408,7 +405,7 @@ fn verifys_latch_sequences() {
                                     "g2",
                                     &["g".into()],
                                     &after,
-                                    &["b".into(), "c".into()],
+                                    &["a".into(), "b".into()],
                                     vec![("a".into(), "ar".into())],
                                     1,
                                     Some(fuse),
@@ -432,7 +429,7 @@ fn verifys_latch_sequences() {
                     halts.iter_mut().find(|h| h.id == i).expect("held").latch = Some(l);
                 }
                 for (i, l) in rec.counted {
-                    since.insert(i.clone(), now - l as i64 * 1000);
+                    // the halt's own age when the statement was counted: written down once, it does not grow
                     rows.iter_mut().find(|r| r.id == i).expect("held").counted = Some(l);
                 }
                 let Some(want) = s.get("paused") else { continue };
