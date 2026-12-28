@@ -187,6 +187,7 @@ the party of an ended key's revocation (check_key_person.py)
 a vouch's end and a last-resort KeyPackage (check_commit.py Part 7)
 a joiner reads from its Welcome's Commit (check_commit.py Part 8)
 a reader decided against (check_commit.py Part 9)
+a Commit of a leaf that has ended (check_mls_ended.py)
 a key ever bound (route_row.py EVER)
 a key linked to a bound key (route_row.py LINKED)
 the keys one step from a key (check_owner_lane.py O12)
@@ -241,3 +242,4 @@ the pass's memo of the lock against the model's rows concluded
 a key's kind across its records (check_key_kind.py)
 the lock's shortcuts against the seats
 the life of a halt (check_accord_halt.py)
+Verify's latch sequences (v2 and v3)

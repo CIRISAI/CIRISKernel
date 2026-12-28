@@ -1,5 +1,23 @@
 # Changelog — ciris-kernel
 
+## [0.17.0]
+
+Pinned text: CIRISConstitution `v1.0-rc24` (`c44b7c16`). The rule is CC 5.1, "A Commit of a leaf that has ended", in its next edition.
+
+**What a user notices.** Somebody who left a room, or was removed, no longer changes its encrypted group. A member who is added at the same moment as somebody is removed gets in all the same.
+
+**New rule: a Commit of a leaf that has ended** (`models/causal_kernel/MLS_ENDED_LEAF.md`, E1 to E10; CIRISKernel#172). A Commit was read at the roster head it names, so a device whose member was
+removed could name an older head: its Commit stood, was a head and spent KeyPackages. Now, from the moment a reader holds the end (a removal or resignation, the removal or revocation of the device's
+key, the withdrawal of its vouch), the Commits that device sent without it in their past wait until a member's Commit realises the end. Beneath such a Commit they stand as history; beside it they do
+not stand. A device that names its own end commits again only after its return.
+
+**Changed signatures (the build stops at each, on purpose).**
+- `mls::branch_standing`, `branch_standing_from`: `Result<bool, CommitWait<Id>>`. `CommitWait::Row(id)`: ask for the row. `CommitWait::Unrealised(ends)`: nothing to ask for; a member commits.
+- `mls::commit_head`, `commit_head_from`: `GroupHead { head, waiting }`. `head` is the `CommitHead` of before. `waiting` holds the tips of the lines that wait, each with the ends to realise.
+
+**Changed answers.** `key_package_spent_by`, `key_package_spent`, `key_package_served`: a Commit that waits, or is out, spends nothing. `welcome_starts`: a Commit that waits or is out answers no ask
+and decides against nothing. Unchanged: `commit_stands_alone`, `welcome_counts`, `commit_delta`, `members_for_commit`. Where no such end is held, every answer is the one of 0.16.0. See ADOPTING.
+
 ## [0.16.0]
 
 Pinned text: CIRISConstitution `v1.0-rc24` (`c44b7c16`). The halt's rules are settled with the Constitution (2026-12-27) and get their sentences in its next edition.

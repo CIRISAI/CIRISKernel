@@ -695,12 +695,21 @@ def _group(r):
     return ((r.get("mls") or {}).get("gen"), r.get("call"))
 
 
+class _Loose:
+    """`_Stands.loose` under the name `stands`."""
+
+    def __init__(self, base): self.stands = base.loose
+
+
 class _ArmsCtx:
     """What the start arms read over S, found once per call: the Commits that stand by the full reading."""
 
-    def __init__(self, S, room, me):
+    def __init__(self, S, room, me, ends=None):
+        # `ends` (mls_ended.Ended): "stands" is read with the ends of the senders' leaves (CC 5.1), in the full reading and in the one that needs no tree
         full = _Stands(S, room)
         self.S, self.room, self.full, self.me = S, room, full, me
+        self.loose = full.loose if ends is None else ends(S, room, _Loose(full)).stands
+        if ends is not None: full = ends(S, room, full)
         self.commits = [r for r in S.Cs if r["kind"] == "commit"]
         self.standing = {r["id"] for r in self.commits if full.stands(r["id"]) is True}
         self.mine = [r for r in S.Cs if r["signer"] in me]                    # every held row signed by a key of `me` (by DEVICE)
@@ -848,7 +857,7 @@ def welcome_start_arms(S, room, me, w, ctx):
     return False
 
 
-def welcome_starts(S, room, me):
+def welcome_starts(S, room, me, ends=None):
     """The starts for the reader holding the device keys `me` (a SET: the union over all of them): the Commits cited by a held
     Welcome whose Commit spends a KeyPackage signed by a key of `me`, that key a device serving the Welcome's member (CC 5.1:
     a Welcome for a sibling device of the same member gives no start; `_welcome_devices`), and which counts (a wait does not make a start) and for which
@@ -871,7 +880,7 @@ def welcome_starts(S, room, me):
         cands = [w for w in S.Cs if w["kind"] == "welcome" and w.get("cites") is not None and spends_mine(w) and mine(w)]
     if not cands:
         return set()
-    ctx = _ArmsCtx(S, room, me)
+    ctx = _ArmsCtx(S, room, me, ends)
     ctx.cands = {w["cites"] for w in cands}
     base = {w["cites"] for w in cands if welcome_start_arms(S, room, me, w, ctx)}
     if "decided_against_off" in MUT:
@@ -927,7 +936,7 @@ def decided_against_arm(S, me, w, ctx, starts):
     elif "da_x_not_standing" in MUT:                     # X stands alone
         stands = lambda i: ctx.full.alone(i) is True
     else:                                                # X and its chain stand by every check that needs no tree
-        stands = lambda i: ctx.full.loose(i) is True
+        stands = lambda i: ctx.loose(i) is True
     xs = sorted(x["id"] for x in ctx.commits if stands(x["id"]))
     xs = [i for i in xs if "da_cited_unrelated" in MUT or i == y or i in past(y)]
     if "da_head_unread" not in MUT:
@@ -1089,10 +1098,10 @@ class _StandsFrom:
     for the candidate Welcomes). `only_start`: the Commit stands for the reader ONLY because it is a start (M13': it shadows
     none of the Commits it names in the head reading)."""
 
-    def __init__(self, S, room, me):
+    def __init__(self, S, room, me, ends=None):
         self.base = _Stands(S, room)
         self.S, self.memo = S, {}
-        self.starts = welcome_starts(S, room, me)       # found once per call
+        self.starts = welcome_starts(S, room, me, ends)       # found once per call
 
     def only_start(self, i):
         return i in self.starts and self.base.stands(i) is not True

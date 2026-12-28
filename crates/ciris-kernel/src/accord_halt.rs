@@ -67,7 +67,7 @@ pub struct LifecycleRow<I, K> {
     /// The keys whose statements are held.
     pub voices: Vec<K>,
     /// Where the kernel once called it counted ([`Count::Counted`]): the elapsed seconds of its halt then (0 where the halt had not come). It stays
-    /// counted whatever bundle follows.
+    /// counted whatever bundle follows. Hand in the number [`Halts::record`] gave, unchanged: it does not grow with the clock, as [`Latch::elapsed`] does.
     pub counted: Option<u64>,
 }
 

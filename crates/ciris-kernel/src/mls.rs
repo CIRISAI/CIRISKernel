@@ -85,6 +85,12 @@
 //! with every Commit it names standing for the reader; recursion stops at a start. No counting Welcome for `me`: exactly the
 //! plain readings, at the cost of one pass over the held rows.
 //!
+//! **A Commit of a leaf that has ended** (0.17.0, CC 5.1; `models/causal_kernel/MLS_ENDED_LEAF.md`, `mls_ended.py`). A leaf ends by a held row: the removal or
+//! resignation of its member, the removal or revocation of its device's key, the withdrawal of its vouch. A Commit whose sender's leaf has such an end that is not in
+//! the Commit's past waits ([`CommitWait::Unrealised`]) until a Commit of the same group that has the end in its past, and is not itself such a Commit, stands: beneath
+//! that one it stands as history, elsewhere it does not stand, nor does what is built on it. A Commit that has its own sender's end in its past stands only with a return
+//! after it there too. A line is read back to a reader's start and no further. A reader that holds no such end reads as before.
+//!
 //! **A Commit that arrives before something it names does not stand until that arrives** (RULE.md: "No refusal is named
 //! for it"): a Commit with an unheld name (head, prev, further_prev or a cite) is no candidate in [`commit_head`] and
 //! spends no KeyPackage, so no Commit of anyone's can freeze a group's head by naming a row nobody holds. On a single
@@ -213,6 +219,11 @@ fn withdrawn<R: LeafVouchRow>(
     who: &Parties<'_, R::Key, R::Id>,
     only: Option<&Concluded<'_, R>>,
 ) -> bool {
+    withdrawals(c, v, who).into_iter().any(|w| only.is_none_or(|p| p.g.idx(c.g.row(w).id()).is_some()))
+}
+
+// the admitted withdrawals of the vouch `v` among the concluded rows of `c`
+fn withdrawals<R: LeafVouchRow>(c: &Concluded<'_, R>, v: usize, who: &Parties<'_, R::Key, R::Id>) -> Vec<usize> {
     let vr = c.g.row(v);
     let past = |a: &R::Id, b: &R::Id| -> Result<bool, R::Id> {
         match (c.g.idx(a), c.g.idx(b)) {
@@ -221,12 +232,11 @@ fn withdrawn<R: LeafVouchRow>(
             (_, None) => Err(b.clone()),
         }
     };
-    c.cs().iter().any(|&w| {
-        let wr = c.g.row(w);
-        wr.vouch_withdraws() == Some(vr.id())
-            && only.is_none_or(|p| p.g.idx(wr.id()).is_some())
-            && withdraws::admits(&AsWithdraw(wr), &AsWithdraw(vr), &past, who).is_ok()
-    })
+    let ends = |w: &usize| {
+        let wr = c.g.row(*w);
+        wr.vouch_withdraws() == Some(vr.id()) && withdraws::admits(&AsWithdraw(wr), &AsWithdraw(vr), &past, who).is_ok()
+    };
+    c.cs().iter().copied().filter(ends).collect()
 }
 
 // The person the device `d` vouches for by the vouch at `v` of `vc`, for a Commit whose past is `c` (CC 5.1): the authored-row reading (M10, M10.5)
@@ -581,6 +591,355 @@ pub enum CommitHead<I> {
     Waits(I),
 }
 
+/// The heads of a group's Commits and, beside them, the tips of the lines that wait ([`commit_head`], [`commit_head_from`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct GroupHead<I: Ord> {
+    /// The heads over the Commits that stand. A Commit beneath a waiting line may be one of them: extending it leaves that line.
+    pub head: CommitHead<I>,
+    /// The tips of the lines that wait for an end to be realised, each with the ends (row ids). A device stays on its line; a member realises an
+    /// end by a Commit on the tip with that end in its past. Empty where nothing waits.
+    pub waiting: BTreeMap<I, BTreeSet<I>>,
+}
+
+/// Why a Commit does not stand yet ([`branch_standing`], [`branch_standing_from`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum CommitWait<I: Ord> {
+    /// A row is not held (the least missing id): ask for it. Said before anything else.
+    Row(I),
+    /// A sender on the Commit's line has ended, the reader holds these ends (row ids), and no standing Commit has realised one: nothing to ask
+    /// for. The Commit heads nothing, spends nothing and gives no new key; a key derived before stays in use, and nobody leaves the line.
+    Unrealised(BTreeSet<I>),
+}
+
+// "stands by the other rules" (CC 5.1), what the reading of ended leaves ([`Ended`]) is read over
+trait Base<R: CommitRow> {
+    fn stands(&mut self, id: &R::Id) -> Result<bool, R::Id>;
+    // whether the Commit stands ONLY because it is a start of the reader: its line ends there
+    fn only_start(&mut self, _: &R::Id) -> bool {
+        false
+    }
+}
+
+impl<R, S> Base<R> for Stands<'_, '_, '_, R, S>
+where
+    R: CommitRow + Dated<Instant = <R as KeyEndRow>::T>,
+    S: CutSpec<R>,
+{
+    fn stands(&mut self, id: &R::Id) -> Result<bool, R::Id> {
+        Stands::stands(self, id)
+    }
+}
+
+// [`Stands::loose`] as a base: the reading that needs no tree
+struct Loose<'x, 'a, 'b, 'w, R: CommitRow, S>(&'x mut Stands<'a, 'b, 'w, R, S>);
+
+impl<R, S> Base<R> for Loose<'_, '_, '_, '_, R, S>
+where
+    R: CommitRow + Dated<Instant = <R as KeyEndRow>::T>,
+    S: CutSpec<R>,
+{
+    fn stands(&mut self, id: &R::Id) -> Result<bool, R::Id> {
+        self.0.loose(id)
+    }
+}
+
+impl<R, S> Base<R> for StandsFrom<'_, '_, '_, R, S>
+where
+    R: WelcomeRow + Dated<Instant = <R as KeyEndRow>::T>,
+    S: CutSpec<R>,
+{
+    fn stands(&mut self, id: &R::Id) -> Result<bool, R::Id> {
+        StandsFrom::stands(self, id)
+    }
+    fn only_start(&mut self, id: &R::Id) -> bool {
+        StandsFrom::only_start(self, id)
+    }
+}
+
+// one group of a room: the objects its Commits' heads are of, the generation, the call
+type GroupOf<R> = (BTreeSet<Obj<<R as crate::Row>::Id, <R as crate::Row>::Key>>, Option<u64>, Option<[u8; 32]>);
+// what the reading of one group's ended leaves finds: the Commits kept, and those of them that wait with the ends
+type Kept = (BTreeSet<usize>, BTreeMap<usize, BTreeSet<usize>>);
+
+// The Commits of a leaf that has ended (CC 5.1; `models/causal_kernel/MLS_ENDED_LEAF.md` E1 to E10), read over a [`Base`]. The ends are read once;
+// `clear` drops what depends on the base. The reference is `mls_ended.Ended`.
+struct Ended<'a, 'b, 'w, R: CommitRow, S> {
+    c: &'b Concluded<'a, R>,
+    law: &'b SeatLaw,
+    spec: &'b S,
+    who: &'b Parties<'w, R::Key, R::Id>,
+    room: &'b Obj<R::Id, R::Key>,
+    // the rows that unseat a member from the room, with whom
+    unseats: Option<Vec<(usize, BTreeSet<R::Key>)>>,
+    // the ends of a device: of its key, and of its vouches for the room
+    device: BTreeMap<R::Key, BTreeSet<usize>>,
+    ends: BTreeMap<usize, BTreeSet<usize>>,
+    // whether a Commit of the line down from this one has an end of its sender's leaf held (depends on the base: a line ends at a start)
+    touched: BTreeMap<usize, bool>,
+    groups: BTreeMap<GroupOf<R>, Kept>,
+}
+
+impl<'a, 'b, 'w, R, S> Ended<'a, 'b, 'w, R, S>
+where
+    R: CommitRow + Dated<Instant = <R as KeyEndRow>::T>,
+    S: CutSpec<R>,
+{
+    fn new(
+        c: &'b Concluded<'a, R>,
+        law: &'b SeatLaw,
+        spec: &'b S,
+        who: &'b Parties<'w, R::Key, R::Id>,
+        room: &'b Obj<R::Id, R::Key>,
+    ) -> Self {
+        Ended {
+            c,
+            law,
+            spec,
+            who,
+            room,
+            unseats: None,
+            device: BTreeMap::new(),
+            ends: BTreeMap::new(),
+            touched: BTreeMap::new(),
+            groups: BTreeMap::new(),
+        }
+    }
+
+    // forget what was read over one base, before another is read; the ends stay
+    fn clear(&mut self) {
+        self.touched.clear();
+        self.groups.clear();
+    }
+
+    // E1: the held ends of the leaf that sent the Commit at `i`: a removal or resignation of the member it spoke for in the Commit's own past, the
+    // removal or revocation of its key, the withdrawal of its vouch for the room. A term's lapse and a replaced vouch are none.
+    fn ends_of(&mut self, i: usize) -> BTreeSet<usize> {
+        if let Some(e) = self.ends.get(&i) {
+            return e.clone();
+        }
+        let (c, room) = (self.c, self.room);
+        let d = c.g.row(i).signer();
+        let mut out = self.ends_of_device(d);
+        if self.unseats.is_none() {
+            let seats = Seats::new(c, self.law, self.spec, None);
+            let of = |(id, ch): (R::Id, seat::RosterChange<R::Key>)| {
+                ch.unseats().then(|| Some((c.g.idx(&id)?, ch.removed())))?
+            };
+            self.unseats = Some(seat::roster_changes(&seats, room).into_iter().filter_map(of).collect());
+        }
+        let unseats = self.unseats.as_deref().unwrap_or(&[]);
+        if !unseats.is_empty() {
+            let member = seat::voice_in_past(c, i, self.law, self.spec, d).unwrap_or_else(|| d.clone());
+            out.extend(unseats.iter().filter(|(_, ks)| ks.contains(d) || ks.contains(&member)).map(|e| e.0));
+        }
+        self.ends.insert(i, out.clone());
+        out
+    }
+
+    fn ends_of_device(&mut self, d: &R::Key) -> BTreeSet<usize> {
+        if let Some(e) = self.device.get(d) {
+            return e.clone();
+        }
+        let (c, room) = (self.c, self.room);
+        let mut out: BTreeSet<usize> = seat::key_evictions(c, self.law, self.spec, d).into_iter().collect();
+        out.extend(seat::key_revocations(c, d));
+        for &v in c.cs() {
+            let r = c.g.row(v);
+            if r.is_leaf_vouch() && r.signer() == d && r.vouch_room().as_ref() == Some(room) {
+                out.extend(withdrawals(c, v, self.who));
+            }
+        }
+        self.device.insert(d.clone(), out.clone());
+        out
+    }
+
+    // E2b: the Commit's own past ends its sender's leaf and holds no return after that end: the leaf is none that a tree read at that past may hold
+    fn sender_ended(&mut self, i: usize) -> bool {
+        let c = self.c;
+        if !self.ends_of(i).iter().any(|&e| c.g.in_past(e, i)) {
+            return false;
+        }
+        // the roster is the whole past's, not the one at the head the Commit names: a leaf that has ended may name an older head
+        let r = c.g.row(i);
+        let past: Vec<&R> =
+            c.g.ancestors(i).iter().filter(|q| c.cs().binary_search(q).is_ok()).map(|q| c.g.row(q)).collect();
+        let sub = Concluded::with(c.g.sub(past), None);
+        let roster = seat::live_roster(&sub, self.law, self.spec, self.room);
+        !live_in(&sub, c, self.law, self.spec, self.who, &roster, self.room, r.asserted_at(), true)
+            .contains_key(r.signer())
+    }
+
+    // the Commits (held) that the one at `i` names, where its line goes on: none at a start (E9)
+    fn below(&self, base: &mut dyn Base<R>, i: usize) -> Vec<usize> {
+        let r = self.c.g.row(i);
+        if base.only_start(r.id()) {
+            return Vec::new();
+        }
+        r.commit_prev().into_iter().chain(r.commit_further_prev()).filter_map(|n| self.c.g.idx(n)).collect()
+    }
+
+    fn touched(&mut self, base: &mut dyn Base<R>, i: usize) -> bool {
+        if let Some(&t) = self.touched.get(&i) {
+            return t;
+        }
+        self.touched.insert(i, false);
+        let t = !self.ends_of(i).is_empty() || self.below(base, i).into_iter().any(|n| self.touched(base, n));
+        self.touched.insert(i, t);
+        t
+    }
+
+    // E3: the group of a Commit. Of a head that founds a room the object is the row itself
+    fn group(&self, i: usize) -> GroupOf<R> {
+        let g = &self.c.g;
+        let r = g.row(i);
+        let of = |h: &R::Id| g.idx(h).map(|x| g.row(x).obj().unwrap_or_else(|| Obj::Row(h.clone())));
+        (r.head().iter().filter_map(of).collect(), r.commit_mls().map(|m| m.gen), r.commit_call())
+    }
+
+    // E4 to E7 over one group: from every Commit that stands by the other rules, down to the largest set
+    fn read(
+        &self,
+        base: &mut dyn Base<R>,
+        of: &GroupOf<R>,
+        ended: &mut dyn FnMut(usize) -> (BTreeSet<usize>, bool),
+    ) -> Kept {
+        let c = self.c;
+        let st: Vec<usize> = c
+            .cs()
+            .iter()
+            .copied()
+            .filter(|&i| c.g.row(i).is_commit() && self.group(i) == *of && base.stands(c.g.row(i).id()) == Ok(true))
+            .collect();
+        let below: BTreeMap<usize, Vec<usize>> = st.iter().map(|&i| (i, self.below(base, i))).collect();
+        // `st` with what a Commit names before it: the order the lines are walked up in
+        let order = up_the_lines(&below);
+        // E2b: what names an end of its own sender's leaf, and no return, falls with all that is built on it
+        let mut lacks: BTreeMap<usize, BTreeSet<usize>> = BTreeMap::new();
+        for &i in &order {
+            let (ends, own) = ended(i);
+            if !own && below[&i].iter().all(|n| lacks.contains_key(n)) {
+                lacks.insert(i, ends.into_iter().filter(|&e| !c.g.in_past(e, i)).collect());
+            }
+        }
+        let all: BTreeSet<usize> = lacks.values().flatten().copied().collect();
+        // E3: what each Commit that is not stale realises
+        let realises: BTreeMap<usize, BTreeSet<usize>> = lacks
+            .iter()
+            .filter(|(_, l)| l.is_empty())
+            .map(|(&i, _)| (i, all.iter().copied().filter(|&e| c.g.in_past(e, i)).collect()))
+            .collect();
+        let done: BTreeSet<usize> = realises.values().flatten().copied().collect();
+        let mut keep: BTreeSet<usize> = lacks.keys().copied().collect();
+        let mut settled: BTreeSet<usize>;
+        loop {
+            // the ends realised at or above each Commit by the kept ones, walked down the lines
+            let mut above: BTreeMap<usize, BTreeSet<usize>> = BTreeMap::new();
+            for i in order.iter().rev().filter(|i| keep.contains(i)) {
+                let mut mine = above.remove(i).unwrap_or_default();
+                mine.extend(realises.get(i).into_iter().flatten().copied());
+                for n in &below[i] {
+                    above.entry(*n).or_default().extend(mine.iter().copied());
+                }
+                above.insert(*i, mine);
+            }
+            settled =
+                keep.iter().copied().filter(|i| above.get(i).is_some_and(|a| !a.is_disjoint(&lacks[i]))).collect();
+            // E5: out where an end it lacks is realised and it is not settled, with what is built on it
+            let mut next: BTreeSet<usize> = BTreeSet::new();
+            for &i in order.iter().filter(|i| keep.contains(i)) {
+                if below[&i].iter().all(|n| next.contains(n)) && (lacks[&i].is_disjoint(&done) || settled.contains(&i))
+                {
+                    next.insert(i);
+                }
+            }
+            if next == keep {
+                break;
+            }
+            keep = next;
+        }
+        // E6: what lacks only ends nobody realised waits, and so does what is built on it
+        let mut waits: BTreeMap<usize, BTreeSet<usize>> = BTreeMap::new();
+        for &i in order.iter().filter(|i| keep.contains(i)) {
+            let mut w = if settled.contains(&i) { BTreeSet::new() } else { lacks[&i].clone() };
+            for n in &below[&i] {
+                w.extend(waits.get(n).into_iter().flatten().copied());
+            }
+            if !w.is_empty() {
+                waits.insert(i, w);
+            }
+        }
+        (keep, waits)
+    }
+
+    // the verdict of a Commit: E8 a row not held first, then the base, then the ends
+    fn stands(&mut self, base: &mut dyn Base<R>, id: &R::Id) -> Result<bool, CommitWait<R::Id>> {
+        if !base.stands(id).map_err(CommitWait::Row)? {
+            return Ok(false);
+        }
+        let i = self.c.g.idx(id).expect("a standing Commit is held");
+        // no end of a sender on its line is held: nothing here says otherwise (E10)
+        if !self.touched(base, i) {
+            return Ok(true);
+        }
+        let of = self.group(i);
+        if !self.groups.contains_key(&of) {
+            let mut facts: BTreeMap<usize, (BTreeSet<usize>, bool)> = BTreeMap::new();
+            for &q in self.c.cs() {
+                if self.c.g.row(q).is_commit() && self.group(q) == of {
+                    facts.insert(q, (self.ends_of(q), self.sender_ended(q)));
+                }
+            }
+            let kept = self.read(base, &of, &mut |q| facts.remove(&q).unwrap_or_default());
+            self.groups.insert(of.clone(), kept);
+        }
+        let (keep, waits) = &self.groups[&of];
+        match waits.get(&i) {
+            _ if !keep.contains(&i) => Ok(false),
+            None => Ok(true),
+            Some(w) => Err(CommitWait::Unrealised(w.iter().map(|&e| self.c.g.row(e).id().clone()).collect())),
+        }
+    }
+
+    // the heads of `commits` over what stands, and the tips of the lines that wait
+    fn head(&mut self, base: &mut dyn Base<R>, commits: &BTreeSet<R::Id>) -> GroupHead<R::Id> {
+        let mut tips: BTreeMap<R::Id, BTreeSet<R::Id>> = BTreeMap::new();
+        let head = head_by(self.c, commits, |id| {
+            let only = base.only_start(id);
+            match self.stands(base, id) {
+                Ok(b) => (Ok(b), only),
+                Err(CommitWait::Row(w)) => (Err(w), only),
+                Err(CommitWait::Unrealised(e)) => {
+                    tips.insert(id.clone(), e);
+                    (Ok(false), only)
+                }
+            }
+        });
+        // a waiting Commit that a kept one builds on is no tip (what is built on it waits too)
+        let named: BTreeSet<usize> =
+            tips.keys().filter_map(|id| self.c.g.idx(id)).flat_map(|i| self.below(base, i)).collect();
+        tips.retain(|id, _| self.c.g.idx(id).is_some_and(|i| !named.contains(&i)));
+        GroupHead { head, waiting: tips }
+    }
+}
+
+// The keys of `below` in an order that puts what a Commit names before it (names outside the map are left out of the walk)
+fn up_the_lines(below: &BTreeMap<usize, Vec<usize>>) -> Vec<usize> {
+    let mut seen: BTreeSet<usize> = BTreeSet::new();
+    let mut out: Vec<usize> = Vec::with_capacity(below.len());
+    for &top in below.keys() {
+        let mut todo: Vec<(usize, bool)> = alloc::vec![(top, false)];
+        while let Some((i, done)) = todo.pop() {
+            if done {
+                out.push(i);
+            } else if below.contains_key(&i) && seen.insert(i) {
+                todo.push((i, true));
+                todo.extend(below[&i].iter().map(|&n| (n, false)));
+            }
+        }
+    }
+    out
+}
+
 // whether Commits stand over the concluded set `c`, memoised: `Err(id)` is a wait on `id`
 struct Stands<'a, 'b, 'w, R: CommitRow, S> {
     c: &'b Concluded<'a, R>,
@@ -829,9 +1188,10 @@ where
 }
 
 /// Whether the Commit `commit` stands (see the module): a call key is derived only from a standing branch. A standing
-/// Commit need not be a head. `Err(Wait(x))` (the least missing id) where the Commit, a row it cites (head, prev,
+/// Commit need not be a head. `Err(CommitWait::Unrealised(ends))` where a sender on its line has ended and no standing Commit has realised it (0.17.0; read
+/// after every row is held). `Err(CommitWait::Row(x))` (the least missing id) where the Commit, a row it cites (head, prev,
 /// further_prev, a KeyPackage) or a Commit it names, through its lineage, is not held; that is per Commit. The
-/// reference is `mls.branch_standing`.
+/// reference is `mls_ended.branch_standing` over `mls.branch_standing`.
 pub fn branch_standing<R, S>(
     c: &Concluded<'_, R>,
     law: &SeatLaw,
@@ -839,20 +1199,20 @@ pub fn branch_standing<R, S>(
     who: &Parties<'_, R::Key, R::Id>,
     room: &Obj<R::Id, R::Key>,
     commit: &R::Id,
-) -> Result<bool, Wait<R::Id>>
+) -> Result<bool, CommitWait<R::Id>>
 where
     R: CommitRow + Dated<Instant = <R as KeyEndRow>::T>,
     S: CutSpec<R>,
 {
-    Stands::new(c, law, spec, who, room).stands(commit).map_err(Wait)
+    Ended::new(c, law, spec, who, room).stands(&mut Stands::new(c, law, spec, who, room), commit)
 }
 
 /// The heads of the Commits `commits` (the group's, as the caller gathered them): the standing Commits that no standing
 /// Commit names in `prev` or `further_prev`. [`CommitHead::Empty`] where none stands. Two Commits on one predecessor are
 /// both heads ([`CommitHead::Fork`]) until a later Commit names both; no instant, arrival order or digest picks one.
 /// A Commit with an unheld name (or not held itself) does not stand and is no candidate: the others are decided without
-/// it. [`CommitHead::Waits`] (the least missing id) only where none stands and one waits. The reference is
-/// `mls.commit_head`.
+/// it. [`CommitHead::Waits`] (the least missing id) only where none stands and one waits. Beside the heads, [`GroupHead::waiting`]: the tips of the lines
+/// that wait for an end to be realised (0.17.0), which are no heads. The reference is `mls_ended.heads` over `mls.commit_head`.
 pub fn commit_head<R, S>(
     c: &Concluded<'_, R>,
     law: &SeatLaw,
@@ -860,13 +1220,12 @@ pub fn commit_head<R, S>(
     who: &Parties<'_, R::Key, R::Id>,
     room: &Obj<R::Id, R::Key>,
     commits: &BTreeSet<R::Id>,
-) -> CommitHead<R::Id>
+) -> GroupHead<R::Id>
 where
     R: CommitRow + Dated<Instant = <R as KeyEndRow>::T>,
     S: CutSpec<R>,
 {
-    let mut st = Stands::new(c, law, spec, who, room);
-    head_by(c, commits, |id| (st.stands(id), false))
+    Ended::new(c, law, spec, who, room).head(&mut Stands::new(c, law, spec, who, room), commits)
 }
 
 // the heads of `commits`, standing read by `stands` ([`commit_head`], [`commit_head_from`]): the answer, and whether the
@@ -958,6 +1317,7 @@ where
         return out;
     }
     let mut st = Stands::new(c, law, spec, who, room);
+    let mut ended = Ended::new(c, law, spec, who, room);
     for id in commits {
         let Some(i) = st.held(id) else { continue };
         let r = c.g.row(i);
@@ -967,7 +1327,7 @@ where
         if c.g.idx(package).is_some_and(|x| !kp_suite_is(c.g.row(x), r)) {
             continue;
         }
-        if matches!(st.stands(id), Ok(true)) {
+        if ended.stands(&mut st, id) == Ok(true) {
             out.insert(id.clone());
         }
     }
@@ -1200,10 +1560,12 @@ where
         let cands = starts.clone();
         if !starts.is_empty() {
             let c = base.c;
+            // "stands" is asked here with the ends of the senders' leaves read (CC 5.1): a Commit that waits or is out answers no ask
+            let mut ended = Ended::new(c, law, spec, who, room);
             let group = |r: &R| (r.commit_mls().map(|m| m.gen), r.commit_call());
             let commits: Vec<usize> = c.cs().iter().copied().filter(|&q| c.g.row(q).is_commit()).collect();
             let standing: BTreeSet<usize> =
-                commits.iter().copied().filter(|&q| base.stands(c.g.row(q).id()) == Ok(true)).collect();
+                commits.iter().copied().filter(|&q| ended.stands(&mut base, c.g.row(q).id()) == Ok(true)).collect();
             let signed = |r: &R| me.contains(r.signer());
             let own = |e: usize| me.contains(c.g.row(e).signer());
             let mine: Vec<usize> = c.cs().iter().copied().filter(|&q| own(q)).collect();
@@ -1273,7 +1635,7 @@ where
                 (!founded && !acked) || acknowledged || asked(ci)
             });
             // the fourth case, "decided against": read over the starts of the three cases above only, never over a start it gives
-            let given = decided_against(&mut base, &commits, me, &starts, &cands);
+            let given = decided_against(&mut base, &mut ended, &commits, me, &starts, &cands);
             starts.extend(given);
         }
         StandsFrom { base, starts, memo: BTreeMap::new() }
@@ -1403,6 +1765,7 @@ impl<'a, 'b, R: WelcomeRow> Desc<'a, 'b, R> {
 // further_prev: one scan and nothing more. The reference is `mls.decided_against_arm`.
 fn decided_against<R, S>(
     st: &mut Stands<'_, '_, '_, R, S>,
+    ended: &mut Ended<'_, '_, '_, R, S>,
     commits: &[usize],
     me: &[R::Key],
     base: &BTreeSet<R::Id>,
@@ -1434,7 +1797,10 @@ where
     let held = |id: &R::Id| c.g.idx(id).filter(|i| c.cs().binary_search(i).is_ok());
     let base_ix: Vec<usize> = base.iter().filter_map(&held).collect();
     // the deciders that stand as the reader reads them, found once
-    let loose: Vec<usize> = deciders.iter().copied().filter(|&x| st.loose(c.g.row(x).id()) == Ok(true)).collect();
+    // ... with the ends read over that same reading: a Commit that waits, or is out, decides against nothing
+    ended.clear();
+    let loose: Vec<usize> =
+        deciders.iter().copied().filter(|&x| ended.stands(&mut Loose(&mut *st), c.g.row(x).id()) == Ok(true)).collect();
     // a row's person: where the rows show whose key it is, else the key
     let person = |i: usize| {
         let r = c.g.row(i);
@@ -1684,12 +2050,12 @@ pub fn branch_standing_from<R, S>(
     room: &Obj<R::Id, R::Key>,
     me: &[R::Key],
     commit: &R::Id,
-) -> Result<bool, Wait<R::Id>>
+) -> Result<bool, CommitWait<R::Id>>
 where
     R: WelcomeRow + Dated<Instant = <R as KeyEndRow>::T>,
     S: CutSpec<R>,
 {
-    StandsFrom::new(c, law, spec, who, room, me).stands(commit).map_err(Wait)
+    Ended::new(c, law, spec, who, room).stands(&mut StandsFrom::new(c, law, spec, who, room, me), commit)
 }
 
 /// [`commit_head`] with standing for the reader holding `me` ([`branch_standing_from`]; M13). A Commit that stands for the
@@ -1704,13 +2070,12 @@ pub fn commit_head_from<R, S>(
     room: &Obj<R::Id, R::Key>,
     me: &[R::Key],
     commits: &BTreeSet<R::Id>,
-) -> CommitHead<R::Id>
+) -> GroupHead<R::Id>
 where
     R: WelcomeRow + Dated<Instant = <R as KeyEndRow>::T>,
     S: CutSpec<R>,
 {
-    let mut st = StandsFrom::new(c, law, spec, who, room, me);
-    head_by(c, commits, |id| (st.stands(id), st.only_start(id)))
+    Ended::new(c, law, spec, who, room).head(&mut StandsFrom::new(c, law, spec, who, room, me), commits)
 }
 
 /// [`commit_delta`] for the reader holding `me` (M13). A Commit that is a start whose `prev` is not held has no earlier
