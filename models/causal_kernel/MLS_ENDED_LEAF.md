@@ -16,7 +16,7 @@ is a head, and spends KeyPackages.
   that past, the device is seated, listed, vouched for and not revoked. Otherwise it does not stand, nor does anything built on it, and it realises nothing. So
   naming its own end makes no device's Commit fresh, whatever tree it states.
 - **E2c The other Commits of the group.** The removal or revocation of a device's key ends its vouch for a Commit only where that end is in the Commit's past. The
-  Commits before it stand, whoever sent them, and the next takes the leaf out. (From 0.6.20 to 0.16.0 such an end that neither had the vouch in its past nor
+  Commits before it stand, whoever sent them, and the next takes the leaf out. (From 0.6.20 to 0.15.0 such an end that neither had the vouch in its past nor
   named it in `trusted_through` felled every Commit that carried the leaf.)
 - **E3 Realiser** of an end: a Commit of the same group (room, `gen` and `call`) with the end in its past, not itself stale. It is realised where such a Commit
   stands by the other rules. That such a Commit's tree lacks the leaf is what the other rules already ask.
