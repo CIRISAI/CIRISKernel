@@ -1593,6 +1593,7 @@ WLC = lambda who, cites: dict(CK.row("wh" + who, "welcome", who, (cites,), sub="
 ADDT3 = dict(M.ST.offer("addt", "a", "p2", "member", "f", "group", ("addp",), head=("addp",), cosigners=("p2", "a", "b", "p1")), mls=mv(1, S0))
 REMB = M.ST.unseat("remb", "a", "b", "member", "f", "group", ("addt",), head=("addt",), policy="community_remove", cosigners=("p1", "p2"))
 REM1 = M.ST.unseat("rem1", "a", "p1", "member", "f", "group", ("addt",), head=("addt",), policy="community_remove", cosigners=("b", "p2"))
+C2BB, WBB2 = SG(dm("c2b", "g0", cites=("kqb",), leaves=L4), "b"), SG(DW("wb", "c2b"), "b")       # the reader's line, made by b
 NH1 = SG(dm("nh", "g0", head=("rem1",), also=("rem1",), leaves=("d1",)), "a")           # a Commit naming the newest head, after the reader's person was removed
 NHB = SG(dm("nh", "g0", head=("remb",), also=("remb",), leaves=("d1",)), "a")           # a Commit naming the newest head, after b's removal
 DSF += [
@@ -1620,6 +1621,10 @@ DSF += [
      two(JOINB, C3A, ASK3, C4("a"), W4("a"), KPB("d1"), world=DAB3), D2, ["c2b", "c4"]),
     ("DH.5b the reader's person is no longer seated at the newest heads (removed by the others): the same KeyPackage is read there, p1 is not seated: no second voice, no start",
      two(JOINB, C3A, ASK3, C4("a"), W4("a"), KPB("d1"), ADDT3, REM1, NH1, world=DAB3), D2, ["c2b"]),
+    ("DH.5e as DH.5b, the reader's line made by b, who is seated: no sender on it has ended (CC 5.1 settles nothing here), and the sibling of a removed person is still no voice: no start",
+     two(JOINB, C2BB, WBB2, C3A, ASK3, C4("a"), W4("a"), KPB("d1"), ADDT3, REM1, NH1, world=DAB3), D2, ["c2b"]),
+    ("DH.5f the break of DH.5e: a start",
+     two(JOINB, C2BB, WBB2, C3A, ASK3, C4("a"), W4("a"), KPB("d1"), ADDT3, REM1, NH1, world=DAB3), D2, ["c2b", "c4"], ("da_headless_sibling_unseated",)),
     ("DH.5c the break (`da_headless_sibling_unseated`, the sibling is not asked to be seated): a start",
      two(JOINB, C3A, ASK3, C4("a"), W4("a"), KPB("d1"), ADDT3, REM1, NH1, world=DAB3), D2, ["c2b", "c4"], ("da_headless_sibling_unseated",)),
 ]
