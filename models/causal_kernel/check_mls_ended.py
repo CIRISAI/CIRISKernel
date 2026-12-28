@@ -165,13 +165,31 @@ def over_rows():
 
 
 
+def random_groups(n=120, seed=11):
+    """Small groups of real rows for the crate: senders in and out of standing, ends seen or not, a removal and a return, a fork here and there."""
+    rnd, out = random.Random(seed), []
+    for k in range(n):
+        back = rnd.random() < .3
+        ends = [X, BACK, VBACK] + ([X2] if rnd.random() < .5 else []) if back else rnd.sample([X, R, EV, RV, WV], rnd.randrange(1, 4))
+        rows, ids, kp = [], [], ["k1", "k2"]
+        for i in range(rnd.randrange(3, 8)):
+            prev = rnd.choice(ids) if ids and rnd.random() < .85 else None
+            further = tuple(q for q in rnd.sample(ids, min(len(ids), 1)) if q != prev) if prev and rnd.random() < .25 else ()
+            also = tuple(e["id"] for e in ends if rnd.random() < .3)
+            who = rnd.choice(("a", "b", "d3", "d3", "d1", "d2"))
+            cites = (rnd.choice(kp),) if rnd.random() < .2 else ()
+            rows.append(C("c%d" % i, who, prev, also, ("a",) if rnd.random() < .93 else ALL, further=further, cites=cites)); ids.append("c%d" % i)
+        out.append(("random group %d" % k, rows + ends, None))
+    return out
+
+
 def fixture(with_refs):
     """`mls_ended.json`: every case above, for the crate (tests/mls_commit.rs). A verdict is true, false, ["wait", id] or ["unrealised", [ends]]."""
     def say(v):
         if len(v) == 1: return v[0] == "stands"
         return [v[0], list(v[1]) if isinstance(v[1], tuple) else v[1]]
     out = []
-    for nm, rows, me in [(c[0], c[1], None) for c in CASES] + [(c[0], c[1], c[2]) for c in FROM] + [("no end is held", [q for q in CASES[1][1] if q["id"] not in ("x", "r")], None)]:
+    for nm, rows, me in [(c[0], c[1], None) for c in CASES] + [(c[0], c[1], c[2]) for c in FROM] + [("no end is held", [q for q in CASES[1][1] if q["id"] not in ("x", "r")], None)] + random_groups():
         ids = {q["id"]: q for q in BASE + KPS + list(rows)}
         S, refs, my = state("fx " + nm, rows), {}, me and (me,)
         cs = [q["id"] for q in rows if q["kind"] == "commit"]

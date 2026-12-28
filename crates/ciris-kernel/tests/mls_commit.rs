@@ -567,7 +567,7 @@ fn a_commit_of_a_leaf_that_has_ended() {
             }
         }
     }
-    assert!(cases >= 5 * 52 * 5, "every case of check_mls_ended.py is in the fixture");
+    assert!(cases >= 5 * 172 * 5, "every case of check_mls_ended.py is in the fixture");
     report("a Commit of a leaf that has ended (check_mls_ended.py)", cases, bad);
     assert_eq!(bad, 0);
 }
