@@ -52,6 +52,13 @@ pub trait LineSpec<R: Row> {
         let _ = (c, r, m);
         false
     }
+    /// Whether acknowledged act `m`, for which [`LineSpec::strict`] does not hold, puts NOTHING behind it: over a person's device list
+    /// and a voice's list of room keys a change that is not in force draws no line (CC 3.3.6.4: "A proposal that is open, refused or
+    /// withdrawn is no successor, whoever acknowledged it"). By default never: the sibling-safe line is drawn, as a room's is.
+    fn draws_none(&self, c: &Concluded<'_, R>, r: usize, m: usize) -> bool {
+        let _ = (c, r, m);
+        false
+    }
     /// Whether counted act `r` stands beside acknowledged act `m` although the strict line leaves it behind (asked only
     /// where [`LineSpec::strict`] holds and every head of `r` is in the past of `m`). By default never.
     fn spares(&self, c: &Concluded<'_, R>, r: usize, m: usize) -> bool {
@@ -61,7 +68,8 @@ pub trait LineSpec<R: Row> {
 }
 
 /// Whether counted act `r` is behind line act `m`: sibling-safe (every head of `r` strictly in the past of `m`'s own
-/// heads), or, where `spec` says the line is strict for `m`, every head of `r` strictly in the past of `m` itself.
+/// heads), or, where `spec` says the line is strict for `m`, every head of `r` strictly in the past of `m` itself; or
+/// not at all, where `m` draws no line ([`LineSpec::draws_none`]).
 fn behind_by<R: Row, L: LineSpec<R>>(
     c: &Concluded<'_, R>,
     spec: &L,
@@ -72,7 +80,7 @@ fn behind_by<R: Row, L: LineSpec<R>>(
     if spec.strict(c, r, m) {
         older(c, pa, hr, core::slice::from_ref(c.g.row(m).id())) && !spec.spares(c, r, m)
     } else {
-        older(c, pa, hr, hm)
+        older(c, pa, hr, hm) && !spec.draws_none(c, r, m)
     }
 }
 

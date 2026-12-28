@@ -1,14 +1,14 @@
 //! Part 3: the acceptance's own past decides whether it concludes (`seat.py` `acceptance_view`, `election_count`), with the
 //! landing that closes a window (`closing_landings`). Everything here reads the acceptance's CONCLUDED CAUSAL PAST and nothing
 //! held beside it; the rows held decide whether it STANDS (part 4).
-use super::{is_election, Ctx};
+use super::{is_election, Ctx, ElectionNow, ElectionWindow, NoElection};
 use crate::cut::CutSpec;
 use crate::key_end::KeyEndRow;
 use crate::layers::Past;
 use crate::ranked::runoff;
 use crate::seat::{
-    lone_elapsed, members_at, ticks_per_second, CommunityKind, EarlyClose, ElectionId, Persons, SeatKind, SeatRow,
-    AGENT, ELECTION_RANKS,
+    lone_elapsed, members_at, roster_word, ticks_per_second, CommunityKind, EarlyClose, ElectionId, Persons, SeatKind,
+    SeatRow, AGENT, ELECTION_RANKS,
 };
 use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::vec::Vec;
@@ -54,6 +54,25 @@ pub(in crate::seat) struct AcceptView<I, K> {
     pub declined: BTreeSet<K>,
     /// The least number of ballots: the smaller of two and the electorate.
     pub floor: usize,
+}
+
+/// The rows of one election and who they are of ([`Ctx::election_rows`]).
+struct ElectionRows<'a, R: SeatRow> {
+    roster: BTreeSet<R::Key>,
+    left: BTreeSet<R::Key>,
+    keyless: BTreeSet<R::Key>,
+    bals: Vec<usize>,
+    decs: Vec<usize>,
+    wds: Vec<usize>,
+    expected: BTreeSet<R::Id>,
+    pp: Persons<'a, R>,
+}
+
+/// The count's inputs ([`Ctx::election_folded`]).
+struct Folded<K> {
+    electorate: BTreeSet<K>,
+    folded: Vec<(K, Vec<K>)>,
+    declined: BTreeSet<K>,
 }
 
 impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
@@ -228,57 +247,35 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
         out
     }
 
-    /// Acceptance `ai` read over its own concluded causal past `p` (ascending), or `None` where it concludes nothing there. The rules
-    /// are `ELECTION.md` R*: its id read in its own past; the room locked there; no standing acceptance of its election in that past; its
-    /// set exactly the ballots, withdrawals, declines, resignations and key-ending rows of the election in that past; the electorate the
-    /// persons of the roster at its head less the resigned and the keyless; the floor the smaller of two and the electorate.
-    pub(in crate::seat) fn acceptance_view_why(
+    /// The rows of election `e` over room `obj` among the concluded rows `p`, and who they are of, at the roster heads `heads`: the one reading of
+    /// them, for an acceptance ([`Ctx::acceptance_view_why`]) and for a node about to write one ([`Ctx::now`]). `at`: a row to stand on.
+    /// `seat.py` `election_rows`.
+    fn election_rows(
         &self,
-        ai: usize,
+        at: usize,
         p: &[usize],
-    ) -> Result<AcceptView<R::Id, R::Key>, ViewStop> {
-        let a = self.row(ai);
-        let (Some(obj), Some(e)) = (a.obj(), a.election_id()) else { return Err(ViewStop::NoId) };
-        if a.to().len() != 1 || self.community(p, &obj).is_none() {
-            return Err(ViewStop::Shape);
-        }
-        if !self.id_read(p, &obj, &e) {
-            return Err(ViewStop::Id);
-        }
-        if !self.no_duty_holder(p, &obj) {
-            return Err(ViewStop::NotLocked);
-        }
-        // R17 is implied by R6 where the standing acceptance counts as a seating row (the id read in this past then names it): kept as the
-        // model keeps it, and shown by case A90, which no plant of its own can change
-        let stand = self.standing(p);
-        if p.iter().any(|q| {
-            stand.contains(q) && is_election(self.law, self.row(*q)) && self.row(*q).election_id().as_ref() == Some(&e)
-        }) {
-            return Err(ViewStop::StandingInPast);
-        }
-        let heads = a.head();
-        if heads.is_empty() {
-            return Err(ViewStop::NoHead);
-        }
+        obj: &crate::seat::ObjOf<R>,
+        e: &ElectionId<R::Id, R::Key>,
+        heads: &[R::Id],
+    ) -> ElectionRows<'a, R> {
         let g = &self.c.g;
         // the roster at the heads it names: read over the rows in the heads' own past (a head, or in a head's past), as the model's `sub`
         let hs: Vec<usize> = heads.iter().filter_map(|h| g.idx(h)).collect();
         let ph: Vec<usize> = p.iter().copied().filter(|&q| hs.iter().any(|&h| h == q || g.in_past(q, h))).collect();
-        let past = Past::new(g, ai, &ph);
-        let mut mem = members_at(&past, self.law, self.spec, &obj, heads, "member");
-        let agents = members_at(&past, self.law, self.spec, &obj, heads, AGENT);
+        let past = Past::new(g, at, &ph);
+        let mut mem = members_at(&past, self.law, self.spec, obj, heads, "member");
+        let agents = members_at(&past, self.law, self.spec, obj, heads, AGENT);
         mem.retain(|k| !agents.contains(k)); // an agent is no voice and no candidate
         let pn: Vec<&R> = p.iter().map(|&q| self.row(q)).filter(|q| !is_election(self.law, *q)).collect();
         let pp = Persons::over(&pn, self.law, self.spec, None, self.kv());
         let roster = pp.base(&mem); // R13
-        let by: BTreeMap<&R::Id, usize> = p.iter().map(|&q| (self.row(q).id(), q)).collect();
         let res: Vec<(usize, R::Key)> = self
-            .stay_ends(p, &obj)
+            .stay_ends(p, obj)
             .into_iter()
             .filter_map(|(w, k)| Some((w, Self::person_for(&pp, &k, &roster)?)))
             .collect();
         let left: BTreeSet<R::Key> = res.iter().map(|(_, k)| k.clone()).collect();
-        let named = |q: &R| q.election_id().as_ref() == Some(&e);
+        let named = |q: &R| q.election_id().as_ref() == Some(e);
         let bals: Vec<usize> =
             p.iter().copied().filter(|&q| self.row(q).seat_kind() == SeatKind::Ballot && named(self.row(q))).collect();
         let decs: Vec<usize> =
@@ -319,18 +316,30 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
                         && r.to().iter().any(|k| kc.contains(k)))
             })
             .collect();
-        let expected: BTreeSet<&R::Id> = bals
+        let expected: BTreeSet<R::Id> = bals
             .iter()
             .chain(decs.iter())
             .chain(wds.iter())
             .chain(res.iter().map(|(w, _)| w))
             .chain(rev.iter())
-            .map(|&q| self.row(q).id())
+            .map(|&q| self.row(q).id().clone())
             .collect();
-        let have: BTreeSet<&R::Id> = a.set().iter().collect();
-        if have != expected {
-            return Err(ViewStop::Set);
-        }
+        ElectionRows { roster, left, keyless, bals, decs, wds, expected, pp }
+    }
+
+    /// The electorate, one ballot a person and the persons who declined, of the rows [`Ctx::election_rows`] read, the set `have` counted.
+    /// `seat.py` `election_folded`.
+    fn election_folded(
+        &self,
+        er: &ElectionRows<'a, R>,
+        have: &BTreeSet<&R::Id>,
+        p: &[usize],
+        obj: &crate::seat::ObjOf<R>,
+        e: &ElectionId<R::Id, R::Key>,
+    ) -> Folded<R::Key> {
+        let g = &self.c.g;
+        let ElectionRows { roster, left, keyless, bals, decs, wds, pp, .. } = er;
+        let by: BTreeMap<&R::Id, usize> = p.iter().map(|&q| (self.row(q).id(), q)).collect();
         let electorate: BTreeSet<R::Key> =
             roster.iter().filter(|k| !left.contains(*k) && !keyless.contains(*k)).cloned().collect();
         let kv = self.spec.key_view();
@@ -338,7 +347,7 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
         // R7: a row counts only where the election it names is the one read in ITS OWN past
         let idok = |qi: usize| {
             let pb: Vec<usize> = p.iter().copied().filter(|&x| g.in_past(x, qi)).collect();
-            self.id_read(&pb, &obj, &e)
+            self.id_read(&pb, obj, e)
         };
         let gone: BTreeSet<&R::Id> = wds
             .iter()
@@ -350,7 +359,7 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
             })
             .collect();
         let mut per: BTreeMap<R::Key, BTreeSet<Vec<R::Key>>> = BTreeMap::new();
-        for &bi in &bals {
+        for &bi in bals {
             let b = self.row(bi);
             if !have.contains(b.id()) || gone.contains(b.id()) || b.ranking().is_empty() || !counts(b) || !idok(bi) {
                 continue;
@@ -358,7 +367,7 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
             if b.ranking().len() > ELECTION_RANKS {
                 continue; // R10
             }
-            let Some(who) = Self::person_for(&pp, b.signer(), &electorate) else { continue }; // R13: any other person
+            let Some(who) = Self::person_for(pp, b.signer(), &electorate) else { continue }; // R13: any other person
             per.entry(who).or_default().insert(b.ranking().to_vec());
         }
         // R9: agreeing ballots one; disagreeing ballots, neither withdrawn, none until a withdrawal leaves one
@@ -367,15 +376,57 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
             .filter_map(|(k, s)| if s.len() == 1 { s.into_iter().next().map(|r| (k, r)) } else { None })
             .collect();
         let mut declined = BTreeSet::new();
-        for &di in &decs {
+        for &di in decs {
             let d = self.row(di);
             if !have.contains(d.id()) || !idok(di) || !counts(d) {
                 continue;
             }
-            if let Some(who) = Self::person_for(&pp, d.signer(), &roster) {
+            if let Some(who) = Self::person_for(pp, d.signer(), roster) {
                 declined.insert(who);
             }
         }
+        Folded { electorate, folded, declined }
+    }
+
+    /// Acceptance `ai` read over its own concluded causal past `p` (ascending), or `None` where it concludes nothing there. The rules
+    /// are `ELECTION.md` R*: its id read in its own past; the room locked there; no standing acceptance of its election in that past; its
+    /// set exactly the ballots, withdrawals, declines, resignations and key-ending rows of the election in that past; the electorate the
+    /// persons of the roster at its head less the resigned and the keyless; the floor the smaller of two and the electorate.
+    pub(in crate::seat) fn acceptance_view_why(
+        &self,
+        ai: usize,
+        p: &[usize],
+    ) -> Result<AcceptView<R::Id, R::Key>, ViewStop> {
+        let a = self.row(ai);
+        let (Some(obj), Some(e)) = (a.obj(), a.election_id()) else { return Err(ViewStop::NoId) };
+        if a.to().len() != 1 || self.community(p, &obj).is_none() {
+            return Err(ViewStop::Shape);
+        }
+        if !self.id_read(p, &obj, &e) {
+            return Err(ViewStop::Id);
+        }
+        if !self.no_duty_holder(p, &obj) {
+            return Err(ViewStop::NotLocked);
+        }
+        // R17 is implied by R6 where the standing acceptance counts as a seating row (the id read in this past then names it): kept as the
+        // model keeps it, and shown by case A90, which no plant of its own can change
+        let stand = self.standing(p);
+        if p.iter().any(|q| {
+            stand.contains(q) && is_election(self.law, self.row(*q)) && self.row(*q).election_id().as_ref() == Some(&e)
+        }) {
+            return Err(ViewStop::StandingInPast);
+        }
+        let heads = a.head();
+        if heads.is_empty() {
+            return Err(ViewStop::NoHead);
+        }
+        let er = self.election_rows(ai, p, &obj, &e, heads);
+        let have: BTreeSet<&R::Id> = a.set().iter().collect();
+        if have != er.expected.iter().collect() {
+            return Err(ViewStop::Set);
+        }
+        let Folded { electorate, folded, declined } = self.election_folded(&er, &have, p, &obj, &e);
+        let roster = er.roster;
         let floor = electorate.len().min(2);
         if electorate.is_empty() || folded.len() < floor.max(1) {
             return Err(ViewStop::Floor);
@@ -413,6 +464,157 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
         let order = runoff(&v.folded, &options, 1, false);
         order.contains(me) && r.signer() == me
     }
+    /// The rows of `p` that end a duty seat over `obj`, or a stay it rests on, or leave its holder no key: what a row must have in its past to
+    /// read the room as locked. Read wide: a row that ends nothing by itself does no harm in a past. `seat.py` `_seat_end_rows`.
+    fn seat_end_rows(&self, p: &[usize], obj: &crate::seat::ObjOf<R>, gi: usize) -> Vec<usize> {
+        let g = self.row(gi);
+        let mut held: BTreeSet<R::Key> = self.id_seats(g).into_iter().map(|s| s.1).collect();
+        let decl: Vec<&str> = g.duties().iter().map(|d| d.as_ref()).filter(|d| !roster_word(d)).collect();
+        let mut rows: BTreeSet<&R::Id> = BTreeSet::from([g.id()]);
+        for &q in p {
+            let r = self.row(q);
+            if q != gi && r.seat_kind() == SeatKind::Offer && r.obj().as_ref() == Some(obj) {
+                rows.insert(r.id());
+                if is_election(self.law, r) || r.scope().is_some_and(|s| self.law.is_duty(s.as_ref(), &decl)) {
+                    held.extend(r.to().iter().cloned());
+                }
+            }
+        }
+        for &q in p {
+            let r = self.row(q);
+            if r.seat_kind() == SeatKind::Accept && r.of().is_some_and(|o| rows.contains(o)) {
+                rows.insert(r.id());
+            }
+        }
+        let pn: Vec<&R> = p.iter().map(|&q| self.row(q)).filter(|q| !is_election(self.law, *q)).collect();
+        let pp = Persons::over(&pn, self.law, self.spec, None, self.kv());
+        let mut keys: BTreeSet<R::Key> = BTreeSet::new();
+        for k in &held {
+            keys.extend(self.keys_named_for(p, k));
+            keys.extend(pp.voice(k));
+        }
+        for k in keys.clone() {
+            keys.extend(self.keys_named_for(p, &k));
+        }
+        p.iter()
+            .copied()
+            .filter(|&q| {
+                let r = self.row(q);
+                match r.seat_kind() {
+                    SeatKind::Withdraw => {
+                        keys.contains(r.signer())
+                            && (r.target().is_some_and(|t| rows.contains(t))
+                                || (r.target().is_none() && r.resigns() && r.obj().as_ref() == Some(obj)))
+                    }
+                    SeatKind::Unseat => r.obj().as_ref() == Some(obj) || r.to().iter().any(|k| keys.contains(k)),
+                    _ => {
+                        r.key_revocation().is_some_and(|k| keys.contains(k))
+                            || r.rotates().is_some_and(|(old, _)| keys.contains(old))
+                    }
+                }
+            })
+            .collect()
+    }
+
+    /// The election as it stands over the concluded rows `p` ([`super::election_now`]). `seat.py` `election_now`.
+    pub(in crate::seat) fn now(
+        &self,
+        p: &[usize],
+        obj: &crate::seat::ObjOf<R>,
+    ) -> Result<ElectionNow<R::Id, R::Key>, NoElection> {
+        let g = &self.c.g;
+        let Some(gi) = self.community(p, obj) else { return Err(NoElection::NoCommunity) };
+        if !self.no_duty_holder(p, obj) {
+            return Err(NoElection::NotLocked);
+        }
+        let Some(e) = self.election_id(p, obj) else { return Err(NoElection::NoCommunity) };
+        // the newest counted changes over the room, the founding row where there is none
+        let by: BTreeMap<&R::Id, &R> = p.iter().map(|&q| (self.row(q).id(), self.row(q))).collect();
+        let declared = crate::seat::declared(&by, obj);
+        let chg: Vec<usize> = p
+            .iter()
+            .copied()
+            .filter(|&q| q == gi || crate::seat::change(self.law, self.row(q), obj, Some(&declared)))
+            .collect();
+        let mut head: Vec<R::Id> = chg
+            .iter()
+            .filter(|&&q| !chg.iter().any(|&x| x != q && g.in_past(q, x)))
+            .map(|&q| self.row(q).id().clone())
+            .collect();
+        head.sort();
+        let er = self.election_rows(gi, p, obj, &e, &head);
+        let have: BTreeSet<&R::Id> = er.expected.iter().collect();
+        let Folded { electorate, folded, declined } = self.election_folded(&er, &have, p, obj, &e);
+        let least = electorate.len().min(2);
+        let v = AcceptView { election: e, roster: er.roster, electorate, folded, declined, floor: least };
+        let passed = self.passed_over(p, &v, obj);
+        let options: Vec<R::Key> =
+            v.electorate.iter().filter(|k| !v.declined.contains(*k) && !passed.contains(*k)).cloned().collect();
+        let met = !v.electorate.is_empty() && v.folded.len() >= least.max(1);
+        let winner =
+            if met && !options.is_empty() { crate::ranked::ranked(&v.folded, &options, 1, false).0 } else { None };
+        // the windows of this election, each held row by a member of the roster, with the landings that close it
+        let mut windows: Vec<ElectionWindow<R::Id, R::Key>> = Vec::new();
+        for &hi in p {
+            let h = self.row(hi);
+            if h.seat_kind() != SeatKind::WindowHeld
+                || h.election_id().as_ref() != Some(&v.election)
+                || Self::person_for(&er.pp, h.signer(), &v.roster).is_none()
+            {
+                continue;
+            }
+            let secs = if h.window_cand().is_none() { BALLOT_WINDOW_SECS } else { self.grace_secs(p, obj) };
+            let one: Vec<usize> =
+                p.iter().copied().filter(|&q| q == hi || self.row(q).seat_kind() != SeatKind::WindowHeld).collect();
+            let mut landings: Vec<R::Id> = self
+                .closing_landings(&one, &v.election, h.window_cand(), &v.roster, secs)
+                .into_iter()
+                .map(|l| self.row(l).id().clone())
+                .collect();
+            landings.sort();
+            windows.push(ElectionWindow { held: h.id().clone(), candidate: h.window_cand().cloned(), landings });
+        }
+        windows.sort_by(|a, b| a.held.cmp(&b.held));
+        let mut landings: Vec<R::Id> =
+            windows.iter().filter(|w| w.candidate.is_none()).flat_map(|w| w.landings.iter().cloned()).collect();
+        landings.sort();
+        // what it names beside its set and its heads, so that its own past reads as this one
+        let mut cites: BTreeSet<R::Id> = v.election.tips.iter().cloned().collect();
+        if cites.is_empty() {
+            cites.insert(self.row(gi).id().clone());
+        }
+        for &q in p {
+            let r = self.row(q);
+            let Some(of) = r.of().filter(|o| r.seat_kind() == SeatKind::Accept && v.election.tips.contains(o)) else {
+                continue;
+            };
+            if by.get(of).is_some_and(|o| o.to().contains(r.signer())) {
+                cites.insert(r.id().clone());
+            }
+        }
+        cites.extend(self.seat_end_rows(p, obj, gi).into_iter().map(|q| self.row(q).id().clone()));
+        for w in windows.iter().filter(|w| w.candidate.as_ref().is_some_and(|c| passed.contains(c))) {
+            cites.extend(w.landings.first().cloned());
+        }
+        cites.retain(|i| !er.expected.contains(i) && !head.contains(i));
+        let early = self.early_in_past(&v) && !v.electorate.is_empty();
+        Ok(ElectionNow {
+            id: v.election,
+            head,
+            set: er.expected.into_iter().collect(),
+            cites: cites.into_iter().collect(),
+            electorate: v.electorate,
+            voted: v.folded.into_iter().map(|(k, _)| k).collect(),
+            declined: v.declined,
+            floor: least,
+            winner,
+            landings,
+            early,
+            windows,
+            passed,
+        })
+    }
+
     /// The early close read in the acceptance's own past: every person of its electorate has a counted ballot in its set.
     pub(in crate::seat) fn early_in_past(&self, v: &AcceptView<R::Id, R::Key>) -> bool {
         self.law.early_close == EarlyClose::On && v.folded.len() == v.electorate.len()

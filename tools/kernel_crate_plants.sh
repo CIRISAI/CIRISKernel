@@ -355,7 +355,7 @@ plant "the re-seating counts the author over"           src/seat.rs '        let
 plant "an agent's key is counted over in a count"     src/seat.rs '    persons(m, &agents_at_with(p, law, spec, obj, heads, cache))' '    let mut m = m;
     m.extend(agents_at_with(p, law, spec, obj, heads, cache));
     m'
-plant "an agent's key is counted over in a window"    src/window.rs 'let mut others = persons(sets[0].clone(), &agents);' 'let mut others: BTreeSet<R::Key> = sets[0].union(&agents).cloned().collect();'
+plant "an agent's key is counted over in a window"    src/window.rs 'let all = self.live(persons(sets[0].clone(), &agents));' 'let all = self.live(sets[0].union(&agents).cloned().collect());'
 plant "an agent holding a duty bars the lone holder" src/seat.rs '    let held = persons(seats.holders("duty", &obj, None), &seats.holders(AGENT, &obj, None));' '    let held = seats.holders("duty", &obj, None);'
 plant "the roster leaves out the agents"              src/seat.rs '        m.extend(self.holders(AGENT, o, None));' ''
 plant "a lone removal's end unread"                 src/seat.rs 'None => out_of_force(c, law, spec, own, &by, &unseats, cache.unwrap_or(&local)),' 'None => BTreeSet::new(),'
@@ -669,7 +669,7 @@ plant "any withdrawal ends every acceptance"            src/seat.rs 'let ended =
 plant "kept tips answer for another object"             src/seat.rs 'if let Some(t) = self.tips_memo.borrow().get(o) {' 'if let Some(t) = self.tips_memo.borrow().values().next() {'
 plant "kept folded holders answer for another scope"    src/seat.rs 'let at = (String::from(s), o.clone());' 'let at = (String::new(), o.clone());'
 plant "the members at a head leave out the head"        src/seat.rs 'q == hi || if hm.is_empty() { g.ancestors(hi).has(q) }' 'if hm.is_empty() { g.ancestors(hi).has(q) }'
-plant "a window's counted scope read as moderate"       src/window.rs 'cache.insert("all".into(), persons(sets[0].clone(), &agents));' 'cache.insert("all".into(), persons(sets[1].clone(), &agents));'
+plant "a window's counted scope read as moderate"       src/window.rs 'cache.insert("all".into(), all);' 'cache.insert("all".into(), persons(sets[1].clone(), &agents));'
 plant "the trust walk's index skips a key's own edges" src/trust.rs 'let lo = by_src.partition_point(|&x| edges[x].src < *k);' 'let lo = by_src.partition_point(|&x| edges[x].src <= *k);'
 plant "reach walks one layer too many"                  src/derived.rs '    for _ in 0..depth {' '    for _ in 0..=depth {'
 plant "a key's end read from any key"                   src/key_end.rs 'let ended = |k: &R::Key| revoke_all.contains(k) || rev.get(k).is_some_and(|a| now >= *a) || !open.contains(k);' 'let ended = |k: &R::Key| revoke_all.contains(k) || rev.get(k).is_some_and(|a| now >= *a) || open.is_empty();'
@@ -1465,16 +1465,48 @@ plant "list memo: the spec a landing is judged by is not handed the memo" src/cu
 # (no plant for the reading state in the key of a kept count: the rows of the key already differ wherever the state does, in every case
 # and random world tried; it is kept so that an answer never rests on that)
 plant "a self roster's change read over the community seats" src/seat.rs 'if is_self_kind(kind_of(law, &get, room)) {' 'if false && is_self_kind(kind_of(law, &get, room)) {'
+# a key that ended itself, and an act not in force, on a person's list or a voice's (0.16.2; check_self_line.py's plants)
+plant "list count: a key that ended itself is still counted" src/seat.rs '    out.extend(list_revoked(p, law, spec, obj));' '    let _ = list_revoked(p, law, spec, obj);'
+plant "list count: the seat lane's end of a key is not read" src/seat.rs '|k| revoked_itself(rows.iter().copied(), k) || kv.revoked(k, &ids))' '|k| kv.revoked(k, &ids))'
+plant "list count: the key lane's end of a key is not read" src/seat.rs '|k| revoked_itself(rows.iter().copied(), k) || kv.revoked(k, &ids))' '|k| revoked_itself(rows.iter().copied(), k))'
+plant "list count: a removal may leave only a key that ended itself" src/seat.rs '.all(|k| targets.contains(k) || dead.contains(k))' '.all(|k| targets.contains(k))'
+plant "list count: a key that ended itself is a second voice beside an acknowledged change" src/seat.rs 'base.iter().filter(|k| !dead.contains(*k)).count() >= 2' 'base.iter().filter(|k| !dead.contains(*k) || true).count() >= 2'
+plant "list count: a one-day request is counted over a key that ended itself" src/window.rs '        m.retain(|k| !dead.contains(k));' '        m.retain(|k| !dead.contains(k) || true);'
+plant "list count: an end the request does not have in its past is read" src/window.rs '.filter(|q| (self.past)(q.id(), &self.opener_id)).collect();' '.collect();'
+plant "list line: an act not in force draws the line rooms keep" src/line.rs '&& !spec.draws_none(c, r, m)' '&& !(spec.draws_none(c, r, m) && false)'
+# whom a room's key reached, and who may mint (0.16.2; check_epoch.py's and check_key_grant.py's plants)
+plant "who got a key: the minter itself is not asked" src/epoch.rs '    !entitled(&mint.minter) || read.peek()' '    read.peek()'
+plant "who got a key: a forward is not read" src/epoch.rs '.filter(|g| by_minter(**g) || g.signer().is_some_and(entitled)).peekable();' '.filter(|g| by_minter(**g)).peekable();'
+plant "who got a key: a row by a key that is off is read" src/epoch.rs '.filter(|g| by_minter(**g) || g.signer().is_some_and(entitled)).peekable();' '.filter(|_| true).peekable();'
+plant "who got a key: a row that concluded nothing is a row of the mint" src/epoch.rs '    by_minter(g) || g.concluded()' '    by_minter(g) || g.concluded() || true'
+plant "who got a key: a mint nobody entitled signed is the current one" src/epoch.rs '&& m.rows.iter().any(|g| by_minter(*g) || g.signer().is_some_and(entitled)))' '&& !m.rows.is_empty())'
+plant "key grant: only a key the roster holds may mint" src/key_grant.rs 'Some(Obj::Key(p)) => seated.contains(&p),' 'Some(Obj::Key(p)) => seated.contains(&p) && false,'
+plant "key grant: a device of a person who is not seated may mint" src/key_grant.rs 'Some(Obj::Key(p)) => seated.contains(&p),' 'Some(Obj::Key(p)) => seated.contains(&p) || true,'
+plant "key grant: another device signs in a device's name" src/key_grant.rs 'if own { pk.into_iter().filter(|k| k == m).collect() }' 'if own { pk.into_iter().filter(|k| self.same(at, k, m)).collect() }'
+# what each report makes of the item, and the lift by objections (0.16.2; check_reports.py's plants)
+plant "reports: the lift by objections is not read" src/moderation.rs '            *word = ReportWord::Lifted;' '            let _ = word;'
+plant "reports: one objection of a lift in a report's past makes it a new matter" src/moderation.rs '!by.is_empty() && by.iter().all(|o| c.g.idx(o)' '!by.is_empty() && by.iter().any(|o| c.g.idx(o)'
+plant "reports: no report is a new matter after a lift by objections" src/moderation.rs '|| lifts.iter().any(|(f, by)| f == fi && named(by))' '|| lifts.iter().any(|(f, by)| f == fi && named(by) && false)'
+# the election as it stands (0.16.2; check_election_now.py's plants)
+plant "election now: the ends of the last seat are not named" src/seat/vote/count.rs '        cites.extend(self.seat_end_rows(p, obj, gi).into_iter().map(|q| self.row(q).id().clone()));' '        let _ = self.seat_end_rows(p, obj, gi);'
+plant "election now: a conferral's acceptance is not named" src/seat/vote/count.rs '                cites.insert(r.id().clone());' '                let _ = r.id();'
+plant "election now: a candidate passed over is elected" src/seat/vote/count.rs '!v.declined.contains(*k) && !passed.contains(*k)' '!v.declined.contains(*k)'
+plant "election now: a candidate who declined is elected" src/seat/vote/count.rs '!v.declined.contains(*k) && !passed.contains(*k)' '!passed.contains(*k)'
+plant "election now: the landing that passes somebody over is not named" src/seat/vote/count.rs '            cites.extend(w.landings.first().cloned());' '            let _ = w.landings.first();'
+plant "election now: a winner below the floor" src/seat/vote/count.rs 'v.folded.len() >= least.max(1)' '!v.folded.is_empty()'
+plant "election now: a room with a moderator has an election" src/seat/vote/count.rs '        if !self.no_duty_holder(p, obj) {
+            return Err(NoElection::NotLocked);' '        if false {
+            return Err(NoElection::NotLocked);'
 # a room's content epochs (0.5.2, epoch; check_epoch.py's plants and more)
-plant "who got an epoch's key read from its first row alone" src/epoch.rs 'mint.rows.is_empty() || mint.rows.iter().any(' 'mint.rows.is_empty() || mint.rows.iter().take(1).any('
+plant "who got an epoch's key read from its first row alone" src/epoch.rs 'let mut read = mint.rows.iter().filter(' 'let mut read = mint.rows.iter().take(1).filter('
 plant "a recipient the grant does not say is entitled" src/epoch.rs '!g.recipient().is_some_and(entitled)' '!g.recipient().is_none_or(entitled)'
-plant "a mint with no rows is not due" src/epoch.rs 'mint.rows.is_empty() || mint.rows.iter()' 'mint.rows.iter()'
+plant "a mint with no rows is not due" src/epoch.rs '|| read.peek().is_none() ||' '|| (read.peek().is_none() && false) ||'
 plant "a writer seals under a key that reached somebody not entitled" src/epoch.rs '.filter(|m| !rotation_due(m, entitled))' '.filter(|m| !rotation_due(m, entitled) || true)'
 plant "a mint covers a removal in its last row's past only" src/epoch.rs 'for g in &mint.rows {' 'for g in mint.rows.iter().rev().take(1) {'
-plant "the next epoch read over every minter" src/epoch.rs '.filter(|g| g.community() == community && g.minter() == minter)' '.filter(|g| g.community() == community)'
+plant "the next epoch read over every minter" src/epoch.rs '.filter(|g| g.community() == community && g.minter() == minter && of_mint(**g))' '.filter(|g| g.community() == community && of_mint(**g))'
 plant "the next epoch read as the greatest held plus one, not the count" src/epoch.rs 'NextEpoch { epoch: n.saturating_add(1), regular }' 'NextEpoch { epoch: held.last().copied().unwrap_or(0).saturating_add(1), regular }'
 plant "a writer seals under another minter's key" src/epoch.rs '.filter(|m| m.minter == *minter).max_by_key(|m| m.epoch)' '.max_by_key(|m| m.epoch)'
-plant "another room's grants read as this room's mints" src/epoch.rs 'for g in grants.iter().copied().filter(|g| g.community() == community) {' 'for g in grants.iter().copied() {'
+plant "another room's grants read as this room's mints" src/epoch.rs '.filter(|g| g.community() == community && of_mint(*g)) {' '.filter(|g| of_mint(*g)) {'
 # a community admission's word from its shape (the ruling of 2026-11-30; check_acts.py's row_word_required)
 plant "a community admission stating no word concludes nothing (its shape unread)" src/seat.rs '(widening && pols.iter().any(|p| p == "cosigned_act")).then_some("cosigned_act")' 'None'
 # the floor of two hardened (CC 3.1.3.2 "one signature never removes"; check_acts.py's removal_floor_cell_only and
@@ -2128,7 +2160,7 @@ plant "device list: a strict line leaves a change two keys carried behind the ac
 ' '        false
 '
 # caught by: tests/seat.rs (a change one key carried alone is void beside the acknowledged one)
-plant "device list: one key's change stands beside an acknowledged one" src/seat.rs '&Past::new(g, r, &anc), law, spec, &obj, rr.head(), counted, None).len() >= 2' '&Past::new(g, r, &anc), law, spec, &obj, rr.head(), counted, None).len() >= 1'
+plant "device list: one key's change stands beside an acknowledged one" src/seat.rs 'base.iter().filter(|k| !dead.contains(*k)).count() >= 2' 'base.iter().filter(|k| !dead.contains(*k)).count() >= 1'
 # caught by: tests/seat.rs (a change two keys carried beside an acknowledged one)
 plant "device list: no change stands beside an acknowledged one" src/seat.rs '    if rr.head().iter().all(|h| rm.head().contains(h))
 ' '    if false && rr.head().iter().all(|h| rm.head().contains(h))
@@ -2936,8 +2968,8 @@ plant 'lone admit: the least id a waiting row lacks is the first the caller list
 plant 'election: a seating behind the reader'"'"'s line read in C4 (the void left out of standing)' src/seat.rs 'spec.election_stands(c, law, &stale, &untaken)' 'spec.election_stands(c, law, &BTreeSet::new(), &untaken)'
 plant 'election R26: an acceptance concludes in a room with a duty holder (lock_unread_election)' src/seat/vote/count.rs '        if !self.no_duty_holder(p, &obj) {' '        if false {'
 plant 'election R13: a person with no key that stands is of the electorate (keyless_unread)' src/seat/vote/count.rs 'roster.iter().filter(|k| self.keys_standing(p, k).is_empty()).cloned().collect();' 'BTreeSet::new();'
-plant 'election R15: a set may hold less than the election'"'"'s rows (set_open)' src/seat/vote/count.rs 'if have != expected {' 'if !have.is_subset(&expected) {'
-plant 'election R15: the set is unread (set_unread)' src/seat/vote/count.rs 'if have != expected {' 'if false {'
+plant 'election R15: a set may hold less than the election'"'"'s rows (set_open)' src/seat/vote/count.rs 'if have != er.expected.iter().collect() {' 'if !have.is_subset(&er.expected.iter().collect()) {'
+plant 'election R15: the set is unread (set_unread)' src/seat/vote/count.rs 'if have != er.expected.iter().collect() {' 'if false {'
 plant 'election: a leaver votes (leaver_votes)' src/seat/vote/count.rs 'filter(|k| !left.contains(*k) && !keyless.contains(*k))' 'filter(|k| !keyless.contains(*k))'
 plant 'election R10: a ballot ranking more than three counts (ballot_ranks_unbounded)' src/seat/vote/count.rs 'if b.ranking().len() > ELECTION_RANKS {' 'if false {'
 plant 'election R9: disagreeing ballots, the first counts (disagree_first)' src/seat/vote/count.rs 'if s.len() == 1 { s.into_iter().next()' 'if !s.is_empty() { s.into_iter().next()'
@@ -3336,7 +3368,7 @@ plant "reports: only a standing withhold is read (only_standing_read)" src/moder
         }'
 plant "reports: every withhold whose seat ended gates, the void ones too (seat_end_gates)" src/moderation.rs '    if !row_counts(c, law, &q, &pp, fi, &key, &obj, own) {' '    if false && !row_counts(c, law, &q, &pp, fi, &key, &obj, own) {'
 plant "reports: a withdrawal after the seat's end is a keep (late_withdrawal_keeps)" src/moderation.rs 'filter(|&w| row_counts(c, law, &q, &pp, w, &key, &obj, own)).collect();' 'filter(|&w| true || row_counts(c, law, &q, &pp, w, &key, &obj, own)).collect();'
-plant "reports: a report with the release in its past is read as answered (release_in_past_unread)" src/moderation.rs '            if ends.iter().any(|&e| c.g.in_past(e, ri)) {
+plant "reports: a report with the release in its past is read as answered (release_in_past_unread)" src/moderation.rs '            if ends.iter().any(|&e| c.g.in_past(e, ri)) || lifts.iter().any(|(f, by)| f == fi && named(by)) {
                 continue;' '            if false && ends.iter().any(|&e| c.g.in_past(e, ri)) {
                 continue;'
 plant "reports: the votes of an answered window are tallied after the release (answered_votes_tallied)" src/moderation.rs '                ReportWord::TakenBack => Item::Shown,' '                ReportWord::TakenBack => {

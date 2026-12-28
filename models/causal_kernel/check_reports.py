@@ -285,9 +285,50 @@ KEEPS = [
     ("the same, a row the reader signed took the keep up before the end: it counts", IW + [LAY_CONC, KEEP(), RECEIPT], "p4", True),
     ("the moderator laid the duty down from another device, concurrent with the keep: it does not count", IW + DEV + [LAYB(), KEEP()], None, False),
 ]
+# the members' lift as the host counts it (objections, no row of their own: moderation.item_answer), and what EACH report makes of the item:
+# (name, rows, reports, now, reader, {withhold: the objections its lift was counted over}, want the item, [want each report])
+OBS = ("o2", "o3", "o4")
+_F1 = IW + [flag("f1", "p1")]
+_K = lambda i, names=(): dict(flag(i, "p2", names=names), kind="approve_keep")
+_R = lambda i, **kw: (i, dict({"opened": OPENED, "vote": "none"}, **kw))
+ANSWERS = [
+    ("lift: the members lifted a standing withhold: gated", _F1 + OBJ_ROWS + [RP], [_R("rp")], "closed", None, {"f1": OBS}, "gated", ["gated"]),
+    ("lift: no lift counted: held", _F1 + OBJ_ROWS + [RP], [_R("rp")], "closed", None, {}, "held", ["held"]),
+    ("lift: lifted, and the moderator withdrew it too: gated, never plain again", _F1 + OBJ_ROWS + [fw("w1", "p1"), RP], [_R("rp")], "closed", None,
+     {"f1": OBS}, "gated", ["gated"]),
+    ("lift: the same with no report", _F1 + OBJ_ROWS + [fw("w1", "p1")], [], "closed", None, {"f1": OBS}, "gated", []),
+    ("lift: the moderator's seat ended after it: gated", _F1 + OBJ_ROWS + [ILAY("f1"), RP], [_R("rp")], "closed", None, {"f1": OBS}, "gated",
+     ["gated"]),
+    ("lift: two withholds, one lifted, the other stands: held", _F1 + [flag("f2", "p1", "spam")] + OBJ_ROWS + [RP], [_R("rp")], "closed", None,
+     {"f1": OBS}, "held", ["held"]),
+    ("lift: a withhold that does not count (its signer's seat ended before it) answers nothing, lifted or not",
+     IW + [LAY_CONC, flag("f1", "p1", names=("ld",))] + OBJ_ROWS + [RP], [_R("rp")], "closed", None, {"f1": OBS}, "removed", ["removed"]),
+    ("lift: a later report that names every objection of the lift is a new matter: removed", _F1 + OBJ_ROWS + [report("rp2", OBS)], [_R("rp2")],
+     "closed", None, {"f1": OBS}, "removed", ["removed"]),
+    ("lift: one that names a single objection has no lift in its past: gated", _F1 + OBJ_ROWS + [report("rp2", ("o2",))], [_R("rp2")], "closed", None,
+     {"f1": OBS}, "gated", ["gated"]),
+    ("each report: a keep answers the first, and a later one that names the keep is undefended", IW + [RP, _K("k1", ("rp",)), report("rp2", ("k1",))],
+     [_R("rp", keep=True, keep_row="k1"), _R("rp2")], "closed", None, {}, "removed", ["shown", "removed"]),
+    ("each report: votes against on the first gate the second, concurrent with it", IW + [RP, RP2], [_R("rp", vote="against"), _R("rp2")], "closed",
+     None, {}, "gated", ["gated", "gated"]),
+    ("each report: the second is undefended, and a later withhold that answers neither holds the item: removed goes first",
+     IW + [RP, RL, dict(_K("k1", ("rl",))), report("rp2", ("k1", "rl")), CK.row("rl2", "rlanding", "p3", ("rp2",), of="rp2"),
+           flag("f1", "p1", names=("rl", "rl2"))],
+     [_R("rp", vote="for", landing="rl", keep=True, keep_row="k1"), _R("rp2", landing="rl2")], "closed", None, {}, "removed", ["shown", "removed"]),
+    ("each report: taken down in the name of one", IW + [RP, RP2], [_R("rp", taken_down=True), _R("rp2", vote="for")], "closed", None, {}, "taken_down",
+     ["taken_down", "shown"]),
+]
+
+
+def answer_of(case):
+    _n, rows, reports, now, own, lifted, _i, _e = case
+    whole, each = M.item_answer(conclude(rows), "c1", reports, SECS, NOW[now], own, False, lifted)
+    return whole[1], [st for _r, _w, st in each]
+
+
 CANNOT = {"the host cannot say: gated, never removed"}
 PLANTS = ("lay_down_by_key", "seat_of_signer", "fallen_before_kept", "item_withhold_unread", "fallen_votes_unread", "out_keep_unread", "keep_as_act_in_force", "reseat_unread", "r10_no_inherit", "set_aside_answers", "keep_beats_against", "key_compare", "only_standing_read", "seat_end_gates", "late_withdrawal_keeps", "release_in_past_unread", "answered_votes_tallied",
-          "withdrawn_lifted_shows", "out_shows", "cannot_say_removes")
+          "withdrawn_lifted_shows", "out_shows", "cannot_say_removes", "lift_input_unread", "lift_input_withdrawn_shows", "lift_input_any_objection")
 
 
 def conclude(rows):
@@ -308,10 +349,10 @@ def read(case):
 
 
 def answers():
-    return [read(c) for c in CASES] + [M.keep_counts(conclude(rows), "k1", own) for _n, rows, own, _w in KEEPS]
+    return [read(c) for c in CASES] + [M.keep_counts(conclude(rows), "k1", own) for _n, rows, own, _w in KEEPS] + [answer_of(c) for c in ANSWERS]
 
 
-WANT = [(c[0], (c[5], c[6])) for c in CASES] + [(n, w) for n, _r, _o, w in KEEPS]
+WANT = [(c[0], (c[5], c[6])) for c in CASES] + [(n, w) for n, _r, _o, w in KEEPS] + [(c[0], (c[6], c[7])) for c in ANSWERS]
 
 
 def main():

@@ -719,6 +719,10 @@ def _base(rows, past, p, spec=None):
             # 2026-11-25; MUTATION scope_keeps_agents: a named scope keeps its agents)
             m = ST.members_at(rows, past, p["obj"], p["head"], scope) if name not in ("all", "others") and "scope_keeps_agents" in MUT \
                 else ST.counted_keys(rows, past, p["obj"], p["head"], scope)[0]
+            # a person's device list, or a voice's list of room keys: less each key whose own revocation is in the past of the request
+            # (seat.list_revoked, the one reading; MUTATION window_list_revoked_unread)
+            if "window_list_revoked_unread" not in ST.MUT:
+                m = m - ST.list_revoked([q for q in rows if past(q["id"], p["id"])], p["obj"], {q["id"]: q for q in rows})
             cache[name] = m - proposers(p) if name == "others" else m
         return cache[name]
 

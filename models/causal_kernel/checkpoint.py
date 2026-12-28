@@ -57,8 +57,11 @@ def behind(S, r, c):
     # a person's device list and a voice's list of room keys: a change beside an acknowledged one that is in force is
     # void for the reader, a sibling at the same head too (strict_line, set by seat); rooms keep the line above.
     # MUTATIONS self_line_sibling_safe: no strict line; self_line_any_change: an open or refused proposal draws it too
-    if STRICT_LINE is not None and "self_line_sibling_safe" not in MUT and STRICT_LINE(S, r, c):
-        return older(S, r["head"], [c["id"]]) and not LINE_SPARES(S, r, c)
+    strict = STRICT_LINE(S, r, c) if STRICT_LINE is not None and "self_line_sibling_safe" not in MUT else None
+    if strict: return older(S, r["head"], [c["id"]]) and not LINE_SPARES(S, r, c)
+    # on such a list a change that is not in force puts nothing behind it, at an older head either (CC 3.3.6.4: "A proposal that is open,
+    # refused or withdrawn is no successor, whoever acknowledged it"; MUTATION self_line_open_draws: it draws the line rooms keep)
+    if strict is False and "self_line_open_draws" not in MUT: return False
     return older(S, r["head"], c.get("head", ()))
 
 

@@ -39,6 +39,7 @@ The crate replays Part 1 (tools/kernel_fixtures.py writes epoch.json; tests/epoc
 
     python3 -I check_epoch.py      exit 1 on any difference
 """
+import itertools
 import os
 import sys
 
@@ -120,22 +121,43 @@ def W(i, minter, epoch, to, community=ROOM):
     return grant(i, minter, epoch, ("h0",), community, to)
 
 
+def F(i, signer, to, ok=True, epoch=1, minter="w"):
+    """A row of `minter`'s mint signed by another key: a forward (ok), or a row that concluded nothing."""
+    return dict(W(i, minter, epoch, to), signer=signer, concluded=ok)
+
+
 # who got the key (CC 4.4.3.10, 4.4.3.22): (name, grants, the keys entitled now, {minter: the key it seals under, or None: mint first})
 E1 = [W("g1a", "w", 1, "a"), W("g1b", "w", 1, "b")]
 ENTITLED = [
-    ("nothing minted: mint first", [], "ab", {"w": None}),
+    ("nothing minted: mint first", [], "abw", {"w": None}),
     ("every key it was wrapped to is entitled: no rotation", E1, "abw", {"w": ("w", 1)}),
     ("b is not entitled any more: mint first", E1, "aw", {"w": None}),
     ("the last row's key is the one not entitled", E1, "bw", {"w": None}),
     ("the next epoch reached the entitled keys only", E1 + [W("g2a", "w", 2, "a")], "aw", {"w": ("w", 2)}),
-    ("a key that is entitled again: nothing is due (it holds what it was given while it was)", E1, "ab", {"w": ("w", 1)}),
-    ("a key that joined has no row yet: an admission never rotates", E1, "abc", {"w": ("w", 1)}),
-    ("a wrap of the epoch to a later joiner that has left since: the epoch reached it", E1 + [W("g1c", "w", 1, "c")], "ab", {"w": None}),
-    ("a recipient the row does not say: mint first", E1 + [W("g1c", "w", 1, None)], "ab", {"w": None}),
+    ("a key that is entitled again: nothing is due (it holds what it was given while it was)", E1, "abw", {"w": ("w", 1)}),
+    ("a key that joined has no row yet: an admission never rotates", E1, "abcw", {"w": ("w", 1)}),
+    ("a wrap of the epoch to a later joiner that has left since: the epoch reached it", E1 + [W("g1c", "w", 1, "c")], "abw", {"w": None}),
+    ("a recipient the row does not say: mint first", E1 + [W("g1c", "w", 1, None)], "abw", {"w": None}),
     ("the greatest epoch is the one read: an older one that nobody left is no key to go back to",
-     [W("g1a", "w", 1, "a"), W("g2a", "w", 2, "a"), W("g2b", "w", 2, "b")], "a", {"w": None}),
+     [W("g1a", "w", 1, "a"), W("g2a", "w", 2, "a"), W("g2b", "w", 2, "b")], "aw", {"w": None}),
     ("another minter's wrap and another room's say nothing of this one's",
-     E1 + [W("v1", "v", 1, "x"), W("h1", "w", 7, "x", community="h")], "ab", {"w": ("w", 1), "v": None}),
+     E1 + [W("v1", "v", 1, "x"), W("h1", "w", 7, "x", community="h")], "abwv", {"w": ("w", 1), "v": None}),
+    # a key that was passed on (CC 3.3.2, "A holder forwards a key to its own voice"): a row of the mint by another signer
+    ("the minter itself is not entitled any more: mint first", E1, "ab", {"w": None}),
+    ("b passed the key on to its other device c, and both are there", E1 + [F("f1", "b", "c")], "abcw", {"w": ("w", 1)}),
+    ("... and c is off the list now: it has the key, mint first", E1 + [F("f1", "b", "c")], "abw", {"w": None}),
+    ("... and on by c to d, which is off: mint first", E1 + [F("f1", "b", "c"), F("f2", "c", "d")], "abcw", {"w": None}),
+    ("c, who never had the key as far as the rows say, names an outsider in w's mint: the row concludes nothing and is no row of it",
+     E1 + [F("f1", "c", "z", ok=False)], "abcw", {"w": ("w", 1)}),
+    ("... and names an epoch w never minted: w's current key is still its own", E1 + [F("f1", "c", "a", ok=False, epoch=9)], "abcw", {"w": ("w", 1)}),
+    ("the minter's own row counts though it concluded nothing: it wrapped the key", E1 + [dict(W("g1z", "w", 1, "z"), signer="w", concluded=False)],
+     "abw", {"w": None}),
+    ("a device that is off writes a row of w's current mint, which reached only entitled keys: nothing is due",
+     [W("g2a", "w", 2, "a"), F("f1", "b", "z", epoch=2)], "aw", {"w": ("w", 2)}),
+    ("a device that is off names a later epoch in w's name, and the row concluded in its own past: w's current mint is still its own",
+     E1 + [F("f1", "b2", "a", epoch=9)], "abw", {"w": ("w", 1)}),
+    ("... and where w's own is due, it mints once: the next is its current one", E1 + [F("f1", "b2", "a", epoch=9), W("g2a", "w", 2, "a")], "aw", {"w": ("w", 2)}),
+    ("only rows by devices that are off are held of the mint: whom it reached is not known, mint first", [F("f1", "b", "a")], "aw", {"w": None}),
 ]
 
 
@@ -243,8 +265,38 @@ def run(h, plant=None, by_recipient=False):
     return bad
 
 
+def reached(plant=None):
+    """Part 3: every set of up to four rows of one mint over the minter w and the devices a, b, c of one voice, every set of entitled keys:
+    a rotation is due exactly where a key that has the mint's key is not entitled, and no further row by a key that is not entitled changes the
+    answer. Who has the key: the minter, and each key a row names whose signer has it."""
+    ks, bad, n = "wabc", [], 0
+    pool = [(s, t) for s in ks for t in ks if s != t and t != "w"]
+    def have(rows):
+        h = {"w"}
+        while True:
+            more = {t for s, t in rows if s in h} - h
+            if not more: return h
+            h |= more
+    def due(rows, ent):
+        h = have(rows)
+        gs = [dict(W("r%s%s" % x, "w", 1, x[1]), signer=x[0], concluded=x[0] in h) for x in rows]
+        return EP.seal_entitled(gs, ROOM, "w", ent, plant) is None
+    for k in range(1, 5):
+        for rows in itertools.combinations(pool, k):
+            if not any(s == "w" for s, _ in rows): continue        # the minter's own rows are held (the case above: none is, due)
+            h = have(rows)
+            for m in range(16):
+                ent = {x for i, x in enumerate(ks) if m >> i & 1}
+                n += 1
+                got = due(rows, ent)
+                if got != bool(h - ent): bad.append(("reached", "%s entitled %s: due %s" % (rows, sorted(ent), got)))
+                if not got and any(due(rows + (x,), ent) for x in pool if x[0] not in ent and x not in rows):
+                    bad.append(("asked_by_removed", "%s entitled %s" % (rows, sorted(ent))))
+    return n, bad
+
+
 def check(plant=None):
-    problems = check_cases(plant)
+    problems = check_cases(plant) + reached(plant)[1]
     n = 0
     for h in histories():
         n += 1
@@ -265,12 +317,13 @@ def fixture():
                     "next": {m: {"epoch": e, "regular": reg} for m, (e, reg) in nxt.items()},
                     "seal": {m: None if k is None else list(k) for m, k in seal.items()}})
     reach = [{"name": name, "community": ROOM, "entitled": sorted(keys), "seal": {m: None if k is None else list(k) for m, k in seal.items()},
-              "grants": [{f: g[f] for f in ("id", "community", "minter", "epoch", "recipient")} for g in gs]} for name, gs, keys, seal in ENTITLED]
+              "grants": [{f: g[f] for f in ("id", "community", "minter", "epoch", "recipient")} | {"signer": g.get("signer"), "concluded": g.get("concluded", True)} for g in gs]} for name, gs, keys, seal in ENTITLED]
     return {"cases": out, "entitled": reach}
 
 
 PLANTS = ("mint_any_row", "next_any_minter", "next_by_greatest", "seal_any_mint", "mint_ignores_concurrent",
-          "due_first_row", "due_unknown_ok", "seal_older_mint")
+          "due_first_row", "due_unknown_ok", "seal_older_mint",
+          "due_minter_unread", "due_forward_unread", "due_removed_signer_read", "stranger_rows_read", "current_any_signer")
 
 
 def main():
@@ -284,8 +337,8 @@ def main():
         caught += ok
         print("  plant %-16s %s (%s)" % (plant, "caught" if ok else "NOT CAUGHT", ", ".join(sorted({p for p, _ in b}))))
         if not ok: problems.append(("plant", plant))
-    print("RESULT: %s: %d cases, %d histories to %d events, 5 properties; %d of %d planted breaks caught"
-          % ("ok" if not problems else "FAIL", len(CASES) + len(ENTITLED), n, BOUND, caught, len(PLANTS)))
+    print("RESULT: %s: %d cases, %d histories to %d events, %d sets of a mint's rows with who may have it, 7 properties; %d of %d planted breaks caught"
+          % ("ok" if not problems else "FAIL", len(CASES) + len(ENTITLED), n, BOUND, reached()[0], caught, len(PLANTS)))
     return 1 if problems else 0
 
 

@@ -243,3 +243,6 @@ the lock's shortcuts against the seats
 the life of a halt (check_accord_halt.py)
 the lists read once against nothing kept (seat::RosterMemo)
 a rotation is due by who got the key (check_epoch.py)
+who a reader holds a list to seat (check_self_line.py)
+what each report makes of the item (check_reports.py)
+the election as it stands (check_election_now.py)

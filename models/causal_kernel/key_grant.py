@@ -155,7 +155,14 @@ def _speaks(S, gid, at, r, g, placed):
                 if isinstance(s, tuple):
                     return ("wait", ("row", s[1]))
                 if not s:
-                    return []
+                    # a minter the roster does not hold under its own key: a live key there of a person or voice it does hold ("an active
+                    # member occurrence", CC 3.3.2), which signs its own grants: no other key of the voice speaks in its name, so one that is
+                    # off the list writes none for it. (A mint under the voice's own name is signed by any key of the voice.) MUTATIONS
+                    # minter_roster_key_only (0.16.1); minter_sibling_signs
+                    p = _person(S, at, m)
+                    if "minter_roster_key_only" in MUT or p is None or _seated(S, at, g["room"], p) is not True:
+                        return []
+                    return [k for k in pk if k == m or ("minter_sibling_signs" in MUT and _same(S, at, k, m))]
             elif m != g["owner"]:
                 return []
         return [k for k in pk if _same(S, at, k, m)]

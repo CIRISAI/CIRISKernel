@@ -291,6 +291,8 @@ GROUP_CHECKS = {
     "root_suites.json": ['check_root_suites'],
     "roster_merge.json": ['check_roster_merge'],
     "roster_change.json": ['check_roster_change'],
+    "self_line.json": ['check_self_line'],
+    "election_now.json": ['check_election_now'],
     "epoch.json": ['check_epoch'],
     "room_keys.json": ['check_room_keys'],
 }
@@ -715,6 +717,7 @@ def seat_cases():
     import check_self_line as SL
     cur["law"] = lawof(SL)
     for _name, rows, own, _want in SL.CASES + SL.VOICE_CASES + SL.ROOM_CASES:
+        if any(r["kind"] == "revoke" for r in rows): continue      # the key lane: self_line.json, read with a key view
         record(EW.opened(rows), A.SEAT, readers=(own,) if own else ())
     # the members' recall of a duty holder: check_recall.py's cases, under the seat rule
     import check_recall as RC
@@ -1996,6 +1999,7 @@ def moderation_cases():
     out = MDC.fixture(with_refs)
     out["reports"] = reports_cases()
     out["keeps"] = keeps_cases()
+    out["item_answers"] = item_answers_cases()
     return out
 
 
@@ -2013,6 +2017,23 @@ def reports_cases():
                     "secs": CR.SECS, "now": CR.NOW[now], "own": own, "cannot_say": name in CR.CANNOT, "want_item": item, "want_word": word,
                     # what each flag on the item is by itself (seat.content_withhold): no | stands | lifted | out
                     "withholds": {r["id"]: CR.ST.content_withhold(S, r["id"], own) for r in S.Cs if r["kind"].startswith("content_class:")}})
+    return out
+
+
+def item_answers_cases():
+    """check_reports.py's ANSWERS: the item and what each report makes of it, with the members' lifts the host counted (moderation.item_answer)."""
+    import check_reports as CR
+    out = []
+    for case in CR.ANSWERS:
+        name, rows, reports, now, own, lifted, item, each = case
+        assert CR.answer_of(case) == (item, each), name
+        refs = {}
+        S = CR.conclude(rows)
+        out.append({"name": name, "rows": with_refs(rows, refs), "refs": refs, "concluded": sorted(r["id"] for r in rows if S.C.get(r["id"])),
+                    "reports": [{"id": rid, "opened": r.get("opened"), "vote": r.get("vote", "none"), "keep": bool(r.get("keep")),
+                                 "taken_down": bool(r.get("taken_down")), "landing": r.get("landing"), "keep_row": r.get("keep_row")} for rid, r in reports],
+                    "secs": CR.SECS, "now": CR.NOW[now], "own": own, "lifted": {f: list(by) for f, by in lifted.items()},
+                    "want_item": item, "want_each": each})
     return out
 
 
@@ -2287,6 +2308,12 @@ def main():
     # the kind of a concluded roster change (0.5.2): check_roster_change.py's cases and every set of its community rows
     import check_roster_change as RCH
     dump("roster_change.json", under("roster_change.json", lambda: RCH.fixture(with_refs)), out)
+    # who a reader holds a person's device list to seat (0.16.2): check_self_line.py's cases, the key lane's revocations among them
+    import check_self_line as CSL
+    dump("self_line.json", under("self_line.json", lambda: CSL.fixture(with_refs)), out)
+    # the election as it stands, for a member's node (0.16.2): check_election_now.py's worlds
+    import check_election_now as CEN
+    dump("election_now.json", under("election_now.json", lambda: CEN.fixture(with_refs)), out)
     # a room's content epochs (0.5.2): check_epoch.py's cases
     import check_epoch as CEP
     dump("epoch.json", under("epoch.json", lambda: CEP.fixture()), out)

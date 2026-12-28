@@ -599,6 +599,78 @@ pub fn election_stands<R: SeatRow + KeyEndRow, S: CutSpec<R>>(
     ctx.standing_over(void)
 }
 
+/// Why a room has no election to read ([`election_now`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum NoElection {
+    /// The room's founding row is not among the concluded rows, or it founds no community.
+    NoCommunity,
+    /// The room has a duty holder: nothing to elect.
+    NotLocked,
+}
+
+/// One window of an election ([`ElectionNow::windows`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ElectionWindow<I, K> {
+    /// The held row.
+    pub held: I,
+    /// The candidate whose grace it holds; `None`: the ballot window.
+    pub candidate: Option<K>,
+    /// The landings that close it, in order of id; empty while it is open.
+    pub landings: Vec<I>,
+}
+
+/// The election of a room as it stands ([`election_now`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct ElectionNow<I, K> {
+    /// The election's id.
+    pub id: ElectionId<I, K>,
+    /// What the acceptance names as its heads: the newest counted changes over the room.
+    pub head: Vec<I>,
+    /// Exactly the rows the acceptance counts ([`SeatRow::set`]).
+    pub set: Vec<I>,
+    /// The other rows it names, so that its own past reads as this one: the seating rows (with a conferral, its acceptance; for a room never
+    /// seated, the founding record), the ends of the duty seats that are not in the set, and a landing of the grace of each candidate passed
+    /// over. None of them is in the set or among the heads.
+    pub cites: Vec<I>,
+    /// The persons who may vote and be elected.
+    pub electorate: BTreeSet<K>,
+    /// Those with one ballot that counts.
+    pub voted: BTreeSet<K>,
+    /// Those who declined.
+    pub declined: BTreeSet<K>,
+    /// The least number of ballots.
+    pub floor: usize,
+    /// Whom the count over [`ElectionNow::set`] elects, the declined and the passed over struck; `None`: nobody yet. PROVISIONAL until there is a
+    /// landing or [`ElectionNow::early`]: one more ballot may change it.
+    pub winner: Option<K>,
+    /// The landings that close the ballot window: the acceptance names one, unless [`ElectionNow::early`].
+    pub landings: Vec<I>,
+    /// Every person of the electorate has a ballot that counts: the acceptance needs no landing.
+    pub early: bool,
+    /// The held rows of this election by members of the roster, in order of id.
+    pub windows: Vec<ElectionWindow<I, K>>,
+    /// The candidates a landing of their grace passes over.
+    pub passed: BTreeSet<K>,
+}
+
+/// The election of room `obj` AS IT STANDS over the concluded rows of `c`, for a member's node (0.16.2): who has voted, who has won so far, what is
+/// missing, and exactly what the winner's acceptance must name. An acceptance signed by [`ElectionNow::winner`], with these heads, this set, these
+/// cites and one landing (none where `early`), concludes and stands. It is read alike for every reader. The host counts nothing itself.
+/// `seat.py` `election_now`; `check_election_now.py` builds that acceptance in every world of the election's cases.
+pub fn election_now<R: SeatRow + KeyEndRow, S: CutSpec<R>>(
+    c: &Concluded<'_, R>,
+    law: &SeatLaw,
+    spec: &S,
+    obj: &ObjOf<R>,
+) -> Result<ElectionNow<R::Id, R::Key>, NoElection> {
+    let memo = MembersAt::<R>::default();
+    let none = BTreeSet::new();
+    let ctx = Ctx::new(c, law, spec, &memo, &none);
+    ctx.now(c.cs(), obj)
+}
+
 /// Per acceptance of the election, the acceptances over its set of its election, itself among them: one seat, so its holder's
 /// withdrawal of any of them ends it (`seat.py` `ender_parts` twins). Keyed by (the room, the election's id, the set).
 pub(super) fn twins<R: SeatRow>(c: &Concluded<'_, R>, law: &SeatLaw) -> BTreeMap<usize, Vec<usize>> {
