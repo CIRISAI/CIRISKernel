@@ -75,6 +75,11 @@ def RM(names=()):
                      counted="self", cosigners=("k3",))
 
 
+def DM(minter, signer, names=(), sub="b", rk="b", id="g"):
+    """A grant of the mint of person k1's device `minter`, signed by `signer`."""
+    return G(id=id, axis="epoch", minter=minter, signer=signer, sub=sub, rk=rk, names=("a4",) + tuple(names))
+
+
 SEAL = dict(KG.sealing("s1", "a", "dg", head=("addk",)), scope_room="f")
 CASES = [
     case("stream: the owner signs for a voice on the roster", BASE + [G()], "g", SEALER),
@@ -104,6 +109,17 @@ CASES = [
     case("epoch: the minter is seated and signs", BASE + [E()], "g", SEALER),
     case("epoch: a key of the minter's person signs", BASE + [dict(E(signer="k2", names=("S",)), kg=dict(E()["kg"], minter="k1"))],
          "g", SEALER),
+    # a device mints under its own key, its person seated in the room under another (CC 3.3.2: "an active member occurrence")
+    case("epoch: a device of a seated person is the minter and signs", DEV + [DM("k2", "k2")], "g", SEALER),
+    case("epoch: a device is the minter and the person's first key signs in its name", DEV + [DM("k2", "k1")], "g", NOTHING(NSL)),
+    case("epoch: a device is the minter and another device of the person signs in its name, concurrent with that one's removal",
+         DEV + [DM("k3", "k2"), RM()], "g", NOTHING(NSL)),
+    case("epoch: a device that is off the list, in the grant's past, is the minter", DEV + [RM(), DM("k2", "k2", names=("rm",))], "g", NOTHING(NSL)),
+    case("epoch: a device whose removal is concurrent is the minter: the grant stands", DEV + [DM("k2", "k2"), RM()], "g", SEALER),
+    case("epoch: a device is the minter, its person not seated at the head named", DEV + [dict(DM("k2", "k2"), head=("f",))], "g", NOTHING(NSL)),
+    case("epoch: a forward of a device's own mint", DEV + [DM("k2", "k2", id="g1", sub="b", rk="b"),
+                                                       G(id="f1", axis="epoch", minter="k2", signer="b", sub="b", rk="b", cites=("g1",))], "f1",
+         ("concludes", "forward", "g1")),
     case("epoch: the minter is not seated", BASE + [dict(E(), kg=dict(E()["kg"], minter="z"), signer="z")], "g", NOTHING(NSL)),
     case("epoch: the signer is not the minter", BASE + [E(signer="b")], "g", NOTHING(NSL)),
     case("epoch at self: the minter is the owner", BASE + [E(room=None, sub="a", rk="a")], "g", SEALER),
@@ -578,6 +594,8 @@ PLANTS = [
     ("forward_end_unread", "a forward whose voice key's own end cuts it"),
     ("placement_stated", "content: the placement of the sealing row is refused"),
     ("minter_unread", "epoch: the minter is not seated"),
+    ("minter_roster_key_only", "epoch: a device of a seated person is the minter and signs"),
+    ("minter_sibling_signs", "epoch: a device is the minter and the person's first key signs in its name"),
     ("forward_any_leg", "a forward whose recipient key is not the voice's concludes nothing: only leg 4 is forwarded"),
     ("mint_any", "a forward of another mint concludes nothing"),
     ("voice_any", "a forward to another voice concludes nothing"),

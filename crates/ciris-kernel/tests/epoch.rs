@@ -18,6 +18,8 @@ struct Grant {
     minter: String,
     epoch: u64,
     recipient: Option<String>,
+    signer: Option<String>,
+    concluded: bool,
 }
 
 impl EpochGrant for Grant {
@@ -39,10 +41,24 @@ impl EpochGrant for Grant {
     fn recipient(&self) -> Option<&String> {
         self.recipient.as_ref()
     }
+    fn signer(&self) -> Option<&String> {
+        self.signer.as_ref()
+    }
+    fn concluded(&self) -> bool {
+        self.concluded
+    }
 }
 
 fn grant(id: &str, minter: &str, epoch: u64) -> Grant {
-    Grant { id: id.to_string(), community: "g".to_string(), minter: minter.to_string(), epoch, recipient: None }
+    Grant {
+        id: id.to_string(),
+        community: "g".to_string(),
+        minter: minter.to_string(),
+        epoch,
+        recipient: None,
+        signer: None,
+        concluded: true,
+    }
 }
 
 fn anc_of(
@@ -85,6 +101,8 @@ fn epoch_replay() {
                     minter: g.at("minter").s().to_string(),
                     epoch: uint(g.at("epoch")),
                     recipient: None,
+                    signer: None,
+                    concluded: true,
                 });
             }
         }
@@ -140,6 +158,8 @@ fn a_rotation_is_due_by_who_got_the_key() {
                 minter: g.at("minter").s().to_string(),
                 epoch: uint(g.at("epoch")),
                 recipient: g.at("recipient").opt_s(),
+                signer: g.at("signer").opt_s(),
+                concluded: g.at("concluded").b(),
             })
             .collect();
         let entitled = case.at("entitled").str_set();
@@ -163,7 +183,7 @@ fn a_rotation_is_due_by_who_got_the_key() {
     }
     report("a rotation is due by who got the key (check_epoch.py)", cases, bad);
     assert_eq!(bad, 0);
-    assert!(cases >= 20, "{cases}");
+    assert!(cases >= 40, "{cases}");
     let none: Mint<'_, Grant> = Mint { minter: "w".to_string(), epoch: 1, rows: Vec::new() };
     assert!(rotation_due(&none, &|_| true), "a mint with no rows is due");
 }

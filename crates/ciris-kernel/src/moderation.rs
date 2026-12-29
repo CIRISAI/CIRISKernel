@@ -532,6 +532,32 @@ pub struct ItemRead<I, K> {
     pub needs: Vec<String>,
 }
 
+/// What one report makes of the item ([`item_answer`]), read with the decisions on the item's other reports (R10).
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct ReportRead<I> {
+    /// The report row's id.
+    pub id: I,
+    /// What a counting withhold makes of it.
+    pub word: ReportWord,
+    /// What the item is by this report alone. A host deletes in the name of a report that reads [`Item::Removed`], and only where the item
+    /// ([`ItemRead::item`]) is removed as well.
+    pub item: Item,
+}
+
+/// [`item_answer`]'s answer.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct ItemAnswer<I, K> {
+    /// The item over all its reports, as [`item_state`] reads it.
+    pub read: ItemRead<I, K>,
+    /// What each report makes of it, in the order given.
+    pub reports: Vec<ReportRead<I>>,
+}
+
+/// The members' lifts the host counted: the flag's index and the objections the lift was counted over.
+type LiftsBy<I> = [(usize, Vec<I>)];
+
 /// One report of an item as the host reads it. Build it with [`ItemReport::new`]; `readings.word` is set by [`item_state`] (the host's value is ignored).
 #[derive(Clone, Debug)]
 #[non_exhaustive]
@@ -691,6 +717,17 @@ pub fn word_of<R: ModerationRow>(
     report: Option<&R::Id>,
     cannot_say: bool,
 ) -> ReportWord {
+    word_lifted(c, read, &[], report, cannot_say)
+}
+
+// [`word_of`], a new matter also where the report has every objection of a lift the host counted in its past (`moderation.py` `lift_named`)
+fn word_lifted<R: ModerationRow>(
+    c: &Concluded<'_, R>,
+    read: &FlagReadings<R>,
+    lifts: &LiftsBy<R::Id>,
+    report: Option<&R::Id>,
+    cannot_say: bool,
+) -> ReportWord {
     if cannot_say {
         return ReportWord::CannotSay;
     }
@@ -698,7 +735,9 @@ pub fn word_of<R: ModerationRow>(
     let mut words: Vec<ReportWord> = Vec::new();
     for (fi, word, ends) in &read.flags {
         if let Some(ri) = ri {
-            if ends.iter().any(|&e| c.g.in_past(e, ri)) {
+            let named =
+                |by: &[R::Id]| !by.is_empty() && by.iter().all(|o| c.g.idx(o).is_some_and(|o| c.g.in_past(o, ri)));
+            if ends.iter().any(|&e| c.g.in_past(e, ri)) || lifts.iter().any(|(f, by)| f == fi && named(by)) {
                 continue;
             }
             if c.cs().iter().any(|&q| c.g.row(q).landing_of() == report && c.g.in_past(q, *fi)) {
@@ -763,7 +802,45 @@ where
     S: crate::cut::CutSpec<R>,
     T: Ord + Copy + Sub<Output = T>,
 {
-    let read = flag_readings(c, law, spec, item, own);
+    item_answer(c, law, spec, item, own, reports, w, now, cannot_say, report_class, &|_| None).read
+}
+
+/// [`item_state`], with what EACH report makes of the item, and with the members' lifts that are no row (0.16.2).
+///
+/// `lifted`: asked of every withhold of the item, standing or not. `Some(objections)` where [`lift_standing`] says
+/// [`LiftStanding::Lifted`] of it, with the ids of the objections it was counted over; `None` where it does not. That lift is a count over the
+/// instants a node first held the objections, so the rows do not show it, and [`item_state`] alone would hold such an item, or show it plain
+/// once the moderator withdrew the withhold. A withhold that counts and was lifted reads [`ReportWord::Lifted`] whatever its signer did with it
+/// since: a count and a withdrawal have no order in the rows, and no arrival order is read (R5). A report that has every one of those
+/// objections in its past is a new matter; an empty list makes none. `moderation.py` `item_answer`.
+#[allow(clippy::too_many_arguments)]
+pub fn item_answer<R, S, T>(
+    c: &Concluded<'_, R>,
+    law: &crate::seat::SeatLaw,
+    spec: &S,
+    item: &R::Id,
+    own: Option<&R::Key>,
+    reports: &[ItemReport<R::Id, T>],
+    w: &WindowSpec<T>,
+    now: T,
+    cannot_say: bool,
+    report_class: &str,
+    lifted: &dyn Fn(&R::Id) -> Option<Vec<R::Id>>,
+) -> ItemAnswer<R::Id, R::Key>
+where
+    R: ModerationRow + crate::seat::SeatRow,
+    S: crate::cut::CutSpec<R>,
+    T: Ord + Copy + Sub<Output = T>,
+{
+    let mut read = flag_readings(c, law, spec, item, own);
+    let mut lifts: Vec<(usize, Vec<R::Id>)> = Vec::new();
+    for (fi, word, ends) in &mut read.flags {
+        if let Some(by) = lifted(c.g.row(*fi).id()) {
+            *word = ReportWord::Lifted;
+            ends.clear();
+            lifts.push((*fi, by));
+        }
+    }
     let (mut stands, mut others): (Vec<usize>, Vec<usize>) = (Vec::new(), Vec::new());
     for (fi, word, _) in &read.flags {
         match word {
@@ -772,7 +849,8 @@ where
             _ => {}
         }
     }
-    let words: Vec<ReportWord> = reports.iter().map(|r| word_of(c, &read, Some(&r.id), cannot_say)).collect();
+    let words: Vec<ReportWord> =
+        reports.iter().map(|r| word_lifted(c, &read, &lifts, Some(&r.id), cannot_say)).collect();
     // a decision on report `o` (the row `d`) answers report `k` unless it is another report's and in `k`'s past
     let past = |k: usize, o: usize, d: &Option<R::Id>| match (d, c.g.idx(&reports[k].id)) {
         (Some(d), Some(ki)) => k != o && c.g.idx(d).is_some_and(|di| c.g.in_past(di, ki)),
@@ -820,6 +898,12 @@ where
         };
         states.push(st);
     }
+    let each: Vec<ReportRead<R::Id>> = reports
+        .iter()
+        .zip(&words)
+        .zip(&states)
+        .map(|((r, &word), &item)| ReportRead { id: r.id.clone(), word, item })
+        .collect();
     // R12: a withhold that counts holds the item while it stands and gates it once lifted, also where it answers no report
     if !cannot_say {
         if !stands.is_empty() {
@@ -845,14 +929,15 @@ where
     if gated_by_votes {
         needs.insert(report_class.to_string());
     }
-    ItemRead {
+    let read = ItemRead {
         item: state,
         flags: stands
             .iter()
             .map(|&i| Flag { id: c.g.row(i).id().clone(), signer: c.g.row(i).signer().clone(), class: class(i) })
             .collect(),
         needs: needs.into_iter().collect(),
-    }
+    };
+    ItemAnswer { read, reports: each }
 }
 
 /// What `viewer` is shown of an item whose read is `read`: a held or gated item only where the viewer's own standing `view_consent:{class}`

@@ -41,6 +41,11 @@ Model: `moderation.py` (`seat_key`, `seat_ends`, `row_counts`, `withhold_reading
 13. **R13 Several withholds that answer one report.** Held while any stands; else gated where any was lifted; else shown where any was taken back (the
     withdrawal is a moderator's keep); else, where they all fell, R6.
 
+14. **R14 The lift by objections** (`item_answer`). The members' lift is a count over the instants a node first held the objections, and no row. The
+    host says which withholds it counted as lifted, and over which objections. A withhold that counts (R1) and was lifted is lifted (R5), whatever its
+    signer did with it since: a count and a withdrawal have no order in the rows, and no arrival order is read. A report that has every one of those
+    objections in its past has the lift in its past (R9). `item_answer` also gives what each report makes of the item, with R10 read in.
+
 Votes beside a moderator's keep decide nothing on that report, and still answer a later report that has the keep in its past and not the votes.
 
 A takedown under a legal basis, a contested count and a private report stay as they are.

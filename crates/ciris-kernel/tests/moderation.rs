@@ -519,3 +519,76 @@ fn what_a_report_is_after_a_withhold() {
     assert!(n > 0);
     assert_eq!(bad, 0);
 }
+
+/// The item with the members' lifts the host counted, and what each report makes of it (`moderation::item_answer`, 0.16.2), against
+/// `check_reports.py`'s ANSWERS, in both orders. With no lift it reads the item as `item_state` does.
+#[test]
+fn what_each_report_makes_of_the_item() {
+    use ciris_kernel::graph::Graph;
+    use ciris_kernel::layers::Concluded;
+    use ciris_kernel::moderation::{item_answer, item_state, Item, ItemReport};
+    use ciris_kernel::Row;
+    let word = |i: Item| match i {
+        Item::Held => "held",
+        Item::Gated => "gated",
+        Item::Shown => "shown",
+        Item::Removed => "removed",
+        Item::TakenDown => "taken_down",
+        _ => "other",
+    };
+    let fx = fixture("moderation.json");
+    let law = law_of(fixture("owner_lane.json").at("law"));
+    let (mut n, mut bad, mut with_lift) = (0usize, 0usize, 0usize);
+    for case in fx.at("item_answers").arr() {
+        for reversed in [false, true] {
+            let refs = case.at("refs").obj().iter().map(|(k, v)| (k.clone(), v.s().to_string())).collect();
+            let mut rows = rows_with_refs(case.at("rows").arr(), &refs);
+            if reversed {
+                rows.reverse();
+            }
+            let done = case.at("concluded").str_set();
+            let g = Graph::new(rows.iter());
+            let flags: Vec<bool> = (0..g.len()).map(|i| done.contains(Row::id(g.row(i)))).collect();
+            let c = Concluded::with(g, Some(flags));
+            let w = spec(case.at("secs").i());
+            let now = case.at("now").i();
+            let own = case.at("own").opt_s();
+            let reports: Vec<ItemReport<String, i64>> = case
+                .at("reports")
+                .arr()
+                .iter()
+                .map(|r| {
+                    let mut rd = Readings::new(Some(r.at("opened").i()), vote_of(r.at("vote").s()));
+                    rd.keep = r.at("keep").b();
+                    rd.taken_down = r.at("taken_down").b();
+                    let mut ir = ItemReport::new(r.at("id").s().to_string(), rd);
+                    ir.landing = r.at("landing").opt_s();
+                    ir.keep_row = r.at("keep_row").opt_s();
+                    ir
+                })
+                .collect();
+            let item = "c1".to_string();
+            let lifts = case.at("lifted").obj();
+            let lifted = |f: &String| lifts.iter().find(|(k, _)| *k == f).map(|(_, v)| v.strs());
+            let got =
+                item_answer(&c, &law, &DictCut, &item, own.as_ref(), &reports, &w, now, false, "reported", &lifted);
+            let each: Vec<String> = got.reports.iter().map(|r| word(r.item).to_string()).collect();
+            let name = case.at("name").s();
+            n += 1;
+            if word(got.read.item) != case.at("want_item").s() || each != case.at("want_each").strs() {
+                bad += 1;
+                eprintln!("  {name}: the item {:?}, each report {each:?}", got.read.item);
+            }
+            assert!(got.reports.iter().map(|r| &r.id).eq(reports.iter().map(|r| &r.id)), "{name}: in the order given");
+            if lifts.is_empty() {
+                let plain = item_state(&c, &law, &DictCut, &item, own.as_ref(), &reports, &w, now, false, "reported");
+                assert_eq!(plain, got.read, "{name}");
+            } else {
+                with_lift += 1;
+            }
+        }
+    }
+    report("what each report makes of the item (check_reports.py)", n, bad);
+    assert_eq!(bad, 0);
+    assert!(n >= 26 && with_lift >= 14, "{n} answers, {with_lift} with a lift");
+}

@@ -1,0 +1,240 @@
+# The path to kernel 1.0, step by step
+
+Written 2026-12-28 on the kernel's 0.16.2 tree, against the Constitution's rc25 text at `b0c79484`. The kernel's tables are still pinned to rc24 (`c44b7c16`). It rests on four comparisons of that text with the kernel made the same day: moderator seats, content moderation, public rooms, minors.
+
+It replaces the order of the roadmap of 2026-12-18, which put public rooms and the age rules after 1.0. The ten criteria of that roadmap stay. They are step 6 here.
+
+Every open issue belongs to one step. Section 11 lists them, with one tracking issue a step.
+
+## 1. The principle
+
+A release that lets new people in is a promise to them. So the order of features follows who can be hurt, and how badly, if a rule is wrong.
+
+| Tier | Who meets whom | If a rule is wrong |
+|---|---|---|
+| Today | A handful of adults who know each other. Private rooms by invitation, mostly of one or two people. Families. Their own agents. | They can sort it out in person. |
+| Public rooms | Adults who do not know each other. Anyone may read; strangers may join. | Harmful content reaches strangers. A room is left with nobody accountable. Strangers make more work for a node than it can bound. |
+| Minors | Children, through a guardian. | A child meets an adult, or adult content, with no guardian in between. |
+
+A tier opens only when two things are true:
+- the rules that protect the people it adds are solid (section 2), and
+- the protection behind those rules has been exercised, not only written (step 3).
+
+The Constitution says the same in its own words: "Better no group than an unmoderated one" (CC 4.5.4), and "a missed halt is the one unrecoverable failure" (CC 4.2.1.1).
+
+## 2. What "solid" means: six rungs
+
+A rule is solid when all six hold. A step is done when every rule it lists is on rung 6.
+
+| Rung | Meaning |
+|---|---|
+| 1. Text | The Constitution states the rule. No unsettled row of CC 8.3.4 covers it, and no two sentences pull two ways. |
+| 2. Model | A rules page and a reference model, with a planted break for every rule, each one caught. Every arrival order where order matters. For a "never" rule, an invariant in TLA+ or Lean. |
+| 3. Crate | The crate agrees with the model on every case, and every planted break in the crate is caught. |
+| 4. Asked | A host (Persist, Edge, Server, the Agent) asks the kernel for the answer, on a tagged release, with real inputs and no stand-in. |
+| 5. Exercised | It has run end to end on real nodes: a scripted run on a test mesh, and for the trust root's tools a drill. |
+| 6. Reviewed | Somebody other than the builder has read it against the text. The evidence table (#184) names the function for each claim. |
+
+Today most rules are on rung 3. The remaining work is mostly rungs 1, 4, 5 and 6. Rung 5 cannot be seen from the kernel alone: Server runs three-node scenarios, and the rules they cover are still to be listed.
+
+## 3. The six steps
+
+| Step | What it makes solid | What it opens |
+|---|---|---|
+| 1 | The base: who is who, who is in a room, who holds its key | Nothing new. Everything else stands on it. |
+| 2 | Moderation | Private rooms where not everyone knows everyone |
+| 3 | The backstops, exercised | Nothing new. It shows that something holds when step 2 fails. |
+| 4 | Public rooms | Strangers, adults only |
+| 5 | Minors | Children through guardians, and open sign-up |
+| 6 | The freeze | 1.0 |
+
+Steps 1 to 3 fix and prove what exists. Steps 4 and 5 are new building. Every step is one or more minor releases, and each needs the maintainer's word.
+
+## 4. Step 1: the base
+
+A person and their devices, a key's end, who is seated, who holds the room's key, MLS.
+
+| Item | State |
+|---|---|
+| A key that ended itself counts no more (0.16.2) | In its final checks. Then Persist takes it. |
+| A Commit by a device that has ended (0.17.0, #172) | Built, on a branch. Waits for the review of the tagged releases. |
+| The tables re-pinned to rc25 (#182) | Not done. It includes the count where everyone must agree (1 of 1, 2 of 2) and making the co-sign fact required. |
+| An agent with several keys | The text is in rc25. A first model is on a branch. It waits for the Constitution's answers of 2026-12-27. |
+| A node's occurrence at several placements | The reading is agreed with the Constitution. Not modelled. |
+| A withdrawal reaches whom its target reached (#181) | Not built. |
+| MLS (#102, #103, #104, #107, #109, #110, #111) | Seven issues not yet closed. Some may be done already; the review sorts them. |
+| Owners and grants (#112, #118, #120, #124) | Four issues not yet closed; the review sorts them. |
+| Readings and tests (#75, #76, #77, #78) | Four issues not yet closed. |
+
+**Gate.** The review of the tagged releases is done. Every host is on the latest kernel tag. The re-pin is in. CC 8.3.4 has no unsettled row that names the kernel in these areas. Today it has six: the device list (closes with 0.16.2), an agent's further keys, the Commit of an ended leaf, several placements, a key's kind across records, and the limit on `revoked_after`. (It has four more: two on moderation, in step 2, and two on the trust root, in step 3.)
+
+## 5. Step 2: moderation locked down
+
+The promise: a room always has somebody accountable, or it is read-only. A report nobody answers removes the item. A moderator can be recalled. The members can overrule a moderator.
+
+**Who moderates.** Built: founding seats, conferral, recall, the lock, the election (0.13.0), the election's rows from one answer (0.16.2). The lock table has the same cells in the Constitution and in the kernel.
+
+| Missing | Notes |
+|---|---|
+| The end a duty seat's own row states (#185) | The text closes it by a held row and a landing (CC 4.5.13). Not built: today such an end does nothing. |
+| A deputy's act (#186) | Not counted (CC 4.5.4, `deputy_under_not_held`). It needs one new fact from hosts. |
+| The lock and other windows (#187) | The table stops "any other window of the room". The crate lets every window row conclude. |
+| A counted conferral's withdrawal concurrent with the acceptance (#79) | Not settled. |
+| Laying down a duty on a founding record with no duty named | Two sentences disagree (CC 4.5.4 "ends the founder's stay and every duty seat"; CC 4.5.13 "concludes nothing"). The kernel follows the first. With the re-pin (#182). |
+| A duty holder's key ends at an accountable human | Not read. The text lists it as unsettled too. |
+| An election too large for one acceptance | Unsettled in the text (about 27,000 names). It matters for step 4. |
+
+**What happens to content.** Built: reports (0.15.0), one answer per item (0.16.2), keeps, quarantine, a duty holder's lone acts, the lift.
+
+| Missing | Notes |
+|---|---|
+| #177, #178, #179, #180 | The item's own room; only a report whose opener counts; several keeps; an objection after the withhold was taken back. |
+| A moderator's vote | The text changed: a ballot with no head is a member's vote. The kernel changes at the re-pin (#182). |
+| Removal of a report nobody defended (#188) | The text holds the item for 30 days before the bytes go, and the members may lift it in that time. The kernel says "removed" at once and reads no lift. |
+| Who may not review (#189) | The text names three cases (an act they took, an item they wrote or reported, an act that names them). The kernel checks one. |
+| A takedown's basis and reach (#190) | The basis is not in the answer, so a host cannot tell "destroy now" from "hold 10, 14 or 30 days". A notice reads one row; the text reaches every row of the room that commits to the bytes. |
+| A warning, a block for the room | No row carries either. The text lists it as unsettled. |
+| A removed member's later posts | The kernel has the answer (`content::answers`, 0.14.0). Hosts were to follow in five agreed steps; their state is to confirm. |
+| A private report in a locked room | The table stops it. The text says a signal of harm is never stopped. For the Constitution to settle. |
+
+**Gate.** Every row above on rung 6. Hosts ask `item_answer`, `election_now`, `content::answers` and the lock. A scripted run on three nodes of each of these:
+- report, withhold, vote, removal, lift;
+- a report nobody answers: the item goes;
+- the last moderator leaves: the room locks, an election seats one, the room opens;
+- a recall;
+- a moderator loses their device.
+
+## 6. Step 3: the backstops, exercised
+
+When a room's own moderation fails, four layers still hold. This is the belt and the suspenders.
+
+| Layer | What it can do | Kernel |
+|---|---|---|
+| The person | Leave, block, refuse a peer, choose what they see | Built (0.10 to 0.12). |
+| The owner of a node | Refuse at their own door, quarantine, take down at their own node | Built. |
+| A duty holder with a legal basis | A takedown notice. On five bases every reachable holder destroys the bytes on receipt (CC 4.5.3). | Built, with three gaps: the notice a node's owner signs on a hash match (#193); the basis in the answer (#190); the duty "delegated from an accountable root". |
+| The trust root | The tools below | See the table. |
+
+**The trust root's tools** (CC 4.2.1, 4.2.1.1, 4.2.6, 3.2):
+
+| Tool | Kernel | Exercised |
+|---|---|---|
+| **Halt.** One holder pauses every agent's acts. It lapses after 24 hours unless a majority confirms. A majority resumes. It touches no data. | Built in 0.16.0: 37 cases, 20,198 orders, 14 planted breaks. Verify's latch sequences are not yet crate tests (#194). | No real halt has been published on the live mesh. Hosts name the answer in their code; not confirmed end to end. |
+| **Drill.** Rehearses the fire path. Each holder owes one within 7 days of the genesis bundle; a missing one is visible to every reader. | Tables only. No answer for "which holders have drilled" (#191). | Not known here. The holders know. |
+| **Emergency relief.** One holder restricts a flow for at most 72 hours. It may never widen one. A lasting setting needs a majority. | Not built: no model, and the signer cell is undecided (#192). Persist, Server and Edge name it in their code; what they decide has not been compared. | Not known here. |
+| **A later bundle.** A majority adds or removes a holder or a serving node. | Built. | Once on the live mesh, in December 2026. |
+| **A holder with a new key fires beside a sibling bundle not yet settled.** | Not built (#63). The Constitution's model lacks the case too. | No. |
+| **Recovery.** A holder comes back with their recovery key. | Built. Still owed: by the holder's identity (#65), and two places that do not follow the text yet (#183). | Not known here. |
+| **Un-trust.** An owner cuts their edge to the root. The next halt does not reach them; one already latched does. | Built: the edge is read from rows. Whether a node held it when a halt arrived is a fact the host records. | Not known here. |
+
+**How to test.** Never a real halt on the live root as a test. The Constitution names the first real halt as the moment where legitimacy is most easily lost (CC 8.3.1, R13). On the live mesh: drills only. Everything else runs on a test root, which the text lets anybody mint.
+
+**Gate: nine runs, each on real nodes.**
+1. Live mesh: every holder of the bundle in force has a drill row, and every node shows it.
+2. Test root: a halt, then the lone halt lapses at its fuse. Agents stop at both gates. Messages, files and replication keep flowing.
+3. Test root: a halt, a majority confirms, a majority resumes. Agents go on from where they paused.
+4. Test root, the hard cases: a node restarts during a halt; a node cuts its edge after the latch; a halt signed long before it is published; two halts together; a halt whose bundle the node does not hold yet.
+5. Test root: a holder is removed by a later bundle, and one is added.
+6. Test root: a holder recovers with their recovery key, then drills.
+7. Test root: emergency relief restricts a flow and ends by itself.
+8. An owner cuts the edge and joins another root.
+9. A takedown on an immediate basis crosses three nodes and the bytes are gone on each. The same notice from a key with no duty does nothing.
+
+**Kernel work this step needs:** #191, #192, #193, #194, #63, #65, #183, and the takedown answer (#190).
+
+## 7. Step 4: public rooms
+
+**The text is written** (CC 3.1.3.2, 4.4.3.4, 4.4.3.6, 5.1, and "Canonical `cohort_subkind: public`"): content in the clear; anyone reads the content and the roster by asking a member's node; nothing is pushed to a node whose owner has not joined; joining is still by invitation; a listing is shown to a reader only where somebody they trust regards the room; a non-member answers from outside, and is shown only to readers who trust them; a viewer of a stream needs no seat.
+
+**The kernel has not started.** It reads how a roster is seated. It never reads whether a room is readable by everyone, so today every room's rows go to its roster only.
+
+| To build | Notes |
+|---|---|
+| The public tier | Content and roster answered to anyone who asks a member's node. |
+| The joiner rule | An acceptance counts only from a key on a node whose owner is known at federation scope. |
+| The listing | One live row per room; shown only through the reader's trust. |
+| The outside voice | A non-member's reply holds no seat and is no item of the room. |
+| Streams | A viewer needs no seat; the publisher must be a member; a viewer who leaves forces no new key. Today the kernel refuses a grant to a non-member. |
+| Two refusals | A private body that declares public, and the reverse. The model has part. |
+
+**The Constitution has to settle four things first:**
+1. The link by which a non-member receives a public stream (unsettled, CC 8.3.4).
+2. Custody of a public room's items: two sentences pull two ways.
+3. A public room's seat for a person with no age entry (unsettled, CC 8.3.4).
+4. Whether a room's record can ever change who reads its content. For how a roster is seated the text says no ("no record change moves it between the two"). For who reads the content, no sentence was found.
+
+**Two invariants to prove before anything is built:** nothing of a private room is ever served to a non-member; and a private room never becomes public.
+
+**Cost.** Strangers can make work for a node. So the speed work of the December roadmap moves here: the benches, #116, and #4 (held state). Persist does not yet keep the kernel's held state between calls.
+
+**Not the kernel's, and still part of the gate:** the hash check at a post into a public room (CC 4.5.7; it runs at a node, on bytes).
+
+**Gate.** Steps 1 to 3 done. The table above on rung 6. The cost targets met. Then one public room run by the project itself, with adults who are known, before anybody else can found one.
+
+**"Adults only" in this step is kept by who is let onto the network, not by any rule the kernel reads.** That holds only while sign-up is by invitation. Open sign-up belongs to step 5.
+
+## 8. Step 5: minors
+
+**The text is mostly written** (CC 3.2, 3.4.13, 4.5.4): the age bands; how several age entries resolve; an owner must be an adult; a node that carries a minor is not announced at federation scope; guardians, two guardians, a change of guardian, a contested one; under 16 a guardian co-signs; a minor is in a public room only through a guardian's seat; the gate on adult content.
+
+**The kernel reads no age entry anywhere.** The band rule exists only in two TLA+ models (`MinorSuspend`, `StandingProtection`), and their tie rules are not all in the text.
+
+| To build | Notes |
+|---|---|
+| The band of a person | From the TLA+ models to a reference model, then the crate. |
+| An owner must be an adult (#105) | A binding whose owner is in a minor band counts for nothing. |
+| No federation-scope binding for a node that carries a minor | Staged in Persist. |
+| Guardianship | Admission, step-down, court order, contest, two guardians. |
+| The guardian's co-signature | No row form in the text yet. |
+| A minor in a public room | Only through the guardian's seat. |
+| The gate on adult content | Not built. |
+| Leaving the minor band | It needs an assured entry; a self-declared one never does it. |
+
+**The Constitution has to settle six things:** the age statement on a seat's acceptance; the form of a guardian's co-signature; a self-declared lower band; an age entry that was replaced; what ends a guardianship at 18; who signs for an assured age (the text and its own table disagree).
+
+**What the text already rules, and the kernel matches:** no count and no lock reads an age entry, and a moderator seat a minor took counts until the members recall it.
+
+**Said plainly in the text (CC 8.3.2):** nothing here finds harmful content inside private rooms, and the Constitution declines to scan on the device. The claim is accountable moderation that fails safe, not detection.
+
+**Gate.** Steps 1 to 4 done. The table above on rung 6. A scripted run of each guardian case. The help and report path for a child (the hosts') exercised. Any legal review is outside the kernel and is the maintainer's to require.
+
+## 9. Step 6: 1.0
+
+The ten criteria of 2026-12-18, with the state on 2026-12-28.
+
+| # | Criterion | State |
+|---|---|---|
+| 1 | Every decision on Edge's store path has one status: a kernel answer, stays in Edge, storage, or waiting on the Constitution | The map is from 0.7.15. To redo. |
+| 2 | Real inputs, no stand-ins | Partly. Persist calls `copy::route` and `audience::receives` in few places. |
+| 3 | Kept, not folded again (#4) | Not done. |
+| 4 | Measured: a bench for every costly function (#116) | Not done. |
+| 5 | Same answers: the crate and the model, and Persist's replay of the model's cases | Kernel: 245 comparisons, 7.3 million cases, no disagreement. Persist's replay needs the newer cases. |
+| 6 | Named refusals: every refusal a typed token | Not done. |
+| 7 | All ruled text is read | Pinned to rc24. The final pin is the Constitution's 1.0 tag. |
+| 8 | Nothing known is left unsettled: every planted break caught, every formal gap closed or stated | #74, #85, #87, #119, #153. 25 model checks are not in the main check script. |
+| 9 | Algorithm change is modelled | Suites built (0.8.0). Retirement is planned, not built. |
+| 10 | The API is frozen | Nine deprecated items to remove (#91 among them); #106. |
+
+1.0 adds nothing. It is cut with the maintainer's word when all ten hold and steps 1 to 5 are done.
+
+## 10. Decisions still to take
+
+| # | Question | Recommended |
+|---|---|---|
+| 1 | Is step 3 a hard gate before any public room? | Yes. |
+| 2 | Drills only on the live root, full halts only on a test root? | Yes. |
+| 3 | Who runs the test root and its nodes? | Server, with the kernel supplying the cases. |
+| 4 | Does open sign-up wait for step 5? | Yes. Without it, "adults only" cannot be kept. |
+| 5 | Is the first public room one the project runs itself? | Yes. |
+
+## 11. The issues, by step
+
+| Step | Tracking issue | Issues |
+|---|---|---|
+| 1. The base | #195 | #172, #181, #182, #184, #102, #103, #104, #107, #109, #110, #111, #112, #118, #120, #124, #75, #76, #77, #78 |
+| 2. Moderation | #196 | #177, #178, #179, #180, #79, #185, #186, #187, #188, #189, #190 |
+| 3. The backstops | #197 | #63, #65, #183, #191, #192, #193, #194 |
+| 4. Public rooms | #198 | #4, #116 |
+| 5. Minors | #199 | #105 |
+| 6. The freeze | #200 | #74, #85, #87, #91, #106, #119, #153 |
+| After 1.0 | | #27, #60, #113 |

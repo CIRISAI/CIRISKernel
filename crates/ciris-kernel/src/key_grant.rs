@@ -14,8 +14,9 @@
 //! 3. **The recipient key is the voice's at the row** (`key_grant_key_not_of_voice`): the key's person in the row's own past is the voice, or
 //!    where that answers nothing and the key is the voice, [`seat::author_person_at`] is the key.
 //! 4. **A proven key speaks for the sealer and counts** (`key_grant_signer_not_sealer`). The proven keys are the signer and its
-//!    cosigners. Epoch: the minter is seated (on the roster at the row; at `self`, the owner) and a proven key is the minter or a key
-//!    of its person. Content: a proven key is a key of the writer of a row that sealed `at_rest` (the sealing row's signer's person)
+//!    cosigners. Epoch: the minter is on the roster at the row (at `self`, the owner) and a proven key is the minter or a key
+//!    of its person; or, in a room (0.16.2), the minter is a live key there of a person or voice the roster holds under another key, and
+//!    the proven key is the minter itself: a device mints under its own key, and no other device signs in its name. Content: a proven key is a key of the writer of a row that sealed `at_rest` (the sealing row's signer's person)
 //!    and the owner is that writer or the family the sealing row is placed in (the host's `placed` reading, [`Sealed`]); no sealing
 //!    row held waits ([`WaitOn::Sealing`]), its placement waiting waits, its placement refused speaks for no one. Stream: a proven
 //!    key is a key of the owner, or where the owner is the room, of a seated member. ONE proven key that speaks and counts by
@@ -211,8 +212,16 @@ impl<R: KeyGrantRow, S: CutSpec<R>> Ctx<'_, '_, R, S> {
                 let Some(m) = g.minter else { return Ok(Vec::new()) };
                 match g.room {
                     Some(room) => {
-                        if !self.members(at, room).map_err(WaitOn::Row)?.contains(m) {
-                            return Ok(Vec::new());
+                        let seated = self.members(at, room).map_err(WaitOn::Row)?;
+                        if !seated.contains(m) {
+                            // a minter the roster does not hold under its own key: a live key there of a person or voice it does
+                            // hold ("an active member occurrence", CC 3.3.2), which signs its own grants. No other key of the voice
+                            // speaks in its name, so one that is off the list writes none for it
+                            let own = match seat::person_in_past(self.c, at, self.law, self.spec, m) {
+                                Some(Obj::Key(p)) => seated.contains(&p),
+                                _ => false,
+                            };
+                            return Ok(if own { pk.into_iter().filter(|k| k == m).collect() } else { Vec::new() });
                         }
                     }
                     None => {

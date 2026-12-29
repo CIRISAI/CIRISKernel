@@ -17,6 +17,7 @@ sys.dont_write_bytecode = True
 import check_key_person as K  # noqa: E402
 import check_count_heads as CH  # noqa: E402
 import checkpoint as CP  # noqa: E402
+import window as WN  # noqa: E402
 
 ST, CK = K.ST, K.CK
 S0 = K.found("S", "g1")
@@ -121,6 +122,47 @@ for _nm, _x, _y, _wants in (
                                  ([], [a("m1", "n", _x["id"])], [a("m2", "n", _y["id"])],
                                   [a("m1", "n", _x["id"]), a("m2", "n", _y["id"])]), _wants):
         CASES.append(("D7b, D15: %s at one head, the reader marked %s" % (_nm, _w), [S0, b2, b3, _x, _y] + _marks, "n", _want))
+
+# a key that ended itself: a change with that end in its past is counted over the list less that key, which is no voice of it either (CC 3.3.6.4:
+# "Both thresholds are counted over it, less each key whose own revocation is in the past of the change"). A change that does not have the end
+# in its past counts the key, for every reader alike. The end is the seat lane's or the key lane's. (`holders` lists the seats: an ended key keeps
+# its seat, and is no live key of the person: seat.person_keys.)
+_end = lambda i, k, h, lane: (ST.unseat(i, k, k, "registered", k, "self", (h,)) if lane == "seat" else ST.R(i, "revoke", k, (h,), key=k, ra=None))
+_cite = lambda r, *n: dict(r, names=tuple(r["names"]) + n)
+_a3 = K.add("a3", "S", "k3", ("k2",), ("b2",))
+_lone = K.lone_chg("w", "k2", "self_roster_add", "k4", ("b3",))
+_no = dict(WN.answer("ob", "k3", "w", "raised", ("w",)), obj="S")          # k3 objects to the one-day request, in its window
+for _ln in ("seat", "key"):
+    _e2, _e3 = _end("ex", "g1", "b2", _ln), _end("ex", "g1", "b3", _ln)
+    CASES += [("%s (%s lane)" % (_nm, _ln), _rows, _own, _want) for _nm, _rows, _own, _want in (
+        ("ended: of two keys one ended itself, the other adds a key with the end in its past: it lands", [S0, b2, _e2, _cite(_a3, "ex")], None,
+         ("g1", "k2", "k3")),
+        ("ended: the same, the end not in its past: one of two, it does not land", [S0, b2, _e2, _a3], None, ("g1", "k2")),
+        ("ended: of three keys, the ended one and another add a key: the ended key is no voice", [S0, b2, b3, _e3, _cite(K.add("b4", "S", "k4", ("g1", "k2"), ("b3",)), "ex")], None,
+         ("g1", "k2", "k3")),
+        ("ended: of three keys, the two that are left add a key", [S0, b2, b3, _e3, _cite(K.add("b4", "S", "k4", ("k2", "k3"), ("b3",)), "ex")], None, ("g1", "k2", "k3", "k4")),
+        ("ended: of two keys, the one left asks to take itself off: no key would be left, so it stays",
+         [S0, b2, _e2, _cite(K.evict("eo", "S", "k2", ("k2",), ("b2",)), "ex")], None, ("g1", "k2")),
+        ("ended: of two keys, the one left takes the ended one off", [S0, b2, _e2, _cite(K.evict("eo", "S", "g1", ("k2",), ("b2",)), "ex")], None,
+         ("k2",)),
+        ("ended: k2 asks alone to add k4 and k3 objects: the one other key that is left, so it is refused",
+         [S0, b2, b3, _e3, _cite(_lone[0], "ex")] + _lone[1:] + [_no], None, ("g1", "k2", "k3")),
+        ("ended: the same, the end not in its past: one of two others, so it lands", [S0, b2, b3, _e3] + _lone + [_no],
+         None, ("g1", "k2", "k3", "k4")),
+        ("ended: a change one key alone carried because the other had ended is void beside an acknowledged one",
+         [S0, b2, _e2, _cite(_a3, "ex"), K.add("a5", "S", "k5", ("g1", "k2"), ("b2",)), a("af", "f", "a5")], "f", ("g1", "k2", "k5")),
+    )]
+# an act that is not in force puts nothing behind it, at an older head either (CC 3.3.6.4: "A proposal that is open, refused or withdrawn is no
+# successor, whoever acknowledged it"): a change at b2 beside b3, and an open request at b3 that the reader signed, answered or marked
+_w = K.add("wo", "S", "kw", ("g1", "k2"), ("b2",))
+_o3, _o2 = K.add("o3", "S", "t", ("k3",), ("b3",)), K.add("o2", "S", "t", ("k2",), ("b3",))
+_all4 = ("g1", "k2", "k3", "kw")
+CASES += [
+    ("open request: the device that made it still holds the change beside its head", [S0, b2, b3, _w, _o3], "k3", _all4),
+    ("open request: another reader that marked it does too", [S0, b2, b3, _w, _o3, a("am", "n", "o3")], "n", _all4),
+    ("open request: the device that objected to it does too", [S0, b2, b3, _w, _o2, K.ans("ob", "k3", "o2", "raised")], "k3", _all4),
+    ("open request: a reader that marked nothing holds the same", [S0, b2, b3, _w, _o3], None, _all4),
+]
 
 # WAITING: answers CC has ruled that this model does not give yet (built in acts-by-person: a removal beside an addition
 # takes no vote from it, the vote judged at the past of its row; a lone addition of a device later removed follows the
@@ -236,7 +278,8 @@ def orders(rows, n=24):
 
 
 PLANTS = ("contested_self_list", "fold_seated_base_self", "self_line_sibling_safe", "self_line_any_change", "line_not_sibling_safe", "device_list_recount", "marked_behind",
-          "line_beside_one_key", "line_beside_void", "line_merge_unread", "line_merge_own_voice", "line_merge_sibling_voices")
+          "line_beside_one_key", "line_beside_void", "line_merge_unread", "line_merge_own_voice", "line_merge_sibling_voices",
+          "list_revoked_unread", "window_list_revoked_unread", "empty_list_revoked_live", "beside_revoked_counted", "self_line_open_draws")
 
 
 def problems():
@@ -258,6 +301,27 @@ def problems():
             if room_members(o, own) != want:
                 bad.append("%s: got %s, expected %s" % (name, sorted(room_members(o, own)), sorted(want))); break
     return bad
+
+
+def outcome(rows, pid):
+    """What the window of one-day request `pid` says, as a host asks it (window.outcome), or None where the world has none."""
+    S = K.answer_state(rows)
+    return WN.outcome(S, pid, "recount") if S.C.get(pid) and S.by[pid].get("window") else None
+
+
+def fixture(with_refs):
+    """The cases for the crate (tests/self_line.rs): the rows with the ones that conclude, the reader, the seats it holds the list to have,
+    the revocations in the key lane (which the crate reads through its key view) and, for a one-day request `w`, its window's outcome."""
+    out = []
+    for name, rows, own, want in CASES + VOICE_CASES:
+        S = K.answer_state(rows)
+        slot, obj = ("key", "vA") if (name, rows, own, want) in VOICE_CASES else ("self", "S")
+        refs = {}
+        out.append({"name": name, "rows": with_refs(S.rows, refs), "refs": refs, "reader": own, "slot": slot, "obj": obj,
+                    "c": [bool(S.C.get(r["id"])) for r in S.rows], "holders": list(holders(rows, own, slot, obj)),
+                    "revoked": [[r["id"], r["key"]] for r in S.rows if r["kind"] == "revoke"],
+                    "outcome": outcome(rows, "w") if "w" in S.by else None})
+    return {"about": "read under seat.json's law", "cases": out}
 
 
 def main():

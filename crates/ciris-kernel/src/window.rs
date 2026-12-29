@@ -371,6 +371,8 @@ struct Ctx<'x, R: WindowRow, S: CutSpec<R>, D> {
     /// What the reading in hand has judged of a family's lone landings, for the member lists read here.
     judged: Option<&'x seat::LoneMemo<R::Id>>,
     cache: core::cell::RefCell<BTreeMap<String, BTreeSet<R::Key>>>,
+    /// The keys the counts leave out ([`Ctx::live`]), read when first asked.
+    dead: core::cell::OnceCell<BTreeSet<R::Key>>,
 }
 
 impl<'x, R: WindowRow, S: CutSpec<R>, D> Ctx<'x, R, S, D> {
@@ -381,6 +383,18 @@ impl<'x, R: WindowRow, S: CutSpec<R>, D> Ctx<'x, R, S, D> {
 
     fn members(&self, rows: &[&R], scope: &str) -> BTreeSet<R::Key> {
         self.members_of(rows, &[scope]).pop().unwrap_or_default()
+    }
+
+    /// `m` less the keys that revoked themselves in the past of the request, over a person's device list or a voice's list of room
+    /// keys (`seat::list_revoked_in`, the one reading; CC 3.3.6.4): in no base and no voice.
+    fn live(&self, mut m: BTreeSet<R::Key>) -> BTreeSet<R::Key> {
+        let dead = self.dead.get_or_init(|| {
+            let past: Vec<&R> = self.rows.iter().copied().filter(|q| (self.past)(q.id(), &self.opener_id)).collect();
+            let get = |i: &R::Id| self.rows.iter().copied().find(|q| q.id() == i);
+            seat::list_revoked_in(&past, &get, self.law, self.spec, &self.obj)
+        });
+        m.retain(|k| !dead.contains(k));
+        m
     }
 
     /// Whether any row read holds a seat of [`AGENT`] scope: without one, no key is an agent's here.
@@ -440,6 +454,7 @@ impl<'x, R: WindowRow, S: CutSpec<R>, D> Ctx<'x, R, S, D> {
             let agents = self.members(self.rows, AGENT);
             m = persons(m, &agents);
         }
+        m = self.live(m);
         if matches!(b, Base::Others) {
             for k in &self.opener_signers {
                 m.remove(k);
@@ -498,17 +513,18 @@ impl<'x, R: WindowRow, S: CutSpec<R>, D> Ctx<'x, R, S, D> {
         // a count of the room is by person: the agents at the head are no voice and not counted over
         let at_head = sets[2].clone();
         let agents = if w.counted == AGENT { BTreeSet::new() } else { at_head.clone() };
-        let mut others = persons(sets[0].clone(), &agents);
+        let all = self.live(persons(sets[0].clone(), &agents));
+        let mut others = all.clone();
         for k in &self.opener_signers {
             others.remove(k);
         }
         cache.insert("others".into(), others);
-        cache.insert("all".into(), persons(sets[0].clone(), &agents));
+        cache.insert("all".into(), all);
         for (scope, set) in scopes.iter().zip(sets).skip(1) {
             // a named scope's base leaves its agents out too; its holders, agents included, are what a clause
             // one holder's act resolves reads
             // (the holders a one-holder clause reads, `held|{scope}`, are read at the head by `held`, not here)
-            let set = if *scope == AGENT { set } else { persons(set, &at_head) };
+            let set = if *scope == AGENT { set } else { self.live(persons(set, &at_head)) };
             cache.insert((*scope).into(), set);
         }
         got
@@ -1078,6 +1094,7 @@ fn rule_with<R: WindowRow, S: CutSpec<R>>(
         lone: false,
         judged: None,
         cache: Default::default(),
+        dead: Default::default(),
     };
     let concluders = if prefill {
         x.prefill(Some(&w.concluder)).unwrap_or_default()
@@ -1518,6 +1535,7 @@ fn outcome_core<R: WindowRow, S: CutSpec<R>, D>(
         lone: p.seat_kind() == SeatKind::Proposal,
         judged,
         cache: Default::default(),
+        dead: Default::default(),
     };
     if prefill {
         x.prefill(None);
@@ -1802,6 +1820,7 @@ fn lone_rule<R: WindowRow, S: CutSpec<R>>(
         lone: true,
         judged: Some(&memo),
         cache: Default::default(),
+        dead: Default::default(),
     };
     // a withdrawn objection still stops the proposal: only a ballot is withdrawn, and this table has none
     let answers: Vec<&R> = voices_of(

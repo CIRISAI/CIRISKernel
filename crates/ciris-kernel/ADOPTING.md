@@ -397,6 +397,17 @@ Present:
 - `law.lock` (`seat::LockLaw`, `AsText` the default: locked from the founding where the founding seats nobody; only `NotRead` unlocks) and `law.early_close`. **State both in a hand-built law.** What the lock stops is `seat::LOCK_CLASSES`, held to `data/lock_table.tsv` (`tests/lock_table.rs`): a counted act over a locked room, a proposal of an admission and every acceptance of one are stopped with the reason `community_locked`; a ballot, a decline, an acceptance, a window row, a resignation, a person's withdrawal of their own row, and a report, objection or vote on a moderation action are not. A post is the node's own door's matter, not the reading's;
 - `seat::room_answer(c, law, spec, room, heads)` answers a host's question for one room: whether it is locked there, where the lock comes from (`LockSince`: the founding, or the latest rows that end a seat: the rows to look at, not each a proof of the last holder's), and the id its election has there. A head not held or not concluded, or no head at all, is a `RoomWait`, never an answer over fewer rows.
 
+- **`seat::election_now(c, law, spec, room)` (0.16.2) is the question of a member's node: who has voted, who has won so far, and what the winner's acceptance must name.** Do not work any of it out yourself. It reads
+  every concluded row you pass, not the heads alone (a ballot is in no head's past). Offer the acceptance to `winner` only, signed by them, with `head`, `set` as `set()`, `cites` beside it, and ONE of `landings`, named
+  directly, unless `early`. `winner` is provisional until there is a landing or `early`. `windows` are the held rows of the election with what closes each; an open one is a member's to land;
+- **what each row of an election must have in its own past**, since the id and the lock are read there and a row that misses one seats nobody, with no word (`check_election_now.py`; `cites` above holds what the
+  acceptance needs):
+  - a ballot, a decline and an acceptance name the seating rows their id is the digest of; with a conferral the holder did not sign itself, also the holder's ACCEPTANCE of it, without which the conferral is no seating row;
+  - for a room never seated they name the founding record. `ElectionId::tips` is empty there; where the founding record seats a duty holder (a record one person signs with no map of holders does) `tips` is that record;
+  - the acceptance names the end of the last duty seat where that is the holder's own laying down. It is not in `set()`;
+  - `set()` is exact both ways: every ballot, decline, withdrawal of either and withdrawal of such a withdrawal, resignation, and row that leaves a person with NO key that stands; and nothing else. A device revoked
+    while another of its person stands is not in it;
+
 Who holds a duty is read by key. A key is no holder when its person has no key that stands (`Ctx::holder_stands`): a revoked key, a key whose revocation stands with no rotation of it, a rotated key whose successor is revoked; a revoked DEVICE key that held a duty is still a holder where the person whose own roster names it has another key that stands (CC 4.5.4). A registered agent holds no duty as a person.
 
 ## Re-asking
@@ -547,7 +558,7 @@ epoch); one device mints one key per epoch, so no two keys share the three.
   from: the count of the minter's own mints plus one (CC 2.7.8: "The epoch is the count of the writer's mint rows").
   `NextEpoch::regular` is `false` where the minter's epochs held are not exactly 1 to that count (a gap, or a number
   past it): the answer still follows the count, which may then name an epoch already held, and the store reports it;
-- the writer's duty before a sealed write (0.16.1): `epoch::seal_under_entitled(&own_mints, &room, &own_device, &entitled)`. `Some(mint)`:
+- the writer's duty before a sealed write (0.16.1): `epoch::seal_under_entitled(&grants, &room, &minter, &entitled)`. `Some(mint)`:
   seal under it, the writer's own current key (`epoch::current`: its mint with the greatest epoch). `None`: mint first. A writer never
   seals under another minter's key, nor goes back to an older epoch. It reads WHO GOT THE KEY (CC 4.4.3.10: "A rotation is due at a minter
   when its current epoch key was wrapped to a device that is not entitled at the minter's head"):
@@ -555,10 +566,17 @@ epoch); one device mints one key per epoch, so no two keys share the three.
   - `entitled(key)`: whether you would wrap a new epoch to that key now, so your wrap set. For each key on `Seats::roster(room)` those are
     the keys `seat::person_keys` gives for it (in a private room the voice's live room keys), over ALL the rows you hold: a device off
     the list is not among them however it went off, nor is one that revoked itself. Never answer `true` for a key you cannot place;
-  - present every held row of the mint, and **only rows signed by the minting device itself**: a row of the same number signed by another
-    device, of the same person too, is no row of it (CC 4.4.3.10: "Only the minter grants its own epochs");
+  - **present every held row that names the room and the minter, whoever signed it, concluded or not** (corrected in 0.16.2: 0.16.1 asked for the
+    minter's own rows alone, and that misses a key a holder passed on to another device of its own, CC 3.3.2). `EpochGrant::signer` is the key that
+    signed the row, `EpochGrant::concluded` what `key_grant::concludes` says of it, and the kernel picks: the minter's own rows, and the concluded
+    ones by a key that is entitled. Left out, a row is read as the minter's own, which can only ask for one mint more;
+  - the minter itself is asked of `entitled` too (0.16.2), so your own device is in your wrap set. **Never mint again under the name of a key that
+    is off its list**: such a mint is due at once, and every write would mint;
   - `epoch::seal_under` with `seat::room_removals` (0.5.2) asks instead that every removal be in the mint's past. Do not use it for
     this any more: a key can go off a list with no row that is a removal, and whether a new key is due is read from who got the last one, never from other keys' rows;
+- who may be the minter (0.16.2; CC 3.3.2, "an active member occurrence"): the key the roster holds, and any live device of a person, or room key of a
+  voice, that the roster holds under another key. A device that mints under its own key signs its grants itself; under the voice's own name any
+  key of the voice signs. A reader before 0.16.2 takes a mint under a device's own key as concluding nothing;
 - a key just minted has no grant row yet, and a mint with no rows is due for rotation: no writer seals under a key nobody was
   given. Its FIRST grants need no such answer: until they are made nobody else holds the key. They go to the wrap set. Store each grant row before sending it; where it is not certain that no grant went out (a restored store),
   drop the key and mint again; and never keep two keys that have no grant row, since both would take the same epoch number;
@@ -1441,6 +1459,10 @@ moderator's keep). Present the row where a report's ballots landed with `Moderat
   their person) signed has it in its past and not the end; then it is as if not held. A withdrawal by the signer (any device) ends it and is a keep only on the same terms.
 - It answers every report of its item except one that has what ended it in its past, or whose window's landing is in the withhold's past. **The producer's duty:** a new report
   after a release names the release it holds (in its past); one that does not is answered.
+- **What EACH report makes of the item, and the members' lift by objections: `moderation::item_answer` (0.16.2).** It is `item_state` with one argument more, and returns that read and a `ReportRead` for each report,
+  in your order. Delete in the name of a report that reads `Removed`, and only where the item is `Removed` as well. `lifted(flag)`: `Some(ids)` where `lift_standing` says `Lifted` of that withhold, with the
+  objections it was counted over; `None` where not. `item_state` cannot see such a lift, since it is a count over your `first_held` instants and no row: it would hold the item, or show it plain once the moderator
+  withdrew. A withhold that counts and was lifted stays lifted, whatever came first. A report that names EVERY one of those objections is a new matter, so a client that reports an item again after a lift names them all;
 - A decision on one report (a keep, a count of ballots) answers the item's other reports that do not have it in their past; ballots of a window a withhold answered were set aside.
   A report is undefended, and the item removed, only where no decision answers that report and no ballot was counted on it. A withhold holds the item while it stands and
   gates it once lifted, also where it answers no report (their votes had landed before it). After a withhold fell with its signer's seat, another moderator's keep or the

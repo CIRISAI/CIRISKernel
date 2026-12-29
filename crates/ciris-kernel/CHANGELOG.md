@@ -1,5 +1,35 @@
 # Changelog — ciris-kernel
 
+## [0.16.2]
+
+Pinned text: CIRISConstitution `v1.0-rc24` (`c44b7c16`), as 0.16.1. The sentences marked "next edition" are ruled with the Constitution.
+
+**What a user notices.** Of two devices, one wiped and ended by its own key, the other decides alone what goes on the list. A request for a change of the list that waits hides no other change from the device that made or answered it. A room gets
+a new key also where a device that has gone had its key passed on by another device of the same person. A reported message whose withhold the members lifted stays behind the notice, also when the moderator takes the withhold back.
+
+**Corrected: a key that ended itself, in the count over a person's list and a voice's list of room keys** (CC 3.3.6.4: "Both thresholds are counted over it, less each key whose own revocation is in the past of the change"; `check_self_line.py`).
+Such a key is in neither threshold of a change that has its revocation in its past, in either lane, on both paths. The key lane is read through `CutSpec::key_view`.
+
+**Corrected: an act that is not in force puts nothing behind it on such a list** (CC 3.3.6.4: "A proposal that is open, refused or withdrawn is no successor, whoever acknowledged it"). A reader that signed, answered or marked an open request lost a
+change beside its head. New with a default: `line::LineSpec::draws_none`.
+
+**Corrected: whom a room's key reached** (CC 4.4.3.22, next edition; `check_epoch.py`: 34 cases, and every set of up to four rows of a mint with every set of keys that may have it). **0.16.1 told a host to pass the minter's own rows alone. Pass every
+held row that names the minter instead.** `EpochGrant::signer` and `EpochGrant::concluded` (new, with defaults) say which rows are the mint's; a rotation is also due where the minter itself may not have the key. A host that answers neither mints
+more often than it must, and never too seldom.
+
+**Changed answer: `key_grant::concludes`, a device as the minter** (CC 3.3.2: "an active member occurrence"). A live device of a person, or room key of a voice, that the room's roster holds under another key may mint under its own key and signs its own
+grants. Such a grant concluded nothing before, and does so at a reader before 0.16.2. A mint under the voice's own name reads as before.
+
+**New: `seat::election_now`**, the election as it stands for a member's node: who has voted, who has won so far, what is missing, and exactly what the winner's acceptance names (`check_election_now.py` builds that acceptance in every world of the
+election's cases, and it seats the winner). ADOPTING now also says what each row of an election must have in its own past.
+
+**New: `moderation::item_answer`**, `item_state` with what each report makes of the item, and with the members' lift by objections as an input.
+
+**What a host does.** Pass every held row of a mint and answer `EpochGrant::signer` and `concluded`. Ask `item_answer` in place of `item_state` where members lift by objections. Present a `ballot:moderation_action` that says `for` and names a head as
+the keep row, never as a vote (WIRE_MAP). Everything else is called as before.
+
+**The reference model.** `seat.list_revoked` reads a list's ended keys only where some row of the past is a key's own end, and a window reads it once for a request. No answer changes; the model checks run as fast as they did in 0.16.1.
+
 ## [0.16.1]
 
 Pinned text: CIRISConstitution `v1.0-rc24` (`c44b7c16`), as 0.16.0.

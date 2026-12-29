@@ -55,9 +55,10 @@ use core::cell::RefCell;
 
 mod vote;
 pub use vote::{
-    election_counts, election_stands, election_view_stop, election_wiring, room_answer, room_locked_in,
+    election_counts, election_now, election_stands, election_view_stop, election_wiring, room_answer, room_locked_in,
     room_locked_in_full, LockClass, LockSince, RoomAnswer, RoomWait, LOCK_CLASSES,
 };
+pub use vote::{ElectionNow, ElectionWindow, NoElection};
 pub use vote::{ViewStop, BALLOT_WINDOW_SECS, ELECTION_RANKS, GRACE_SECS_DEFAULT};
 
 /// What a seat is over: a row (a group is the row that founded it) or a key.
@@ -4328,6 +4329,10 @@ impl<R: SeatRow, S: CutSpec<R>> LineSpec<R> for StrictSeatLine<'_, S, R::Id> {
             _ => false,
         }
     }
+    fn draws_none(&self, c: &Concluded<'_, R>, r: usize, m: usize) -> bool {
+        let get = |i: &R::Id| c.g.idx(i).map(|j| c.g.row(j));
+        c.g.row(r).obj().is_some_and(|o| is_self_kind(kind_of(self.law, &get, &o))) && !self.strict(c, r, m)
+    }
     fn spares(&self, c: &Concluded<'_, R>, r: usize, m: usize) -> bool {
         line_spares(c, self.law, self.spec, r, m)
     }
@@ -4345,7 +4350,11 @@ fn met_beside<R: SeatRow, S: CutSpec<R>>(c: &Concluded<'_, R>, law: &SeatLaw, sp
     {
         let anc = in_past_of(g, c.cs().iter().copied(), r);
         let counted = rr.counted().map(|w| w.as_ref()).unwrap_or("member");
-        return persons_at_with(&Past::new(g, r, &anc), law, spec, &obj, rr.head(), counted, None).len() >= 2;
+        let past = Past::new(g, r, &anc);
+        // a key that revoked itself in the change's past is no second voice
+        let dead = list_revoked(&past, law, spec, &obj);
+        let base = persons_at_with(&past, law, spec, &obj, rr.head(), counted, None);
+        return base.iter().filter(|k| !dead.contains(*k)).count() >= 2;
     }
     false
 }
@@ -12680,8 +12689,12 @@ fn empties_list<R: SeatRow, S: CutSpec<R>>(
     if heads.is_empty() {
         return false; // a row naming no head is read by its own rule
     }
-    is_self_kind(kind_of(law, &get, obj))
-        && members_at_with(p, law, spec, obj, heads, scope, cache).iter().all(|k| targets.contains(k))
+    if !is_self_kind(kind_of(law, &get, obj)) {
+        return false;
+    }
+    // a key that revoked itself in the removal's past is no live key of the list
+    let dead = list_revoked(p, law, spec, obj);
+    members_at_with(p, law, spec, obj, heads, scope, cache).iter().all(|k| targets.contains(k) || dead.contains(k))
 }
 
 /// [`quorum_over`]'s reading, `p` the proposal's past with the answers among its rows (`p.row()` the proposal).
@@ -14928,7 +14941,41 @@ pub fn count_left_by<R: SeatRow, S: CutSpec<R>>(
     if law.is_duty(scope, &duties) || role {
         out.extend(stay_ended_in_past_by(p, law, spec, obj));
     }
+    out.extend(list_revoked(p, law, spec, obj));
     out
+}
+
+/// The keys a count over a person's device list, or a voice's list of room keys, leaves out because they revoked themselves in
+/// the past `p` of the change counted (CC 3.3.6.4: "Both thresholds are counted over it, less each key whose own revocation is in
+/// the past of the change"): in neither the base nor the voices. A revocation the change does not have in its past is not read, so
+/// every reader counts alike. The seat lane's revocation is read from the rows, the key lane's through the cut's key view. Empty
+/// over any other object: a room's count is of persons and reads a key's end by its person. `seat.list_revoked`.
+fn list_revoked<R: SeatRow, S: CutSpec<R>>(
+    p: &Past<'_, '_, R>,
+    law: &SeatLaw,
+    spec: &S,
+    obj: &ObjOf<R>,
+) -> BTreeSet<R::Key> {
+    let rows: Vec<&R> = p.rows().collect();
+    list_revoked_in(&rows, &|i: &R::Id| p.get(i), law, spec, obj)
+}
+
+/// [`list_revoked`] over the rows `rows`, the past of the change (or of the one-day request) counted.
+pub(crate) fn list_revoked_in<'r, R: SeatRow + 'r, S: CutSpec<R>>(
+    rows: &[&'r R],
+    get: &dyn Fn(&R::Id) -> Option<&'r R>,
+    law: &SeatLaw,
+    spec: &S,
+    obj: &ObjOf<R>,
+) -> BTreeSet<R::Key> {
+    if !is_self_kind(kind_of(law, get, obj)) {
+        return BTreeSet::new();
+    }
+    let ids: Vec<R::Id> = rows.iter().map(|q| q.id().clone()).collect();
+    let kv = kv_of::<R, _>(spec);
+    let ks: BTreeSet<&R::Key> =
+        rows.iter().flat_map(|q| core::iter::once(q.signer()).chain(q.cosigners()).chain(q.to())).collect();
+    ks.into_iter().filter(|k| revoked_itself(rows.iter().copied(), k) || kv.revoked(k, &ids)).cloned().collect()
 }
 
 /// The keys a count over `scope` at `obj` leaves out for a leaving in its row's past `p`: the leaving of that seat

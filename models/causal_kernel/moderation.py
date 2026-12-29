@@ -437,7 +437,26 @@ def _withdrawals(S, f):
             and same_person(S, w["signer"], f["signer"], f.get("obj"))]
 
 
+_LIFTED = [{}]      # the members' lifts that are no row, of the question in hand (item_answer): {withhold id: the objections it was counted over}
+
+
 def withhold_reading(S, f, own=None):
+    """withhold_row_reading, with the members' lifts the host counted (`_LIFTED`): a withhold that counts and that the members lifted is lifted,
+    whatever its signer did with it since. A count of objections and a withdrawal have no order in the rows, and no arrival order is read, so the
+    lift wins (R5: "neither in the other's past: gated"). MUTATIONS lift_input_unread; lift_input_withdrawn_shows: a withdrawal shows it again."""
+    rd = withhold_row_reading(S, f, own)
+    if rd is None or f["id"] not in _LIFTED[-1] or "lift_input_unread" in MUT: return rd
+    return rd if "lift_input_withdrawn_shows" in MUT and rd[0] == "taken_back" else ("lifted", ())
+
+
+def lift_named(S, f, report):
+    """Report `report` has the members' lift of withhold `f` in its past: every objection it was counted over (a lift is the count, and a few
+    of its voices are none). MUTATION lift_input_any_objection."""
+    by = _LIFTED[-1].get(f["id"]) or ()
+    return bool(by) and (any if "lift_input_any_objection" in MUT else all)(x in S.anc[report] for x in by)
+
+
+def withhold_row_reading(S, f, own=None):
     """What the `content_class:*` row `f` is: None (no withhold, or it does not count here: as if not held), else (state, the rows that end it):
     state in standing | taken_back | lifted | out_of_force."""
     room = f.get("obj")
@@ -482,7 +501,7 @@ def report_word(S, item, report, own=None, cannot_say=False):
         if "only_standing_read" in MUT and state != "standing":
             continue
         if report is not None:
-            if any(e in S.anc[report] for e in ends) and "release_in_past_unread" not in MUT:
+            if (any(e in S.anc[report] for e in ends) or lift_named(S, f, report)) and "release_in_past_unread" not in MUT:
                 continue
             if any(q["kind"] == "rlanding" and q.get("of") == report and q["id"] in S.anc[f["id"]] for q in S.Cs):
                 continue
@@ -549,6 +568,19 @@ def item_result(S, item, reports, secs, now, own=None, cannot_say=False):
         if whole in ("standing", "lifted"):
             res.append((whole, {"standing": "held", "lifted": "gated"}[whole]))
     return combine_reports(res)
+
+
+def item_answer(S, item, reports, secs, now, own=None, cannot_say=False, lifted=None):
+    """(item_result, [(report, its word, its state)]) with the members' lifts of the item's withholds that the host counted: `lifted`
+    {withhold id: the ids of the objections the lift was counted over}. The lift by objections (lift_standing) is a count over the instants a node
+    first held them and is no row, so the rows alone do not show it. Each report's state is read with the decisions of the others (R10): the one a
+    host deletes in the name of is `removed`, and it deletes only where the item is removed as well (R12, and R10's order)."""
+    _LIFTED.append(dict(lifted or {}))
+    try:
+        whole = item_result(S, item, reports, secs, now, own, cannot_say)
+        return whole, [(rid,) + _effective(S, item, rid, r, reports, secs, now, own, cannot_say) for rid, r in reports]
+    finally:
+        _LIFTED.pop()
 
 
 def _effective(S, item, rid, r, reports, secs, now, own, cannot_say):

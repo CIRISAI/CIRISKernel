@@ -137,18 +137,21 @@ and objects without naming the landing undoes its removal.
 stop. A landing made early by a count that no longer holds doesn't stand.
 **D7. Being behind.** Once a reader has acknowledged a change that is in force, a change at the older head, or beside it, is void for that
 reader and is signed again at the newer one, unless D7b lets it in. A change is in force when its count is met or a landing
-of it stands. A request that has neither puts nothing behind it. A change is built on the heads it names, not on every row it has
+of it stands. A request that has neither puts nothing behind it, whoever signed, answered or marked it. A change is built on the heads it names, not on every row it has
 seen: a request that isn't in force, or a row that changes nothing, doesn't stand in the way of a change that has it in its past.
 **D7b. Beside an acknowledged change.** A change whose count two or more keys met stands beside an acknowledged change at the SAME head:
 two additions, two removals, an addition beside a removal, a phone swapped for another all read alike for everyone, whichever arrived
-first. Beside an acknowledged change at a later head it is void, unless a change in force that the reader has acknowledged has both in its
-past. So a producer names every change in force it holds that its head doesn't have in its past (as a further head). A change one key alone
+first. Beside an acknowledged change at a later head it is void, unless a later change has both in its past and is in force over the list
+read without every change that is void beside the acknowledged one and without what is built on one. So a producer names every change in force it holds that its head doesn't have in its past (as a further head). A change one key alone
 carried is void beside an acknowledged one, and so is a one-day change: that keeps a lost first phone from adding a device at the list's
 first head. The app shows every device the person did not expect, and the person's own nodes keep and show such a row even where it is
 void for them.
 **D7c. Its own past.** A counted change whose own past holds a later change of the list, one built on a head it names and in force
 there by its count, is void for everyone. A change at an older head, beside the one it names, doesn't do that, though a producer names it.
 A one-day landing in its past never stands in a counted change's way; a landed one-day change does stop a later one-day request at the older head, which is asked again.
+**D7d. A key that ended itself.** A change that has a key's own revocation in its past is counted over the list less that key: it is not
+counted over, and it is no voice. So of two devices, one wiped and ended, the other decides alone. A change that doesn't have the revocation in
+its past counts the key, for every reader alike. A removal that would leave only keys that ended themselves leaves nobody, and does nothing.
 **D8. Finality.** A removal approved by more than half of the list, the removed device's yes counting if it gives one, is final,
 unless a device of that majority also said no in a row that doesn't name its yes: that device then has no say. Short of that the
 removed device can undo it. That holds also where the removal is signed again on top of its own landing, over the list the landing
@@ -210,7 +213,7 @@ A removal names no change that the key it removes landed alone, and none built o
 additions into the count against it.
 **D15. Acknowledging a change of the list.** It is the reader's own mark on that change, which a node sets by itself once the
 change is in force for it. Citing a row that has the change in its past is no such mark. Where one reader marked two changes at
-one head, both stay in: a marked change puts no other marked one behind it.
+one head, both stay in: nothing in the past of what a reader marked is void behind another such change.
 **D17. What travels with the list** (section 1). The rows that added and removed devices. For a change that landed by a day, or
 was approved by separate answers, also its request, waiting rows, landings and answers, and any later answer and withdrawal of one, an objection above
 all. A sign of life in a private room doesn't travel, so a device that finds itself taken off while its person still has it objects in a
