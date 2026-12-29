@@ -264,6 +264,11 @@ claim. [`OBJECT.md`](OBJECT.md) states the strongest defensible reading as eight
 kill it. [`CHARACTERISTICS.md`](CHARACTERISTICS.md) and [`GOVERNANCE.md`](GOVERNANCE.md) give its properties and
 its implications for governing people and AI agents, each with its evidence.
 
+## Where it is going
+
+[`ROADMAP.md`](ROADMAP.md) gives the path to 1.0 in six steps: what has to be solid before each next step opens,
+and the issues that track it.
+
 ## Where it comes from
 
 The kernel of the CIRIS constitution, edition 1.0-rc23-pre15 (tag `v1.0-rc23-pre15`, commit `ee06cae`) of
