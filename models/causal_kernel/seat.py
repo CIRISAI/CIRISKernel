@@ -7438,13 +7438,21 @@ def count_left(P, past, obj, scope):
     return out | list_revoked(P, obj, by)
 
 
+def own_ends_in(P):
+    """Whether any row of P is a key's own end: a key-lane revocation, or an unseat of a `registered` seat (key_end.revocations reads no other)."""
+    return any(q["kind"] == "revoke" or (q["kind"] == "unseat" and q.get("scope") == "registered") for q in P)
+
+
 def list_revoked(P, obj, by=None):
     """The keys a count over a person's device list, or a voice's list of room keys, leaves out because they revoked themselves in the past P
     of the change counted (CC 3.3.6.4: "Both thresholds are counted over it, less each key whose own revocation is in the past of the change"):
     in neither the base nor the voices. A revocation the change does not have in its past is not read, so every reader counts alike. A room's
     count is of persons and reads a key's end by its person. MUTATION list_revoked_unread."""
     if "list_revoked_unread" in MUT: return frozenset()
-    if kind_of({q["id"]: q for q in P} if by is None else by, obj) not in SELF_KINDS: return frozenset()
+    if by is not None and kind_of(by, obj) not in SELF_KINDS: return frozenset()
+    # (most pasts hold no key's own end, and then there is nothing to read: a key is revoked only by such a row)
+    if not own_ends_in(P): return frozenset()
+    if by is None and kind_of({q["id"]: q for q in P}, obj) not in SELF_KINDS: return frozenset()
     return frozenset(k for k in {q["signer"] for q in P} | {k for q in P for k in q.get("cosigners", ())} if key_revoked(P, k))
 
 

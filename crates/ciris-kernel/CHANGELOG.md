@@ -28,6 +28,8 @@ election's cases, and it seats the winner). ADOPTING now also says what each row
 **What a host does.** Pass every held row of a mint and answer `EpochGrant::signer` and `concluded`. Ask `item_answer` in place of `item_state` where members lift by objections. Present a `ballot:moderation_action` that says `for` and names a head as
 the keep row, never as a vote (WIRE_MAP). Everything else is called as before.
 
+**The reference model.** `seat.list_revoked` reads a list's ended keys only where some row of the past is a key's own end, and a window reads it once for a request. No answer changes; the model checks run as fast as they did in 0.16.1.
+
 ## [0.16.1]
 
 Pinned text: CIRISConstitution `v1.0-rc24` (`c44b7c16`), as 0.16.0.

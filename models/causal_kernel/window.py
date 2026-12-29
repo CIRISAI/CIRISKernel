@@ -722,7 +722,10 @@ def _base(rows, past, p, spec=None):
             # a person's device list, or a voice's list of room keys: less each key whose own revocation is in the past of the request
             # (seat.list_revoked, the one reading; MUTATION window_list_revoked_unread)
             if "window_list_revoked_unread" not in ST.MUT:
-                m = m - ST.list_revoked([q for q in rows if past(q["id"], p["id"])], p["obj"], {q["id"]: q for q in rows})
+                if ("dead",) not in cache:            # read once for the request, and only where some row is a key's own end
+                    cache[("dead",)] = ST.list_revoked([q for q in rows if past(q["id"], p["id"])], p["obj"],
+                                                       {q["id"]: q for q in rows}) if ST.own_ends_in(rows) else frozenset()
+                m = m - cache[("dead",)]
             cache[name] = m - proposers(p) if name == "others" else m
         return cache[name]
 
