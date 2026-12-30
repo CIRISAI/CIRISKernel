@@ -8680,6 +8680,19 @@ fn key_record<R: SeatRow>(q: &R) -> Option<(R::Key, bool, bool)> {
     None
 }
 
+/// Key `k` is typed a machine's by a row of `rows` ITSELF, or by the founding record `g` of the list it founded: its own key record or
+/// owner-binding that states `node` or `agent` ([`key_record`]), or an agent voice's founding. The records the reader holds beside the rows are
+/// not read here ([`key_records`] reads those). The reference is `seat.typed_in`.
+fn typed_in<'r, R: SeatRow + 'r>(law: &SeatLaw, rows: impl IntoIterator<Item = &'r R>, k: &R::Key, g: &R) -> bool {
+    if g.node_registration() || g.agent_registration() {
+        return true;
+    }
+    rows.into_iter().any(|q| {
+        (agent_voice_founding(law, q) && q.to().contains(k))
+            || key_record(q).is_some_and(|(kk, n, a)| &kk == k && (n || a))
+    })
+}
+
 /// The held key records over a key, one `(node, agent)` pair for each.
 type Records<R> = BTreeMap<<R as Row>::Key, Vec<(bool, bool)>>;
 
@@ -9737,12 +9750,13 @@ fn lists_hold_two<R: SeatRow, S: CutSpec<R>>(
         return false;
     }
     let is_end = |r: &R| is_key_end(g, r);
-    // an agent's key is its own, whatever list names it
+    // a machine's key is its own, whatever list names it: an agent's, or a node's by its own word
     let agent_seat = |r: &R| {
         r.seat_kind() == SeatKind::Offer && r.scope().is_some_and(|s| s.as_ref() == AGENT) && r.to().contains(k)
     };
     if c.cs().iter().any(|&q| agent_seat(g.row(q)))
         || registered_agents_held(law, spec, c.cs().iter().map(|&q| g.row(q))).contains(k)
+        || key_records(spec, c.cs().iter().map(|&q| g.row(q))).get(k).is_some_and(|rs| rs.iter().any(|&(n, _)| n))
     {
         return false;
     }
@@ -11135,7 +11149,8 @@ impl<'r, R: SeatRow + 'r> Persons<'r, R> {
         let none = PersonsCore {
             rosters: BTreeMap::new(),
             revoked: BTreeSet::new(),
-            agents: BTreeSet::new(),
+            machines: BTreeSet::new(),
+            own: BTreeSet::new(),
             founders: BTreeSet::new(),
         };
         if keys || (!any_self && revoked.is_empty()) {
@@ -11154,7 +11169,18 @@ impl<'r, R: SeatRow + 'r> Persons<'r, R> {
             })
             .map(|g| g.signer().clone())
             .collect();
-        PersonsCore { rosters, revoked, agents, founders }
+        // a machine's key by its own word, read from the rows and the records the reader holds beside them, as every other reading of a key's
+        // kind reads it (0.16.3: before, a node's key was not read here at all, and an agent's only among the rows)
+        let mut machines = agents;
+        machines.extend(agent_voices_held(law, spec, rows.iter().copied()));
+        let recs = key_records(spec, rows.iter().copied());
+        machines.extend(recs.iter().filter(|(_, rs)| rs.iter().any(|&(n, a)| n || a)).map(|(k, _)| k.clone()));
+        let own = machines
+            .iter()
+            .filter(|k| !founders.contains(*k) || machine_of_person(law, spec, rows, &[], k))
+            .cloned()
+            .collect();
+        PersonsCore { rosters, revoked, machines, own, founders }
     }
 
     /// Whether this count reads keys, not persons (a self roster's own count).
@@ -14303,7 +14329,7 @@ fn party_of<K: Ord + Clone>(signs: &BTreeSet<K>, k: &K) -> Option<K> {
 fn own_key_live<R: SeatRow, S: CutSpec<R>>(rows: &[&R], law: &SeatLaw, spec: &S, k: &R::Key) -> bool {
     let pp = Persons::over(rows, law, spec, None, kv_of::<R, _>(spec));
     let core = pp.far.as_ref().unwrap_or(&pp.near);
-    !core.agents.contains(k) && !core.revoked.contains(k) && !core.named(k).is_empty()
+    !core.machines.contains(k) && !core.revoked.contains(k) && !core.named(k).is_empty()
 }
 
 /// Whether withdrawal `r` of row `t` is by `t`'s author, or by a key `t` seats, as the seat rule reads it in the rows' own
@@ -14616,11 +14642,18 @@ pub(crate) struct MembersAt<R: SeatRow> {
 }
 
 /// What [`Persons`] reads of its rows: for each key the persons it is a live key of (the signer of each founding record),
-/// the revoked keys, the agents and the founders.
+/// the revoked keys, the machines' keys and the founders.
 struct PersonsCore<R: Row> {
     rosters: BTreeMap<R::Key, Vec<R::Key>>,
     revoked: BTreeSet<R::Key>,
-    agents: BTreeSet<R::Key>,
+    // THE KEY ASK as a signer is asked it (`KEY_KIND.md` 3a; CC 2.6.1.7: an occurrence "never binds a `node` or `agent` key under an identity
+    // whose genesis record is `user` or `accord_holder`"): the keys holding an agent's seat over any room, and the keys their own held word
+    // types a machine's, a node's as an agent's ([`key_records`] and [`agent_voices_held`]: the rows and the records the reader holds beside
+    // them). The reference is `seat.machine_key`
+    machines: BTreeSet<R::Key>,
+    // the machines' keys that stay their OWN key in a count, whatever list names them: all of them but the genesis key of a person that is no
+    // machine's ([`machine_of_person`]: it typed itself after its end), which is what its ends make it. The reference is `seat._typed_own`
+    own: BTreeSet<R::Key>,
     // the genesis keys: the signers of the self rosters' founding records
     founders: BTreeSet<R::Key>,
 }
@@ -14635,9 +14668,9 @@ impl<R: Row> PersonsCore<R> {
         if self.revoked.contains(k) {
             return None;
         }
-        // an agent's key is out before the map: never its owner's voice, whatever roster lists it; it stays its own
-        // key, which no count's base holds (CC 4.5.13: "an agent has no vote")
-        if self.agents.contains(k) {
+        // a machine's key is out before the map: never the voice of the person whose list names it, an agent's or a node's alike; it stays
+        // its own key, which no count's base holds (CC 4.5.13: "an agent has no vote"; CC 3.2: "Infrastructure does not vote")
+        if self.own.contains(k) {
             return Some(k.clone());
         }
         let names = self.named(k);
@@ -14654,7 +14687,7 @@ impl<R: Row> PersonsCore<R> {
     }
     /// [`Persons::member`] over this core alone.
     fn member(&self, k: &R::Key) -> R::Key {
-        if self.revoked.contains(k) {
+        if self.revoked.contains(k) || self.own.contains(k) {
             return k.clone();
         }
         match self.named(k).as_slice() {
@@ -14863,7 +14896,30 @@ fn persons_at_with<R: SeatRow, S: CutSpec<R>>(
     if m.is_empty() || scope == AGENT {
         return m;
     }
-    persons(m, &agents_at_with(p, law, spec, obj, heads, cache))
+    let mut agents = agents_at_with(p, law, spec, obj, heads, cache);
+    // a list of keys (a person's own, a voice's; `KEY_KIND.md` 3d and 3e, 0.16.3). The reference is `seat.counted_keys`
+    if let Obj::Row(gid) = obj {
+        if let Some(g) = p.get(gid) {
+            let get = |i: &R::Id| if i == gid { Some(g) } else { None };
+            if is_self_kind(kind_of(law, &get, obj)) {
+                let founder = g.signer();
+                // a machine's key on ANOTHER key's list is on it and in no count of it, a node's as an agent's (CC 2.6.1.7: never bound
+                // under a person)
+                let recs = key_records(spec, p.rows());
+                let node = |k: &R::Key| recs.get(k).is_some_and(|rs| rs.iter().any(|&(n, _)| n));
+                agents.extend(m.iter().filter(|k| *k != founder && node(k)).cloned());
+                // the key that FOUNDED the list, in its own list's count: left out as a machine's only where the founding record or a row
+                // of the change's OWN past types it. A record of it that is merely held beside the change takes nothing from a change the
+                // list has made: a count is read over the row's own past (R3b)
+                if typed_in(law, p.rows(), founder, g) {
+                    agents.insert(founder.clone());
+                } else {
+                    agents.remove(founder);
+                }
+            }
+        }
+    }
+    persons(m, &agents)
 }
 
 /// The `founder` seats held at the row's heads, less those whose leaving is in its past: what "stalled" reads,

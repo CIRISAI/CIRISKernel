@@ -1,7 +1,8 @@
-# A key's kind across its records (rules page, draft 1)
+# A key's kind across its records (rules page, draft 2)
 
 Text: CIRISConstitution rc25 `028097f3`, CC 8.3.4 "A key's kind across its records" (an open item there), CC 2.6.1.7, CC 3.2 "Who owns a key".
-Model: `seat.machine_kinds`; check: `check_key_kind.py`. No clock, no arrival order.
+Model: `seat.machine_kinds`, `seat.machine_key`; check: `check_key_kind.py`, and the node's key in `check_acts_by_person.py`. No clock, no
+arrival order. Draft 2 (0.16.3) adds 3d and 3e and says in 4 which rows each of them reads.
 
 **1. The rule.** A key is a machine's where any HELD row types it `node` or `agent`. It is then a machine's in every reading, whatever other
 record of it says and in whatever order the rows are held. A record of such a key that states `user` or `accord_holder` gives it nothing.
@@ -28,17 +29,39 @@ seats) asks the KEY; who owns a key (`owner_is_person`, `owner_qualifies`, the p
 (`infra_person_unsigned`) ask the PERSON. Cases: P1 (genesis), P1b, P1c; P1 evicted then signs an agent record: the key is a machine's, the person is not,
 P1b still counts, the person still owns N, P1b's founding stands; the same with P1 revoking itself; a rotation P1 to P1c, then P1 states `agent`: P1c stays a person's.
 
+**3d. On another key's list** (0.16.3; CC 2.6.1.7: an occurrence "never binds a `node` or `agent` key under an identity whose genesis record is
+`user` or `accord_holder`"). A machine's key that a person's own list names, or a voice's list of room keys, is its own key there, a node's as an
+agent's (`seat.machine_key`, the key ask). So:
+- a row it signs is no voice of that person in a count, and no act of theirs (`rep_of`, `own_key_live`, `lists_hold_two`);
+- it is none of the person's keys (`person_keys`), so nothing that goes to the person's keys goes to it;
+- it is on the list and in no count of the list (`counted_keys`).
+The person's other keys are untouched: they speak, and they are counted, as before. Cases: K on p1's list with p1's second key, K's record saying
+`node`, `agent` or `user`, in the row's past or held beside it; a room of four that admits by three voices; the list's own count; a voice's
+further room key. Every act of `check_acts_by_person.py` is run with a node's key on the person's list as it is with an agent's.
+
+**3e. The key that founded a list, in the list's own count** (0.16.3). A list's own count is a count of its keys. The key that founded the list is
+left out of it as a machine's only where the list's founding record, or a row of the change's OWN past, types it (`seat.typed_in`). So an agent's
+own signature adds no key to the agent, where its record is part of its list. A record of the founding key that is only held beside the change
+takes nothing from a change the list has made: a count is read over the row's own past (R3b of `PERSONS_AND_DEVICES.md`). And a first key that is
+off its list is none of the person's keys whatever record it signs: where the person it named is no machine's (3a), that key is what its ends make
+it (`seat._typed_own`). Cases: p1 with two further keys, the first key taken off by the two others, then a record of p1 saying `agent` or `node`,
+held beside the rows or naming the removal: the list stays as it was, the two others are the person's keys.
+
 **3b. The term** (`key_end.recs`). A key record of a machine's key that states `user` or `accord_holder` states no end and gives the key no term: it is
 skipped by `live`, `ended` and the latest end, in any order. A person's key is unaffected.
 
 **3c. The host's `Identity`.** The root grant's and the manifest's `Identity` stay the caller's fact. The host must fill them by this one rule: a grantee's
 key is a person's unless a held row types it `node` or `agent` (key rule for a signer, person rule for an owner).
 
-**4. Which rows are read.** The rows the reader holds, not only the row's own past (as `not_a_person` always did). Whether a row CONCLUDES depends on
-its own past alone, and is not changed by this: a later `user` record of an agent's key may conclude, and gives nothing.
+**4. Which rows are read.** The rows the reader holds, not only the row's own past (as `not_a_person` always did): the row's past, the rows a
+caller reads over, and the key records the reader holds beside them (`HELD_RECORDS`; in the crate `CutSpec::held_records`). The person map of a
+count reads them too (0.16.3; the crate's read only the rows before). The one reading that goes by the change's own past alone is 3e. Whether a
+RECORD concludes depends on its own past alone, and is not changed by any of this: a later `user` record of an agent's key may conclude, and
+gives nothing.
 
 **5. One function.** Every reading that asks "is this key a person, a user, an accord holder" reads `machine_kinds`: the counts and founders
-(`not_a_person`), node and agent entries and seats (`node_typed`, `is_agent_key`), who qualifies as an owner (`owner_is_person`, `owner_qualifies`).
+(`not_a_person`), node and agent entries and seats (`node_typed`, `is_agent_key`), who qualifies as an owner (`owner_is_person`, `owner_qualifies`),
+and since 0.16.3 the voice of a count, an authored act and a person's keys (`machine_key`: before, these read an agent's key alone).
 Before, `owner_is_person` read the `user` record alone: an agent's key with a later self-signed `user` record was an owner wherever its own
 binding was withdrawn or not held. Changed answers: that case, and nothing else in the checks.
 

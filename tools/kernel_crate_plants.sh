@@ -352,9 +352,11 @@ plant "any key removes an agent's key alone"            src/seat.rs '    lone_ho
 }'
 plant "the re-seating counts the author over"           src/seat.rs '        let (mem, v) = pp.count(&mem, &v, None, &[author]);' '        let (mut mem, v) = pp.count(&mem, &v, None, &[author.clone()]);
         mem.insert(pp.member(&author));'
-plant "an agent's key is counted over in a count"     src/seat.rs '    persons(m, &agents_at_with(p, law, spec, obj, heads, cache))' '    let mut m = m;
-    m.extend(agents_at_with(p, law, spec, obj, heads, cache));
-    m'
+plant "an agent's key is counted over in a count"     src/seat.rs '    persons(m, &agents)
+}' '    let mut m = m;
+    m.extend(agents);
+    m
+}'
 plant "an agent's key is counted over in a window"    src/window.rs 'let all = self.live(persons(sets[0].clone(), &agents));' 'let all = self.live(sets[0].union(&agents).cloned().collect());'
 plant "an agent holding a duty bars the lone holder" src/seat.rs '    let held = persons(seats.holders("duty", &obj, None), &seats.holders(AGENT, &obj, None));' '    let held = seats.holders("duty", &obj, None);'
 plant "the roster leaves out the agents"              src/seat.rs '        m.extend(self.holders(AGENT, o, None));' ''
@@ -620,7 +622,7 @@ plant "a forged cosigner on a concluded seat row seeds the reader's line (review
 plant "a revoked genesis key's devices keep the person's voice (the name outlives the key)" src/seat.rs '            [g] => Some(g.clone()),
             _ => None,' '            [g] if !self.revoked.contains(g) => Some(g.clone()),
             _ => None,'
-plant "an agent's key of a person's roster speaks for that person" src/seat.rs '        if self.agents.contains(k) {
+plant "an agent's key of a person's roster speaks for that person" src/seat.rs '        if self.own.contains(k) {
             return Some(k.clone());
         }' ''
 # retired in 0.7.15: "two rosters of one genesis key read as two persons" took the de-duplication out of
@@ -1474,6 +1476,21 @@ plant "list count: a key that ended itself is a second voice beside an acknowled
 plant "list count: a one-day request is counted over a key that ended itself" src/window.rs '        m.retain(|k| !dead.contains(k));' '        m.retain(|k| !dead.contains(k) || true);'
 plant "list count: an end the request does not have in its past is read" src/window.rs '.filter(|q| (self.past)(q.id(), &self.opener_id)).collect();' '.collect();'
 plant "list line: an act not in force draws the line rooms keep" src/line.rs '&& !spec.draws_none(c, r, m)' '&& !(spec.draws_none(c, r, m) && false)'
+# a machine's key on another key's list, and a list's founder in its own count (0.16.3; check_key_kind.py LIST_CASES, check_acts_by_person.py's node world)
+plant "key kind: a node's key on a person's list speaks for the person" src/seat.rs 'machines.extend(recs.iter().filter(|(_, rs)| rs.iter().any(|&(n, a)| n || a)).map(|(k, _)| k.clone()));' 'machines.extend(recs.iter().filter(|(_, rs)| rs.iter().any(|&(_, a)| a)).map(|(k, _)| k.clone()));'
+plant "key kind: the person map reads a key's own word among the rows alone" src/seat.rs '        machines.extend(agent_voices_held(law, spec, rows.iter().copied()));
+        let recs = key_records(spec, rows.iter().copied());
+        machines.extend(recs.iter().filter(|(_, rs)| rs.iter().any(|&(n, a)| n || a)).map(|(k, _)| k.clone()));' '        machines.extend(rows.iter().filter_map(|q| key_record(*q)).filter(|(_, n, a)| *n || *a).map(|(k, _, _)| k));'
+plant "key kind: a first key that typed itself after it was taken off its list is its own key" src/seat.rs '.filter(|k| !founders.contains(*k) || machine_of_person(law, spec, rows, &[], k))' '.filter(|_| true)'
+plant "key kind: a record held beside a change leaves a list's founder out of the list's count" src/seat.rs '                    agents.remove(founder);' ''
+plant "key kind: a list's founder is counted in it though the change's own past types it" src/seat.rs '                if typed_in(law, p.rows(), founder, g) {' '                if false {'
+plant "key kind: a list's founding record does not type its founder" src/seat.rs '    if g.node_registration() || g.agent_registration() {
+        return true;
+    }
+    rows.into_iter().any(|q| {' '    rows.into_iter().any(|q| {'
+plant "key kind: a node's key on a list is counted in the list" src/seat.rs '                agents.extend(m.iter().filter(|k| *k != founder && node(k)).cloned());' ''
+# (no plant for a node's key that two persons' lists hold, nor for own_key_live: no case has a machine's key on two lists, and a key that is its
+# own takes back its own row either way)
 # whom a room's key reached, and who may mint (0.16.2; check_epoch.py's and check_key_grant.py's plants)
 plant "who got a key: the minter itself is not asked" src/epoch.rs '    !entitled(&mint.minter) || read.peek()' '    read.peek()'
 plant "who got a key: a forward is not read" src/epoch.rs '.filter(|g| by_minter(**g) || g.signer().is_some_and(entitled)).peekable();' '.filter(|g| by_minter(**g)).peekable();'

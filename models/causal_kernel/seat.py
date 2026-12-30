@@ -2242,7 +2242,7 @@ def own_key_live(by, before, row):
         have = {q["id"] for q in P}
         P = P + [q for q in LINKS[-1] if q["id"] not in have]
     rows = act_rows(P, lambda a, b: a in byx and b in byx and before(byx[a], byx[b]), row["id"])
-    return not key_record_ended(rows, k) and k not in agent_keys(rows) and bool(persons_named(rows, k))
+    return not key_record_ended(rows, k) and not machine_key(rows, k) and bool(persons_named(rows, k))
 
 
 def _party(signs, k):
@@ -5831,7 +5831,7 @@ def lists_hold_two(P, past, rid, k):
     a voice to a row that had none. A vote is not read here: it is read in its counted row's own past (R3b), so that a count
     that concluded stays concluded. MUTATION two_lists_by_past: the lists are read from the act's own past alone."""
     if "two_lists_by_past" in MUT: return False
-    if k in agent_keys(P) and "agent_speaks" not in MUT: return False     # an agent's key is its own, whatever list names it
+    if machine_key(P, k) and "agent_speaks" not in MUT: return False      # a machine's key is its own, whatever list names it
     by = {q["id"]: q for q in P}
     selfs = {q["id"] for q in P if q["kind"] == "offer" and q.get("obj") == q["id"] and kind_of(by, q["id"]) in SELF_KINDS}
     # a key that no two lists name is on no two lists (the cheap test first)
@@ -6027,10 +6027,11 @@ def rep_of(P, k, member=False):
     if LINKS[-1]:                                                 # inside a rule: the device links the reader holds (R3)
         have = {q["id"] for q in P}
         P = list(P) + [q for q in LINKS[-1] if q["id"] not in have]
-    key = (frozenset(id(q) for q in P), k, member, frozenset(MUT), frozenset(_KE.MUT), _RVOID[-1])
+    # (the key records the reader holds beside P are part of the question: a machine's key is typed by them, machine_key)
+    key = (frozenset(id(q) for q in P), k, member, frozenset(MUT), frozenset(_KE.MUT), _RVOID[-1], frozenset(id(q) for q in HELD_RECORDS[-1]))
     if key not in _PERSON_IN:
         if len(_PERSON_IN) > 4096: _PERSON_IN.clear()       # a bounded memo: each act reads its own set (act_rows), so the keys never repeat
-        _PERSON_IN[key] = (tuple(P), _rep(P, k) if not member else _member_rep(P, k))
+        _PERSON_IN[key] = (tuple(P) + HELD_RECORDS[-1], _rep(P, k) if not member else _member_rep(P, k))
     return _PERSON_IN[key][1]
 
 
@@ -6057,7 +6058,18 @@ def persons_named(P, k):
     return sorted({person_key(P, g) for g in rosters_of(P, k)})
 
 
+def _typed_own(P, k):
+    """Key k is a machine's and stays its own key in a count (machine_key): whatever list names it, it is no voice and no key of the list's person.
+    Not so the genesis key of a person that is no machine's (machine_kinds, identity=True: it typed itself after its end, KEY_KIND.md 3a): that
+    key is what its ends make it, so a first key that was taken off its list and then types itself is nobody's key, and is never read as the person
+    it once named. MUTATIONS agent_speaks (no machine's key is read here), typed_genesis_own (such a genesis key is its own, which is the person's
+    name)."""
+    if "agent_speaks" in MUT or not machine_key(P, k): return False
+    return not founded_self(P, k) or bool(machine_kinds(P, k, identity=True)) or "typed_genesis_own" in MUT
+
+
 def _member_rep(P, k):
+    if _typed_own(P, k): return k
     names = persons_named(P, k) if not key_record_ended(P, k) else []
     if len(names) != 1:                                           # a revoked key, a key of two persons: still a member
         return k
@@ -6066,10 +6078,11 @@ def _member_rep(P, k):
 
 def _rep(P, k):
     if key_record_ended(P, k) and "revoked_voice_kept" not in MUT: return None     # MUTATION: a revoked key keeps its voice
-    # an agent's key (CC 4.5.13: "an agent has no vote") is out before the map: never its owner's voice, whatever
-    # roster lists it. It stays its own key, and is no voice of its own because no count's base holds an agent (a
-    # clause one holder's act resolves still reads an agent holder's act). MUTATION agent_speaks
-    if k in agent_keys(P) and "agent_speaks" not in MUT: return k
+    # a machine's key (CC 4.5.13: "an agent has no vote"; CC 3.2: "Infrastructure does not vote"; CC 2.6.1.7: never bound under a person) is out
+    # before the map: never the voice of the person whose list names it, an agent's or a node's alike. It stays its own key, and is no voice of its
+    # own because no count's base holds a machine (a clause one holder's act resolves still reads an agent holder's act). MUTATIONS agent_speaks,
+    # node_speaks (machine_key), typed_genesis_own (_typed_own)
+    if _typed_own(P, k): return k
     names = persons_named(P, k)
     # a genesis key its own roster evicted is no voice of its person (G33: an eviction ends a key AS THE PERSON'S;
     # the person is its identity, and only a live key of its roster speaks for it). Its own rows read as a bare key's,
@@ -7347,6 +7360,19 @@ def counted_keys(P, past, obj, heads, scope="member"):
     m = members_at(P, past, obj, heads, scope)
     if scope == AGENT: return m, m
     a = agents_at(P, past, obj, heads)
+    by = {q["id"]: q for q in P}
+    if obj in by and kind_of(by, obj) in SELF_KINDS:
+        # a list of keys (a person's own, a voice's). A machine's key on ANOTHER key's list is on it and in no count of it, a node's as an agent's
+        # (CC 2.6.1.7: never bound under a person; MUTATION node_speaks)
+        founder = by[obj]["signer"]
+        if "node_speaks" not in MUT:
+            a = a | frozenset(k for k in m if k != founder and node_typed(P, k))
+        # the key that FOUNDED the list, in its own list's count: left out as a machine's only where the list's founding record or a row of the
+        # change's OWN past types it (typed_in). A record of it that is merely held beside the change takes nothing from a change the list has
+        # made: a count is read over the row's own past (R3b), and what a list decided does not depend on a record its first key signs later.
+        # MUTATION list_founder_typed_out: any held record leaves it out (the reading before 0.16.3)
+        if "list_founder_typed_out" not in MUT:
+            a = (a | {founder}) if typed_in(P, founder, by[obj]) else a - {founder}
     over = m | a if "agent_counted_over" in MUT else m - a      # MUTATION: the agent is counted over (no voice)
     voters = m | a if "agent_voice" in MUT else m - a           # MUTATION: the agent's signature is a voice
     return over, voters
@@ -8187,6 +8213,29 @@ def not_a_person(P, k):
 def node_typed(P, k):
     """Key k is a node's: typed `node` (machine_kinds)."""
     return "node" in machine_kinds(P, k)
+
+
+def typed_in(P, k, g=None):
+    """Key k is typed a machine's by a row of P ITSELF, or by the founding record `g` of the list it founded: its own key record or owner-binding
+    that states `node` or `agent`, or an agent voice's founding. The records the reader holds beside P are not read (machine_kinds reads those)."""
+    if g is not None and (set(g.get("identity") or ()) & NOT_PERSON): return True
+    for q in P:
+        if q["kind"] != "offer": continue
+        if agent_voice_founding(q) and k in q["to"]: return True
+        if q.get("obj") == k and q["signer"] == k and (
+                (q.get("scope") == "registered" and set(q.get("identity") or ()) & NOT_PERSON)
+                or (q.get("scope") == "owner" and q.get("target_kind") in NOT_PERSON)):
+            return True
+    return False
+
+
+def machine_key(P, k):
+    """THE KEY ASK as a SIGNER is asked it (KEY_KIND.md 3a; CC 2.6.1.7: an occurrence "never binds a `node` or `agent` key under an identity whose
+    genesis record is `user` or `accord_holder`"): key k is an agent's (agent_keys: its own word, or an agent's seat over any room) or a node's by
+    its own word (node_typed). A row such a key signs is the key's own: never the voice, the act or the key of a person, whatever list names it.
+    The rows read are those agent_keys reads. MUTATION node_speaks: a node's key is not read (the reading before 0.16.3: an agent's alone)."""
+    if k in agent_keys(P): return True
+    return "node_speaks" not in MUT and node_typed(P, k)
 
 
 def no_person_founder(r, P):

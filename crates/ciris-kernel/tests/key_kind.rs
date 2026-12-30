@@ -8,7 +8,9 @@ mod common;
 use ciris_kernel::cut::CutSpec;
 use ciris_kernel::key_end::{conclude_rule, ended, live, EndRule};
 use ciris_kernel::layers::{conclude, kept, Concluded};
-use ciris_kernel::seat::{agent_keys, is_machine_key, is_machine_person, live_owner, seat_rule, SeatLaw};
+use ciris_kernel::seat::{
+    agent_keys, is_machine_key, is_machine_person, live_owner, person_keys, seat_rule, stands, SeatLaw,
+};
 use common::*;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -88,6 +90,9 @@ fn a_keys_kind_across_its_records() {
                     "key" => J::Bool(is_machine_key(&c, &law, &spec, &key)),
                     "agent" => J::Bool(agent_keys(&c, &law, &spec).contains(&key)),
                     "person" => J::Bool(is_machine_person(&c, &law, &spec, &key)),
+                    // a key on another key's list (check_key_kind.py LIST_CASES): whether a counted row stands, and a person's keys
+                    "stands" => J::Bool(c.g.idx(&key).is_some_and(|i| stands(&c, &law, &spec, i))),
+                    "keys" => J::Arr(person_keys(&c, &law, &spec, &key).into_iter().map(J::Str).collect()),
                     _ => live_owner(&c, &law, &spec, &key).map_or(J::Null, J::Str),
                 };
                 cases += 1;
