@@ -142,6 +142,7 @@ PLANTS = [
     ("typed_genesis_own", "a first key taken off its list, then typed: nobody's key"),
     ("list_founder_typed_out", "a first key taken off its list, then typed: the list stays as it was"),
     ("key_standing_read", "p1 evicted, then p1 signs an agent record"),
+    ("voice_standing_unread", "a voice's first room key taken off its list, then typed: no key of the voice"),
 ]
 
 
@@ -382,6 +383,18 @@ VF = ST.offer("vf2", "V", ("V",), "key", "@", "self", room="gc")                
 VK = ladd("vk", "vf2", "K", ("V",), ("vf2",), scope="key", room="gc")
 
 
+def again(i):
+    """Another FIRST record of p1's key: the same key, naming no earlier record. Every first record of one key is the one head of its list
+    (CC 2.4.1.1; D18 of PERSONS_AND_DEVICES.md), whichever of them has the lesser id."""
+    return ST.offer(i, "p1", ("p1",), "self", "@", "self")
+
+
+VK3 = ladd("vk3", "vf2", "K3", ("V", "K"), ("vk",), scope="key", room="gc")          # the voice's third room key
+VOFF = ST.unseat("voff", "K", "V", "key", "vf2", "group", ("vk3",), head=("vk3",), policy="self_roster_evict", counted="key",
+                 cosigners=("K3",), room="gc")                                        # its first room key taken off by the two others
+VA, VN = reg("rv", "V", "agent"), reg("rv", "V", "node")                             # a record of the voice's first room key, naming nothing
+
+
 def admit(signers, extra=()):
     return ST.offer("az", signers[0], "z", "member", "gc", "group", ("gc",) + tuple(extra), head=("gc",), policy="community_invite",
                     cosigners=tuple(signers[1:]) + ("z",))
@@ -426,8 +439,35 @@ LIST_CASES = [
      {("stands", "l1b"): T, ("stands", "off1"): T, ("keys", "p1"): ["p1b", "p1c"]}),
     ("the same, the record naming the removal", LBASE + [L1C, OFF1, dict(P1A, names=("off1",))], [],
      {("stands", "off1"): T, ("keys", "p1"): ["p1b", "p1c"]}),
+    # ... nor by another first record of itself, whichever of the two records has the lesser id (the list has one head)
+    ("a first key taken off its list, then another first record of it with the LESSER id: it stays off, the two others are the person's keys",
+     LBASE + [L1C, OFF1, again("A1")], [], {("stands", "off1"): T, ("keys", "p1"): ["p1b", "p1c"]}),
+    ("the same, the new record with the greater id", LBASE + [L1C, OFF1, again("Z1")], [],
+     {("stands", "off1"): T, ("keys", "p1"): ["p1b", "p1c"]}),
+    ("the same, the new record naming the removal", LBASE + [L1C, OFF1, dict(again("A1"), names=("off1",))], [],
+     {("stands", "off1"): T, ("keys", "p1"): ["p1b", "p1c"]}),
+    ("the first key, off its list, signs an admission that names its new record: no voice", LBASE + [L1C, OFF1, again("A1"),
+     admit(("p1", "p2", "p3"), ("off1", "A1"))], [], {("stands", "az"): F, ("keys", "p1"): ["p1b", "p1c"]}),
+    ("a person's second key signs it instead: three voices", LBASE + [L1C, OFF1, again("A1"), admit(("p1b", "p2", "p3"), ("off1", "A1"))], [],
+     {("stands", "az"): T}),
+    ("a voice's first room key taken off by the two others: they are the voice's keys", [VF, KU, VK, VK3, VOFF], [],
+     {("stands", "voff"): T, ("keys", "V"): ["K", "K3"]}),
+    ("the same, then another first record of that room key with the LESSER id: it stays off",
+     [VF, KU, VK, VK3, VOFF, ST.offer("va0", "V", ("V",), "key", "@", "self", room="gc")], [], {("stands", "voff"): T, ("keys", "V"): ["K", "K3"]}),
+    ("the same, the new record with the greater id",
+     [VF, KU, VK, VK3, VOFF, ST.offer("vz9", "V", ("V",), "key", "@", "self", room="gc")], [], {("stands", "voff"): T, ("keys", "V"): ["K", "K3"]}),
+    # ... and a voice's first room key is read as a person's first key is (0.16.4; CC 2.4.1.1: "The founding records of a voice are read the same
+    # way within their one room"): off its list, it is no key of the voice again by saying it is a machine's
+    ("a voice's first room key taken off by the two others, and it then says it is an agent's (held beside the rows): it stays off",
+     [VF, KU, VK, VK3, VOFF], [VA], {("stands", "voff"): T, ("keys", "V"): ["K", "K3"]}),
+    ("the same, the first room key says it is a node's", [VF, KU, VK, VK3, VOFF], [VN], {("stands", "voff"): T, ("keys", "V"): ["K", "K3"]}),
+    ("the same, the agent's record among the rows", [VF, KU, VK, VK3, VOFF, VA], [], {("stands", "voff"): T, ("keys", "V"): ["K", "K3"]}),
+    ("the same, the record naming the removal", [VF, KU, VK, VK3, VOFF, dict(VA, names=("voff",))], [],
+     {("stands", "voff"): T, ("keys", "V"): ["K", "K3"]}),
     ("a first key still on its list says it is an agent's, in a record held beside the rows: the list holds what it held",
      LBASE + [L1C], [P1A], {("stands", "l1b"): T, ("stands", "l1c"): T, ("keys", "p1"): ["p1", "p1b", "p1c"]}),
+    ("a voice's first room key still on its list says it is an agent's, held beside the rows: the list holds what it held",
+     [VF, KU, VK, VK3], [VA], {("stands", "vk3"): T, ("keys", "V"): ["K", "K3", "V"]}),
     # ... and is left out of it by a row of the change's own past: an agent's own signature adds no key to the agent
     ("a first key whose own record says agent, the record in the change's past: its signature adds no key to its list",
      [LS[0], P1A, dict(L1B, names=tuple(L1B["names"]) + ("r1",))], [], {("stands", "l1b"): F, ("keys", "p1"): ["p1"]}),

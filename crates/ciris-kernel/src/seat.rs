@@ -5734,12 +5734,24 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
         let mut lone_tips = lone_tips;
         lone_tips.extend(family_win.iter().map(|w| (w.at, alias_obj(&hm, w.obj.clone()))));
         let landed = landed_evictions(c, law, spec, &landed_win);
+        // whether offer `oi` is in the past of end `e`, as a roster reads a past ([`head_anc`]): every first record of one key is the one
+        // head of its list (CC 2.4.1.1; D18 of `PERSONS_AND_DEVICES.md`), so an end that names any of them has the head in its past,
+        // whichever record has the lesser id. Any other offer: the graph's own past. (0.16.4: asked of the graph's past, a later first
+        // record with the lesser id was in no past of the removal of its key, and the key was on its list again)
+        let offer_in_past = |oi: usize, e: usize| {
+            let id = g.row(oi).id();
+            if hm.contains_key(id) {
+                head_id_in_past(c, &hm, id, e)
+            } else {
+                g.in_past(oi, e)
+            }
+        };
         let unseated = |oi: usize, k: &R::Key, sc: Sc<'a, R::Word>| {
             if landed.iter().any(|e| {
                 e.target == *k
                     && al(g.row(oi).obj()).as_ref() == Some(&alias_obj(&hm, e.obj.clone()))
                     && e.scope.as_ref() == sc.s()
-                    && g.in_past(oi, e.at)
+                    && offer_in_past(oi, e.at)
             }) {
                 return true;
             }
@@ -5760,7 +5772,7 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
                         || (dutyish
                             && member(ur.scope())
                             && oo.as_ref().is_some_and(|x| holds_roster(c, law, u, k, x))));
-                held && g.in_past(oi, u)
+                held && offer_in_past(oi, u)
             })
         };
         // a duty seat whose offer is in the past of its holder's own end of its stay as a member is ended by it
@@ -6562,7 +6574,14 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
         let g = &self.c.g;
         let rows: Vec<&'a R> = self.c.cs().iter().map(|&q| g.row(q)).collect();
         let get = |i: &R::Id| self.by.get(i).copied();
-        match owner_voice_in(self.law, &rows, &get, &|obj, sc, k| self.holders(sc, obj, None).contains(k), owner) {
+        match owner_voice_in(
+            self.law,
+            self.spec,
+            &rows,
+            &get,
+            &|obj, sc, k| self.holders(sc, obj, None).contains(k),
+            owner,
+        ) {
             Some(v) => (true, v.room()),
             None => (false, None),
         }
@@ -8737,9 +8756,10 @@ fn not_a_person<R: SeatRow>(agents: &BTreeSet<R::Key>, recs: &Records<R>, k: &R:
 }
 
 /// THE ONE READING of "is this PERSON a machine's", the ask about the identity a genesis key names (CC 8.3.4; the owner readings and a founding's
-/// `to` ask it): `owner` is typed by a row it signed itself (as `machine_of_key`), but where it is the genesis key of a self roster (a person) the
-/// typing row types the PERSON only where it STANDS against every end of the key, so that a key that was taken and then evicted cannot make the
-/// whole person a machine's by signing an `agent` record of itself. The ends are the lane's own: a landed eviction of the key from a self roster
+/// `to` ask it): `owner` is typed by a row it signed itself (as `machine_of_key`), but where it is the first key of a list of its own (the genesis
+/// key of a person's self roster, or since 0.16.4 the first room key of a voice's roster: each NAMES its party) the typing row types the PERSON or
+/// the VOICE only where it STANDS against every end of the key, so that a key that was taken and then evicted cannot make the whole person a
+/// machine's, nor be a key of the voice again, by signing an `agent` record of itself. The ends are the lane's own: a landed eviction of the key from a self roster
 /// (`key_evictions_of`, not one a standing return undid, `reseated_before`), the key's own revocation in either lane, and a rotation of it; each
 /// REACHES the typing row (`end_reaches`, the reading [`author_person_at`] uses: the row is among the end's ancestors, or named in its
 /// `trusted_through` or in the past of a row named there). A key that founds no person is its own identity: the key rule. `rows` and `gate` are
@@ -8748,7 +8768,7 @@ fn not_a_person<R: SeatRow>(agents: &BTreeSet<R::Key>, recs: &Records<R>, k: &R:
 /// [`SeatRow`] alone: every read above is a `SeatRow` accessor (`key_revocation`, `rotates`, `trusted_through`), none needs `KeyEndRow`.
 /// The reference is `seat.machine_kinds` (`identity=True`) over `seat.person_row_stands`.
 /// MUTATIONS identity_standing_unread (any typing row types the person), key_standing_read (the key ask reads the standing rule too),
-/// person_ends_in_past_only (only the end's ancestors).
+/// person_ends_in_past_only (only the end's ancestors), voice_standing_unread (only a self roster's first key is asked the standing rule).
 pub fn machine_of_person<R: SeatRow, S: CutSpec<R>>(
     law: &SeatLaw,
     spec: &S,
@@ -8774,13 +8794,11 @@ pub fn machine_of_person<R: SeatRow, S: CutSpec<R>>(
     if all.iter().any(|&q| agent_voice_founding(law, q) && q.to().contains(k)) {
         return true;
     }
-    let founds_person = all.iter().any(|q| {
-        q.conf() == Some(Conf::Own)
-            && q.to().contains(k)
-            && q.signer() == k
-            && q.scope().is_some_and(|s| s.as_ref() == "self")
-            && self_founding(law, *q)
-    });
+    // the first key of a list of its own NAMES a party: a person (a self roster) or a voice (its roster of room keys), read alike
+    // (CC 2.4.1.1 "Which record begins a self": "The founding records of a voice are read the same way within their one room")
+    let founds_person = all
+        .iter()
+        .any(|q| q.conf() == Some(Conf::Own) && q.to().contains(k) && q.signer() == k && self_founding(law, *q));
     if !founds_person {
         return true;
     }
@@ -14207,22 +14225,34 @@ fn owner_qualifies_in<'r, R: SeatRow + 'r, S: CutSpec<R>>(
     owner: &R::Key,
 ) -> bool {
     owner_is_person(law, spec, rows, gate.unwrap_or(rows), owner)
-        || owner_voice_in(law, rows, get, voice_holds, owner).is_some()
+        || owner_voice_in(law, spec, rows, get, voice_holds, owner).is_some()
 }
 
 /// The founding row of the voice (a roster of room keys) in which key `owner` holds a live seat, as a room key (CC 3.2 "the
 /// same, under room keys"), or `None`: the room key is no agent's ([`registered_agents`]) and its seat has not ended (`voice_holds`,
 /// as [`owner_qualifies_in`]). The one reading of "a room key" that [`owner_qualifies_in`] and [`Seats::owner_class`] share. The
 /// Python twin is `seat.owner_voice`.
-fn owner_voice_in<'r, R: SeatRow + 'r>(
+fn owner_voice_in<'r, R: SeatRow + 'r, S: CutSpec<R>>(
     law: &SeatLaw,
+    spec: &S,
     rows: &[&'r R],
     get: &dyn Fn(&R::Id) -> Option<&'r R>,
     voice_holds: &dyn Fn(&ObjOf<R>, &str, &R::Key) -> bool,
     owner: &R::Key,
 ) -> Option<&'r R> {
     if registered_agents(law, rows.iter().copied()).contains(owner) {
-        return None;
+        // an agent's room key owns nothing. The NAME of a voice (its first room key) is an agent's as the name of a person is
+        // ([`machine_of_person`]): by a row that stands against that key's ends, so a first key that was taken off the voice's list
+        // and then says it is an agent's takes no node from the voice's other keys (0.16.4)
+        let names_a_list = rows.iter().any(|g| {
+            g.seat_kind() == SeatKind::Offer
+                && founding(*g)
+                && g.signer() == owner
+                && is_self_kind(kind_of(law, get, &Obj::Row(g.id().clone())))
+        });
+        if !names_a_list || machine_of_person(law, spec, rows, &[], owner) {
+            return None;
+        }
     }
     let holds = |g: &R| {
         let obj = Obj::Row(g.id().clone());

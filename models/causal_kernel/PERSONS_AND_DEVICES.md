@@ -236,6 +236,10 @@ genesis key's own record"; a row naming a head of which the reader has acknowled
 reader, and never lands a change by a count over that head. CC 2.7.8 "The residual" and CC 2.7.9 say the rest.
 - Binds that name different records are ordinary siblings or successors AT THE ONE head, by the rules already there. There is no fold
   of two records as two heads, no count per record and no eviction pass beyond what one head gives.
+- Which record has the lesser id never matters (0.16.4). A removal that names any record of the key has the head in its past. So a first key
+  that a removal took off its list for good (D8) stays off it when the key signs another first record, and of a key's first records the first
+  one held founds the list: a later one changes nothing (`seat.roster_change`). Such a record is still a ROW of the key. Beside a removal that
+  landed after a day it is a sign of life like any other (D3), and that removal is never final.
 - No instant is read. `asserted_at` and `attestation_evidence` may differ between the records with no effect; a record has no past
   of its own to read (a genesis head has none).
 - A reader that holds only one of the records answers from that record, as it would for the first.

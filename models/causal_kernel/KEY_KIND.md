@@ -47,6 +47,17 @@ off its list is none of the person's keys whatever record it signs: where the pe
 it (`seat._typed_own`). Cases: p1 with two further keys, the first key taken off by the two others, then a record of p1 saying `agent` or `node`,
 held beside the rows or naming the removal: the list stays as it was, the two others are the person's keys.
 
+**3f. The first room key of a voice** (0.16.4). A voice is named by its first room key as a person is by their genesis key (CC 3.1.3.2: "A voice
+is named by the identity reference of its first room key"), and its founding records are read as a self's are (CC 2.4.1.1 "Which record begins a
+self": "The founding records of a voice are read the same way within their one room"). So the ask about the name of a voice is the ask of 3a: a
+record of the first room key types the VOICE only where it stands against every end of that key (`seat.founds_person` takes a voice's founding as
+it takes a self roster's). A first room key that the voice's other keys took off the list, and that then says it is an agent's or a node's, is
+none of the voice's keys (`person_keys`, `_typed_own`), and the voice still owns the nodes its keys bound in the room (`owner_voice`). Before
+0.16.4 the name of a voice was asked the key ask: such a key read as its own key, which is the voice's name, so as a key of the voice again; and
+the voice read as an agent's, which owns nothing. Cases: a voice with three room keys, the first taken off by the two others, then a record of it
+saying `agent` or `node`, held beside the rows, among them, or naming the removal (`check_key_kind.py` LIST_CASES); a node bound by the first room
+key or by the second (`check_node_claims.py` N5.16 to N5.19).
+
 **3b. The term** (`key_end.recs`). A key record of a machine's key that states `user` or `accord_holder` states no end and gives the key no term: it is
 skipped by `live`, `ended` and the latest end, in any order. A person's key is unaffected.
 

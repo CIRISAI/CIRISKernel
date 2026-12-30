@@ -265,6 +265,20 @@ ROOMS += [
     ("N5.15 every key revoked itself: nothing",
      VB + [vbind("w1", ("a3",)), rkv("r1", "w1", ("a3",)), rkv("r2", "w2", ("a3",)), rkv("r3", "w3", ("a3",))], voice_owner, None),
 ]
+# the room: a first room key that was taken off the voice's list and then says it is an agent's (0.16.4). The name of a voice is typed as the name of
+# a person is, by a record that stands against the ends of its first key: the voice's other keys keep their nodes
+# (each binding names the voice's first record, which is the first room key's own record: seat.present then gives that key no other record, and
+# the voice owns by the room keys' own route, as a host's rows have it)
+vag = lambda n=(): ST.offer("rag", "w1", "w1", "registered", "w1", "self", tuple(n), identity=("agent",))
+ROOMS += [
+    ("N5.16 the second key binds, the first key is removed and then says it is an agent's, naming the removal: the voice's other keys own",
+     VB + [vbind("w2", ("a3", "V")), vev("w1", ("w2", "w3")), vag(("e",))], voice_owner, "w1"),
+    ("N5.17 the same, the record naming nothing", VB + [vbind("w2", ("a3", "V")), vev("w1", ("w2", "w3")), vag()], voice_owner, "w1"),
+    ("N5.18 the first key binds, is removed with the binding in the past, then says it is an agent's: the voice's other keys own",
+     VB + [vbind("w1", ("V",)), vev("w1", ("w2", "w3"), ("nb",)), vag(("e",))], voice_owner, "w1"),
+    ("N5.19 a first key still on the list says it is an agent's, and the second key binds: an agent's voice owns nothing",
+     VB + [vag(), vbind("w2", ("a3",))], voice_owner, None),
+]
 
 
 def run(extra=()):
@@ -302,7 +316,8 @@ def problems():
 
 
 PLANTS = ["binding_key_end_by_now", "binding_end_past_only", "act_link_in_past_only", "act_end_unreached_unread", "binding_link_in_past_only", "owner_revoked_link_in_past_only",
-          "binding_withdraw_ungated_in_rule", "links_unread", "act_link_unwired", "owner_voice_first_key_only", "person_live_first_key_only"]
+          "binding_withdraw_ungated_in_rule", "links_unread", "act_link_unwired", "owner_voice_first_key_only", "person_live_first_key_only", "owner_voice_standing_unread",
+          "voice_standing_unread"]
 
 
 def main():

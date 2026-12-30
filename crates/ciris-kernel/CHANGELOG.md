@@ -1,5 +1,41 @@
 # Changelog — ciris-kernel
 
+## [0.16.4]
+
+Pinned text: CIRISConstitution `v1.0-rc24` (`c44b7c16`), as 0.16.3. Found by the review of CIRISPersist.
+
+**Corrected: a key's later first record** (CC 2.4.1.1 "Which record begins a self"; D18 of `PERSONS_AND_DEVICES.md`: every first record of one key is
+the one head of its list). Which of two first records has the lesser id never matters now. It did in three places:
+
+- **A first key that a counted removal took off its list stays off it** when the key signs another first record of itself: a person's first device, and
+  a voice's first room key. The crate asked whether the removal reaches the list's first record in the graph's own past, while a list is read with
+  the record of the lesser id as its head; a later record with the lesser id was in no past of the removal, and the key read as one of the person's
+  keys again (`seat::person_keys`, the voices of a count). `check_key_kind.py` LIST_CASES.
+- **Beside a removal that landed after a day, such a record is a row of the key, so a sign of life** (D3), as any other row of it is: that removal is
+  never final. The crate read it so. The reference model did not, and it could not read a list whose later record names a row of the list.
+- **`seat::roster_change`**: of a key's first records the first one held founds the list, a later one changes nothing, and a list's changes are the
+  same whichever of its records names it. The reference model named the record of the lesser id as an admission of the first key, also after its
+  removal.
+
+**Corrected: the first room key of a voice is read as a person's first key is** (CC 2.4.1.1 "Which record begins a self": "The founding records
+of a voice are read the same way within their one room"; `KEY_KIND.md` 3f). A record that a person's first key signs of itself types the person only
+where it stands against every end of that key (`seat::machine_of_person`). A voice was not asked so: its name is its first room key, and any record
+of that key typed the voice. So a first room key that the voice's other keys had taken off the list, and that then said it was an agent's:
+
+- read as its own key, which is the voice's name, and so as one of the voice's keys again (`seat::person_keys`, the voices of a count);
+- made the voice read as an agent's, which owns nothing, so the nodes its keys had bound in the room had no owner (`seat::live_owner`,
+  `seat::live_owner_in`).
+
+Now such a record types the voice only where it stands against the ends of the first room key, as for a person: the key stays off, and the voice's
+other keys keep their nodes. `check_key_kind.py` LIST_CASES (five cases), `check_node_claims.py` N5.16 to N5.19.
+
+**What a host does.** Nothing.
+
+**The reference model.** `seat.one_head_state` (the head of a list names nothing), `seat.roster_change`, `seat.roster_keys`, `seat.room_removals`,
+`window.outcome`; `seat.founds_person` (a voice's founding too) and `seat.owner_voice`. `seat.present`, which writes the rows a fixture's cases
+leave out, leaves a record that states `node` or `agent` as written. `check_roster_change.py` has four new cases, each also on a voice's list, and
+three planted breaks; `check_key_kind.py` and `check_node_claims.py` have two more between them; the crate has three.
+
 ## [0.16.3]
 
 Pinned text: CIRISConstitution `v1.0-rc24` (`c44b7c16`), as 0.16.2. Found by the review of CIRISPersist.

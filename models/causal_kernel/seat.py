@@ -3477,6 +3477,7 @@ class Seats:
         # every founding record of one key is the ONE genesis head of its roster (one_head_state): a roster reading, the rows
         # stay as admitted
         self.hm = head_map(S.Cs) if "one_head_unread" not in MUT else {}
+        self.S0 = S                         # the rows as held, every first record of a key among them (roster_change asks by their ids)
         if self.hm: S = one_head_state(S, self.hm)
         # the reader's roster is read over the rows as they conclude FOR THIS READER (reader_state)
         # and over the concurrent founders' amendments it holds (C2)
@@ -5653,8 +5654,8 @@ CK.HEAD_PAST[0] = head_past
 
 def one_head_state(S, hm):
     """The state S as a roster reader reads it: every founding record of one key named by its genesis head (head_map), the other
-    records of the family read as that head (a row naming either reads the same), and the head's own past that of the first
-    record. The rows of S are untouched (each record is admitted alone and concludes as its own row); this is the copy a roster is
+    records of the family read as that head (a row naming either reads the same), and the head naming nothing (it has no past).
+    The rows of S are untouched (each record is admitted alone and concludes as its own row); this is the copy a roster is
     read from."""
     rows = []
     for r in S.rows:
@@ -5662,6 +5663,10 @@ def one_head_state(S, hm):
         if any(_reread(v, hm) != v for kk, v in r.items() if kk not in _NOT_REFS):
             r = dict(r, **{kk: _reread(v, hm) for kk, v in r.items() if kk not in _NOT_REFS})
             if r.get("names"): r["names"] = tuple(n for n in r["names"] if n != r["id"])
+        # the head of a family of several records names nothing here, as in every other reading of it (head_past: "a genesis head has no past",
+        # CC 2.4.1.1). The record with the least id may be a later one that names rows of its own list, and those have the head in THEIR past
+        # (0.16.3: it kept its names, and a reading of such a list did not end)
+        if r["id"] in hm and r.get("names"): r = dict(r, names=())
         rows.append(r)
     # one type rule (2026-12-18): a voice is an agent's where ANY held founding record of it says agent, so an add under any record of
     # it seats nothing as the roster reads it, whichever record carries the mark (a row concludes from its own past; the reading
@@ -5674,6 +5679,7 @@ def one_head_state(S, hm):
     T = CK.State(rows, {r["id"]: bool(S.C.get(r["id"])) and not _under_agent(r) if S.C.get(r["id"]) is not None else S.C.get(r["id"]) for r in rows})
     for a in ("_reader", "_rvoid", "_paired"):
         if hasattr(S, a): setattr(T, a, getattr(S, a))
+    T._raw, T._hm = S, hm                   # the rows as held: a later first record is still a ROW of its key (window.outcome's silence)
     return T
 
 
@@ -8123,9 +8129,13 @@ def key_records(P, k):
 
 
 def founds_person(rows, k):
-    """Key k is the genesis key of a person: the founding of a self roster (an offer over itself, scope `self`) that lists k and that k signs.
-    Such a key NAMES the person (key and identity are one name here); a lone key founds no person and is only itself."""
-    return any(q["kind"] == "offer" and q.get("obj") == q["id"] and q.get("conf") == "self" and q.get("scope") == "self"
+    """Key k is the first key of a list of its own: the founding of a self roster (an offer over itself, scope `self`: a person's genesis key) or of
+    a voice's roster of room keys (scope `key`: the voice's first room key) that lists k and that k signs. Such a key NAMES the person or the voice
+    (key and name are one here); a lone key founds neither and is only itself. A voice's founding is read as a self's is (CC 2.4.1.1 "Which record
+    begins a self": "The founding records of a voice are read the same way within their one room"; 0.16.4). MUTATION voice_standing_unread: a
+    self roster's founding alone (the reading before 0.16.4: the name of a voice was typed by any record of its first key, whatever its ends)."""
+    scopes = ("self",) if "voice_standing_unread" in MUT else tuple(sc for sc, kd in KINDS.items() if kd in SELF_KINDS)
+    return any(q["kind"] == "offer" and q.get("obj") == q["id"] and q.get("conf") == "self" and q.get("scope") in scopes
                and k in q["to"] and q["signer"] == k for q in rows)
 
 
@@ -9182,7 +9192,11 @@ def owner_voice(P, owner, voice_holds=None):
     (CC 3.2 "the same, under room keys"), or None: the room key is no agent's (registered_agents, G40) and its seat has
     not ended (room_key_ended, G41, G42). The least row id of those that fit. The one reading of "a room key" that owner_qualifies and owner_class share."""
     if "owner_room_key_unread" in MUT: return None
-    if owner in registered_agents(P) and "owner_agent_room_key" not in MUT: return None
+    # an agent's room key owns nothing. The NAME of a voice (its first room key) is an agent's as the name of a person is (machine_kinds,
+    # identity=True): by a record that stands against that key's ends, so a first key that was taken off the voice's list and then says it is an
+    # agent's takes no node from the voice's other keys (0.16.4; MUTATION owner_voice_standing_unread: any record of the first key)
+    if owner in registered_agents(P) and "owner_agent_room_key" not in MUT and (
+            not founded_self(P, owner) or machine_kinds(P, owner, identity=True) or "owner_voice_standing_unread" in MUT): return None
     fits = []
     for g in P:
         if g["kind"] != "offer" or g.get("obj") != g["id"] or kind_of({g["id"]: g}, g["id"]) != "voice": continue
@@ -9341,9 +9355,11 @@ def present(rows):
     # a registration row of an owner gains `user` (an existing key record is the owner's registration)
     owners = {o for r in out if r["kind"] == "offer" and r.get("scope") == "owner"
               for o in ((r["author"],) if r.get("author") is not None else r["to"])}
+    # (a record that states `node` or `agent` is left as written: a set that holds `user` beside either is malformed, CC 2.4.1.1)
     return [dict(q, identity=tuple(q.get("identity") or ()) + ("user",))
             if q["kind"] == "offer" and q.get("scope") == "registered" and q.get("obj") in owners
-            and "user" not in (q.get("identity") or ()) and not machine_kinds(out, q["obj"], identity=True) else q
+            and "user" not in (q.get("identity") or ()) and not (set(q.get("identity") or ()) & NOT_PERSON)
+            and not machine_kinds(out, q["obj"], identity=True) else q
             for q in out]
 
 
@@ -9498,6 +9514,7 @@ def roster_scopes(by, obj, is_key=False):
 
 
 def roster_keys(Q, obj, is_key=False):
+    obj = Q.hm.get(obj, obj)            # any first record of a key names its one list (head_map): asked by another record, it is the head's
     out = frozenset()
     for s in roster_scopes(Q.S.by, obj, is_key):
         out |= Q.holders(s, obj)
@@ -9527,6 +9544,18 @@ def roster_change(Q, obj, rid, is_key=False):
     that seats another is a removal. (MUTATION change_full_unread: neither the void rows nor the live seats of this
     reading are read.)"""
     S = Q.S
+    # any first record of a key names its one list (head_map): asked by a record that is not the head, the answer is the head's (0.16.4: it
+    # was asked of a list that the reading no longer has under that id, and every change of it read as none)
+    if "change_head_unread" not in MUT: obj = Q.hm.get(obj, obj)
+    # of a key's several first records, the first in row order is the one that founded the list, and it is read as the head; a later one
+    # changes nothing, whichever has the lesser id (MUTATION change_later_record_admits: each is read as itself, the reading before 0.16.4:
+    # the record with the lesser id admitted the first key, also after its removal)
+    if rid in Q.hm and "change_later_record_admits" not in MUT:
+        S0 = Q.S0
+        if not S0.C.get(rid): return None
+        first = next(r["id"] for r in S0.rows if Q.hm.get(r["id"]) == Q.hm[rid] and S0.C.get(r["id"]))
+        if rid != first: return ("other", frozenset(), frozenset())
+        rid = Q.hm[rid]
     if rid not in S.by or not S.C.get(rid): return None
     x = S.by[rid]
     if x["kind"] not in CHANGE_KINDS and not (list_answer(S, x) and "change_answer_unread" not in MUT):
@@ -9566,7 +9595,7 @@ def roster_change(Q, obj, rid, is_key=False):
 def roster_changes(Q, obj, is_key=False):
     """Every concluded row of Q that changes obj's roster, with its change, in row order."""
     out = []
-    for q in Q.S.Cs:
+    for q in Q.S0.Cs:                       # (the rows as held: a first record that is not its list's head is asked by its own id)
         ch = roster_change(Q, obj, q["id"], is_key)
         if ch is not None and ch[0] != "other": out.append((q["id"], ch))
     return out
@@ -9589,8 +9618,8 @@ def room_removals(Q, obj):
     out = set(roster_removals(Q, obj))
     if "device_removals_unread" not in MUT:
         for g in lists_of(Q, roster_keys(Q, obj)):
-            if g != obj: out |= set(roster_removals(Q, g))
-    return [q["id"] for q in Q.S.Cs if q["id"] in out]
+            if g != Q.hm.get(obj, obj): out |= set(roster_removals(Q, g))
+    return [q["id"] for q in Q.S0.Cs if q["id"] in out]
 
 
 def lists_of(Q, members):
