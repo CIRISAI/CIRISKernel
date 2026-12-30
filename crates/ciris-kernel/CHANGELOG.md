@@ -1,5 +1,32 @@
 # Changelog — ciris-kernel
 
+## [0.16.3]
+
+Pinned text: CIRISConstitution `v1.0-rc24` (`c44b7c16`), as 0.16.2. Found by the review of CIRISPersist.
+
+**What a user notices.** Nothing with the apps as released. CIRISPersist refuses to write a node's key onto a person's list of devices; a row made
+without it is now read as the rules page says.
+
+**Corrected: a machine's key on another key's list is its own key** (CC 2.6.1.7: an occurrence "never binds a `node` or `agent` key under an identity
+whose genesis record is `user` or `accord_holder`"; `KEY_KIND.md` 3d; `check_key_kind.py` LIST_CASES, and a node's key as the signer of every
+case of `check_acts_by_person.py`). An agent's key that a person's list names was read so already. A node's key was read as one of the person's
+devices. Now, a node's as an agent's: a row it signs is no voice of the person in a count and no act of theirs; it is none of the person's keys in
+`seat::person_keys`, so nothing that goes to a person's keys goes to it; and it is in no count of the list. The same on a voice's list of room keys.
+The person's other keys speak and count as before.
+
+**Corrected: the person map of a count reads the key records a host holds beside the rows** (`CutSpec::held_records`), as every other reading
+of a key's kind does (`KEY_KIND.md` 4). It read the rows alone, so an agent's key counted for the person whose list named it where its record
+was not among them.
+
+**Corrected: the key that founded a list, in the list's own count** (`KEY_KIND.md` 3e). It is left out as a machine's only where the list's founding
+record, or a row in the past of the change, says so. A record of that key that is only held beside a change takes nothing from a change the list
+has made. A first key that is off its list is none of the person's keys, whatever record it signs.
+
+**What a host does.** Nothing new to call. Go on handing every key record you hold in `CutSpec::held_records`: a count's voices and
+`seat::person_keys` read them now too. A reading you keep must be dropped when a key record arrives of a key on a list it read (ADOPTING).
+
+**The reference model.** `seat.rep_of` keeps its answers per set of held records as well as per set of rows.
+
 ## [0.16.2]
 
 Pinned text: CIRISConstitution `v1.0-rc24` (`c44b7c16`), as 0.16.1. The sentences marked "next edition" are ruled with the Constitution.

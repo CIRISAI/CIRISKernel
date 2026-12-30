@@ -19,6 +19,7 @@ agent's key speak for nobody; an agent acts under its own seat.
 Each case is a hand-written answer in arrival orders. Planted breaks (seat.MUT), each of which must change a case:
     lone_act_by_key         a lone act's signer must itself be the duty holder
     lone_removal_by_key     an agent's lone removal's signer must itself be the moderator
+    node_speaks             a node's key on a person's list acts for that person (seat.machine_key reads an agent's key alone)
     reconsider_target_by_key  the reviewer is compared with the content's author by key
     review_by_key           the reviewer must itself be the review holder
     release_by_key          a release must be signed by the key that withheld
@@ -71,6 +72,8 @@ EV = evict("e1b", "S1", "p1b", ("p1", "p1c"), ("a1c",))               # p1b evic
 X1B = add("x1b", "S2", "p1b", ("p2",), ("S2",))                        # p1b also a key of p2's roster: two persons
 AGA = add("aAG", "S1", "AG", ("p1",), ("S1",))                         # AG is a key of p1's roster ...
 AGR = ST.offer("rg", "AG", "AG", "registered", "AG", "self", identity=("agent",))      # ... and an agent's key
+NDA = add("aND", "S1", "ND", ("p1",), ("S1",))                         # ND is a key of p1's roster ...
+NDR = ST.offer("rn", "ND", "ND", "registered", "ND", "self", identity=("node",))        # ... and a node's key
 # the devices of p1 the world names: (rows, names that put them in every row's past)
 WORLDS = {
     "first": ([], (), "p1"),
@@ -78,6 +81,7 @@ WORLDS = {
     "evicted": ([P1B, P1C, EV], ("e1b",), "p1b"),
     "two": ([P1B, X1B], ("a1b", "x1b"), "p1b"),
     "agent": ([AGA, AGR], ("aAG", "rg"), "AG"),
+    "node": ([NDA, NDR], ("aND", "rn"), "ND"),
 }
 EVA = evict("e1a", "S1", "p1", ("p1b", "p1c"), ("a1c",))              # p1 evicted by p1's two other keys
 RVA = KE.revoke("rv1", "p1", None, ("a1c",))      # p1 revoked itself, no moment stated (revoke-all)
@@ -200,7 +204,13 @@ class through_keys:
 CASES = []        # (name, rows builder: kind -> rows, query, {kind: expected})
 
 
-def case(name, build, query, unnamed=None, **want): CASES.append((name, build, query, want, unnamed or {}))
+def case(name, build, query, unnamed=None, **want):
+    # a node's key on the person's list is read as an agent's key there is: its own, whatever list names it (0.16.3). Every case that says what
+    # an agent's key does says the same of a node's
+    unnamed = dict(unnamed or {})
+    if "agent" in want: want.setdefault("node", want["agent"])
+    if "agent" in unnamed: unnamed.setdefault("node", unnamed["agent"])
+    CASES.append((name, build, query, want, unnamed))
 
 
 # ---- lone acts and their release ------------------------------------------------------------------------------------
@@ -793,7 +803,8 @@ for _name, _rows, _kept, _want in (
 PLANTS = ("target_by_key", "own_key_refused", "removed_key_takes_back", "same_key_always", "two_lists_own_refused", "target_by_authority",
           "kept_ends_unread", "bound_alone", "held_first_any_date", "held_first_unread", "held_first_revoke_all",
           "offer_accept_by_key", "removal_takes_seat", "acceptance_ended_by_any", "founding_key_view_unread", "lone_conferral_kept", "key_row_any_window", "key_row_class_unread", "revoked_list_by_reach", "election_held_unread", "revoked_after_unread", "revoked_seat_unspared", "end_reach_at_landing", "trusted_through_ignored", "offer_withdrawn_by_key", "countersign_held_unread", "links_take", "reconsider_reader_unread", "links_unread", "act_link_in_past_only", "act_end_unreached_unread", "lone_act_by_key", "lone_removal_by_key", "reconsider_target_by_key", "review_by_key", "release_by_key",
-          "reply_by_key", "stay_by_key", "resign_by_key", "remover_by_key", "receipt_by_key", "countersign_by_key", "second_bite_by_key")
+          "reply_by_key", "stay_by_key", "resign_by_key", "remover_by_key", "receipt_by_key", "countersign_by_key", "second_bite_by_key",
+          "node_speaks")
 
 
 def run(build, kind, query, order=None):

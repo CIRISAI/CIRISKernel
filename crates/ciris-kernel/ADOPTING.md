@@ -929,6 +929,9 @@ key as a person's, so an adopter that holds node keys MUST implement it), and, w
 founding's past (a record another row of the store holds), `CutSpec::held_records`: those `registered` offers, read beside the
 past, whatever order the rows came in (the default is empty, and then a key's type is read from the rows concluded). The
 answers are the same calls as before: `seat::seat_rule` concludes the founding (or not), `Seats::holders` reads the seats.
+Since 0.16.3 the voices of a count and `seat::person_keys` read `held_records` as well (`KEY_KIND.md` 3d): a node's key or an agent's that a
+person's list names is that key's own, no device of the person, wherever a record of it is held. So hand EVERY key record you hold, not only
+those of founders, and drop a reading you keep (a person's keys, a room's wrap set, a count) when a key record arrives of a key on a list it read.
 Admitting a node to an `infrastructure` community still asks for the node's cosignature, where CC 3.1.3.2 says a node member is
 "seated by the founders' quorum on the widening alone": a ruled divergence, not changed in 0.7.16. Beside any person signing, an agent is a founding member; the owner requirement is
 on the duty (CC 4.5.4), so the agent holds a duty only where its owner signed. In a private room an agent holds NO duty
