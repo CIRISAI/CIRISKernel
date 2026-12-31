@@ -41,7 +41,8 @@ afterwards that it is a machine's takes nothing back, whichever of the person's 
   added by a row that has its word in its past), as the voices of a count already read it.
 
 **New.** `seat::word_of` (a row as a key's own word), `seat::kinds_at` (a key's kinds at the row that places it: what a host fills a
-caller's fact of a key's kind from), `Seats::kinds_of`, `Seats::placed`.
+caller's fact of a key's kind from), `seat::kinds_at_in` (the same from a row with its past alone, for a host that states a seating
+row's scope itself), `Seats::kinds_of`, `Seats::placed`.
 
 **What a host does** (ADOPTING, "A key's kind, by its place").
 - Take the middle pass of 0.17.0 out. `seat::needs_middle_pass` answers `false` and `Links::ends_only` reads nothing; both stay for this one
@@ -50,6 +51,8 @@ caller's fact of a key's kind from), `Seats::kinds_of`, `Seats::placed`.
   stay for this one release and answer only whether the key has a word among the rows.
 - Give `seat::founding_reading` and `seat::founding_entries` the record's own past.
 - A fact kept of a seated key (the subject is an agent) is read from `Seats::kinds_of`, never from a record that is merely held.
+- A host that gives a seating row its scope itself (the signed bytes state none) states `agent` exactly where `seat::kinds_at_in`
+  answers `agent` at that row, and never from a record that is merely held or held later.
 - A row that gives a machine its place names the machine's word: its `node` or `agent` record, or the owner-binding it cosigned. Without it
   the entry gives a person's place, or for a node listed in an infrastructure founding nothing.
 

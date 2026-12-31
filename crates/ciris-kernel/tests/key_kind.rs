@@ -11,8 +11,8 @@ use ciris_kernel::cut::CutSpec;
 use ciris_kernel::key_end::{conclude_rule, ended, live, EndRule};
 use ciris_kernel::layers::{conclude, kept, Concluded};
 use ciris_kernel::seat::{
-    agent_keys, founding_reading, kinds_at, needs_middle_pass, person_keys, room_locked_in, seat_rule, stands, word_of,
-    FoundingReading, Links, Obj, SeatLaw, Seats, NODE,
+    agent_keys, founding_reading, kinds_at, kinds_at_in, needs_middle_pass, person_keys, room_locked_in, seat_rule,
+    stands, word_of, FoundingReading, Links, Obj, SeatLaw, Seats, NODE,
 };
 use common::*;
 use std::collections::{BTreeMap, BTreeSet};
@@ -89,7 +89,16 @@ fn answers(c: &Concluded<'_, TRow>, law: &SeatLaw, spec: &Linked<'_>, probes: &[
             if ask == "kinds" {
                 // asked of (the row that gives the place, the key)
                 let rk = probe.at("key").arr();
-                return kinds_j(kinds_at(c, law, &rk[0].s().to_string(), &rk[1].s().to_string()));
+                let (row, key) = (rk[0].s().to_string(), rk[1].s().to_string());
+                let got = kinds_at(c, law, &row, &key);
+                // the same from the rows alone, as a host reads it that states a seating row's scope itself
+                let concluded: Vec<&TRow> = c.cs().iter().map(|&i| c.g.row(i)).collect();
+                assert_eq!(
+                    kinds_at_in(law, concluded.iter().copied(), &row, &key),
+                    got,
+                    "kinds_at_in at {row} for {key}"
+                );
+                return kinds_j(got);
             }
             let key = probe.at("key").s().to_string();
             match ask {

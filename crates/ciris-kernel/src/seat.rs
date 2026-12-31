@@ -8777,6 +8777,28 @@ pub fn kinds_at<R: SeatRow>(c: &Concluded<'_, R>, law: &SeatLaw, row: &R::Id, k:
         .fold((false, false), |(n, a), w| (n || w.1, a || w.2))
 }
 
+/// [`kinds_at`] where only rows are at hand: the kinds key `k` is a machine's by in the place row `row` gives it, the past read among
+/// `rows` (the row with its past, each row once). For a host that states the scope of a seating row ITSELF, because the signed bytes
+/// state none: it states `agent` for the key a row seats exactly where this answers `agent` at that row, and never from a record of
+/// the key that is merely held (`KEY_KIND.md` 4, 5a). `(false, false)` where `row` is not among `rows`. The reference is
+/// `seat.kinds_at_in`.
+pub fn kinds_at_in<'r, R: SeatRow + 'r>(
+    law: &SeatLaw,
+    rows: impl IntoIterator<Item = &'r R>,
+    row: &R::Id,
+    k: &R::Key,
+) -> (bool, bool) {
+    let mut seen: BTreeSet<&R::Id> = BTreeSet::new();
+    let uniq: Vec<&R> = rows.into_iter().filter(|q| seen.insert(q.id())).collect();
+    let g = Graph::new(uniq.iter().copied());
+    let Some(at) = g.idx(row) else { return (false, false) };
+    uniq.iter()
+        .filter(|q| g.idx(q.id()).is_some_and(|i| i == at || g.in_past(i, at)))
+        .filter_map(|q| word_of(law, *q))
+        .filter(|w| &w.0 == k)
+        .fold((false, false), |(n, a), w| (n || w.1, a || w.2))
+}
+
 /// Whether key `k` has a word that it is a machine's among the concluded rows of `c`, in any place. KEPT FOR ONE RELEASE for hosts that
 /// called it: a key's kind is asked of a place now, [`kinds_at`] at the row that gives it.
 pub fn is_machine_key<R: SeatRow, S: CutSpec<R>>(c: &Concluded<'_, R>, law: &SeatLaw, _spec: &S, k: &R::Key) -> bool {

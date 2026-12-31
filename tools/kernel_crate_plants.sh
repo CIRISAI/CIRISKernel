@@ -1553,6 +1553,9 @@ plant "next names: the list's other first records are not named (next_names_firs
 plant "next names: a list named by a first record that is not its head has no tips" src/seat.rs '    let obj = &seats.al(obj);
     let over_list =' '    let obj = &obj.clone();
     let over_list ='
+plant "place: the rows-only reading takes a word from any row given, in the placing row's past or not" src/seat.rs '        .filter(|q| g.idx(q.id()).is_some_and(|i| i == at || g.in_past(i, at)))
+        .filter_map(|q| word_of(law, *q))' '        .filter(|q| g.idx(q.id()).is_some_and(|i| i == at || g.in_past(i, at) || true))
+        .filter_map(|q| word_of(law, *q))'
 # (no plant for the pass a host of 0.17.0 made between its two: `Links::ends_only` reads nothing, and tests/key_kind.rs holds a pass made with
 # it equal to the pass before; none for a key whose place is a machine's on one list and a person's on another, which no case has)
 # whom a room's key reached, and who may mint (0.16.2; check_epoch.py's and check_key_grant.py's plants)

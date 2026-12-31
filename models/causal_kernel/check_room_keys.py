@@ -135,6 +135,7 @@ XA = remove("xa", "AG", ("m1", "m2", "m3", "m4"), ("ag",), "agent")             
 XL = lone("x", "m1", "AG", ("ag",))                                           # a moderator removes it alone
 OBJS = [WN.answer("o%d" % n, "m%d" % n, "x", "object") for n in (2, 3, 4)]
 WQ = ST.withdraw("wq", "q", "aq", ("ag",))                                    # q resigns: it withdraws the offer that seats it
+WAG = ST.withdraw("wag", "AG", "ag", ("ag",))                                 # the agent resigns: it withdraws the offer that seats it
 
 
 def merge(names, cite=()):
@@ -241,9 +242,12 @@ CASES += [
      {"aq3": T}, M4 | {"AG", "q"}, [("q", "member", T)]),
     ("private: another key's admission concurrent with q's resignation is untouched: it seats", OWN_ROW,
      PV + [WQ, rejoin("az", "z", ("ag",))], {"az": T}, M4 | {"AG", "z"}, [("z", "member", T)]),
-    ("private: the end is of one seat: q's resignation of its member seat leaves its own concurrent consent to a seat "
-     "in another roster scope (an agent's seat) a voice, and that seat stands", OWN_ROW,
-     PV + [WQ, rejoin("ax", "q", ("ag",), "agent")], {"ax": T}, M4 | {"AG", "q"}, [("q", "agent", T), ("q", "member", F)]),
+    ("private: q resigns its member seat beside its own admission in scope agent: the admission names a head at which q "
+     "holds a person's seat, so it concludes nothing (KEY_KIND.md 5k), and q is out", OWN_ROW,
+     PV + [WQ, rejoin("ax", "q", ("ag",), "agent")], {"ax": F}, M4 | {"AG"}, [("q", "agent", F), ("q", "member", F)]),
+    ("private: the end is of one seat: the agent's resignation of its agent's seat leaves its own concurrent consent to a "
+     "seat in another roster scope (a member's seat) a voice, and that seat stands", OWN_ROW,
+     PV + [WAG, rejoin("am", "AG", ("ag",))], {"am": T}, M4 | {"q", "AG"}, [("AG", "member", T), ("AG", "agent", F)]),
     ("private: q's acceptance of a duty conferral concurrent with its resignation: the duty is no roster seat, and it "
      "waits on a member seat q no longer holds", OWN_ROW,
      PV + [WQ, ST.offer("cq", "m1", "q", "moderate", OBJ, "group", ("ag",), head=("ag",), policy="duty_confer",
