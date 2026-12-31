@@ -53,24 +53,46 @@ jobs:
           WORKFLOW: ${{ github.workflow }}
 
   # The whole build is heavy: it runs once the pull request is ready, not on a draft.
-  check:
-    name: proofs, models and crate (./check.sh)
+  # 2026-12-31: one job ran 321 minutes (the clock's 350) and one step, check_key_person, then grew about three times, so
+  # the job is split by check.sh's shards (CHECK_SHARD; ./check.sh --list shows each step's shard). Every shard is a job
+  # with its own budget. The times are from the run of 2026-12-31 on the runner (issue #153); the shard table in check.sh
+  # holds the per-step ones. The gate (tools/ci_pr_built_green.sh) is unchanged: it asks that no job of the run was skipped,
+  # so a green pull request run still means every shard ran and passed.
+  shards:
+    name: check (${{ matrix.shard }})
     needs: gate
     if: needs.gate.outputs.run == 'true' && github.event.pull_request.draft != true
     runs-on: ubuntu-latest
-    # Raised 45 -> 75 on 2026-11-21, from the clock. The plants step alone took 1,730 s (29 min) on 2026-11-20
-    # (49 plants, each a release rebuild and the whole test suite); with eight TLA specs and 31 proof files the job
-    # then ran past 45 minutes twice, cancelled, with no step failed. This is a budget, not a fix: the plants are
-    # independent and want running in parallel, each with a target directory of its own.
-    # 2026-11-22: done across runners. The plants are crate.yml's four `plants` jobs, and this job skips the step
-    # (CHECK_SKIP_PLANTS). The budget is left at 75 until the clock shows what the job now takes.
-    # 2026-12-17: 67 minutes at 0.7.3; from 0.7.4 (eleven more check steps, check_key_person alone half an hour) every run on
-    # main ran past 75 and was cancelled, with no step failed. Raised to 150 from the clock: again a budget, not a fix.
-    # 2026-12-18: 150 was not enough: main's run on 0.7.9 passed all 64 steps it reached and was stopped in the crate's last
-    # steps (check_attacks 42 min, check_key_person 35 min, check_count_heads 19 min of it)
-    timeout-minutes: 350
+    strategy:
+      # a failed shard does not stop the others: one run then shows every red step, and a re-run is of the red shard only
+      fail-fast: false
+      matrix:
+        include:
+          # about 3.5 hours expected: 71 minutes on 2026-12-31 times the growth. Its cost is to be brought down (tracked
+          # separately); GitHub's own limit for a job is 360 minutes.
+          - shard: key_person
+            minutes: 330
+          # 56 minutes on 2026-12-31
+          - shard: attacks
+            minutes: 120
+          # 62 minutes: check_count_heads and kernel_fixtures
+          - shard: heads
+            minutes: 120
+          # 44 minutes each of steps known, plus the 25 model checks added (time not known yet)
+          - shard: models_a
+            minutes: 120
+          - shard: models_b
+            minutes: 120
+          - shard: models_c
+            minutes: 120
+    timeout-minutes: ${{ matrix.minutes }}
+    # History of the single job's limit, kept for the record. Raised 45 -> 75 -> 150 -> 350 as steps were added (2026-11-21
+    # to 2026-12-18), each time from the clock and each time a budget, not a fix; 350 ended in the split above.
     steps:
       - uses: actions/checkout@v4
+      # a step with no shard, or in two, fails here in seconds, not hours in
+      - name: Every step is in exactly one shard (./check.sh --list)
+        run: ./check.sh --list > /dev/null
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -106,11 +128,24 @@ jobs:
         with:
           path: ~/.cache/ciris-kernel
           key: tla2tools-1.7.4-936a262061c9
-      - name: Build the proofs, run the checks, model-check the specs, build and test the crate
+      - name: Build the proofs, run the checks, model-check the specs, build and test the crate (this shard's steps)
         run: ./check.sh
         env:
+          CHECK_SHARD: ${{ matrix.shard }}
           CHECK_SKIP_PLANTS: 1
           # crate.yml builds and tests the crate on its own runners (test, nostd): not a second time here
           CHECK_SKIP_CRATE: 1
       - name: The working tree is unchanged by the run
         run: git diff --exit-code
+
+  # One name for "every shard passed", the job this workflow had before the split. It is skipped when the shards are
+  # (a draft, or the gate said no), as the single job was. A shard that failed or was cancelled fails it.
+  check:
+    name: proofs, models and crate (./check.sh)
+    needs: [gate, shards]
+    if: always() && needs.gate.outputs.run == 'true' && github.event.pull_request.draft != true
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every shard passed
+        run: test "${{ needs.shards.result }}" = success
