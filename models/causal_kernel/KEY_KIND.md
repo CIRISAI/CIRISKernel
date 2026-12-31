@@ -78,11 +78,19 @@ by being placed a second time with its word. (A second addition of a key that is
   concludes nothing where a key it seats holds, at the heads the offer names, a member's or a founder's seat in that room that is a person's
   place. An agent's key is in no count of the room whatever other seat it holds, so such an admission would take a member out of every
   count by the admission's count and that one key's signature, where the room's removal is needed. The room ends the person's seat first.
+  The seat is read at the heads the offer names, over the offer's own past: a member's admission and an admission in scope `agent` of one
+  key that are concurrent at one head both seat it, and the key is in no count while it holds the agent's seat (as "an admission and a lone
+  removal concurrent at one head leave the key removed").
 - **5l. The names of a list's next change** (`seat.next_change_names`). Beside the tips and the answers, every first record of the list
   that is held and is not in the tips' past: a change that names what the function gives reads the list as the reader does, so whoever
   holds a first key cannot stop the list's next change by signing a further first record that says `agent`.
 - **5j. The persons of a room's MLS group.** A key is an agent there by its seat in THAT room (an `agent` seat, or a member's seat that is
   an agent's place): a word that is only held, or a seat in another room, makes no agent of a person here.
+
+**No end of a key is read for its kind.** A word that concluded stays the key's word in every placing row that has it in its past,
+whatever the key signs or ends later. For a seat the two could not differ anyway: a seat that survives its key's own end has the seating
+row in that end's past, and with it the word. A founding record is read by the words in its own past in the same way: a room that no
+person founded stays so when the founding key ends itself.
 
 **6. What goes.** The key records a reader holds beside the rows are no source of a key's kind any more (`HELD_RECORDS`; in the crate
 `CutSpec::held_records`). The standing rule goes ("only where it stands against the key's own ends": drafts 1 and 2, 3a to 3g), and with it

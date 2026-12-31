@@ -270,6 +270,13 @@ PLACE_CASES = [
               ST.offer("zg", "p1", "z", "agent", "gt", "group", ("gt", "az"), head=("az",), policy="community_invite", cosigners=("p2", "p3", "z")),
               ST.offer("ay", "p1", "y", "member", "gt", "group", ("gt", "az"), head=("az",), policy="community_invite", cosigners=("p2", "z", "y"))],
      {("stands", "zg"): F, ("stands", "ay"): T, ("roster", "gt"): ["p1", "p2", "p3", "y", "z"], ("placed", "gt"): []}),
+    ("C. a member's admission and an admission in scope agent of one key, concurrent at one head, neither in the other's past: both seat "
+     "it, and it is in no count while it holds the agent's seat (two of the three persons admit a further member)",
+     ROOM3 + [admit(("p1", "p2"), room="gt"),
+              ST.offer("zg", "p1", "z", "agent", "gt", "group", ("gt",), head=("gt",), policy="community_invite", cosigners=("p2", "p3", "z")),
+              ST.offer("ay", "p1", "y", "member", "gt", "group", ("gt", "az", "zg"), head=("az", "zg"), policy="community_invite",
+                       cosigners=("p2", "y"))],
+     {("stands", "az"): T, ("stands", "zg"): T, ("stands", "ay"): T, ("roster", "gt"): ["p1", "p2", "p3", "y", "z"], ("placed", "gt"): []}),
     ("C. a key that holds no seat in the room is admitted in scope agent: seated, on the roster and in no count",
      ROOM3 + [ST.offer("zg", "p1", "z", "agent", "gt", "group", ("gt",), head=("gt",), policy="community_invite", cosigners=("p2", "p3", "z"))],
      {("stands", "zg"): T, ("roster", "gt"): ["p1", "p2", "p3", "z"]}),
