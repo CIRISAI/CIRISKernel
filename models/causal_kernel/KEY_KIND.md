@@ -64,7 +64,8 @@ overturn it. The same status holds for its reading of points 3 (two rows that gi
     past of the row it is on"). A seating that arrives later takes no voice from a row already signed, and a row whose past stops before
     the seating is read by the list.
   - A removal gives the removed key no voice: neither the room's counted removal, nor a moderator's lone removal, nor the key's own laying
-    down of that seat hands it the person's voice in that room.
+    down of that seat hands it the person's voice in that room. The shape of the laying down does not matter: a withdrawal of the seating
+    row, a withdrawal of the key's own acceptance, or a resignation, which names no target.
   - The person keeps their voice there under their other keys, and their own seat keeps its place in the base.
   - The base stays by the list. A seat that such a key holds in a person's place counts as its person's, one member with the person's own
     seat. The key casts no vote for that seat, so its person has one voice in the room and never two (ruled on CIRISConstitution#224:
