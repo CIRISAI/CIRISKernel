@@ -74,6 +74,60 @@ CASES = [
 ]
 
 
+# --- H12, H13: a second notify or drill, and the holders with no drill. Expected answers written from the page before the first run. -----------------
+# a row: (kind, key, invocation_id, nonce, valid_until, seq, at)
+def Rw(kind, key="a", inv="i1", nonce="n1", until=100, seq=1, at=10): return (kind, key, inv, nonce, until, seq, at)
+REPLAY = [
+    ("one drill is kept", {"d1": Rw("drill")}, set()),
+    ("same invocation_id, other nonce: the second is replayed", {"d1": Rw("drill"), "d2": Rw("drill", nonce="n2", seq=2, at=20)}, {"d2"}),
+    ("same nonce, other invocation_id: the second is replayed", {"d1": Rw("drill"), "d2": Rw("drill", inv="i2", seq=2, at=20)}, {"d2"}),
+    ("neither shared: both kept", {"d1": Rw("drill"), "d2": Rw("drill", inv="i2", nonce="n2", seq=2, at=20)}, set()),
+    ("a second notify is replayed as a drill is", {"n1": Rw("notify"), "n2": Rw("notify", seq=2, at=20)}, {"n2"}),
+    ("a notify and a drill that share an id are two kinds: both kept", {"d1": Rw("drill"), "n1": Rw("notify", seq=2, at=20)}, set()),
+    ("held at the last instant of valid_until: replayed", {"d1": Rw("drill"), "d2": Rw("drill", seq=2, at=100)}, {"d2"}),
+    ("held one instant after valid_until: kept", {"d1": Rw("drill"), "d2": Rw("drill", seq=2, at=101)}, set()),
+    ("the window is the earlier row's: the later row's valid_until is no window", {"d1": Rw("drill"), "d2": Rw("drill", until=5000, seq=2, at=150)}, set()),
+    ("the earlier row's window holds though the later row's is short", {"d1": Rw("drill", until=1000), "d2": Rw("drill", until=20, seq=2, at=50)}, {"d2"}),
+    ("a second row is read by the order of admission, not by its id",
+     {"z": Rw("drill"), "a": Rw("drill", seq=2, at=20)}, {"a"}),
+    ("a second row by another key is a second row", {"d1": Rw("drill"), "d2": Rw("drill", key="b", seq=2, at=20)}, {"d2"}),
+    ("two halts that share an id and a nonce are two halts: never replayed",
+     {"h1": Rw("constitutional"), "h2": Rw("constitutional", seq=2, at=20)}, set()),
+    ("a halt that shares an id with a notify is no second row", {"n1": Rw("notify"), "h1": Rw("constitutional", seq=2, at=20)}, set()),
+    ("a second row opens no window: a third after the first has lapsed is kept",
+     {"d1": Rw("drill"), "d2": Rw("drill", until=500, seq=2, at=50), "d3": Rw("drill", seq=3, at=120)}, {"d2"}),
+    ("a third within the first's window is replayed too",
+     {"d1": Rw("drill"), "d2": Rw("drill", until=500, seq=2, at=50), "d3": Rw("drill", seq=3, at=60)}, {"d2", "d3"}),
+    ("a kept second row that follows a lapsed window opens its own",
+     {"d1": Rw("drill"), "d2": Rw("drill", until=500, seq=2, at=120), "d3": Rw("drill", seq=3, at=130)}, {"d3"}),
+]
+DR = lambda key, **kw: Rw("drill", key, **kw)
+OWED = [
+    ("no drill held: all three owe", W(), {}, ["a", "b", "c"]),
+    ("one holder's drill", W(), {"d1": DR("a")}, ["b", "c"]),
+    ("all three drilled", W(), {"d1": DR("a"), "d2": DR("b", inv="i2", nonce="n2"), "d3": DR("c", inv="i3", nonce="n3")}, []),
+    ("two drills of one holder are one holder", W(), {"d1": DR("a"), "d2": DR("a", inv="i2", nonce="n2", seq=2)}, ["b", "c"]),
+    ("a notify is no drill", W(), {"n1": Rw("notify", "a")}, ["a", "b", "c"]),
+    ("a drill of a key no bundle seats counts for nobody", W(), {"d1": DR("x")}, ["a", "b", "c"]),
+    ("a second drill is no drill: it copies another's id", W(), {"d1": DR("a"), "d2": DR("b", seq=2, at=20)}, ["b", "c"]),
+    ("a drill after the first's window is a drill", W(), {"d1": DR("a"), "d2": DR("b", seq=2, at=500)}, ["c"]),
+    ("a rotated holder drills under its new key", W(bundles=(G, ROT), tips=("r",)), {"d1": DR("bx")}, ["a", "c"]),
+    ("a rotated holder's drill under the key it left is no drill of its key", W(bundles=(G, ROT), tips=("r",)), {"d1": DR("b")}, ["a", "b", "c"]),
+    ("at a fork the key either side seats counts, and the holder is one", W(bundles=TWO_KEYS, tips=("r", "s")),
+     {"d1": DR("b"), "d2": DR("bx", inv="i2", nonce="n2", seq=2)}, ["a", "c"]),
+    ("at a fork a drill under the key only the second tip seats counts", W(bundles=TWO_KEYS, tips=("r", "s")), {"d1": DR("b")}, ["a", "c"]),
+    ("at a fork a drill under the key only the first tip seats counts", W(bundles=TWO_KEYS, tips=("s", "r")), {"d1": DR("bx")}, ["a", "c"]),
+    ("a holder removed by the bundle in force owes nothing", W(bundles=(G, nxt("b2", "a", "b", "d")), tips=("b2",)), {"d1": DR("a")}, ["b", "d"]),
+    ("a drill of a removed holder counts for nobody", W(bundles=(G, nxt("b2", "a", "b", "d")), tips=("b2",)), {"d1": DR("c")}, ["a", "b", "d"]),
+    ("a holder who drilled and stays keeps the drill when a bundle follows", W(bundles=(G, nxt("b2", "a", "b", "d")), tips=("b2",)), {"d1": DR("b")}, ["a", "d"]),
+]
+
+
+def replays():
+    bad = [(n, sorted(M.replayed(rows)), sorted(want)) for n, rows, want in REPLAY if M.replayed(rows) != want]
+    return bad + [(n, M.drill_less(w, rows), want) for n, w, rows, want in OWED if M.drill_less(w, rows) != want]
+
+
 def run(order, ident=None):
     """A node that admits the events of `order` one by one, records what the kernel tells it after each, and is asked at the end."""
     w, f = M.World({}, {}, {"b1": ("a", "b", "c")}, ("b1",), 2, ident), F()
@@ -133,7 +187,7 @@ def fuses():
 def problems():
     bad = [(n, M.halt(w, f, "h1"), want) for n, w, f, want in CASES if M.halt(w, f, "h1") != want]
     more, n = orders()
-    return bad + more + fuses(), n
+    return bad + more + fuses() + replays(), n
 
 
 def fixture():
@@ -150,7 +204,10 @@ def fixture():
 
 PLANTS = ("by_key", "one_voice", "head_unread", "one_tip", "any_target", "recount", "every_tip_fires", "resumption_held_unread", "edge_unstated_free",
           "stranger_fires", "removed_unlatches", "late_confirms", "one_latch",
-          "shorter_fuse")
+          "shorter_fuse",
+          "replay_any_kind", "replay_forever", "replay_id_only", "replay_nonce_only", "replay_chain", "replay_halts", "order_by_id", "second_window",
+          "replay_same_key_only", "notify_counts", "replayed_counts", "any_drill_clears", "by_key_drill", "one_tip_drill", "left_key_counts",
+          "removed_holder_owes")
 
 
 def main():
@@ -164,7 +221,7 @@ def main():
         print("  plant %-24s %s" % (p, "caught by %d: %s" % (len(hit), str(hit[0][:1])[:90]) if hit else "NOT CAUGHT"))
         missed += not hit
     print("RESULT: %s: %d cases, %d orders of a node's life, %d of %d planted breaks caught"
-          % ("ok" if not bad and not missed else "%d problems" % (len(bad) + missed), len(CASES) + 1, n, len(PLANTS) - missed, len(PLANTS)))
+          % ("ok" if not bad and not missed else "%d problems" % (len(bad) + missed), len(CASES) + 1 + len(REPLAY) + len(OWED), n, len(PLANTS) - missed, len(PLANTS)))
     return 1 if bad or missed else 0
 
 
