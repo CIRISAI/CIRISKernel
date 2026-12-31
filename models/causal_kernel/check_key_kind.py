@@ -130,8 +130,8 @@ AY = ST.offer("ay", "p1", "y", "member", "gt", "group", ("gt", "az"), head=("az"
 # a room of the four persons whose founding record names no first record of any of them, and a second first record of p1 that says agent
 GP = ST.found("gp", "p1", ["p1", "p2", "p3", "p4"], {"moderate": ("p2",)}, cosigners=("p2", "p3", "p4"))
 S1A = ST.offer("S1a", "p1", ("p1",), "self", "@", "self", identity=("agent",))
-# a private room of five voices, one room key each: A founds it, B is let in by A, C and D by A and B, E by A, B and C (the scene of Persist's
-# run of 2026-12-31). Each admission names the voice it admits and no record of any other key
+# a private room of five voices, one room key each: A founds it, B is let in by A, C and D by A and B, E by A, B and C. Each admission names
+# the voice it admits and no record of any other key
 V5 = [ST.offer("v" + k, k, (k,), "key", "@", "self", room="r5") for k in "ABCDE"]
 ADM5 = lambda i, who, signers, head: ST.offer(i, signers[0], who, "member", "r5", "group", (head, "v" + who), head=(head,),
                                               policy="community_invite", cosigners=tuple(signers[1:]) + (who,))

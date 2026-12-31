@@ -30,7 +30,7 @@ case "${1:-}" in
   *) echo "usage: ./check.sh [--list | --plan]   (CHECK_SHARD=<name> runs only that shard)"; exit 2 ;;
 esac
 shard="${CHECK_SHARD:-}"
-shard_names="key_person attacks heads models_a models_b models_c"
+shard_names="key_person seat_table heads models_a models_b models_c"
 if [ -n "$shard" ]; then
   case " $shard_names " in *" $shard "*) ;; *) echo "CHECK_SHARD=$shard: want one of: $shard_names"; exit 2 ;; esac
 fi
@@ -89,8 +89,8 @@ shard_set() {  # shard_set <shard> <log name>...
 # the cost of its cases down is tracked separately; the shard has its own time limit (ci.yml) and holds up no other.
 shard_set key_person \
   keyperson
-# attacks: 56 minutes on the runner (3376 s).
-shard_set attacks \
+# seat_table: one step, check_attacks (the seat rule's table of cases): 56 minutes on the runner (3376 s).
+shard_set seat_table \
   attacks
 # heads: check_count_heads 29 min + kernel_fixtures 33 min on the runner = 62 minutes. crate, conform and plants are
 # skipped in CI (CHECK_SKIP_CRATE, CHECK_SKIP_PLANTS) and run here only on a local run of this shard.

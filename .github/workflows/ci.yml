@@ -74,7 +74,7 @@ jobs:
           - shard: key_person
             minutes: 240
           # 56 minutes on 2026-12-31
-          - shard: attacks
+          - shard: seat_table
             minutes: 120
           # 62 minutes: check_count_heads and kernel_fixtures
           - shard: heads
