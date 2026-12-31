@@ -62,7 +62,7 @@ Text: CC 4.2.1.1 as of `rc25`. (At `rc24` the second sentence below reads "A sec
 
 What the host records and hands in, for each notify and drill row held: its kind, its signer's key, its `invocation_id`, its `nonce`, its `valid_until`, the
 place of the row in the order in which this node admitted rows, and the instant at which it admitted the row. The kernel reads no clock; the instant is the
-node's, in the same unit as `valid_until`. (The lead's brief asked for one instant "now". One "now" for the whole question would let a row's answer change
+node's, in the same unit as `valid_until`. (The issue says the instant "now" is a fact the caller gives. One "now" for the whole question would let a row's answer change
 as time passes, so each row carries its own admission instant. This is a choice of the model, and open question 1 asks for it.)
 
 12. **H12 A second row is kept and changes nothing.** Read in the order of admission, a notify or a drill is a second row when an earlier row of the same
