@@ -1529,6 +1529,12 @@ plant "place: a user record of a key gives no term wherever a machine's record o
             let _ = i;
             !machine.is_empty()
         }'
+plant "place: a list with several first records takes its kind from the one with the least id (head_record_types)" src/seat.rs '            match hm.get(o.id()) {
+                Some(h) => cs' '            match hm.get(o.id()).filter(|_| false) {
+                Some(h) => cs'
+plant "place: the seats at a row's heads read only the first record a row names (first_records_by_name)" src/seat.rs '            || first_record(q)
+            || g.row(q).seat_kind() == SeatKind::Withdraw' '            || g.row(q).seat_kind() == SeatKind::Withdraw'
+plant "place: a list change's standing reads only the first record it names (first_records_by_name)" src/seat.rs 'rows.iter().copied().filter(|&x| anc.contains(&x) || first_record(x)).collect()' 'rows.iter().copied().filter(|&x| anc.contains(&x)).collect()'
 # (no plant for the pass a host of 0.17.0 made between its two: `Links::ends_only` reads nothing, and tests/key_kind.rs holds a pass made with
 # it equal to the pass before; none for a key whose place is a machine's on one list and a person's on another, which no case has)
 # whom a room's key reached, and who may mint (0.16.2; check_epoch.py's and check_key_grant.py's plants)

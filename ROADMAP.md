@@ -57,8 +57,9 @@ A person and their devices, a key's end, who is seated, who holds the room's key
 | Item | State |
 |---|---|
 | A key that ended itself counts no more (0.16.2) | Released. Persist 63.9.0 and Edge 47.11.0 carry it. |
-| A removed first key's later records change nothing: another first record (0.16.4), a record of what it is (0.16.3, 0.16.4), and the same in a room (0.17.0) | Released. A host that runs the passes itself adds the middle pass of 0.17.0. |
-| A Commit by a device that has ended (#172; the minor after 0.17.0) | Built, on a branch. Waits for the review of the tagged releases. |
+| A removed first key's later records change nothing: another first record (0.16.4), a record of what it is (0.16.3, 0.16.4), and the same in a room (0.17.0) | Released. |
+| A key's kind is read at its place: the row that gives a key its seat, its place on a list or its binding decides whether it is a machine's there, and a word signed later changes nothing (0.18.0; CIRISConstitution#335) | Released. It replaces the reading of 0.17.0, and a host takes that release's middle pass out again. |
+| A Commit by a device that has ended (#172; a later minor) | Built, on a branch. It is rebuilt on the latest release. |
 | The tables re-pinned to rc25 (#182) | Not done. It includes the count where everyone must agree (1 of 1, 2 of 2) and making the co-sign fact required. |
 | An agent with several keys | The text is in rc25. A first model is on a branch. It waits for the Constitution's answers of 2026-12-27. |
 | A node's occurrence at several placements | The reading is agreed with the Constitution. Not modelled. |

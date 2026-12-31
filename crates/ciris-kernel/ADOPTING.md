@@ -759,10 +759,11 @@ community's record: a family's wire carries no `duty_holders` (its founders are 
   (`moderate` always, the record's `duties()`) has no holder once the entries that conclude nothing are dropped
   (`founding_duty_unheld`; a lone signer who names some duties but not all is refused: "may name none" is the whole of
   the exemption). A later version of a community's record (an Offer of scope `record`) that carries `duty_holders`, even
-  empty, is refused (`duty_holders_after_founding`). One entry concludes nothing on its own, the record standing: a key any
-  held record types a node's (`founding_duty_holder_node`), an agent's key whose held owner binding names no owner that
-  signed (`founding_duty_holder_agent_owner_unsigned`). The key types and owner bindings are read from every record held,
-  in the rows and beside them (`CutSpec::held_records`), in any order. `seat::founding_reading(&law, &spec, past_rows,
+  empty, is refused (`duty_holders_after_founding`). One entry concludes nothing on its own, the record standing: a key that
+  is a node's at the record (`founding_duty_holder_node`), an agent's key whose owner binding names no owner that
+  signed (`founding_duty_holder_agent_owner_unsigned`). Since 0.18.0 a key is a node's or an agent's at the record where the
+  record's own past holds the key's word (`KEY_KIND.md` 5f), and the owner bindings are read there too: pass `past_rows` as
+  the record's own concluded past and nothing beside it. `seat::founding_reading(&law, &spec, past_rows,
   &record)` gives the answer a store explains a room with: `Stands`, `StandsNoModerator` (the record carries no
   `duty_holders` member and is no lone founder's: its listed signers are members and nobody holds `moderate` through it)
   or `Refused(why)` with `why.token()`; `seat::founding_entries` gives the held map and the dropped entries with their
@@ -925,13 +926,14 @@ never seated, as founder or as member, and the founding rule (every listed membe
 lists; in an `infrastructure` community the founding seats its listed nodes by the persons' signatures, a node never
 signs it, and it stands only where every listed person signed. What an adopter supplies (0.7.16): `SeatRow::node_registration`
 on a `registered` offer whose identity type includes `node` (beside `agent_registration`; the default `false` reads a node's
-key as a person's, so an adopter that holds node keys MUST implement it), and, where a key's record is held but is not in a
-founding's past (a record another row of the store holds), `CutSpec::held_records`: those `registered` offers, read beside the
-past, whatever order the rows came in (the default is empty, and then a key's type is read from the rows concluded). The
+key as a person's, so an adopter that holds node keys MUST implement it). The
 answers are the same calls as before: `seat::seat_rule` concludes the founding (or not), `Seats::holders` reads the seats.
-Since 0.16.3 the voices of a count and `seat::person_keys` read `held_records` as well (`KEY_KIND.md` 3d): a node's key or an agent's that a
-person's list names is that key's own, no device of the person, wherever a record of it is held. So hand EVERY key record you hold, not only
-those of founders, and drop a reading you keep (a person's keys, a room's wrap set, a count) when a key record arrives of a key on a list it read.
+**Since 0.18.0 `CutSpec::held_records` is read no more** (`KEY_KIND.md` 6): stop filling it. A key is a node's or an agent's in a place
+where the row that gives it that place is the key's own word or has it in its past, so a record that is held and that the placing row
+does not have in its past changes nothing there. What a PRODUCER owes instead: a row that seats or lists a machine names the machine's
+word (its `node` or `agent` record, or the owner-binding it cosigned). A founding record of an `infrastructure` community that lists a
+node without the node's word in its past reads the key as a listed person who did not sign, and concludes nothing; an admission or a
+list change that names no word seats a person's key, which the room or the list ends by its count.
 Admitting a node to an `infrastructure` community still asks for the node's cosignature, where CC 3.1.3.2 says a node member is
 "seated by the founders' quorum on the widening alone": a ruled divergence, not changed in 0.7.16. Beside any person signing, an agent is a founding member; the owner requirement is
 on the duty (CC 4.5.4), so the agent holds a duty only where its owner signed. In a private room an agent holds NO duty
@@ -2065,19 +2067,11 @@ The rules: `models/causal_kernel/PERSONS_AND_DEVICES.md`. The trait methods to p
 6. `c2`: concluded with the key view and NO links.
 7. `c3`: concluded with the key view and `Links::of(&c2)`. Every answer is asked of `c3`.
 
-**The middle pass (0.17.0).** Between a pass with no links and the pass that reads its links (between 2 and 4, and between 6 and 7), ask
-`seat::needs_middle_pass(&c, law, spec)` of the pass with no links, with that pass's own spec. It is cheap: where no key is both typed a
-machine's by a row of its own and the first key of a list, it reads the rows once and builds nothing.
-
-- Where it says no, go on as before.
-- Where it says yes, conclude once more with the same spec, but `CutSpec::links` = `Links::ends_only(&c)` and the rule run through
-  `Links::rule` exactly as in the linked pass. Take `Links::of` from THAT result, in place of `c`.
-
-Why: a room asks a seated name (a person's, a voice's) its kind with the ends of its first key (`KEY_KIND.md` 3g). The first pass holds no
-end beside a row's own past, so it can read a person as a machine's and conclude a row only because that person was left out of a count.
-The middle pass is the first pass with the rows that concluded there beside every row's past, and no device link. A host that leaves it
-out keeps those rows: `tests/fixtures/key_kind.json` states under `names` what each case reads with the three passes, and under
-`without_middle` what it reads with two, where that is wrong (`tests/key_kind.rs` runs both).
+**The middle pass of 0.17.0 is gone (0.18.0): take it out.** No reading asks for a pass between the pass with no links and the pass that
+reads them. A key's kind is asked of the row that gives the key its place (`KEY_KIND.md` 4), which every pass reads alike, and no end of
+a key is read for its kind. `seat::needs_middle_pass` answers `false` always and `Links::ends_only` gives links that hold nothing, so a
+pass made with it concludes what the pass before concluded (`tests/key_kind.rs` holds that); both stay for this one release so that a
+host that wired the pass still compiles, and go in the next.
 
 - **A name that a host adds to a row** (a row it presents as named though the signed bytes do not name it): never a row that came later
   than the row itself. A later record of an owner's key put among the names of an earlier binding makes a removal that holds the binding
@@ -2519,7 +2513,8 @@ yours (see above) and you gather the Commits of a group.
   **What a host supplies** (each default is none or no, so a fact not supplied gives no start, never a wrong one): `is_commit`, `commit_prev`, `commit_further_prev`,
   `head`, `commit_mls` and `version_mls`, `commit_call`, `commit_leaves` (for Y through the Welcome counting; for X and its chain only where held), `commit_cites` and
   `is_key_package`, `welcome_commit`, `welcome_joiner`, `is_welcome`, the row's signer and names, `seat::author_person_at` and `seat::members_at_row`, and agent
-  recognition (`seat::agent_keys`, from the seat or the registration) and the agent's owner (`seat::live_owner`: the owner binding rows; none stated reads as "no owner shown") for 7. In a private room the person is the voice, read through its roster by the same function.
+  recognition (since 0.18.0 by the key's seat in THAT room: an `agent` seat, or a member's seat that a row with the key's `agent` word in
+  its past gave; a word that is only held makes no agent of a person there) and the agent's owner (`seat::live_owner`: the owner binding rows; none stated reads as "no owner shown") for 7. In a private room the person is the voice, read through its roster by the same function.
   **A host notices a fact it does not supply** by replaying `tests/fixtures/mls_m13.json`'s `starts` cases through its adapter (as `tests/mls_commit.rs` does): a case the
   crate answers yes and the adapter answers no names it. `commit_leaves` can hide: a host that supplies trees only for Y gets the same answers as one that supplies all of
   them, by design; one that supplies none gets no start, because the Welcome does not count without Y's tree.
@@ -2862,12 +2857,44 @@ CC 4.2.1, 4.2.1.1, 4.2.1.3; the rules page is `models/causal_kernel/ACCORD_HALT.
 - **A gathering screen** asks `count(row)`: `Short` wants more statements, `Waits` a bundle not held, `Replaced` means the holders sign again over the bundles in force.
 - `HaltState::Waits` is no "no": keep the row and ask again when a bundle comes.
 
-## A key's kind across its records (0.15.1, model first; the crate follows)
+## A key's kind, by its place (0.18.0)
 
-CC 8.3.4. A key that any held row types `node` or `agent` is a machine's key in every reading, whatever other record of it says (`models/causal_kernel/KEY_KIND.md`).
-**Where the kernel is given an `Identity` as a caller's fact** (a trust-root grant's, a manifest's `identity`), the host fills it by that one rule: `user` or `accord_holder`
-only where no held record or owner-binding (`target_kind`) of the key types it `node` or `agent`; a row signed by another key types nobody. For a person named by a genesis
-key, a record of the key types the person only where it stands against the key's ends.
+The rule (`models/causal_kernel/KEY_KIND.md`; the Constitution's ruling of 2026-12-31 UTC, CIRISConstitution#335, on CC 8.3.4, CC 2.4.1.1,
+CC 2.6.1.7 and CC 3.2): a key is a machine's (a node's, an agent's) IN A PLACE where the row that gives it that place is the key's own
+word that it is one, or has that word in its past. A row the key signs in that place is read with the place's kind. A word that the
+placing row neither is nor has in its past changes nothing there, whenever it is held or signed later, and no end of a key is read for
+its kind. It replaces "what any held record of the key states" (0.9 to 0.16) and the standing rule of 0.17.0.
 
-**What the crate reads (0.15.1).** `seat::is_machine_key` and `seat::is_machine_person` are the two asks; `not_a_person`, the founding readings and the term in `key_end::records` read them. Present `SeatRow::target_kind()` on an owner-binding (the `{target_kind}` of the family name): a binding that states `node` or `agent` types its key, `person` or none types nobody. Fill a trust-root grant's and a manifest's `identity` by the same rule. **Drop host caches of an owner answer on any row that is a record of the owner's key** (a `registered` record, an owner-binding over it, a revocation, a rotation, an eviction), not only on a binding over the node: a record of the owner key typed an agent's takes an owner reading back to none (`refused_peer_gather::touched_by(Seats(owner_key), row)` says yes to such a record; the gather asks `Seats(owner_key)`). The key ask costs one lookup in `Records`; the person ask reads the rows only where a row typed the key a machine's.
+**A key's own word** (`seat::word_of`): a `registered` record of the key that it signed and that states `node` or `agent`; the first
+record of a list that states one; an owner-binding over the key that the key signed whose `SeatRow::target_kind()` is `node` or `agent`.
+Present `target_kind()` on an owner-binding (the `{target_kind}` of the family name): `person` or none is no word. A row another key
+signed over the key is no word of it. Only a row that concluded is a word.
 
+**What a host asks.**
+- `seat::kinds_at(&c, &law, row, key)` gives `(node, agent)` for the place that `row` gives `key`. **Where the kernel is given an
+  `Identity` as a caller's fact** (a trust-root grant's, a manifest's `identity`), fill it from this at the row that grants: `user` or
+  `accord_holder` only where it answers `(false, false)`.
+- `Seats::kinds_of(scope, obj, key)` and `Seats::placed(scope, obj, agent)` answer for a seat as it stands: a member whose seat is an
+  agent's place is on the roster and in no count. A fact a host keeps of a seated key ("the subject is an agent") is read from these,
+  never from a record of the key that is merely held.
+- `seat::person_keys`, the voices of a count, `seat::live_owner`, `seat::founding_reading`, `seat::room_locked_in`,
+  `agent_consent` and `mls` read the rule themselves: nothing to pass.
+- `seat::agent_keys` is unchanged and is NOT a seat's kind: the keys with an `agent` word or an `agent` seat anywhere, which
+  `withdraws::WithdrawRow::agent()` is filled from (CC 2.4.1.1 rule 5 needs the owner-binding in the target's own past besides).
+- `seat::is_machine_key`, `seat::is_machine_person` and `seat::machine_of_person` stay for this one release and answer only "has the key
+  a word among these rows"; no reading uses them, and a host should not either.
+
+**What a producer owes.** A row that gives a machine its place names the machine's word: the admission that seats an agent, the
+founding record or roster row that lists a node, the list change that adds a machine's key. Without it the entry gives a person's place
+(or, for a node listed in an `infrastructure` founding, concludes nothing). A producer that holds the word of a key seated as a person's
+SHOULD remove that seat by the room's count and seat the key again by a row that names the word.
+
+**What it costs** (the Constitution's words, shortened): a machine whose rows never carry its word reads as a person's, as a fresh `user`
+key does; a key can read as a person's in one room and a machine's in another; a key seated as a person's whose word turns up later
+keeps that seat until the room removes it.
+
+**Host caches.** An owner answer no longer changes when a later record of the OWNER's key arrives, unless that record is in the past of
+the binding or of the owner's `user` record (a `user` record that has the key's machine word in its own past is no registration).
+`refused_peer_gather::touched_by(Seats(owner_key), row)` still says yes to every record of the owner's key, which is more than is needed
+and is safe. Drop a kept reading of a person's keys or of a count when a row that PLACES a key arrives (an addition to the list, an
+admission), as before.

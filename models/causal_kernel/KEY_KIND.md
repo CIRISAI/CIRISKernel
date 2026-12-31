@@ -3,7 +3,7 @@
 Text: the Constitution's reading of 2026-12-30 on CC 8.3.4 "A key's kind across its records", CC 2.4.1.1 "Which record begins a self",
 CC 2.6.1.7 and CC 3.2 "Who owns a key". It replaces the reading of 2026-12-18 ("a key's type is what any record of it that the reader holds
 states") and with it drafts 1 and 2 of this page (0.9 to 0.17.0). The sentences get into the text with its next edition.
-Model: `seat.words_of`, `seat.kinds_at`; check: `check_key_kind.py`. No clock, no arrival order, no end of a key, and nothing that is only held.
+Model: `seat.word_of`, `seat.kinds_at`, `Seats.kinds_of`; check: `check_key_kind.py`. No clock, no arrival order, no end of a key, and nothing that is only held.
 
 **1. The rule.** A key is a machine's IN A PLACE where the row that gives it that place is its own word that it is a machine's, or has that
 word in its past. A row the key signs in that place is read with the place's kind, whatever that row's own past holds. A word that the
@@ -14,7 +14,8 @@ placing row neither is nor has in its past changes nothing in that place, whenev
   voice is such a record;
 - an owner-binding over the key that the key cosigned, whose `target_kind` is `node` or `agent`, live or ended;
 - the key's own statement over an occurrence of class `agent` that names it (not read by this reference yet: 8).
-A row another key signed over the key is no word of it. A binding that states no `target_kind`, or `person`, is no word.
+A row another key signed over the key is no word of it. A binding that states no `target_kind`, or `person`, is no word. Only a row that
+concluded is a word: a record that concludes nothing (5h, or a record of a key signed after the key's own end) says nothing.
 
 **3. A row's past** is the row itself, the rows it names and the rows those name. Nothing is in a row's past by rule: not its signer's
 records, not what the reader holds beside it.
@@ -32,6 +33,11 @@ records, not what the reader holds beside it.
 A reading that is asked of no row (who owns this node, who is given this room's key now, which keys are a person's) stands on the row that
 gives the key its place.
 
+**Two rows that give one key the same place.** Where a key is given one seat by two rows (a member admitted a second time; a voice's room
+key added a second time), the place is a machine's only where EVERY one of them gives a machine's place. A key that a row placed as a
+person's stays one there, whatever a later row that places it again has in its past: a key cannot take back what it signed as its person
+by being placed a second time with its word. (A second addition of a key that is already on a PERSON's list seats nothing new at all.)
+
 **5. What follows.**
 - **5a. A seat in a room.** A key seated as a member by a row with no word of the key in its past holds a person's seat. A word that turns
   up later changes nothing there: the room ends such a seat by its count, as it ends any seat. A key whose seating row has its `node` word in
@@ -47,6 +53,12 @@ gives the key its place.
   enough; a first record that is the word, or has it in its past, founds no person's list and takes nothing from the others. A name with no
   such first record has no person's list: an agent's own signature adds no key, and an agent's voice (every first record of it says `agent`)
   seats no further key by its own count.
+  Every first record of one key is the ONE head of its list, so a reading that holds one of them reads every first record of the list among
+  its rows: the rows a reader holds for the list's own changes (their count is read over the reading, as their answers are), a row's own past
+  for a count in a room. Which of the records has the lesser id decides nothing. One reading stays with the row's own past alone: an add
+  under a voice concludes nothing where every first record of the voice IN THE ADD'S OWN PAST says `agent` (the ruling of 2026-11-30, "an
+  agent's voice seats no further key by its own count"), so a room key is added to a voice that has both kinds of first record by a row that
+  names one that is no word.
 - **5e. One name, two lists.** The two are told apart by the door a change comes through, never by what its past holds. A change taken in at
   a head of the list by the list's own count, or by its one-day path, is a change of the person's list, whatever else it has in its past. A
   change that the owner signs and that cites the owner-binding the first key cosigned is a change of the agent's set (8). The keys of a person
@@ -58,6 +70,12 @@ gives the key its place.
   owner in its past.
 - **5h. A record's term.** A `user` or `accord_holder` record that has the key's own machine word in its own past concludes nothing: it
   founds nothing, covers no instant and lengthens no term. Any other record of the key covers as its own bytes say.
+- **5i. An agent's seat, for the rule that binds an agent** (CC 4.5.4; `agent_consent`). A key holds an agent's seat in a room where it holds
+  an `agent` seat there, or a member's seat that is an agent's place (5a). A removal of its member's seat is an agent's removal where that
+  seat was an agent's place at the heads the removal names, read over the removal's own past. A key seated as a person is bound by no such
+  rule and its removal is no agent's removal, whatever word of it is held.
+- **5j. The persons of a room's MLS group.** A key is an agent there by its seat in THAT room (an `agent` seat, or a member's seat that is
+  an agent's place): a word that is only held, or a seat in another room, makes no agent of a person here.
 
 **6. What goes.** The key records a reader holds beside the rows are no source of a key's kind any more (`HELD_RECORDS`; in the crate
 `CutSpec::held_records`). The standing rule goes ("only where it stands against the key's own ends": drafts 1 and 2, 3a to 3g), and with it
@@ -69,7 +87,10 @@ the middle pass of 0.17.0 (`seat::needs_middle_pass`, `Links::ends_only`): no en
 - A key seated as a person's whose word turns up later keeps that seat until the room removes it.
 - A machine's key that signs a separate `user` record has no end by it; only its own revocation ends it.
 
-**8. Not in this page.** The agent's set of a name (the keys an owner adds to an agent: 5e), and with it the third kind of word. A row that
+**8. Not in this page.** The agent's set of a name (the keys an owner adds to an agent: 5e), and with it the third kind of word. The `agent`
+fact of a withdrawal's target (CC 2.4.1.1 rule 5, the owner's withdrawal of its agent's row), which a host fills from `agent_keys`: a key with
+an `agent` word or an `agent` seat anywhere among the rows. That reading is not moved: the rule already needs the owner-binding the
+withdrawal names in the target's own past. A row that
 a key with records of both kinds signs in no place at all, as itself: such a row gives its signer no place and no voice in any count. A
 grant's own `identity` field at the trust root, and a manifest's: the caller's fact, to be filled by this rule at the granting row. And one
 part of 5a is not read yet: a seat that a row gives a key AS an agent (scope `agent`) is an agent's seat here whether or not the row has the
@@ -87,3 +108,10 @@ the key is a listed person who did not sign.
   a person's seat, counted, until the room removes it.
 - A founding record that two keys sign whose `node` records it does not name: it stands and seats both as persons. The same record naming
   both records: it concludes nothing.
+- A voice, and a person, with two first records of which one says `agent` or `node`: a person's list in both orders of the two ids, and its
+  own count adds a key by a row that names either record with the other, or the one that is no word.
+- A voice's room key that says it is a node's and is added to the voice a second time by a row that names that record: it stays the voice's
+  key. A member seated as a person and admitted a second time by a row that names its agent record: a person's seat until the room removes
+  it.
+- A room of three persons and a member whose seat is an agent's place: two of the three admit a further member. The same member seated as
+  a person is in the count, and two of four are too few.
