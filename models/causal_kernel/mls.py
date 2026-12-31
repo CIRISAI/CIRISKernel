@@ -979,8 +979,8 @@ def decided_against_arm(S, me, w, ctx, starts):
 
             # an agent is no person: it is in no O, endorses nothing, and where it signs X nothing is waived (an agent alone never moves a person's
             # device). MUTATION da_agent_person reads an agent as a person.
-            # (the persons of the group are NAMES: asked as a name is, 0.17.0. A person whose first key was taken off its list and then says it
-            # is an agent's is still a person here. MUTATION da_names_by_key: asked as keys, the reading before)
+            # (an agent in THIS room: an `agent` seat here, or a seat here that a row with the key's agent word in its past gave: seat.agent_places,
+            # KEY_KIND.md 5a. A word of the key that is only held changes nothing in the room. MUTATION da_names_by_key: any agent word held)
             agents = frozenset() if "da_agent_person" in MUT else (
                 ST.agent_keys(list(S.Cs)) if "da_names_by_key" in MUT else ST.agent_places(list(S.Cs), ctx.room))
             owners = {}                                   # an agent's owner, read once per key: the one owner reading (`seat.live_owner`)

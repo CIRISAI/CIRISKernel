@@ -70,10 +70,14 @@ P1B = add("a1b", "S1", "p1b", ("p1",), ("S1",))
 P1C = add("a1c", "S1", "p1c", ("p1", "p1b"), ("a1b",))
 EV = evict("e1b", "S1", "p1b", ("p1", "p1c"), ("a1c",))               # p1b evicted by p1's two other keys
 X1B = add("x1b", "S2", "p1b", ("p2",), ("S2",))                        # p1b also a key of p2's roster: two persons
-AGA = add("aAG", "S1", "AG", ("p1",), ("S1",))                         # AG is a key of p1's roster ...
-AGR = ST.offer("rg", "AG", "AG", "registered", "AG", "self", identity=("agent",))      # ... and an agent's key
-NDA = add("aND", "S1", "ND", ("p1",), ("S1",))                         # ND is a key of p1's roster ...
-NDR = ST.offer("rn", "ND", "ND", "registered", "ND", "self", identity=("node",))        # ... and a node's key
+# a key's kind on a list is asked of the row that adds it (KEY_KIND.md 5c): AG and ND are added to p1's list by rows that NAME their own records,
+# so each is a machine's key there, and its own. Added by a row that does not name the record (AGA0, NDA0), the same key is p1's device
+AGR = ST.offer("rg", "AG", "AG", "registered", "AG", "self", identity=("agent",))      # AG says it is an agent's key
+NDR = ST.offer("rn", "ND", "ND", "registered", "ND", "self", identity=("node",))        # ND says it is a node's key
+AGA0 = add("aAG", "S1", "AG", ("p1",), ("S1",))
+NDA0 = add("aND", "S1", "ND", ("p1",), ("S1",))
+AGA = dict(AGA0, names=tuple(AGA0["names"]) + ("rg",))
+NDA = dict(NDA0, names=tuple(NDA0["names"]) + ("rn",))
 # the devices of p1 the world names: (rows, names that put them in every row's past)
 WORLDS = {
     "first": ([], (), "p1"),
@@ -82,6 +86,8 @@ WORLDS = {
     "two": ([P1B, X1B], ("a1b", "x1b"), "p1b"),
     "agent": ([AGA, AGR], ("aAG", "rg"), "AG"),
     "node": ([NDA, NDR], ("aND", "rn"), "ND"),
+    "agent_unnamed": ([AGA0, AGR], ("aAG", "rg"), "AG"),
+    "node_unnamed": ([NDA0, NDR], ("aND", "rn"), "ND"),
 }
 EVA = evict("e1a", "S1", "p1", ("p1b", "p1c"), ("a1c",))              # p1 evicted by p1's two other keys
 RVA = KE.revoke("rv1", "p1", None, ("a1c",))      # p1 revoked itself, no moment stated (revoke-all)
@@ -210,6 +216,10 @@ def case(name, build, query, unnamed=None, **want):
     unnamed = dict(unnamed or {})
     if "agent" in want: want.setdefault("node", want["agent"])
     if "agent" in unnamed: unnamed.setdefault("node", unnamed["agent"])
+    # ... and the same key added by a row that does not name its record acts as any device of the person does
+    for w in ("agent_unnamed", "node_unnamed"):
+        if "agent" in want and "live" in want: want.setdefault(w, want["live"])
+        if "agent" in unnamed and "live" in unnamed: unnamed.setdefault(w, unnamed["live"])
     CASES.append((name, build, query, want, unnamed))
 
 

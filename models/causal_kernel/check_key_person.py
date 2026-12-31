@@ -2776,8 +2776,10 @@ VAGA = ST.offer("vA1", "rk:a0", ("rk:a0",), "key", "@", "self", room="g", identi
 VPLN = voice_in("vB", ["rk:a0", "rk:b1"], "g")                  # a record of the same voice, not typed: and an add under it
 TYPE_CASES = [
     ("the add under the untyped record concludes where no record typed agent is held", [VPLN[0], VPLN[1]], (), "vB+1", True),
-    ("the add under the untyped record concludes nothing where another record of the voice is typed agent (held beside)",
-     [VPLN[0], VPLN[1]], (VAGA,), "vB+1", False),
+    ("the add under the untyped record concludes also where another first record of the voice says agent: a first record without the word "
+     "founds a person's list, and one that is the word takes nothing from it (KEY_KIND.md 5d)", [VPLN[0], VPLN[1], VAGA], (), "vB+1", True),
+    ("the same, the add itself naming the agent's record: it is a change of the person's list all the same",
+     [VPLN[0], dict(VPLN[1], names=tuple(VPLN[1]["names"]) + (VAGA["id"],)), VAGA], (), "vB+1", True),
 ]
 def type_problems():
     out = []
@@ -2919,30 +2921,41 @@ FP_GO = ST.found("go", "p1", ["p1"])
 FP_ADM = ST.offer("goz", "p1", "n9", "member", "go", "group", ("go",), head=("go",), policy="community_invite",
                   cosigners=("n9",))
 FOUNDING_CASES = [
-    _fcase("a community of two nodes, the records unlinked to it: it concludes nothing and seats nobody (world 2)",
-           list(FP_N) + [FP_F, FP_N3], FP_N, [(("c", "f"), False), (("h", "member", "f"), [])]),
-    _fcase("the same, the records in its past", list(FP_N) + [FP_FL, FP_N3], FP_N,
+    # a key's kind is asked of the row that places it (KEY_KIND.md 5f; the Constitution's reading of 2026-12-30): a founding record reads its signers
+    # by their own words in ITS OWN past. A record of a signer that is held and that the founding record does not name changes nothing there
+    _fcase("a community two keys found, their node records held and not in its past: both sign as persons, and it seats both",
+           list(FP_N) + [FP_F, FP_N3], FP_N, [(("c", "f"), True), (("h", "member", "f"), ["a", "b"])]),
+    _fcase("a community of two nodes, the records in its past: it concludes nothing and seats nobody", list(FP_N) + [FP_FL, FP_N3], FP_N,
            [(("c", "f"), False), (("h", "member", "f"), [])]),
     _fcase("a community of two agents concludes nothing (as before)", list(FP_G) + [FP_FL], FP_G,
            [(("c", "f"), False), (("h", "member", "f"), [])]),
     _fcase("two users found it: seated both", list(FP_U) + [FP_F], FP_U, [(("c", "f"), True), (("h", "member", "f"), ["a", "b"])]),
     _fcase("no key record held: both are persons and seated", [FP_F], (), [(("c", "f"), True), (("h", "member", "f"), ["a", "b"])]),
-    _fcase("a node signs beside a person: it concludes, and the node is not seated as a member",
-           list(FP_MIX) + [FP_F], FP_MIX, [(("c", "f"), True), (("h", "member", "f"), ["b"])]),
-    _fcase("a person's key whose second held record says node is no person: a lone founding concludes nothing",
-           list(FP_TWO) + [FP_LONE], FP_TWO, [(("c", "f"), False)]),
-    _fcase("a later admission of a node-typed key to a community seats it nowhere",
-           [_reg("rn9", "n9", "node"), FP_GO, FP_ADM], [_reg("rn9", "n9", "node")],
+    _fcase("a node signs beside a person, its record in the founding record's past: it concludes, and the node is not seated as a member",
+           list(FP_MIX) + [dict(FP_F, names=("ra",))], FP_MIX, [(("c", "f"), True), (("h", "member", "f"), ["b"])]),
+    _fcase("the same, the record not in its past: the key signs as a person and is seated",
+           list(FP_MIX) + [FP_F], FP_MIX, [(("c", "f"), True), (("h", "member", "f"), ["a", "b"])]),
+    _fcase("a key with a user record and a node record, the founding record naming the node record: no person founded it, it concludes nothing",
+           list(FP_TWO) + [dict(FP_LONE, names=("ra2",))], FP_TWO, [(("c", "f"), False)]),
+    _fcase("the same, the founding record naming neither: one person founds the room",
+           list(FP_TWO) + [FP_LONE], FP_TWO, [(("c", "f"), True)]),
+    _fcase("a later admission of a key by a row that names the key's node record seats it nowhere",
+           [_reg("rn9", "n9", "node"), FP_GO, dict(FP_ADM, names=tuple(FP_ADM["names"]) + ("rn9",))], [_reg("rn9", "n9", "node")],
            [(("c", "goz"), True), (("h", "member", "go"), ["p1"])]),
-    _fcase("an infrastructure community founded by its persons seats its listed node as a node, never a founder",
-           [FP_RN, FP_I()], [FP_RN], [(("c", "g"), True), (("h", "founder", "g"), ["p1", "p2"]), (("h", "node", "g"), ["n1"])]),
+    _fcase("the same admission not naming the record: a person's seat",
+           [_reg("rn9", "n9", "node"), FP_GO, FP_ADM], [_reg("rn9", "n9", "node")],
+           [(("c", "goz"), True), (("h", "member", "go"), ["n9", "p1"])]),
+    _fcase("an infrastructure community founded by its persons, naming its listed node's record, seats the node as a node, never a founder",
+           [FP_RN, FP_I(names=("rn",))], [FP_RN], [(("c", "g"), True), (("h", "founder", "g"), ["p1", "p2"]), (("h", "node", "g"), ["n1"])]),
     _fcase("the same, the node's own signature on it: it is still a node's seat, never a founder's",
-           [FP_RN, FP_I(cosigners=("p2", "n1"))], [FP_RN],
+           [FP_RN, FP_I(cosigners=("p2", "n1"), names=("rn",))], [FP_RN],
            [(("c", "g"), True), (("h", "founder", "g"), ["p1", "p2"]), (("h", "node", "g"), ["n1"])]),
+    _fcase("the same record not naming the node's record: the key is listed as a person who did not sign, and the record stands nowhere",
+           [FP_RN, FP_I()], [FP_RN], [(("c", "g"), False), (("h", "node", "g"), [])]),
     _fcase("an infrastructure community whose listed person did not sign stands nowhere",
            [FP_RN, FP_I(cosigners=())], [FP_RN], [(("c", "g"), False), (("h", "node", "g"), [])]),
     _fcase("an infrastructure community of nodes alone concludes nothing", [FP_RN, ST.offer(
-        "g", "n1", ("n1",), "founder", "@", "self", cohort_subkind="infrastructure", consensus_protocol="quorum:1/1")],
+        "g", "n1", ("n1",), "founder", "@", "self", ("rn",), cohort_subkind="infrastructure", consensus_protocol="quorum:1/1")],
         [FP_RN], [(("c", "g"), False)]),
     _fcase("a node's own roster of keys is no room: its founding concludes (the person rule is a room's)",
            [FP_RN2, ST.found("sf", "n1", ["n1"], scope="self", names=("rn",))], [FP_RN2], [(("c", "sf"), True)]),

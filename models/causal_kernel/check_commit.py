@@ -1622,9 +1622,9 @@ DSF += [
     ("DH.5c the break (`da_headless_sibling_unseated`, the sibling is not asked to be seated): a start",
      two(JOINB, C3A, ASK3, C4("a"), W4("a"), KPB("d1"), ADDT3, REM1, NH1, world=DAB3), D2, ["c2b", "c4"], ("da_headless_sibling_unseated",)),
 ]
-# the persons of the group are NAMES (0.17.0; KEY_KIND.md 3g). The room of three: the third person b has two more devices, b2 and b3; they take
-# b's first key off b's list; that key then signs a record of itself that says agent. b is still a person: it is in O, and its other device's
-# row is a second voice
+# a person stays a person in the room (KEY_KIND.md 5a: the kind of a seat is asked of the row that gave it). The room of three: the third person
+# b has two more devices, b2 and b3; b's first key signs a record of itself that says agent, taken off b's list or still on it. b's seat in the
+# room was given by a row without that word in its past, so b is still a person there: it is in O, and its other device's row is a second voice
 SB = MC.found("Sb", "b")
 AB2 = MC.add("ab2", "Sb", "b2", ("b",), ("Sb",))
 AB3 = MC.add("ab3", "Sb", "b3", ("b", "b2"), ("ab2",))
@@ -1635,12 +1635,12 @@ C4B2 = SG(dm("c4", "c3", cites=("kask",), also=("kask", "ab2"), leaves=L4), "b2"
 DSF += [
     ("DN.1 a room of three; b's first key was taken off b's list and then says it is an agent's; c3 by a, c4 by a (X's signer): b is a person who has "
      "said nothing: no start", two(JOINB, C3A, ASK3, C4("a"), W4("a"), world=DAB3 + BOFF), D2, ["c2b"]),
-    ("DN.1b the break (`da_names_by_key`, the name asked as a key): b is read as an agent, O is empty, nothing is asked: a start",
+    ("DN.1b the break (`da_names_by_key`: any agent word of the key that is held): b is read as an agent, O is empty, nothing is asked: a start",
      two(JOINB, C3A, ASK3, C4("a"), W4("a"), world=DAB3 + BOFF), D2, ["c2b", "c4"], ("da_names_by_key",)),
     ("DN.2 the same, c4 by b's second device (its place on b's list named): the third person's voice: a start",
      two(JOINB, C3A, ASK3, C4B2, W4("b2"), world=DAB3 + BOFF), D2, ["c2b", "c4"]),
-    ("DN.3 b's first key still on b's list says it is an agent's: b is an agent, in no O: nothing more is asked: a start",
-     two(JOINB, C3A, ASK3, C4("a"), W4("a"), world=DAB3 + [SB, AB2, AB3, dict(RBAG, names=("ab3",))]), D2, ["c2b", "c4"]),
+    ("DN.3 b's first key still on b's list says it is an agent's: b's seat in the room is a person's still, b is in O and has said nothing: no start",
+     two(JOINB, C3A, ASK3, C4("a"), W4("a"), world=DAB3 + [SB, AB2, AB3, dict(RBAG, names=("ab3",))]), D2, ["c2b"]),
 ]
 for _e in DSF:
     DMC.append((_e[0], _e[1], _e[2], _e[4] if len(_e) > 4 else (), _e[3]))

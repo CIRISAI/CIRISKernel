@@ -5747,8 +5747,16 @@ def rosters_of(P, k, keep=lambda g: True):
     Q = seats_of(P)
     # (a key whose place on the list is a machine's, its adding row being its word or having it in its past, is none of the list's person's
     # keys: KEY_KIND.md 5c. MUTATION agent_speaks: it is)
-    person_place = lambda g: "agent_speaks" in MUT or not Q.kinds_of(g["scope"], g["id"], k)
+    person_place = lambda g: not _list_kinds(Q, g, k)
     return sorted({g["id"] for g in selves if k in Q.holders(g["scope"], g["id"]) and person_place(g) and keep(g)})
+
+
+def _list_kinds(Q, g, k):
+    """The kinds of key k's place on the list g (Seats.kinds_of). MUTATIONS agent_speaks (no place on a list is a machine's), node_speaks (a
+    node's place on a list is read as a person's: the reading before 0.16.3)."""
+    if "agent_speaks" in MUT: return frozenset()
+    kinds = Q.kinds_of(g["scope"], g["id"], k)
+    return kinds - {"node"} if "node_speaks" in MUT else kinds
 
 
 def machine_placed(P, k):
@@ -5758,7 +5766,7 @@ def machine_placed(P, k):
     Q = seats_of(P)
     on = [g for g in P if g["kind"] == "offer" and g.get("obj") == g["id"] and kind_of(by, g["id"]) in SELF_KINDS
           and k in Q.holders(g["scope"], g["id"])]
-    return bool(on) and all(Q.kinds_of(g["scope"], g["id"], k) for g in on)
+    return bool(on) and all(_list_kinds(Q, g, k) for g in on)
 
 
 def person_in(P, k, keep=lambda g: True):
@@ -8128,12 +8136,15 @@ def is_agent_voice(by, obj):
     room key, and an add under it concludes nothing (MUTATION agent_voice_adds: the mark unread)."""
     if "agent_voice_adds" in MUT: return False
     if obj not in by: return False
-    if agent_voice_founding(by[obj]): return True
-    # one type rule (the Constitution session, 2026-12-18): a key's type is what ANY held record of it says, in any order. A voice
-    # is an agent's where any founding record of it (every founding record of one key is one head, head_map) says agent
-    # (MUTATION type_one_record: the one record the row names is read)
+    # KEY_KIND.md 5d (the Constitution's reading of 2026-12-30): a voice has a person's list where SOME first record of it is no word of its
+    # first key, and its own count then seats further keys; a first record that says agent takes nothing from that list. An agent's voice has
+    # none: every first record of it among the rows read says agent (every first record of one key and room is one head, head_map).
+    # MUTATIONS type_one_record (only the record the row names is read), type_any_record (one agent's record is enough: the reading of 2026-12-18)
+    if "type_one_record" in MUT: return agent_voice_founding(by[obj])
     f = founding_family(by[obj])
-    return f is not None and any(agent_voice_founding(q) and founding_family(q) == f for q in tuple(by.values()))
+    recs = [q for q in by.values() if f is not None and founding_family(q) == f] or [by[obj]]
+    if "type_any_record" in MUT: return any(agent_voice_founding(q) for q in recs)
+    return all(agent_voice_founding(q) for q in recs)
 
 
 # The reader's held key records beyond a row's own past (CC 3.1.3.2 "A node gives no acceptance"; CC 3.2 "Infrastructure
