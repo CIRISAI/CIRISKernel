@@ -12,7 +12,8 @@ Part 2, PLACE_CASES: (name, rows, {(ask, key): the answer}). Each case in its ro
     the device links of a first pass (seat.concluded_linked): the answers are the same. The asks: `stands` (the row concluded and, a list's counted
     change, its count is met), `keys` (seat.person_keys), `roster`, `holders` (the moderators), `founders`, `nodes`, `placed` (the members whose
     seat is an agent's place), `locked`, `reading` (seat.founding_reading over the record's own past), `owner` (the owner of a key), `kinds`
-    (seat.kinds_at: asked of (row, key)).
+    (seat.kinds_at: asked of (row, key)), `agent` (seat.agent_keys: a key with an `agent` word or an `agent` seat anywhere, which a host fills
+    the `agent` fact of a withdrawal's target from; it is no seat's kind).
 Part 3, the term of a key (key_end.recs; KEY_KIND.md 5h).
 Planted breaks: PLANTS (seat.MUT; `ke:` for key_end.MUT).
 """
@@ -118,6 +119,13 @@ VK = ladd("vk", "vf", "K", ("V",), ("vf",), scope="key", room="gc")
 VK3 = ladd("vk3", "vf", "K3", ("V", "K"), ("vk",), scope="key", room="gc")
 VOFF = loff("voff", "vf", "V", ("K", "K3"), ("vk3",), scope="key", room="gc")
 VAG = reg("rv", "V", "agent")
+VF2A = ST.offer("vf2", "V", ("V",), "key", "@", "self", room="gc", identity=("agent",))      # a second first record of the voice, saying agent
+VFAA = ST.offer("va", "V", ("V",), "key", "@", "self", room="gc", identity=("agent",))       # the same with the lesser id
+VKO = lambda over, *names: named(ladd("vk", over, "K", ("V",), (over,), scope="key", room="gc"), *names)      # a room key added over a first record
+S1N = ST.offer("S1n", "p1", ("p1",), "self", "@", "self", identity=("node",))                 # a second first record of p1, saying node
+# a room of three persons, which admits by a strict majority of its persons; a further admission that two of them sign, counted at the first
+ROOM3 = LS[:3] + [ST.found("gt", "p1", ["p1", "p2", "p3"], {"moderate": ("p2",)}, cosigners=("p2", "p3"), names=("S1", "S2", "S3"))]
+AY = ST.offer("ay", "p1", "y", "member", "gt", "group", ("gt", "az"), head=("az",), policy="community_invite", cosigners=("p2", "y"))
 # rooms that one or two keys found
 ONE = [LS[0], L1B, L1C]
 G1 = lambda *names: ST.found("g1", "p1", ["p1"], {"moderate": ("p1",)}, names=("S1",) + tuple(names))
@@ -174,11 +182,52 @@ PLACE_CASES = [
     ("the same, the adding row not naming it: a key of the voice", [VF, KA, VK], {("keys", "V"): ["K", "V"]}),
     ("a voice's first room key is taken off by the two others and then says it is an agent's: it stays off, the others are the voice's keys",
      [VF, VK, VK3, VOFF, named(VAG, "voff")], {("stands", "voff"): T, ("keys", "V"): ["K", "K3"]}),
+    # ---- several first records of one key (5d): every one is the list's one head, and one that is no word is enough for a person's list ----
+    ("a voice with two first records, one of them saying agent: it has a person's list, and its own count adds a room key",
+     [VF, VF2A, VK], {("stands", "vk"): T, ("keys", "V"): ["K", "V"]}),
+    ("the same, the record that says agent having the lesser id", [VFAA, VF, VK], {("stands", "vk"): T, ("keys", "V"): ["K", "V"]}),
+    ("the same, the room key added over the record that says agent by a row that names both records", [VF, VF2A, VKO("vf2", "vf")],
+     {("stands", "vk"): T, ("keys", "V"): ["K", "V"]}),
+    ("the same with the lesser id", [VFAA, VF, VKO("va", "vf")], {("stands", "vk"): T, ("keys", "V"): ["K", "V"]}),
+    ("the same, added over the other record by a row that names both", [VFAA, VF, VKO("vf", "va")], {("stands", "vk"): T, ("keys", "V"): ["K", "V"]}),
+    ("a room key added by a row that names only the record that says agent: an agent's voice as that row reads it, and nothing is added",
+     [VF, VF2A, VKO("vf2")], {("stands", "vk"): F, ("keys", "V"): ["V"]}),
+    ("the same with the lesser id", [VFAA, VF, VKO("va")], {("stands", "vk"): F, ("keys", "V"): ["V"]}),
+    ("a voice whose one first record says agent adds no room key",
+     [ST.offer("vf", "V", ("V",), "key", "@", "self", room="gc", identity=("agent",)), VK], {("stands", "vk"): F, ("keys", "V"): ["V"]}),
+    ("a person with two first records, one of them saying node: the person's list, and its count adds a key",
+     [LS[0], S1N, L1B], {("stands", "l1b"): T, ("keys", "p1"): ["p1", "p1b"]}),
+    ("the same, the key added over the record that says node: the list is one, and the key is added",
+     [LS[0], S1N, ladd("l1b", "S1n", "p1b", ("p1",), ("S1n",))], {("stands", "l1b"): T, ("keys", "p1"): ["p1", "p1b"]}),
+    ("a person whose one first record says node adds no key by its own signature", [S1N, ladd("l1b", "S1n", "p1b", ("p1",), ("S1n",))],
+     {("stands", "l1b"): F, ("keys", "p1"): ["p1"]}),
+    # ---- two rows that give one key the same seat: a row that placed it as a person's keeps it one (4) ----
+    ("a voice's room key says it is a node's and is added to the voice a second time by a row that names that record: the first row placed "
+     "it as the voice's key, and it stays one",
+     [VF, VK, VK3, reg("rk", "K", "node", names=("vk3",)), named(ladd("vk2", "vf", "K", ("V", "K3"), ("vk3",), scope="key", room="gc"), "rk")],
+     {("stands", "vk2"): T, ("keys", "V"): ["K", "K3", "V"], ("kinds", ("vk2", "K")): ["node"], ("kinds", ("vk", "K")): []}),
+    ("a member seated as a person is admitted a second time by a row that names its agent record: the seat stays a person's until the room "
+     "removes it",
+     LBASE + [reg("rz", "z", "agent"), admit(("p1", "p2", "p3")),
+              ST.offer("az2", "p1", "z", "member", "gc", "group", ("gc", "az", "rz"), head=("az",), policy="community_invite",
+                       cosigners=("p2", "p3", "z"))],
+     {("stands", "az2"): T, ("roster", "gc"): R4 + ["z"], ("placed", "gc"): [], ("kinds", ("az2", "z")): ["agent"]}),
+    ("the SECOND device votes with two others to remove a member, says it is a node's, and is added to its list a second time by a row that "
+     "names that record: the first row placed it as the person's key, so it stays one and the removal stands",
+     LBASE + [L1C, RM4(("p1b", "p2", "p3")), named(P1BN, "rm4"), named(ladd("l1b2", "S1", "p1b", ("p1", "p1c"), ("l1c",)), "rb")],
+     {("stands", "rm4"): T, ("roster", "gc"): ["p1", "p2", "p3"], ("keys", "p1"): ["p1", "p1b", "p1c"], ("kinds", ("l1b2", "p1b")): ["node"],
+      ("kinds", ("l1b", "p1b")): []}),
     # ---- a seat in a room, and its counts (5a, 5b) ----
     ("a key admitted as a member by a row that names its agent record: seated, and in no count",
      LBASE + [reg("rz", "z", "agent"), admit(("p1", "p2", "p3"), ("rz",))], {("stands", "az"): T, ("roster", "gc"): R4 + ["z"], ("placed", "gc"): ["z"]}),
     ("the same key admitted by a row that does not name it: a person's seat", LBASE + [reg("rz", "z", "agent"), admit(("p1", "p2", "p3"))],
-     {("stands", "az"): T, ("roster", "gc"): R4 + ["z"], ("placed", "gc"): []}),
+     {("stands", "az"): T, ("roster", "gc"): R4 + ["z"], ("placed", "gc"): [], ("agent", "z"): T, ("agent", "p1"): F}),
+    ("a member whose seat is an agent's place is in no count of the room: two of the three persons admit a further member",
+     ROOM3 + [reg("rz", "z", "agent"), admit(("p1", "p2"), ("rz",), room="gt"), AY],
+     {("stands", "ay"): T, ("roster", "gt"): ["p1", "p2", "p3", "y", "z"], ("placed", "gt"): ["z"], ("agent", "z"): T}),
+    ("the same room, the member seated as a person by a row that does not name its record: it is in the count, and two of four are too few",
+     ROOM3 + [reg("rz", "z", "agent"), admit(("p1", "p2"), room="gt"), AY],
+     {("stands", "ay"): F, ("roster", "gt"): ["p1", "p2", "p3", "z"], ("placed", "gt"): []}),
     ("its agent record signed after the admission: the seat stays a person's, until the room removes it",
      LBASE + [admit(("p1", "p2", "p3")), reg("rz", "z", "agent", names=("az",))], {("roster", "gc"): R4 + ["z"], ("placed", "gc"): []}),
     ("a key admitted as a member by a row that names its node record: seated nowhere", LBASE + [reg("rz", "z", "node"), admit(("p1", "p2", "p3"), ("rz",))],
@@ -251,6 +300,7 @@ def place_view(rows, passes, asks, state=False):
             if a == "reading": return ST.founding_reading(S.by[k], [q for q in S.Cs if q["id"] in S.anc.get(k, ())])[0]
             if a == "owner": return ST.Seats(S).owner(k)
             if a == "kinds": return sorted(ST.kinds_at(S, k[0], k[1]))
+            if a == "agent": return k in ST.agent_keys(list(S.Cs))      # what a host fills a withdrawal's `agent` fact from: a word or an agent seat anywhere
             raise KeyError(a)
         got = {(a, k): answer(a, k) for a, k in asks}
     finally:
@@ -324,6 +374,14 @@ PLANTS = [
     "agent_founds_alone",            # a room no person signed for concludes
     "owner_agent_record_unread",     # an owner that is a machine's at the binding owns
     "owner_agent_room_key",          # an agent's voice owns
+    "kinds_any_seat",                # a seat two rows give is a machine's place where one of them gives one
+    "head_record_types",             # a list with several first records is typed by the one with the least id
+    "first_records_by_name",         # ... or by the first records a row names, and not every one among the rows read
+    "place_counted",                 # a member's seat that is an agent's place is counted in the room's counts
+    "type_any_record",               # one first record of a voice that says agent makes it an agent's voice
+    "type_one_record",               # a voice is an agent's by the one record a row names
+    "agent_voice_adds",              # an agent's voice adds a room key by its own count
+    "agent_by_seat_only",            # the host's agent fact reads no word
     "user_record_after_word_counts", # a user record that has the key's machine word in its own past is a registration
     "founding_node_needs_sign",      # a node listed in an infrastructure founding that names its record is not seated
     "ke:machine_user_record_counts", # the term: a later user record that names the machine record gives a term

@@ -11,8 +11,8 @@ use ciris_kernel::cut::CutSpec;
 use ciris_kernel::key_end::{conclude_rule, ended, live, EndRule};
 use ciris_kernel::layers::{conclude, kept, Concluded};
 use ciris_kernel::seat::{
-    founding_reading, kinds_at, needs_middle_pass, person_keys, room_locked_in, seat_rule, stands, word_of, FoundingReading, Links, Obj,
-    SeatLaw, Seats, NODE,
+    agent_keys, founding_reading, kinds_at, needs_middle_pass, person_keys, room_locked_in, seat_rule, stands, word_of, FoundingReading,
+    Links, Obj, SeatLaw, Seats, NODE,
 };
 use common::*;
 use std::collections::{BTreeMap, BTreeSet};
@@ -114,6 +114,9 @@ fn answers(c: &Concluded<'_, TRow>, law: &SeatLaw, spec: &Linked<'_>, probes: &[
                     J::Str(word.to_string())
                 }
                 "owner" => seats.owner(&key).map_or(J::Null, J::Str),
+                // what a host fills the `agent` fact of a withdrawal's target from: a key with an `agent` word or an `agent` seat anywhere.
+                // It is no seat's kind
+                "agent" => J::Bool(agent_keys(c, law, spec).contains(&key)),
                 other => panic!("an ask this test does not read: {other}"),
             }
         })

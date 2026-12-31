@@ -442,7 +442,7 @@ PLANTS = ["self_bound", "no_seat_bound", "person_seat", "family_unset_acts", "ro
           "order_revoked_first", "class_unread", "class_room_always", "owner_unread", "not_owner_revokes", "kowner_at_head", "node_owner_at_head", "kowner_none_permissive", "kowner_unconcluded", "may_wait_any_gap", "order_grant_first", "removed_unread", "no_cite_acts", "subject_unread", "author_unread", "placed_any",
           "placed_room_only", "revocation_unread", "revoked_any_time", "revoked_dated", "revoke_cited_only", "revoke_any_signer",
           "revoke_by_key", "revoke_party_at_act", "answer_any_party", "answer_unnamed", "answer_dated", "withdrawn_unread",
-          "recant_any_party", "grants_independent", "misplaced_beside_ok", "member_seat_free", "withdraw_other_party", "first_grant_only"] + ["exempt_unread:" + e[0] for e in AC.EXEMPT] + [
+          "recant_any_party", "grants_independent", "misplaced_beside_ok", "member_seat_free", "removal_by_held_word", "withdraw_other_party", "first_grant_only"] + ["exempt_unread:" + e[0] for e in AC.EXEMPT] + [
     "exempt_unread:acceptance", "exempt_unread:withdrawal"]
 PLANTS = list(dict.fromkeys(PLANTS))
 
@@ -491,12 +491,22 @@ may("a grant for another agent", [gr("g1", subjects=("N", "o1", "AG2"))], ("no_g
 may("a grant by a stranger", [gr("g1", "Z")], ("no_grant",))
 may("a key with no seat", [g1], ("not_seated",), k="K9")
 may("a person's key is no agent's seat", [g1], ("not_seated",), k="p1")
-# an agent typed ONLY by its owner-binding's target_kind (CC 8.3.4: the one kind reading), admitted as a member: asked for a grant as an agent
+# an agent whose only word is its owner-binding's target_kind, admitted as a member. Its seat is an agent's PLACE where the admission has that
+# word in its past (KEY_KIND.md 5a): then it is asked for a grant as an agent. An admission that does not name the word seats a person, whatever
+# is held beside it, and the room ends such a seat by its count
 BAB = ST.offer("bAB", "AB", "o1", "owner", "AB", "self", ("OS",), cosigners=("o1",), target_kind="agent")
 BABW = ST.withdraw("bABw", "o1", "bAB", ("bAB",))
-MEM = lambda i, k: ST.offer(i, "p1", k, "member", "g", "group", ("g",), head=("g",), policy="community_invite", cosigners=(k,))
-may("an agent known only by its owner-binding, admitted as a member, is asked for a grant as an agent", [BAB, MEM("abm", "AB")], ("no_grant",), k="AB", heads=("abm",))
-may("the same with the binding withdrawn: still asked", [BAB, BABW, MEM("abm", "AB")], ("no_grant",), k="AB", heads=("abm",))
+MEM = lambda i, k, names=(): ST.offer(i, "p1", k, "member", "g", "group", ("g",) + tuple(names), head=("g",), policy="community_invite",
+                                      cosigners=(k,))
+ABX = ST.unseat("abx", "p1", "AB", "member", "g", "group", ("abm",), head=("abm",), policy="community_remove", window="moderation_overturn")
+may("an agent known only by its owner-binding, admitted as a member by a row that names the binding, is asked for a grant as an agent",
+    [BAB, MEM("abm", "AB", ("bAB",))], ("no_grant",), k="AB", heads=("abm",))
+may("the same with the binding withdrawn: still asked", [BAB, BABW, MEM("abm", "AB", ("bAB",))], ("no_grant",), k="AB", heads=("abm",))
+may("the admission does not name the binding: a person's seat, whatever is held", [BAB, MEM("abm", "AB")], ("not_seated",), k="AB", heads=("abm",))
+may("an agent seated as a member by a row that names its binding, removed: the removal is named", [BAB, MEM("abm", "AB", ("bAB",)), ABX],
+    ("removed", "abx"), k="AB", heads=("abx",))
+may("a key seated as a person, with a binding that is only held, removed: no agent's seat was ended", [BAB, MEM("abm", "AB"), ABX],
+    ("not_seated",), k="AB", heads=("abx",))
 may("a person admitted the same way is not asked", [MEM("pbm", "PB")], ("not_seated",), k="PB", heads=("pbm",))
 may("control, the key typed by nothing: read as a person", [MEM("abm", "AB")], ("not_seated",), k="AB", heads=("abm",))
 may("the family room, a grant placed in the room", [gr("g1", placed="gf")], ("yes", ["g1"]), room="gf", heads=("agf",))

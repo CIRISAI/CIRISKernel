@@ -3744,16 +3744,29 @@ class Seats:
         # signatures, its own signature none (CC 3.1.3.2 "A node at founding"; MUTATION founding_node_needs_sign)
         # THE KIND OF A SEAT (KEY_KIND.md 1, 4): asked of the row that gives the seat. A word of the key that is that row or is in its past, among
         # the rows read; a word that is held and is neither changes nothing in the seat
+        # (read over the rows AS HELD, self.S0: this reading folds every first record of a key into one head, and a row that names one first
+        # record has THAT record in its past and not another. Only a concluded row is a word.)
+        S0 = self.S0
         words = {}
-        for q in S.rows:
+        for q in S0.Cs:
             w = word_of(q)
             if w is not None: words.setdefault(w[0], []).append((q["id"], w[1]))
+        family = {}
+        for rid_, h in self.hm.items(): family.setdefault(h, []).append(rid_)
 
-        def kat(rid, k):
-            anc, out = S.anc.get(rid, ()), frozenset()
+        def kat_row(rid, k):
+            anc, out = S0.anc.get(rid, ()), frozenset()
             for wid, kinds in words.get(k, ()):
                 if wid == rid or wid in anc or "kind_from_held" in MUT: out |= kinds
             return out
+
+        def kat(rid, k):
+            # the first key of a list that has several first records (every one of them is the list's one head, head_map): its place on the
+            # list is a machine's only where EVERY first record is its word or has it in its past. "Of several first records one without the
+            # word is enough" for a person's list (KEY_KIND.md 5d). MUTATION head_record_types: the record with the least id alone
+            if rid in family and "head_record_types" not in MUT:
+                return frozenset.intersection(*(kat_row(x, k) for x in family[rid]))
+            return kat_row(rid, k)
         self.kat = kat
 
         def node_barred(o, k, sc):
@@ -3959,9 +3972,12 @@ class Seats:
 
     def kinds_of(self, s, o, k):
         """The kinds key k is a machine's by in its seat of scope s over o: asked of the row that gave the seat (KEY_KIND.md 4). Where several
-        rows seat it, the seat is a machine's place only where every one of them gives one."""
+        rows seat it, the seat is a machine's place only where every one of them gives one: a key that a row placed as a person's stays one
+        there, whatever a later row that places it again has in its past (so a key cannot take back what it signed as its person by being
+        placed a second time with its word). MUTATION kinds_any_seat: a machine's place where one of the rows gives one."""
         o = self.hm.get(o, o)
         got = [r.get("kinds", frozenset()) for r in K.sel(self.recs, obj=o, k=k) if self._has(r, s) and self._member(r)]
+        if "kinds_any_seat" in MUT: return frozenset.union(*got) if got else frozenset()
         return frozenset.intersection(*got) if got else frozenset()
 
     def placed(self, s, o, kind=None):
@@ -5496,6 +5512,17 @@ def placed_at(P, past, obj, heads, scope, kind=None):
     return frozenset() if Q is None else Q.placed(scope, obj, kind)
 
 
+def _with_first_records(sub, rows, void=frozenset()):
+    """`sub` with every first record among `rows` of each list that `sub` holds a first record of. Every first record of one key is the ONE head
+    of its list (head_map), so a reading that holds the head holds every first record of it among the rows it is given: the first key's place
+    on the list is read from them all (KEY_KIND.md 5d), whichever of them a row names. MUTATION first_records_by_name: only the ones named."""
+    if "first_records_by_name" in MUT: return sub
+    fams = {founding_family(q) for q in sub} - {None}
+    if not fams: return sub
+    have = {q["id"] for q in sub}
+    return sub + [q for q in rows if q["id"] not in have and q["id"] not in void and founding_family(q) in fams]
+
+
 def seats_at(P, past, obj, heads):
     """The seats over obj at the newest of the heads named, or None where a head is not held, the changes void for the row being read apart
     (they are no heads): read over the union of the heads' pasts, with the withdrawals of P and the acceptances in P
@@ -5507,6 +5534,7 @@ def seats_at(P, past, obj, heads):
     ids = {q["id"] for q in P}
     if any(h not in ids for h in hs): return None
     sub = [q for q in P if q["id"] not in void and any(q["id"] == h or past(q["id"], h) for h in hs)]
+    sub = _with_first_records(sub, P, void)
     sub = sub + _windows_beside(P, sub)
     by = {q["id"]: q for q in P}
     # MUTATION lone_landing_all_heads: a family's lone landing seats its person at every head, the earlier ones too
@@ -5698,8 +5726,19 @@ def one_head_state(S, hm):
     The rows of S are untouched (each record is admitted alone and concludes as its own row); this is the copy a roster is
     read from."""
     rows = []
+    family = {}
+    for rid, h in hm.items(): family.setdefault(h, []).append(rid)
     for r in S.rows:
         if hm.get(r["id"], r["id"]) != r["id"]: continue
+        if r["id"] in family:
+            # the head stands for every first record of the list, so it carries what EVERY one of them says of the first key: its kinds are
+            # those each record gives (the record is the key's word, or has it in its past), and it is an agent's voice's only where each
+            # is (KEY_KIND.md 5d: "of several first records one without the word is enough" for a person's list). Without this the one
+            # record with the least id would decide. MUTATION head_record_types: that record alone
+            if "head_record_types" not in MUT:
+                recs = [S.by[f] for f in family[r["id"]]]
+                r = dict(r, _family_kinds=frozenset.intersection(*(kinds_at(S, f["id"], r["signer"]) for f in recs)),
+                         _family_agent_voice=all(agent_voice_founding(f) for f in recs))
         if any(_reread(v, hm) != v for kk, v in r.items() if kk not in _NOT_REFS):
             r = dict(r, **{kk: _reread(v, hm) for kk, v in r.items() if kk not in _NOT_REFS})
             if r.get("names"): r["names"] = tuple(n for n in r["names"] if n != r["id"])
@@ -5708,15 +5747,10 @@ def one_head_state(S, hm):
         # (0.16.3: it kept its names, and a reading of such a list did not end)
         if r["id"] in hm and r.get("names"): r = dict(r, names=())
         rows.append(r)
-    # one type rule (2026-12-18): a voice is an agent's where ANY held founding record of it says agent, so an add under any record of
-    # it seats nothing as the roster reads it, whichever record carries the mark (a row concludes from its own past; the reading
-    # reads every record held). MUTATION type_one_record: only the record the add names
-    agent_heads = frozenset(hm.get(g["id"], g["id"]) for g in S.Cs if agent_voice_founding(g) and g["id"] in hm) \
-        if "type_one_record" not in MUT else frozenset()
-    def _under_agent(r):
-        o = r.get("obj")
-        return r["kind"] == "offer" and o is not None and o != r["id"] and hm.get(o, o) in agent_heads and r["id"] not in hm
-    T = CK.State(rows, {r["id"]: bool(S.C.get(r["id"])) and not _under_agent(r) if S.C.get(r["id"]) is not None else S.C.get(r["id"]) for r in rows})
+    # (no add under a voice is dropped here any more. The reading of 2026-12-18 dropped every add under a voice that ANY held first record typed
+    # an agent's; by KEY_KIND.md 5d a voice has a person's list where one first record of it is no word of its first key, and an add under a
+    # voice whose every first record says agent concludes nothing in the first place: is_agent_voice, read by the rule over the add's own past)
+    T = CK.State(rows, {r["id"]: S.C.get(r["id"]) for r in rows})
     for a in ("_reader", "_rvoid", "_paired"):
         if hasattr(S, a): setattr(T, a, getattr(S, a))
     T._raw, T._hm = S, hm                   # the rows as held: a later first record is still a ROW of its key (window.outcome's silence)
@@ -7407,6 +7441,7 @@ def agents_at(P, past, obj, heads, scope="member"):
     by = {q["id"]: q for q in P}
     if obj in by and kind_of(by, obj) in SELF_KINDS:
         return out | placed_at(P, past, obj, heads, by[obj]["scope"], "agent" if "node_speaks" in MUT else None)
+    if "place_counted" in MUT: return out      # MUTATION: a seat in a room that is an agent's place is counted as a person's
     return out | placed_at(P, past, obj, heads, "member", "agent") | placed_at(P, past, obj, heads, scope, "agent")
 
 
@@ -7644,7 +7679,7 @@ def quorum_standing(rows, anc, q):
     landing and changes nothing". The answers are read only through this count: q itself concludes as a proposal and
     stands only where this says landed."""
     ids = anc(q["id"])
-    P = [x for x in rows if x["id"] in ids]
+    P = _with_first_records([x for x in rows if x["id"] in ids], rows)
     past = lambda a, b: a in anc(b)
     # the answer's object is the roster: its own row, or its identity key (the key that signed its founding row), read as the
     # roster (MUTATION answer_identity_key_unread: the row alone)
@@ -8170,6 +8205,7 @@ def word_of(q):
     ident = frozenset(q.get("identity") or ()) & NOT_PERSON
     if q.get("obj") == q["id"]:                         # the first record of a list: the record of its first key
         k = q["signer"]
+        if "_family_kinds" in q: ident = q["_family_kinds"]      # a head read for several first records (one_head_state): what every one says
         return (k, ident) if ident and KINDS.get(q.get("scope")) in SELF_KINDS and k in q["to"] else None
     k = q.get("obj")
     if k is None or (q["signer"] != k and "typing_signer_unread" not in MUT): return None
@@ -8198,7 +8234,7 @@ def kinds_at(S, rid, k):
     word of the key among the rows read (the reading of 0.9 to 0.17.0, less the records held beside them)."""
     anc = S.anc.get(rid, ())
     out = frozenset()
-    for q in S.rows:
+    for q in S.Cs:
         if q["id"] == rid or q["id"] in anc or "kind_from_held" in MUT:
             w = word_of(q)
             if w is not None and w[0] == k: out |= w[1]
@@ -8249,6 +8285,7 @@ def agent_voice_founding(g):
     """g is the founding row of an AI agent's voice: a founding row whose kind is `voice` (KINDS) and whose `identity`
     says `agent`. THE ONE reading of the mark on a voice: is_agent_voice (it seats no further key) and
     registered_agents (its room key is in no count) both read it."""
+    if "_family_agent_voice" in g: return g["_family_agent_voice"]      # a head read for several first records (one_head_state)
     return kind_of({g["id"]: g}, g["id"]) == "voice" and "agent" in (g.get("identity") or ())
 
 

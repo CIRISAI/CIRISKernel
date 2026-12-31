@@ -5929,7 +5929,7 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
         // row or is in its past, among the rows read; a word that is held and is neither changes nothing in the seat, and no end of a
         // key is read
         let words: core::cell::OnceCell<BTreeMap<R::Key, Vec<(usize, bool, bool)>>> = core::cell::OnceCell::new();
-        let kat = |o: &R, k: &R::Key| -> (bool, bool) {
+        let kat_row = |oi: usize, k: &R::Key| -> (bool, bool) {
             let ws = words.get_or_init(|| {
                 let mut m: BTreeMap<R::Key, Vec<(usize, bool, bool)>> = BTreeMap::new();
                 for &i in cs.iter() {
@@ -5939,8 +5939,23 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
                 }
                 m
             });
-            let (Some(list), Some(oi)) = (ws.get(k), g.idx(o.id())) else { return (false, false) };
+            let Some(list) = ws.get(k) else { return (false, false) };
             list.iter().filter(|w| w.0 == oi || g.in_past(w.0, oi)).fold((false, false), |(n, a), w| (n || w.1, a || w.2))
+        };
+        let kat = |o: &R, k: &R::Key| -> (bool, bool) {
+            let Some(oi) = g.idx(o.id()) else { return (false, false) };
+            // the first key of a list that has several first records (every one of them is the list's one head, [`head_map`]): its
+            // place on the list is a machine's only where EVERY first record read is its word or has it in its past. "Of several
+            // first records one without the word is enough" for a person's list (`KEY_KIND.md` 5d), whichever has the lesser id
+            match hm.get(o.id()) {
+                Some(h) => cs
+                    .iter()
+                    .copied()
+                    .filter(|&q| hm.get(g.row(q).id()) == Some(h))
+                    .map(|q| kat_row(q, k))
+                    .fold((true, true), |(n, a), x| (n && x.0, a && x.1)),
+                None => kat_row(oi, k),
+            }
         };
         let node_barred = |o: &R, k: &R::Key, sc: Sc<'a, R::Word>| {
             let Some(ob) = o.obj() else { return false };
@@ -6001,15 +6016,6 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
             (Some(a), Some(b)) => g.in_past(a, b),
             _ => false,
         };
-        // one type rule (CC 3.1.3.2; the ruling of 2026-12-18; `seat.one_head_state`'s `agent_heads`): a voice is an agent's where ANY founding
-        // record of it held says agent, so an add under any record of the voice seats nothing as the roster reads it, whichever record
-        // carries the mark (a row concludes from its own past; this reading reads every record held)
-        let agent_heads: BTreeSet<ObjOf<R>> = cs
-            .iter()
-            .map(|&i| g.row(i))
-            .filter(|q| agent_voice_founding(law, *q) && hm.contains_key(q.id()))
-            .map(|q| alias_obj(&hm, Obj::Row(q.id().clone())))
-            .collect();
         for &oi in cs {
             let o = g.row(oi);
             if o.seat_kind() != SeatKind::Offer
@@ -6026,12 +6032,6 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
             // as naming the head. The record stays admitted and concluded as its own row; only this roster reading skips it.
             // The reference is `seat.one_head_state` (drops every row whose id maps elsewhere in `head_map`).
             if hm.get(o.id()).is_some_and(|h| h != o.id()) {
-                continue;
-            }
-            if !agent_heads.is_empty()
-                && !founding(o)
-                && o.obj().is_some_and(|ob| agent_heads.contains(&alias_obj(&hm, ob)))
-            {
                 continue;
             }
             // a root grant's seat is re-read at the reader: held only while its grant resolves in this node's root view
@@ -11424,8 +11424,13 @@ fn members_at_how<R: SeatRow, S: CutSpec<R>>(
         })
         .map(|q| g.row(q).id())
         .collect();
+    // every first record of one key is the ONE head of its list, so a reading that holds the head holds every first record of it
+    // among the rows of this past: the first key's place on the list is read from them all (`KEY_KIND.md` 5d), whichever of them
+    // a row names. The reference is `seat._with_first_records`
+    let first_record = |q: usize| !void.contains(g.row(q).id()) && hm.get(g.row(q).id()).and_then(|h| g.idx(h)).is_some_and(at);
     let read = |q: usize| {
         at(q)
+            || first_record(q)
             || g.row(q).seat_kind() == SeatKind::Withdraw
             || acc.contains(g.row(q).id())
             || ans.contains(g.row(q).id())
@@ -12596,8 +12601,10 @@ fn quorum_counted<R: SeatRow, S: CutSpec<R>>(
         let anc = g.ancestors(qi);
         rows.iter().copied().filter(|&x| anc.has(x)).collect()
     } else {
+        // (with every first record of each list whose head is in that past: [`members_at_how`] reads the first key's place from them all)
         let anc = head_anc(g, &hm, qi);
-        rows.iter().copied().filter(|x| anc.contains(x)).collect()
+        let first_record = |x: usize| hm.get(g.row(x).id()).and_then(|h| g.idx(h)).is_some_and(|hi| anc.contains(&hi));
+        rows.iter().copied().filter(|&x| anc.contains(&x) || first_record(x)).collect()
     };
     let mut ans: Vec<usize> = rows
         .iter()
@@ -14964,7 +14971,13 @@ fn agents_at_with<R: SeatRow, S: CutSpec<R>>(
         }
     }
     if is_self_kind(kind_of(law, &|i: &R::Id| p.get(i), obj)) {
-        out.extend(placed_at_with(p, law, spec, obj, heads, scope, false, cache));
+        // a list of keys: the scope its first record states
+        let own = match obj {
+            Obj::Row(g) => p.get(g).and_then(|g| g.scope()),
+            Obj::Key(_) => None,
+        };
+        let list_scope = own.as_ref().map_or(scope, |w| w.as_ref());
+        out.extend(placed_at_with(p, law, spec, obj, heads, list_scope, false, cache));
     } else {
         out.extend(placed_at_with(p, law, spec, obj, heads, "member", true, cache));
         if scope != "member" {
