@@ -6013,7 +6013,9 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
                 return alloc::vec![Sc::Node];
             }
             let scopes = seat_scopes(o, k, signed);
-            if infra_founding(o) && node_typed(k) && !scopes.is_empty() {
+            // (a signer is a NAME here: a founder whose first key was taken off its list and then says it is a node's keeps the
+            // founder's seat, 0.17.0)
+            if infra_founding(o) && node_named(k) && !scopes.is_empty() {
                 return alloc::vec![Sc::Node]; // a node that signed it is still a node's seat, never a founder's
             }
             scopes
@@ -8695,6 +8697,23 @@ pub fn agent_keys<R: SeatRow, S: CutSpec<R>>(c: &Concluded<'_, R>, law: &SeatLaw
     // the rows and the records the reader holds beside them: the key ask reads both
     let rows: Vec<&R> = c.cs().iter().map(|&q| c.g.row(q)).chain(spec.held_records().iter().copied()).collect();
     agent_keys_of(law, rows, seats.recs().iter().map(|r| (&r.k, r.scope.as_ref())))
+}
+
+/// [`agent_keys`] as seated NAMES are asked it (0.17.0; `KEY_KIND.md` 3g): an agent's seat over any room, or an agent's registration that
+/// stands ([`registered_agents_named`] less the typing rows that do not stand, [`unstanding`]). What a lane reads that asks whether a
+/// seated party is an agent's: the persons of an MLS group. The reference is `seat.agent_keys_named`.
+pub(crate) fn agent_keys_named<R: SeatRow, S: CutSpec<R>>(
+    c: &Concluded<'_, R>,
+    law: &SeatLaw,
+    spec: &S,
+) -> BTreeSet<R::Key> {
+    let seats = Seats::new(c, law, spec, None);
+    let own: Vec<&R> = c.cs().iter().map(|&q| c.g.row(q)).collect();
+    let off = unstanding(law, spec, &own, &[]);
+    let rows = own.iter().copied().chain(spec.held_records().iter().copied());
+    let mut out = registered_agents_named(law, rows, &off);
+    out.extend(seats.recs().iter().filter(|r| r.scope.as_ref() == AGENT).map(|r| r.k.clone()));
+    out
 }
 
 /// The keys that are agents' among `rows`: THE ONE agent recognition (an agent seat over any room, or an agent typed by the key ask whatever scope the key

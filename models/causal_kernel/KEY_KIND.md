@@ -62,8 +62,10 @@ key or by the second (`check_node_claims.py` N5.16 to N5.19).
 Wherever a room asks a seated name its kind, it asks the identity ask of 3a: a record of the first key types the name only where it stands
 against every end of that key (CC 8.3.4: it "types the identity the key founded ... only where it stands against the key's own ends"). The
 places: the seat of a member (`Seats`, `node_barred`), the base of a room's count (`agents_at`), the signers of a room's founding record
-(`no_person_founder`, the persons who signed it) and its duty entries (`founding_entries`), the duty seat, the lock (`no_duty_holder`), and
-the subject of a family's lone admission (`seat.name_node`, `seat.named_agents`, `seat.name_agent`, `seat.name_not_person`). So a record that a first key signs of itself after it was taken off its list takes nothing from the
+(`no_person_founder`, the persons who signed it) and its duty entries (`founding_entries`), a founder's seat in an infrastructure community,
+the duty seat, the lock (`no_duty_holder`), the subject of a family's lone admission, and the persons of an MLS group (`seat.name_node`,
+`seat.named_agents`, `seat.name_agent`, `seat.name_not_person`, `seat.agent_keys_named`). The consent of an agent's seat asks about the key
+that acts, so it asks the key ask. So a record that a first key signs of itself after it was taken off its list takes nothing from the
 person or the voice: not the seat, not the place in a count, not the duty, not the room. A key that founds no list is its own name: the key
 ask, as before. A list's own count asks keys, as before (3d, 3e). A first key that is still on its list and says it is a machine's types the
 name, as before.

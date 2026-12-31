@@ -498,10 +498,12 @@ NM = LBASE + [L2B, L2C, OFF2]
 ONE = [LS[0], L1B, L1C, OFF1]                                                          # p1 alone, three keys, the first taken off
 G1 = ST.found("g1", "p1", ["p1"], {"moderate": ("p1",)}, names=("S1",))               # a room p1 founds alone, before the removal
 G2 = ST.found("g2", "p1", ["p1", "p2"], {}, cosigners=("p2",), names=("S1", "S2"))    # two persons sign a record that names no duty holder
+GI = ST.offer("gi", "p1", ("p1", "p2"), "founder", "@", "self", cosigners=("p2",), cohort_subkind="infrastructure",
+              consensus_protocol="quorum:2/2", names=("S1", "S2"))                    # an infrastructure community that p1 and p2 found
 R4 = ["p1", "p2", "p3", "p4"]
 NAME_CASES = [
     # (name, rows, the records held beside them, read with the passes, {(ask, key): the answer}); asks: `stands`, `roster` (the room's roster),
-    # `holders` (its moderators), `locked` (seat.room_locked)
+    # `holders` (its moderators), `locked` (seat.room_locked), `founders` and `nodes` (the holders of those seats)
     ("a first key off its list says it is a node's: the person keeps the seat, and their second key votes with two others (three of four)",
      NP + [A3(("off1",))], [P1N], F, {("stands", "az"): T, ("roster", "gc"): R4 + ["z"]}),
     ("the same, two others sign alone: two of four, not met", NP + [A2(("off1",))], [P1N], F, {("stands", "az"): F, ("roster", "gc"): R4}),
@@ -535,6 +537,10 @@ NAME_CASES = [
      ONE + [G1], [P1N], F, {("stands", "g1"): F, ("roster", "g1"): []}),
     ("a record two persons signed that names no duty holder is refused, also where one signer's removed first key says it is a node's",
      ONE + [LS[1], G2], [P1N], T, {("stands", "g2"): F, ("roster", "g2"): []}),
+    # an infrastructure community: a founder is a person, and stays one
+    ("an infrastructure community's founder whose first key is taken off its list and then says it is a node's keeps the founder's seat",
+     ONE + [LS[1], GI], [P1N], T, {("stands", "gi"): T, ("founders", "gi"): ["p1", "p2"], ("nodes", "gi"): []}),
+    ("the same read in one pass", ONE + [LS[1], GI], [P1N], F, {("founders", "gi"): ["p1", "p2"], ("nodes", "gi"): []}),
     ("the moderator's first key still on its list says it is a node's: the founding record seats nobody", LBASE + [L2B, L2C], [P2N], T,
      {("holders", "gc"): [], ("roster", "gc"): []}),
 ]
@@ -547,7 +553,8 @@ def name_view(rows, held, passes, asks, state=False):
             S = ST.concluded_linked(CK.kept(list(rows)), RULE) if passes else CK.concluded(CK.kept(list(rows)), RULE)
             seats = ST.seats_of(list(S.Cs))
             got = {(a, k): (bool(S.C.get(k)) if a == "stands" else sorted(seats.roster(k)) if a == "roster"
-                            else ST.room_locked(list(S.Cs), k) if a == "locked" else sorted(seats.holders("moderate", k)))
+                            else ST.room_locked(list(S.Cs), k) if a == "locked" else sorted(seats.holders("founder", k)) if a == "founders"
+                            else sorted(seats.holders(ST.NODE, k)) if a == "nodes" else sorted(seats.holders("moderate", k)))
                    for a, k in asks}
     finally:
         ST.PRESENT.pop()

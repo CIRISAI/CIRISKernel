@@ -3759,7 +3759,8 @@ class Seats:
         def scopes_of(o, k):
             if founded_node(o, k): return (NODE,)
             sc_ = seat_scopes(o, k)
-            if founds_itself(o) and kind_of(S.by, o["obj"]) == "infrastructure" and node_typed(Cs, k) and sc_:
+            # (a signer is a NAME here: a founder whose first key was taken off its list and then says it is a node's keeps the founder's seat)
+            if founds_itself(o) and kind_of(S.by, o["obj"]) == "infrastructure" and name_node(Cs, k) and sc_:
                 return (NODE,)                    # a node that signed the founding is still seated as a node, never a founder
             return sc_
 
@@ -8363,6 +8364,12 @@ def named_agents(P):
     ra = registered_agents(P)
     if "name_standing_unread" in MUT: return ra
     return frozenset(k for k in ra if "agent" in machine_kinds(P, k, identity=True))
+
+
+def agent_keys_named(P):
+    """agent_keys(P) as seated NAMES are asked it: an agent's seat over any room, or an agent's registration that stands (named_agents). What a
+    lane reads that asks whether a seated party is an agent's (the consent of an agent's seat, the persons of an MLS group)."""
+    return frozenset(x["k"] for x in seats_of(P).recs if x["scope"] == AGENT) | named_agents(P)
 
 
 def name_agent(P, k):

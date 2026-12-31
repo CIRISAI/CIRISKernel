@@ -979,7 +979,8 @@ def decided_against_arm(S, me, w, ctx, starts):
 
             # an agent is no person: it is in no O, endorses nothing, and where it signs X nothing is waived (an agent alone never moves a person's
             # device). MUTATION da_agent_person reads an agent as a person.
-            agents = frozenset() if "da_agent_person" in MUT else ST.agent_keys(list(S.Cs))
+            # (the persons of the group are NAMES: asked as a name is, 0.17.0)
+            agents = frozenset() if "da_agent_person" in MUT else ST.agent_keys_named(list(S.Cs))
             owners = {}                                   # an agent's owner, read once per key: the one owner reading (`seat.live_owner`)
 
             def owner_of(k):

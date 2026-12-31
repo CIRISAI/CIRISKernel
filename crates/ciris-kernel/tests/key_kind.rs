@@ -10,7 +10,7 @@ use ciris_kernel::key_end::{conclude_rule, ended, live, EndRule};
 use ciris_kernel::layers::{conclude, kept, Concluded};
 use ciris_kernel::seat::{
     agent_keys, is_machine_key, is_machine_person, live_owner, needs_middle_pass, person_keys, room_locked_in,
-    seat_rule, stands, Links, Obj, SeatLaw, Seats,
+    seat_rule, stands, Links, Obj, SeatLaw, Seats, NODE,
 };
 use common::*;
 use std::collections::{BTreeMap, BTreeSet};
@@ -79,6 +79,8 @@ fn name_answers(c: &Concluded<'_, TRow>, law: &SeatLaw, spec: &HeldCut<'_>, prob
                 "stands" => J::Bool(c.g.idx(&key).is_some_and(|i| stands(c, law, spec, i))),
                 "roster" => keys(seats.roster(&Obj::Row(key))),
                 "locked" => J::Bool(room_locked_in(c, law, spec, &Obj::Row(key), &BTreeSet::new())),
+                "founders" => keys(seats.holders("founder", &Obj::Row(key), None)),
+                "nodes" => keys(seats.holders(NODE, &Obj::Row(key), None)),
                 _ => keys(seats.holders("moderate", &Obj::Row(key), None)),
             }
         })
