@@ -9139,7 +9139,10 @@ def owner_is_person(P, owner, gate=None, reader=None, at=None):
     reg = any(q["kind"] == "offer" and "user" in (q.get("identity") or ())
               and (q["signer"] == owner or "owner_registration_any_signer" in MUT)
               and ((q.get("scope") == "registered" and q.get("obj") == owner)
-                   or (q["signer"] == owner and founds(q) and "owner_founding_unread" not in MUT)) for q in G)
+                   or (q["signer"] == owner and founds(q) and "owner_founding_unread" not in MUT))
+              # (a `user` record that has the key's own machine word in its own past concludes nothing: KEY_KIND.md 5h.
+              # MUTATION user_record_after_word_counts: it is a registration)
+              and ("user_record_after_word_counts" in MUT or not kinds_at_in(G, q["id"], owner)) for q in G)
     # a withdrawal frees the binding only where admitted: its signer signed the binding or is a key it seats
     # (MUTATION owner_withdrawal_any: any row of the kind, whoever signed it)
     admitted = lambda q, w: "owner_withdrawal_any" in MUT or binding_voice(q, w, [w])
