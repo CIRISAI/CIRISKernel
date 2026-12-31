@@ -982,7 +982,7 @@ def decided_against_arm(S, me, w, ctx, starts):
             # (the persons of the group are NAMES: asked as a name is, 0.17.0. A person whose first key was taken off its list and then says it
             # is an agent's is still a person here. MUTATION da_names_by_key: asked as keys, the reading before)
             agents = frozenset() if "da_agent_person" in MUT else (
-                ST.agent_keys(list(S.Cs)) if "da_names_by_key" in MUT else ST.agent_keys_named(list(S.Cs)))
+                ST.agent_keys(list(S.Cs)) if "da_names_by_key" in MUT else ST.agent_places(list(S.Cs), ctx.room))
             owners = {}                                   # an agent's owner, read once per key: the one owner reading (`seat.live_owner`)
 
             def owner_of(k):
