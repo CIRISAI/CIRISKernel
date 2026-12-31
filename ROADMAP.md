@@ -57,7 +57,8 @@ A person and their devices, a key's end, who is seated, who holds the room's key
 | Item | State |
 |---|---|
 | A key that ended itself counts no more (0.16.2) | Released. Persist 63.9.0 and Edge 47.11.0 carry it. |
-| A Commit by a device that has ended (0.17.0, #172) | Built, on a branch. Waits for the review of the tagged releases. |
+| A removed first key's later records change nothing: another first record (0.16.4), a record of what it is (0.16.3, 0.16.4), and the same in a room (0.17.0) | Released. A host that runs the passes itself adds the middle pass of 0.17.0. |
+| A Commit by a device that has ended (#172; the minor after 0.17.0) | Built, on a branch. Waits for the review of the tagged releases. |
 | The tables re-pinned to rc25 (#182) | Not done. It includes the count where everyone must agree (1 of 1, 2 of 2) and making the co-sign fact required. |
 | An agent with several keys | The text is in rc25. A first model is on a branch. It waits for the Constitution's answers of 2026-12-27. |
 | A node's occurrence at several placements | The reading is agreed with the Constitution. Not modelled. |
@@ -231,8 +232,8 @@ The ten criteria of 2026-12-18, with the state on 2026-12-28.
 
 | Step | Tracking issue | Issues |
 |---|---|---|
-| 1. The base | #195 | #172, #181, #182, #184, #201, #202, #204, #102, #103, #104, #107, #109, #110, #111, #112, #118, #120, #124, #75, #76, #77, #78 |
-| 2. Moderation | #196 | #177, #178, #179, #180, #79, #185, #186, #187, #188, #189, #190 |
+| 1. The base | #195 | #172, #181, #182, #184, #201, #202, #204, #207, #209, #210, #102, #103, #104, #107, #109, #110, #111, #112, #118, #120, #124, #75, #76, #77, #78 |
+| 2. Moderation | #196 | #177, #178, #179, #180, #208, #79, #185, #186, #187, #188, #189, #190 |
 | 3. The backstops | #197 | #63, #65, #183, #191, #192, #193, #194 |
 | 4. Public rooms | #198 | #4, #116, #203 |
 | 5. Minors | #199 | #105 |

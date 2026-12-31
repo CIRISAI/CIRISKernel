@@ -511,6 +511,8 @@ impl<'c, 'a, R: AgentConsentRow, S: CutSpec<R>> Cx<'c, 'a, R, S> {
     // agent, or an agent's voice in a private room), read from every row held; its seat is read from a row's past
     fn is_agent(&self, k: &KeyOf<R>) -> bool {
         if self.agents.borrow().is_none() {
+            // (`k` is the ACTING key, so the key ask: a first key that was taken off its list and says it is an agent's is bound as
+            // one, and acts by no consent it does not hold)
             let all = seat::registered_agents_held(self.law, self.spec, self.c.cs().iter().map(|&q| self.row(q)));
             *self.agents.borrow_mut() = Some(all);
         }

@@ -979,7 +979,10 @@ def decided_against_arm(S, me, w, ctx, starts):
 
             # an agent is no person: it is in no O, endorses nothing, and where it signs X nothing is waived (an agent alone never moves a person's
             # device). MUTATION da_agent_person reads an agent as a person.
-            agents = frozenset() if "da_agent_person" in MUT else ST.agent_keys(list(S.Cs))
+            # (the persons of the group are NAMES: asked as a name is, 0.17.0. A person whose first key was taken off its list and then says it
+            # is an agent's is still a person here. MUTATION da_names_by_key: asked as keys, the reading before)
+            agents = frozenset() if "da_agent_person" in MUT else (
+                ST.agent_keys(list(S.Cs)) if "da_names_by_key" in MUT else ST.agent_keys_named(list(S.Cs)))
             owners = {}                                   # an agent's owner, read once per key: the one owner reading (`seat.live_owner`)
 
             def owner_of(k):
@@ -989,7 +992,7 @@ def decided_against_arm(S, me, w, ctx, starts):
             return real, person, mine_p, newest, agents, owner_of, key_persons, {}
 
         # found once per call (the arms are read for every counting Welcome): the persons, the newest rosters, the agents, the owners
-        real, person, mine_p, newest, agents, owner_of, key_persons, seat_memo = ctx.once(("c7", "da_endorse_by_key" in MUT, "da_agent_person" in MUT), build)
+        real, person, mine_p, newest, agents, owner_of, key_persons, seat_memo = ctx.once(("c7", "da_endorse_by_key" in MUT, "da_agent_person" in MUT, "da_names_by_key" in MUT), build)
 
         def endorsed(i):
             x = S.by[i]

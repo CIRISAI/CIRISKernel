@@ -51,6 +51,10 @@ list_cases: a member's own list, each request the one row a host presents (the c
 day, by approvals and by one row, for the member's first key and for a further one. random_list: 100 worlds nobody chose (SEEDS), read for
 `entitled` here and row by row by the crate.
 
+cycle: a device added to a list and taken off again, time after time, each change counted by two keys. The list holds its two keys after
+every pair, and each removal is one for the room the member is in. The crate reads twelve pairs and counts what the reading asks
+(tests/list_memo.rs): that must not multiply with every pair.
+
 Two further cases (device_cases) hold seat.room_removals: a room whose member stays while its self roster's lone-path
 eviction of one of its devices lands names that landing; refused, it names nothing.
 
@@ -369,6 +373,17 @@ def chain(n):
     return [request(r) for r in rows]
 
 
+def cycle(n):
+    """A device added to g1's list and taken off again, n times over, each change counted by g1 and k1 and built on the one before: what a
+    reading costs must not multiply with n (the crate's list_memo.rs)."""
+    rows, head = [KP.GS, KP.GD1, ST.found("rm1", "g1", ("g1",))], "d1"
+    for i in range(n):
+        a = KP.add("a%d" % i, "S", "c%d" % i, ("g1", "k1"), (head,))
+        rows += [dict(a, names=tuple(a["names"]) + (("rm1",) if i == 0 else ())), KP.evict("e%d" % i, "S", "c%d" % i, ("g1", "k1"), ("a%d" % i,))]
+        head = "e%d" % i
+    return rows
+
+
 def keys_now(S):
     """The keys on list S now, less those that revoked themselves: who a member's part of a room's key may go to."""
     return frozenset(k for k in ST.Seats(S).holders(S.by["S"]["scope"], "S") if not ST.key_record_ended(S.Cs, k))
@@ -469,6 +484,10 @@ def check(plant=None):
         for n in () if plant else (1, 2, 3):          # (the model reads a longer chain in minutes: the crate's test states what those hold)
             on = ST.Seats(state(chain(n), WINDOW)).holders("self", "S")
             if on != frozenset(["g1", "k1"] + ["n%d" % i for i in range(n)]): problems.append(("case", "chain %d: %s" % (n, sorted(on))))
+        for n in () if plant else (1, 2, 3, 6):       # (the crate's test reads the longer ones: the fixture states what those hold)
+            S, Q, _ = answers(cycle(n), None, WINDOW, "S")
+            got = (sorted(Q.holders("self", "S")), ST.room_removals(Q, "rm1"), all(S.C.get(r["id"]) for r in S.rows))
+            if got != (["g1", "k1"], ["e%d" % i for i in range(n)], True): problems.append(("case", "cycle %d: %s" % (n, got)))
         nv, vb = entitled_problems()
         if not plant: COVERED[0] = nv
         problems += vb
@@ -520,7 +539,13 @@ def fixture(with_refs):
     for n in range(1, 7):
         refs = {}
         chains.append({"n": n, "rows": with_refs(chain(n), refs), "refs": refs, "holds": sorted(["g1", "k1"] + ["n%d" % i for i in range(n)])})
-    return {"about": "read under seat.json's law", "cases": out, "chains": chains}
+    cycles = []
+    for n in range(1, 13):
+        refs = {}
+        S, Q, _ = answers(cycle(n), None, WINDOW, "S")
+        cycles.append({"n": n, "rows": with_refs(S.rows, refs), "refs": refs, "c": [bool(S.C.get(r["id"])) for r in S.rows],
+                       "holds": sorted(Q.holders("self", "S")), "room_removals": ST.room_removals(Q, "rm1")})
+    return {"about": "read under seat.json's law", "cases": out, "chains": chains, "cycles": cycles}
 
 
 PLANTS = ("change_full_unread", "change_resignation_unread", "device_removals_unread", "change_open_request_void",

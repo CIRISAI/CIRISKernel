@@ -58,6 +58,39 @@ the voice read as an agent's, which owns nothing. Cases: a voice with three room
 saying `agent` or `node`, held beside the rows, among them, or naming the removal (`check_key_kind.py` LIST_CASES); a node bound by the first room
 key or by the second (`check_node_claims.py` N5.16 to N5.19).
 
+**3g. A name in a room** (0.17.0). A room seats NAMES: a person's (their genesis key), or in a private room a voice's (its first room key).
+Wherever a room asks a seated name its kind, it asks the identity ask of 3a: a record of the first key types the name only where it stands
+against every end of that key (CC 8.3.4: it "types the identity the key founded ... only where it stands against the key's own ends"). The
+places: the seat of a member (`Seats`, `node_barred`), the base of a room's count (`agents_at`), the signers of a room's founding record
+(`no_person_founder`, the persons who signed it) and its duty entries (`founding_entries`), a founder's seat in an infrastructure community,
+the duty seat, the lock (`no_duty_holder`), the subject of a family's lone admission, the persons of an MLS group, and in the crate the
+holder of a deferral seat (`seat::deferral_seat_at`, which this reference is given as a table) (`seat.name_node`,
+`seat.named_agents`, `seat.name_agent`, `seat.name_not_person`, `seat.agent_keys_named`). The consent of an agent's seat asks about the key
+that acts, so it asks the key ask. So a record that a first key signs of itself after it was taken off its list takes nothing from the
+person or the voice: not the seat, not the place in a count, not the duty, not the room. A key that founds no list is its own name: the key
+ask, as before. A list's own count asks keys, as before (3d, 3e). A first key that is still on its list and says it is a machine's types the
+name, as before.
+
+*Where the ends are read from.* A removal from a list is a row of the list. It is not in the past of a room's head, and a founding record has
+no later row in its past at all. So a name's kind is read with the ends of its first key from three places: the rows read; the counted row's
+own past (`STANDING`: `members_at` reads the room's heads, the count holds the whole past); and the rows that concluded in the pass before
+(`LINK_ENDS`). No typing row is read from the last two. Which removals landed is read from the rows of the lists and of the keys alone
+(`_list_row`), so that no room's seat is read for it (a room's seat asks this); what an end reaches is read from the whole graph.
+
+*The passes.* The first pass has no pass before it. It can read a person as a machine's, and a row can conclude there only because that
+person was left out of a count. Its rows of the lists are final all the same, since a list's count asks keys. So where those rows take a
+typing from some name (`seat.ends_take_typing`), a reader makes the first pass again with them beside every row's past and with no device
+link (`seat.ended_rule`, the middle pass), and reads the links from that result (`seat.concluded_linked`). A reader that leaves the middle
+pass out keeps what the first pass concluded.
+
+Cases (`check_key_kind.py` NAME_CASES; `check_family_lone_admit.py` 41b to 41d): a room of four whose member has three keys, the first taken
+off by the two others, then a record of it saying `node` or `agent`, held beside the rows or among them: the person keeps the seat and the
+place in the count, their second key votes with two others, and two others alone are two of four; the vote naming the removal, or not naming
+it and read with the passes; the room's moderator in the same position: the room stands, it has its moderator and is not locked; a room
+that one person founded alone stands; a family lets such a person in by the second key's acceptance; the removed first key itself signing a
+vote has no voice in any pass; an older founding record that two such persons signed reads as before. For the persons of an MLS group:
+`check_commit.py` DN.1 to DN.3.
+
 **3b. The term** (`key_end.recs`). A key record of a machine's key that states `user` or `accord_holder` states no end and gives the key no term: it is
 skipped by `live`, `ended` and the latest end, in any order. A person's key is unaffected.
 

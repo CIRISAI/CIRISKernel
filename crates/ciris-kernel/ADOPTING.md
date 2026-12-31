@@ -2065,6 +2065,24 @@ The rules: `models/causal_kernel/PERSONS_AND_DEVICES.md`. The trait methods to p
 6. `c2`: concluded with the key view and NO links.
 7. `c3`: concluded with the key view and `Links::of(&c2)`. Every answer is asked of `c3`.
 
+**The middle pass (0.17.0).** Between a pass with no links and the pass that reads its links (between 2 and 4, and between 6 and 7), ask
+`seat::needs_middle_pass(&c, law, spec)` of the pass with no links, with that pass's own spec. It is cheap: where no key is both typed a
+machine's by a row of its own and the first key of a list, it reads the rows once and builds nothing.
+
+- Where it says no, go on as before.
+- Where it says yes, conclude once more with the same spec, but `CutSpec::links` = `Links::ends_only(&c)` and the rule run through
+  `Links::rule` exactly as in the linked pass. Take `Links::of` from THAT result, in place of `c`.
+
+Why: a room asks a seated name (a person's, a voice's) its kind with the ends of its first key (`KEY_KIND.md` 3g). The first pass holds no
+end beside a row's own past, so it can read a person as a machine's and conclude a row only because that person was left out of a count.
+The middle pass is the first pass with the rows that concluded there beside every row's past, and no device link. A host that leaves it
+out keeps those rows: `tests/fixtures/key_kind.json` states under `names` what each case reads with the three passes, and under
+`without_middle` what it reads with two, where that is wrong (`tests/key_kind.rs` runs both).
+
+- **A name that a host adds to a row** (a row it presents as named though the signed bytes do not name it): never a row that came later
+  than the row itself. A later record of an owner's key put among the names of an earlier binding makes a removal that holds the binding
+  good seem to reach the record.
+
 - **Whether a device is a person's** is `seat::person_keys`, never whether one row that names it concluded or was delivered.
 - **Before anything that can't be undone** ask `seat::act_in_force` or `seat::author_person_at`: concluded is not in force.
 - **Writing a change of a list**: `seat::next_change_names` gives the heads and the cited rows; name all of them. Give it the key
