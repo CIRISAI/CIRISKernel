@@ -6888,12 +6888,12 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
         let unscoped = chains(DEFERRAL_SCOPE);
         if !unscoped.is_empty() {
             let g = &self.c.g;
-            let agent_key = agent_keys_of(
-                self.law,
-                self.c.cs().iter().map(|&q| g.row(q)),
-                self.recs.iter().map(|r| (&r.k, r.scope.as_ref())),
-            )
-            .contains(k);
+            // (the holder is a NAME: asked as a name is, 0.17.0. A person whose first key was taken off its list, or revoked itself,
+            // and then says it is an agent's still holds the seat as a person)
+            let rows: Vec<&R> = self.c.cs().iter().map(|&q| g.row(q)).collect();
+            let off = unstanding(self.law, self.spec, &rows, &[]);
+            let agent_key = registered_agents_named(self.law, rows.iter().copied(), &off).contains(k)
+                || self.recs.iter().any(|r| r.k == *k && r.scope.as_ref() == AGENT);
             let person = !agent_key && unscoped.iter().any(|&(n, exact)| n == 1 && exact);
             return if person { DeferralSeat::Unscoped } else { DeferralSeat::Handed };
         }

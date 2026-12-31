@@ -397,6 +397,66 @@ fn deferral_seat_over_seat_rows() {
     assert!(Handed.answers() && Domain.answers() && !Unseated.answers());
 }
 
+/// The holder of a deferral seat is a NAME (0.17.0; `KEY_KIND.md` 3g): a person whose first key ended itself and then says it is an
+/// agent's still holds the unscoped seat as a person, and approves; a first key that says so while it is the person's is an agent's.
+#[test]
+fn deferral_seat_of_a_person_whose_first_key_says_agent() {
+    let list = || {
+        let mut sp = offer("SP", &[], "P", "P", "self", Conf::Own, None, false);
+        sp.obj = Some(Obj::Row(s("SP")));
+        sp
+    };
+    let record = |names: &[&str]| {
+        let mut pa = offer("pag", names, "P", "P", "registered", Conf::Own, None, false);
+        pa.obj = Some(Obj::Key(s("P")));
+        pa.agent = true;
+        pa
+    };
+    let base = || {
+        vec![
+            steward_registration(),
+            offer("own", &["sreg"], "A", "S", "owner", Conf::Own, None, false),
+            list(),
+            offer("wP", &["own", "SP"], "S", "P", "resolve_deferral", Conf::Seat, Some("own"), true),
+        ]
+    };
+    let law = seat_law_text();
+    let seat_of_p = |rows: &[SR], head: &str| {
+        let c = Concluded::with(Graph::new(rows.iter()), None);
+        deferral_seat_at(&c, &law, &Plain, &s(head), &s("A"), &s("P"), None)
+    };
+    use DeferralSeat::*;
+    // the first key ends itself, then signs a record of itself that says agent: the record does not stand against the end
+    let mut ended = base();
+    ended.push(SR {
+        id: s("rvP"),
+        names: vec![s("wP")],
+        signer: s("P"),
+        kind: Some(SeatKind::Unseat),
+        to: vec![s("P")],
+        scope: Some(s("registered")),
+        obj: Some(Obj::Key(s("P"))),
+        conf: Some(Conf::Own),
+        ..SR::default()
+    });
+    ended.push(record(&["rvP"]));
+    ended.push(offer("wD", &["wP", "pag"], "S", "D", "resolve_deferral:medical", Conf::Seat, Some("own"), false));
+    assert_eq!(seat_of_p(&ended, "wD"), Some(Unscoped), "a record after the key's end takes nothing from the person");
+    // the same record while the key is the person's: an agent's, which answers and never approves
+    let mut live = base();
+    live.push(record(&["wP"]));
+    live.push(offer("wD", &["wP", "pag"], "S", "D", "resolve_deferral:medical", Conf::Seat, Some("own"), false));
+    assert_eq!(
+        seat_of_p(&live, "wD"),
+        Some(Handed),
+        "a first key that says agent while it is the person's types the person"
+    );
+    // with no such record: the person
+    let mut plain = base();
+    plain.push(offer("wD", &["wP"], "S", "D", "resolve_deferral:medical", Conf::Seat, Some("own"), false));
+    assert_eq!(seat_of_p(&plain, "wD"), Some(Unscoped));
+}
+
 #[test]
 fn deferral_seat_drives_the_profile() {
     // the seat lane's reading, given to the profile as its Seated: P approves at wP and not after its withdrawal

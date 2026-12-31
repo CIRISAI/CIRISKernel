@@ -16,7 +16,8 @@ person's own word. Now such a record takes nothing from the person or the voice:
 - the member stays in the base of the room's counts, where it says `agent`;
 - a room that one person founded stands, a founding record's duty entry stands, the duty seat stands, and the room is not locked
   (`seat::founding_reading`, `Seats::holders`, `seat::room_locked_in`);
-- a founder of an infrastructure community keeps the founder's seat;
+- a founder of an infrastructure community keeps the founder's seat, and the holder of a deferral seat holds it as a person
+  (`seat::deferral_seat_at`);
 - a family may let the person in by its lone admission;
 - the person stays among the persons of an MLS group (`mls`).
 
@@ -41,7 +42,7 @@ cost of a reading (`tests/list_memo.rs`, #203).
 
 **The reference model.** `seat.name_node`, `seat.named_agents`, `seat.name_agent`; `seat.machine_kinds` with `STANDING` and `LINK_ENDS`;
 `seat.person_row_stands` over the lists' own rows; `seat.concluded_linked` with `seat.ended_rule` and `seat.ends_take_typing`. Four planted
-breaks in the model (one of them read by two checks), twelve in the crate. No case yet asks the MLS reading or `seat::founding_reading`'s
+breaks in the model (one of them read by two checks), thirteen in the crate. No case yet asks the MLS reading or `seat::founding_reading`'s
 count of the persons who signed.
 
 ## [0.16.4]

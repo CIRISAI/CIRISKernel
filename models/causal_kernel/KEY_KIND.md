@@ -63,7 +63,8 @@ Wherever a room asks a seated name its kind, it asks the identity ask of 3a: a r
 against every end of that key (CC 8.3.4: it "types the identity the key founded ... only where it stands against the key's own ends"). The
 places: the seat of a member (`Seats`, `node_barred`), the base of a room's count (`agents_at`), the signers of a room's founding record
 (`no_person_founder`, the persons who signed it) and its duty entries (`founding_entries`), a founder's seat in an infrastructure community,
-the duty seat, the lock (`no_duty_holder`), the subject of a family's lone admission, and the persons of an MLS group (`seat.name_node`,
+the duty seat, the lock (`no_duty_holder`), the subject of a family's lone admission, the persons of an MLS group, and in the crate the
+holder of a deferral seat (`seat::deferral_seat_at`, which this reference is given as a table) (`seat.name_node`,
 `seat.named_agents`, `seat.name_agent`, `seat.name_not_person`, `seat.agent_keys_named`). The consent of an agent's seat asks about the key
 that acts, so it asks the key ask. So a record that a first key signs of itself after it was taken off its list takes nothing from the
 person or the voice: not the seat, not the place in a count, not the duty, not the room. A key that founds no list is its own name: the key
