@@ -430,15 +430,16 @@ pub trait SeatRow: Row {
         None
     }
     /// A key's registration (an offer of scope `registered` over its own key) that states the key is an AI agent's
-    /// (its identity type): such a key is an agent's wherever it is seated. Read too on a voice's founding row (scope
-    /// `key`): an agent's voice, which seats no further key and whose room key is in no count (ruled 2026-11-30).
+    /// (its identity type). It is the key's own WORD that it is an agent's ([`word_of`]): the key is an agent's in a place where
+    /// the row that gives it that place is this row or has it in its past (`KEY_KIND.md` 1). Read too on a list's first record: a
+    /// voice whose every first record says so is an agent's voice, which seats no further key by its own count (ruled 2026-11-30).
     /// Default `false`.
     fn agent_registration(&self) -> bool {
         false
     }
     /// A key's registration (an offer of scope `registered` over its own key) that states the key is a node's: its
-    /// identity type includes `node`. The twin of [`SeatRow::agent_registration`]. A key any held registration of which
-    /// says `node` or `agent` is no person, and a founding record whose every signer is such a key concludes nothing
+    /// identity type includes `node`. The twin of [`SeatRow::agent_registration`], and the key's own word as that is. A founding
+    /// record whose every signer is a node's or an agent's at the record (the word in the record's own past) concludes nothing
     /// (`no_person_founder`; CC 3.1.3.2 "A node gives no acceptance"; CC 3.2 "Infrastructure does not vote"). An
     /// adopter MUST implement it: with the default `false` a node's key reads as a person's. Default `false`.
     fn node_registration(&self) -> bool {
@@ -4558,7 +4559,7 @@ impl FoundingRefusal {
 /// that leaves a declared duty unheld).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum EntryDropped {
-    /// `founding_duty_holder_node`: a key any held record types a node's.
+    /// `founding_duty_holder_node`: a key that is a node's at the record (its `node` word in the record's own past).
     Node,
     /// `founding_duty_holder_agent_owner_unsigned`: an agent's key whose held owner binding names no owner that signed the
     /// record (or none is held).
@@ -5923,7 +5924,7 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
         // + serve: a node serves "without being a member of any room"): over any other room a seat of a node-typed key,
         // by the founding row or a later admission, is no seat. Over an infrastructure community the founding row seats
         // its listed node keys in scope `node` by the persons' signatures, the node's own signature none (CC 3.1.3.2 "A
-        // node at founding"). Which keys are nodes is read from the key records held ([`key_records`]), once. The reference
+        // node at founding"). Whether a key is a node's is asked of the row that seats it (`kat`, below). The reference
         // is `seat.Seats` (node_barred, founded_node, scopes_of).
         // THE KIND OF A SEAT (`KEY_KIND.md` 1, 4): asked of the row that gives the seat. A word of the key ([`word_of`]) that is that
         // row or is in its past, among the rows read; a word that is held and is neither changes nothing in the seat, and no end of a

@@ -129,8 +129,16 @@ G3 = ST.found("g", "p1", ("p1", "p2", "p3"), {"moderate": ("p1", "p2")}, cosigne
 W3 = [G3, admit("ag", "AG", ("p1", "p2", "p3"), ("g",), "agent"), RAG, OAG]
 # W3 with the agent holding `review`, conferred by the two duty holders
 W3R = W3 + [aconfer("cr", "review", ("p1", "p2"), ("ag",))]
-WM = [G3, admit("ag", "AG", ("p1", "p2", "p3"), ("g",)), RAG, OAG]
+# AG admitted as a MEMBER: by a row that names its agent record (the seat is an agent's place, KEY_KIND.md 5a), and by a row that does not (a
+# person's seat, whatever is held beside it)
+WM = [G3, RAG, OAG, admit("ag", "AG", ("p1", "p2", "p3"), ("g",), cites=("rag",))]
+WMP = [G3, admit("ag", "AG", ("p1", "p2", "p3"), ("g",)), RAG, OAG]
+RAG2 = ST.offer("rag2", "AG2", "AG2", "registered", "AG2", "self", identity=("agent",))
 P1, P2, P3 = {"p1"}, {"p1", "p2"}, {"p1", "p2", "p3"}
+# four persons (p1 and p2 moderate) and an agent
+G4 = ST.found("g", "p1", ("p1", "p2", "p3", "p4"), {"moderate": ("p1", "p2")}, cosigners=("p2", "p3", "p4"))
+W4 = [G4, admit("ag", "AG", ("p1", "p2", "p3"), ("g",), "agent"), RAG, OAG]
+P4 = P3 | {"p4"}
 
 # (name, rows, {row: concludes}, members, roster, [(key, scope, stands)], {window: outcome})
 CASES = [
@@ -220,14 +228,28 @@ CASES = [
      "cosigning, and the duty stands on nothing (the conferral's own past holds only the ended binding)",
      W3R + [ORV, OSK, ST.accept("acc", "AG", "cr", ("cr", "osk")) | {"cosigners": ("SK",)}], {"orv": T}, P3,
      P3 | {"AG"}, [("AG", "review", F)], {}),
-    ("r75: an agent is an agent by its registration, whatever seat it was admitted in: AG admitted as a member holds a "
-     "conferred duty only with its owner's signature",
+    ("r75: an agent is an agent by its place, whatever scope it was admitted in: AG admitted as a member by a row that names its record "
+     "holds a conferred duty only with its owner's signature",
      WM + [ST.offer("cr", "p1", "AG", "review", OBJ, "group", ("ag",), head=("ag",), policy="duty_confer",
                     counted="duty", cosigners=("p2", "AG"))], {"cr": T}, P3 | {"AG"}, P3 | {"AG"}, [("AG", "review", F)], {}),
     ("and with it (OW cosigning, the conferral naming the binding): the duty stands",
      WM + [ST.offer("cr", "p1", "AG", "review", OBJ, "group", ("ag", "oag"), head=("ag",), policy="duty_confer",
                     counted="duty", cosigners=("p2", "AG", "OW"))], {"cr": T}, P3 | {"AG"}, P3 | {"AG"},
      [("AG", "review", T)], {}),
+    ("AG admitted as a member by a row that does not name its record is seated as a person: a duty conferred on it stands by its own "
+     "signature, whatever record of it is held",
+     WMP + [ST.offer("cr", "p1", "AG", "review", OBJ, "group", ("ag",), head=("ag",), policy="duty_confer",
+                     counted="duty", cosigners=("p2", "AG"))], {"cr": T}, P3 | {"AG"}, P3 | {"AG"}, [("AG", "review", T)], {}),
+    ("a member whose seat is an agent's place is in no count of a window: p2 and p3 object to p1's removal of the agent, two of the three "
+     "other persons, and the removal is lifted",
+     W4 + [RAG2, admit("ag2", "AG2", ("p1", "p2", "p3"), ("ag",), cites=("rag2",)), lone("x", "p1", "AG", ("ag2",)),
+           WN.answer("o2", "p2", "x", "object"), WN.answer("o3", "p3", "x", "object")],
+     {"x": T}, P4 | {"AG2"}, P4 | {"AG2"}, [], {"x": "lifted"}),
+    ("the same member seated as a person by a row that does not name its record: it is in the base, two of four others are too few, and "
+     "the removal stands",
+     W4 + [RAG2, admit("ag2", "AG2", ("p1", "p2", "p3"), ("ag",)), lone("x", "p1", "AG", ("ag2",)),
+           WN.answer("o2", "p2", "x", "object"), WN.answer("o3", "p3", "x", "object")],
+     {"x": T}, P4 | {"AG2"}, P4 | {"AG2"}, [], {"x": "open"}),
     # the owner must be a person, read where the duty seat reads its owner (the one qualification, seat.owner_qualifies)
     ("an agent-typed owner: its binding concludes, and the agent's duty seat under it does not stand",
      W3 + [ST.offer("rao", "OW", "OW", "registered", "OW", "self", identity=("agent",)),
