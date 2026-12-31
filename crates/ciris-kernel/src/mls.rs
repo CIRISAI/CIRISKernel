@@ -1443,7 +1443,8 @@ where
     // who is excluded as the reader or X's signer: the person
     let excl = |i: usize| person(i);
     // an agent is no person: it is in no O, endorses nothing, and where it signs X nothing is waived
-    let agents = seat::agent_keys(c, st.law, st.spec);
+    // (the persons of the group are NAMES: asked as a name is, 0.17.0)
+    let agents = seat::agent_keys_named(c, st.law, st.spec);
     let mut newest: Option<BTreeSet<R::Key>> = None;
     let mut owners: BTreeMap<R::Key, Option<R::Key>> = BTreeMap::new();
     // the persons of a key, read at the newest rows it signed (those no other row of that key has in its past): one reading for a key however

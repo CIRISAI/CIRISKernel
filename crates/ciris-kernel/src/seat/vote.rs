@@ -119,7 +119,10 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
         let seats = Seats::build(&sub, self.law, self.spec, None, None, Some(self.memo));
         let agents = seats.holders(AGENT, obj, None);
         // a registered agent's key (an agent registration, or an agent voice's room key) holds no duty as a person either
-        let registered = super::registered_agents_held(self.law, self.spec, p.iter().map(|&q| self.c.g.row(q)));
+        // (a holder is a NAME: asked as a name is, 0.17.0)
+        let rows: Vec<&R> = p.iter().map(|&q| self.c.g.row(q)).collect();
+        let off = super::unstanding(self.law, self.spec, &rows, &[]);
+        let registered = super::registered_agents_held_named(self.law, self.spec, rows.iter().copied(), &off);
         seats
             .holders("duty", obj, None)
             .into_iter()
@@ -200,7 +203,10 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
                 || r.key_revocation().is_some()
                 || r.rotates().is_some()
         };
-        let agents = super::registered_agents_held(self.law, self.spec, p.iter().map(|&q| self.row(q)));
+        // (the founding's holders are NAMES: asked as a name is, 0.17.0)
+        let rows: Vec<&R> = p.iter().map(|&q| self.row(q)).collect();
+        let off = super::unstanding(self.law, self.spec, &rows, &[]);
+        let agents = super::registered_agents_held_named(self.law, self.spec, rows.iter().copied(), &off);
         if self.id_seats(g).iter().any(|s| !agents.contains(&s.1)) && !p.iter().any(ends) {
             return false;
         }

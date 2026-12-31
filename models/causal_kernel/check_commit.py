@@ -1622,6 +1622,26 @@ DSF += [
     ("DH.5c the break (`da_headless_sibling_unseated`, the sibling is not asked to be seated): a start",
      two(JOINB, C3A, ASK3, C4("a"), W4("a"), KPB("d1"), ADDT3, REM1, NH1, world=DAB3), D2, ["c2b", "c4"], ("da_headless_sibling_unseated",)),
 ]
+# the persons of the group are NAMES (0.17.0; KEY_KIND.md 3g). The room of three: the third person b has two more devices, b2 and b3; they take
+# b's first key off b's list; that key then signs a record of itself that says agent. b is still a person: it is in O, and its other device's
+# row is a second voice
+SB = MC.found("Sb", "b")
+AB2 = MC.add("ab2", "Sb", "b2", ("b",), ("Sb",))
+AB3 = MC.add("ab3", "Sb", "b3", ("b", "b2"), ("ab2",))
+OFFB = M.ST.unseat("offb", "b2", "b", "self", "Sb", "group", ("ab3",), head=("ab3",), policy="self_roster_evict", counted="self", cosigners=("b3",))
+RBAG = M.ST.offer("rbag", "b", "b", "registered", "b", "self", ("offb",), identity=("agent",))
+BOFF = [SB, AB2, AB3, OFFB, RBAG]
+C4B2 = SG(dm("c4", "c3", cites=("kask",), also=("kask", "ab2"), leaves=L4), "b2")
+DSF += [
+    ("DN.1 a room of three; b's first key was taken off b's list and then says it is an agent's; c3 by a, c4 by a (X's signer): b is a person who has "
+     "said nothing: no start", two(JOINB, C3A, ASK3, C4("a"), W4("a"), world=DAB3 + BOFF), D2, ["c2b"]),
+    ("DN.1b the break (`da_names_by_key`, the name asked as a key): b is read as an agent, O is empty, nothing is asked: a start",
+     two(JOINB, C3A, ASK3, C4("a"), W4("a"), world=DAB3 + BOFF), D2, ["c2b", "c4"], ("da_names_by_key",)),
+    ("DN.2 the same, c4 by b's second device (its place on b's list named): the third person's voice: a start",
+     two(JOINB, C3A, ASK3, C4B2, W4("b2"), world=DAB3 + BOFF), D2, ["c2b", "c4"]),
+    ("DN.3 b's first key still on b's list says it is an agent's: b is an agent, in no O: nothing more is asked: a start",
+     two(JOINB, C3A, ASK3, C4("a"), W4("a"), world=DAB3 + [SB, AB2, AB3, dict(RBAG, names=("ab3",))]), D2, ["c2b", "c4"]),
+]
 for _e in DSF:
     DMC.append((_e[0], _e[1], _e[2], _e[4] if len(_e) > 4 else (), _e[3]))
 
@@ -1725,7 +1745,7 @@ DA_PLANTS = ["decided_against_off", "da_x_not_standing", "da_further_unread", "d
              "da_head_unread", "da_causal_past", "da_some_start", "da_all_starts", "da_further_start_only", "da_group_unread", "da_one_x", "ack_unread",
              "da_full_x", "da_loose_tree_unread", "da_loose_head_unread", "da_loose_mls_unread",
              "da_ask_off", "da_endorse_off", "da_endorse_by_key", "da_endorse_unseated",
-             "da_roster_of_x", "da_sibling_off", "da_xsigner_own_off", "da_o_unread", "ack_chain", "da_agent_person", "da_owner_in_o", "da_key_bare_counts", "da_seat_memo_by_heads", "da_headless_unseated", "da_headless_any", "da_headless_sibling_unseated", "ack_own_commit_off", "ack_own_further", "ack_by_person", "ack_past_causal", "da_roster_of_f", "da_roster_union"]
+             "da_roster_of_x", "da_sibling_off", "da_xsigner_own_off", "da_o_unread", "ack_chain", "da_agent_person", "da_names_by_key", "da_owner_in_o", "da_key_bare_counts", "da_seat_memo_by_heads", "da_headless_unseated", "da_headless_any", "da_headless_sibling_unseated", "ack_own_commit_off", "ack_own_further", "ack_by_person", "ack_past_causal", "da_roster_of_f", "da_roster_union"]
 
 
 def m11_answers():

@@ -251,6 +251,8 @@ def agent_seat(S, r_or_none, k, room, heads, past=None):
 
 
 def is_agent(S, k):
+    # (k is the ACTING key, so the key ask: a first key that was taken off its list and says it is an agent's is bound as one, and acts by no
+    # consent it does not hold; the person's other keys are not asked this)
     return _memo(S, ("agent", k), lambda: k in ST.registered_agents(list(S.Cs)))
 
 
