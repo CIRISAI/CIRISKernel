@@ -2889,8 +2889,9 @@ scope (`member` or `agent`), it states `agent` for the key the row seats exactly
 `agent`, `rows` being that row with its own past. It never takes the scope from a record of the key that is merely held, or that is held
 later: such a record changes nothing in a seat that is already given. A removal states the scope of the seat it ends, read the same
 way at the row that gave that seat. The kernel reads a lone removal against the seat the key holds at the head the removal names,
-whatever scope the removal states, so no word a key signs later lets one key remove a person. (A release after this one takes the
-scope of a seating row and of a removal into the kernel, so that a host states only what the bytes state.)
+whatever scope the removal states; with the seating row's scope stated as above, no word a key signs later lets one key remove a
+person. (A release after this one takes the scope of a seating row and of a removal into the kernel, so that a host states only what
+the bytes state.)
 
 **The names of a list's next change.** `seat::next_change_names` gives, beside the tips and the answers, every first record of the list
 that is held and is not in the tips' past. Name them all: a list with several first records is read from every one that a row's past
