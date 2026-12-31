@@ -10356,8 +10356,9 @@ where
 /// `own`: the key that writes the row. A change of the list that is void for it (D7b: one key carried it alone, beside a
 /// change `own` signed or acknowledged) is not named, nor one built on it: named as a head it would be in the count of the new
 /// row. One case names it all the same: the removal of the very key it added. Remove one key at a time, the key that signed
-/// first. With `own` `None` every reader's list is read. For the caller that writes the row: no count reads it. The reference
-/// is `seat.next_change_names`.
+/// first. With `own` `None` every reader's list is read. For the caller that writes the row: no count reads it. CITES holds as well
+/// every first record of the list that is held and is not in the past of those tips: a list with several first records is read from
+/// them all, so the new change names them all (`KEY_KIND.md` 5d). The reference is `seat.next_change_names`.
 pub fn next_change_names<R, S>(
     c: &Concluded<'_, R>,
     law: &SeatLaw,
@@ -10372,6 +10373,10 @@ where
 {
     let g = &c.g;
     let seats = Seats::new(c, law, spec, None);
+    // every first record of one key is the one head of its list ([`head_map`]): the list is asked by any of them, and a row over any
+    // of them is a row of the list
+    let obj = &seats.al(obj);
+    let over_list = |i: usize| g.row(i).obj().map(|x| seats.al(&x)).as_ref() == Some(obj);
     let mut skip: BTreeSet<usize> = BTreeSet::new();
     if !removing.is_empty() {
         // the one-day changes a removed key landed alone: their landings and requests
@@ -10399,7 +10404,7 @@ where
             let r = g.row(i);
             r.seat_kind() != SeatKind::Unseat && r.to().iter().any(|k| removing.contains(k))
         };
-        skip.extend(mine.stale.iter().copied().filter(|&i| g.row(i).obj().as_ref() == Some(obj) && !adds(i)));
+        skip.extend(mine.stale.iter().copied().filter(|&i| over_list(i) && !adds(i)));
         skip.extend(
             seats
                 .lone_tips
@@ -10415,7 +10420,7 @@ where
     let mut cites: BTreeSet<R::Id> = BTreeSet::new();
     for &i in c.cs() {
         let r = g.row(i);
-        if r.obj().as_ref() != Some(obj) || !in_past(i) || !self_roster_change(r) {
+        if !over_list(i) || !in_past(i) || !self_roster_change(r) {
             continue;
         }
         if quorum_standing(c, law, spec, None, i) != Quorum::Landed {
@@ -10429,6 +10434,19 @@ where
                 && !in_past(j)
             {
                 cites.insert(a.id().clone());
+            }
+        }
+    }
+    // every first record of the list that is held and is not in the past of those tips (`KEY_KIND.md` 5d): the new change is read by
+    // its own past, and the first key's place on the list from the first records that past holds. With all of them named it reads
+    // the list as this reader does, whichever first record the tips' own pasts hold and whichever has the lesser id: so whoever
+    // holds a first key cannot stop the list's next change by signing a further first record that says `agent`
+    if let Obj::Row(gid) = obj {
+        if let Some(family) = g.idx(gid).and_then(|i| founding_family(law, g.row(i))) {
+            for &i in c.cs() {
+                if !in_past(i) && founding_family(law, g.row(i)).as_ref() == Some(&family) {
+                    cites.insert(g.row(i).id().clone());
+                }
             }
         }
     }
@@ -14436,6 +14454,35 @@ fn owner_is_person<R: SeatRow>(law: &SeatLaw, rows: &[&R], gate: &[&R], owner: &
     registered && !bound && !machine
 }
 
+/// A key that offer `r` seats holds, at the heads `r` names, a member's or a founder's seat over `r`'s object that is a PERSON's place
+/// (no agent's place: `KEY_KIND.md` 5a). The reference is `seat.person_seated`.
+fn person_seated<R: SeatRow, S: CutSpec<R>>(
+    p: &Past<'_, '_, R>,
+    law: &SeatLaw,
+    spec: &S,
+    r: &R,
+    cache: Option<&MembersAt<R>>,
+) -> bool {
+    let Some(obj) = r.obj() else { return false };
+    for sc in ["member", "founder"] {
+        if !p.rows().any(|q| q.scope().is_some_and(|s| s.as_ref() == sc)) {
+            continue;
+        }
+        let hit: Vec<R::Key> = members_at_with(p, law, spec, &obj, r.head(), sc, cache)
+            .into_iter()
+            .filter(|k| r.to().contains(k))
+            .collect();
+        if hit.is_empty() {
+            continue;
+        }
+        let placed = placed_at_with(p, law, spec, &obj, r.head(), sc, true, cache);
+        if hit.iter().any(|k| !placed.contains(k)) {
+            return true;
+        }
+    }
+    false
+}
+
 /// Whether withdrawal `w` of row `t` is one the seat rule admits: a key its signer signs as (`signs`: itself and the person it
 /// speaks for, so any live device of the person) signed `t` or, for an offer, is a key it seats (the one test the Withdraw
 /// arm of [`seat_rule`] applies before it concludes one).
@@ -15957,6 +16004,17 @@ fn seat_rule_with<R: SeatRow, S: CutSpec<R>>(
             }
             if is_offer && !founding(r) && r.obj().is_some_and(|o| is_agent_voice(law, &by, &o)) {
                 return false; // an agent's voice is its one room key (ruled 2026-11-30)
+            }
+            // CC 4.5.4, the Constitution's reading of 2026-12-31: a seat of scope `agent` is never given to a key that holds a
+            // person's seat in that room at the heads the row names. An agent's key is in no count of the room whatever other seat
+            // it holds, so such an admission would take a member out of every count by the admission's count and that one key's
+            // signature, where the room's removal is needed: the room ends the person's seat first
+            if is_offer
+                && !founding(r)
+                && r.scope().is_some_and(|s| s.as_ref() == AGENT)
+                && person_seated(p, law, spec, r, cache)
+            {
+                return false;
             }
             if is_offer && deputy_edge(law, &by, r) {
                 return false; // CC 4.5.5: a deputy's edge seats nobody

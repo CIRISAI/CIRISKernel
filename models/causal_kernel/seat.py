@@ -3754,6 +3754,9 @@ class Seats:
         family = {}
         for rid_, h in self.hm.items(): family.setdefault(h, []).append(rid_)
 
+        # (no end of a key is read: a word that concluded stays the key's word in every placing row that has it in its past, whatever the key
+        # signs or ends later. Where a seat survives the key's own revocation, the revocation has the seating row in its past and with it the
+        # word, so the two could not differ there; a founding record is read by the words in its own past in the same way)
         def kat_row(rid, k):
             anc, out = S0.anc.get(rid, ()), frozenset()
             for wid, kinds in words.get(k, ()):
@@ -6682,11 +6685,16 @@ def next_change_names(S, obj, removing=(), own=None):
     `own` None every reader's list is read. For the caller that writes the row: no count reads it.
     MUTATIONS next_names_heads_left_out: no tips; next_names_answers_left_out: no cites; next_names_lone_left_out: a one-day
     change's landing is no tip; next_names_exception_unread: a removal names the removed key's lone changes;
-    next_names_own_unread: what is void for the writer is named; next_names_void_kept_out: also where it added the key removed."""
+    next_names_own_unread: what is void for the writer is named; next_names_void_kept_out: also where it added the key removed;
+    next_names_first_records_left_out: the list's other first records are not named."""
     Q = Seats(S)
+    # every first record of one key is the one head of its list (head_map): the list is asked by any of them, and a row over any of them is
+    # a row of the list
+    al = lambda x: Q.hm.get(x, x)
+    obj = al(obj)
     skip = set()
     if removing and "next_names_exception_unread" not in MUT:
-        mine = {L["id"] for L in landed_alone(S, S.Cs, Q.stale) if S.by[L["of"]].get("obj") == obj
+        mine = {L["id"] for L in landed_alone(S, S.Cs, Q.stale) if al(S.by[L["of"]].get("obj")) == obj
                 and S.by[L["of"]]["signer"] in removing}
         bad = mine | {S.by[i]["of"] for i in mine}
         skip = bad | {r["id"] for r in S.Cs if r["id"] not in bad and set(S.anc[r["id"]]) & bad}
@@ -6695,8 +6703,8 @@ def next_change_names(S, obj, removing=(), own=None):
         seen = {L["id"] for L in landed_alone(S, S.Cs, mine_.stale)}
         adds = lambda r: "next_names_void_kept_out" not in MUT and r is not None and bool(set(r.get("to") or ()) & set(removing)) \
             and r["kind"] in ("offer", "open")
-        skip = set(skip) | {i for i in mine_.stale if S.by[i].get("obj") == obj and not adds(S.by[i])} \
-            | {L["id"] for L in landed_alone(S, S.Cs, Q.stale) if L["id"] not in seen and S.by[L["of"]].get("obj") == obj
+        skip = set(skip) | {i for i in mine_.stale if al(S.by[i].get("obj")) == obj and not adds(S.by[i])} \
+            | {L["id"] for L in landed_alone(S, S.Cs, Q.stale) if L["id"] not in seen and al(S.by[L["of"]].get("obj")) == obj
                and not adds(S.by[L["of"]])}
     tips = Q.tips(obj, skip)
     if "next_names_lone_left_out" in MUT:
@@ -6708,10 +6716,17 @@ def next_change_names(S, obj, removing=(), own=None):
     cites = set()
     if "next_names_answers_left_out" not in MUT:
         for c in S.Cs:
-            if c.get("obj") == obj and c["id"] in past and self_roster_change(c) \
+            if al(c.get("obj")) == obj and c["id"] in past and self_roster_change(c) \
                     and quorum_standing(S.Cs, lambda i: S.anc[i], c) == "landed":
                 cites |= {a["id"] for a in S.Cs if a["kind"] == "answer" and a.get("of") == c["id"]
                           and a.get("says") in ("assent", "approve") and a["id"] not in past}
+    # every first record of the list that is held and is not in the past of those tips (KEY_KIND.md 5d): the new change is read by its own past,
+    # and the first key's place on the list from the first records that past holds. With all of them named it reads the list as this reader
+    # does, whichever first record the tips' own pasts hold and whichever has the lesser id: so whoever holds a first key cannot stop the
+    # list's next change by signing a further first record that says `agent` (MUTATION next_names_first_records_left_out)
+    fam = founding_family(S.by[obj]) if obj in S.by else None
+    if fam is not None and "next_names_first_records_left_out" not in MUT:
+        cites |= {g["id"] for g in S.Cs if founding_family(g) == fam and g["id"] not in past}
     return sorted(set() if "next_names_heads_left_out" in MUT else heads), sorted(cites)
 
 
@@ -8711,6 +8726,18 @@ def end_kind(r):
         else "duty_withdraw"
 
 
+def person_seated(r, P, past):
+    """A key that offer r seats holds, at the heads r names, a member's or a founder's seat over r's object that is a PERSON's place (no agent's
+    place: KEY_KIND.md 5a). MUTATION agent_seat_over_person: never."""
+    if "agent_seat_over_person" in MUT: return False
+    obj, heads, to = r["obj"], tuple(r.get("head") or ()), frozenset(r.get("to") or ())
+    for sc in ("member", "founder"):
+        if not any(q.get("scope") == sc and q.get("obj") in (obj, q["id"]) for q in P): continue
+        hit = members_at(P, past, obj, heads, sc) & to
+        if hit and hit - placed_at(P, past, obj, heads, sc, "agent"): return True
+    return False
+
+
 def seat_rule(r, P, past, table=None, other=None):
     """The conclusion rule. P: r's concluded ancestors."""
     k, by = r["kind"], {q["id"]: q for q in P}
@@ -8733,6 +8760,11 @@ def seat_rule(r, P, past, table=None, other=None):
         if k == "offer" and founding_refusal(r, P) is not None: return False   # CC 4.5.4: refused whole, seats nobody
         if k == "offer" and _revoked_before(r, P, past): return False   # a revoked key does not re-seat itself (FINAL)
         if k == "offer" and r["obj"] != r["id"] and is_agent_voice(by, r["obj"]): return False   # an agent's voice is one key
+        # CC 4.5.4, the Constitution's reading of 2026-12-31: a seat of scope `agent` is never given to a key that holds a person's seat in
+        # that room at the heads the row names. An agent's key is in no count of the room whatever other seat it holds, so such an admission
+        # would take a member out of every count by the admission's count and that one key's signature, where the room's removal is needed:
+        # the room ends the person's seat first (person_seated; MUTATION agent_seat_over_person)
+        if k == "offer" and r.get("scope") == AGENT and r["obj"] != r["id"] and person_seated(r, P, past): return False
         if k == "offer" and deputy_edge(r, by): return False   # CC 4.5.5: a deputy's edge seats nobody
         # a single key's own offer of a duty (or one under its seat) concludes only where that key is the lone person
         # duty holder: "by a strict majority of the duty holders, or by the lone holder with the new holder's

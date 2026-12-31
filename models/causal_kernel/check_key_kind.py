@@ -126,6 +126,9 @@ S1N = ST.offer("S1n", "p1", ("p1",), "self", "@", "self", identity=("node",))   
 # a room of three persons, which admits by a strict majority of its persons; a further admission that two of them sign, counted at the first
 ROOM3 = LS[:3] + [ST.found("gt", "p1", ["p1", "p2", "p3"], {"moderate": ("p2",)}, cosigners=("p2", "p3"), names=("S1", "S2", "S3"))]
 AY = ST.offer("ay", "p1", "y", "member", "gt", "group", ("gt", "az"), head=("az",), policy="community_invite", cosigners=("p2", "y"))
+# a room of the four persons whose founding record names no first record of any of them, and a second first record of p1 that says agent
+GP = ST.found("gp", "p1", ["p1", "p2", "p3", "p4"], {"moderate": ("p2",)}, cosigners=("p2", "p3", "p4"))
+S1A = ST.offer("S1a", "p1", ("p1",), "self", "@", "self", identity=("agent",))
 # rooms that one or two keys found
 ONE = [LS[0], L1B, L1C]
 G1 = lambda *names: ST.found("g1", "p1", ["p1"], {"moderate": ("p1",)}, names=("S1",) + tuple(names))
@@ -239,6 +242,37 @@ PLACE_CASES = [
     ("the same, it says agent", NM + [named(P2A, "off2")], {("holders", "gc"): ["p2"], ("roster", "gc"): R4, ("locked", "gc"): F}),
     ("the moderator's first key still on its list says node, the founding record not naming it: the room is as it was",
      LBASE + [L2B, L2C, P2N], {("holders", "gc"): ["p2"], ("roster", "gc"): R4, ("locked", "gc"): F}),
+    # ---- the three cases of the Constitution's answer of 2026-12-31 ----
+    ("A. a member seated by a row that names no first record; its first key then signs a second first record that says agent, and another "
+     "member cites that record in a counted row which holds no other first record of the member: nothing changes there, the member is in "
+     "the base and its vote counts",
+     LS + [GP, S1A, ST.offer("az", "p2", "z", "member", "gp", "group", ("gp", "S1a"), head=("gp",), policy="community_invite",
+                            cosigners=("p1", "p3", "z"))],
+     {("stands", "az"): T, ("roster", "gp"): R4 + ["z"], ("placed", "gp"): []}),
+    ("A. the same counted row without the member's signature: two of four, not met", 
+     LS + [GP, S1A, ST.offer("az", "p2", "z", "member", "gp", "group", ("gp", "S1a"), head=("gp",), policy="community_invite",
+                            cosigners=("p3", "z"))],
+     {("stands", "az"): F, ("roster", "gp"): R4}),
+    ("B. a member whose seat is an agent's place signs an admission with two of the four persons, which is no voice; then it ends its own "
+     "key by a row that names its seat and that admission and not its record: the seat is still an agent's place and the admission is "
+     "still not met",
+     LBASE + [reg("rz", "z", "agent"), admit(("p1", "p2", "p3"), ("rz",)),
+              ST.offer("ay", "p1", "y", "member", "gc", "group", ("gc", "az"), head=("az",), policy="community_invite", cosigners=("p2", "z", "y")),
+              CK.row("rvz", "revoke", "z", ("az", "ay"), key="z", ra=None)],
+     {("stands", "ay"): F, ("roster", "gc"): R4 + ["z"], ("placed", "gc"): ["z"], ("kinds", ("az", "z")): ["agent"]}),
+    ("B. a room that one key founds, with the key's node record in the founding record's past, concludes nothing; the key then ends itself "
+     "by a row that names neither: the room is still founded by no person (no end of a key takes a word out of a placing row's past)",
+     [RA, ST.found("g5", "a", ["a"], None, names=("ra",)), CK.row("rva", "revoke", "a", (), key="a", ra=None)],
+     {("stands", "g5"): F, ("roster", "g5"): []}),
+    ("C. a member seated as a person is admitted in scope agent by the room's count and its own signature: the admission concludes "
+     "nothing, and the member is in every count as before",
+     ROOM3 + [admit(("p1", "p2"), room="gt"),
+              ST.offer("zg", "p1", "z", "agent", "gt", "group", ("gt", "az"), head=("az",), policy="community_invite", cosigners=("p2", "p3", "z")),
+              ST.offer("ay", "p1", "y", "member", "gt", "group", ("gt", "az"), head=("az",), policy="community_invite", cosigners=("p2", "z", "y"))],
+     {("stands", "zg"): F, ("stands", "ay"): T, ("roster", "gt"): ["p1", "p2", "p3", "y", "z"], ("placed", "gt"): []}),
+    ("C. a key that holds no seat in the room is admitted in scope agent: seated, on the roster and in no count",
+     ROOM3 + [ST.offer("zg", "p1", "z", "agent", "gt", "group", ("gt",), head=("gt",), policy="community_invite", cosigners=("p2", "p3", "z"))],
+     {("stands", "zg"): T, ("roster", "gt"): ["p1", "p2", "p3", "z"]}),
     # ---- a room's founding record (5f) ----
     ("a room one person founds; their first key is then taken off and says it is a node's: the room stands, with its founder",
      ONE + [G1(), OFF1, named(P1N, "off1")], {("stands", "g1"): T, ("roster", "g1"): ["p1"], ("holders", "g1"): ["p1"], ("locked", "g1"): F}),
@@ -377,6 +411,7 @@ PLANTS = [
     "kinds_any_seat",                # a seat two rows give is a machine's place where one of them gives one
     "head_record_types",             # a list with several first records is typed by the one with the least id
     "first_records_by_name",         # ... or by the first records a row names, and not every one among the rows read
+    "agent_seat_over_person",        # a key that holds a person's seat in a room is given an agent's seat there, and is in no count
     "place_counted",                 # a member's seat that is an agent's place is counted in the room's counts
     "type_any_record",               # one first record of a voice that says agent makes it an agent's voice
     "type_one_record",               # a voice is an agent's by the one record a row names

@@ -1555,6 +1555,12 @@ plant "place: a node's seat is counted in a window's base" src/seat.rs '    for 
             out.extend(seats.holders(sc, obj, None));' '    for sc in [AGENT] {
         if has(sc) {
             out.extend(seats.holders(sc, obj, None));'
+plant "place: an agent's seat is given to a key that holds a person's seat in the room (agent_seat_over_person)" src/seat.rs '                && person_seated(p, law, spec, r, cache)' '                && false
+                && person_seated(p, law, spec, r, cache)'
+plant "next names: the list's other first records are not named (next_names_first_records_left_out)" src/seat.rs '                if !in_past(i) && founding_family(law, g.row(i)).as_ref() == Some(&family) {' '                if false && !in_past(i) && founding_family(law, g.row(i)).as_ref() == Some(&family) {'
+plant "next names: a list named by a first record that is not its head has no tips" src/seat.rs '    let obj = &seats.al(obj);
+    let over_list =' '    let obj = &obj.clone();
+    let over_list ='
 # (no plant for the pass a host of 0.17.0 made between its two: `Links::ends_only` reads nothing, and tests/key_kind.rs holds a pass made with
 # it equal to the pass before; none for a key whose place is a machine's on one list and a person's on another, which no case has)
 # whom a room's key reached, and who may mint (0.16.2; check_epoch.py's and check_key_grant.py's plants)
@@ -2421,7 +2427,7 @@ plant "withdraws: a leaf vouch is withdrawn by any key of its person" src/withdr
 plant "next names: what is void for the writer is named" src/seat.rs '    if own.is_some() {
         let mine' '    if false {
         let mine'
-plant "next names: the change that added the removed key is not named" src/seat.rs 'g.row(i).obj().as_ref() == Some(obj) && !adds(i)' 'g.row(i).obj().as_ref() == Some(obj)'
+plant "next names: the change that added the removed key is not named" src/seat.rs 'filter(|&i| over_list(i) && !adds(i))' 'filter(|&i| over_list(i))'
 # a change of a list is built on the heads it names; a removal signed again on its own landing (key_person.rs)
 plant "device list: a change is built on every row in its past" src/seat.rs 'g.row(x).head().iter().filter_map(|h| g.idx(h)).any(|h| out.contains(&h))' 'out.iter().any(|&h| g.in_past(h, x))'
 plant "device list: a change beside the head named bars one that has seen it" src/seat.rs '(!list || heads.iter().any(|&h| p.past(h, q.id())))' '(!list || true)'

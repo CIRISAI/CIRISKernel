@@ -124,6 +124,7 @@ LC = K.add("c", "S", "C", ("A", "B"), ("b",))
 LT = [dict(DL.WN.opener("opT", "A", "self_roster_add", "S", ("c",)), to=("T",), cosigners=("T",)), DL.WN.receipt("rT", "A", "opT", 0),
       DL.WN.landing("LT", "A", "opT", "rT", "landed", AW, ())]
 BASE_T = [LA, LB, LC] + LT
+LA2 = ST.offer("R", "A", ("A",), "self", "@", "self", identity=("agent",))             # a second first record of A's list, saying agent
 U_ON_T = K.add("u", "S", "U", ("B", "C", "T"), ("LT",))                                  # a change on T's landing, by the count
 U_ANS = [K.add("u", "S", "U", ("B",), ("LT",)), K.ans("ua1", "C", "u", "assent"), K.ans("ua2", "T", "u", "assent")]
 D14B = [
@@ -135,6 +136,12 @@ D14B = [
     ("the removal of somebody else (B): T's landing is named as usual", BASE_T, ("B",), ["LT"], []),
     ("an addition: T's landing is named as usual", BASE_T, (), ["LT"], []),
     ("an addition with U added on T: U's change is the head", BASE_T + [U_ON_T], (), ["u"], []),
+    # KEY_KIND.md 5d: a list is read from every first record of it that a row's past holds, so the next change names them all
+    ("the first key signed a second first record that says agent, with the lesser id: the next change names the tip and that record",
+     [LA, LA2, LB, LC], (), ["c"], ["R"]),
+    ("the same with no change yet: the head is the record with the lesser id, and the other first record is named with it",
+     [LA, LA2], (), ["R"], ["S"]),
+    ("the same, a removal: the other first record is named as well", [LA, LA2, LB, LC], ("A",), ["c"], ["R"]),
 ]
 
 
@@ -188,7 +195,7 @@ def check_d14b(mut=()):
 
 
 PLANTS = ("next_names_heads_left_out", "next_names_answers_left_out", "next_names_lone_left_out", "next_names_exception_unread",
-          "next_names_own_unread", "next_names_void_kept_out")
+          "next_names_own_unread", "next_names_void_kept_out", "next_names_first_records_left_out")
 
 
 def main():
