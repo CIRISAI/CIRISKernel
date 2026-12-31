@@ -11327,11 +11327,12 @@ impl<'r, R: SeatRow + 'r> Persons<'r, R> {
     /// Who key `k` acts as where two keys are asked whether they are one person ([`same_person`]): its member ([`Persons::member`]),
     /// and itself where the room has seated it as a machine ([`Persons::with_seats`]).
     pub(crate) fn acts_as(&self, k: &R::Key) -> R::Key {
-        if self.seated.contains(k) {
+        let seated = self.seated.contains(k); // (a key the room has seated as a machine acts as itself)
+        if seated {
             k.clone()
         } else {
             self.member(k)
-        } // (a seated key acts as itself)
+        }
     }
 
     /// The persons a base counts as, one member each.

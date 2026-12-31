@@ -1541,6 +1541,9 @@ plant "place: a seated key acts for its person (seated_agent_speaks)" src/seat.r
 plant "place: a seated key signs a duty holder's lone act as its person (seated_agent_speaks)" src/seat.rs '        &Persons::over_in(&rows, law, spec, Some(obj), kv_of::<R, _>(spec), cache).with_seats(&rows, law, spec, obj),' '        &Persons::over_in(&rows, law, spec, Some(obj), kv_of::<R, _>(spec), cache),'
 plant "place: a seated key countersigns an act as its person (seated_agent_speaks)" src/seat.rs '        held.map(|h| Persons::over(h, law, spec, Some(o), kv_of::<R, _>(spec)).with_seats(&near, law, spec, o))' '        held.map(|h| Persons::over(h, law, spec, Some(o), kv_of::<R, _>(spec)))'
 plant "place: a seated key is its person in the moderation readings (seated_agent_speaks)" src/seat.rs '    Persons::over(&rows, law, spec, Some(obj), kv_of::<R, _>(spec)).with_seats(&rows, law, spec, obj)' '    Persons::over(&rows, law, spec, Some(obj), kv_of::<R, _>(spec))'
+plant "place: a seated key acts as its person where two keys are asked whether they are one person (seated_agent_speaks)" src/seat.rs '        let seated = self.seated.contains(k); // (a key the room has seated as a machine acts as itself)' '        let seated = false;'
+plant "call group: a machine's seat is read by the list, its lister a person of the roster and its own vouch not live (machine_seat_by_list)" src/mls.rs '    machines.retain(|k| roster.contains(k));' '    machines.clear();'
+plant "call group: the leaf of a machine's seat is ended by a list's eviction of the key" src/mls.rs '        let own = machines.contains(m) && d == m;' '        let own = false && machines.contains(m) && d == m;'
 plant "place: a seated key casts its person's ballot in a moderator election (seated_agent_speaks)" src/seat/vote/count.rs '        let pp = Persons::over(&pn, self.law, self.spec, None, self.kv()).with_seats(&pn, self.law, self.spec, obj);' '        let pp = Persons::over(&pn, self.law, self.spec, None, self.kv());'
 plant "place: a seated key signs the rows of an election's window as its person (seated_agent_speaks)" src/seat/vote/count.rs '        let pp = Persons::over(&pn, self.law, self.spec, None, self.kv()).with_seats(&pn, self.law, self.spec, &e.room);' '        let pp = Persons::over(&pn, self.law, self.spec, None, self.kv());'
 plant "place: a seated key declines an election for its person, beside the acceptance (seated_agent_speaks)" src/seat/vote/count.rs '        let pp = Persons::over(&rnp, self.law, self.spec, None, self.kv()).with_seats(&rnp, self.law, self.spec, &obj);' '        let pp = Persons::over(&rnp, self.law, self.spec, None, self.kv());'
@@ -2205,7 +2208,7 @@ plant "M10.6': a softened revocation's person is also given to the ended key's g
     Some(v)'
 plant "M10.5: an end's trusted_through is unread" src/seat.rs 'at == e.id() || at == request.id() || past(at, request.id()) || good.iter().any(|t| t == at || past(at, t))' 'let _ = good;
     at == e.id() || at == request.id() || past(at, request.id())'
-plant "M10: a Commit reads a vouch's member-to-device link in its own past, not in the vouch's" src/mls.rs '        if vouch_link {' '        if false && vouch_link {'
+plant "M10: a Commit reads a vouch's member-to-device link in its own past, not in the vouch's" src/mls.rs '        } else if vouch_link {' '        } else if false && vouch_link {'
 plant "M10.10: a count's voice takes the authored row's end (person_at reads author ends)" src/seat.rs '&|g, s| !evicted_from(c, law, spec, at, g, s, k))' '&|g, s| (!evicted_from(c, law, spec, at, g, s, k) && !eviction_unreached(c, law, spec, at, k)))'
 plant "CC 2.4.1.1: the owner's revocation of the node key ends no binding (owner_revocation_unread)" src/seat.rs '|| self.owner_revoked(&revokers, &owner, &r.offer) {' '|| false && self.owner_revoked(&revokers, &owner, &r.offer) {'
 plant "erasure: a withdrawn MLS commit is dropped whole (mls_commit_descends_row)" src/erasure_table.rs '("mls:commit", Descent::Nothing),' '("mls:commit", Descent::Row),'
@@ -2511,7 +2514,7 @@ plant "added back: a KeyPackage is not served once any eviction of its key is he
 plant "added back: a Commit's vouch is no leaf once any eviction of its device is held" src/mls.rs '                || seat::key_evicted_for(c, vc, law, spec, r.id(), d)
             {' '                || seat::key_evicted(c, law, spec, d)
             {'
-plant "added back: a vouch is no leaf at a head once any eviction of its device is held" src/mls.rs '        if !vouch_link && seat::key_evicted_for(c, vc, law, spec, r.id(), d) {' '        if !vouch_link && seat::key_evicted(c, law, spec, d) {'
+plant "added back: a vouch is no leaf at a head once any eviction of its device is held" src/mls.rs '        if !own && !vouch_link && seat::key_evicted_for(c, vc, law, spec, r.id(), d) {' '        if !own && !vouch_link && seat::key_evicted(c, law, spec, d) {'
 plant "added back: a Welcome's KeyPackage is read without the return in its own past" src/mls.rs 'seat::key_evicted_for(&sub, c, law, spec, kp.id(), d)' 'seat::key_evicted(&sub, law, spec, d)'
 plant "added back: an eviction ends a key's row whatever return follows" src/seat.rs '        Some(ej) => !reseated_before(rows, law, spec, &(ej, e.1.clone(), e.2.clone()), ai, k),' '        Some(_) => true,'
 plant "added back: a seating before the eviction seats the key again" src/seat.rs '    counted.chain(lone).any(|q| (q == at || g.in_past(q, at)) && g.in_past(*ei, q))' '    counted.chain(lone).any(|q| (q == at || g.in_past(q, at)) && (g.in_past(*ei, q) || g.in_past(q, *ei)))'
@@ -3476,8 +3479,7 @@ plant "keeps: the lock stops a keeps row" src/seat/vote.rs 'LockClass { class: "
 plant "reports: an unvoted second report removes an item whose other report was voted on (r10_no_inherit)" src/moderation.rs 'filter(|&o| counted(o) && !landing_past(k, o))' 'filter(|&o| counted(o) && !landing_past(k, o) && k == o)'
 plant "reports: ballots set aside by a withhold save a later report (set_aside_answers)" src/moderation.rs 'filter(|&o| counted(o) && !landing_past(k, o))' 'filter(|&o| (counted(o) || true) && !landing_past(k, o))'
 plant "reports: a keep beside an against shows (keep_beats_against)" src/moderation.rs 'if votes.iter().any(|v| *v == Vote::Against || (*v == Vote::Uncarried && closed)) {' 'if votes.iter().all(|v| *v != Vote::For) && votes.iter().any(|v| *v == Vote::Against || (*v == Vote::Uncarried && closed)) {'
-plant "reports: keys are compared as keys, not as persons (key_compare)" src/seat.rs '    let one = |k: &R::Key| pp.base(&core::iter::once(k.clone()).collect());
-    one(a).intersection(&one(b)).next().is_some()' '    let _ = pp;
+plant "reports: keys are compared as keys, not as persons (key_compare)" src/seat.rs '    pp.acts_as(a) == pp.acts_as(b)' '    let _ = pp;
     false'
 plant "reports: a withhold that fell goes before one its signer took back (fallen_before_kept)" src/moderation.rs 'ReportWord::Lifted, ReportWord::TakenBack, ReportWord::OutOfForce]' 'ReportWord::Lifted, ReportWord::OutOfForce, ReportWord::TakenBack]'
 plant "reports: only a standing withhold is read (only_standing_read)" src/moderation.rs '        words.push(*word);' '        if *word == ReportWord::Standing {
