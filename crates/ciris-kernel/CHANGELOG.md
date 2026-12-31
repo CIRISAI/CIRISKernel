@@ -22,8 +22,8 @@ person's own word. Now such a record takes nothing from the person or the voice:
 - the person stays among the persons of an MLS group (`mls`).
 
 A first key that is still on its list and says it is a machine's types the person, as before. A list's own count asks keys, as before, and
-so does the consent of an agent's seat, which asks about the key that acts. `check_key_kind.py` NAME_CASES (20 cases),
-`check_family_lone_admit.py` 41b to 41d.
+so does the consent of an agent's seat, which asks about the key that acts. `check_key_kind.py` NAME_CASES (22 cases),
+`check_family_lone_admit.py` 41b to 41d, `check_commit.py` DN.1 to DN.3 (the persons of an MLS group).
 
 **New: the middle pass** (`seat::needs_middle_pass`, `seat::Links::ends_only`). A removal from a list is in no room head's past, so a name's
 kind is read with the ends of its first key from the counted row's own past and from the rows that concluded in the pass before. The first
@@ -41,9 +41,8 @@ what an end reaches from the whole set, so that a room's seat can ask it. A test
 cost of a reading (`tests/list_memo.rs`, #203).
 
 **The reference model.** `seat.name_node`, `seat.named_agents`, `seat.name_agent`; `seat.machine_kinds` with `STANDING` and `LINK_ENDS`;
-`seat.person_row_stands` over the lists' own rows; `seat.concluded_linked` with `seat.ended_rule` and `seat.ends_take_typing`. Four planted
-breaks in the model (one of them read by two checks), thirteen in the crate. No case yet asks the MLS reading or `seat::founding_reading`'s
-count of the persons who signed.
+`seat.person_row_stands` over the lists' own rows; `seat.concluded_linked` with `seat.ended_rule` and `seat.ends_take_typing`. Five planted
+breaks in the model (one of them read by two checks), fifteen in the crate.
 
 ## [0.16.4]
 

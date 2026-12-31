@@ -498,12 +498,14 @@ NM = LBASE + [L2B, L2C, OFF2]
 ONE = [LS[0], L1B, L1C, OFF1]                                                          # p1 alone, three keys, the first taken off
 G1 = ST.found("g1", "p1", ["p1"], {"moderate": ("p1",)}, names=("S1",))               # a room p1 founds alone, before the removal
 G2 = ST.found("g2", "p1", ["p1", "p2"], {}, cosigners=("p2",), names=("S1", "S2"))    # two persons sign a record that names no duty holder
+G3 = ST.found("g3", "p1", ["p1", "p2"], None, cosigners=("p2",), names=("S1", "S2"))  # the older presentation: no map of duty holders at all
 GI = ST.offer("gi", "p1", ("p1", "p2"), "founder", "@", "self", cosigners=("p2",), cohort_subkind="infrastructure",
               consensus_protocol="quorum:2/2", names=("S1", "S2"))                    # an infrastructure community that p1 and p2 found
 R4 = ["p1", "p2", "p3", "p4"]
 NAME_CASES = [
     # (name, rows, the records held beside them, read with the passes, {(ask, key): the answer}); asks: `stands`, `roster` (the room's roster),
-    # `holders` (its moderators), `locked` (seat.room_locked), `founders` and `nodes` (the holders of those seats)
+    # `holders` (its moderators), `locked` (seat.room_locked), `founders` and `nodes` (the holders of those seats), `reading`
+    # (seat.founding_reading of the record over its own past, with the rows of the pass before beside it where the case is read with the passes)
     ("a first key off its list says it is a node's: the person keeps the seat, and their second key votes with two others (three of four)",
      NP + [A3(("off1",))], [P1N], F, {("stands", "az"): T, ("roster", "gc"): R4 + ["z"]}),
     ("the same, two others sign alone: two of four, not met", NP + [A2(("off1",))], [P1N], F, {("stands", "az"): F, ("roster", "gc"): R4}),
@@ -521,6 +523,9 @@ NAME_CASES = [
     ("the vote does not name the removal (agent): two others alone are two of four", NP + [A2(())], [P1A], T, {("stands", "az"): F}),
     ("the third key, whose place the room's rows do not name, votes with two others: the link and the removal are both read beside the vote",
      NP + [A3C(())], [P1N], T, {("stands", "az"): T}),
+    ("the removed first key itself signs with two others, the vote naming the removal: it has no voice, in the middle pass too (a pass that read "
+     "less of the vote's past than the first one would count it)", NP + [admit(("p1", "p2", "p3"), ("off1",))], [P1N], T,
+     {("stands", "az"): F, ("roster", "gc"): R4}),
     # the room's moderator
     ("the moderator's first key off its list says it is a node's: the room stands, it has its moderator and is not locked", NM, [P2N], T,
      {("stands", "gc"): T, ("holders", "gc"): ["p2"], ("roster", "gc"): R4, ("locked", "gc"): F}),
@@ -537,6 +542,9 @@ NAME_CASES = [
      ONE + [G1], [P1N], F, {("stands", "g1"): F, ("roster", "g1"): []}),
     ("a record two persons signed that names no duty holder is refused, also where one signer's removed first key says it is a node's",
      ONE + [LS[1], G2], [P1N], T, {("stands", "g2"): F, ("roster", "g2"): []}),
+    ("an older record with no map of duty holders that two persons signed stands with no moderator, also where one signer's removed first key "
+     "says it is a node's (seat.founding_reading, the host's reading of the record over its own past)", ONE + [LS[1], G3], [P1N], T,
+     {("reading", "g3"): "stands_no_moderator"}),
     # an infrastructure community: a founder is a person, and stays one
     ("an infrastructure community's founder whose first key is taken off its list and then says it is a node's keeps the founder's seat",
      ONE + [LS[1], GI], [P1N], T, {("stands", "gi"): T, ("founders", "gi"): ["p1", "p2"], ("nodes", "gi"): []}),
@@ -552,9 +560,17 @@ def name_view(rows, held, passes, asks, state=False):
         with ST.holding(held):
             S = ST.concluded_linked(CK.kept(list(rows)), RULE) if passes else CK.concluded(CK.kept(list(rows)), RULE)
             seats = ST.seats_of(list(S.Cs))
+            def reading(k):
+                own = [q for q in S.Cs if q["id"] == k or q["id"] in S.anc.get(k, ())]
+                ST.LINK_ENDS.append(tuple(S.Cs) if passes else ())
+                try:
+                    return ST.founding_reading(S.by[k], own)[0]
+                finally:
+                    ST.LINK_ENDS.pop()
             got = {(a, k): (bool(S.C.get(k)) if a == "stands" else sorted(seats.roster(k)) if a == "roster"
                             else ST.room_locked(list(S.Cs), k) if a == "locked" else sorted(seats.holders("founder", k)) if a == "founders"
-                            else sorted(seats.holders(ST.NODE, k)) if a == "nodes" else sorted(seats.holders("moderate", k)))
+                            else sorted(seats.holders(ST.NODE, k)) if a == "nodes" else reading(k) if a == "reading"
+                            else sorted(seats.holders("moderate", k)))
                    for a, k in asks}
     finally:
         ST.PRESENT.pop()

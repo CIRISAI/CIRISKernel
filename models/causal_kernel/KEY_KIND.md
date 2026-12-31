@@ -87,7 +87,9 @@ Cases (`check_key_kind.py` NAME_CASES; `check_family_lone_admit.py` 41b to 41d):
 off by the two others, then a record of it saying `node` or `agent`, held beside the rows or among them: the person keeps the seat and the
 place in the count, their second key votes with two others, and two others alone are two of four; the vote naming the removal, or not naming
 it and read with the passes; the room's moderator in the same position: the room stands, it has its moderator and is not locked; a room
-that one person founded alone stands; a family lets such a person in by the second key's acceptance.
+that one person founded alone stands; a family lets such a person in by the second key's acceptance; the removed first key itself signing a
+vote has no voice in any pass; an older founding record that two such persons signed reads as before. For the persons of an MLS group:
+`check_commit.py` DN.1 to DN.3.
 
 **3b. The term** (`key_end.recs`). A key record of a machine's key that states `user` or `accord_holder` states no end and gives the key no term: it is
 skipped by `live`, `ended` and the latest end, in any order. A person's key is unaffected.

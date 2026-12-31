@@ -1506,6 +1506,8 @@ plant "names: a first key's record that does not stand takes the person's seat i
 plant "names: a founding's signers and duty entries are asked the key ask" src/seat.rs '    let named = key_records_named(spec, rows.iter().copied(), &unstanding(law, spec, rows, &[]));' '    let named = key_records_named(spec, rows.iter().copied(), &BTreeSet::new());'
 plant "names: a founder of an infrastructure community is seated as a node by a record that does not stand" src/seat.rs '            if infra_founding(o) && node_named(k) && !scopes.is_empty() {' '            if infra_founding(o) && node_typed(k) && !scopes.is_empty() {'
 plant "names: the holder of a deferral seat is asked the key ask" src/seat.rs '            let agent_key = registered_agents_named(self.law, rows.iter().copied(), &off).contains(k)' '            let agent_key = registered_agents(self.law, rows.iter().copied()).contains(k)'
+plant "names: the persons who signed an older founding record are asked as keys" src/seat.rs '        if listed_persons(r, &agents, &recs) > 1 {' '        if listed_persons(r, &agents, &key_records(spec, rows.iter().copied())) > 1 {'
+plant "names: the persons of an MLS group are asked as keys" src/mls.rs '    let agents = seat::agent_keys_named(c, st.law, st.spec);' '    let agents = seat::agent_keys(c, st.law, st.spec);'
 plant "names: a room one person founds is asked whether a key signed it" src/seat.rs '    let recs = key_records_named(spec, rows.iter().copied(), &unstanding(law, spec, &rows, &[]));' '    let recs = key_records_named(spec, rows.iter().copied(), &BTreeSet::new());'
 plant "names: the duty seat of a name is asked the key ask" src/seat.rs 'registered_agents_named(law, c.cs().iter().map(|&q| g.row(q)), off());' 'registered_agents_named(law, c.cs().iter().map(|&q| g.row(q)), &BTreeSet::new());'
 plant "names: a count's base in a room is asked the key ask" src/seat.rs '        out.extend(registered_agents_held_named(law, spec, rows.iter().copied(), &unstanding(law, spec, &rows, &[])));' '        out.extend(registered_agents_held(law, spec, rows.iter().copied()));'
@@ -1517,8 +1519,7 @@ plant "names: the middle pass reads a row's past as the linked pass does" src/se
             return rule(p); // the middle pass: every row asked again, its whole past read' '        if false {
             return rule(p); // the middle pass: every row asked again, its whole past read'
 plant "names: the middle pass is never asked for" src/seat.rs '    kinds.values().any(|(key, name)| key != name)' '    kinds.values().any(|(key, name)| key != name) && false'
-# (no plant for seat::founding_reading's count of the persons who signed, a host's reading that no case asks; none for the persons of an MLS
-# group, seat::agent_keys_named in mls.rs: no MLS case has a person whose first key was taken off and then typed itself; for the lock's shortcut reading names by the key ask: it only says "not locked" sooner, and tests/vote_shortcut.rs holds it equal to
+# (no plant for the lock's shortcut reading names by the key ask: it only says "not locked" sooner, and tests/vote_shortcut.rs holds it equal to
 # the full reading; none for the typing rows in the memo key of the members at a head, which no case reads twice with two pasts in one walk; none
 # for reading which removals landed from the whole set in place of the lists' own rows: that reading asks itself and never ends)
 # (no plant for a node's key that two persons' lists hold, nor for own_key_live: no case has a machine's key on two lists, and a key that is its

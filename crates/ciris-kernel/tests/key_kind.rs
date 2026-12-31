@@ -9,8 +9,8 @@ use ciris_kernel::cut::CutSpec;
 use ciris_kernel::key_end::{conclude_rule, ended, live, EndRule};
 use ciris_kernel::layers::{conclude, kept, Concluded};
 use ciris_kernel::seat::{
-    agent_keys, is_machine_key, is_machine_person, live_owner, needs_middle_pass, person_keys, room_locked_in,
-    seat_rule, stands, Links, Obj, SeatLaw, Seats, NODE,
+    agent_keys, founding_reading, is_machine_key, is_machine_person, live_owner, needs_middle_pass, person_keys,
+    room_locked_in, seat_rule, stands, FoundingReading, Links, Obj, SeatLaw, Seats, NODE,
 };
 use common::*;
 use std::collections::{BTreeMap, BTreeSet};
@@ -81,6 +81,18 @@ fn name_answers(c: &Concluded<'_, TRow>, law: &SeatLaw, spec: &HeldCut<'_>, prob
                 "locked" => J::Bool(room_locked_in(c, law, spec, &Obj::Row(key), &BTreeSet::new())),
                 "founders" => keys(seats.holders("founder", &Obj::Row(key), None)),
                 "nodes" => keys(seats.holders(NODE, &Obj::Row(key), None)),
+                // the host's reading of a founding record, over the record's own past (the rows of the pass before are in `spec`)
+                "reading" => {
+                    let i = c.g.idx(&key).expect("the record");
+                    let past: Vec<&TRow> =
+                        c.cs().iter().copied().filter(|&q| q == i || c.g.in_past(q, i)).map(|q| c.g.row(q)).collect();
+                    let word = match founding_reading(law, spec, &past, c.g.row(i)) {
+                        FoundingReading::Stands => "stands",
+                        FoundingReading::StandsNoModerator => "stands_no_moderator",
+                        FoundingReading::Refused(_) => "refused",
+                    };
+                    J::Str(word.to_string())
+                }
                 _ => keys(seats.holders("moderate", &Obj::Row(key), None)),
             }
         })
