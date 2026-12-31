@@ -8325,8 +8325,9 @@ def machine_kinds(P, k, extra=(), identity=False, reader=None):
 
 
 def not_a_person(P, k):
-    """Key k is not a person: it is typed `node` or `agent` (machine_kinds). MUTATIONS node_signer_person: `node` unread (only `agent`);
-    type_any_record_unread: a key is no person only where EVERY held record says so; type_from_past: see key_records."""
+    """Key k is not a person: it is typed `node` or `agent` (machine_kinds). MUTATION node_signer_person: `node` unread (only `agent`).
+    (The planted breaks type_from_past and type_any_record_unread are gone with 0.18.0: a key's kind is read at the placing row with its
+    past, which was type_from_past's reading, and no held record is read beside it. The break of the other side is kind_from_held, kinds_at.)"""
     if "node_signer_person" in MUT: return "agent" in machine_kinds(P, k)
     return bool(machine_kinds(P, k))
 

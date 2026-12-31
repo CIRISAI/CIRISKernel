@@ -2357,8 +2357,13 @@ the room the vouch names.
   a withdrawal or a revocation not in it is not read: the row you present must name the vouch it relies on. The instant
   is that row's own `asserted_at` (`Dated`; no clock), and a row stating none has no leaf. A person with three vouched
   devices has three leaves (the person's own key has none unless it is a vouched device); a key holding a `node` seat
-  over the room is never a leaf, as member or as device. The keys returned are the DEVICE keys (the vouch's signer), not
-  the vouched MLS leaf keys; map a device to its leaf key through its live vouch.
+  over the room is never a leaf, as member or as device. **A machine's seat is the key's own (0.18.0).** The key that
+  holds an `agent` seat, or a member's seat that is an agent's place, is a leaf by its own vouch under its own name,
+  whoever lists it, and no person's list is read for that leaf (a further key of an agent is read by the agent's own
+  list, as before). No person is read in by a machine's seat, an agent's or a node's:
+  a person whose list names such a key and who holds no seat in the room has no leaf there (CC 4.5.4, "in a scope of
+  its own"; CC 3.1.4, "the signer is the member whose leaf it is" and "a node key never vouches"). The keys returned are
+  the DEVICE keys (the vouch's signer), not the vouched MLS leaf keys; map a device to its leaf key through its live vouch.
 - **`mls::delta(&c, &law, &spec, &who, &room, from: Option<&Id>, &to) -> Result<Delta { adds, removes }, Wait<Id>>`**:
   the leaves added and removed between two heads (`from` `None` is the empty group; `to` is read first for a `Wait`). A
   removal is a seat that ended or a resignation, a device key revoked, a vouch that lapsed or was withdrawn. A Commit
@@ -2906,10 +2911,12 @@ signed over the key is no word of it. Only a row that concluded is a word.
     ballot) is read at the past of the row that counts it.
   - **Put no agent's or node's key on a person's device list.** A machine is its own identity, held by an owner-binding. Listed as a
     device by a row that names no record of it, it is a device of that person everywhere but in a room that has seated it as a machine.
-  - **The room's key, until the call group reads a room.** `mls` reads a roster by the list. Where a room has seated as a machine a key
-    that is on a person's list, hand out the room's key so: to the devices of the persons who hold a member's seat in a person's place,
-    less every key for which `seat::machine_seated_in` answers true; and to each key that holds a machine's seat that stands
-    (`Seats::placed`, and the `agent` scope), as itself. Map no holder of a machine's seat to a person.
+    A key that two persons' lists hold speaks for no party, also where it accepts a machine's seat on a row of its own: the admission
+    then concludes and seats nobody (`KEY_KIND.md` 5b, limit vi). Its signature on the admission itself seats it.
+  - **The room's key.** The call group reads a machine's seat as the key's own (`mls::members_at`, above). What it does not read yet:
+    once that seat has ended, the key is still read as a device of the person whose list names it, where that person holds a seat. The
+    Constitution's reading is that it is owed nothing new there. Until the call group reads that, leave out of a person's devices every
+    key for which `seat::machine_seated_in` answers true.
 - **A founding by a machine's key names the machine's word.** A host that founds a room with a node's or an agent's key names that
   key's first records in the founding row. A founding that leaves them out gives the key a person's place, so a room that a node's key
   founds alone concludes; with the record named it concludes nothing, as before (`KEY_KIND.md` 5f).

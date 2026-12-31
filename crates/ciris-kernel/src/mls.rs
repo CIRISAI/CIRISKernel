@@ -330,7 +330,8 @@ where
         if !covers_at(Some(from), Some(until), &t) {
             continue;
         }
-        // the leaf of a machine's seat, vouched by that key under its own name: no list is read for it, neither a link nor an eviction
+        // the leaf of a machine's seat, vouched by that key under its own name: no person's list is read for it, neither a link nor
+        // an eviction (a further key of an agent, vouched under the agent's name, is read by the agent's own list below, as before)
         let own = machines.contains(m) && d == m;
         if own {
         } else if vouch_link {

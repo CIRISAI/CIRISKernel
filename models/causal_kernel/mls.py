@@ -243,7 +243,8 @@ def _live(S, room, roster, t, V=None, commit=False):
         vf, vu = v.get("valid_from"), v.get("valid_until")
         if "term_unread" not in MUT and (vf is None or vu is None or not (vf <= t < vu)):
             continue
-        # the leaf of a machine's seat, vouched by that key under its own name: no list is read for it, neither a link nor an eviction
+        # the leaf of a machine's seat, vouched by that key under its own name: no person's list is read for it, neither a link nor an
+        # eviction (a further key of an agent, vouched under the agent's name, is read by the agent's own list below, as before)
         own = m in machines and d == m
         if own:
             pass

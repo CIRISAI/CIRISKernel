@@ -2879,9 +2879,12 @@ LINE_CASES += [
      GW + [GEV, S1N, E3_S2, E3_ACK, admit_z(("p1n", "p2", "p3"), ("an",))], "p1b", "az", False),
 ]
 
+# (0.18.0: type_from_past and type_any_record_unread are off this list, and kind_from_held is on it. A key's kind is now read at the placing
+# row with its past and from no held record beside it: that was the planted reading of type_from_past, so it is the rule and no break, and
+# seat.py holds no code for either name. kind_from_held plants the reading of 0.9 to 0.17.0, any held word, and six cases here catch it.)
 PLANTS = ("one_head_unread", "two_records_two_rosters", "one_head_merges_rows", "renewal_not_genesis_head", "self_voice_counted_together",
           "reader_void_roster_unread", "person_evict_unread", "person_first", "person_any_kind", "person_end_unread", "concurrent_eviction_unread",
-          "persons_unread", "base_by_key", "revoked_voice_kept", "seated_agent_speaks", "seated_end_gives_voice", "seated_key_own_seat", "lift_author_device", "genesis_unread",
+          "persons_unread", "base_by_key", "revoked_voice_kept", "seated_agent_speaks", "seated_end_gives_voice", "seated_key_own_seat", "kind_from_held", "lift_author_device", "genesis_unread",
           "fold_lift_by_key", "fold_author_by_key", "remover_counted_over", "opener_withdrawal_voter", "opener_withdrawal_by_key",
           "apart_by_key", "person_keys_by_offer", "nodes_by_offer", "nodes_two_owners_kept", "nodes_revocation_unread",
           "evicted_genesis_speaks", "seated_key_founds",
@@ -2890,7 +2893,7 @@ PLANTS = ("one_head_unread", "two_records_two_rosters", "one_head_merges_rows", 
           "claimed_cosigner_counted", "seat_voice_counted", "line_key_end_unread", "agent_by_seat_only", "person_key_lane_unread",
           "end_in_past_only", "two_lists_by_past", "other_list_end_read", "softened_revocation_grants", "trusted_through_ignored", "counts_take_author_end",
           "registered_by_past", "voice_founder_unread", "voice_key_reseats", "agent_voice_adds", "agent_voice_counted", "agent_founds_alone", "room_key_no_person",
-          "roster_seat_ended", "founding_withdrawal_ends", "room_key_stays", "genesis_revoked_ends_person", "empty_list_removal_stands", "landed_addition_bars", "landed_removal_bars", "undone_head_voids", "undone_head_own_past", "answer_identity_key_unread", "duty_holders_read_now", "built_by_past", "list_beside_bars", "removal_on_landing_silences", "first_key_readded", "fold_seated_base_self", "fold_answers_unread") + ("type_from_past", "node_signer_person", "type_any_record_unread", "node_founder_seated", "node_admitted_seated", "infra_person_unsigned_ok", "founding_node_needs_sign", "person_rule_any_roster", "node_barred_any_roster") + SV_PLANTS + ANSWER_PLANTS + RCV_PLANTS + LIVE_OWNER_PLANTS
+          "roster_seat_ended", "founding_withdrawal_ends", "room_key_stays", "genesis_revoked_ends_person", "empty_list_removal_stands", "landed_addition_bars", "landed_removal_bars", "undone_head_voids", "undone_head_own_past", "answer_identity_key_unread", "duty_holders_read_now", "built_by_past", "list_beside_bars", "removal_on_landing_silences", "first_key_readded", "fold_seated_base_self", "fold_answers_unread") + ("node_signer_person", "node_founder_seated", "node_admitted_seated", "infra_person_unsigned_ok", "founding_node_needs_sign", "person_rule_any_roster", "node_barred_any_roster") + SV_PLANTS + ANSWER_PLANTS + RCV_PLANTS + LIVE_OWNER_PLANTS
 KE_PLANTS = ("person_key_lane_unread",)
 WN_PLANTS = ("duty_holders_read_now",)   # planted in window: the holders a one-holder clause reads, read at the head
 
@@ -3317,7 +3320,54 @@ def plant_hits():
           [c[0] for c in RCV_CASES if rcv_case(c) != c[4]] + rcv_problems() + answer_problems() + sv_hit() + landed_fx_problems() + founding_problems() + deciding_problems() + type_problems() + retired_hits()
 
 
-def main():
+def plant_run(plant, base):
+    """The cases whose answer the planted break `plant` changes (those that already differ with none planted are not counted)."""
+    (KE.MUT if plant in KE_PLANTS else AU.MUT if plant in RCV_PLANTS else WN.MUT if plant in WN_PLANTS else ST.MUT).add(plant)
+    try:
+        return [h for h in plant_hits() if h not in base]
+    finally:
+        ST.MUT.discard(plant)
+        KE.MUT.discard(plant)
+        AU.MUT.discard(plant)
+        WN.MUT.discard(plant)
+
+
+def plants_forked(base, jobs):
+    """plant_run for every planted break, `jobs` at a time, each in a child process forked from this one after the cases have run: it starts
+    from the same state as a planted break does in the loop, and gives its memory back when it ends. {plant: the cases it changes}, None for
+    a child that ended without a result. The check then runs in about a third of the time on three processors (it is the longest of all)."""
+    import json
+    import tempfile
+    out, running, todo = {}, {}, list(PLANTS)
+    with tempfile.TemporaryDirectory() as d:
+        while todo or running:
+            while todo and len(running) < jobs:
+                plant = todo.pop(0)
+                f = os.path.join(d, "%d.json" % len(out))
+                out[plant] = None
+                sys.stdout.flush()
+                pid = os.fork()
+                if pid == 0:
+                    try:
+                        hit = plant_run(plant, base)
+                        with open(f, "w") as w:
+                            json.dump(hit, w)
+                        os._exit(0)
+                    except BaseException:
+                        os._exit(4)
+                running[pid] = (plant, f)
+                out[plant] = f
+            pid, _status = os.wait()
+            plant, f = running.pop(pid)
+            try:
+                with open(f) as r:
+                    out[plant] = json.load(r)
+            except (OSError, ValueError):
+                out[plant] = None
+    return out
+
+
+def main(jobs=1):
     set_ = apply_one_head()
     if set_ != sum(c for *_, c in ONE_HEAD_NOW):
         print("the cases the one-head reading changes: %d expectations set, listed %d" % (set_, sum(c for *_, c in ONE_HEAD_NOW)))
@@ -3326,15 +3376,13 @@ def main():
     problems += deciding_problems()
     base = set(plant_hits())      # what differs at the default: none now (the expectations are the one-record answers)
     caught = 0
+    forked = plants_forked(base, jobs) if jobs > 1 else None
     for plant in PLANTS:
-        (KE.MUT if plant in KE_PLANTS else AU.MUT if plant in RCV_PLANTS else WN.MUT if plant in WN_PLANTS else ST.MUT).add(plant)
-        try:
-            hit = [h for h in plant_hits() if h not in base]
-        finally:
-            ST.MUT.discard(plant)
-            KE.MUT.discard(plant)
-            AU.MUT.discard(plant)
-            WN.MUT.discard(plant)
+        hit = forked[plant] if forked is not None else plant_run(plant, base)
+        if hit is None:
+            print("  plant %-20s NO RESULT (its process ended without one)" % plant)
+            problems.append("plant %s: no result" % plant)
+            continue
         caught += bool(hit)
         print("  plant %-20s %s" % (plant, "caught by %d cases, first: %s" % (len(hit), hit[0]) if hit else "NOT CAUGHT"))
         if not hit:
@@ -3354,5 +3402,7 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    # --jobs N: the planted breaks N at a time, each in a process of its own (plants_forked); the cases and the answers are the same
+    _jobs = int(sys.argv[sys.argv.index("--jobs") + 1]) if "--jobs" in sys.argv else 1
+    sys.exit(main(_jobs))
 
