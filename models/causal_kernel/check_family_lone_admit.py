@@ -210,8 +210,9 @@ case("40b", "the same, the landing in the removal's past though it names the ear
 AGR = ST.offer("rg", "K", "K", "registered", "K", "self", identity=("agent",))
 case("41", "the subject K is an agent key: Nothing(not_a_proposal)",
      [fam(), AGR, P(names=("rg",)), AC(), H(), L()], {"p": N("not_a_proposal")}, {"K": False})
-# the subject is a NAME (0.17.0; KEY_KIND.md 3g): K with a list of three keys, the first taken off by the two others. A record that the
-# removed first key then signs of itself takes nothing from the person: the family lets them in, by the second key's acceptance
+# the subject's kind is asked of the proposal, the row that would give the seat (KEY_KIND.md 4, 5a): K with a list of three keys, the first taken
+# off by the two others. A record that the removed first key then signs of itself takes nothing from the person: the family lets them in, by
+# the second key's acceptance. A proposal that itself names the record places an agent, which the window never seats
 KSK = ST.offer("SK", "K", ("K",), "self", "@", "self")
 KK2 = ST.offer("k2", "K", "K2", "self", "SK", "group", ("SK",), head=("SK",), policy="self_roster_add", counted="self", cosigners=("K2",))
 KK3 = ST.offer("k3", "K", "K3", "self", "SK", "group", ("k2",), head=("k2",), policy="self_roster_add", counted="self",
@@ -222,9 +223,15 @@ KAG = ST.offer("rg", "K", "K", "registered", "K", "self", ("offk",), identity=("
 case("41b", "the subject K is a person whose first key was taken off its list; their second key accepts: Seats",
      [fam(), KSK, KK2, KK3, KOFF, P(names=("offk",)), AC(signer="K2"), H(), L()], {"p": SEATS}, {"K": True})
 case("41c", "the same, and the removed first key then says it is an agent's: Seats, the record takes nothing from the person",
-     [fam(), KSK, KK2, KK3, KOFF, KAG, P(names=("offk", "rg")), AC(signer="K2"), H(), L()], {"p": SEATS}, {"K": True})
-case("41d", "the subject's first key, still on its list, says it is an agent's: Nothing(not_a_proposal)",
+     [fam(), KSK, KK2, KK3, KOFF, KAG, P(names=("offk",)), AC(signer="K2"), H(), L()], {"p": SEATS}, {"K": True})
+case("41c3", "the same, the record named by the acceptance and so in the landing's past, the proposal not naming it: Seats (the seat's kind is asked "
+     "of the proposal alone)", [fam(), KSK, KK2, KK3, KOFF, KAG, P(names=("offk",)), AC(signer="K2", names=("rg",)), H(), L()], {"p": SEATS}, {"K": True})
+case("41c2", "the same, the proposal itself naming that record: it places an agent: Nothing(not_a_proposal)",
+     [fam(), KSK, KK2, KK3, KOFF, KAG, P(names=("offk", "rg")), AC(signer="K2"), H(), L()], {"p": N("not_a_proposal")}, {"K": False})
+case("41d", "the subject's first key, still on its list, says it is an agent's, and the proposal names the record: Nothing(not_a_proposal)",
      [fam(), KSK, KK2, KK3, dict(KAG, names=()), P(names=("k3", "rg")), AC(), H(), L()], {"p": N("not_a_proposal")}, {"K": False})
+case("41e", "the same, the proposal not naming the record: a person's seat (a word the seating row does not have in its past changes nothing)",
+     [fam(), KSK, KK2, KK3, dict(KAG, names=()), P(names=("k3",)), AC(), H(), L()], {"p": SEATS}, {"K": True})
 case("42", "the proposal's role is `founder`: Nothing(not_a_proposal) (ruling 6)",
      [fam(), P(role="founder"), AC(role="founder"), H(), L()], {"p": N("not_a_proposal")}, {"K": False})
 case("43a", "the family states 10 days; landing at 5 days: Pending", lone(5 * DAY, **LONG(10 * DAY)), {"p": PENDING}, {"K": False})
@@ -360,7 +367,7 @@ PLANTS = [
     ("family_floor_unread", "21 a removal of the lost seat on one voice after the landing"),
     ("lone_waits_unread", "22 a missing row reads as no row"),
     ("agent_subject_seats", "23 an agent subject seats by the window"),
-    ("name_standing_unread", "23b a subject whose removed first key says agent is no proposal"),
+    ("kind_from_held", "23b a subject whose agent record is in the landing's past and not in the proposal's is no proposal"),
     ("landing_head_unread", "R1 the landing is no roster head"),
     ("lone_objection_withdrawal_read", "R2 a withdrawn objection no longer stops"),
     ("lone_beside_removal_unread", "R3 a removal of the proposer concurrent with the landing changes nothing"),

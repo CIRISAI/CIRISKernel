@@ -238,22 +238,21 @@ def is_grant(g, k):
 
 def agent_seat(S, r_or_none, k, room, heads, past=None):
     """Is key k an agent's, seated over `room` at `heads`, over the rows of `past` (ids; None: every concluded row). Its seat is an
-    `agent` seat, or a roster seat of any other scope held by a key the rows know as an agent's (seat.registered_agents, THE ONE
-    recognition: a registration that says `agent`, or an agent's voice in a private room, whose founding record carries the mark):
-    CC 4.5.4 binds "an agent's key", however the room seated it. What a key IS is read from every row held (a key's type is what
-    any held record of it states), its seat from `past`. MUTATIONS person_seat (a person's seat is read), member_seat_free (an
-    agent's key seated as a member is not bound)."""
+    `agent` seat, or a member's seat that is an agent's PLACE: the row that gave the seat is the key's own `agent` word or has it in
+    its past (KEY_KIND.md 5a; seat.placed_at). CC 4.5.4 binds "an agent's key", however the room seated it. A word that the seating
+    row does not have in its past changes nothing in the seat: the room ends such a seat by its count. MUTATIONS person_seat (a
+    person's seat is read), member_seat_free (a member's seat that is an agent's place is not bound)."""
     P = [q for q in S.Cs if past is None or q["id"] in past]
-    at = lambda scope: ST.members_at(P, lambda a, b: a in S.anc[b], room, tuple(heads), scope)
+    before = lambda a, b: a in S.anc[b]
+    at = lambda scope: ST.members_at(P, before, room, tuple(heads), scope)
     if "person_seat" in MUT:
         return k in at("member")
-    return k in at(ST.AGENT) or ("member_seat_free" not in MUT and is_agent(S, k) and k in at("member"))
+    return k in at(ST.AGENT) or ("member_seat_free" not in MUT and k in ST.placed_at(P, before, room, tuple(heads), "member", "agent"))
 
 
 def is_agent(S, k):
-    # (k is the ACTING key, so the key ask: a first key that was taken off its list and says it is an agent's is bound as one, and acts by no
-    # consent it does not hold; the person's other keys are not asked this)
-    return _memo(S, ("agent", k), lambda: k in ST.registered_agents(list(S.Cs)))
+    """Key k holds an agent's place over some room among the rows held (seat.agent_places): what a removal of its seat is found by."""
+    return _memo(S, ("agent", k), lambda: k in ST.agent_places(list(S.Cs)))
 
 
 def removal_of(S, k, room):

@@ -592,18 +592,24 @@ def founding_reason(rows):
     return ST.founding_refusal(g, P)
 
 
-# a key's type is a fact of the key, read from every record the reader holds, whatever the order the rows came in (not only the
-# founding's own past): founding_refusal over a node's record held beside the founding (ST.holding), not named by it
+# a key's kind is asked of the row that places it (KEY_KIND.md 5f): a founding record reads the keys of its entries by their own words in the
+# record's own past. (name, the rows of that past, the record, the reason). A record of a key that is held and that the founding record does
+# not have in its past changes nothing there
 HELD_CASES = [
-    ("a node's record held, not named: its entry concludes nothing, the other holder seats", [RN],
+    ("a node's record in the founding record's past: its entry concludes nothing, the other holder seats", [RN],
      FN(("A", "B"), {"moderate": ("A", "N")}, ("B",)), None),
-    ("the same record with no node record held: N is a key like another, and it did not sign", [],
+    ("the same founding record without the node's record in its past, whatever is held: N is a key like another, and it did not sign", [],
      FN(("A", "B"), {"moderate": ("A", "N")}, ("B",)), NS),
-    ("a node's record held, N the only moderate holder: unheld", [RN], FN(("A", "B"), {"moderate": ("N",)}, ("B",)), UH),
-    ("an agent's record and its owner's binding held, the owner signing: the entry stands", [RAG, OB],
+    ("a node's record in the past, N the only moderate holder: unheld", [RN], FN(("A", "B"), {"moderate": ("N",)}, ("B",)), UH),
+    ("the same without the record in the past: an entry that did not sign", [], FN(("A", "B"), {"moderate": ("N",)}, ("B",)), NS),
+    ("an agent's record and its owner's binding in the past, the owner signing: the entry stands", [RAG, OB],
      FN(("A", "O", "AG"), {"moderate": ("A", "AG")}, ("O", "AG")), None),
     ("the same, the owner not signing: the entry concludes nothing, A holds moderate", [RAG, OB],
      FN(("A", "B", "AG"), {"moderate": ("A", "AG")}, ("B", "AG")), None),
+    ("an agent's record in the past, the agent the only moderate holder and its owner not signing: unheld", [RAG, OB],
+     FN(("A", "B", "AG"), {"moderate": ("AG",)}, ("B", "AG")), UH),
+    ("the same without the agent's record in the past: the key signed, and holds the duty as a person's", [],
+     FN(("A", "B", "AG"), {"moderate": ("AG",)}, ("B", "AG")), None),
 ]
 
 
@@ -620,9 +626,8 @@ READING_CASES = [
 ]
 
 
-def held_reason(held, g):
-    with ST.holding(held):
-        return ST.founding_refusal(g, [])
+def held_reason(past, g):
+    return ST.founding_refusal(g, list(past))
 
 
 def version_concludes(rows, vid, plant=None):

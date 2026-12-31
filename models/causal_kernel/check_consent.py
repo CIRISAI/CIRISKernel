@@ -242,12 +242,18 @@ CASES = [
       (S_, "N", "Q", CAP, "n", None, None), (S_, "M", "Q", CAP, "m", None, None),
       (S_, "N", "R", CAP, "n", None, "gm"), (S_, "N", "S", CAP, "n", None, "gx"), (S_, "M", "S", CAP, "m", None, None),
       (P_, "O", "n", None, {"P", "Q", "S"}), (RP, "N", ("P", "Q", "R", "S"), "n", None, {"R", "S"})]),
-    ("Q13 (TEXT CC 4.4.3.19, CC 3.4.7.3): a key that is an AI agent's, though a person's roster lists it, is its own "
-     "person (never an occurrence of theirs): the person's grant naming it counts for nothing",
+    ("Q13 (TEXT CC 4.4.3.19, CC 3.4.7.3): a key that is an AI agent's, though a person's roster lists it by a row that names "
+     "the key's agent record, is its own person (never an occurrence of theirs): the person's grant naming it counts for nothing",
+     [found_self("SH", "H"), ST.offer("rag", "AG", "AG", "registered", "AG", "self", identity=("agent",)),
+      (lambda a: dict(a, names=tuple(a["names"]) + ("rag",)))(add_self("aAG", "SH", "AG", "H", ("SH",))),
+      G("gs", "H", "P", ("capacity:",), 1, ("aAG",), for_key="AG"), N_("n", "AG", ("gs", "rag"))],
+     [(S_, "AG", "P", CAP, "n", None, None), (RP, "AG", ("P",), "n", None, set())]),
+    ("Q13a (KEY_KIND.md 5c): the same key listed by a row that does not name its agent record is that person's device, whatever "
+     "record of it is held: the person's grant naming it counts",
      [found_self("SH", "H"), add_self("aAG", "SH", "AG", "H", ("SH",)),
       ST.offer("rag", "AG", "AG", "registered", "AG", "self", identity=("agent",)),
       G("gs", "H", "P", ("capacity:",), 1, ("aAG",), for_key="AG"), N_("n", "AG", ("gs", "rag"))],
-     [(S_, "AG", "P", CAP, "n", None, None), (RP, "AG", ("P",), "n", None, set())]),
+     [(S_, "AG", "P", CAP, "n", None, "gs"), (RP, "AG", ("P",), "n", None, {"P"})]),
     ("Q13 (TEXT CC 4.4.3.19 + as shipped, consent_by_humans): a human's grant naming a machine counts for it where the "
      "human is its steward (the machine's key is on the human's self roster); unnamed it counts for nothing; and it "
      "bounds the machine's own grant to the same peer",
