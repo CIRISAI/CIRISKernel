@@ -2836,7 +2836,7 @@ plant "invitation expiry: an invalid proposal has a state of its replies" src/se
         return ProposalState::Invalid;'
 plant "founding record: a refused record concludes (founding_refusals_unread)" src/seat.rs 'if founding_refusal(law, spec, &rows, &|i: &R::Id| p.get(i), r).is_some() {' 'if false && founding_refusal(law, spec, &rows, &|i: &R::Id| p.get(i), r).is_some() {'
 plant "founding record: an entry naming a key that did not sign is read (not_signer_unread)" src/seat.rs '        return Some(FoundingRefusal::DutyHolderNotSigner);' '        let _ = FoundingRefusal::DutyHolderNotSigner;'
-plant "founding record: several persons sign and name none, it stands (unnamed_unread)" src/seat.rs 'return (listed_persons(r, &agents, &named) >= 2).then_some(FoundingRefusal::DutyHoldersUnnamed);' 'return (listed_persons(r, &agents, &recs) >= 2 && false).then_some(FoundingRefusal::DutyHoldersUnnamed);'
+plant "founding record: several persons sign and name none, it stands (unnamed_unread)" src/seat.rs 'return (listed_persons(r, &agents, &named) >= 2).then_some(FoundingRefusal::DutyHoldersUnnamed);' 'return (listed_persons(r, &agents, &named) >= 2 && false).then_some(FoundingRefusal::DutyHoldersUnnamed);'
 plant "founding record: a declared duty nobody holds, it stands (unheld_unread)" src/seat.rs '        return Some(FoundingRefusal::DutyUnheld);' '        let _ = FoundingRefusal::DutyUnheld;'
 plant "founding record: a later version that carries duty_holders concludes (later_version_unread)" src/seat.rs '.then_some(FoundingRefusal::DutyHoldersAfterFounding)' '.then_some(FoundingRefusal::DutyHoldersAfterFounding)
             .filter(|_| false)'
