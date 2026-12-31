@@ -9178,10 +9178,10 @@ def owner_qualifies(P, owner, voice_holds=None, gate=None, at=None):
     owner_seat_ends_unread: an ended one owns)."""
     if owner_is_person(P, owner, gate, at=at): return True
     # a scenario read without its presentation: the owner is registered as a user unless it is an agent (present)
+    # (the presentation's own notion, as seat.present has it: a key with a machine word anywhere among the rows is given no `user` record)
     if PRESENT[-1]:
         have = {q["id"] for q in P}
-        rows = tuple(P) + tuple(q for q in (gate or ()) if q["id"] not in have)
-        if not (kinds_at_in(rows, at, owner) if at is not None else kinds_in(rows, owner)): return True
+        if not kinds_in(tuple(P) + tuple(q for q in (gate or ()) if q["id"] not in have), owner): return True
     return owner_voice(P, owner, voice_holds) is not None
 
 

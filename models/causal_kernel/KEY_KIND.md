@@ -42,11 +42,16 @@ gives the key its place.
 - **5c. A device on a person's list.** A key added by a row with no word of the key in its past is that person's device, whatever record
   of it is held. Where the adding row is the key's word or has it in its past, the key is a machine's there: no voice of the person, none of
   the person's keys, in no count of the list (`machine_key_under_person`).
-- **5d. The first key.** A list whose first record has no word of the first key in its own past stays a person's list, and its other keys
-  keep their places, whatever the first key signs later. Of several first records of one key, one without the word in its own past is enough.
-  A first record that has the word in its own past founds no person's list.
-- **5e. One name, two lists.** A change of a list that has the first key's word in its past is no change of the person's list: it belongs to
-  the agent's set of that name, which its owner makes (8). A place is spoken for by the keys of the list of its own kind.
+- **5d. The first key.** A list whose first record has no word of the first key in its own past is a person's list, and stays one: its other
+  keys keep their places, whatever the first key signs later. Of several first records of one key, one without the word in its own past is
+  enough; a first record that is the word, or has it in its past, founds no person's list and takes nothing from the others. A name with no
+  such first record has no person's list: an agent's own signature adds no key, and an agent's voice (every first record of it says `agent`)
+  seats no further key by its own count.
+- **5e. One name, two lists.** The two are told apart by the door a change comes through, never by what its past holds. A change taken in at
+  a head of the list by the list's own count, or by its one-day path, is a change of the person's list, whatever else it has in its past. A
+  change that the owner signs and that cites the owner-binding the first key cosigned is a change of the agent's set (8). The keys of a person
+  are the person's list alone, and the keys of an agent the agent's set alone, also where one name carries both. A row's past decides one
+  thing only: the kind of the place that row gives to the key it places.
 - **5f. A founding record of a room.** Its signers and its duty entries are read at the record: a key is a machine's there where the
   record's past holds its word. A record no person signed concludes nothing (as before).
 - **5g. The owner of a key.** The binding is the word of the key it binds. The owner is a person there where the binding has no word of the
@@ -66,7 +71,11 @@ the middle pass of 0.17.0 (`seat::needs_middle_pass`, `Links::ends_only`): no en
 
 **8. Not in this page.** The agent's set of a name (the keys an owner adds to an agent: 5e), and with it the third kind of word. A row that
 a key with records of both kinds signs in no place at all, as itself: such a row gives its signer no place and no voice in any count. A
-grant's own `identity` field at the trust root, and a manifest's: the caller's fact, to be filled by this rule at the granting row.
+grant's own `identity` field at the trust root, and a manifest's: the caller's fact, to be filled by this rule at the granting row. And one
+part of 5a is not read yet: a seat that a row gives a key AS an agent (scope `agent`) is an agent's seat here whether or not the row has the
+key's word in its past. That seat gives no person's place and no vote, so nothing rests on the difference; the released producers write no
+such seat. For a node listed in the founding record of an infrastructure community it is read: without the node's word in the record's past
+the key is a listed person who did not sign.
 
 **9. Cases** (`check_key_kind.py`).
 - A person with three devices; the first is taken off by the two others and then says it is a node's, or an agent's: nothing changes for the

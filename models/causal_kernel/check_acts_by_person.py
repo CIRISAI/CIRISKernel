@@ -218,8 +218,9 @@ def case(name, build, query, unnamed=None, **want):
     if "agent" in unnamed: unnamed.setdefault("node", unnamed["agent"])
     # ... and the same key added by a row that does not name its record acts as any device of the person does
     for w in ("agent_unnamed", "node_unnamed"):
-        if "agent" in want and "live" in want: want.setdefault(w, want["live"])
-        if "agent" in unnamed and "live" in unnamed: unnamed.setdefault(w, unnamed["live"])
+        if "agent" in want and "live" in want:
+            want.setdefault(w, want["live"])
+            if "live" in unnamed: unnamed.setdefault(w, unnamed["live"])
     CASES.append((name, build, query, want, unnamed))
 
 
