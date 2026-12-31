@@ -215,7 +215,7 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
         let kv = self.spec.key_view();
         let counts = |q: &R| kv.is_none_or(|kv| kv.counts(q.id(), q.signer()));
         let pn: Vec<&R> = p.iter().map(|&q| self.row(q)).filter(|q| !is_election(self.law, *q)).collect();
-        let pp = Persons::over(&pn, self.law, self.spec, None, self.kv());
+        let pp = Persons::over(&pn, self.law, self.spec, None, self.kv()).with_seats(&pn, self.law, self.spec, &e.room);
         let window = self.ticks(secs);
         let mut out = Vec::new();
         for &hi in p {
@@ -267,7 +267,9 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
         let agents = members_at(&past, self.law, self.spec, obj, heads, AGENT);
         mem.retain(|k| !agents.contains(k)); // an agent is no voice and no candidate
         let pn: Vec<&R> = p.iter().map(|&q| self.row(q)).filter(|q| !is_election(self.law, *q)).collect();
-        let pp = Persons::over(&pn, self.law, self.spec, None, self.kv());
+        // (a key the room has seated as a machine signs there as itself, [`Persons::with_seats`]: its ballot, its decline and its
+        // window row are no person's, CC 4.5.13 "an agent has no vote"; read over the rows the election reads)
+        let pp = Persons::over(&pn, self.law, self.spec, None, self.kv()).with_seats(&pn, self.law, self.spec, obj);
         let roster = pp.base(&mem); // R13
         let res: Vec<(usize, R::Key)> = self
             .stay_ends(p, obj)
@@ -718,7 +720,7 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
             return false; // R11, R22
         }
         let rnp: Vec<&R> = rows.iter().map(|&q| self.row(q)).filter(|q| !is_election(self.law, *q)).collect();
-        let pp = Persons::over(&rnp, self.law, self.spec, None, self.kv());
+        let pp = Persons::over(&rnp, self.law, self.spec, None, self.kv()).with_seats(&rnp, self.law, self.spec, &obj);
         for &di in rows {
             let d = self.row(di);
             if d.seat_kind() != SeatKind::Decline || d.election_id().as_ref() != Some(&e) || g.in_past(ai, di) {

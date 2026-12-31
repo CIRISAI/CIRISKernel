@@ -2886,6 +2886,27 @@ signed over the key is no word of it. Only a row that concluded is a word.
   never from a record of the key that is merely held.
 - `seat::person_keys`, the voices of a count, `seat::live_owner`, `seat::founding_reading`, `seat::room_locked_in`,
   `agent_consent` and `mls` read the rule themselves: nothing to pass.
+- **A key the room has seated as a machine signs there as itself.** `seat::machine_seated_in(rows, law, spec, room, key)` answers
+  whether a row among `rows` has seated `key` in `room` as a machine: an `agent` seat, or a seat that the key's own word in its seating
+  row's past makes a machine's place, whether or not that seat still stands. `rows` is the past of the row the key signs, as it
+  concluded; hand it the past you hold for a row that is offered and not held yet, and the same call serves a held row. The kernel
+  reads this itself wherever it reads a voice, an answer or a person's act in a room (a count, a lift, a receipt, a window, a duty
+  holder's lone act, a countersignature, a moderator election, and `seat::persons_over` with `seat::same_person`), so a host passes
+  nothing there. A host asks it for what the kernel does not read through a voice: **a statement placed at the room that the key
+  signs under a person's name is not that person's where this answers true**, at the door and wherever a held statement's voice is
+  read again. A row the key signs as itself is the agent's own and goes on as before. It reads the rows given and nothing beside
+  them, so the answer for a row never changes later.
+  - **What a host shows.** A seat that such a key holds is the key's own, an agent's or a node's seat in that room, and no seat of the
+    person whose list names it: `Seats::placed(scope, room, false)` lists the holders in a machine's place, `Seats::kinds_of` says which
+    kind. A roster for a reader is the persons and, beside them, those keys.
+  - **`seat::persons_over` and `seat::same_person` change with it**: over a room, a key the room has seated as a machine is no key of
+    the person whose list names it.
+  - Not read so in this release: the taking back of a person's row by another key of that person, an acceptance of a seat in that room
+    by the key as the person's device, a grant placed at the room, an affiliation's officers. A vote on a row of its own (an objection, a
+    ballot) is read at the past of the row that counts it.
+- **A founding by a machine's key names the machine's word.** A host that founds a room with a node's or an agent's key names that
+  key's first records in the founding row. A founding that leaves them out gives the key a person's place, so a room that a node's key
+  founds alone concludes; with the record named it concludes nothing, as before (`KEY_KIND.md` 5f).
 - `seat::agent_keys` is unchanged and is NOT a seat's kind: the keys with an `agent` word or an `agent` seat anywhere, which
   `withdraws::WithdrawRow::agent()` is filled from (CC 2.4.1.1 rule 5 needs the owner-binding in the target's own past besides).
 - `seat::is_machine_key`, `seat::is_machine_person` and `seat::machine_of_person` stay for this one release and answer only "has the key

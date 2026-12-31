@@ -54,6 +54,34 @@ overturn it. The same status holds for its reading of points 3 (two rows that gi
   word in the seating row's past; without it the entry concludes nothing for that key.
 - **5b. A count in a room.** The base is the names whose seat is a person's place. The voice of a signature is the name its key speaks for:
   the key's place on that name's list is a person's place (5c), and the name's seat is a person's place.
+  **A key that the room has seated as a machine signs there as itself.** A key that a row in the past of a row has seated in that row's room
+  as a machine gives that row nothing under a person's name: it is no voice, no answer and no act of the person whose list names it, whether
+  or not that seat still stands. A machine's seat here is an `agent` seat, or a seat that the key's own word, in the past of the row that
+  gives it, makes a machine's place. In a room whose rows in that past never seated it so, the key is read by its place on the list. (The
+  Constitution's reading of 2026-12-31 for CC 4.5.4, "in no count and in no base of any count, whatever scope the count reads", and CC
+  4.5.13, "an agent has no vote"; derived, in no edition yet, and its steward may overturn it.) Four things follow from the words:
+  - The seating is read like an end, at the past of the row and never from a row that is merely held (CC 2.6.1.7: "A vote is read in the
+    past of the row it is on"). A seating that arrives later takes no voice from a row already signed, and a row whose past stops before
+    the seating is read by the list.
+  - A removal gives the removed key no voice: neither the room's counted removal, nor a moderator's lone removal, nor the key's own laying
+    down of that seat hands it the person's voice in that room.
+  - The person keeps their voice there under their other keys, and their own seat keeps its place in the base.
+  - The base stays by the list. A seat that such a key holds in a person's place counts as its person's, one member with the person's own
+    seat. The key casts no vote for that seat, so its person has one voice in the room and never two (ruled on CIRISConstitution#224:
+    every count is by person).
+
+  The kernel reads it wherever it reads a voice or a person's act in a room: the count of a counted row, a lift, a count's receipt, a
+  window's answers, a duty holder's lone act, a countersignature, a moderator election (a ballot, a decline, the rows of its window), and
+  where the moderation readings ask whether two keys are one person (`seat.machine_seated`, `seat.rep_of` with `room`).
+
+  AS SHIPPED in 0.18.0, three limits.
+  (i) A vote on a row of its own is read at the past of the row that counts it, not at its own: an objection at the past of the lift row
+  that names it, a ballot at the past of the acceptance that counts it. So a key that the room seated as a machine after it had voted, and
+  before that row, is no voice of it. A window reads each answer at the answer's own past.
+  (ii) A row the kernel does not read through a voice is not read so. The author of a statement placed at the room is the host's to read,
+  with `seat::machine_seated_in`. Not read so at all: the taking back of a person's row by another key of that person, an acceptance of a
+  seat there by the key as the person's device, a grant placed at the room, and an affiliation's officers.
+  (iii) A row the key signs under the person's name and one it signs under its own are both read as the key's own.
 - **5c. A device on a person's list.** A key added by a row with no word of the key in its past is that person's device, whatever record
   of it is held. Where the adding row is the key's word or has it in its past, the key is a machine's there: no voice of the person, none of
   the person's keys, in no count of the list (`machine_key_under_person`).

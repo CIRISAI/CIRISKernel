@@ -1075,6 +1075,20 @@ R74_CASES += [
              ST.offer("hy", "AG", "y", "member", "h", "group", ("h", "aAG", "am"), head=("h",), policy="community_invite",
                       cosigners=("m2", "m3", "y"))], "hy", True, RULE),
 ]
+# THE BASE STAYS BY THE LIST. World 1, and the room's count also admits AG as a member, by a row that names no record of AG: a person's place,
+# and by the list m1's own (one member with m1's seat). Then AG lays its agent's seat down. The room has seated AG as a machine, so AG casts
+# no vote, neither m1's nor one of its own for that seat; m1 speaks under m1's own key, and the room has five persons, never six
+AMG = ST.offer("am", "m1", "AG", "member", "g", "group", ("ag",), head=("ag",), policy="community_invite", cosigners=("m2", "m3", "AG"))
+WAGM = ST.withdraw("wag", "AG", "ag", ("ag", "am"))
+W1BOTH = W1AG + [AMG, WAGM]
+_both = lambda signers: admit_at("ay", ("am",), signers, ("Sm1", "aAG", "wag"))
+R74_CASES += [
+    ("world 1, AG also admitted as a member and its agent's seat laid down: m1, m2 and m3 are three of five (AG's member seat is m1's by "
+     "the list, no sixth member)", W1BOTH + [_both(("m1", "m2", "m3"))], "ay", True, CR.RULE),
+    ("the same room: AG, m2 and m3 are two of five (AG casts no vote for that seat)", W1BOTH + [_both(("AG", "m2", "m3"))], "ay", False, CR.RULE),
+    ("the same room: AG, m1 and m2 are two of five (AG and m1 are not two voices)", W1BOTH + [_both(("AG", "m1", "m2"))], "ay", False, CR.RULE),
+    ("the same room: AG, m1, m2 and m3 are three of five", W1BOTH + [_both(("AG", "m1", "m2", "m3"))], "ay", True, CR.RULE),
+]
 
 # an agent typed ONLY by its owner-binding's target_kind (CC 8.3.4: the one kind reading, registered_agents): the same room, no registered record
 AGBIND = ST.offer("bagk", "AG", "m1", "owner", "AG", "self", ("g",), cosigners=("m1",), target_kind="agent")
@@ -2867,7 +2881,7 @@ LINE_CASES += [
 
 PLANTS = ("one_head_unread", "two_records_two_rosters", "one_head_merges_rows", "renewal_not_genesis_head", "self_voice_counted_together",
           "reader_void_roster_unread", "person_evict_unread", "person_first", "person_any_kind", "person_end_unread", "concurrent_eviction_unread",
-          "persons_unread", "base_by_key", "revoked_voice_kept", "seated_agent_speaks", "seated_end_gives_voice", "lift_author_device", "genesis_unread",
+          "persons_unread", "base_by_key", "revoked_voice_kept", "seated_agent_speaks", "seated_end_gives_voice", "seated_key_own_seat", "lift_author_device", "genesis_unread",
           "fold_lift_by_key", "fold_author_by_key", "remover_counted_over", "opener_withdrawal_voter", "opener_withdrawal_by_key",
           "apart_by_key", "person_keys_by_offer", "nodes_by_offer", "nodes_two_owners_kept", "nodes_revocation_unread",
           "evicted_genesis_speaks", "seated_key_founds",

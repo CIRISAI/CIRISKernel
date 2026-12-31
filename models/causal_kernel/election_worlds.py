@@ -88,14 +88,14 @@ def _open(rows):
             heads = tuple(x.get("head", ()))
             sub = [q for q in P if q["id"] in heads or any(pst(q["id"], h) for h in heads)]
             mem = ST.members_at(sub, pst, obj, heads, "member") - ST.members_at(sub, pst, obj, heads, ST.AGENT) if heads else frozenset()
-            roster = ST.as_persons(mem, P, obj)
+            roster = ST.as_persons(mem, P, obj, room=obj)
             cur_new = {q["id"]: q for q in P}
             mine = [q for q in P if q.get("of") == E and q["kind"] in ("ballot", "decline")] + \
                    [q for q in (cur[i] for i in up(r["id"]) if i in cur) if q.get("of") == E and q["kind"] in ("ballot", "decline")]
             ids = {q["id"] for q in mine}
             wds = [q for q in P if q["kind"] == "withdraw" and q.get("target") in ids]
             ends = ST.stay_ends([q for q in P if q["kind"] == "withdraw"], byP, lambda a, w: a["id"] in byP and pst(a["id"], w["id"]), held=P)
-            res = [w for w, k, g in ends if g == obj and ST.person_for(k, roster, P, byP, obj) is not None]
+            res = [w for w, k, g in ends if g == obj and ST.person_for(k, roster, P, byP, obj, room=obj) is not None]
             st = tuple(sorted(ids | {q["id"] for q in wds} | {w["id"] for w in res}))
             x["set"] = st
             x["names"] = tuple(x["names"]) + tuple(i for i in st + heads + ("wh:" + x["id"], "wl:" + x["id"]) if i not in x["names"])

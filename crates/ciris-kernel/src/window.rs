@@ -609,10 +609,8 @@ fn voice_of_key_at_row<R: WindowRow, S: CutSpec<R>>(
     // a key that a row in `r`'s own past has seated in this room as a machine signs `r` as itself (`KEY_KIND.md` 5b): the seating is
     // read like an end, at the row's past and nowhere else, so a seating that arrives later takes no voice from a row already signed
     let near: Vec<&R> = rows.iter().copied().filter(|q| q.id() == r.id() || past(q.id(), r.id())).collect();
-    seat::Persons::over(&rs, law, spec, Some(obj), kv)
-        .with_seats(&near, law, spec, obj)
-        .voice(k)
-        .ok_or_else(|| k.clone())
+    let at_r = seat::Persons::over(&rs, law, spec, Some(obj), kv).with_seats(&near, law, spec, obj);
+    at_r.voice(k).ok_or_else(|| k.clone())
 }
 
 /// Whether the signer of row `r` is one of the seated `ms` of a count over `obj`: by key over a device list or a voice's key
@@ -675,11 +673,9 @@ fn table_outcome<R: WindowRow, S: CutSpec<R>, D>(
     let ends: Vec<&R> = x.rows.iter().copied().filter(|q| is_end(q)).collect();
     let links: Vec<&R> = x.rows.iter().copied().filter(|q| !is_end(q) && q.self_revocation().is_none()).collect();
     // a key that a row has seated in this room as a machine signs here as itself, whatever list names it (`KEY_KIND.md` 5b;
-    // [`seat::Persons::with_seats`]). The seating is read like an end, at a row's own past: for a base at the past of the head the
-    // request names, for a voice at the past of the row the voice is on. So an answer signed before the seating stands
-    let head_near: Vec<&R> =
-        x.rows.iter().copied().filter(|q| x.head.iter().any(|h| q.id() == h || (x.past)(q.id(), h))).collect();
-    let pp = seat::Persons::over(&links, x.law, x.spec, Some(&x.obj), kv).with_seats(&head_near, x.law, x.spec, &x.obj);
+    // [`seat::Persons::with_seats`]). The seating is read like an end, at the past of the row the voice is on (`voice_on`), so an
+    // answer signed before the seating stands. The bases are read by the list: a seat such a key holds is its person's
+    let pp = seat::Persons::over(&links, x.law, x.spec, Some(&x.obj), kv);
     let at_row: core::cell::RefCell<BTreeMap<Vec<R::Id>, alloc::rc::Rc<seat::Persons<'_, R>>>> = Default::default();
     // the persons a voice on row `rid` reads: the links, and the ends in that row's past
     let persons_at = |rid: &R::Id| -> alloc::rc::Rc<seat::Persons<'_, R>> {

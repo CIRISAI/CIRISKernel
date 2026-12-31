@@ -152,6 +152,31 @@ _wwD = ST.withdraw("wwD", "D", "wD", ("wD",))
 case("B06", "a withdrawal of a withdrawal revives nothing",
      [G5, LM] + NH5 + [_wD, _bD2, _wwD, acc("eb", "B", NIDS5 + ("wD", "bD2", "wwD"))] + WIN, MOD("B"), "R9")
 _h = NH5[:4] + [wb("be", "E", "C", of=eid("zz"))]
+# a key the room has seated as a machine signs there as itself (KEY_KIND.md 5b; CC 4.5.13 "an agent has no vote"): the room's count
+# admits D's device d2 as an agent before A lays the duty down. d2's ballot is no ballot of D; D still votes under D's own key
+_ND2 = ("lm", "ad2", "agd")
+AGD2 = ST.offer("agd", "A", "d2", "agent", "g", "group", ("g", "ad2"), head=("g",), policy="community_invite", cosigners=("B", "C", "d2"))
+LMD2 = ST.withdraw("lm", "A", "g", ("g", "agd"), scope="moderate")
+B5D2 = [wb("ba", "A", "B", names=_ND2), wb("bb", "B", "B", names=_ND2), wb("bc", "C", "C", names=_ND2), wb("be", "E", "C", names=_ND2)]
+
+
+def d2world(extra):
+    rows = [SD, D2, GD, AGD2, LMD2] + B5D2 + list(extra)
+    return rows + [acc("ec", "C", ids(B5D2) + ids(extra), names=_ND2, head=("agd",))] + WIN
+
+
+case("B10", "a device the room has seated as an agent casts no ballot of its person: B 2, C 2",
+     d2world([wb("bd2", "d2", "C", names=_ND2)]), NOMOD("C"), "R9, R13")
+case("B11", "that person still votes under their own key: C has C, D, E",
+     d2world([wb("bd", "D", "C", names=_ND2)]), MOD("C"), "R9")
+_bdD = wb("bd", "D", "C", names=_ND2)
+case("B12", "the ballot window's rows signed by that device are no member's: the window is not run, C is not seated",
+     [SD, D2, GD, AGD2, LMD2] + B5D2 + [_bdD, acc("ec", "C", ids(B5D2) + ("bd",), names=_ND2, head=("agd",))] + window(signer="d2"),
+     NOMOD("C"), "R19")
+_b3D = [wb("ba", "A", "D", names=_ND2), wb("bb", "B", "D", names=_ND2), wb("bc", "C", "D", names=_ND2)]
+case("B13", "a decline signed by that device beside D's acceptance is no decline of D: D is seated",
+     [SD, D2, GD, AGD2, LMD2] + _b3D + [acc("ed", "D", ids(_b3D), names=_ND2, head=("agd",)), FX.decline("dd", "d2", names=_ND2)] + WIN,
+     MOD("D"), "R22")
 case("B07", "a ballot naming another election is kept and not counted: B 2, C 2",
      [G5, LM] + _h + [acc("ec", "C", ids(_h[:4])), acc("eb", "B", ids(_h[:4]))] + WIN, NOMOD("C", "B"), "R7 (E9)")
 case("B08", "a set that holds a ballot of another election is not the set",
@@ -590,6 +615,7 @@ PLANTS = [
     ("early_past_unread", "early_past_unread", "R19 the early close not read in a later row's past"),
     ("lock_any_kind", "lock_any_kind", "R28 every kind of room locked"),
     ("agent_holder_counted", "agent_holder_counted", "R26 a registered agent's duty seat holds the duty"),
+    ("seated_agent_speaks", "seated_agent_speaks", "R9 a device the room has seated as an agent casts its person's ballot"),
     ("shortcut_agent_unread", "shortcut_agent_unread", "R26 an agent-only founding takes the shortcut (not locked)"),
     ("late_decline_unseats", "late_decline_unseats", "R22 a decline that has the acceptance in its past unseats it"),
     ("concurrent_decline_unread", "concurrent_decline_unread", "R22 a decline concurrent with the acceptance seats"),

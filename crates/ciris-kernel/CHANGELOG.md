@@ -40,9 +40,24 @@ afterwards that it is a machine's takes nothing back, whichever of the person's 
 - **`seat::person_at`** answers the key itself for a key whose every place on a list is a machine's (an agent's voice's own room key; a key
   added by a row that has its word in its past), as the voices of a count already read it.
 
+**A key the room has seated as a machine signs there as itself** (`KEY_KIND.md` 5b; the Constitution's reading of 2026-12-31 for CC 4.5.4
+and CC 4.5.13). A key that a row in the past of a row has seated in that row's room as a machine (an `agent` seat, or a seat that the
+key's own word in its seating row's past makes a machine's place) gives that row nothing under a person's name: no voice, no answer, no
+act of the person whose list names it, whether or not that seat still stands. In a room that never seated it so, it is read by its place
+on the list. The seating is read at the row's own past, so a seating that arrives later takes no voice from a row already signed. The
+base stays by the list: a seat such a key holds in a person's place counts as its person's, so the person has one voice and never two.
+Up to 0.17.0 an agent's key never spoke for the person whose list named it, by its seat over any room or by any held record of it; the
+place rule takes the held record away, and this keeps the room's own agent out of every count, window, election and duty of that room.
+The crate reads it in the count of a counted row, a lift, a count's receipt, a window's answers, a duty holder's lone act, a
+countersignature, a moderator election (a ballot, a decline, the rows of its window) and `seat::persons_over` (what the moderation
+readings and a host compare two keys by). Not read so in this release: the taking back of a person's row by another key of that person,
+an acceptance of a seat, a grant placed at the room, an affiliation's officers; and a vote on a row of its own is read at the past of
+the row that counts it.
+
 **New.** `seat::word_of` (a row as a key's own word), `seat::kinds_at` (a key's kinds at the row that places it: what a host fills a
 caller's fact of a key's kind from), `seat::kinds_at_in` (the same from a row with its past alone, for a host that states a seating
-row's scope itself), `Seats::kinds_of`, `Seats::placed`.
+row's scope itself), `Seats::kinds_of`, `Seats::placed`, `seat::machine_seated_in` (whether a row among the rows given has seated a
+key in a room as a machine: what a host asks for a statement placed at that room that the key signs under a person's name).
 
 **What a host does** (ADOPTING, "A key's kind, by its place").
 - Take the middle pass of 0.17.0 out. `seat::needs_middle_pass` answers `false` and `Links::ends_only` reads nothing; both stay for this one
@@ -55,6 +70,9 @@ row's scope itself), `Seats::kinds_of`, `Seats::placed`.
   answers `agent` at that row, and never from a record that is merely held or held later.
 - A row that gives a machine its place names the machine's word: its `node` or `agent` record, or the owner-binding it cosigned. Without it
   the entry gives a person's place, or for a node listed in an infrastructure founding nothing.
+- A statement placed at a room that a key signs under a person's name is not that person's where
+  `seat::machine_seated_in(rows, law, spec, room, key)` answers true over the statement's own past. The kernel reads a voice, an answer
+  and a person's act so itself; the author of content it does not.
 
 **What it costs** (the Constitution's words, shortened). A machine whose rows never carry its word reads as a person's, as a fresh `user`
 key does. A key can read as a person's in one room and a machine's in another. A key seated as a person's whose word turns up later

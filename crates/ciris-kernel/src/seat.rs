@@ -2928,7 +2928,9 @@ pub fn persons_over<'a, R: SeatRow + 'a, S: CutSpec<R>>(
     obj: &ObjOf<R>,
 ) -> Persons<'a, R> {
     let rows: Vec<&'a R> = c.cs().iter().map(|&i| c.g.row(i)).collect();
-    Persons::over(&rows, law, spec, Some(obj), kv_of::<R, _>(spec))
+    // (a key the room has seated as a machine is itself there, [`Persons::with_seats`]: it lays down no moderator's act as the person
+    // whose list names it)
+    Persons::over(&rows, law, spec, Some(obj), kv_of::<R, _>(spec)).with_seats(&rows, law, spec, obj)
 }
 
 /// Keys `a` and `b` are one person in `pp` ([`persons_over`]). `moderation.py` `same_person`.
@@ -7229,6 +7231,11 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
                         let wr: &R = f.weights.unwrap_or(r);
                         let rows: Vec<&R> = p.rows().collect();
                         let pp = Persons::over(&rows, self.law, self.spec, r.obj().as_ref(), kv_of::<R, _>(self.spec));
+                        // (the counted row's own past: a key the room has seated as a machine signs there as itself)
+                        let pp = match r.obj() {
+                            Some(room) => pp.with_seats(&rows, self.law, self.spec, &room),
+                            None => pp,
+                        };
                         let (mem, v) = pp.count(&mem, &v, None, &apart);
                         if !is_lift(self.law, &|i| p.get(i), r, pol) && !apart.is_empty() && v.len() < 2 {
                             return false; // a bound admission needs two voices (R4)
@@ -11169,8 +11176,8 @@ impl<'r, R: SeatRow + 'r> Persons<'r, R> {
     /// of the list's person, whether or not that seat still stands (`KEY_KIND.md` 5b; the Constitution's reading of 2026-12-31 for
     /// CC 4.5.4 "in no count and in no base of any count" and CC 4.5.13 "an agent has no vote"). `near` is the past of the row the
     /// key signs: a seating that the row does not have in its past changes nothing on it, as an end changes nothing. Only a key
-    /// that some list gives another person's name can be changed by this, so nothing is read where there is none. The reference
-    /// is `seat.rep_of` with `room`.
+    /// that some list gives another person's name can be changed by this, so nothing is read where there is none. Only the voice
+    /// changes: a base is read by the list ([`Persons::member`]). The reference is `seat.rep_of` with `room`.
     pub(crate) fn with_seats<S: CutSpec<R>>(mut self, near: &[&R], law: &SeatLaw, spec: &S, room: &ObjOf<R>) -> Self {
         if self.keys {
             return self;
@@ -11305,11 +11312,15 @@ impl<'r, R: SeatRow + 'r> Persons<'r, R> {
     /// The member key `k` counts as in a base: a key of exactly one self roster is its person, any other key
     /// itself (a revoked key, a key of two rosters, are still members; they are no voice). Seats are told apart as the
     /// row's own past does: a device link from outside it merges no two seats the room gave.
+    ///
+    /// A key the room has seated as a machine ([`Persons::with_seats`]) is read by the list here: a seat it holds in a person's place
+    /// counts as its person's, one member with the person's own seat. Its voice is not the person's ([`Persons::voice`]), so the person
+    /// speaks for that seat under another key and has one voice, never two.
     pub fn member(&self, k: &R::Key) -> R::Key {
-        if self.keys || self.seated.contains(k) {
+        if self.keys {
             return k.clone();
         }
-        self.near.member(k)
+        self.near.member(k) // (by the list, also for a key the room has seated as a machine)
     }
 
     /// The persons a base counts as, one member each.
@@ -11413,20 +11424,21 @@ fn machine_seated_keys<R: SeatRow, S: CutSpec<R>>(
 ) -> BTreeSet<R::Key> {
     let mut out = BTreeSet::new();
     let Obj::Row(rid) = room else { return out };
-    let by: BTreeMap<&R::Id, &R> = near.iter().map(|q| (q.id(), *q)).collect();
-    let get = |i: &R::Id| by.get(i).copied();
-    if !by.contains_key(rid) || is_self_kind(kind_of(law, &get, room)) {
-        return out;
-    }
     // the rows that can have seated a key there: the room's founding record and its counted admissions
     let seating = |q: &R| {
         q.seat_kind() == SeatKind::Offer
             && q.obj().as_ref() == Some(room)
             && (q.conf() == Some(Conf::Group) || q.id() == rid)
     };
+    // (the cheap test first: nothing more is read where no such row lists one of the keys)
     let keys: BTreeSet<&R::Key> =
         near.iter().copied().filter(|q| seating(q)).flat_map(|q| q.to().iter()).filter(|k| only.contains(*k)).collect();
     if keys.is_empty() {
+        return out;
+    }
+    let by: BTreeMap<&R::Id, &R> = near.iter().map(|q| (q.id(), *q)).collect();
+    let get = |i: &R::Id| by.get(i).copied();
+    if !by.contains_key(rid) || is_self_kind(kind_of(law, &get, room)) {
         return out;
     }
     let all = concluded_in(spec.order(), near.iter().copied());
