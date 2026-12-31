@@ -358,7 +358,7 @@ plant "an agent's key is counted over in a count" src/seat.rs '    persons(m, &a
     m.extend(agents_at_with(p, law, spec, obj, heads, scope, cache));
     m
 }'
-plant "an agent's key is counted over in a window"    src/window.rs 'let all = self.live(persons(sets[0].clone(), &agents));' 'let all = self.live(sets[0].union(&agents).cloned().collect());'
+plant "an agent's key is counted over in a window"    src/window.rs 'let all = self.live(persons(sets[0].0.clone(), &agents));' 'let all = self.live(sets[0].0.union(&agents).cloned().collect());'
 plant "an agent holding a duty bars the lone holder" src/seat.rs '    let held = persons(seats.holders("duty", &obj, None), &seats.holders(AGENT, &obj, None));' '    let held = seats.holders("duty", &obj, None);'
 plant "the roster leaves out the agents"              src/seat.rs '        m.extend(self.holders(AGENT, o, None));' ''
 plant "a lone removal's end unread"                 src/seat.rs 'None => out_of_force(c, law, spec, own, &by, &unseats, cache.unwrap_or(&local)),' 'None => BTreeSet::new(),'
@@ -1538,23 +1538,15 @@ plant "place: a list with several first records takes its kind from the one with
 plant "place: the seats at a row's heads read only the first record a row names (first_records_by_name)" src/seat.rs '            || first_record(q)
             || g.row(q).seat_kind() == SeatKind::Withdraw' '            || g.row(q).seat_kind() == SeatKind::Withdraw'
 plant "place: a list change's standing reads only the first record it names (first_records_by_name)" src/seat.rs 'rows.iter().copied().filter(|&x| anc.contains(&x) || first_record(x)).collect()' 'rows.iter().copied().filter(|&x| anc.contains(&x)).collect()'
-plant "place: a member whose seat is an agent's place is counted in a window's base" src/seat.rs '        out.extend(seats.placed("member", obj, true));
-        if scope != "member" {
-            out.extend(seats.placed(scope, obj, true));
-        }' '        if scope != "member" {
-            out.extend(seats.placed(scope, obj, true));
-        }'
-plant "place: a key whose place on a list is a machine's is counted in a window over the list" src/seat.rs '        out.extend(seats.placed(list_scope, obj, false));
-    } else {
-        out.extend(seats.placed("member", obj, true));' '    } else {
-        out.extend(seats.placed("member", obj, true));'
+plant "place: a member whose seat is an agent's place is counted in a window's base" src/seat.rs '    let member_places = if list { BTreeSet::new() } else { seats.placed("member", obj, true) };' '    let member_places: BTreeSet<R::Key> = BTreeSet::new();'
+plant "place: a key whose place on a list is a machine's is counted in a window over the list" src/seat.rs '                out.extend(seats.placed(own.as_ref().map_or(*scope, |w| w.as_ref()), obj, false));' ''
 plant "place: the seats at a window's heads read only the first record a row names (first_records_by_name)" src/seat.rs '                    || first_record(q)
                     || q.seat_kind() == SeatKind::Withdraw' '                    || q.seat_kind() == SeatKind::Withdraw'
 plant "place: a node's seat is counted in a window's base" src/seat.rs '    for sc in [AGENT, NODE] {
         if has(sc) {
-            out.extend(seats.holders(sc, obj, None));' '    for sc in [AGENT] {
+            machines.extend(seats.holders(sc, obj, None));' '    for sc in [AGENT] {
         if has(sc) {
-            out.extend(seats.holders(sc, obj, None));'
+            machines.extend(seats.holders(sc, obj, None));'
 plant "place: an agent's seat is given to a key that holds a person's seat in the room (agent_seat_over_person)" src/seat.rs '                && person_seated(p, law, spec, r, cache)' '                && false
                 && person_seated(p, law, spec, r, cache)'
 plant "next names: the list's other first records are not named (next_names_first_records_left_out)" src/seat.rs '                if !in_past(i) && founding_family(law, g.row(i)).as_ref() == Some(&family) {' '                if false && !in_past(i) && founding_family(law, g.row(i)).as_ref() == Some(&family) {'
