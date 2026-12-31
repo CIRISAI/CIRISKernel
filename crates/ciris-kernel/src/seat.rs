@@ -8905,7 +8905,7 @@ fn name_kinds<R: SeatRow, S: CutSpec<R>>(
     let pass = spec.links().and_then(|l| l.pass_rows());
     let mut all: Vec<&R> = Vec::new();
     let mut seen: BTreeSet<&R::Id> = BTreeSet::new();
-    for q in held().chain(beside.iter().copied()).chain(pass.iter().flat_map(|p| p.rows().iter().copied())) {
+    for q in held().chain(beside.iter().copied()).chain(pass.iter().flat_map(|p| p.concluded().iter().copied())) {
         if seen.insert(q.id()) {
             all.push(q);
         }
@@ -9021,7 +9021,7 @@ pub(crate) fn unstanding<R: SeatRow, S: CutSpec<R>>(
             .copied()
             .chain(spec.held_records().iter().copied())
             .chain(beside.iter().copied())
-            .chain(pass.iter().flat_map(|p| p.rows().iter().copied()))
+            .chain(pass.iter().flat_map(|p| p.concluded().iter().copied()))
     };
     let founders: BTreeSet<&R::Key> = wide().filter(|q| founds(q)).map(|q| q.signer()).collect();
     if founders.is_empty() {
@@ -11347,7 +11347,7 @@ struct PassRows<'l, 'a, R: Row> {
 }
 
 impl<'a, R: Row> PassRows<'_, 'a, R> {
-    fn rows(&self) -> &[&'a R] {
+    fn concluded(&self) -> &[&'a R] {
         &self.links.pass
     }
 }

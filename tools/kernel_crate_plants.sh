@@ -1464,6 +1464,9 @@ plant "list memo: a landing is kept without the rows it is judged in" src/seat.r
     (g.row(i).id().clone(), rows, g.order().to_vec())'
 plant "list memo: a landing is judged again in every reading" src/seat.rs '    let known = memo.landings.borrow().get(&key).copied();' '    let known: Option<bool> = None;'
 plant "list memo: the spec a landing is judged by is not handed the memo" src/cut.rs '        self.inner.landing_stands_in(c, law, l, self.memo, cut_counts)' '        self.inner.landing_stands(c, law, l, cut_counts)'
+# (a list with removals. No plant drops every kept count: the one-day changes of the test above then take a quarter of an hour to fail)
+plant "list memo: a removal is counted again in every reading" src/seat.rs '    let known = memo.counts.borrow().get(&key).copied();' '    let evicts = g.row(qi).policy().is_some_and(|w| w.as_ref() == "self_roster_evict");
+    let known = memo.counts.borrow().get(&key).copied().filter(|_| !evicts);'
 # (no plant for the reading state in the key of a kept count: the rows of the key already differ wherever the state does, in every case
 # and random world tried; it is kept so that an answer never rests on that)
 plant "a self roster's change read over the community seats" src/seat.rs 'if is_self_kind(kind_of(law, &get, room)) {' 'if false && is_self_kind(kind_of(law, &get, room)) {'

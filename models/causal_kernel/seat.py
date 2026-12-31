@@ -8276,7 +8276,6 @@ def machine_kinds(P, k, extra=(), identity=False, reader=None):
     S0, SL = [None], [None]
 
     def lists0():                       # the rows of the lists and of the keys among `wide`, where `wide` holds more than the rows read
-        if "name_ends_whole_set" in MUT: return None
         if SL[0] is None:
             by = {q["id"]: q for q in wide}
             keep = [q for q in wide if _list_row(q, by)]
