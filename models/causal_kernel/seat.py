@@ -8206,6 +8206,8 @@ def word_of(q):
     if q.get("obj") == q["id"]:                         # the first record of a list: the record of its first key
         k = q["signer"]
         if "_family_kinds" in q: ident = q["_family_kinds"]      # a head read for several first records (one_head_state): what every one says
+        # MUTATION agent_voice_counted: the first record of a voice is no word of its first key (an agent's voice is a voice in a count)
+        if "agent_voice_counted" in MUT and KINDS.get(q.get("scope")) == "voice": return None
         return (k, ident) if ident and KINDS.get(q.get("scope")) in SELF_KINDS and k in q["to"] else None
     k = q.get("obj")
     if k is None or (q["signer"] != k and "typing_signer_unread" not in MUT): return None
