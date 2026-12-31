@@ -1497,6 +1497,23 @@ plant "one head: a removal is asked of the graph's own past for a list's first r
 # LIST_CASES, check_node_claims.py N5.16 to N5.19)
 plant "key kind: any record of a voice's first room key types the voice" src/seat.rs '        .any(|q| q.conf() == Some(Conf::Own) && q.to().contains(k) && q.signer() == k && self_founding(law, *q));' '        .any(|q| q.conf() == Some(Conf::Own) && q.to().contains(k) && q.signer() == k && q.scope().is_some_and(|s| s.as_ref() == "self") && self_founding(law, *q));'
 plant "key kind: a voice whose first room key was taken off and then says agent owns nothing" src/seat.rs '        if !names_a_list || machine_of_person(law, spec, rows, &[], owner) {' '        if true {'
+# the NAME of a person or a voice in a room is typed by what stands, and a host reads with the passes (0.17.0; check_key_kind.py NAME_CASES,
+# check_family_lone_admit.py 41b to 41d)
+plant "names: a first key's record that does not stand takes the person's seat in a room" src/seat.rs 'key_records_named(spec, cs.iter().map(|&i| g.row(i)), off())' 'key_records_named(spec, cs.iter().map(|&i| g.row(i)), &BTreeSet::new())'
+plant "names: a founding's duty entry is asked the key ask" src/seat.rs '    let (held, dropped) = entries_read(spec, rows, r, &agents, &named);' '    let (held, dropped) = entries_read(spec, rows, r, &agents, &recs);'
+plant "names: the duty seat of a name is asked the key ask" src/seat.rs 'registered_agents_named(law, c.cs().iter().map(|&q| g.row(q)), off());' 'registered_agents_named(law, c.cs().iter().map(|&q| g.row(q)), &BTreeSet::new());'
+plant "names: a count's base in a room is asked the key ask" src/seat.rs '        out.extend(registered_agents_held_named(law, spec, rows.iter().copied(), &unstanding(law, spec, &rows, &[])));' '        out.extend(registered_agents_held(law, spec, rows.iter().copied()));'
+plant "names: the members at a row's heads read no end beside the heads' pasts" src/seat.rs '    let seats = Seats::build_named(&sc, law, spec, cache, &off);' '    let seats = Seats::build(&sc, law, spec, None, None, cache);'
+plant "names: the lock's duty holders are asked the key ask" src/seat/vote.rs '        let registered = super::registered_agents_held_named(self.law, self.spec, rows.iter().copied(), &off);' '        let registered = super::registered_agents_held(self.law, self.spec, rows.iter().copied());'
+plant "names: the subject of a family's lone admission is asked the key ask" src/window.rs '    if seat::registered_agents_named(law, refs.iter().copied(), &seat::unstanding(law, spec, &refs, &[])).contains(k) {' '    if seat::registered_agents(law, refs.iter().copied()).contains(k) {'
+plant "names: the rows of the pass before are not handed on with the links" src/seat.rs '            pass: held.clone(),' '            pass: Vec::new(),'
+plant "names: the middle pass reads a row's past as the linked pass does" src/seat.rs '        if self.whole {
+            return rule(p); // the middle pass: every row asked again, its whole past read' '        if false {
+            return rule(p); // the middle pass: every row asked again, its whole past read'
+plant "names: the middle pass is never asked for" src/seat.rs '    kinds.values().any(|(key, name)| key != name)' '    kinds.values().any(|(key, name)| key != name) && false'
+# (no plant for the lock's shortcut reading names by the key ask: it only says "not locked" sooner, and tests/vote_shortcut.rs holds it equal to
+# the full reading; none for the typing rows in the memo key of the members at a head, which no case reads twice with two pasts in one walk; none
+# for reading which removals landed from the whole set in place of the lists' own rows: that reading asks itself and never ends)
 # (no plant for a node's key that two persons' lists hold, nor for own_key_live: no case has a machine's key on two lists, and a key that is its
 # own takes back its own row either way)
 # whom a room's key reached, and who may mint (0.16.2; check_epoch.py's and check_key_grant.py's plants)
@@ -2406,9 +2423,11 @@ plant "node claims: an end that names the act as trusted is not spared" src/seat
 # vote" and Trust + serve), caught by: tests/founding.rs
 plant "a node signature on a founding is a founder voice (CC 3.2 Infrastructure does not vote)" src/seat.rs '    recs.get(k).is_some_and(|rs| rs.iter().any(|&(n, a)| n || a))' '    recs.get(k).is_some_and(|rs| rs.iter().any(|&(_, a)| a))'
 plant "a key is no person only where every held key record of it says node or agent" src/seat.rs '    recs.get(k).is_some_and(|rs| rs.iter().any(|&(n, a)| n || a))' '    recs.get(k).is_some_and(|rs| !rs.is_empty() && rs.iter().all(|&(n, a)| n || a))'
-plant "a key identity type is read from the founding own past, not from the key records held" src/seat.rs '    for &q in spec.held_records() {' '    for &q in spec.held_records().iter().take(0) {'
-plant "a founder listed in a room that is not infrastructure is seated though its key is a node (CC 3.2 Trust + serve)" src/seat.rs '                return node_typed(k); // a founder listed in a room that is not infrastructure' '                return false; // a founder listed in a room that is not infrastructure'
-plant "an admission of a node key to a room that is not infrastructure seats it (CC 3.2 Trust + serve)" src/seat.rs '            node_typed(k) // a later admission of a node key' '            false // a later admission of a node key'
+plant "a key identity type is read from the founding own past, not from the key records held" src/seat.rs '    for &q in spec.held_records() {
+        // the records the reader holds beside the rows' '    for &q in spec.held_records().iter().take(0) {
+        // the records the reader holds beside the rows'
+plant "a founder listed in a room that is not infrastructure is seated though its key is a node (CC 3.2 Trust + serve)" src/seat.rs '                return node_named(k); // a founder listed in a room that is not infrastructure' '                return false; // a founder listed in a room that is not infrastructure'
+plant "an admission of a node key to a room that is not infrastructure seats it (CC 3.2 Trust + serve)" src/seat.rs '            node_named(k) // a later admission of a node key' '            false // a later admission of a node key'
 plant "an infrastructure founding stands though a listed person did not sign it (CC 3.1.3.2 A node at founding)" src/seat.rs '    r.to().iter().any(|k| !signed_by(r, k) && !machine_of_person(law, spec, &rows, &rows, k))' '    { let _ = &rows; false }'
 plant "an infrastructure founding seats a listed node only where the node signed it (CC 3.1.3.2 A node at founding)" src/seat.rs '                && !signed_by(o, k) // a node never signs the founding' '                && false'
 plant "a node that signed an infrastructure founding is seated as a founder (CC 3.2 Infrastructure does not vote)" src/seat.rs '            if infra_founding(o) && node_typed(k) && !scopes.is_empty() {' '            if false {'
@@ -2899,7 +2918,7 @@ plant 'lone admit: no acceptance is asked (acceptance_unread)' src/window.rs '  
 plant 'lone admit: the proposer'\''s seat ended in the landing'\''s past is not read (proposer_end_unread)' src/window.rs 'if !seated(o, &refs, &past, law, spec, &mem, &obj) {' 'if false {'
 plant 'lone admit: the proposer'\''s seat is read by key, not person (lone_proposer_by_key)' src/window.rs 'if !seated(o, &refs, &past, law, spec, &mem, &obj) {' 'if !mem.contains(o.signer()) {'
 plant 'lone admit: the proposal is not vouched (any_member_opens)' src/window.rs 'if !seat::proposal_vouched(g, &rows, law, spec, pi, o, &obj, Some(memo)) {' 'if false {'
-plant 'lone admit: an agent subject seats (agent_subject_seats)' src/window.rs 'if seat::registered_agents(law, refs.iter().copied()).contains(k) {' 'if false {'
+plant 'lone admit: an agent subject seats (agent_subject_seats)' src/window.rs 'if seat::registered_agents_named(law, refs.iter().copied(), &seat::unstanding(law, spec, &refs, &[])).contains(k) {' 'if false {'
 plant 'lone admit: the founder role seats (role_unread)' src/window.rs 'if seat::role_of(o).is_some_and(|w| w.as_ref() != "member") {' 'if false {'
 plant 'lone admit: a person already seated is seated again (second_landing_seats)' src/window.rs '    if mem.contains(k) {
 ' '    if false {
@@ -3449,9 +3468,9 @@ plant 'kind: the last record held wins' src/seat.rs '    recs.get(k).is_some_and
 }' '    recs.get(k).is_some_and(|rs| rs.last().is_some_and(|&(n, a)| n || a))
 }'
 plant 'kind: a lone key whose record is out of its end'\''s past is a person'\''s' src/seat.rs '    if !founds_person {
-        return true;
+        return kinds(&typed);
     }' '    if !founds_person {
-        return false;
+        return (false, false);
     }'
 plant 'kind: any owner-binding types its key' src/seat.rs '            Some(MachineKind::Agent) => Some((k, false, true)),
             _ => None,' '            _ => Some((k, false, true)),'
@@ -3463,8 +3482,8 @@ plant 'kind: a row another key signed types the key' src/seat.rs '    if q.signe
         return None;
     }
     if q.scope().is_some_and(|s| s.as_ref() == "registered") {'
-plant 'kind: the person is typed by any record of its key, standing or not' src/seat.rs '        ends.iter().flatten().all(|&e| end_reaches(&c, e, i))' '        true'
-plant 'kind: an end reaches only by its past, trusted_through unread' src/seat.rs '        ends.iter().flatten().all(|&e| end_reaches(&c, e, i))' '        ends.iter().flatten().all(|&e| c.g.in_past(i, e))'
+plant 'kind: the person is typed by any record of its key, standing or not' src/seat.rs '            ends.iter().all(|&e| end_reaches(&c, e, i))' '            true'
+plant 'kind: an end reaches only by its past, trusted_through unread' src/seat.rs '            ends.iter().all(|&e| end_reaches(&c, e, i))' '            ends.iter().all(|&e| c.g.in_past(i, e))'
 # retired: 'kind: an eviction a standing return undid still ends the key' (a genesis key is never seated again, D9, so the clause changes no answer here)
 plant 'kind: the key ask reads the standing rule' src/seat.rs '    machine_of_key::<R>(&agents, &recs, k)
 }

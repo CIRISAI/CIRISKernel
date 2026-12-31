@@ -143,6 +143,10 @@ PLANTS = [
     ("list_founder_typed_out", "a first key taken off its list, then typed: the list stays as it was"),
     ("key_standing_read", "p1 evicted, then p1 signs an agent record"),
     ("voice_standing_unread", "a voice's first room key taken off its list, then typed: no key of the voice"),
+    ("name_standing_unread", "a first key off its list, then typed: the person keeps the seat"),
+    ("name_ends_beside_unread", "a first key off its list, then typed: the removal is read beside the room's head"),
+    ("middle_pass_unread", "two others alone, the vote not naming the removal: not met"),
+    ("link_ends_unread", "the third key votes: the removal is read beside the vote in the linked pass"),
 ]
 
 
@@ -313,7 +317,7 @@ def fixture(with_refs):
         got, S = list_view(rows, held, want, state=True)
         out.append({"name": name, "rows": with_refs(S.rows, refs), "held": with_refs(list(held), refs), "refs": refs,
                     "probes": [{"ask": a, "key": k, "reader": None, "want": got[(a, k)]} for a, k in sorted(want)]})
-    return {"source": "models/causal_kernel/check_key_kind.py", "cases": out, "terms": term_fixture(with_refs)}
+    return {"source": "models/causal_kernel/check_key_kind.py", "cases": out, "terms": term_fixture(with_refs), "names": name_fixture(with_refs)}
 
 
 # ---- the agent recognition reads the same ask (seat.registered_agents, agent_keys_of, agents_at; the consent reading) ----------------------------
@@ -478,6 +482,103 @@ LIST_CASES = [
 ]
 
 
+# ---- the NAME of a person or a voice in a ROOM (0.16.5; KEY_KIND.md 3g; CC 8.3.4: a record "types the identity the key founded ... only where
+# it stands against the key's own ends"). The room of four above: p1 with three keys, the first taken off by the two others; p2 the moderator,
+# in the second world with three keys of its own, the first taken off. A record that the removed first key then signs of itself takes nothing
+# from the person: not the seat, not the place in a count, not the duty, not the room. `passes`: read as a host reads, with the passes
+# (seat.concluded_linked); a row that does not name the removal is read right only so.
+A3 = lambda names: admit(("p1b", "p2", "p3"), names)          # the person's second key and two others: three voices of four
+A2 = lambda names: admit(("p2", "p3"), names)                  # two others alone: two voices of four, not met
+A3C = lambda names: admit(("p1c", "p2", "p3"), names)         # the person's third key, whose place on the list the room's rows do not name
+NP = LBASE + [L1C, OFF1]
+L2B, L2C = ladd("l2b", "S2", "p2b", ("p2",), ("S2",)), ladd("l2c", "S2", "p2c", ("p2", "p2b"), ("l2b",))
+OFF2 = loff("off2", "S2", "p2", ("p2b", "p2c"), ("l2c",))
+P2N, P2A = reg("r2", "p2", "node"), reg("r2", "p2", "agent")
+NM = LBASE + [L2B, L2C, OFF2]
+R4 = ["p1", "p2", "p3", "p4"]
+NAME_CASES = [
+    # (name, rows, the records held beside them, read with the passes, {(ask, key): the answer}); asks: `stands`, `roster` (the room's roster),
+    # `holders` (its moderators), `locked` (seat.room_locked)
+    ("a first key off its list says it is a node's: the person keeps the seat, and their second key votes with two others (three of four)",
+     NP + [A3(("off1",))], [P1N], F, {("stands", "az"): T, ("roster", "gc"): R4 + ["z"]}),
+    ("the same, two others sign alone: two of four, not met", NP + [A2(("off1",))], [P1N], F, {("stands", "az"): F, ("roster", "gc"): R4}),
+    ("a first key off its list says it is an agent's: the person stays in the count, two others alone are two of four",
+     NP + [A2(("off1",))], [P1A], F, {("stands", "az"): F, ("roster", "gc"): R4}),
+    ("the same, the second key votes with two others", NP + [A3(("off1",))], [P1A], F, {("stands", "az"): T}),
+    ("the node's record among the rows and naming the removal, the vote naming both",
+     NP + [dict(P1N, names=("off1",)), A3(("off1", "r1"))], [], F, {("stands", "az"): T, ("roster", "gc"): R4 + ["z"]}),
+    ("a first key still on its list says it is a node's: the person has no seat", LBASE + [L1C], [P1N], F, {("roster", "gc"): ["p2", "p3", "p4"]}),
+    # a vote that does not name the removal: read with the passes
+    ("the vote does not name the removal (node): with the passes the second key votes with two others", NP + [A3(())], [P1N], T,
+     {("stands", "az"): T, ("roster", "gc"): R4 + ["z"]}),
+    ("the same, two others alone: two of four, not met (it concluded in the first pass alone)", NP + [A2(())], [P1N], T,
+     {("stands", "az"): F, ("roster", "gc"): R4}),
+    ("the vote does not name the removal (agent): two others alone are two of four", NP + [A2(())], [P1A], T, {("stands", "az"): F}),
+    ("the third key, whose place the room's rows do not name, votes with two others: the link and the removal are both read beside the vote",
+     NP + [A3C(())], [P1N], T, {("stands", "az"): T}),
+    # the room's moderator
+    ("the moderator's first key off its list says it is a node's: the room stands, it has its moderator and is not locked", NM, [P2N], T,
+     {("stands", "gc"): T, ("holders", "gc"): ["p2"], ("roster", "gc"): R4, ("locked", "gc"): F}),
+    ("the same, it says it is an agent's", NM, [P2A], T,
+     {("stands", "gc"): T, ("holders", "gc"): ["p2"], ("roster", "gc"): R4, ("locked", "gc"): F}),
+    ("the same, the agent's record among the rows and naming the removal", NM + [dict(P2A, names=("off2",))], [], T,
+     {("stands", "gc"): T, ("holders", "gc"): ["p2"], ("roster", "gc"): R4, ("locked", "gc"): F}),
+    ("the moderator's first key still on its list says it is a node's: the founding record seats nobody", LBASE + [L2B, L2C], [P2N], T,
+     {("holders", "gc"): [], ("roster", "gc"): []}),
+]
+
+
+def name_view(rows, held, passes, asks, state=False):
+    ST.PRESENT.append(True)
+    try:
+        with ST.holding(held):
+            S = ST.concluded_linked(CK.kept(list(rows)), RULE) if passes else CK.concluded(CK.kept(list(rows)), RULE)
+            seats = ST.seats_of(list(S.Cs))
+            got = {(a, k): (bool(S.C.get(k)) if a == "stands" else sorted(seats.roster(k)) if a == "roster"
+                            else ST.room_locked(list(S.Cs), k) if a == "locked" else sorted(seats.holders("moderate", k)))
+                   for a, k in asks}
+    finally:
+        ST.PRESENT.pop()
+    return (got, S) if state else got
+
+
+def name_fixture(with_refs):
+    """NAME_CASES for the crate: each case its rows, the records held beside them, `passes` (read as a host reads, with the passes: the first,
+    the middle one where seat.ends_take_typing says so, the linked one), and its probes. `without_middle`: the answers of the same probes with
+    the middle pass left out, stated where they differ (a host that forgets the middle pass reads those, and is wrong)."""
+    out = []
+    for name, rows, held, passes, want in NAME_CASES:
+        refs = {}
+        got, S = name_view(rows, held, passes, want, state=True)
+        case = {"name": name, "rows": with_refs(S.rows, refs), "held": with_refs(list(held), refs), "refs": refs, "passes": passes,
+                "probes": [{"ask": a, "key": k, "reader": None, "want": got[(a, k)]} for a, k in sorted(want)]}
+        if passes:
+            ST.MUT.add("middle_pass_unread")
+            try:
+                two = name_view(rows, held, passes, want)
+            finally:
+                ST.MUT.discard("middle_pass_unread")
+            if two != got:
+                case["without_middle"] = [{"ask": a, "key": k, "want": two[(a, k)]} for a, k in sorted(want)]
+        out.append(case)
+    return out
+
+
+def name_problems(first=False):
+    """The name of a person in a room is typed by what stands: each case in its rows' order, reversed and rotated."""
+    bad = []
+    for name, rows, held, passes, want in NAME_CASES:
+        for order in (rows, rows[::-1], rows[len(rows) // 2:] + rows[:len(rows) // 2]):
+            got = name_view(order, held, passes, want)
+            diff = {k: (got[k], v) for k, v in want.items() if got[k] != v}
+            if diff:
+                bad.append("%s: %r (got, wanted)" % (name, diff))
+                break
+        if first and bad:
+            break
+    return bad
+
+
 def list_view(rows, held, asks, state=False):
     """The answers of a list case, read WITH the presentation (an admission is its proposal and its acceptance), whatever the caller reads under."""
     ST.PRESENT.append(True)
@@ -508,13 +609,14 @@ def list_problems(first=False):
 
 def main():
     ST.MUT.clear()
-    bad = problems_of_cases() + trace_problems() + id_problems() + term_problems() + agent_problems() + list_problems()
+    bad = problems_of_cases() + trace_problems() + id_problems() + term_problems() + agent_problems() + list_problems() + name_problems()
     caught = 0
     for m, _case in PLANTS:
         ST.MUT.clear(); KE.MUT.clear()
         (KE.MUT if m.startswith("ke:") else ST.MUT).add(m.replace("ke:", ""))
         try:
-            h = problems_of_cases(first=True) or trace_problems() or id_problems(first=True) or agent_problems(first=True) or list_problems(first=True)
+            h = problems_of_cases(first=True) or trace_problems() or id_problems(first=True) or agent_problems(first=True) or list_problems(first=True) \
+                or name_problems(first=True)
         finally:
             ST.MUT.clear(); KE.MUT.clear()
         caught += bool(h)
@@ -528,7 +630,7 @@ def main():
         bad.append("plant machine_user_record_counts not caught")
     for b in bad[:20]:
         print(b)
-    print("RESULT: %s: %d cases in every order, %d of %d planted breaks caught" % ("ok" if not bad else "%d problems" % len(bad), len(CASES) + len(IDCASES) + len(LIST_CASES) + 1, caught, len(PLANTS) + 1))
+    print("RESULT: %s: %d cases in every order, %d of %d planted breaks caught" % ("ok" if not bad else "%d problems" % len(bad), len(CASES) + len(IDCASES) + len(LIST_CASES) + len(NAME_CASES) + 1, caught, len(PLANTS) + 1))
     return 1 if bad else 0
 
 

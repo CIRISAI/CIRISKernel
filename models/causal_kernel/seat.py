@@ -2029,8 +2029,8 @@ def founding_entries(r, P=()):
     for d, ks in _entries(r):
         ok = held.setdefault(d, set())
         for k in ks:
-            if node_typed(P, k) and "entry_node_unread" not in MUT: dropped.append((d, k, "founding_duty_holder_node")); continue
-            if is_agent_key(P, k) and not (agent_owners(P, k) & sigs) and "entry_agent_owner_unread" not in MUT:
+            if name_node(P, k) and "entry_node_unread" not in MUT: dropped.append((d, k, "founding_duty_holder_node")); continue
+            if name_agent(P, k) and not (agent_owners(P, k) & sigs) and "entry_agent_owner_unread" not in MUT:
                 dropped.append((d, k, "founding_duty_holder_agent_owner_unsigned")); continue
             if k in sigs and k in listed: ok.add(k)
     return held, dropped
@@ -2734,7 +2734,7 @@ def lock_class(r, by=None):
 def _pm(tag, P, f, extra=()):
     """One memo for the readings over a set of rows (by the identity of the row objects, held in the value)."""
     key = (tag, frozenset(id(q) for q in P), frozenset(MUT), id(KEY_VIEW[-1]), id(HELD_RECORDS[-1]),
-           LAW_EARLY[-1], LAW_LOCK[-1], _RENDS[-1], _RVOID[-1], _UNTAKEN[-1], extra)
+           LAW_EARLY[-1], LAW_LOCK[-1], _RENDS[-1], _RVOID[-1], _UNTAKEN[-1], extra, _beside_key(P))
     got = _EMEMO.get(key)
     if got is None:
         got = _EMEMO[key] = (tuple(P), f())
@@ -2891,7 +2891,7 @@ def no_duty_holder(P, obj, by=None):
         g = b[obj]
         # a founding that seats a holder who is no registered agent, and nothing in P that ends a seat (a lay-down, an unseat, a key's
         # revocation, a rotation): not locked, with no need to read the seats
-        ag = registered_agents(P)
+        ag = named_agents(P)
         seats_nonagent = any(k not in ag for _, k, _ in id_seats(g))
         if "shortcut_agent_unread" in MUT: seats_nonagent = bool(id_seats(g))        # MUTATION: an agent-only founding takes the shortcut
         if seats_nonagent and not any(
@@ -2903,7 +2903,7 @@ def no_duty_holder(P, obj, by=None):
         Q = seats_of(taken(P))
         hold = Q.holders("duty", obj) - Q.holders(AGENT, obj)
         if "laydown_by_removed_vacates" in MUT and any(q["kind"] == "withdraw" and q.get("scope") for q in P): hold = set()   # MUTATION: any lay-down, a removed key's too, empties the room
-        if "agent_holder_counted" not in MUT: hold = hold - registered_agents(P)        # MUTATION: a registered agent's duty seat holds the duty
+        if "agent_holder_counted" not in MUT: hold = hold - named_agents(P)        # MUTATION: a registered agent's duty seat holds the duty
         if "holder_keys_unread" not in MUT:            # a holder with no key of its own identity that stands is no duty holder
             hold = {k for k in hold if holder_stands(P, k)}
         return not hold
@@ -3750,7 +3750,7 @@ class Seats:
             if sc not in ROSTER_SEATS and not covers(sc, "member") and sc != "founder" and not roster: return False
             if founds_itself(o) and "node_founder_seated" in MUT: return False
             if not founds_itself(o) and "node_admitted_seated" in MUT: return False
-            return node_typed(Cs, k)
+            return name_node(Cs, k)
 
         def founded_node(o, k):
             return (founds_itself(o) and kind_of(S.by, o["obj"]) == "infrastructure" and k in o["to"]
@@ -3821,7 +3821,7 @@ class Seats:
             # past; two owners are none). MUTATIONS agent_duty_owner_unread, agent_owner_end_unread
             # an agent is recognised by its agent seat (over any room) or its agent registration, whatever scope it was
             # admitted under (as ruled for KP5; MUTATION agent_by_seat_only: only an agent seat in that room)
-            agent_keys_ = agent_keys_of(Cs, ((k, sc) for oid, k, sc, _, _, _ in self.live))
+            agent_keys_ = frozenset(k for oid, k, sc, _, _, _ in self.live if sc == AGENT) | named_agents(Cs)
             agents = {(S.by[oid]["obj"], k) for oid, k, sc, _, _, _ in self.live
                       if (sc == AGENT if "agent_by_seat_only" in MUT else k in agent_keys_)}
             # an owner counts only where it qualifies over the rows this build reads, by the one qualification
@@ -5483,7 +5483,11 @@ def members_at(P, past, obj, heads, scope="member"):
     # answers that landed it)
     ans = [] if "answers_unread" in MUT else [q for q in P if q["kind"] == "answer" and q["id"] not in sids
                                                 and q.get("of") in sids and q["id"] not in void]
-    return seats_of(sub + ends + [by[a] for a in completing(sids, P, by, obj, past)] + ans).holders(scope, obj)
+    STANDING.append(tuple(P))
+    try:
+        return seats_of(sub + ends + [by[a] for a in completing(sids, P, by, obj, past)] + ans).holders(scope, obj)
+    finally:
+        STANDING.pop()
 
 
 def _members_meet(P, past, obj, heads, scope="member"):
@@ -5965,12 +5969,17 @@ def statement_voice(P, kid, iss, own_row=False):
 
 
 LINKS = [None]   # the device links a conclusion rule may read beside the row's past: None, the past alone (as before)
+# The ENDS of a first key that a reading of a NAME's kind may read beside the rows it is given (0.16.5; KEY_KIND.md 3g): STANDING, the rows of the
+# counted row's own past (a count reads the room's heads, and a list's removal is not in a head's past); LINK_ENDS, the rows that concluded
+# in the pass before, held by the reader: the ends, and the list rows they stand on (read for a name's kind alone, never for a device's link)
+STANDING = [()]
+LINK_ENDS = [()]
 
 
 def links_of(S):
     """What concluded_linked reads of the set S concluded without links: its device links, the rows with no end among them
     (link_rows; a device list's own rows are counted by key and need no link, so S holds them all), and what concluded."""
-    return tuple(link_rows(S.Cs)), frozenset(q["id"] for q in S.Cs)
+    return tuple(link_rows(S.Cs)), frozenset(q["id"] for q in S.Cs), tuple(S.Cs)
 
 
 _CHANGES = ("offer", "unseat", "withdraw", "landing")
@@ -5997,7 +6006,8 @@ def linked_rule(rule, links):
     and that it does not build on (built_on). Such a change, merely seen, does not count against it: its writer may not have
     held the link, and the two stand as if neither had seen the other. MUTATIONS links_take: the first pass is not kept;
     links_seen_read: every row of the past is read; links_head_past_read: every row in the past of what it builds on is."""
-    rows, first = links
+    rows, first = links[0], links[1]
+    ends = links[2] if len(links) > 2 and "link_ends_unread" not in MUT else ()
     def r2(r, P, past, *a):
         if r["id"] in first and "links_take" not in MUT: return True
         if "links_seen_read" not in MUT:
@@ -6005,10 +6015,12 @@ def linked_rule(rule, links):
             P = [q for q in P if q["id"] in first or q["kind"] not in _CHANGES or q["id"] in on
                  or ("links_head_past_read" in MUT and any(past(q["id"], h) for h in on))]
         LINKS.append(rows)
+        LINK_ENDS.append(ends)
         try:
             return rule(r, P, past, *a)
         finally:
             LINKS.pop()
+            LINK_ENDS.pop()
     return r2
 
 
@@ -6019,7 +6031,42 @@ def concluded_linked(kept_rows, rule, root=None):
     reader (act_rows). The answer is a function of the rows held, in any order. MUTATION links_unread: one pass."""
     S = CK.concluded(kept_rows, rule, root)
     if "links_unread" in MUT: return S
-    return CK.concluded(kept_rows, linked_rule(rule, links_of(S)), root)
+    links = links_of(S)
+    # THE MIDDLE PASS (0.16.5; KEY_KIND.md 3g): the first pass reads a name's kind with no end of its first key beside a row's own past, so a row
+    # can conclude there only because a person was read as a machine's (out of a count's base). Its LIST rows are final all the same (a list's
+    # count asks keys), so its ends are. Where they take a typing from some name (ends_take_typing), the first pass is made again with those ends
+    # beside the rows, and the links are read from that. MUTATION middle_pass_unread: two passes, as before
+    if "middle_pass_unread" not in MUT and ends_take_typing(S, links[2]):
+        S = CK.concluded(kept_rows, ended_rule(rule, links[2]), root)
+        links = links_of(S)
+    return CK.concluded(kept_rows, linked_rule(rule, links), root)
+
+
+def ended_rule(rule, ends):
+    """`rule` with the ends that concluded in a pass beside every row's past, for the kind of a NAME alone (LINK_ENDS), and no links."""
+    def r1(r, P, past, *a):
+        LINK_ENDS.append(ends)
+        try:
+            return rule(r, P, past, *a)
+        finally:
+            LINK_ENDS.pop()
+    return r1
+
+
+def ends_take_typing(S, ends):
+    """Whether the ends that concluded in the pass S take a typing from some NAME: a first key of a list, typed a machine's by a row of its own
+    among the rows concluded or the records held beside them, whose name is not typed so once the ends are read (machine_kinds as a key and as an
+    identity differ). Cheap where it is the common case: no key is both typed and the first key of a list, and nothing is read further."""
+    rows = tuple(S.Cs)
+    held = rows + tuple(HELD_RECORDS[-1])
+    typed = {q["obj"] for q in held if _types_a_key(q) and q["signer"] == q.get("obj")}
+    cand = [k for k in sorted(typed, key=str) if founds_person(rows, k)]
+    if not cand: return False
+    LINK_ENDS.append(tuple(ends))
+    try:
+        return any(machine_kinds(rows, k) != machine_kinds(rows, k, identity=True) for k in cand)
+    finally:
+        LINK_ENDS.pop()
 
 
 def rep_of(P, k, member=False):
@@ -6034,7 +6081,8 @@ def rep_of(P, k, member=False):
         have = {q["id"] for q in P}
         P = list(P) + [q for q in LINKS[-1] if q["id"] not in have]
     # (the key records the reader holds beside P are part of the question: a machine's key is typed by them, machine_key)
-    key = (frozenset(id(q) for q in P), k, member, frozenset(MUT), frozenset(_KE.MUT), _RVOID[-1], frozenset(id(q) for q in HELD_RECORDS[-1]))
+    key = (frozenset(id(q) for q in P), k, member, frozenset(MUT), frozenset(_KE.MUT), _RVOID[-1], frozenset(id(q) for q in HELD_RECORDS[-1]),
+           _beside_key(P))
     if key not in _PERSON_IN:
         if len(_PERSON_IN) > 4096: _PERSON_IN.clear()       # a bounded memo: each act reads its own set (act_rows), so the keys never repeat
         _PERSON_IN[key] = (tuple(P) + HELD_RECORDS[-1], _rep(P, k) if not member else _member_rep(P, k))
@@ -7150,7 +7198,7 @@ def family_lone_reason(S, Cs, p, L=None):
     if len(to) != 1: return "not_a_proposal"
     k = to[0]
     if role_of(p) not in (None, "member") and "role_unread" not in MUT: return "not_a_proposal"
-    if k in registered_agents(P) and "agent_subject_seats" not in MUT: return "not_a_proposal"
+    if k in named_agents(P) and "agent_subject_seats" not in MUT: return "not_a_proposal"
     if proposal_expiry_reason(p) is not None: return "invalid_expiry"
     if "any_member_opens" in MUT:
         sub = [q for q in P if past(q["id"], p["id"])]
@@ -7335,13 +7383,24 @@ def landed_evictions(S, Cs, V=frozenset()):
                                  [x for x in S.Cs if x["id"] in S.anc[L["id"]]], lambda a, b: a in S.anc[b])]
 
 
+def _types_a_key(q):
+    return q["kind"] == "offer" and ((q.get("scope") == "registered" and set(q.get("identity") or ()) & NOT_PERSON)
+                                     or (q.get("scope") == "owner" and q.get("target_kind") in NOT_PERSON))
+
+
+def _beside_key(rows):
+    """What a seat walk reads beside its rows for a NAME's kind (STANDING, LINKS, LINK_ENDS), for its memo: nothing where no row types a key."""
+    if not (any(_types_a_key(q) for q in rows) or any(_types_a_key(q) for q in HELD_RECORDS[-1])): return ()
+    return (_NAME_BUSY[0] > 0, frozenset(id(q) for q in tuple(STANDING[-1]) + tuple(LINKS[-1] or ()) + tuple(LINK_ENDS[-1])))
+
+
 def seats_of(rows):
     """The seats over a set of rows, each taken as concluded, kept once built: a head's past is read again by every
     row that names it, and a chain of lone removals reads every earlier one's (the run is polynomial in the chain,
     not exponential). The key is the rows themselves (by identity, held in the value so none is reused), the planted
     breaks switched on, and the tables a check may change (what a seat holds, the policies, the enders)."""
     key = (frozenset(id(q) for q in rows), bool(_LONE_BUSY), frozenset(MUT) | frozenset(CP.MUT), id(KEY_VIEW[-1]), id(HELD_RECORDS[-1]), repr(sorted(HOLDS.items())), repr(sorted(POLICY.items())),
-           repr(sorted(ENDS.items())))
+           repr(sorted(ENDS.items())), _beside_key(rows))
     got = _SEATS_OF.get(key)
     if got is None:
         got = _SEATS_OF[key] = (tuple(rows), Seats(CK.State(list(rows), {q["id"]: True for q in rows}), roster=False))
@@ -7355,8 +7414,11 @@ def agents_at(P, past, obj, heads):
     for sc in (AGENT, NODE):
         if any(q.get("scope") == sc for q in P):
             out |= members_at(P, past, obj, heads, sc)
-    # an agent registered, whatever scope it was admitted under, is in no count either (the one recognition)
-    return out | registered_agents(P)
+    # an agent registered, whatever scope it was admitted under, is in no count either (the one recognition): as a NAME is asked it in a room,
+    # as a key in a list's own count (the keys on a list are keys)
+    by = {q["id"]: q for q in P}
+    if obj in by and kind_of(by, obj) in SELF_KINDS: return out | registered_agents(P)
+    return out | named_agents(P)
 
 
 def counted_keys(P, past, obj, heads, scope="member"):
@@ -8139,14 +8201,38 @@ def founds_person(rows, k):
                and k in q["to"] and q["signer"] == k for q in rows)
 
 
-def person_row_stands(S, rid, k, reader=None):
+_NAME_BUSY = [0]    # set while the ends of a first key are read: what they are read from asks no name's standing (a name is then asked the key ask)
+
+
+def _list_row(q, by):
+    """q is a row of a LIST (a person's own, a voice's) or of a KEY: the rows a first key's ends are read from. A row over a list, the list's
+    first record, an answer, landing, receipt or withdrawal of such a row; a row over a key (its record, an owner-binding, its own end); a
+    key-lane revocation and a rotation."""
+    if q["kind"] in ("revoke", "rec"): return True
+    seen = 0
+    while q is not None and seen < 4:
+        o = q.get("obj")
+        if o is not None:
+            if o == q["id"]: return KINDS.get(q.get("scope")) in SELF_KINDS
+            return (o in by and kind_of(by, o) in SELF_KINDS) if o in by else (q.get("scope") in ("registered", "owner"))
+        q = next((by[x] for x in (q.get("of"), q.get("target"), q.get("answers"), q.get("receipt")) if x in by), None)
+        seen += 1
+    return False
+
+
+def person_row_stands(S, rid, k, reader=None, L=None):
     """The row `rid` of key k stands against every end of k the reader holds (the PERSON ask of machine_kinds): THE LANE'S OWN reading of an end,
     author_unreached (a landed eviction from a self roster, not one a standing return undid; a revocation of either form; each reaches the row where
     it is among the end's ancestors or named in its `trusted_through`, end_reaches) and a ROTATION of k read by the same reach test. A row an end
     does not reach stands still where the reader took it up: a row `reader` signed has it in its past and not the end. MUTATIONS
     person_ends_in_past_only (only the end's ancestors, no `trusted_through`), person_take_up_unread (the reader's row keeps nothing)."""
-    ends = [e for e in key_revocations(S, k)] + [e for e in key_evictions(S, k) if not reseated_before(S, e, rid, k)] \
-        + [q for q in S.Cs if q["kind"] == "rec" and q.get("succ_of") == k]
+    L = S if L is None else L       # the lists' own rows: which removals landed (no room's seat is read for it)
+    _NAME_BUSY[0] += 1
+    try:
+        ends = [e for e in key_revocations(S, k)] + [e for e in key_evictions(L, k) if not reseated_before(L, e, rid, k)] \
+            + [q for q in S.Cs if q["kind"] == "rec" and q.get("succ_of") == k]
+    finally:
+        _NAME_BUSY[0] -= 1
     for e in ends:
         reach = (rid in S.anc.get(e["id"], ())) if "person_ends_in_past_only" in MUT else end_reaches(S, e, rid)
         if reach:
@@ -8176,13 +8262,29 @@ def machine_kinds(P, k, extra=(), identity=False, reader=None):
     rule too), type_from_past (only P's rows: the type read from a founding's own past, the held records unread)."""
     rows = tuple(P) + (() if "type_from_past" in MUT else tuple(HELD_RECORDS[-1])) + tuple(extra)
     if "ended_record_unread" in MUT and key_revoked(rows, k): return frozenset()
-    person = identity and founds_person(rows, k) and "identity_standing_unread" not in MUT or "key_standing_read" in MUT and founds_person(rows, k)
+    # the rows the ENDS of a first key are read from, and whether k is one: the rows above and, beside them, the counted row's own past, the links
+    # and the ends the reader holds (STANDING, LINKS, LINK_ENDS). No typing row is read from these (MUTATION name_ends_beside_unread: none of them)
     cand = [q for q in rows if q["kind"] == "offer" and (
         (q.get("scope") == "registered" and q.get("obj") == k) or (q.get("scope") == "owner" and q.get("obj") == k))]
-    S0 = [None]
+    wide = rows
+    if identity and cand and "name_ends_beside_unread" not in MUT and not _NAME_BUSY[0]:
+        have = {q["id"] for q in rows}
+        for q in tuple(STANDING[-1]) + tuple(LINKS[-1] or ()) + tuple(LINK_ENDS[-1]):
+            if q["id"] not in have:
+                have.add(q["id"]); wide += (q,)
+    person = identity and bool(cand) and founds_person(wide, k) and "identity_standing_unread" not in MUT or "key_standing_read" in MUT and founds_person(rows, k)
+    S0, SL = [None], [None]
+
+    def lists0():                       # the rows of the lists and of the keys among `wide`, where `wide` holds more than the rows read
+        if "name_ends_whole_set" in MUT: return None
+        if SL[0] is None:
+            by = {q["id"]: q for q in wide}
+            keep = [q for q in wide if _list_row(q, by)]
+            SL[0] = CK.State(keep, {q["id"]: True for q in keep})
+        return SL[0]
 
     def state0():                       # built once, and only where a row needs it (a device's signature, or the standing rule)
-        if S0[0] is None: S0[0] = CK.State(list(rows), {q["id"]: True for q in rows})
+        if S0[0] is None: S0[0] = CK.State(list(wide), {q["id"]: True for q in wide})
         return S0[0]
     # only k's OWN row types k, as a key and as the name of a person: one device in the wrong hands must not turn the whole person into a machine
     # (MUTATION device_types_person: another key of the person's row, signed FOR k, types the person)
@@ -8192,7 +8294,7 @@ def machine_kinds(P, k, extra=(), identity=False, reader=None):
             x["kind"] == "offer" and x.get("obj") == g["id"] and q["signer"] in x["to"] for x in rows) for g in rows)
     typed = [q for q in cand if "typing_signer_unread" in MUT or q["signer"] == k or foreign(q)]
     if person and typed:
-        typed = [q for q in typed if person_row_stands(state0(), q["id"], k, reader)]
+        typed = [q for q in typed if person_row_stands(state0(), q["id"], k, reader, lists0())]
     recs = [q for q in typed if q.get("scope") == "registered"]
     if "last_record_wins" in MUT:
         recs = recs[-1:] if recs else []
@@ -8237,6 +8339,28 @@ def typed_in(P, k, g=None):
                 or (q.get("scope") == "owner" and q.get("target_kind") in NOT_PERSON)):
             return True
     return False
+
+
+def name_node(P, k):
+    """The NAME k, a person's or a voice's (the first key of its list) or a key that founds no list, is a node's: asked as machine_kinds asks an
+    identity, so a record that the first key signs of itself types the name only where it stands against that key's ends (KEY_KIND.md 3g; CC
+    8.3.4: "It types the identity the key founded ... only where it stands against the key's own ends"). A key that founds no list is its own
+    name: the key ask. MUTATION name_standing_unread: the key ask for every name (the reading before 0.16.5)."""
+    if "name_standing_unread" in MUT: return node_typed(P, k)
+    return "node" in machine_kinds(P, k, identity=True)
+
+
+def named_agents(P):
+    """registered_agents(P) as NAMES are asked it (name_node): less a first key whose agent's record does not stand against its ends."""
+    ra = registered_agents(P)
+    if "name_standing_unread" in MUT: return ra
+    return frozenset(k for k in ra if "agent" in machine_kinds(P, k, identity=True))
+
+
+def name_agent(P, k):
+    """The NAME k is an agent's (is_agent_key as a name is asked it)."""
+    if "name_standing_unread" in MUT: return is_agent_key(P, k)
+    return "agent" in machine_kinds(P, k, identity=True)
 
 
 def machine_key(P, k):

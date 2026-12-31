@@ -4652,7 +4652,8 @@ pub fn founding_entries<R: SeatRow, S: CutSpec<R>>(
     r: &R,
 ) -> (BTreeMap<String, BTreeSet<R::Key>>, Vec<(String, R::Key, EntryDropped)>) {
     let agents = agent_voices_held(law, spec, rows.iter().copied());
-    let recs = key_records(spec, rows.iter().copied());
+    // a duty entry names a person or a voice: asked as a name is (0.17.0; `KEY_KIND.md` 3g)
+    let recs = key_records_named(spec, rows.iter().copied(), &unstanding(law, spec, rows, &[]));
     entries_read(spec, rows, r, &agents, &recs)
 }
 
@@ -4712,7 +4713,9 @@ fn founding_refusal<'r, R: SeatRow + 'r, S: CutSpec<R>>(
         // several listed persons sign it and it names none; one person signing may name none
         return (listed_persons(r, &agents, &recs) >= 2).then_some(FoundingRefusal::DutyHoldersUnnamed);
     }
-    let (held, dropped) = entries_read(spec, rows, r, &agents, &recs);
+    // (the entries are NAMES, asked as a name is; the signers above are keys)
+    let named = key_records_named(spec, rows.iter().copied(), &unstanding(law, spec, rows, &[]));
+    let (held, dropped) = entries_read(spec, rows, r, &agents, &named);
     let sigs = signers(r);
     if entries.iter().any(|(d, ks)| {
         ks.iter().any(|k| !sigs.contains(k) && !dropped.iter().any(|(dd, kk, _)| dd.as_str() == d.as_ref() && kk == k))
@@ -5275,7 +5278,7 @@ pub struct Seats<'c, 'a, R: SeatRow, S: CutSpec<R>> {
 impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
     /// Walk the live seats.
     pub fn new(c: &'c Concluded<'a, R>, law: &'c SeatLaw, spec: &'c S, own: Option<&R::Key>) -> Self {
-        Self::build_r(c, law, spec, own, None, None, None, true, true)
+        Self::build_r(c, law, spec, own, None, None, None, true, true, None)
     }
 
     /// The reader's roster (the ruling of 2026-11-27): [`Seats::new`] over the rows as they conclude for reader
@@ -5288,7 +5291,7 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
         own: &R::Key,
         reader: &BTreeSet<R::Id>,
     ) -> Self {
-        Self::build_r(c, law, spec, Some(own), None, None, Some(reader), true, true)
+        Self::build_r(c, law, spec, Some(own), None, None, Some(reader), true, true, None)
     }
 
     /// [`Seats::new`], with the lone removals out of force given (`drop`) instead of judged over `c`: a reading
@@ -5303,7 +5306,19 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
         drop: Option<&BTreeSet<R::Id>>,
         cache: Option<&MembersAt<R>>,
     ) -> Self {
-        Self::build_r(c, law, spec, own, drop, cache, None, false, true)
+        Self::build_r(c, law, spec, own, drop, cache, None, false, true, None)
+    }
+
+    /// [`Seats::build`] for the members at a row's heads, with the typing rows that do not stand as that row's own past reads them
+    /// (`off`, [`unstanding`] over the whole past: the heads' own pasts do not hold a list's removal).
+    pub(crate) fn build_named(
+        c: &'c Concluded<'a, R>,
+        law: &'c SeatLaw,
+        spec: &'c S,
+        cache: Option<&MembersAt<R>>,
+        off: &BTreeSet<R::Id>,
+    ) -> Self {
+        Self::build_r(c, law, spec, None, None, cache, None, false, true, Some(off))
     }
 
     /// [`Seats::build`] that reads no family's lone admission (a landing of [`SeatRow`] proposals over a family seats
@@ -5317,7 +5332,7 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
         drop: Option<&BTreeSet<R::Id>>,
         cache: Option<&MembersAt<R>>,
     ) -> Self {
-        Self::build_r(c, law, spec, own, drop, cache, None, false, false)
+        Self::build_r(c, law, spec, own, drop, cache, None, false, false, None)
     }
 
     /// [`Seats::build`] for a lone landing's own past, which shares `memo` with the reading that judges it.
@@ -5336,6 +5351,7 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
         reader: Option<&BTreeSet<R::Id>>,
         roster: bool,
         lone: bool,
+        named: Option<&BTreeSet<R::Id>>,
     ) -> Self {
         // what is read of the lists is kept for this build and every reading below it, where the host's spec keeps none
         let host = spec;
@@ -5937,6 +5953,32 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
                 })
                 .contains(k)
         };
+        // the seat is a NAME's: a person's, or a voice's in a private room. The first key of a list names its party, and a record of
+        // that key types the party only where it stands against the key's ends (CC 8.3.4; `KEY_KIND.md` 3g), so a first key that was
+        // taken off its list and then says it is a node's takes no seat from the person or the voice (0.17.0). The typing rows that
+        // do not stand are the caller's (the members at a row's heads: read over that row's whole past) or this set's own
+        let off_here: core::cell::OnceCell<BTreeSet<R::Id>> = core::cell::OnceCell::new();
+        let off = || -> &BTreeSet<R::Id> {
+            named.unwrap_or_else(|| {
+                off_here.get_or_init(|| {
+                    let rows: Vec<&R> = cs.iter().map(|&i| g.row(i)).collect();
+                    unstanding(law, host, &rows, &[])
+                })
+            })
+        };
+        let named_node_keys: core::cell::OnceCell<BTreeSet<R::Key>> = core::cell::OnceCell::new();
+        let node_named = |k: &R::Key| {
+            node_typed(k)
+                && named_node_keys
+                    .get_or_init(|| {
+                        key_records_named(spec, cs.iter().map(|&i| g.row(i)), off())
+                            .into_iter()
+                            .filter(|(_, rs)| rs.iter().any(|&(n, _)| n))
+                            .map(|(k, _)| k)
+                            .collect()
+                    })
+                    .contains(k)
+        };
         let node_barred = |o: &R, k: &R::Key, sc: Sc<'a, R::Word>| {
             let Some(ob) = o.obj() else { return false };
             // a roster of keys (kind self or voice) is no room: a node's or an agent's own roster seats its key (CC 3.1.3.2;
@@ -5952,9 +5994,9 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
                 return false;
             }
             if founds_itself(o) {
-                return node_typed(k); // a founder listed in a room that is not infrastructure
+                return node_named(k); // a founder listed in a room that is not infrastructure
             }
-            node_typed(k) // a later admission of a node key
+            node_named(k) // a later admission of a node key
         };
         let infra_founding = |o: &R| {
             founds_itself(o)
@@ -6157,8 +6199,11 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
                 // an agent is recognised by its agent seat (over any room) or its agent registration, whatever scope
                 // it was admitted under (as ruled for KP5)
                 // the one agent recognition ([`registered_agents`] with the agent seats)
-                let agent_keys: BTreeSet<R::Key> =
-                    agent_keys_of(law, c.cs().iter().map(|&q| g.row(q)), at.keys().map(|t| (t.1, t.2.s())));
+                // (a seated NAME is asked as a name: an agent's record that does not stand against the ends of a first key
+                // leaves the person's or the voice's duty seat as it was)
+                let mut agent_keys: BTreeSet<R::Key> =
+                    registered_agents_named(law, c.cs().iter().map(|&q| g.row(q)), off());
+                agent_keys.extend(at.keys().filter(|t| t.2.s() == AGENT).map(|t| t.1.clone()));
                 let agents: BTreeSet<(ObjOf<R>, &R::Key)> = at
                     .keys()
                     .filter(|&&(_, k, _)| agent_keys.contains(k))
@@ -8661,16 +8706,40 @@ pub(crate) fn registered_agents<'r, R: SeatRow + 'r>(
     law: &SeatLaw,
     rows: impl IntoIterator<Item = &'r R>,
 ) -> BTreeSet<R::Key> {
+    registered_agents_named(law, rows, &BTreeSet::new())
+}
+
+/// [`registered_agents`] as seated NAMES are asked it (0.17.0; `KEY_KIND.md` 3g): less the typing rows that do not stand (`off`,
+/// [`unstanding`]); with none, the key ask. The reference is `seat.named_agents`.
+pub(crate) fn registered_agents_named<'r, R: SeatRow + 'r>(
+    law: &SeatLaw,
+    rows: impl IntoIterator<Item = &'r R>,
+    off: &BTreeSet<R::Id>,
+) -> BTreeSet<R::Key> {
     let mut out = BTreeSet::new();
     for q in rows {
         // THE ONE KIND READING (CC 8.3.4, the key ask [`machine_of_key`]): a key is an agent's where a row IT signed types it so, a key record
         // stating `agent` or an owner-binding stating `target_kind` agent, live or ended ([`key_record`]); a row another key signs over it types nobody
         if let Some((k, _, true)) = key_record(q) {
-            out.insert(k);
+            if !off.contains(q.id()) {
+                out.insert(k);
+            }
         } else if agent_voice_founding(law, q) {
             out.extend(q.to().iter().cloned());
         }
     }
+    out
+}
+
+/// [`registered_agents_named`] with the records the reader holds beside the rows ([`registered_agents_held`]).
+pub(crate) fn registered_agents_held_named<'r, R: SeatRow + 'r, S: CutSpec<R>>(
+    law: &SeatLaw,
+    spec: &S,
+    rows: impl IntoIterator<Item = &'r R>,
+    off: &BTreeSet<R::Id>,
+) -> BTreeSet<R::Key> {
+    let mut out = registered_agents_named(law, rows, off);
+    out.extend(registered_agents_named(law, spec.held_records().iter().copied(), off));
     out
 }
 
@@ -8736,6 +8805,28 @@ fn key_records<'r, R: SeatRow + 'r, S: CutSpec<R>>(spec: &S, rows: impl IntoIter
     out
 }
 
+/// [`key_records`] as a seated NAME is asked its kind (0.17.0; `KEY_KIND.md` 3g): less the typing rows that do not stand (`off`,
+/// [`unstanding`]). The reference is `seat.name_node`.
+fn key_records_named<'r, R: SeatRow + 'r, S: CutSpec<R>>(
+    spec: &S,
+    rows: impl IntoIterator<Item = &'r R>,
+    off: &BTreeSet<R::Id>,
+) -> Records<R> {
+    let mut out: Records<R> = BTreeMap::new();
+    let mut read = |q: &R| {
+        if let Some((k, node, agent)) = key_record(q).filter(|_| !off.contains(q.id())) {
+            out.entry(k).or_default().push((node, agent));
+        }
+    };
+    for q in rows {
+        read(q);
+    }
+    for &q in spec.held_records() {
+        read(q);
+    }
+    out
+}
+
 /// THE ONE READING of "is this key a machine's", the ask about the KEY (CC 8.3.4): any row the key itself signed types it `node` or `agent` (`recs`,
 /// from [`key_records`]: a key record, or an owner-binding stating a machine's `target_kind`), or it is an agent voice's room key (`agents`,
 /// from [`agent_voices_held`]). A record of the key that states `user` or `accord_holder` beside or after these gives nothing, and nothing that
@@ -8776,23 +8867,48 @@ pub fn machine_of_person<R: SeatRow, S: CutSpec<R>>(
     gate: &[&R],
     k: &R::Key,
 ) -> bool {
+    let (node, agent) = name_kinds(law, spec, rows, gate, &[], k);
+    node || agent
+}
+
+/// [`machine_of_person`] by kind, `(node, agent)`, with the rows the ENDS of a first key are read from beside the rows read
+/// (0.17.0; `KEY_KIND.md` 3g): `beside`, a counted row's own past (a count reads the room's heads, and a list's removal is not in
+/// a head's past), and the rows that concluded in the pass before ([`Links::pass_rows`], through [`CutSpec::links`]). No typing
+/// row is read from those: a key is typed by the rows read and the records held, as ever. The reference is `seat.machine_kinds`
+/// (`identity=True`) with `STANDING` and `LINK_ENDS`.
+fn name_kinds<R: SeatRow, S: CutSpec<R>>(
+    law: &SeatLaw,
+    spec: &S,
+    rows: &[&R],
+    gate: &[&R],
+    beside: &[&R],
+    k: &R::Key,
+) -> (bool, bool) {
     // the common answer first, with no allocation: no row types the key and it is no agent voice's room key
     let held = || rows.iter().chain(gate.iter()).chain(spec.held_records().iter()).copied();
-    if !held().any(|q| {
-        (agent_voice_founding(law, q) && q.to().contains(k))
-            || key_record(q).is_some_and(|(kk, n, a)| &kk == k && (n || a))
-    }) {
-        return false;
+    let mut typed: Vec<&R> = Vec::new();
+    let mut voice = false;
+    for q in held() {
+        voice = voice || (agent_voice_founding(law, q) && q.to().contains(k));
+        if key_record(q).is_some_and(|(kk, n, a)| &kk == k && (n || a)) && !typed.iter().any(|t| t.id() == q.id()) {
+            typed.push(q);
+        }
     }
+    let kinds = |ts: &[&R]| {
+        ts.iter().filter_map(|t| key_record(*t)).fold((false, false), |(n, a), (_, tn, ta)| (n || tn, a || ta))
+    };
+    if typed.is_empty() || voice {
+        // (an agent voice's room key is an agent's whatever else is held: the mark is on the voice's own founding)
+        let (n, a) = kinds(&typed);
+        return (n, a || voice);
+    }
+    let pass = spec.links().and_then(|l| l.pass_rows());
     let mut all: Vec<&R> = Vec::new();
     let mut seen: BTreeSet<&R::Id> = BTreeSet::new();
-    for q in held() {
+    for q in held().chain(beside.iter().copied()).chain(pass.iter().flat_map(|p| p.rows().iter().copied())) {
         if seen.insert(q.id()) {
             all.push(q);
         }
-    }
-    if all.iter().any(|&q| agent_voice_founding(law, q) && q.to().contains(k)) {
-        return true;
     }
     // the first key of a list of its own NAMES a party: a person (a self roster) or a voice (its roster of room keys), read alike
     // (CC 2.4.1.1 "Which record begins a self": "The founding records of a voice are read the same way within their one room")
@@ -8800,29 +8916,154 @@ pub fn machine_of_person<R: SeatRow, S: CutSpec<R>>(
         .iter()
         .any(|q| q.conf() == Some(Conf::Own) && q.to().contains(k) && q.signer() == k && self_founding(law, *q));
     if !founds_person {
+        return kinds(&typed);
+    }
+    kinds(&typing_stands(law, spec, &all, k, &typed))
+}
+
+/// Row `q` is a row of a LIST (a person's own, a voice's) or of a KEY: the rows the ends of a first key are read from. A row
+/// over a list, the list's first record, an answer, landing or withdrawal of such a row; a row over a key in scope
+/// `registered` or `owner` (its record, an owner-binding, its own end); a key's revocation and a rotation. The reference is
+/// `seat._list_row`.
+fn list_row<'r, R: SeatRow + 'r>(law: &SeatLaw, get: &dyn Fn(&R::Id) -> Option<&'r R>, q: &R) -> bool {
+    if q.key_revocation().is_some() || q.rotates().is_some() {
         return true;
     }
+    let mut cur: Option<&R> = Some(q);
+    for _ in 0..4 {
+        let Some(r) = cur else { return false };
+        if let Some(o) = r.obj() {
+            return match &o {
+                Obj::Key(_) => r.scope().is_some_and(|s| matches!(s.as_ref(), "registered" | "owner")),
+                Obj::Row(_) => is_self_kind(kind_of(law, get, &o)),
+            };
+        }
+        cur = r.of().or(r.target()).or(r.answers()).or(r.landing().map(|(op, _)| op)).and_then(get);
+    }
+    false
+}
+
+/// The typing rows `typed` of the first key `k` that STAND against every end of `k` among `all`: each end reaches the row
+/// ([`end_reaches`]: the row is among the end's ancestors, or named in its `trusted_through` or in the past of a row named there).
+/// WHICH removals of `k` landed is read from the rows of the lists and of the keys alone ([`list_row`]), so that no room's seat
+/// is read for it (a room's seat asks this); WHAT an end reaches is read from the whole graph of `all`. The reference is
+/// `seat.person_row_stands` with `lists0`.
+fn typing_stands<'x, R: SeatRow, S: CutSpec<R>>(
+    law: &SeatLaw,
+    spec: &S,
+    all: &[&'x R],
+    k: &R::Key,
+    typed: &[&'x R],
+) -> Vec<&'x R> {
+    let by: BTreeMap<&R::Id, &R> = all.iter().map(|q| (q.id(), *q)).collect();
+    let get = |i: &R::Id| by.get(i).copied();
     let c = Concluded::with(Graph::new(all.iter().copied()), None);
-    // the typing rows and the ends are rows of `c`, by `c.g.idx(id)` (never a position in `all`)
-    let typed: Vec<usize> = all
-        .iter()
-        .filter(|q| key_record(**q).is_some_and(|(kk, n, a)| &kk == k && (n || a)))
-        .filter_map(|q| c.g.idx(q.id()))
-        .collect();
-    let evictions = key_evictions_of(&c, law, spec, k);
-    let ends: Vec<Option<usize>> = all
+    let cl = Concluded::with(Graph::new(all.iter().copied().filter(|q| list_row(law, &get, q))), None);
+    // the ends are rows of `c` and the removals rows of `cl`, each by its own index (never a position in `all`)
+    let evictions = key_evictions_of(&cl, law, spec, k);
+    let ends: Vec<usize> = all
         .iter()
         .filter(|er| {
             (er.key_revocation() == Some(k) && er.signer() == k)
                 || registered_self_unseat(**er, k)
                 || er.rotates().is_some_and(|(old, _)| old == k)
         })
-        .map(|er| c.g.idx(er.id()))
+        .filter_map(|er| c.g.idx(er.id()))
         .collect();
-    typed.into_iter().any(|i| {
-        ends.iter().flatten().all(|&e| end_reaches(&c, e, i))
-            && evictions.iter().all(|ev| end_reaches(&c, ev.0, i) || reseated_before(&c, law, spec, ev, i, k))
-    })
+    typed
+        .iter()
+        .copied()
+        .filter(|t| {
+            let Some(i) = c.g.idx(t.id()) else { return false };
+            ends.iter().all(|&e| end_reaches(&c, e, i))
+                && evictions.iter().all(|ev| {
+                    c.g.idx(cl.g.row(ev.0).id()).is_some_and(|e| end_reaches(&c, e, i))
+                        || cl.g.idx(t.id()).is_some_and(|il| reseated_before(&cl, law, spec, ev, il, k))
+                })
+        })
+        .collect()
+}
+
+/// The typing rows among `rows` and the records held beside them that do NOT stand: a row that types the first key of a list
+/// (a person's name, a voice's) a machine's and that some end of that key does not reach ([`name_kinds`]). A reading that asks
+/// a seated NAME its kind leaves these rows out ([`key_records_named`], [`registered_agents_named`]); a key that founds no list
+/// is its own name and every row of it stands. `beside`: as [`name_kinds`]. Empty, and nothing built, where no key is both
+/// typed by its own row and the first key of a list. The reference is `seat.name_node` / `seat.named_agents`.
+pub(crate) fn unstanding<R: SeatRow, S: CutSpec<R>>(
+    law: &SeatLaw,
+    spec: &S,
+    rows: &[&R],
+    beside: &[&R],
+) -> BTreeSet<R::Id> {
+    let mut by_key: BTreeMap<R::Key, Vec<&R>> = BTreeMap::new();
+    for q in rows.iter().copied().chain(spec.held_records().iter().copied()) {
+        if let Some((k, n, a)) = key_record(q) {
+            let ts = by_key.entry(k).or_default();
+            if (n || a) && !ts.iter().any(|t| t.id() == q.id()) {
+                ts.push(q);
+            }
+        }
+    }
+    by_key.retain(|_, ts| !ts.is_empty());
+    let mut out = BTreeSet::new();
+    if by_key.is_empty() {
+        return out;
+    }
+    let founds = |q: &R| {
+        q.conf() == Some(Conf::Own)
+            && q.to().contains(q.signer())
+            && by_key.contains_key(q.signer())
+            && self_founding(law, q)
+    };
+    let pass = spec.links().and_then(|l| l.pass_rows());
+    let wide = || {
+        rows.iter()
+            .copied()
+            .chain(spec.held_records().iter().copied())
+            .chain(beside.iter().copied())
+            .chain(pass.iter().flat_map(|p| p.rows().iter().copied()))
+    };
+    let founders: BTreeSet<&R::Key> = wide().filter(|q| founds(q)).map(|q| q.signer()).collect();
+    if founders.is_empty() {
+        return out;
+    }
+    let mut all: Vec<&R> = Vec::new();
+    let mut seen: BTreeSet<&R::Id> = BTreeSet::new();
+    for q in wide() {
+        if seen.insert(q.id()) {
+            all.push(q);
+        }
+    }
+    for (k, typed) in by_key.iter().filter(|(k, _)| founders.contains(k)) {
+        let standing = typing_stands(law, spec, &all, k, typed);
+        out.extend(typed.iter().filter(|t| !standing.iter().any(|s| s.id() == t.id())).map(|t| t.id().clone()));
+    }
+    out
+}
+
+/// Whether a host must make the MIDDLE pass ([`Links::ends_only`]) over the result `c` of its first pass (0.17.0): some first
+/// key of a list is typed a machine's by a row of its own, among the rows that concluded or the records held, and its NAME is
+/// not typed so once the ends that concluded are read ([`machine_of_person`]). Cheap where it is the common case: no key is
+/// both typed and the first key of a list, and nothing is built. `spec` is the first pass's (no links). The reference is
+/// `seat.ends_take_typing`.
+pub fn needs_middle_pass<R: SeatRow, S: CutSpec<R>>(c: &Concluded<'_, R>, law: &SeatLaw, spec: &S) -> bool {
+    let rows: Vec<&R> = c.cs().iter().map(|&i| c.g.row(i)).collect();
+    let off = unstanding(law, spec, &rows, &[]);
+    if off.is_empty() {
+        return false;
+    }
+    // the name's kinds with and without the rows that do not stand
+    let mut kinds: BTreeMap<R::Key, ((bool, bool), (bool, bool))> = BTreeMap::new();
+    for q in rows.iter().copied().chain(spec.held_records().iter().copied()) {
+        if let Some((k, n, a)) = key_record(q) {
+            let e = kinds.entry(k).or_default();
+            e.0 = (e.0 .0 || n, e.0 .1 || a);
+            if !off.contains(q.id()) {
+                e.1 = (e.1 .0 || n, e.1 .1 || a);
+            }
+        }
+    }
+    kinds.values().any(|(key, name)| key != name)
 }
 
 /// Whether key `k` is a machine's over the concluded set `c` and the records the reader holds beside it ([`CutSpec::held_records`]): the ask about the
@@ -10953,6 +11194,13 @@ pub struct Links<'a, R: Row> {
     rows: Vec<&'a R>,
     ids: BTreeSet<&'a R::Id>,
     first: BTreeSet<&'a R::Id>,
+    // every row that concluded in the pass these were made from, its ends among them: read for the kind of a NAME alone
+    // ([`machine_of_person`]), never for a device's link
+    pass: Vec<&'a R>,
+    // the value of the middle pass ([`Links::ends_only`]): no device link, no row kept from the pass before, the whole past read
+    whole: bool,
+    // set while the ends of a first key are read from `pass`: what they are read from reads `pass` no further
+    name_busy: core::cell::Cell<bool>,
     // the persons over a past and the links, per the past's rows that are no links and the keys revoked in that past
     #[allow(clippy::type_complexity)]
     kept: RefCell<BTreeMap<(Vec<R::Id>, BTreeSet<R::Key>), Rc<PersonsCore<R>>>>,
@@ -10966,14 +11214,53 @@ impl<'a, R: SeatRow> Links<'a, R> {
         let g = &c.g;
         let held: Vec<&'a R> = c.cs().iter().map(|&i| g.row(i)).collect();
         let first = held.iter().map(|q| q.id()).collect();
-        let mut l =
-            Links { rows: Vec::new(), ids: BTreeSet::new(), first, kept: RefCell::default(), busy: Default::default() };
+        let mut l = Links {
+            rows: Vec::new(),
+            ids: BTreeSet::new(),
+            first,
+            pass: held.clone(),
+            whole: false,
+            name_busy: Default::default(),
+            kept: RefCell::default(),
+            busy: Default::default(),
+        };
         l.add(held.into_iter().filter(|q| {
             q.landing().is_none_or(|(op, _)| {
                 g.idx(op).is_none_or(|i| g.row(i).seat_kind() != SeatKind::Unseat && g.row(i).evicts().is_none())
             })
         }));
         l
+    }
+
+    /// The value of the MIDDLE pass (0.17.0; `KEY_KIND.md` 3g): the rows that concluded in the first pass `c`, for the kind of a
+    /// NAME alone, with no device link among them and no row kept from that pass. A host makes the first pass as ever; where
+    /// [`needs_middle_pass`] says so it concludes again with this value in its spec's [`CutSpec::links`] and the rule run through
+    /// [`Links::rule`] as in the linked pass, and takes [`Links::of`] from THAT result. Why: the first pass reads the kind of a
+    /// person's or a voice's name with no end of its first key beside a row's own past, so a row can conclude there only because
+    /// a person was read as a machine's; the first pass's rows of the LISTS are final all the same (a list's count asks keys), and
+    /// this pass reads the names with them. The reference is `seat.ended_rule`.
+    pub fn ends_only(c: &Concluded<'a, R>) -> Self {
+        let g = &c.g;
+        Links {
+            rows: Vec::new(),
+            ids: BTreeSet::new(),
+            first: BTreeSet::new(),
+            pass: c.cs().iter().map(|&i| g.row(i)).collect(),
+            whole: true,
+            name_busy: Default::default(),
+            kept: RefCell::default(),
+            busy: Default::default(),
+        }
+    }
+
+    /// The rows that concluded in the pass these were made from, unless they are being read already (`None`): for the ends of a
+    /// first key ([`machine_of_person`]). The guard is set for as long as the returned value lives.
+    fn pass_rows(&self) -> Option<PassRows<'_, 'a, R>> {
+        if self.name_busy.get() {
+            return None;
+        }
+        self.name_busy.set(true);
+        Some(PassRows { links: self })
     }
 
     /// These links and, beside them, concluded rows of device lists held outside the set (ends among them are left out; a
@@ -10998,6 +11285,9 @@ impl<'a, R: SeatRow> Links<'a, R> {
     where
         R: 'b,
     {
+        if self.whole {
+            return rule(p); // the middle pass: every row asked again, its whole past read
+        }
         let g = p.graph();
         if self.first.contains(g.row(p.index()).id()) {
             return yes;
@@ -11048,6 +11338,23 @@ impl<'a, R: SeatRow> Links<'a, R> {
         self.busy.set(false);
         self.kept.borrow_mut().insert(key, core.clone());
         Some(core)
+    }
+}
+
+/// [`Links::pass_rows`]: the rows of the pass before, and the guard against reading them again from inside that reading.
+struct PassRows<'l, 'a, R: Row> {
+    links: &'l Links<'a, R>,
+}
+
+impl<'a, R: Row> PassRows<'_, 'a, R> {
+    fn rows(&self) -> &[&'a R] {
+        &self.links.pass
+    }
+}
+
+impl<R: Row> Drop for PassRows<'_, '_, R> {
+    fn drop(&mut self) {
+        self.links.name_busy.set(false);
     }
 }
 
@@ -11121,7 +11428,10 @@ impl<'r, R: SeatRow + 'r> Persons<'r, R> {
             }
         };
         let far = match spec.links() {
-            Some(l) if !keys => l.core(rows, &near.revoked, |extra| Self::core_of(rows, extra, law, spec, keys, kv)),
+            // (the middle pass's value holds no device link: the persons are those of the rows)
+            Some(l) if !keys && !l.rows.is_empty() => {
+                l.core(rows, &near.revoked, |extra| Self::core_of(rows, extra, law, spec, keys, kv))
+            }
             _ => None,
         };
         Persons { near, far, keys, _rows: core::marker::PhantomData }
@@ -11437,7 +11747,10 @@ fn members_at_c<R: SeatRow, S: CutSpec<R>>(
     // the heads a count read again is given ([`MembersAt`]'s `recount_heads`) are that one row's: the changes behind its heads are
     // counted at their own
     let given = cache.and_then(|c| c.recount_heads.borrow_mut().take());
-    let seats = Seats::build(&sc, law, spec, None, None, cache);
+    // (a NAME's kind at the heads is read with the ends of its first key in the row's whole past: a list's removal is in no
+    // head's past. The reference is `seat.members_at`'s STANDING)
+    let off = unstanding(law, spec, &rows, &[]);
+    let seats = Seats::build_named(&sc, law, spec, cache, &off);
     let out = seats.holders(scope, obj, None);
     if let Some(c) = cache {
         *c.recount_heads.borrow_mut() = given;
@@ -14867,6 +15180,10 @@ fn members_at_with<R: SeatRow, S: CutSpec<R>>(
         .filter(|q| matches!(q.seat_kind(), SeatKind::Accept | SeatKind::Withdraw))
         .map(|q| q.id().clone())
         .collect();
+    // ... and so are the typing rows that do not stand as this row's whole past reads them (a NAME's kind at the heads, 0.17.0):
+    // rows over a key, so none of them is an acceptance or a withdrawal
+    let all: Vec<&R> = p.rows().collect();
+    own.extend(unstanding(law, spec, &all, &[]));
     own.sort();
     let void: Vec<R::Id> = cache.current_void().into_iter().collect();
     let key = (hs, own, void, obj.clone(), String::from(scope));
@@ -14905,8 +15222,15 @@ fn agents_at_with<R: SeatRow, S: CutSpec<R>>(
             out.extend(members_at_with(p, law, spec, obj, heads, sc, cache));
         }
     }
-    // an agent registered, whatever scope it was admitted under, is in no count either (the one recognition)
-    out.extend(registered_agents_held(law, spec, p.rows()));
+    // an agent registered, whatever scope it was admitted under, is in no count either (the one recognition): as a NAME is
+    // asked it in a room (0.17.0; `KEY_KIND.md` 3g), as a key in a list's own count (the keys on a list are keys)
+    let list = is_self_kind(kind_of(law, &|i: &R::Id| p.get(i), obj));
+    if list {
+        out.extend(registered_agents_held(law, spec, p.rows()));
+    } else {
+        let rows: Vec<&R> = p.rows().collect();
+        out.extend(registered_agents_held_named(law, spec, rows.iter().copied(), &unstanding(law, spec, &rows, &[])));
+    }
     out
 }
 

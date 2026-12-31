@@ -1964,7 +1964,8 @@ pub(crate) fn lone_reason<R: WindowRow, S: CutSpec<R>>(
     if seat::role_of(o).is_some_and(|w| w.as_ref() != "member") {
         return Some(LoneReason::NotAProposal);
     }
-    if seat::registered_agents(law, refs.iter().copied()).contains(k) {
+    // (the subject is a NAME: asked as a name is, 0.17.0)
+    if seat::registered_agents_named(law, refs.iter().copied(), &seat::unstanding(law, spec, &refs, &[])).contains(k) {
         return Some(LoneReason::NotAProposal);
     }
     if !seat::proposal_expiry_valid(law, o) {
