@@ -74,6 +74,13 @@ by being placed a second time with its word. (A second addition of a key that is
   an `agent` seat there, or a member's seat that is an agent's place (5a). A removal of its member's seat is an agent's removal where that
   seat was an agent's place at the heads the removal names, read over the removal's own past. A key seated as a person is bound by no such
   rule and its removal is no agent's removal, whatever word of it is held.
+- **5k. An agent's seat is never given to a seated person** (CC 4.5.4; the Constitution's reading of 2026-12-31). An offer of scope `agent`
+  concludes nothing where a key it seats holds, at the heads the offer names, a member's or a founder's seat in that room that is a person's
+  place. An agent's key is in no count of the room whatever other seat it holds, so such an admission would take a member out of every
+  count by the admission's count and that one key's signature, where the room's removal is needed. The room ends the person's seat first.
+- **5l. The names of a list's next change** (`seat.next_change_names`). Beside the tips and the answers, every first record of the list
+  that is held and is not in the tips' past: a change that names what the function gives reads the list as the reader does, so whoever
+  holds a first key cannot stop the list's next change by signing a further first record that says `agent`.
 - **5j. The persons of a room's MLS group.** A key is an agent there by its seat in THAT room (an `agent` seat, or a member's seat that is
   an agent's place): a word that is only held, or a seat in another room, makes no agent of a person here.
 
@@ -115,3 +122,8 @@ the key is a listed person who did not sign.
   it.
 - A room of three persons and a member whose seat is an agent's place: two of the three admit a further member. The same member seated as
   a person is in the count, and two of four are too few.
+- The three cases of the Constitution's answer of 2026-12-31. A: a member seated by a row that names no first record, whose first key then
+  signs a second first record that says `agent`, which another member cites in a counted row: nothing changes there, and the member's vote
+  counts. B: a member whose seat is an agent's place ends its own key: the seat is still an agent's place; and a room that no person
+  founded stays so when the founding key ends itself. C: a member seated as a person is admitted in scope `agent`: the admission concludes
+  nothing.

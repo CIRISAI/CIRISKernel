@@ -2884,6 +2884,11 @@ signed over the key is no word of it. Only a row that concluded is a word.
 - `seat::is_machine_key`, `seat::is_machine_person` and `seat::machine_of_person` stay for this one release and answer only "has the key
   a word among these rows"; no reading uses them, and a host should not either.
 
+**The names of a list's next change.** `seat::next_change_names` gives, beside the tips and the answers, every first record of the list
+that is held and is not in the tips' past. Name them all: a list with several first records is read from every one that a row's past
+holds, and a change that names only a first record that says `agent` reads an agent's list. Never take "the first record of least id" for
+the head yourself.
+
 **What a producer owes.** A row that gives a machine its place names the machine's word: the admission that seats an agent, the
 founding record or roster row that lists a node, the list change that adds a machine's key. Without it the entry gives a person's place
 (or, for a node listed in an `infrastructure` founding, concludes nothing). A producer that holds the word of a key seated as a person's

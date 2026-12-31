@@ -31,6 +31,10 @@ afterwards that it is a machine's takes nothing back, whichever of the person's 
 - **An agent's consent, a room's lock, a family's lone admission, the persons of an MLS group, a deferral seat**: each asks the seat or the
   row that gives it. An agent's removal from a member's seat is read from the seat at the removal's own heads.
 - **Two rows that give one key the same seat**: a machine's place only where every one of them gives one.
+- **An agent's seat is never given to a seated person** (CC 4.5.4): an admission of scope `agent` concludes nothing where a key it seats
+  holds a member's or a founder's seat in that room that is a person's place. The room ends that seat by its removal first.
+- **The names of a list's next change** (`seat::next_change_names`) hold every first record of the list that is held and is not in the
+  tips' past, and the function takes a list named by any of its first records.
 
 **New.** `seat::word_of` (a row as a key's own word), `seat::kinds_at` (a key's kinds at the row that places it: what a host fills a
 caller's fact of a key's kind from), `Seats::kinds_of`, `Seats::placed`.
