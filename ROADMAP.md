@@ -59,6 +59,7 @@ A person and their devices, a key's end, who is seated, who holds the room's key
 | A key that ended itself counts no more (0.16.2) | Released. Persist 63.9.0 and Edge 47.11.0 carry it. |
 | A removed first key's later records change nothing: another first record (0.16.4), a record of what it is (0.16.3, 0.16.4), and the same in a room (0.17.0) | Released. |
 | A key's kind is read at its place: the row that gives a key its seat, its place on a list or its binding decides whether it is a machine's there, and a word signed later changes nothing (0.18.0; CIRISConstitution#335) | Released. It replaces the reading of 0.17.0, and a host takes that release's middle pass out again. |
+| The scope of a seating row and of a removal is read by the kernel: a host states only what the signed bytes state, and an agent's seat is read from the seating row's past everywhere (the release after 0.18.0) | Not built. Model first. Until then a host that gives a row its scope itself reads it with `seat::kinds_at_in` (ADOPTING). |
 | A Commit by a device that has ended (#172; a later minor) | Built, on a branch. It is rebuilt on the latest release. |
 | The tables re-pinned to rc25 (#182) | Not done. It includes the count where everyone must agree (1 of 1, 2 of 2) and making the co-sign fact required. |
 | An agent with several keys | The text is in rc25. A first model is on a branch, with the Constitution's answers of 2026-12-27 in it. Joining it into the seat readings is not started; it follows 0.18.0. |

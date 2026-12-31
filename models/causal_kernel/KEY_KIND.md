@@ -102,6 +102,11 @@ the middle pass of 0.17.0 (`seat::needs_middle_pass`, `Links::ends_only`): no en
 - A key seated as a person's whose word turns up later keeps that seat until the room removes it.
 - A machine's key that signs a separate `user` record has no end by it; only its own revocation ends it.
 
+**The scope a host states.** Where the signed bytes of an admission state no scope and the host gives the row its scope, it states `agent`
+exactly where the row has the key's `agent` word in its own past (`seat.kinds_at_in`), and a removal states the scope of the seat it ends.
+A scope taken from a record that is merely held, or held later, would undo rule 1 one layer above this reading. A word's own term is not
+read: a record that has run out is the key's word all the same.
+
 **8. Not in this page.** The agent's set of a name (the keys an owner adds to an agent: 5e), and with it the third kind of word. The `agent`
 fact of a withdrawal's target (CC 2.4.1.1 rule 5, the owner's withdrawal of its agent's row), which a host fills from `agent_keys`: a key with
 an `agent` word or an `agent` seat anywhere among the rows. That reading is not moved: the rule already needs the owner-binding the
