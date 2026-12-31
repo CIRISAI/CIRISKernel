@@ -2934,7 +2934,7 @@ pub fn persons_over<'a, R: SeatRow + 'a, S: CutSpec<R>>(
 }
 
 /// Keys `a` and `b` are one person in `pp` ([`persons_over`]): by the list, as a base reads them ([`Persons::member`]), and a key the
-/// room has seated as a machine as itself ([`Persons::with_seats`]), so that it lays down no moderator's act as the person whose list
+/// room has seated as a machine as itself (`Persons::with_seats`), so that it lays down no moderator's act as the person whose list
 /// names it. `moderation.py` `same_person`.
 pub fn same_person<R: SeatRow>(pp: &Persons<'_, R>, a: &R::Key, b: &R::Key) -> bool {
     if a == b {
@@ -11314,7 +11314,7 @@ impl<'r, R: SeatRow + 'r> Persons<'r, R> {
     /// itself (a revoked key, a key of two rosters, are still members; they are no voice). Seats are told apart as the
     /// row's own past does: a device link from outside it merges no two seats the room gave.
     ///
-    /// A key the room has seated as a machine ([`Persons::with_seats`]) is read by the list here: a seat it holds in a person's place
+    /// A key the room has seated as a machine (`Persons::with_seats`) is read by the list here: a seat it holds in a person's place
     /// counts as its person's, one member with the person's own seat. Its voice is not the person's ([`Persons::voice`]), so the person
     /// speaks for that seat under another key and has one voice, never two.
     pub fn member(&self, k: &R::Key) -> R::Key {
@@ -11405,7 +11405,7 @@ impl<'r, R: SeatRow + 'r> Persons<'r, R> {
 /// Whether a row among `rows` HAS seated `key` in room `room` as a machine: an `agent` seat, or a seat that the key's own word, in the
 /// past of the row that gives it, makes a machine's place (`KEY_KIND.md` 5a, 5b), whether or not that seat still stands. `rows` is the
 /// past of a row the key signs, as it concluded (with the row itself, where it is held). The kernel reads this itself wherever it reads
-/// a voice, an answer or a person's act in a room ([`Persons::with_seats`]). A host asks it for a row the kernel does not read so: a
+/// a voice, an answer or a person's act in a room (`Persons::with_seats`). A host asks it for a row the kernel does not read so: a
 /// statement placed at the room that the key signs under a person's name is not that person's where this answers true (the
 /// Constitution's reading of 2026-12-31 for CC 4.5.4: such a key "acts under its seat in a room only under a consent to share its
 /// traces"). It reads the rows given and nothing beside them, so the answer for a row never changes. The reference is
