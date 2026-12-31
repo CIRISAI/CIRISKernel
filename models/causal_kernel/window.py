@@ -1062,7 +1062,19 @@ def outcome(S, pid, how, by_arrival=False, checkpoint=False, landings=False):
             conc = conc + [r for r in S.Cs if L["id"] in S.anc[r["id"]]]
         ans = [r for r in answers_of(conc, p)
                if seated(r, S.Cs, past, base("all") | base.raw("moderate") | ({target_of(p)} if spec.get("target_votes") else set()), p["obj"])]
-        tgt = target_signs(conc, p, S.by.get(L.get("receipt")), S.by, past) if spec["silent"] else []
+        # a key's later first record is a row of its own (D18 of PERSONS_AND_DEVICES.md: "each key record is admitted alone ... and concludes
+        # as its own row"), though a roster reads every first record of the key as the list's one head. Beside the landing it is a sign of
+        # life like any other row of the target, whichever record has the lesser id (MUTATION silence_later_record_unread: it is not read,
+        # the reading before 0.16.4)
+        raw = getattr(S, "_raw", None)
+        past_t = past
+        if spec["silent"] and raw is not None and "silence_later_record_unread" not in MUT:
+            t = target_of(p)
+            conc = conc + [q for q in raw.Cs if q["id"] in S._hm and signed_by_(q, t) and raw.concurrent(q["id"], L["id"])
+                           and all(q["id"] != r["id"] for r in conc)]
+            # (such a record may not be a row of the roster's reading: its own past is the one it has as held)
+            past_t = lambda a, b: a in (S.anc[b] if b in S.anc else raw.anc.get(b, ()))
+        tgt = target_signs(conc, p, S.by.get(L.get("receipt")), S.by, past_t) if spec["silent"] else []
         if how == "contest":
             said.append({"v": "contested" if ans or tgt else L["says"]})
         else:

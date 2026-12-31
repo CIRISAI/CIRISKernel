@@ -39,6 +39,9 @@ Planted breaks (seat.MUT):
     change_undone_landing       a landing the reading does not hold is read as one: an undone addition is reported
     change_answer_unread        an approval that completes a count is no change
     lists_by_live_key           a member's list is looked for by the keys live on it: a member whose first key is off it is missed
+    change_head_unread          a list asked by a first record that is not its head has no changes (0.16.4)
+    change_later_record_admits  each first record of a key is read as itself: a later one admits the first key again (0.16.4)
+    silence_later_record_unread (window) a later first record of a key is no sign of life beside a one-day removal of it (0.16.4)
 
     entitled, quiet (entitled_problems) who a room's key may go to, as epoch.seal_entitled asks it: seat.person_keys of the key a
                     member is seated under are the keys on its list now less those that revoked themselves, and no row of a
@@ -215,12 +218,21 @@ def list_cases():
         ("a one-day removal of a further key", two + [ask("g1", "k1", "d1")] + day("g1"), {"op": O, "L": D("k1")}, ["L"]),
         ("a one-day removal of the member's first key", first, {"op": O, "L": D("g1")}, ["L"]),
         ("... the key gives a sign of life beside the landing: nothing is removed", first + [live], {"op": O, "L": O}, []),
+        # every first record of one key is the one head of its list (CC 2.4.1.1; D18): another first record of a key that is off its list puts it
+        # back on by neither path, whichever of the two records has the lesser id
+        ("... another first record of that key is a row of the key, so a sign of life too: with the lesser id", first + [KP.found("A", "g1")],
+         {"op": O, "L": O, "A": O}, []),
+        ("... and with the greater id", first + [KP.found("Z", "g1")], {"op": O, "L": O, "Z": O}, []),
         ("a one-day removal undone by an objection", two + [ask("g1", "k1", "d1")] + day("g1") +
          [WN.answer("late", "k1", "op", "object", ("op",))], {"op": O, "L": O, "late": O}, []),
         ("removed and then added back: the removal is still one", two + [ask("g1", "k1", "d1")] + day("g1") +
          [KP.add("d9", "S", "k1", ("g1",), ("L",))], {"L": D("k1"), "d9": A("k1")}, ["L"]),
         ("two of three on one row, the first key removed", three + [KP.evict("e", "S", "g1", ("k1", "k2"), ("d2",))],
          {"e": D("g1")}, ["e"]),
+        ("... then another first record of that key, with the lesser id: it stays off its list",
+         three + [KP.evict("e", "S", "g1", ("k1", "k2"), ("d2",)), KP.found("A", "g1")], {"e": D("g1"), "A": O}, ["e"]),
+        ("... with the greater id", three + [KP.evict("e", "S", "g1", ("k1", "k2"), ("d2",)), KP.found("Z", "g1")],
+         {"e": D("g1"), "Z": O}, ["e"]),
         ("... and another key removed after it", five + [KP.evict("e", "S", "g1", ("k1", "k2", "k3"), ("d4",)),
                                                          KP.evict("e2", "S", "k4", ("k1", "k2", "k3"), ("e",))],
          {"e": D("g1"), "e2": D("k4")}, ["e", "e2"]),
@@ -438,7 +450,7 @@ COVERED = [0]
 
 def check(plant=None):
     """(cases run, problems): every case's named answers, and the properties over every set of the community's rows."""
-    if plant: ST.MUT.add(plant)
+    if plant: (WN.MUT if plant in WN_PLANTS else ST.MUT).add(plant)
     problems = []
     try:
         cs = cases()
@@ -468,7 +480,7 @@ def check(plant=None):
             for p in props(S, Q, got, "g"):
                 problems.append((p, " ".join(r["id"] for r in rows)))
     finally:
-        if plant: ST.MUT.discard(plant)
+        if plant: (WN.MUT if plant in WN_PLANTS else ST.MUT).discard(plant)
     return len(cs), n, problems
 
 
@@ -512,7 +524,9 @@ def fixture(with_refs):
 
 
 PLANTS = ("change_full_unread", "change_resignation_unread", "device_removals_unread", "change_open_request_void",
-          "change_undone_landing", "change_answer_unread", "lists_by_live_key")
+          "change_undone_landing", "change_answer_unread", "lists_by_live_key", "change_head_unread", "change_later_record_admits",
+          "silence_later_record_unread")
+WN_PLANTS = ("silence_later_record_unread",)        # planted in window: what counts as a sign of life beside a landing
 
 
 def main():

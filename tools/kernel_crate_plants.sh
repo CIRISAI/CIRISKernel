@@ -1489,6 +1489,14 @@ plant "key kind: a list's founding record does not type its founder" src/seat.rs
     }
     rows.into_iter().any(|q| {' '    rows.into_iter().any(|q| {'
 plant "key kind: a node's key on a list is counted in the list" src/seat.rs '                agents.extend(m.iter().filter(|k| *k != founder && node(k)).cloned());' ''
+# every first record of one key is the one head of its list, whichever has the lesser id (0.16.4; check_key_kind.py LIST_CASES, check_roster_change.py)
+plant "one head: a removal is asked of the graph's own past for a list's first record" src/seat.rs '                head_id_in_past(c, &hm, id, e)
+            } else {' '                g.in_past(oi, e)
+            } else {'
+# the name of a voice is typed as the name of a person is, by a record that stands against the ends of its first key (0.16.4; check_key_kind.py
+# LIST_CASES, check_node_claims.py N5.16 to N5.19)
+plant "key kind: any record of a voice's first room key types the voice" src/seat.rs '        .any(|q| q.conf() == Some(Conf::Own) && q.to().contains(k) && q.signer() == k && self_founding(law, *q));' '        .any(|q| q.conf() == Some(Conf::Own) && q.to().contains(k) && q.signer() == k && q.scope().is_some_and(|s| s.as_ref() == "self") && self_founding(law, *q));'
+plant "key kind: a voice whose first room key was taken off and then says agent owns nothing" src/seat.rs '        if !names_a_list || machine_of_person(law, spec, rows, &[], owner) {' '        if true {'
 # (no plant for a node's key that two persons' lists hold, nor for own_key_live: no case has a machine's key on two lists, and a key that is its
 # own takes back its own row either way)
 # whom a room's key reached, and who may mint (0.16.2; check_epoch.py's and check_key_grant.py's plants)
