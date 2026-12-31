@@ -2933,13 +2933,14 @@ pub fn persons_over<'a, R: SeatRow + 'a, S: CutSpec<R>>(
     Persons::over(&rows, law, spec, Some(obj), kv_of::<R, _>(spec)).with_seats(&rows, law, spec, obj)
 }
 
-/// Keys `a` and `b` are one person in `pp` ([`persons_over`]). `moderation.py` `same_person`.
+/// Keys `a` and `b` are one person in `pp` ([`persons_over`]): by the list, as a base reads them ([`Persons::member`]), and a key the
+/// room has seated as a machine as itself ([`Persons::with_seats`]), so that it lays down no moderator's act as the person whose list
+/// names it. `moderation.py` `same_person`.
 pub fn same_person<R: SeatRow>(pp: &Persons<'_, R>, a: &R::Key, b: &R::Key) -> bool {
     if a == b {
         return true;
     }
-    let one = |k: &R::Key| pp.base(&core::iter::once(k.clone()).collect());
-    one(a).intersection(&one(b)).next().is_some()
+    pp.acts_as(a) == pp.acts_as(b)
 }
 
 /// The key whose `moderate` seat over `obj` the lone act `act` (by index: a withhold, an approve-to-keep) stands on: its signer's own where that
@@ -11321,6 +11322,16 @@ impl<'r, R: SeatRow + 'r> Persons<'r, R> {
             return k.clone();
         }
         self.near.member(k) // (by the list, also for a key the room has seated as a machine)
+    }
+
+    /// Who key `k` acts as where two keys are asked whether they are one person ([`same_person`]): its member ([`Persons::member`]),
+    /// and itself where the room has seated it as a machine ([`Persons::with_seats`]).
+    pub(crate) fn acts_as(&self, k: &R::Key) -> R::Key {
+        if self.seated.contains(k) {
+            k.clone()
+        } else {
+            self.member(k)
+        } // (a seated key acts as itself)
     }
 
     /// The persons a base counts as, one member each.

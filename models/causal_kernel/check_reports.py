@@ -381,7 +381,8 @@ def main():
         mut, m = (ST.MUT, p[3:]) if p.startswith("st:") else (M.MUT, p)      # "st:" names a break of seat.py's
         mut.add(m)
         try:
-            hit = [n for (n, w), g in zip(WANT, answers()) if g != w]
+            # (a case that already differs with no break planted catches none: it is a problem above, not a catch)
+            hit = [n for (n, w), g, g0 in zip(WANT, answers(), fwd) if g != w and g0 == w]
         finally:
             mut.discard(m)
         print("  plant %-24s %s" % (p, "caught by %d cases, first: %s" % (len(hit), hit[0][:80]) if hit else "NOT CAUGHT"))

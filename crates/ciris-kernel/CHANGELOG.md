@@ -50,9 +50,10 @@ Up to 0.17.0 an agent's key never spoke for the person whose list named it, by i
 place rule takes the held record away, and this keeps the room's own agent out of every count, window, election and duty of that room.
 The crate reads it in the count of a counted row, a lift, a count's receipt, a window's answers, a duty holder's lone act, a
 countersignature, a moderator election (a ballot, a decline, the rows of its window) and `seat::persons_over` (what the moderation
-readings and a host compare two keys by). Not read so in this release: the taking back of a person's row by another key of that person,
-an acceptance of a seat, a grant placed at the room, an affiliation's officers; and a vote on a row of its own is read at the past of
-the row that counts it.
+readings and a host compare two keys by). Not read so in this release (`KEY_KIND.md` 5b lists the five limits): the taking back of a
+person's row by another key of that person, an acceptance of a seat, a grant placed at the room, an affiliation's officers; a vote on a
+row of its own is read at the past of the row that counts it; a key no list names keeps 0.17.0's reading of a member's seat it also
+holds; and the call group (`mls`) reads a roster by the list, so a host hands out such a room's key as `ADOPTING.md` says.
 
 **New.** `seat::word_of` (a row as a key's own word), `seat::kinds_at` (a key's kinds at the row that places it: what a host fills a
 caller's fact of a key's kind from), `seat::kinds_at_in` (the same from a row with its past alone, for a host that states a seating

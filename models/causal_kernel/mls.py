@@ -217,8 +217,20 @@ def _live(S, room, roster, t, V=None, commit=False):
         return {}
     V = S if V is None else V
     P = list(S.Cs)
-    persons = ST.as_persons(roster, P)
-    nodes = frozenset() if "node_leaf" in MUT else ST.Seats(S).holders(ST.NODE, room)
+    Q = ST.Seats(S)
+    nodes = frozenset() if "node_leaf" in MUT else Q.holders(ST.NODE, room)
+    # A MACHINE'S SEAT IS THE KEY'S OWN. An agent's key is seated "in a scope of its own" (CC 4.5.4), and of a vouch "the signer is the
+    # member whose leaf it is" (CC 3.1.4). So the key that holds an `agent` seat, or a member's seat that is an agent's place (KEY_KIND.md
+    # 5a), is owed its leaf under its own name, whoever lists it, and no person is read in by that seat. A node's seat gives nobody a leaf
+    # (CC 3.1.4: "a node key never vouches"), so it reads no person in either. A key that also holds a member's seat in a person's place
+    # is read by the list for that seat, as every member's seat is. MUTATION machine_seat_by_list: the whole roster is read by the list
+    # (0.18.0 before this: the lister of an agent's key was a person of the roster, and the key's own vouch was not live).
+    if "machine_seat_by_list" in MUT:
+        machines, persons = frozenset(), ST.as_persons(roster, P)
+    else:
+        machines = (Q.holders(ST.AGENT, room) | Q.placed("member", room, "agent")) & frozenset(roster)
+        stay = Q.holders("member", room) - Q.placed("member", room)
+        persons = ST.as_persons(frozenset(k for k in roster if k in stay or not (k in machines or k in nodes)), P) | machines
     vs = [q for q in V.Cs if q["kind"] == "leaf_vouch"
           and (q.get("room") == room or (commit and "other_room_vouch" in MUT))]
     keys, out = {}, {}
@@ -231,7 +243,11 @@ def _live(S, room, roster, t, V=None, commit=False):
         vf, vu = v.get("valid_from"), v.get("valid_until")
         if "term_unread" not in MUT and (vf is None or vu is None or not (vf <= t < vu)):
             continue
-        if "not_by_member_unread" not in MUT and commit and "vouch_link_in_head_past" not in MUT:
+        # the leaf of a machine's seat, vouched by that key under its own name: no list is read for it, neither a link nor an eviction
+        own = m in machines and d == m
+        if own:
+            pass
+        elif "not_by_member_unread" not in MUT and commit and "vouch_link_in_head_past" not in MUT:
             # M10: a Commit reads each vouch's member-to-device link in the VOUCH's own causal past (the device's self-roster
             # add is never in the Commit's past), through the authored-row reading (M10.5: a held end that does not reach
             # the vouch ends the link); an eviction of the device in the Commit's own past still removes the leaf

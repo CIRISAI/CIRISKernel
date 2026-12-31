@@ -2904,6 +2904,12 @@ signed over the key is no word of it. Only a row that concluded is a word.
   - Not read so in this release: the taking back of a person's row by another key of that person, an acceptance of a seat in that room
     by the key as the person's device, a grant placed at the room, an affiliation's officers. A vote on a row of its own (an objection, a
     ballot) is read at the past of the row that counts it.
+  - **Put no agent's or node's key on a person's device list.** A machine is its own identity, held by an owner-binding. Listed as a
+    device by a row that names no record of it, it is a device of that person everywhere but in a room that has seated it as a machine.
+  - **The room's key, until the call group reads a room.** `mls` reads a roster by the list. Where a room has seated as a machine a key
+    that is on a person's list, hand out the room's key so: to the devices of the persons who hold a member's seat in a person's place,
+    less every key for which `seat::machine_seated_in` answers true; and to each key that holds a machine's seat that stands
+    (`Seats::placed`, and the `agent` scope), as itself. Map no holder of a machine's seat to a person.
 - **A founding by a machine's key names the machine's word.** A host that founds a room with a node's or an agent's key names that
   key's first records in the founding row. A founding that leaves them out gives the key a person's place, so a room that a node's key
   founds alone concludes; with the record named it concludes nothing, as before (`KEY_KIND.md` 5f).

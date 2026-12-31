@@ -81,8 +81,31 @@ EV3B = ST.unseat("ev3b", "p1", "d3", "self", "S", "group", ("ret3",), head=("ret
 A4 = add("a4", "S", "d4", ("p1", "d1"), ("ev3",))
 
 # (name, rows, row, room, want): want a sorted list of device keys, or ["wait", id]
+# A machine's seat is the key's own (CC 4.5.4: an agent's key is seated "in a scope of its own"; CC 3.1.4: "the signer is the member whose leaf it
+# is"). The room's count seats the agent's key AG. A person x, who holds no seat in f, put AG on x's own list (the add names no record of AG)
+# and has a second device dx
+ADDAG = ST.offer("addag", "a", "AG", "agent", "f", "group", ("f",), head=("f",), cosigners=("AG", "b"))
+SX = found("SX", "x")
+AX, ADX = add("ax", "SX", "AG", ("x",), ("SX",)), add("adx", "SX", "dx", ("x", "AG"), ("ax",))
+ADDX = ST.offer("addx", "a", "x", "member", "f", "group", ("addag",), head=("addag",), cosigners=("x", "b"))      # x seated as a member too
+XW = [F, ADDAG, SX, AX, ADX]
+VAG = M.vouch("vag", "AG", "AG", "f", 0, 10, ("addag",))          # the agent's own vouch, under its own name
+VDX = M.vouch("vdx", "dx", "x", "f", 0, 10, ("adx",))             # x's device, under x's name
+VAGX = M.vouch("vagx", "AG", "x", "f", 0, 10, ("adx",))           # the agent's key, as x's device
+# a node's key nn on a person's list, in an infrastructure community where that person holds no seat
+SY = found("SY", "y")
+AY, ADY = add("ay", "SY", "nn", ("y",), ("SY",)), add("ady", "SY", "dy", ("y", "nn"), ("ay",))
 MEMBERS = [
     ("a person with three vouched devices has three leaves", BASE + ALL3 + [N3], "n", "f", ["d1", "d2", "d3"]),
+    ("an agent's key that a person's list also names holds its own leaf, by its own vouch under its own name",
+     XW + [VAG, head("n", ("addag", "adx", "vag"), ("addag",))], "n", "f", ["AG"]),
+    ("the person whose list names it holds no seat there and is read in by nothing: their device is no leaf",
+     XW + [VDX, head("n", ("addag", "adx", "vdx"), ("addag",))], "n", "f", []),
+    ("nor is the agent's key a leaf as that person's device", XW + [VAGX, head("n", ("addag", "adx", "vagx"), ("addag",))], "n", "f", []),
+    ("where that person is a member too: their device is a leaf by their own seat, the agent's key by its own",
+     XW + [ADDX, VAG, VDX, head("n", ("addx", "adx", "vag", "vdx"), ("addx",))], "n", "f", ["AG", "dx"]),
+    ("no person is read in by a node's seat: a node's key on a person's list gives that person's device no leaf",
+     [INF, ADDIN, SY, AY, ADY, M.vouch("vdy", "dy", "y", "i", 0, 10, ("ady",)), head("n7", ("addin", "ady", "vdy"), ("addin",))], "n7", "i", []),
     ("a node key is never a leaf, though it vouches for itself", [INF, ADDIN, M.vouch("vn", "nn", "nn", "i", 0, 10),
                                                                    head("n7", ("addin", "vn"), ("addin",))],
      "n7", "i", []),
@@ -237,7 +260,7 @@ def problems():
     return out
 
 
-PLANTS = ["node_leaf", "vouch_unread", "revocation_unread", "withdraw_unread", "supersede_unread", "term_unread",
+PLANTS = ["machine_seat_by_list", "node_leaf", "vouch_unread", "revocation_unread", "withdraw_unread", "supersede_unread", "term_unread",
           "seat_unread", "not_by_member_unread", "delta_drops_removal", "evicted_by_whole_key"]
 
 

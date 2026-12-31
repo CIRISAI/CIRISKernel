@@ -355,14 +355,19 @@ def item_held_for(S, read, viewer, item):
 # MUTATIONS (REPORTS.md): reseat_unread, r10_no_inherit, set_aside_answers, keep_beats_against, key_compare (keys compared as keys), only_standing_read, seat_end_gates, late_withdrawal_keeps, release_in_past_unread, answered_votes_tallied,
 # withdrawn_lifted_shows, out_shows, cannot_say_removes.
 def same_person(S, a, b, room):
-    """Keys `a` and `b` are one person over `room` (the persons reading every count and lone act reads: seat.as_persons). A key the
-    room has seated as a machine is itself there (seat.rep_of with `room`), so it lays down no moderator's act as the person whose list
-    names it. MUTATION key_compare: keys are compared as keys."""
+    """Keys `a` and `b` are one person over `room` (the persons reading every count and lone act reads: seat.as_persons, by the list). A key
+    the room has seated as a machine acts there as itself, whatever list names it (seat.rep_of with `room`), so it lays down no moderator's
+    act as the person whose list names it. MUTATION key_compare: keys are compared as keys."""
     if a == b:
         return True
     if a is None or b is None or "key_compare" in MUT:
         return False
-    return bool(ST.as_persons(frozenset({a}), S.Cs, room, room=room) & ST.as_persons(frozenset({b}), S.Cs, room, room=room))
+
+    def one(k):
+        # (seated: the voice the room reads gives the key itself where the list gives another person)
+        if ST.rep_of(S.Cs, k, room=room) == k and ST.rep_of(S.Cs, k) not in (None, k): return frozenset({k})
+        return ST.as_persons(frozenset({k}), S.Cs, room)
+    return bool(one(a) & one(b))
 
 
 def seat_key(S, act, room):

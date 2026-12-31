@@ -74,14 +74,27 @@ overturn it. The same status holds for its reading of points 3 (two rows that gi
   window's answers, a duty holder's lone act, a countersignature, a moderator election (a ballot, a decline, the rows of its window), and
   where the moderation readings ask whether two keys are one person (`seat.machine_seated`, `seat.rep_of` with `room`).
 
-  AS SHIPPED in 0.18.0, three limits.
+  AS SHIPPED in 0.18.0, five limits. Each is to be read by one sentence on who a key is in a room, in the release after.
   (i) A vote on a row of its own is read at the past of the row that counts it, not at its own: an objection at the past of the lift row
-  that names it, a ballot at the past of the acceptance that counts it. So a key that the room seated as a machine after it had voted, and
-  before that row, is no voice of it. A window reads each answer at the answer's own past.
+  that names it, a ballot at the past of the acceptance that counts it. The end of that key is read at the vote's own row, so the two are
+  not read at one row there. A key that the room seated as a machine after it had voted, and before that row, is no voice of it. A window
+  reads each answer at the answer's own past.
   (ii) A row the kernel does not read through a voice is not read so. The author of a statement placed at the room is the host's to read,
   with `seat::machine_seated_in`. Not read so at all: the taking back of a person's row by another key of that person, an acceptance of a
   seat there by the key as the person's device, a grant placed at the room, and an affiliation's officers.
   (iii) A row the key signs under the person's name and one it signs under its own are both read as the key's own.
+  (iv) One key taken in twice, as a machine and then as a member in a person's place (the other order is refused, 5k; two such rows
+  concurrent at one head both seat it). Where NO list names the key, that member's seat is in no base while the machine's seat stands,
+  and is a member's seat with a vote once it has ended, as in 0.17.0; so the end of the machine's seat moves a base. The Constitution
+  reads it otherwise (2026-12-31, derived): the seat stays in the base at all times, and the key casts no vote for it. Where a list names
+  the key, the count is read so already (above); a lone act that a member's seat carries, a family member's lone removal of an agent, is
+  still the key's own where that seat names it.
+  (v) The room's key. The Constitution's reading (2026-12-31, derived, for CC 4.5.4 "on the roster for content, wraps and audience" and CC
+  4.4.3.16 "a removed member receives nothing new"): such a key is owed the room's key as the holder of its machine's seat and by nothing
+  else there; nothing new once that seat has ended; its person is owed by their own seat, on their other keys; and the machine's seat
+  gives that person's other keys nothing. The call group does not read a room yet (`mls`: the roster is read by the list), so in such a
+  room it does not follow this. Until it does, a host hands out the room's key by the reading itself (`ADOPTING.md`), and puts no agent's
+  or node's key on a person's device list.
 - **5c. A device on a person's list.** A key added by a row with no word of the key in its past is that person's device, whatever record
   of it is held. Where the adding row is the key's word or has it in its past, the key is a machine's there: no voice of the person, none of
   the person's keys, in no count of the list (`machine_key_under_person`).

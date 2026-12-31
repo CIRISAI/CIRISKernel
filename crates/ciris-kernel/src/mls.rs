@@ -285,8 +285,29 @@ where
     let Some(t) = t else { return BTreeMap::new() };
     let rows: Vec<&R> = c.cs().iter().map(|&q| c.g.row(q)).collect();
     let kv = spec.key_view().unwrap_or(key_end::none());
-    let persons = Persons::over(&rows, law, spec, None, kv).base(roster);
-    let nodes = Seats::new(c, law, spec, None).holders(seat::NODE, room, None);
+    let seats = Seats::new(c, law, spec, None);
+    let nodes = seats.holders(seat::NODE, room, None);
+    // A MACHINE'S SEAT IS THE KEY'S OWN. An agent's key is seated "in a scope of its own" (CC 4.5.4), and of a vouch "the signer is
+    // the member whose leaf it is" (CC 3.1.4). So the key that holds an `agent` seat, or a member's seat that is an agent's place
+    // (`KEY_KIND.md` 5a), is owed its leaf under its own name, whoever lists it, and no person is read in by that seat. A node's seat
+    // gives nobody a leaf (CC 3.1.4: "a node key never vouches"), so it reads no person in either. A key that also holds a member's
+    // seat in a person's place is read by the list for that seat, as every member's seat is.
+    let mut machines = seats.holders(seat::AGENT, room, None);
+    machines.extend(seats.placed("member", room, true));
+    machines.retain(|k| roster.contains(k));
+    let in_person_place = {
+        let machine_place = seats.placed("member", room, false);
+        let mut m = seats.holders("member", room, None);
+        m.retain(|k| !machine_place.contains(k));
+        m
+    };
+    let by_list: BTreeSet<R::Key> = roster
+        .iter()
+        .filter(|k| in_person_place.contains(*k) || !(machines.contains(*k) || nodes.contains(*k)))
+        .cloned()
+        .collect();
+    let mut persons = Persons::over(&rows, law, spec, None, kv).base(&by_list);
+    persons.extend(machines.iter().cloned());
     let vouches: Vec<usize> = vc
         .cs()
         .iter()
@@ -309,7 +330,10 @@ where
         if !covers_at(Some(from), Some(until), &t) {
             continue;
         }
-        if vouch_link {
+        // the leaf of a machine's seat, vouched by that key under its own name: no list is read for it, neither a link nor an eviction
+        let own = machines.contains(m) && d == m;
+        if own {
+        } else if vouch_link {
             // M10: a Commit reads each vouch's member-to-device link in the VOUCH's own causal past (the device's self-roster
             // add is never in the Commit's past), through the authored-row reading (`link_person`); an eviction of the device
             // in the Commit's own past still removes the leaf.
@@ -322,7 +346,7 @@ where
             continue;
         }
         // CC 3.3.6.4: at a head, an eviction of the device ends the vouch unless a standing return is in the vouch's own past
-        if !vouch_link && seat::key_evicted_for(c, vc, law, spec, r.id(), d) {
+        if !own && !vouch_link && seat::key_evicted_for(c, vc, law, spec, r.id(), d) {
             continue;
         }
         // M11'': a Commit reads an END of a vouch (its withdrawal, a later vouch of the device that replaces it) only where
