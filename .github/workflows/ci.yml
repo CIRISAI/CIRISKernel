@@ -68,10 +68,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # about 3.5 hours expected: 71 minutes on 2026-12-31 times the growth. Its cost is to be brought down (tracked
-          # separately); GitHub's own limit for a job is 360 minutes.
+          # 71 minutes in one process with 0.17.0; 0.18.0's cases cost about three times as much, and the step now runs
+          # its planted breaks three at a time (check.sh): about 75 minutes on the build box, not yet timed here. The
+          # limit is a budget until the clock shows the time; GitHub's own limit for a job is 360 minutes.
           - shard: key_person
-            minutes: 330
+            minutes: 240
           # 56 minutes on 2026-12-31
           - shard: attacks
             minutes: 120

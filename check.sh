@@ -83,9 +83,10 @@ shard_set() {  # shard_set <shard> <log name>...
     SHARD_OF[$nm]="$s"
   done
 }
-# key_person: one step, alone. 2026-12-31 it ran 71 minutes on the runner (4281 s) and its cost has since grown about
-# three times; expect about 3.5 hours. Bringing that cost down is tracked separately; until it is, the shard has its own
-# long timeout (ci.yml) so that it holds up no other.
+# key_person: one step, alone. With 0.17.0 it ran 71 minutes on the runner (4281 s) in one process. 0.18.0's cases cost
+# about three times as much, so the step runs its planted breaks three at a time (--jobs 3: each in a process forked
+# after the cases, the same answers): about 75 minutes on the build box under load, not yet timed on the runner. Bringing
+# the cost of its cases down is tracked separately; the shard has its own time limit (ci.yml) and holds up no other.
 shard_set key_person \
   keyperson
 # attacks: 56 minutes on the runner (3376 s).
@@ -95,18 +96,21 @@ shard_set attacks \
 # skipped in CI (CHECK_SKIP_CRATE, CHECK_SKIP_PLANTS) and run here only on a local run of this shard.
 shard_set heads \
   cheads fixtures crate conform plants
-# models_a: the old steps took 2637 s on the runner (44 min); the 9 m_* steps are new, time not known yet.
+# models_a: the old steps took 2637 s on the runner (44 min); the 9 m_* steps are new: on the build box they took 40 s
+# (admission), 113 s (blob), 255 s (commit) and under 3 s each for the rest; not yet timed on the runner.
 shard_set models_a \
   tla rchange keyview key_end trustrows election roomkey selfline winrows lean elnow devlinks two fold \
   epoch root keeps polspec cosignend rkvec tassent rootdescent targets retain nextnames keyplane \
   m_admission m_blind m_blob m_claims m_commit m_config m_consent_state m_copy m_erasure
-# models_b: the old steps took 2637 s on the runner (44 min); the 8 m_* steps are new, time not known yet.
+# models_b: the old steps took 2637 s on the runner (44 min); the 8 m_* steps are new: on the build box they took 38 s
+# (family_lone_admit), 32 s (key_grant) and under 8 s each for the rest; not yet timed on the runner.
 shard_set models_b \
   agent refpeer inforce roomkeys actsperson quarantine rootseed check elrows dutyseat nodeclaims rosters \
   acts reports namedrows route lockshort charter key_kind fork winperson devlist manifrows deleg recall \
   manifends claims m_family_lone_admit m_half_binding m_kept m_key_grant m_location m_mls m_moderation \
   m_owner_lane
-# models_c: the old steps took 2636 s on the runner (44 min), in many short steps; the 8 m_* steps are new, time not known yet.
+# models_c: the old steps took 2636 s on the runner (44 min), in many short steps; the 8 m_* steps are new: on the build
+# box each took under 6 s; not yet timed on the runner.
 shard_set models_c \
   agcons refgath content onechat call_groups signpres agentseat resign consent rmerge elclose rmaud cut \
   accord_halt ties manifest audience rootplace loneacts presenter readeralike contactend lonesil amend \
@@ -231,7 +235,7 @@ step "check_agent_seat (no count)"         agentseat python3 -I models/causal_ke
 step "check_removal_in_force (an end)"     inforce   python3 -I models/causal_kernel/check_removal_in_force.py
 step "check_room_keys (a room key's end)"  roomkeys  python3 -I models/causal_kernel/check_room_keys.py
 step "room_key_vectors (a room row's door)" rkvec  python3 -I models/causal_kernel/room_key_vectors.py
-step "check_key_person (a key's person)"   keyperson python3 -I models/causal_kernel/check_key_person.py
+step "check_key_person (a key's person)"   keyperson python3 -I models/causal_kernel/check_key_person.py --jobs 3
 step "check_count_heads (newest heads)"    cheads    python3 -I models/causal_kernel/check_count_heads.py
 step "check_roster_merge (one roster)"   rmerge    python3 -I models/causal_kernel/check_roster_merge.py
 step "check_self_line (a device list)"   selfline   python3 -I models/causal_kernel/check_self_line.py
