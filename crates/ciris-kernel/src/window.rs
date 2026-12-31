@@ -606,7 +606,13 @@ fn voice_of_key_at_row<R: WindowRow, S: CutSpec<R>>(
     let mut rs: Vec<&R> =
         rows.iter().copied().filter(|q| !is_end_row(*q, &by) && q.self_revocation().is_none()).collect();
     rs.extend(rows.iter().copied().filter(|q| is_end_row(*q, &by) && past(q.id(), r.id())));
-    seat::Persons::over(&rs, law, spec, Some(obj), kv).voice(k).ok_or_else(|| k.clone())
+    // a key that a row in `r`'s own past has seated in this room as a machine signs `r` as itself (`KEY_KIND.md` 5b): the seating is
+    // read like an end, at the row's past and nowhere else, so a seating that arrives later takes no voice from a row already signed
+    let near: Vec<&R> = rows.iter().copied().filter(|q| q.id() == r.id() || past(q.id(), r.id())).collect();
+    seat::Persons::over(&rs, law, spec, Some(obj), kv)
+        .with_seats(&near, law, spec, obj)
+        .voice(k)
+        .ok_or_else(|| k.clone())
 }
 
 /// Whether the signer of row `r` is one of the seated `ms` of a count over `obj`: by key over a device list or a voice's key
@@ -625,7 +631,8 @@ fn seated<R: WindowRow, S: CutSpec<R>>(
     let by: BTreeMap<&R::Id, &R> = rows.iter().map(|q| (q.id(), *q)).collect();
     let links: Vec<&R> =
         rows.iter().copied().filter(|q| !is_end_row(*q, &by) && q.self_revocation().is_none()).collect();
-    let pl = seat::Persons::over(&links, law, spec, Some(obj), kv);
+    let near: Vec<&R> = rows.iter().copied().filter(|q| q.id() == r.id() || past(q.id(), r.id())).collect();
+    let pl = seat::Persons::over(&links, law, spec, Some(obj), kv).with_seats(&near, law, spec, obj);
     if pl.keys() {
         return ms.contains(r.signer());
     }
@@ -667,7 +674,12 @@ fn table_outcome<R: WindowRow, S: CutSpec<R>, D>(
     let kv = x.spec.key_view().unwrap_or(crate::key_end::none());
     let ends: Vec<&R> = x.rows.iter().copied().filter(|q| is_end(q)).collect();
     let links: Vec<&R> = x.rows.iter().copied().filter(|q| !is_end(q) && q.self_revocation().is_none()).collect();
-    let pp = seat::Persons::over(&links, x.law, x.spec, Some(&x.obj), kv);
+    // a key that a row has seated in this room as a machine signs here as itself, whatever list names it (`KEY_KIND.md` 5b;
+    // [`seat::Persons::with_seats`]). The seating is read like an end, at a row's own past: for a base at the past of the head the
+    // request names, for a voice at the past of the row the voice is on. So an answer signed before the seating stands
+    let head_near: Vec<&R> =
+        x.rows.iter().copied().filter(|q| x.head.iter().any(|h| q.id() == h || (x.past)(q.id(), h))).collect();
+    let pp = seat::Persons::over(&links, x.law, x.spec, Some(&x.obj), kv).with_seats(&head_near, x.law, x.spec, &x.obj);
     let at_row: core::cell::RefCell<BTreeMap<Vec<R::Id>, alloc::rc::Rc<seat::Persons<'_, R>>>> = Default::default();
     // the persons a voice on row `rid` reads: the links, and the ends in that row's past
     let persons_at = |rid: &R::Id| -> alloc::rc::Rc<seat::Persons<'_, R>> {
@@ -682,6 +694,25 @@ fn table_outcome<R: WindowRow, S: CutSpec<R>, D>(
         at_row.borrow_mut().insert(key, h.clone());
         h
     };
+    // the voice of key `k` on row `rid`: its person there, or the key itself where a row in `rid`'s own past has seated it in this
+    // room as a machine ([`seat::machine_seated_in`])
+    let seated_memo: core::cell::RefCell<BTreeMap<(R::Id, R::Key), bool>> = Default::default();
+    let seated_at = |rid: &R::Id, k: &R::Key| -> bool {
+        let key = (rid.clone(), k.clone());
+        if let Some(b) = seated_memo.borrow().get(&key) {
+            return *b;
+        }
+        let near: Vec<&R> = x.rows.iter().copied().filter(|q| q.id() == rid || (x.past)(q.id(), rid)).collect();
+        let b = seat::machine_seated_in(&near, x.law, x.spec, &x.obj, k);
+        seated_memo.borrow_mut().insert(key, b);
+        b
+    };
+    let voice_on = |rid: &R::Id, k: &R::Key| -> Option<R::Key> {
+        match persons_at(rid).voice(k) {
+            Some(p) if p != *k && seated_at(rid, k) => Some(k.clone()),
+            v => v,
+        }
+    };
     // a family's lone admission: the others are the members but the PROPOSER'S PERSON, whichever of their keys signed the proposal
     // (CC 3.3.4, "any other member")
     let lone_others = |b: &Base| -> Option<BTreeSet<R::Key>> {
@@ -690,7 +721,7 @@ fn table_outcome<R: WindowRow, S: CutSpec<R>, D>(
         }
         let mut m = pp.base(&x.base(&Base::All));
         for k in &x.opener_signers {
-            m.remove(&persons_at(&x.opener_id).voice(k).unwrap_or_else(|| k.clone()));
+            m.remove(&voice_on(&x.opener_id, k).unwrap_or_else(|| k.clone()));
         }
         Some(m)
     };
@@ -703,17 +734,17 @@ fn table_outcome<R: WindowRow, S: CutSpec<R>, D>(
     voters.extend(tv.iter().cloned());
     // a key that revoked itself in the key lane has no voice on a row it signed at or after its stated moment (D12)
     let revoked_on = |rid: &R::Id| by_id.get(rid).is_some_and(|r| key_revoked_for(*r, x.rows, x.past));
-    let opener_set: BTreeSet<R::Key> = x
-        .opener_signers
-        .iter()
-        .map(|k| {
-            if revoked_on(&x.opener_id) {
-                k.clone()
-            } else {
-                persons_at(&x.opener_id).voice(k).unwrap_or_else(|| k.clone())
-            }
-        })
-        .collect();
+    let opener_set: BTreeSet<R::Key> =
+        x.opener_signers
+            .iter()
+            .map(|k| {
+                if revoked_on(&x.opener_id) {
+                    k.clone()
+                } else {
+                    voice_on(&x.opener_id, k).unwrap_or_else(|| k.clone())
+                }
+            })
+            .collect();
     // every counted signer's signature is a yes; its proposer's withdrawal works only where exactly one counted voice signed
     // the proposal (with two or more, one signer's withdrawal does nothing)
     let counted_opener: BTreeSet<R::Key> = if opener_set.len() > 1 {
@@ -725,7 +756,7 @@ fn table_outcome<R: WindowRow, S: CutSpec<R>, D>(
         if key_revoked_for(a, x.rows, x.past) {
             return None;
         }
-        persons_at(a.id()).voice(a.signer()).filter(|p| voters.contains(p))
+        voice_on(a.id(), a.signer()).filter(|p| voters.contains(p))
     };
     // the proposer's withdrawal is its own voice on the opener's clause, and never replaces what it said by opening.
     // It is the opener's own: its signer read as the opener is (its person, or, a key of no person, the key itself
@@ -734,7 +765,7 @@ fn table_outcome<R: WindowRow, S: CutSpec<R>, D>(
         if revoked_on(rid) {
             return Err(k.clone());
         }
-        persons_at(rid).voice(k).ok_or_else(|| k.clone())
+        voice_on(rid, k).ok_or_else(|| k.clone())
     };
     let opener_own: BTreeSet<Result<R::Key, R::Key>> = x.opener_signers.iter().map(|k| own(&x.opener_id, k)).collect();
     // the person it was at its opener row, or the very key (it may have ended its key since: still its own)

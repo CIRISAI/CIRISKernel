@@ -20,7 +20,8 @@ Part 2. Planted breaks (seat.MUT), each of which must change a case's answer:
     persons_unread        a count of keys, not persons: two keys of one person are two voices, a device no voice
     base_by_key           the base read by key: a person seated by two keys is two members (KP4)
     revoked_voice_kept    a key's own revocation leaves its voice, and its devices speak for it (KP6)
-    (agent_speaks, a machine-placed key on a list read as the person's, is planted in check_key_kind.py since the place rule: no case here turns on it)
+    seated_agent_speaks   a key that a room has seated as a machine speaks there for the person whose list names it (KP5; agent_speaks, a place on a list, is planted in check_key_kind.py)
+    seated_end_gives_voice  only a machine's seat that still stands is read: a removal or the key's own leaving gives the key a person's voice in that room
     lift_author_device    the lift leaves out only the remover's own key, not its devices (KP1)
     genesis_unread        each roster a person: two rosters of one genesis key make a key of two persons (K7)
     fold_lift_by_key      the fold's lift reads its objections by key over the persons: a device's objection lost (KP-A)
@@ -1040,6 +1041,39 @@ R74_CASES += [
      [AGG, AGRAG, AGS1, AGA1, AGAM, agadm(("AG", "m2", "m3"), ("aAG",))], "ay", False, RULE),
     ("and it is in no count's base: m1, m2 and m3 are three of the four persons, and admit y",
      [AGG, AGRAG, AGAM, agadm(("m1", "m2", "m3"))], "ay", True, RULE),
+]
+
+# A KEY THE ROOM HAS SEATED AS A MACHINE SIGNS THERE AS ITSELF (KEY_KIND.md 5b; the Constitution's reading of 2026-12-31 for CC 4.5.4 "in no
+# count and in no base of any count" and CC 4.5.13 "an agent has no vote"). A key that a row in the past of a row has seated in that row's
+# room as a machine gives the row nothing under a person's name, whether or not that seat still stands; in a room that never seated it so it
+# is read by its place on the list. World 1 is KP5's room above (AG holds an `agent` seat, and m1 put AG on m1's own list by a row that names
+# no record of AG); world 2 the room just above (AG admitted as a member by a row that has AG's agent record in its past). Each answer is
+# written from that sentence.
+def admit_at(i, head, signers, extra=()):
+    return ST.offer(i, signers[0], "y", "member", "g", "group", tuple(head) + tuple(extra), head=tuple(head),
+                    policy="community_invite", cosigners=tuple(signers[1:]) + ("y",))
+W1AG = CR.PV + [SM, AAG]
+W2AG = [AGG, AGRAG, AGS1, AGA1, AGAM]
+XAM = CRK.remove("xm", "AG", ("m1", "m2", "m3"), ("am",))                    # the room's count removes AG's member seat (world 2)
+R74_CASES += [
+    ("world 1 after a moderator's lone removal of AG: a removal gives the removed key no person's voice: AG, m2 and m3 are two of five",
+     W1AG + [CR.XL, admit_at("ay", ("x",), ("AG", "m2", "m3"), ("Sm1", "aAG"))], "ay", False, CR.RULE),
+    ("world 1 after the room's counted removal of AG: the same",
+     W1AG + [CR.XA, admit_at("ay", ("xa",), ("AG", "m2", "m3"), ("Sm1", "aAG"))], "ay", False, CR.RULE),
+    ("world 1 after AG laid its agent's seat down: the same (the key's own leaving gives it no person's voice either)",
+     W1AG + [CR.WAG, admit_at("ay", ("ag",), ("AG", "m2", "m3"), ("Sm1", "aAG", "wag"))], "ay", False, CR.RULE),
+    ("world 1, an admission at the head before AG was seated, AG's seating not in its past: the row is read by the list, AG is m1's voice, "
+     "and AG, m2 and m3 are three of five",
+     W1AG + [admit_at("ay", ("aq",), ("AG", "m2", "m3"), ("Sm1", "aAG"))], "ay", True, CR.RULE),
+    ("world 1, and m1's other device signs with m2 and m3: the person keeps their voice under another key: three of five",
+     W1AG + [AM1B, admit_at("ay", ("ag",), ("m1b", "m2", "m3"), ("Sm1", "aAG", "am1b"))], "ay", True, CR.RULE),
+    ("world 2 after the room's counted removal of AG's member seat: AG, m2 and m3 are two of four",
+     W2AG + [XAM, admit_at("ay", ("xm",), ("AG", "m2", "m3"), ("aAG",))], "ay", False, RULE),
+    ("a room that never seated AG: AG is m1's device there by its place on the list, whatever seat it holds in another room: AG, m2 and "
+     "m3 are three of four",
+     W2AG + [ST.found("h", "m1", ("m1", "m2", "m3", "m4"), {"moderate": ("m1",)}, cosigners=("m2", "m3", "m4")),
+             ST.offer("hy", "AG", "y", "member", "h", "group", ("h", "aAG", "am"), head=("h",), policy="community_invite",
+                      cosigners=("m2", "m3", "y"))], "hy", True, RULE),
 ]
 
 # an agent typed ONLY by its owner-binding's target_kind (CC 8.3.4: the one kind reading, registered_agents): the same room, no registered record
@@ -2833,7 +2867,7 @@ LINE_CASES += [
 
 PLANTS = ("one_head_unread", "two_records_two_rosters", "one_head_merges_rows", "renewal_not_genesis_head", "self_voice_counted_together",
           "reader_void_roster_unread", "person_evict_unread", "person_first", "person_any_kind", "person_end_unread", "concurrent_eviction_unread",
-          "persons_unread", "base_by_key", "revoked_voice_kept", "lift_author_device", "genesis_unread",
+          "persons_unread", "base_by_key", "revoked_voice_kept", "seated_agent_speaks", "seated_end_gives_voice", "lift_author_device", "genesis_unread",
           "fold_lift_by_key", "fold_author_by_key", "remover_counted_over", "opener_withdrawal_voter", "opener_withdrawal_by_key",
           "apart_by_key", "person_keys_by_offer", "nodes_by_offer", "nodes_two_owners_kept", "nodes_revocation_unread",
           "evicted_genesis_speaks", "seated_key_founds",

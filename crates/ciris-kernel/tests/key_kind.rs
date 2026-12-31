@@ -11,8 +11,8 @@ use ciris_kernel::cut::CutSpec;
 use ciris_kernel::key_end::{conclude_rule, ended, live, EndRule};
 use ciris_kernel::layers::{conclude, kept, Concluded};
 use ciris_kernel::seat::{
-    agent_keys, founding_reading, kinds_at, kinds_at_in, needs_middle_pass, person_keys, room_locked_in, seat_rule,
-    stands, word_of, FoundingReading, Links, Obj, SeatLaw, Seats, NODE,
+    agent_keys, founding_reading, kinds_at, kinds_at_in, machine_seated_in, needs_middle_pass, person_keys,
+    room_locked_in, seat_rule, stands, word_of, FoundingReading, Links, Obj, SeatLaw, Seats, NODE,
 };
 use common::*;
 use std::collections::{BTreeMap, BTreeSet};
@@ -86,6 +86,13 @@ fn answers(c: &Concluded<'_, TRow>, law: &SeatLaw, spec: &Linked<'_>, probes: &[
         .iter()
         .map(|probe| {
             let ask = probe.at("ask").s();
+            if ask == "seated" {
+                // asked of (the room, the key), over every row concluded: whether a row has seated the key there as a machine
+                let rk = probe.at("key").arr();
+                let (room, key) = (rk[0].s().to_string(), rk[1].s().to_string());
+                let concluded: Vec<&TRow> = c.cs().iter().map(|&i| c.g.row(i)).collect();
+                return J::Bool(machine_seated_in(&concluded, law, spec, &Obj::Row(room), &key));
+            }
             if ask == "kinds" {
                 // asked of (the row that gives the place, the key)
                 let rk = probe.at("key").arr();

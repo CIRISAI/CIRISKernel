@@ -6121,14 +6121,54 @@ def concluded_linked(kept_rows, rule, root=None):
     return CK.concluded(kept_rows, linked_rule(rule, links_of(S)), root)
 
 
-def rep_of(P, k, member=False):
+def machine_seated(P, room, k, past=None):
+    """Key k HAS been seated in the room `room` as a machine by a row of P: an `agent` seat, or a seat that the key's own word, in the past of
+    the row that gives it, makes a machine's place (KEY_KIND.md 5a). P is the past of a row the key signs. Whether or not that seat still stands:
+    the seat is read at the row that gave it, so no removal after it is read, and no withdrawal of the seating either. Neither a removal nor the
+    key's own laying down gives the key a person's voice in that room. A bare `node` seat is another key's row over the key and types nobody
+    (the node's consent is not asked); with the key's own `node` word in its seating row's past it is a machine's place. The Constitution's
+    reading of 2026-12-31 for CC 4.5.4 ("in no count and in no base of any count") and CC 4.5.13 ("an agent has no vote"): KEY_KIND.md 5b.
+    MUTATIONS seated_agent_speaks (no seat is read: the key speaks for the person whose list names it), seated_end_gives_voice (only a seat
+    that stands is read: a removal or a withdrawal gives the voice back)."""
+    if room is None or "seated_agent_speaks" in MUT: return False
+    by = {q["id"]: q for q in P}
+    if room not in by or kind_of(by, room) in SELF_KINDS: return False
+    # the rows that can have seated it there: the room's founding record and its counted admissions that list the key
+    cands = [q for q in P if q["kind"] == "offer" and q.get("obj") == room and k in q.get("to", ())
+             and (q.get("conf") == "group" or q["id"] == room)]
+    if not cands: return False
+    past = past or _past_in(P)
+    if "seated_end_gives_voice" in MUT:
+        hs = tuple(t["id"] for t in seats_of(P).tips(room))
+        return k in agents_at(P, past, room, hs, "member")
+    ids = {q["id"] for q in cands}
+    P2 = [x for x in P if not (x["kind"] == "withdraw" and x.get("target") in ids)]      # the key's laying down is not read
+    # the seat is read at the row that gave it, as that row's own past has it: nothing that is void for the row being judged is read here
+    _VOID.append(frozenset()); _RVOID.append(frozenset())
+    try:
+        for q in cands:
+            hs = (q["id"],)
+            if k in members_at(P2, past, room, hs, AGENT): return True
+            if k in placed_at(P2, past, room, hs, "member"): return True
+            sc = q.get("scope")
+            if sc not in (None, AGENT, "member") and k in placed_at(P2, past, room, hs, sc): return True
+        return False
+    finally:
+        _VOID.pop(); _RVOID.pop()
+
+
+def rep_of(P, k, member=False, room=None, near=None):
     """The one voice and one member key k counts as in a count read over P (ruled on CIRISConstitution#224: "one
     voice however many live keys sign", one member however many keys are seated): the key its person is named by
     (its self roster's genesis key, person_key) where k is a live key of exactly one self roster; k itself where k is
     a live key of none (a key that has no roster of its own is its own person). None, no voice and no member: a key
     of two persons; a key that revoked itself (KP6); an agent's key (KP5: never for its owner). A person's genesis key revoking itself ends that key only: its other keys still speak for the person. `member`: the member k counts as in a base,
-    where none of those ends a seat: a key of one self roster is its person, any other key itself. Kept per (P, k)."""
+    where none of those ends a seat: a key of one self roster is its person, any other key itself. Kept per (P, k).
+    `room`: the room of the row k signs, where the caller reads a voice, an answer or an act there; `near`: that row's own past, where P holds
+    more than it (the links a reader holds beside it). A key that a row of that past has seated in the room as a machine is read as ITSELF
+    there, whatever list names it (machine_seated)."""
     import key_end as _KE                                         # its revocations read key_end's planted breaks too
+    P_in = P
     if LINKS[-1]:                                                 # inside a rule: the device links the reader holds (R3)
         have = {q["id"] for q in P}
         P = list(P) + [q for q in LINKS[-1] if q["id"] not in have]
@@ -6137,7 +6177,9 @@ def rep_of(P, k, member=False):
     if key not in _PERSON_IN:
         if len(_PERSON_IN) > 4096: _PERSON_IN.clear()       # a bounded memo: each act reads its own set (act_rows), so the keys never repeat
         _PERSON_IN[key] = (tuple(P), _rep(P, k) if not member else _member_rep(P, k))
-    return _PERSON_IN[key][1]
+    x = _PERSON_IN[key][1]
+    if room is not None and x is not None and x != k and machine_seated(P_in if near is None else near, room, k): return k
+    return x
 
 
 def is_self_founding(g):
@@ -6263,10 +6305,13 @@ def key_ends_before(S, rid):
     return frozenset(e["id"] for e in _end_rows(S.Cs) if e["id"] in anc)
 
 
-def rep_at(P, past, rid, k, member=False):
+def rep_at(P, past, rid, k, member=False, room=None):
     """rep_of(P, k) with the end of the key read at the past of row `rid` (link_rows): the person a voice on `rid` speaks for.
-    `past(a, b)`: row a is in the past of row b."""
-    return rep_of(link_rows(P, past, rid), k, member)
+    `past(a, b)`: row a is in the past of row b. `room`: the room of that row; a machine's seat of the key there is read at the row's own
+    past and nowhere else, as an end is (a seating that the row does not have in its past takes no voice from it)."""
+    # MUTATION seated_any_row_held: the seating is read from every row held, so a later seating takes an earlier answer's voice
+    near = None if room is None or "seated_any_row_held" in MUT else [q for q in P if q["id"] == rid or past(q["id"], rid)]
+    return rep_of(link_rows(P, past, rid), k, member, room, near)
 
 
 def key_row_class(r, by):
@@ -6353,62 +6398,64 @@ def room_acceptance(by, a):
     return obj is not None and community(by, obj) and kind_of(by, obj) not in SELF_KINDS
 
 
-def rep_for_act(P, past, rid, k, member=False):
+def rep_for_act(P, past, rid, k, member=False, room=None):
     """rep_of(P, k) as the act on row `rid` reads it (act_rows): the person key `k` acts for there, or None. A key that two
-    persons' lists hold for the act acts for nobody (lists_hold_two)."""
+    persons' lists hold for the act acts for nobody (lists_hold_two). `room`: the room the act is in; a machine's seat of the key there
+    is read at the act's own past (rep_of)."""
     if lists_hold_two(P, past, rid, k): return None
-    return rep_of(act_rows(P, past, rid), k, member)
+    near = None if room is None else [q for q in P if q["id"] == rid or past(q["id"], rid)]
+    return rep_of(act_rows(P, past, rid), k, member, room, near)
 
 
-def as_persons(keys, P, obj=None):
+def as_persons(keys, P, obj=None, room=None, near=None):
     """The persons a set of keys counts as (rep_of), one each, a key that counts as none left out: one member per
     person however many of its keys are seated. A count over a self roster (keys_counted) reads the keys themselves.
-    MUTATION persons_unread: the keys themselves."""
+    `room`, `near`: as rep_of reads them (a key the room has seated as a machine is itself there). MUTATION persons_unread: the keys themselves."""
     if "persons_unread" in MUT or keys_counted(P, obj): return frozenset(keys)
     if "base_by_key" in MUT: return frozenset(keys)              # MUTATION base_by_key: the base read by key
     # seats are told apart as the row's own past does: a link from outside it merges no two seats the room gave (seat_voice)
-    if LINKS[-1] and "links_merge_seats" not in MUT: return frozenset(_past_rep(P, k, True) for k in keys)
-    return frozenset(rep_of(P, k, member=True) for k in keys)
+    if LINKS[-1] and "links_merge_seats" not in MUT: return frozenset(_past_rep(P, k, True, room, near) for k in keys)
+    return frozenset(rep_of(P, k, member=True, room=room, near=near) for k in keys)
 
 
-def _past_rep(P, k, member=False):
+def _past_rep(P, k, member=False, room=None, near=None):
     """rep_of over P alone, with no link from outside it (LINKS)."""
     LINKS.append(None)
     try:
-        return rep_of(P, k, member)
+        return rep_of(P, k, member, room, near)
     finally:
         LINKS.pop()
 
 
-def seat_voice(k, b, P):
+def seat_voice(k, b, P, room=None, near=None):
     """The person of the base `b` (as_persons) key `k` speaks for, or None. With device links beside the past (LINKS): who it
     speaks for by the past alone, where that is in the base; else the seat its linked person holds, under that person's name
     or under another of its devices'. So a link that arrives can add a voice to a count and never takes one or merges two
     (R3b of PERSONS_AND_DEVICES.md). MUTATION links_merge_seats: the base and the voices are read with the links."""
     if not LINKS[-1] or "links_merge_seats" in MUT:
-        x = rep_of(P, k)
+        x = rep_of(P, k, room=room, near=near)
         return x if x is not None and x in b else None
-    x = _past_rep(P, k)
+    x = _past_rep(P, k, room=room, near=near)
     if x is not None and x in b: return x
-    x = rep_of(P, k)
+    x = rep_of(P, k, room=room, near=near)
     if x is None or x in b: return x
     return min((m for m in b if m is not None and rep_of(P, m, True) == x), default=None)
 
 
-def person_for(k, base, P, by=None, obj=None):
+def person_for(k, base, P, by=None, obj=None, room=None, near=None):
     """The member key k speaks for in a count over `base` read over P: its person (rep_of) where that is one of the
     persons `base` counts as; else None (no voice). Over a self roster, k itself where it is in base."""
     if "persons_unread" in MUT or keys_counted(P, obj): return k if k in base else None
-    return seat_voice(k, as_persons(base, P, obj), P)
+    return seat_voice(k, as_persons(base, P, obj, room, near), P, room, near)
 
 
-def persons_of(vs, base, P, obj=None):
+def persons_of(vs, base, P, obj=None, room=None, near=None):
     """A count over persons (ruled on CIRISConstitution#224): the persons of `base` (as_persons) that the keys `vs`
     speak for, one voice each, however many of their live keys sign. A key with no person (two persons, revoked, an
     agent's) is no voice. A count over a self roster's own keys stays a count of keys (keys_counted)."""
     if "persons_unread" in MUT or keys_counted(P, obj): return frozenset(vs) & frozenset(base)
-    b = as_persons(base, P, obj)
-    return frozenset(x for x in (seat_voice(v, b, P) for v in vs) if x is not None)
+    b = as_persons(base, P, obj, room, near)
+    return frozenset(x for x in (seat_voice(v, b, P, room, near) for v in vs) if x is not None)
 
 
 def person_keys(S, person):
@@ -7010,8 +7057,10 @@ def count_persons(P, obj, base, vs, voters=None, apart=None):
     counted by member (as_persons), the voices mapped to persons and held to the voting base (`voters`, else the
     base), and a named key set apart BY PERSON from both (`apart`: a lift's author, a receipt's remover), so its own
     devices are it. Every count reads it: the seat rule's count and lift, the fold, the count's receipt."""
-    b = as_persons(base, P, obj)
-    v = persons_of(vs, base if voters is None else voters, P, obj)
+    # P is the counted row's own past: a key that a row of it has seated in the room as a machine signs there as itself (rep_of), in the
+    # base and among the voices alike
+    b = as_persons(base, P, obj, room=obj)
+    v = persons_of(vs, base if voters is None else voters, P, obj, room=obj)
     if apart is None: return b, v
     ks = apart_persons(P, obj, apart)
     return b - ks, v - ks
@@ -8943,15 +8992,16 @@ def acts_for(k, base, P, obj=None, past=None, rid=None):
     (rep_for_act: the link from every row of P, named by the act or not; an end that does not reach the act takes its
     authority); without, over P as it stands."""
     if rid is None:
-        return k in base or bool(persons_of(frozenset((k,)), base, P, obj))
+        return k in base or bool(persons_of(frozenset((k,)), base, P, obj, room=obj))
     if "persons_unread" in MUT or keys_counted(P, obj): return k in base
     deep, _DEEP[0] = _DEEP[0], True
-    try: v = rep_for_act(P, past, rid, k)
+    try: v = rep_for_act(P, past, rid, k, room=obj)
     finally: _DEEP[0] = deep
     # a key of the base speaks for itself while it counts as a voice at the act (a key its own roster evicted, and no
     # act of it that the eviction does not reach, is none); any other key by its person
     if k in base: return v is not None
-    return v is not None and v in as_persons(base, P, obj)
+    near = [q for q in P if q["id"] == rid or past(q["id"], rid)]
+    return v is not None and v in as_persons(base, P, obj, room=obj, near=near)
 
 
 _DEEP = [False]      # inside a reading of the held rows: a seat build it triggers reads the past of its own acts only

@@ -233,9 +233,19 @@ PLACE_CASES = [
       ("kinds", ("l1b", "p1b")): []}),
     # ---- a seat in a room, and its counts (5a, 5b) ----
     ("a key admitted as a member by a row that names its agent record: seated, and in no count",
-     LBASE + [reg("rz", "z", "agent"), admit(("p1", "p2", "p3"), ("rz",))], {("stands", "az"): T, ("roster", "gc"): R4 + ["z"], ("placed", "gc"): ["z"]}),
+     LBASE + [reg("rz", "z", "agent"), admit(("p1", "p2", "p3"), ("rz",))],
+     {("stands", "az"): T, ("roster", "gc"): R4 + ["z"], ("placed", "gc"): ["z"], ("seated", ("gc", "z")): T, ("seated", ("gc", "p1")): F}),
     ("the same key admitted by a row that does not name it: a person's seat", LBASE + [reg("rz", "z", "agent"), admit(("p1", "p2", "p3"))],
-     {("stands", "az"): T, ("roster", "gc"): R4 + ["z"], ("placed", "gc"): [], ("agent", "z"): T, ("agent", "p1"): F}),
+     {("stands", "az"): T, ("roster", "gc"): R4 + ["z"], ("placed", "gc"): [], ("agent", "z"): T, ("agent", "p1"): F,
+      ("seated", ("gc", "z")): F}),
+    # 5b: a key that a row HAS seated in the room as a machine, whether or not that seat still stands (seat.machine_seated; what a host asks
+    # for a row the kernel does not read through a voice): the room's counted removal of the seat changes nothing in it
+    ("the key admitted by a row that names its agent record, and then removed by the room's count: off the roster, and still a key the room "
+     "has seated as a machine",
+     LBASE + [reg("rz", "z", "agent"), admit(("p1", "p2", "p3"), ("rz",)),
+              ST.unseat("rmz", "p1", "z", "member", "gc", "group", ("az",), head=("az",), policy="community_remove", counted="member",
+                        cosigners=("p2", "p3"))],
+     {("stands", "rmz"): T, ("roster", "gc"): R4, ("seated", ("gc", "z")): T}),
     ("a member whose seat is an agent's place is in no count of the room: two of the three persons admit a further member",
      ROOM3 + [reg("rz", "z", "agent"), admit(("p1", "p2"), ("rz",), room="gt"), AY],
      {("stands", "ay"): T, ("roster", "gt"): ["p1", "p2", "p3", "y", "z"], ("placed", "gt"): ["z"], ("agent", "z"): T}),
@@ -243,7 +253,8 @@ PLACE_CASES = [
      ROOM3 + [reg("rz", "z", "agent"), admit(("p1", "p2"), room="gt"), AY],
      {("stands", "ay"): F, ("roster", "gt"): ["p1", "p2", "p3", "z"], ("placed", "gt"): []}),
     ("its agent record signed after the admission: the seat stays a person's, until the room removes it",
-     LBASE + [admit(("p1", "p2", "p3")), reg("rz", "z", "agent", names=("az",))], {("roster", "gc"): R4 + ["z"], ("placed", "gc"): []}),
+     LBASE + [admit(("p1", "p2", "p3")), reg("rz", "z", "agent", names=("az",))],
+     {("roster", "gc"): R4 + ["z"], ("placed", "gc"): [], ("seated", ("gc", "z")): F}),
     ("a key admitted as a member by a row that names its node record: seated nowhere", LBASE + [reg("rz", "z", "node"), admit(("p1", "p2", "p3"), ("rz",))],
      {("roster", "gc"): R4}),
     ("the same, the admission not naming the record: a person's seat", LBASE + [reg("rz", "z", "node"), admit(("p1", "p2", "p3"))],
@@ -353,6 +364,7 @@ def place_view(rows, passes, asks, state=False):
             if a == "founders": return sorted(seats.holders("founder", k))
             if a == "nodes": return sorted(seats.holders(ST.NODE, k))
             if a == "placed": return sorted(seats.placed("member", k, "agent"))
+            if a == "seated": return ST.machine_seated(list(S.Cs), k[0], k[1])     # asked of (the room, the key), over every row concluded
             if a == "locked": return ST.room_locked(list(S.Cs), k)
             if a == "reading": return ST.founding_reading(S.by[k], [q for q in S.Cs if q["id"] in S.anc.get(k, ())])[0]
             if a == "owner": return ST.Seats(S).owner(k)

@@ -629,15 +629,22 @@ def table_outcome(spec, p, answers, inside, base, elapsed):
         # voice is on (the answer's own past, the opener's own), and a base's members read no end (seat.link_rows)
         key_base, NONE, past_ = base, ("no person",), getattr(base, "past", None)
         links = rows if "window_member_ends_read" in MUT else ST.link_rows(rows)       # MUTATION: a base's members read the ends
+        # a key that a row has seated in this room as a machine signs here as itself, whatever list names it (seat.machine_seated;
+        # KEY_KIND.md 5b). The seating is read like an end, at a row's own past: for a base at the past of the head the request names,
+        # for a voice at the past of the row the voice is on (ST.rep_at). So an answer signed before the seating stands
+        room_ = p["obj"] if past_ is not None else None
+        held_ = {q["id"] for q in rows}                                # (a head the request names and the reader does not hold is in no past)
+        head_near = None if room_ is None else [q for q in rows if any(q["id"] == h or (h in held_ and past_(q["id"], h))
+                                                                       for h in p.get("head", ()))]
         def base(name):
             # a family's lone admission: the others are the members but the PROPOSER'S PERSON, whichever of their keys signed the
             # proposal (MUTATION lone_exclusion_by_key: only the signing key is left out)
             if name == "others" and spec.get("proposer_concludes") and "lone_exclusion_by_key" not in ST.MUT:
-                return ST.as_persons(key_base("all"), links, p["obj"]) - prop
-            return ST.as_persons(key_base(name), links, p["obj"])
+                return ST.as_persons(key_base("all"), links, p["obj"], room_, head_near) - prop
+            return ST.as_persons(key_base(name), links, p["obj"], room_, head_near)
         base.raw = lambda name: base(name) if name == "others" and spec.get("proposer_concludes") and "lone_exclusion_by_key" not in ST.MUT \
-            else ST.as_persons(key_base.raw(name), links, p["obj"])
-        rep_row = lambda x, k: ST.rep_at(rows, past_, x.get("id"), k) or (NONE, k)
+            else ST.as_persons(key_base.raw(name), links, p["obj"], room_, head_near)
+        rep_row = lambda x, k: ST.rep_at(rows, past_, x.get("id"), k, room=room_) or (NONE, k)
         answers = [dict(a, signer=rep_row(a, a["signer"]), key=a["signer"]) for a in answers]
         tv = {rep_row(p, t) for t in tv}
         prop = frozenset(rep_row(p, k) for k in prop_keys)
@@ -813,13 +820,15 @@ def seated(r, P, past, ms, obj):
     from every row held and the end at `r`'s own past (seat.link_rows; R3b). A key that counts as no person is no one.
     MUTATION window_room_by_key: the key itself, over a room too."""
     if "window_room_by_key" in MUT or ST.keys_counted(P, obj): return r["signer"] in ms
-    me = ST.rep_at(P, past, r["id"], r["signer"])
-    return me is not None and me in ST.as_persons(ms, ST.link_rows(P), obj)
+    me = ST.rep_at(P, past, r["id"], r["signer"], room=obj)
+    near = [q for q in P if q["id"] == r["id"] or past(q["id"], r["id"])]
+    return me is not None and me in ST.as_persons(ms, ST.link_rows(P), obj, obj, near)
 
 
-def same_person(a, b, P, past):
-    """Whether rows `a` and `b` are signed as one person (each read at its own past), a key of no person as itself."""
-    pa, pb = (ST.rep_at(P, past, x["id"], x["signer"]) or ("no person", x["signer"]) for x in (a, b))
+def same_person(a, b, P, past, room=None):
+    """Whether rows `a` and `b` are signed as one person (each read at its own past), a key of no person as itself. `room`: the room
+    of the window, where a key the room has seated as a machine signs as itself (seat.machine_seated)."""
+    pa, pb = (ST.rep_at(P, past, x["id"], x["signer"], room=room) or ("no person", x["signer"]) for x in (a, b))
     return pa == pb
 
 
@@ -836,7 +845,7 @@ def lone_concluder(r, p, P, past):
     """Row `r` (a held row or a landing) is a family's PROPOSER's: signed by a member at the head the proposal names, as the
     person (any live device) that signed the proposal (MUTATION any_member_concludes: any member there)."""
     return seated(r, P, past, ST.members_at(P, past, p["obj"], p["head"], "member"), p["obj"]) and (
-        "any_member_concludes" in ST.MUT or same_person(r, p, P, past))
+        "any_member_concludes" in ST.MUT or same_person(r, p, P, past, p.get("obj")))
 
 
 def rule_why(r, P, past):
@@ -897,7 +906,7 @@ def rule(r, P, past):
     # out of every count, so no concluder of it: the author of the act as a person, with all its devices (MUTATION
     # window_author_by_key: the key alone)
     if author_apart(spec) and any((r["signer"] == k if "window_author_by_key" in MUT or ST.keys_counted(P, p["obj"])
-                                   else same_person(r, dict(p, signer=k, id=p["id"]), P, past)) for k in proposers(p)): return False
+                                   else same_person(r, dict(p, signer=k, id=p["id"]), P, past, p.get("obj"))) for k in proposers(p)): return False
     if k == "receipt":
         # a receipt puts no row of the target before the window: none in its past that the opener's past does not hold
         t = target_of(p)
@@ -1090,7 +1099,7 @@ def outcome(S, pid, how, by_arrival=False, checkpoint=False, landings=False):
             # before the link arrived (a link takes no conclusion back, concluded_linked): the author, as a person with all its
             # devices, is no concluder of a judgment of its own act (MUTATION window_author_landing_in_force: it stands)
             by_author = author_apart(spec) and not ST.keys_counted(S.Cs, p["obj"]) and "window_author_landing_in_force" not in MUT \
-                and same_person(L, p, S.Cs, past)
+                and same_person(L, p, S.Cs, past, p.get("obj"))
             said.append({"v": L["says"] if again == L["says"] and not by_author else "contested", "L": L["id"]})
     if how == "recount" and any(x["v"] != "contested" for x in said):
         said = [x for x in said if x["v"] != "contested"]       # a landing that does not stand is no voice against one that does
