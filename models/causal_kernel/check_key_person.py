@@ -1062,6 +1062,9 @@ R74_CASES += [
      W1AG + [CR.XA, admit_at("ay", ("xa",), ("AG", "m2", "m3"), ("Sm1", "aAG"))], "ay", False, CR.RULE),
     ("world 1 after AG laid its agent's seat down: the same (the key's own leaving gives it no person's voice either)",
      W1AG + [CR.WAG, admit_at("ay", ("ag",), ("AG", "m2", "m3"), ("Sm1", "aAG", "wag"))], "ay", False, CR.RULE),
+    ("world 1 after AG's own resignation, a row that names no target: the same (no end of the stay gives the voice back, whatever its shape)",
+     W1AG + [ST.resignation("rs", "AG", "g", ("ag",), ("ag",)), admit_at("ay", ("ag",), ("AG", "m2", "m3"), ("Sm1", "aAG", "rs"))], "ay", False,
+     CR.RULE),
     ("world 1, an admission at the head before AG was seated, AG's seating not in its past: the row is read by the list, AG is m1's voice, "
      "and AG, m2 and m3 are three of five",
      W1AG + [admit_at("ay", ("aq",), ("AG", "m2", "m3"), ("Sm1", "aAG"))], "ay", True, CR.RULE),
@@ -2884,7 +2887,7 @@ LINE_CASES += [
 # seat.py holds no code for either name. kind_from_held plants the reading of 0.9 to 0.17.0, any held word, and six cases here catch it.)
 PLANTS = ("one_head_unread", "two_records_two_rosters", "one_head_merges_rows", "renewal_not_genesis_head", "self_voice_counted_together",
           "reader_void_roster_unread", "person_evict_unread", "person_first", "person_any_kind", "person_end_unread", "concurrent_eviction_unread",
-          "persons_unread", "base_by_key", "revoked_voice_kept", "seated_agent_speaks", "seated_end_gives_voice", "seated_key_own_seat", "kind_from_held", "lift_author_device", "genesis_unread",
+          "persons_unread", "base_by_key", "revoked_voice_kept", "seated_agent_speaks", "seated_end_gives_voice", "seated_resignation_read", "seated_key_own_seat", "kind_from_held", "lift_author_device", "genesis_unread",
           "fold_lift_by_key", "fold_author_by_key", "remover_counted_over", "opener_withdrawal_voter", "opener_withdrawal_by_key",
           "apart_by_key", "person_keys_by_offer", "nodes_by_offer", "nodes_two_owners_kept", "nodes_revocation_unread",
           "evicted_genesis_speaks", "seated_key_founds",

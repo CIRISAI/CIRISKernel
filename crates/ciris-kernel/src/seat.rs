@@ -11423,8 +11423,9 @@ pub fn machine_seated_in<R: SeatRow, S: CutSpec<R>>(
 
 /// [`machine_seated_in`] for several keys at once. The keys of `only` that a row among `near` HAS seated in room `room` as a machine: an `agent` seat, or a seat that the key's own
 /// word, in the past of the row that gives it, makes a machine's place (`KEY_KIND.md` 5a). Whether or not that seat still stands: the
-/// seat is read at the row that gave it, so no removal after it is read, and no withdrawal of the seating either. Neither a removal
-/// nor the key's own laying down gives the key a person's voice in that room. A bare `node` seat is another key's row over the key and
+/// seat is read at the row that gave it, so no removal after it is read, and no end of the stay either, whatever its shape (a
+/// withdrawal of the seating row, a withdrawal of the key's own acceptance, a resignation). Neither a removal nor the key's own
+/// laying down gives the key a person's voice in that room. A bare `node` seat is another key's row over the key and
 /// types nobody; with the key's own `node` word in its seating row's past it is a machine's place. The rows that can have seated a
 /// key there are the room's founding record and its counted admissions. The reference is `seat.machine_seated`.
 fn machine_seated_keys<R: SeatRow, S: CutSpec<R>>(
@@ -11461,14 +11462,12 @@ fn machine_seated_keys<R: SeatRow, S: CutSpec<R>>(
     };
     for k in keys {
         let cands: Vec<&R> = near.iter().copied().filter(|q| seating(q) && q.to().contains(k)).collect();
-        // the key's own laying down of such a seating is not read
-        let ids: BTreeSet<&R::Id> = cands.iter().map(|q| q.id()).collect();
-        let kept: Vec<&R> = near
-            .iter()
-            .copied()
-            .filter(|x| !(x.seat_kind() == SeatKind::Withdraw && x.target().is_some_and(|t| ids.contains(t))))
-            .collect();
         for q in cands {
+            // no end of the stay is read, whatever its shape and whoever signed it: a withdrawal of the seating row, a withdrawal of the
+            // key's own acceptance, a resignation (which names no target). A `Withdraw` is read only where it is in the seating row's
+            // own past, where it is no end of this seat
+            let kept: Vec<&R> =
+                near.iter().copied().filter(|x| x.seat_kind() != SeatKind::Withdraw || past(x.id(), q.id())).collect();
             let heads = [q.id().clone()];
             let Some(sub) = rows_at_heads(&kept, &past, law, spec, room, &heads) else { continue };
             let sc = concluded_in(spec.order(), sub);

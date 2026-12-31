@@ -6126,12 +6126,14 @@ def concluded_linked(kept_rows, rule, root=None):
 def machine_seated(P, room, k, past=None):
     """Key k HAS been seated in the room `room` as a machine by a row of P: an `agent` seat, or a seat that the key's own word, in the past of
     the row that gives it, makes a machine's place (KEY_KIND.md 5a). P is the past of a row the key signs. Whether or not that seat still stands:
-    the seat is read at the row that gave it, so no removal after it is read, and no withdrawal of the seating either. Neither a removal nor the
-    key's own laying down gives the key a person's voice in that room. A bare `node` seat is another key's row over the key and types nobody
+    the seat is read at the row that gave it, so no removal after it is read, and no end of the stay either, whatever its shape: a withdrawal
+    of the seating row, a withdrawal of the key's own acceptance, or a resignation (which names no target). Neither a removal nor the key's
+    own laying down gives the key a person's voice in that room. A bare `node` seat is another key's row over the key and types nobody
     (the node's consent is not asked); with the key's own `node` word in its seating row's past it is a machine's place. The Constitution's
     reading of 2026-12-31 for CC 4.5.4 ("in no count and in no base of any count") and CC 4.5.13 ("an agent has no vote"): KEY_KIND.md 5b.
     MUTATIONS seated_agent_speaks (no seat is read: the key speaks for the person whose list names it), seated_end_gives_voice (only a seat
-    that stands is read: a removal or a withdrawal gives the voice back)."""
+    that stands is read: a removal or a withdrawal gives the voice back), seated_resignation_read (only a withdrawal that names the seating
+    row is left out, so the key's own resignation, which names none, gives the voice back)."""
     if room is None or "seated_agent_speaks" in MUT: return False
     by = {q["id"]: q for q in P}
     if room not in by or kind_of(by, room) in SELF_KINDS: return False
@@ -6144,12 +6146,15 @@ def machine_seated(P, room, k, past=None):
         hs = tuple(t["id"] for t in seats_of(P).tips(room))
         return k in agents_at(P, past, room, hs, "member")
     ids = {q["id"] for q in cands}
-    P2 = [x for x in P if not (x["kind"] == "withdraw" and x.get("target") in ids)]      # the key's laying down is not read
     # the seat is read at the row that gave it, as that row's own past has it: nothing that is void for the row being judged is read here
     _VOID.append(frozenset()); _RVOID.append(frozenset())
     try:
         for q in cands:
             hs = (q["id"],)
+            # no end of the stay is read: a `withdraw` row is read only where it is in the seating row's own past (it is then no end of
+            # this seat). Its shape does not matter, nor who signed it
+            if "seated_resignation_read" in MUT: P2 = [x for x in P if not (x["kind"] == "withdraw" and x.get("target") in ids)]
+            else: P2 = [x for x in P if x["kind"] != "withdraw" or past(x["id"], q["id"])]
             if k in members_at(P2, past, room, hs, AGENT): return True
             if k in placed_at(P2, past, room, hs, "member"): return True
             sc = q.get("scope")

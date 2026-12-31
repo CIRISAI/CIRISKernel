@@ -235,6 +235,21 @@ PLACE_CASES = [
     ("a key admitted as a member by a row that names its agent record: seated, and in no count",
      LBASE + [reg("rz", "z", "agent"), admit(("p1", "p2", "p3"), ("rz",))],
      {("stands", "az"): T, ("roster", "gc"): R4 + ["z"], ("placed", "gc"): ["z"], ("seated", ("gc", "z")): T, ("seated", ("gc", "p1")): F}),
+    # no end of the stay is read for "has seated", whatever its shape: the key's own resignation (it names no target), and, where the key
+    # consented on a row of its own, its withdrawal of that acceptance
+    ("the key admitted by a row that names its agent record, and then its own resignation: off the roster, and still a key the room has "
+     "seated as a machine",
+     LBASE + [reg("rz", "z", "agent"), admit(("p1", "p2", "p3"), ("rz",)), ST.resignation("rsz", "z", "gc", ("az",), ("az",))],
+     {("stands", "rsz"): T, ("roster", "gc"): R4, ("seated", ("gc", "z")): T}),
+    ("the key admitted with its consent on a row of its own, which names its agent record: seated as a machine",
+     LBASE + [reg("rz", "z", "agent"), ST.accept("yz", "z", None, ("rz",), scope="member"),
+              ST.offer("az", "p1", "z", "member", "gc", "group", ("gc", "yz"), head=("gc",), policy="community_invite", cosigners=("p2", "p3"))],
+     {("stands", "az"): T, ("roster", "gc"): R4 + ["z"], ("placed", "gc"): ["z"], ("seated", ("gc", "z")): T}),
+    ("and then it withdraws that acceptance: off the roster, and still a key the room has seated as a machine",
+     LBASE + [reg("rz", "z", "agent"), ST.accept("yz", "z", None, ("rz",), scope="member"),
+              ST.offer("az", "p1", "z", "member", "gc", "group", ("gc", "yz"), head=("gc",), policy="community_invite", cosigners=("p2", "p3")),
+              ST.withdraw("wyz", "z", "yz", ("yz", "az"))],
+     {("roster", "gc"): R4, ("seated", ("gc", "z")): T}),
     ("the same key admitted by a row that does not name it: a person's seat", LBASE + [reg("rz", "z", "agent"), admit(("p1", "p2", "p3"))],
      {("stands", "az"): T, ("roster", "gc"): R4 + ["z"], ("placed", "gc"): [], ("agent", "z"): T, ("agent", "p1"): F,
       ("seated", ("gc", "z")): F}),
@@ -432,6 +447,7 @@ def term_fixture(with_refs):
 
 # ---- planted breaks ------------------------------------------------------------------------------------------------------------------------------------
 PLANTS = [
+    "seated_resignation_read",       # "has seated": only a withdrawal that names the seating row is left out, so a resignation unseats it
     "kind_from_held",                # any word of the key among the rows read types it in every place (0.9 to 0.17.0, less the held records)
     "typing_signer_unread",          # a record another key signed over the key is its word
     "binding_kind_unread",           # an owner-binding is no word
