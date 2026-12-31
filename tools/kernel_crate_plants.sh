@@ -1503,7 +1503,8 @@ plant "key kind: a voice whose first room key was taken off and then says agent 
 # the NAME of a person or a voice in a room is typed by what stands, and a host reads with the passes (0.17.0; check_key_kind.py NAME_CASES,
 # check_family_lone_admit.py 41b to 41d)
 plant "names: a first key's record that does not stand takes the person's seat in a room" src/seat.rs 'key_records_named(spec, cs.iter().map(|&i| g.row(i)), off())' 'key_records_named(spec, cs.iter().map(|&i| g.row(i)), &BTreeSet::new())'
-plant "names: a founding's duty entry is asked the key ask" src/seat.rs '    let (held, dropped) = entries_read(spec, rows, r, &agents, &named);' '    let (held, dropped) = entries_read(spec, rows, r, &agents, &recs);'
+plant "names: a founding's signers and duty entries are asked the key ask" src/seat.rs '    let named = key_records_named(spec, rows.iter().copied(), &unstanding(law, spec, rows, &[]));' '    let named = key_records_named(spec, rows.iter().copied(), &BTreeSet::new());'
+plant "names: a room one person founds is asked whether a key signed it" src/seat.rs '    let recs = key_records_named(spec, rows.iter().copied(), &unstanding(law, spec, &rows, &[]));' '    let recs = key_records_named(spec, rows.iter().copied(), &BTreeSet::new());'
 plant "names: the duty seat of a name is asked the key ask" src/seat.rs 'registered_agents_named(law, c.cs().iter().map(|&q| g.row(q)), off());' 'registered_agents_named(law, c.cs().iter().map(|&q| g.row(q)), &BTreeSet::new());'
 plant "names: a count's base in a room is asked the key ask" src/seat.rs '        out.extend(registered_agents_held_named(law, spec, rows.iter().copied(), &unstanding(law, spec, &rows, &[])));' '        out.extend(registered_agents_held(law, spec, rows.iter().copied()));'
 plant "names: the members at a row's heads read no end beside the heads' pasts" src/seat.rs '    let seats = Seats::build_named(&sc, law, spec, cache, &off);' '    let seats = Seats::build(&sc, law, spec, None, None, cache);'
@@ -1514,7 +1515,7 @@ plant "names: the middle pass reads a row's past as the linked pass does" src/se
             return rule(p); // the middle pass: every row asked again, its whole past read' '        if false {
             return rule(p); // the middle pass: every row asked again, its whole past read'
 plant "names: the middle pass is never asked for" src/seat.rs '    kinds.values().any(|(key, name)| key != name)' '    kinds.values().any(|(key, name)| key != name) && false'
-# (no plant for the lock's shortcut reading names by the key ask: it only says "not locked" sooner, and tests/vote_shortcut.rs holds it equal to
+# (no plant for seat::founding_reading's count of the persons who signed, a host's reading that no case asks; for the lock's shortcut reading names by the key ask: it only says "not locked" sooner, and tests/vote_shortcut.rs holds it equal to
 # the full reading; none for the typing rows in the memo key of the members at a head, which no case reads twice with two pasts in one walk; none
 # for reading which removals landed from the whole set in place of the lists' own rows: that reading asks itself and never ends)
 # (no plant for a node's key that two persons' lists hold, nor for own_key_live: no case has a machine's key on two lists, and a key that is its
@@ -2835,7 +2836,7 @@ plant "invitation expiry: an invalid proposal has a state of its replies" src/se
         return ProposalState::Invalid;'
 plant "founding record: a refused record concludes (founding_refusals_unread)" src/seat.rs 'if founding_refusal(law, spec, &rows, &|i: &R::Id| p.get(i), r).is_some() {' 'if false && founding_refusal(law, spec, &rows, &|i: &R::Id| p.get(i), r).is_some() {'
 plant "founding record: an entry naming a key that did not sign is read (not_signer_unread)" src/seat.rs '        return Some(FoundingRefusal::DutyHolderNotSigner);' '        let _ = FoundingRefusal::DutyHolderNotSigner;'
-plant "founding record: several persons sign and name none, it stands (unnamed_unread)" src/seat.rs 'return (listed_persons(r, &agents, &recs) >= 2).then_some(FoundingRefusal::DutyHoldersUnnamed);' 'return (listed_persons(r, &agents, &recs) >= 2 && false).then_some(FoundingRefusal::DutyHoldersUnnamed);'
+plant "founding record: several persons sign and name none, it stands (unnamed_unread)" src/seat.rs 'return (listed_persons(r, &agents, &named) >= 2).then_some(FoundingRefusal::DutyHoldersUnnamed);' 'return (listed_persons(r, &agents, &recs) >= 2 && false).then_some(FoundingRefusal::DutyHoldersUnnamed);'
 plant "founding record: a declared duty nobody holds, it stands (unheld_unread)" src/seat.rs '        return Some(FoundingRefusal::DutyUnheld);' '        let _ = FoundingRefusal::DutyUnheld;'
 plant "founding record: a later version that carries duty_holders concludes (later_version_unread)" src/seat.rs '.then_some(FoundingRefusal::DutyHoldersAfterFounding)' '.then_some(FoundingRefusal::DutyHoldersAfterFounding)
             .filter(|_| false)'

@@ -495,6 +495,9 @@ L2B, L2C = ladd("l2b", "S2", "p2b", ("p2",), ("S2",)), ladd("l2c", "S2", "p2c", 
 OFF2 = loff("off2", "S2", "p2", ("p2b", "p2c"), ("l2c",))
 P2N, P2A = reg("r2", "p2", "node"), reg("r2", "p2", "agent")
 NM = LBASE + [L2B, L2C, OFF2]
+ONE = [LS[0], L1B, L1C, OFF1]                                                          # p1 alone, three keys, the first taken off
+G1 = ST.found("g1", "p1", ["p1"], {"moderate": ("p1",)}, names=("S1",))               # a room p1 founds alone, before the removal
+G2 = ST.found("g2", "p1", ["p1", "p2"], {}, cosigners=("p2",), names=("S1", "S2"))    # two persons sign a record that names no duty holder
 R4 = ["p1", "p2", "p3", "p4"]
 NAME_CASES = [
     # (name, rows, the records held beside them, read with the passes, {(ask, key): the answer}); asks: `stands`, `roster` (the room's roster),
@@ -523,6 +526,15 @@ NAME_CASES = [
      {("stands", "gc"): T, ("holders", "gc"): ["p2"], ("roster", "gc"): R4, ("locked", "gc"): F}),
     ("the same, the agent's record among the rows and naming the removal", NM + [dict(P2A, names=("off2",))], [], T,
      {("stands", "gc"): T, ("holders", "gc"): ["p2"], ("roster", "gc"): R4, ("locked", "gc"): F}),
+    # a room that one person founds alone, and the persons who signed a founding record
+    ("a room one person founds alone; their first key is then taken off its list and says it is a node's: the room stands, with its founder",
+     ONE + [G1], [P1N], T, {("stands", "g1"): T, ("roster", "g1"): ["p1"], ("holders", "g1"): ["p1"], ("locked", "g1"): F}),
+    ("the same, it says it is an agent's", ONE + [G1], [P1A], T,
+     {("stands", "g1"): T, ("roster", "g1"): ["p1"], ("holders", "g1"): ["p1"], ("locked", "g1"): F}),
+    ("the same read in one pass alone: the founding record is read with no removal beside it, and seats nobody (a host reads with the passes)",
+     ONE + [G1], [P1N], F, {("stands", "g1"): F, ("roster", "g1"): []}),
+    ("a record two persons signed that names no duty holder is refused, also where one signer's removed first key says it is a node's",
+     ONE + [LS[1], G2], [P1N], T, {("stands", "g2"): F, ("roster", "g2"): []}),
     ("the moderator's first key still on its list says it is a node's: the founding record seats nobody", LBASE + [L2B, L2C], [P2N], T,
      {("holders", "gc"): [], ("roster", "gc"): []}),
 ]

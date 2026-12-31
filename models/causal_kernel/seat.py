@@ -2060,7 +2060,7 @@ def founding_refusal(r, P=()):
     if r.get("duty_holders") is None and "field_absent_refused" not in MUT: return None      # the older presentation
     entries = _entries(r)
     named = any(ks for _, ks in entries)
-    persons = {k for k in signers(r) & set(r["to"]) if not not_a_person(P, k)}
+    persons = {k for k in signers(r) & set(r["to"]) if not name_not_person(P, k)}
     if not named:
         return "founding_duty_holders_unnamed" if len(persons) >= 2 and "unnamed_unread" not in MUT else None
     held, dropped = founding_entries(r, P)
@@ -2093,7 +2093,7 @@ def founding_reading(r, P=()):
     if "founding_reading_unread" in MUT: return (STANDS, None)
     if r.get("kind") == "offer" and r.get("obj") == r.get("id") and r.get("conf") == "self" and r.get("scope") != "duty" \
             and kind_of({r["id"]: r}, r["id"]) == "community" and r.get("duty_holders") is None \
-            and len({k for k in signers(r) & set(r["to"]) if not not_a_person(P, k)}) > 1:
+            and len({k for k in signers(r) & set(r["to"]) if not name_not_person(P, k)}) > 1:
         return (STANDS_NO_MODERATOR, None)
     return (STANDS, None)
 
@@ -8349,6 +8349,15 @@ def name_node(P, k):
     return "node" in machine_kinds(P, k, identity=True)
 
 
+def name_not_person(P, k):
+    """Key k, a signer of a room's founding record, is no person (not_a_person as a NAME is asked it, name_node). A person founds a room as
+    themselves, so a record that their first key signs of itself after it was taken off its list does not make the room one that no person
+    founded, and takes no person from the count of those who signed it. A key that founds no list is its own name: the key ask. MUTATION
+    name_standing_unread: the key ask (the reading before 0.17.0)."""
+    if any(m in MUT for m in ("name_standing_unread", "node_signer_person", "type_any_record_unread")): return not_a_person(P, k)
+    return bool(machine_kinds(P, k, identity=True))
+
+
 def named_agents(P):
     """registered_agents(P) as NAMES are asked it (name_node): less a first key whose agent's record does not stand against its ends."""
     ra = registered_agents(P)
@@ -8381,7 +8390,7 @@ def no_person_founder(r, P):
     if "agent_founds_alone" in MUT: return False
     # a room's founding only: a person's own roster of keys (a self roster, a voice's roster of room keys) is no room
     if kind_of({r["id"]: r}, r["id"]) in (None, "self", "voice") and "person_rule_any_roster" not in MUT: return False
-    return not any(not not_a_person(P, k) for k in signers(r))
+    return not any(not name_not_person(P, k) for k in signers(r))
 
 
 def infra_person_unsigned(r, P):

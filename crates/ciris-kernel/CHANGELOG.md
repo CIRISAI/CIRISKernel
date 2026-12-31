@@ -14,12 +14,12 @@ person's own word. Now such a record takes nothing from the person or the voice:
 
 - the member keeps the seat in the room, where the record says `node` (`Seats::roster`, the members of a count);
 - the member stays in the base of the room's counts, where it says `agent`;
-- a founding record's duty entry stands, the duty seat stands, and the room is not locked (`seat::founding_reading`, `Seats::holders`,
-  `seat::room_locked_in`);
+- a room that one person founded stands, a founding record's duty entry stands, the duty seat stands, and the room is not locked
+  (`seat::founding_reading`, `Seats::holders`, `seat::room_locked_in`);
 - a family may let the person in by its lone admission.
 
 A first key that is still on its list and says it is a machine's types the person, as before. A list's own count asks keys, as before.
-`check_key_kind.py` NAME_CASES (14 cases), `check_family_lone_admit.py` 41b to 41d.
+`check_key_kind.py` NAME_CASES (18 cases), `check_family_lone_admit.py` 41b to 41d.
 
 **New: the middle pass** (`seat::needs_middle_pass`, `seat::Links::ends_only`). A removal from a list is in no room head's past, so a name's
 kind is read with the ends of its first key from the counted row's own past and from the rows that concluded in the pass before. The first
@@ -38,7 +38,7 @@ cost of a reading (`tests/list_memo.rs`, #203).
 
 **The reference model.** `seat.name_node`, `seat.named_agents`, `seat.name_agent`; `seat.machine_kinds` with `STANDING` and `LINK_ENDS`;
 `seat.person_row_stands` over the lists' own rows; `seat.concluded_linked` with `seat.ended_rule` and `seat.ends_take_typing`. Four planted
-breaks in the model (one of them read by two checks), ten in the crate.
+breaks in the model (one of them read by two checks), eleven in the crate.
 
 ## [0.16.4]
 

@@ -61,9 +61,9 @@ key or by the second (`check_node_claims.py` N5.16 to N5.19).
 **3g. A name in a room** (0.17.0). A room seats NAMES: a person's (their genesis key), or in a private room a voice's (its first room key).
 Wherever a room asks a seated name its kind, it asks the identity ask of 3a: a record of the first key types the name only where it stands
 against every end of that key (CC 8.3.4: it "types the identity the key founded ... only where it stands against the key's own ends"). The
-places: the seat of a member (`Seats`, `node_barred`), the base of a room's count (`agents_at`), a founding record's duty entries
-(`founding_entries`), the duty seat, the lock (`no_duty_holder`), and the subject of a family's lone admission (`seat.name_node`,
-`seat.named_agents`, `seat.name_agent`). So a record that a first key signs of itself after it was taken off its list takes nothing from the
+places: the seat of a member (`Seats`, `node_barred`), the base of a room's count (`agents_at`), the signers of a room's founding record
+(`no_person_founder`, the persons who signed it) and its duty entries (`founding_entries`), the duty seat, the lock (`no_duty_holder`), and
+the subject of a family's lone admission (`seat.name_node`, `seat.named_agents`, `seat.name_agent`, `seat.name_not_person`). So a record that a first key signs of itself after it was taken off its list takes nothing from the
 person or the voice: not the seat, not the place in a count, not the duty, not the room. A key that founds no list is its own name: the key
 ask, as before. A list's own count asks keys, as before (3d, 3e). A first key that is still on its list and says it is a machine's types the
 name, as before.
@@ -83,8 +83,8 @@ pass out keeps what the first pass concluded.
 Cases (`check_key_kind.py` NAME_CASES; `check_family_lone_admit.py` 41b to 41d): a room of four whose member has three keys, the first taken
 off by the two others, then a record of it saying `node` or `agent`, held beside the rows or among them: the person keeps the seat and the
 place in the count, their second key votes with two others, and two others alone are two of four; the vote naming the removal, or not naming
-it and read with the passes; the room's moderator in the same position: the room stands, it has its moderator and is not locked; a family
-lets such a person in by the second key's acceptance.
+it and read with the passes; the room's moderator in the same position: the room stands, it has its moderator and is not locked; a room
+that one person founded alone stands; a family lets such a person in by the second key's acceptance.
 
 **3b. The term** (`key_end.recs`). A key record of a machine's key that states `user` or `accord_holder` states no end and gives the key no term: it is
 skipped by `live`, `ended` and the latest end, in any order. A person's key is unaffected.

@@ -4601,7 +4601,8 @@ pub fn founding_reading<R: SeatRow, S: CutSpec<R>>(law: &SeatLaw, spec: &S, rows
     }
     if r.seat_kind() == SeatKind::Offer && founding_community(law, r) && !r.duty_holders_carried() {
         let agents = agent_voices_held(law, spec, rows.iter().copied());
-        let recs = key_records(spec, rows.iter().copied());
+        // (a person signs a founding as themselves: the signers are asked as NAMES are, 0.17.0)
+        let recs = key_records_named(spec, rows.iter().copied(), &unstanding(law, spec, rows, &[]));
         if listed_persons(r, &agents, &recs) > 1 {
             return FoundingReading::StandsNoModerator;
         }
@@ -4707,14 +4708,13 @@ fn founding_refusal<'r, R: SeatRow + 'r, S: CutSpec<R>>(
         return None;
     }
     let agents = agent_voices_held(law, spec, rows.iter().copied());
-    let recs = key_records(spec, rows.iter().copied());
+    // (the signers and the entries are NAMES, asked as a name is: 0.17.0, `KEY_KIND.md` 3g)
+    let named = key_records_named(spec, rows.iter().copied(), &unstanding(law, spec, rows, &[]));
     let entries = r.duty_holders();
     if !entries.iter().any(|(_, ks)| !ks.is_empty()) {
         // several listed persons sign it and it names none; one person signing may name none
-        return (listed_persons(r, &agents, &recs) >= 2).then_some(FoundingRefusal::DutyHoldersUnnamed);
+        return (listed_persons(r, &agents, &named) >= 2).then_some(FoundingRefusal::DutyHoldersUnnamed);
     }
-    // (the entries are NAMES, asked as a name is; the signers above are keys)
-    let named = key_records_named(spec, rows.iter().copied(), &unstanding(law, spec, rows, &[]));
     let (held, dropped) = entries_read(spec, rows, r, &agents, &named);
     let sigs = signers(r);
     if entries.iter().any(|(d, ks)| {
@@ -9098,7 +9098,9 @@ fn no_person_founder<R: SeatRow, S: CutSpec<R>>(law: &SeatLaw, spec: &S, r: &R, 
     }
     let rows: Vec<&R> = p.rows().collect();
     let agents = agent_voices_held(law, spec, rows.iter().copied());
-    let recs = key_records(spec, rows.iter().copied());
+    // a person founds a room as themselves: the signers are asked as NAMES are (0.17.0; `KEY_KIND.md` 3g), so a record that a
+    // founder's first key signs of itself after it was taken off its list does not make the room one that no person founded
+    let recs = key_records_named(spec, rows.iter().copied(), &unstanding(law, spec, &rows, &[]));
     signers(r).iter().all(|k| not_a_person::<R>(&agents, &recs, k))
 }
 
