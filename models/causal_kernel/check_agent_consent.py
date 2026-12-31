@@ -498,15 +498,17 @@ BAB = ST.offer("bAB", "AB", "o1", "owner", "AB", "self", ("OS",), cosigners=("o1
 BABW = ST.withdraw("bABw", "o1", "bAB", ("bAB",))
 MEM = lambda i, k, names=(): ST.offer(i, "p1", k, "member", "g", "group", ("g",) + tuple(names), head=("g",), policy="community_invite",
                                       cosigners=(k,))
-ABX = ST.unseat("abx", "p1", "AB", "member", "g", "group", ("abm",), head=("abm",), policy="community_remove", window="moderation_overturn")
+# a second person PB, and AB's removal from its member's seat by the room's count (p1 and PB), at the heads of both admissions
+PBM = MEM("pbm", "PB")
+ABX = ST.unseat("abx", "p1", "AB", "member", "g", "group", ("abm", "pbm"), head=("abm", "pbm"), policy="community_remove", cosigners=("PB",))
 may("an agent known only by its owner-binding, admitted as a member by a row that names the binding, is asked for a grant as an agent",
     [BAB, MEM("abm", "AB", ("bAB",))], ("no_grant",), k="AB", heads=("abm",))
 may("the same with the binding withdrawn: still asked", [BAB, BABW, MEM("abm", "AB", ("bAB",))], ("no_grant",), k="AB", heads=("abm",))
 may("the admission does not name the binding: a person's seat, whatever is held", [BAB, MEM("abm", "AB")], ("not_seated",), k="AB", heads=("abm",))
-may("an agent seated as a member by a row that names its binding, removed: the removal is named", [BAB, MEM("abm", "AB", ("bAB",)), ABX],
-    ("removed", "abx"), k="AB", heads=("abx",))
-may("a key seated as a person, with a binding that is only held, removed: no agent's seat was ended", [BAB, MEM("abm", "AB"), ABX],
-    ("not_seated",), k="AB", heads=("abx",))
+may("an agent seated as a member by a row that names its binding, removed by the room's count: the removal is named",
+    [BAB, PBM, MEM("abm", "AB", ("bAB",)), ABX], ("removed", "abx"), k="AB", heads=("abx",))
+may("a key seated as a person, with a binding that is only held, removed by the room's count: no agent's seat was ended",
+    [BAB, PBM, MEM("abm", "AB"), ABX], ("not_seated",), k="AB", heads=("abx",))
 may("a person admitted the same way is not asked", [MEM("pbm", "PB")], ("not_seated",), k="PB", heads=("pbm",))
 may("control, the key typed by nothing: read as a person", [MEM("abm", "AB")], ("not_seated",), k="AB", heads=("abm",))
 may("the family room, a grant placed in the room", [gr("g1", placed="gf")], ("yes", ["g1"]), room="gf", heads=("agf",))
