@@ -79,8 +79,9 @@ by being placed a second time with its word. (A second addition of a key that is
   place. An agent's key is in no count of the room whatever other seat it holds, so such an admission would take a member out of every
   count by the admission's count and that one key's signature, where the room's removal is needed. The room ends the person's seat first.
   The seat is read at the heads the offer names, over the offer's own past: a member's admission and an admission in scope `agent` of one
-  key that are concurrent at one head both seat it, and the key is in no count while it holds the agent's seat (as "an admission and a lone
-  removal concurrent at one head leave the key removed").
+  key that are concurrent at one head both seat it. AS SHIPPED in 0.18.0 the key is then in no count while it holds the agent's seat. The
+  Constitution reads it otherwise (its answer of 2026-12-31): the agent's seat binds the key that took it, and the person's seat keeps its
+  place in the base. That reading comes with the release that takes a seating row's scope into the kernel.
 - **5l. The names of a list's next change** (`seat.next_change_names`). Beside the tips and the answers, every first record of the list
   that is held and is not in the tips' past: a change that names what the function gives reads the list as the reader does, so whoever
   holds a first key cannot stop the list's next change by signing a further first record that says `agent`.
