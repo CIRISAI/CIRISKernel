@@ -30,7 +30,9 @@ fold at two tips, the bundle in force for one reader, and the root grants counte
                  several tips are the guarded fold (CC 2.7.8). Tips whose regime differs do not fold: a bundle's
                  regime is its WHOLE charter, compared as one value (without recovery_commitments, which are per
                  holder), and the holders are then those common to the tips (and the seats likewise) until a bundle
-                 names both. A recovery is a rotation of an existing seat, not an addition: the key it seats is in
+                 names both. A holder one tip RECOVERED is common too, in force under the recovered key (CC 3.2 T6,
+                 rc25: the retired key is no voice; ROOT_RECOVERY.md section 1). A recovery is a rotation of an
+                 existing seat, not an addition: the key it seats is in
                  the fold only where the holder's seat itself is in (CC 2.6.1.11).
     in force     per reader, never global: the reader's anchor (a bundle id, or the holders' thumbprints) names its
                  first bundle (else `genesis_bundle_not_anchored`), and any other first bundle is void for it; the
@@ -61,9 +63,8 @@ fold at two tips, the bundle in force for one reader, and the root grants counte
     contested    two recoveries of one seat, neither in the other's past, are contested: neither replaces the seat
                  until a bundle names both, and the old key's seat stays as it was (the causal form of a spent
                  commitment).
-    the costs    a recovery concurrent with an amend that changes the charter leaves the recovering holder no seat in
-                 force until a bundle names both tips; it gives a holder majority nothing it lacks: the same majority
-                 could remove that holder by an amend. While a fork stands, a key one tip rotated away still halts and
+    the costs    (a recovery concurrent with an amend that changes the charter used to leave the recovering holder no seat
+                 in force until a bundle names both tips: no longer, ROOT_RECOVERY.md section 1.) While a fork stands, a key one tip rotated away still halts and
                  still counts as that holder's voice (holders are identity references, CC 2.6.1.11, CC 2.6.1.7: "The
                  holder is one voice under either of its keys"), in the fold and in the common holders alike; a holder
                  that rotated because its old key was taken is exposed until a join names both tips. The halt side
@@ -386,6 +387,16 @@ class Root:
             out.add(k)
         return frozenset(out)
 
+    def counting_voices(self, b):
+        """The keys whose statement on b COUNTS as the holder's say: `voices`, less a key its own holder revoked with no
+        bound, on a later bundle (CC 2.6.1.11: "Every later bundle is read by the bound: a statement over it that a
+        holder's bound voids does not count"; CC 2.4.1.1: "Absent member = revoke-all"). Read by rule 6's double
+        signers: "no say only where its own statement counts in the other successor" (CC 8.3.4, CC 3.2 T6 One say,
+        rc25; CIRISKernel#183 place 2). MUTATION revoked_statement_voiced: such a statement is voiced, as before."""
+        v = self.voices(b)
+        if not b["prev"] or "revoked_statement_voiced" in MUT: return v
+        return v - self.unbounded()
+
     def consistent(self, b):
         return self.inconsistency(b) is None
 
@@ -474,10 +485,13 @@ class Root:
         if "rotation_is_removal" in MUT: return False
         return any(r[0] == k for r in self.signed_rotations(b))
 
-    def holder_ident(self, tips):
+    def holder_ident(self, tips, recoveries=False):
         """The fold's holder identity at `tips`: keys are one holder where a signed, concluded rotation on the tips'
         lines links them (routine rotations only; a recovery keeps its own reading in the fold). A function from a key
-        to its holder's least key (MUTATION fold_by_key: every key its own holder, as 0.5.1)."""
+        to its holder's least key (MUTATION fold_by_key: every key its own holder, as 0.5.1).
+        `recoveries`: a counted recovery on the lines links the key it replaces and the key it seats as well. Only the
+        common holders of tips whose regimes differ ask for it (fold): there "A holder that one tip recovered is common
+        too" (CC 3.2 T6, rc25), the holder is the one identity under both keys."""
         if "fold_by_key" in MUT: return lambda k: k
         lines = set().union(*[self.line(t) for t in tips]) if tips else set()
         own = {}
@@ -486,7 +500,9 @@ class Root:
             return k
         for i in self._order:
             if i not in lines or not self.counted(i)[0]: continue
-            for r in self.signed_rotations(self.by[i]):
+            links = list(self.signed_rotations(self.by[i]))
+            if recoveries and self.by[i].get("recovers") is not None: links.append(tuple(self.by[i]["recovers"]))
+            for r in links:
                 a, c = find(r[0]), find(r[1])
                 if a != c: own[max(a, c)] = min(a, c)
         return find
@@ -962,9 +978,9 @@ class Root:
         for b in bs:
             for c in bs:
                 if not self._cut(b, c): continue
-                oc = {self.owner(k, at) for k in self.voices(c)}
+                oc = {self.owner(k, at) for k in self.counting_voices(c)}
                 out.setdefault(frozenset(b["prev"]), set()).update(
-                    self.owner(k, at) for k in self.voices(b) if self.owner(k, at) in oc)
+                    self.owner(k, at) for k in self.counting_voices(b) if self.owner(k, at) in oc)
         # a holder's two rotations at one head (the Constitution's ruling, 0.5.2): siblings each rotating the same old
         # key to a different new key are no cut (the holders by identity are the same), but the holder signed both: it
         # is a double signer at that head (owner class, so under any of its keys) and the others who signed both are
@@ -1150,6 +1166,14 @@ class Root:
                        if all(any(idn(j) == idn(k) for j in c["holders"]) for c in bs))
         cs = frozenset.intersection(*[frozenset(b["seats"]) for b in bs])
         if "fold_common" in MUT or (len({self.regime(t) for t in tips}) > 1 and "charter_folds" not in MUT):
+            if "recovered_holder_unread" in MUT: return (ch, cs)
+            # a holder that one tip RECOVERED is common too, and its voice is the recovered key, since a recovery
+            # retires the key it replaces (CC 3.2 T6, rc25; CIRISKernel#183 place 1): the holder is one identity under
+            # both keys, and the retired key is out. Where no tip recovers, this is `ch` (MUTATION
+            # recovered_holder_unread: as before, a holder one tip recovered is in force under neither key)
+            idr, gone = self.holder_ident(tips, recoveries=True), self.retired(tips)
+            ch = frozenset(k for b in bs for k in b["holders"] if k not in gone
+                           and all(any(idr(j) == idr(k) for j in c["holders"]) for c in bs))
             return (ch, cs)
         if "fold_union" in MUT:
             return (frozenset().union(*[frozenset(b["holders"]) for b in bs]),

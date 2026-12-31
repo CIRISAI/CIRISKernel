@@ -6,6 +6,9 @@ one bundle" and "Successors that do not count", CC 2.6.1.11 "A recovery is the o
 bundle's count stands", CC 2.4.1.1 `revoked_after`. The kernel still pins `v1.0-rc24`; what differs is said under each rule.
 Model: `root.py` (`Root.fold`, `Root.holder_ident`, `Root.double_signers`); cases: `check_root.py` (the "recovery" and "recovery2" rules).
 Issue: CIRISKernel#183. Related: #63 (built: the fold by identity for a signed rotation) and #65 (section 3 below).
+Model change (this branch): section 1 is `Root.fold` with `holder_ident(recoveries=True)`; section 2 is `Root.counting_voices` read by `double_signers`.
+One existing case changed its answer, "concurrent with an amend that changes the charter" (h1 h2 became h1 h2 h3b): it is the case section 1 describes.
+Planted breaks: `recovered_holder_unread`, `revoked_statement_voiced`.
 Status: for the Constitution's session to read before any crate work. Nothing here is run on the crate.
 
 ## 1. A holder one tip recovered, where the tips differ in regime
