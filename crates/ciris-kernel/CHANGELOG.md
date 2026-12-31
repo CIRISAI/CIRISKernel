@@ -65,9 +65,9 @@ to an agent. A seat of scope `agent` is an agent's seat whether or not its row h
 and no vote. The `agent` fact of a withdrawal's target stays a host's fact from `seat::agent_keys`.
 
 **The reference model.** `seat.word_of`, `seat.kinds_at`, `Seats.kinds_of`, `Seats.placed`, `seat.placed_at`, `seat.agent_places`;
-`seat.one_head_state` carries what every first record of a list says. `check_key_kind.py` is rewritten: 14 words, 66 places (each in three
-orders, in one pass and with the device links), 7 terms, 23 planted breaks. The standing rule, `STANDING`, `LINK_ENDS` and the middle pass
-are gone.
+`seat.kinds_at_in`, `seat.person_seated`; `seat.one_head_state` carries what every first record of a list says. `check_key_kind.py` is
+rewritten: 14 words, 76 places (each in three orders, in one pass and with the device links), 7 terms, 24 planted breaks. The standing
+rule, `STANDING`, `LINK_ENDS` and the middle pass are gone.
 
 ## [0.17.0]
 
