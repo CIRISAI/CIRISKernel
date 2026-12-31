@@ -11,8 +11,8 @@ use ciris_kernel::cut::CutSpec;
 use ciris_kernel::key_end::{conclude_rule, ended, live, EndRule};
 use ciris_kernel::layers::{conclude, kept, Concluded};
 use ciris_kernel::seat::{
-    agent_keys, founding_reading, kinds_at, needs_middle_pass, person_keys, room_locked_in, seat_rule, stands, word_of, FoundingReading,
-    Links, Obj, SeatLaw, Seats, NODE,
+    agent_keys, founding_reading, kinds_at, needs_middle_pass, person_keys, room_locked_in, seat_rule, stands, word_of,
+    FoundingReading, Links, Obj, SeatLaw, Seats, NODE,
 };
 use common::*;
 use std::collections::{BTreeMap, BTreeSet};
@@ -105,7 +105,8 @@ fn answers(c: &Concluded<'_, TRow>, law: &SeatLaw, spec: &Linked<'_>, probes: &[
                 // the host's reading of a founding record, over the record's own past and nothing beside it
                 "reading" => {
                     let i = c.g.idx(&key).expect("the record");
-                    let past: Vec<&TRow> = c.cs().iter().copied().filter(|&q| c.g.in_past(q, i)).map(|q| c.g.row(q)).collect();
+                    let past: Vec<&TRow> =
+                        c.cs().iter().copied().filter(|&q| c.g.in_past(q, i)).map(|q| c.g.row(q)).collect();
                     let word = match founding_reading(law, spec, &past, c.g.row(i)) {
                         FoundingReading::Stands => "stands",
                         FoundingReading::StandsNoModerator => "stands_no_moderator",
@@ -165,9 +166,9 @@ fn a_keys_kind_by_its_place() {
         let row = rows.iter().find(|r| r.id == case.at("row").s()).expect("the row");
         let got = match word_of(&law, row) {
             None => J::Null,
-            Some((k, node, agent)) => {
-                J::Obj([("key".to_string(), J::Str(k)), ("kinds".to_string(), kinds_j((node, agent)))].into_iter().collect())
-            }
+            Some((k, node, agent)) => J::Obj(
+                [("key".to_string(), J::Str(k)), ("kinds".to_string(), kinds_j((node, agent)))].into_iter().collect(),
+            ),
         };
         cases += 1;
         if &got != case.at("want") {

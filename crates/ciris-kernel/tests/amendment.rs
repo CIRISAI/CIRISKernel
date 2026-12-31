@@ -429,7 +429,8 @@ fn deferral_seat_of_a_key_that_says_agent() {
         let c = Concluded::with(Graph::new(rows.iter()), None);
         deferral_seat_at(&c, &law, &Plain, &s(head), &s("A"), &s("P"), None)
     };
-    let domain = |names: &[&str]| offer("wD", names, "S", "D", "resolve_deferral:medical", Conf::Seat, Some("own"), false);
+    let domain =
+        |names: &[&str]| offer("wD", names, "S", "D", "resolve_deferral:medical", Conf::Seat, Some("own"), false);
     use DeferralSeat::*;
     // the key ends itself, then signs a record of itself that says agent: nothing changes in the seat
     let mut ended = base(&[]);
@@ -451,17 +452,29 @@ fn deferral_seat_of_a_key_that_says_agent() {
     let mut later = base(&[]);
     later.push(record(&["wP"]));
     later.push(domain(&["wP", "pag"]));
-    assert_eq!(seat_of_p(&later, "wD"), Some(Unscoped), "a word signed after the conferral changes nothing in the seat");
+    assert_eq!(
+        seat_of_p(&later, "wD"),
+        Some(Unscoped),
+        "a word signed after the conferral changes nothing in the seat"
+    );
     // the record held and not named by the conferral: a person's seat all the same
     let mut held = base(&[]);
     held.insert(3, record(&["SP"]));
     held.push(domain(&["wP", "pag"]));
-    assert_eq!(seat_of_p(&held, "wD"), Some(Unscoped), "a word the conferral does not have in its past changes nothing");
+    assert_eq!(
+        seat_of_p(&held, "wD"),
+        Some(Unscoped),
+        "a word the conferral does not have in its past changes nothing"
+    );
     // the conferral has the key's agent record in its past: an agent's seat, which answers and never approves
     let mut placed = base(&["pag"]);
     placed.insert(3, record(&["SP"]));
     placed.push(domain(&["wP"]));
-    assert_eq!(seat_of_p(&placed, "wD"), Some(Handed), "a seat conferred by a row with the key's agent word in its past is an agent's");
+    assert_eq!(
+        seat_of_p(&placed, "wD"),
+        Some(Handed),
+        "a seat conferred by a row with the key's agent word in its past is an agent's"
+    );
     // with no such record: the person
     let mut plain = base(&[]);
     plain.push(domain(&["wP"]));

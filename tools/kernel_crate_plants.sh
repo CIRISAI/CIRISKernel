@@ -1503,7 +1503,9 @@ plant "key kind: a voice is an agent's by the one record a row names" src/seat.r
 plant "key kind: a voice whose first room key says agent in a record that is only held owns nothing" src/seat.rs '            && !is_agent_voice(law, &by, &obj)' '            && !(is_agent_voice(law, &by, &obj) || registered_agents(law, rows.iter().copied()).contains(owner))'
 # a key's kind, by its place (0.18.0; KEY_KIND.md; check_key_kind.py PLACE_CASES, check_family_lone_admit.py 41c to 41e, check_commit.py DN.3,
 # check_agent_consent.py): a key is a machine's in a place where the row that gives it the place is its own word or has it in its past
-plant "place: a word that is only held types a seat (kind_from_held)" src/seat.rs '            list.iter().filter(|w| w.0 == oi || g.in_past(w.0, oi)).fold((false, false), |(n, a), w| (n || w.1, a || w.2))' '            let _ = oi;
+plant "place: a word that is only held types a seat (kind_from_held)" src/seat.rs '            list.iter()
+                .filter(|w| w.0 == oi || g.in_past(w.0, oi))
+                .fold((false, false), |(n, a), w| (n || w.1, a || w.2))' '            let _ = oi;
             list.iter().fold((false, false), |(n, a), w| (n || w.1, a || w.2))'
 plant "place: a word in the placing row's past is not read" src/seat.rs '.filter(|w| w.0 == oi || g.in_past(w.0, oi))' '.filter(|w| w.0 == oi)'
 plant "place: the placing row's own word is not read" src/seat.rs '.filter(|w| w.0 == oi || g.in_past(w.0, oi))' '.filter(|w| g.in_past(w.0, oi))'
@@ -1647,7 +1649,9 @@ plant "a decline of the proposal is unread" src/seat.rs 'let declined = reply_he
 plant "a reply's withdrawal by its key is unread" src/seat.rs 'w.seat_kind() == SeatKind::Withdraw && w.target() == Some(q.id()) && w.signer() == q.signer()' 'false'
 plant "a withdrawn proposal still admits" src/seat.rs 'q.seat_kind() == SeatKind::Withdraw && q.target() == Some(pid) && q.signer() == pr.signer()' 'false'
 plant "the owner reading ignores person-ness" src/seat.rs '.or_insert_with(|| self.owner_qualifies(&owner, &r.offer));' '.or_insert_with(|| true);'
-plant "the owner reading is not gated by the registration held in the set" src/seat.rs '    owner_is_person(law, rows, gate.unwrap_or(rows), owner, at) || owner_voice_in(law, rows, get, voice_holds, owner).is_some()' '    owner_is_person(law, rows, gate.unwrap_or(rows), owner, at) || true || owner_voice_in(law, rows, get, voice_holds, owner).is_some()'
+plant "the owner reading is not gated by the registration held in the set" src/seat.rs '    owner_is_person(law, rows, gate.unwrap_or(rows), owner, at)
+        || owner_voice_in(' '    owner_is_person(law, rows, gate.unwrap_or(rows), owner, at) || true
+        || owner_voice_in('
 plant "k06-owner-person: the founding of a person's self roster is no owner registration" src/seat.rs '|| (q.conf() == Some(Conf::Own)
                     && q.to().contains(owner)' '|| (false
                     && q.to().contains(owner)'
@@ -1714,7 +1718,7 @@ plant "node claims: a binding by a key that revoked itself stands" src/seat.rs '
 plant "node claims: a voice's nodes are owned by its first room key alone" src/seat.rs '                    || (g.to().contains(owner) && {' '                    || (false && {'
 plant "an ended room key owns" src/seat.rs 'voice_holds(&obj, sc.as_ref(), owner)' '({ let _ = (&voice_holds, sc); g.to().contains(owner) })'
 plant "a room key owns by no voice seat (the room-key reading dropped)" src/seat.rs '            && kind_of(law, get, &obj) == Some(CommunityKind::Voice)' '            && kind_of(law, get, &obj) != Some(CommunityKind::Voice)'
-plant "the agent duty seat's owner need not be a person" src/seat.rs 'if sc.s() == "owner" && owner_qualifies_in(law, &all_rows, None, &get_row, &voice_holds, k2, Some(oid)) {' 'if sc.s() == "owner" && (true || owner_qualifies_in(law, &all_rows, None, &get_row, &voice_holds, k2, Some(oid))) {'
+plant "the agent duty seat's owner need not be a person" src/seat.rs '                        && owner_qualifies_in(law, &all_rows, None, &get_row, &voice_holds, k2, Some(oid))' '                        && (true || owner_qualifies_in(law, &all_rows, None, &get_row, &voice_holds, k2, Some(oid)))'
 plant "two concurrent widenings spending one acceptance both seat" src/seat.rs '        stale.extend(pairs.iter().flat_map(|&(i, j)| [i, j]));' '        let _ = &pairs;'
 plant "an owner may itself be steward-bound" src/seat.rs '    registered && !bound' '    registered'
 plant "a resignation concludes where no stay stands at its head" src/seat.rs '    stands && !resigned_stays_by(by, &|a, b| p.past(a, b), r, &sgw, &sg).is_empty()' '    !resigned_stays_by(by, &|a, b| p.past(a, b), r, &sgw, &sg).is_empty()'

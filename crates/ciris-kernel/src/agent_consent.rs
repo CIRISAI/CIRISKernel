@@ -527,7 +527,8 @@ impl<'c, 'a, R: AgentConsentRow, S: CutSpec<R>> Cx<'c, 'a, R, S> {
                 q.seat_kind() == SeatKind::Unseat
                     && q.obj().as_ref() == Some(&obj)
                     && q.to().contains(k)
-                    && q.scope().is_some_and(|s| s.as_ref() == seat::AGENT || (s.as_ref() == "member" && agent_member(qi)))
+                    && q.scope()
+                        .is_some_and(|s| s.as_ref() == seat::AGENT || (s.as_ref() == "member" && agent_member(qi)))
             })
             .map(|qi| g.row(qi).id().clone())
             .min()

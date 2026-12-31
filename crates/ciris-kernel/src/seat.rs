@@ -5940,7 +5940,9 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
                 m
             });
             let Some(list) = ws.get(k) else { return (false, false) };
-            list.iter().filter(|w| w.0 == oi || g.in_past(w.0, oi)).fold((false, false), |(n, a), w| (n || w.1, a || w.2))
+            list.iter()
+                .filter(|w| w.0 == oi || g.in_past(w.0, oi))
+                .fold((false, false), |(n, a), w| (n || w.1, a || w.2))
         };
         let kat = |o: &R, k: &R::Key| -> (bool, bool) {
             let Some(oi) = g.idx(o.id()) else { return (false, false) };
@@ -6177,7 +6179,9 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
                 let mut owners: BTreeMap<ObjOf<R>, Vec<(&R::Key, &R::Id)>> = BTreeMap::new();
                 for &(oid, k2, sc) in at.keys() {
                     // (asked of the binding: the owner's kind is read at the row that binds, `KEY_KIND.md` 5g)
-                    if sc.s() == "owner" && owner_qualifies_in(law, &all_rows, None, &get_row, &voice_holds, k2, Some(oid)) {
+                    if sc.s() == "owner"
+                        && owner_qualifies_in(law, &all_rows, None, &get_row, &voice_holds, k2, Some(oid))
+                    {
                         if let Some(x) = by[oid].obj() {
                             owners.entry(x).or_default().push((k2, oid));
                         }
@@ -8784,7 +8788,13 @@ pub fn is_machine_person<R: SeatRow, S: CutSpec<R>>(c: &Concluded<'_, R>, law: &
 }
 
 /// Whether key `k` has a word that it is a machine's among `rows` and `gate`. KEPT FOR ONE RELEASE, as [`is_machine_person`].
-pub fn machine_of_person<R: SeatRow, S: CutSpec<R>>(law: &SeatLaw, _spec: &S, rows: &[&R], gate: &[&R], k: &R::Key) -> bool {
+pub fn machine_of_person<R: SeatRow, S: CutSpec<R>>(
+    law: &SeatLaw,
+    _spec: &S,
+    rows: &[&R],
+    gate: &[&R],
+    k: &R::Key,
+) -> bool {
     not_a_person::<R>(&key_records(law, rows.iter().chain(gate.iter()).copied()), k)
 }
 
@@ -11427,7 +11437,8 @@ fn members_at_how<R: SeatRow, S: CutSpec<R>>(
     // every first record of one key is the ONE head of its list, so a reading that holds the head holds every first record of it
     // among the rows of this past: the first key's place on the list is read from them all (`KEY_KIND.md` 5d), whichever of them
     // a row names. The reference is `seat._with_first_records`
-    let first_record = |q: usize| !void.contains(g.row(q).id()) && hm.get(g.row(q).id()).and_then(|h| g.idx(h)).is_some_and(at);
+    let first_record =
+        |q: usize| !void.contains(g.row(q).id()) && hm.get(g.row(q).id()).and_then(|h| g.idx(h)).is_some_and(at);
     let read = |q: usize| {
         at(q)
             || first_record(q)
@@ -14231,7 +14242,8 @@ fn owner_qualifies_in<'r, R: SeatRow + 'r>(
     owner: &R::Key,
     at: Option<&R::Id>,
 ) -> bool {
-    owner_is_person(law, rows, gate.unwrap_or(rows), owner, at) || owner_voice_in(law, rows, get, voice_holds, owner).is_some()
+    owner_is_person(law, rows, gate.unwrap_or(rows), owner, at)
+        || owner_voice_in(law, rows, get, voice_holds, owner).is_some()
 }
 
 /// The founding row of the voice (a roster of room keys) in which key `owner` holds a live seat, as a room key (CC 3.2 "the
