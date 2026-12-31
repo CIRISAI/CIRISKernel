@@ -1044,7 +1044,7 @@ R74_CASES += [
 ]
 
 # A KEY THE ROOM HAS SEATED AS A MACHINE SIGNS THERE AS ITSELF (KEY_KIND.md 5b; the Constitution's reading of 2026-12-31 for CC 4.5.4 "in no
-# count and in no base of any count" and CC 4.5.13 "an agent has no vote"). A key that a row in the past of a row has seated in that row's
+# count and in no base of any count" and CC 4.5.13 "its consent and no voice"). A key that a row in the past of a row has seated in that row's
 # room as a machine gives the row nothing under a person's name, whether or not that seat still stands; in a room that never seated it so it
 # is read by its place on the list. World 1 is KP5's room above (AG holds an `agent` seat, and m1 put AG on m1's own list by a row that names
 # no record of AG); world 2 the room just above (AG admitted as a member by a row that has AG's agent record in its past). Each answer is

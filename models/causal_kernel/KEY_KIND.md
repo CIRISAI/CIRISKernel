@@ -1,7 +1,7 @@
 # A key's kind, by its place (rules page, draft 3)
 
-Text: the Constitution's reading of 2026-12-30 on CC 8.3.4 "A key's kind across its records", CC 2.4.1.1 "Which record begins a self",
-CC 2.6.1.7 and CC 3.2 "Who owns a key". It replaces the reading of 2026-12-18 ("a key's type is what any record of it that the reader holds
+Text: the Constitution's reading of 2026-12-31 (UTC) on CC 8.3.4 "A key's kind across its records", CC 2.4.1.1 "Which record begins a self",
+CC 2.6.1.7 and CC 3.2 "Who owns a key". It replaces the reading of 2026-12-19 (UTC) ("a key's type is what any record of it that the reader holds
 states") and with it drafts 1 and 2 of this page (0.9 to 0.17.0). The sentences get into the text with its next edition.
 Model: `seat.word_of`, `seat.kinds_at`, `Seats.kinds_of`; check: `check_key_kind.py`. No clock, no arrival order, no end of a key, and nothing that is only held.
 
@@ -55,11 +55,13 @@ overturn it. The same status holds for its reading of points 3 (two rows that gi
 - **5b. A count in a room.** The base is the names whose seat is a person's place. The voice of a signature is the name its key speaks for:
   the key's place on that name's list is a person's place (5c), and the name's seat is a person's place.
   **A key that the room has seated as a machine signs there as itself.** A key that a row in the past of a row has seated in that row's room
-  as a machine gives that row nothing under a person's name: it is no voice, no answer and no act of the person whose list names it, whether
-  or not that seat still stands. A machine's seat here is an `agent` seat, or a seat that the key's own word, in the past of the row that
-  gives it, makes a machine's place. In a room whose rows in that past never seated it so, the key is read by its place on the list. (The
-  Constitution's reading of 2026-12-31 for CC 4.5.4, "in no count and in no base of any count, whatever scope the count reads", and CC
-  4.5.13, "an agent has no vote"; derived, in no edition yet, and its steward may overturn it.) Four things follow from the words:
+  as a machine gives that row nothing under a person's name: it is no voice, no answer, no act and no content of the person whose list names
+  it, whether or not that seat still stands. A machine's seat here is an `agent` seat, or a seat that the key's own word, in the past of the
+  row that gives it, makes a machine's place. In a room whose rows in that past never seated it so, the key is read by its place on the
+  list. (The Constitution's reading of 2026-12-31 (UTC) for CC 4.5.4, "It is in no count and in no base of any count, whatever scope the
+  count reads", and CC 4.5.13, of a lift, "It carries the agent key's own signature as its consent and no voice"; derived, in no edition
+  yet, and its steward may overturn it.) Of the four, the kernel reads the first three; the author of content is a host's to read (limit
+  ii below). Four things follow from the words:
   - The seating is read like an end, at the past of the row and never from a row that is merely held (CC 2.6.1.7: "A vote is read in the
     past of the row it is on"). A seating that arrives later takes no voice from a row already signed, and a row whose past stops before
     the seating is read by the list.
@@ -68,8 +70,8 @@ overturn it. The same status holds for its reading of points 3 (two rows that gi
     row, a withdrawal of the key's own acceptance, or a resignation, which names no target.
   - The person keeps their voice there under their other keys, and their own seat keeps its place in the base.
   - The base stays by the list. A seat that such a key holds in a person's place counts as its person's, one member with the person's own
-    seat. The key casts no vote for that seat, so its person has one voice in the room and never two (ruled on CIRISConstitution#224:
-    every count is by person).
+    seat. The key casts no vote for that seat, so its person has one voice in the room and never two (CC 4.5.13, "One vote per person":
+    "a tally counts fedIDs"; ruled on CIRISConstitution#224: every count is by person).
 
   The kernel reads it wherever it reads a voice or a person's act in a room: the count of a counted row, a lift, a count's receipt, a
   window's answers, a duty holder's lone act, a countersignature, a moderator election (a ballot, a decline, the rows of its window), and

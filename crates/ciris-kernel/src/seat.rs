@@ -11175,7 +11175,7 @@ impl<'r, R: SeatRow + 'r> Persons<'r, R> {
     /// These persons as a voice, an answer or an act in room `room` reads them: a key that a row among `near` HAS seated in that
     /// room as a machine ([`machine_seated_in`]) signs there as ITSELF, whatever list names it. It is no voice, no answer and no act
     /// of the list's person, whether or not that seat still stands (`KEY_KIND.md` 5b; the Constitution's reading of 2026-12-31 for
-    /// CC 4.5.4 "in no count and in no base of any count" and CC 4.5.13 "an agent has no vote"). `near` is the past of the row the
+    /// CC 4.5.4 "in no count and in no base of any count" and CC 4.5.13 "its consent and no voice"). `near` is the past of the row the
     /// key signs: a seating that the row does not have in its past changes nothing on it, as an end changes nothing. Only a key
     /// that some list gives another person's name can be changed by this, so nothing is read where there is none. Only the voice
     /// changes: a base is read by the list ([`Persons::member`]). The reference is `seat.rep_of` with `room`.
@@ -15058,7 +15058,7 @@ impl<R: Row> PersonsCore<R> {
             return None;
         }
         // a machine's key is out before the map: never the voice of the person whose list names it, an agent's or a node's alike; it stays
-        // its own key, which no count's base holds (CC 4.5.13: "an agent has no vote"; CC 3.2: "Infrastructure does not vote")
+        // its own key, which no count's base holds (CC 4.5.4: "in no count and in no base of any count"; CC 3.2: "Infrastructure does not vote")
         if self.own.contains(k) {
             return Some(k.clone());
         }

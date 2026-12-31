@@ -152,7 +152,7 @@ _wwD = ST.withdraw("wwD", "D", "wD", ("wD",))
 case("B06", "a withdrawal of a withdrawal revives nothing",
      [G5, LM] + NH5 + [_wD, _bD2, _wwD, acc("eb", "B", NIDS5 + ("wD", "bD2", "wwD"))] + WIN, MOD("B"), "R9")
 _h = NH5[:4] + [wb("be", "E", "C", of=eid("zz"))]
-# a key the room has seated as a machine signs there as itself (KEY_KIND.md 5b; CC 4.5.13 "an agent has no vote"): the room's count
+# a key the room has seated as a machine signs there as itself (KEY_KIND.md 5b; CC 4.5.4 "in no count and in no base of any count"): the room's count
 # admits D's device d2 as an agent before A lays the duty down. d2's ballot is no ballot of D; D still votes under D's own key
 _ND2 = ("lm", "ad2", "agd")
 AGD2 = ST.offer("agd", "A", "d2", "agent", "g", "group", ("g", "ad2"), head=("g",), policy="community_invite", cosigners=("B", "C", "d2"))

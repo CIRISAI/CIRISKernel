@@ -43,7 +43,8 @@ afterwards that it is a machine's takes nothing back, whichever of the person's 
 **A key the room has seated as a machine signs there as itself** (`KEY_KIND.md` 5b; the Constitution's reading of 2026-12-31 for CC 4.5.4
 and CC 4.5.13). A key that a row in the past of a row has seated in that row's room as a machine (an `agent` seat, or a seat that the
 key's own word in its seating row's past makes a machine's place) gives that row nothing under a person's name: no voice, no answer, no
-act of the person whose list names it, whether or not that seat still stands. In a room that never seated it so, it is read by its place
+act and no content of the person whose list names it, whether or not that seat still stands. The kernel reads the first three; the
+author of content is a host's to read, with `seat::machine_seated_in`. In a room that never seated it so, it is read by its place
 on the list. The seating is read at the row's own past, so a seating that arrives later takes no voice from a row already signed. The
 base stays by the list: a seat such a key holds in a person's place counts as its person's, so the person has one voice and never two.
 Up to 0.17.0 an agent's key never spoke for the person whose list named it, by its seat over any room or by any held record of it; the

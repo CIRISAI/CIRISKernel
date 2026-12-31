@@ -2901,8 +2901,8 @@ signed over the key is no word of it. Only a row that concluded is a word.
   signs under a person's name is not that person's where this answers true**, at the door and wherever a held statement's voice is
   read again. A row the key signs as itself is the agent's own and goes on as before. It reads the rows given and nothing beside
   them, so the answer for a row never changes later.
-  - **What a host shows.** A seat that such a key holds is the key's own, an agent's or a node's seat in that room, and no seat of the
-    person whose list names it: `Seats::placed(scope, room, false)` lists the holders in a machine's place, `Seats::kinds_of` says which
+  - **What a host shows.** The machine's seat that such a key holds is the key's own, an agent's or a node's seat in that room, and no
+    seat of the person whose list names it (a member's seat it holds in a person's place is that person's): `Seats::placed(scope, room, false)` lists the holders in a machine's place, `Seats::kinds_of` says which
     kind. A roster for a reader is the persons and, beside them, those keys.
   - **`seat::persons_over` and `seat::same_person` change with it**: over a room, a key the room has seated as a machine is no key of
     the person whose list names it.
@@ -2911,8 +2911,8 @@ signed over the key is no word of it. Only a row that concluded is a word.
     ballot) is read at the past of the row that counts it.
   - **Put no agent's or node's key on a person's device list.** A machine is its own identity, held by an owner-binding. Listed as a
     device by a row that names no record of it, it is a device of that person everywhere but in a room that has seated it as a machine.
-    In 0.18.0 one thing still follows the list there: the key's own resignation from that room is read as that person's resignation
-    too, and ends that person's seat. The release after reads it as the key's own.
+    Of what an honest agent signs, one thing still follows the list there in 0.18.0: the key's own resignation from that room is read
+    as that person's resignation too, and ends that person's seat. The release after reads it as the key's own.
     A key that two persons' lists hold speaks for no party, also where it accepts a machine's seat on a row of its own: the admission
     then concludes and seats nobody (`KEY_KIND.md` 5b, limit vi). Its signature on the admission itself seats it.
   - **The room's key.** The call group reads a machine's seat as the key's own (`mls::members_at`, above). What it does not read yet:

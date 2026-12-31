@@ -3074,7 +3074,7 @@ def election_rows(P, past, obj, E, heads):
     if "agent_in_roster" in MUT: mem = mem | members_at(sub, past, obj, heads, AGENT)          # MUTATION: it is both
     Pn = _np(P)
     # (a key the room has seated as a machine signs there as itself, rep_of with `room`: its ballot, its decline and its window row are
-    # no person's, CC 4.5.13 "an agent has no vote"; read over the rows the election reads, the acceptance's own past)
+    # no person's, CC 4.5.4 "in no count and in no base of any count"; read over the rows the election reads, the acceptance's own past)
     roster = as_persons(mem, Pn, obj, room=obj)                                                 # R13
     pw = lambda x, w: x["id"] in by and past(x["id"], w["id"])
     res = [(w, person_for(k, roster, Pn, by, obj, room=obj)) for w, k, gg in stay_ends([q for q in P if q["kind"] == "withdraw"], by, pw, held=None if "election_held_unread" in MUT else Pn)
@@ -6032,7 +6032,7 @@ def agent_keys_of(P, seated):
 
 
 def agent_keys(P):
-    """The keys of AI agents over P (CC 4.5.13: "an agent has no vote"): an agent seat over any room, or an agent
+    """The keys of AI agents over P (CC 4.5.4: "It is in no count and in no base of any count"): an agent seat over any room, or an agent
     registration, whatever scope the key was admitted under. They are in no count and never speak for a person."""
     return agent_keys_of(P, ((x["k"], x["scope"]) for x in seats_of(P).recs))
 
@@ -6130,7 +6130,7 @@ def machine_seated(P, room, k, past=None):
     of the seating row, a withdrawal of the key's own acceptance, or a resignation (which names no target). Neither a removal nor the key's
     own laying down gives the key a person's voice in that room. A bare `node` seat is another key's row over the key and types nobody
     (the node's consent is not asked); with the key's own `node` word in its seating row's past it is a machine's place. The Constitution's
-    reading of 2026-12-31 for CC 4.5.4 ("in no count and in no base of any count") and CC 4.5.13 ("an agent has no vote"): KEY_KIND.md 5b.
+    reading of 2026-12-31 for CC 4.5.4 ("in no count and in no base of any count") and CC 4.5.13 ("its consent and no voice"): KEY_KIND.md 5b.
     MUTATIONS seated_agent_speaks (no seat is read: the key speaks for the person whose list names it), seated_end_gives_voice (only a seat
     that stands is read: a removal or a withdrawal gives the voice back), seated_resignation_read (only a withdrawal that names the seating
     row is left out, so the key's own resignation, which names none, gives the voice back)."""
@@ -6226,7 +6226,7 @@ def _member_rep(P, k):
 
 def _rep(P, k):
     if key_record_ended(P, k) and "revoked_voice_kept" not in MUT: return None     # MUTATION: a revoked key keeps its voice
-    # a machine's key (CC 4.5.13: "an agent has no vote"; CC 3.2: "Infrastructure does not vote"; CC 2.6.1.7: never bound under a person) is out
+    # a machine's key (CC 4.5.4: "in no count and in no base of any count"; CC 3.2: "Infrastructure does not vote"; CC 2.6.1.7: never bound under a person) is out
     # before the map: never the voice of the person whose list names it, an agent's or a node's alike. It stays its own key, and is no voice of its
     # own because no count's base holds a machine (a clause one holder's act resolves still reads an agent holder's act). MUTATIONS agent_speaks,
     names = persons_named(P, k)

@@ -268,7 +268,7 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
         mem.retain(|k| !agents.contains(k)); // an agent is no voice and no candidate
         let pn: Vec<&R> = p.iter().map(|&q| self.row(q)).filter(|q| !is_election(self.law, *q)).collect();
         // (a key the room has seated as a machine signs there as itself, [`Persons::with_seats`]: its ballot, its decline and its
-        // window row are no person's, CC 4.5.13 "an agent has no vote"; read over the rows the election reads)
+        // window row are no person's, CC 4.5.4 "in no count and in no base of any count"; read over the rows the election reads)
         let pp = Persons::over(&pn, self.law, self.spec, None, self.kv()).with_seats(&pn, self.law, self.spec, obj);
         let roster = pp.base(&mem); // R13
         let res: Vec<(usize, R::Key)> = self
