@@ -12109,13 +12109,82 @@ pub(crate) fn members_in_scopes_with<R: SeatRow, S: CutSpec<R>>(
     judged: Option<&LoneMemo<R::Id>>,
 ) -> Vec<BTreeSet<R::Key>> {
     let state = judged.map(MembersAt::with_lone);
+    let Some(sub) = rows_at_heads(rows, past, law, spec, obj, heads) else {
+        return scopes.iter().map(|_| BTreeSet::new()).collect();
+    };
+    let sc = concluded_in(spec.order(), sub);
+    let seats = Seats::build(&sc, law, spec, None, None, state.as_ref());
+    scopes.iter().map(|scope| seats.holders(scope, obj, None)).collect()
+}
+
+/// The keys over `obj` at the heads that are in no count of `scope`, read over `rows` as [`members_in_scopes`] reads the seats: an AI
+/// agent's seat ([`AGENT`]), a node's seat ([`NODE`]), and a seat of `scope` or `member` that is an agent's place; over a list of keys,
+/// the keys whose place on the list is a machine's. What a window's base leaves out ([`crate::window`]), the same keys
+/// [`agents_at_with`] gives a counted row. The reference is `seat.agents_at`.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn uncounted_in_scope_with<R: SeatRow, S: CutSpec<R>>(
+    rows: &[&R],
+    past: &dyn Fn(&R::Id, &R::Id) -> bool,
+    law: &SeatLaw,
+    spec: &S,
+    obj: &ObjOf<R>,
+    heads: &[R::Id],
+    scope: &str,
+    judged: Option<&LoneMemo<R::Id>>,
+) -> BTreeSet<R::Key> {
+    let has = |sc: &str| rows.iter().any(|q| q.scope().is_some_and(|s| s.as_ref() == sc));
+    let worded = rows.iter().any(|q| word_of(law, *q).is_some());
+    if !(has(AGENT) || has(NODE) || worded) {
+        return BTreeSet::new(); // no seat of those scopes and no word of any key: nothing is out of the count
+    }
+    let state = judged.map(MembersAt::with_lone);
+    let Some(sub) = rows_at_heads(rows, past, law, spec, obj, heads) else { return BTreeSet::new() };
+    let sc = concluded_in(spec.order(), sub);
+    let seats = Seats::build(&sc, law, spec, None, None, state.as_ref());
+    let mut out = BTreeSet::new();
+    for sc in [AGENT, NODE] {
+        if has(sc) {
+            out.extend(seats.holders(sc, obj, None));
+        }
+    }
+    if !worded {
+        return out;
+    }
+    let get = |i: &R::Id| rows.iter().copied().find(|q| q.id() == i);
+    if is_self_kind(kind_of(law, &get, obj)) {
+        // a list of keys: the scope its first record states
+        let own = match obj {
+            Obj::Row(g) => get(g).and_then(|g| g.scope()),
+            Obj::Key(_) => None,
+        };
+        let list_scope = own.as_ref().map_or(scope, |w| w.as_ref());
+        out.extend(seats.placed(list_scope, obj, false));
+    } else {
+        out.extend(seats.placed("member", obj, true));
+        if scope != "member" {
+            out.extend(seats.placed(scope, obj, true));
+        }
+    }
+    out
+}
+
+/// The rows a reading of the seats at `heads` reads among `rows` ([`members_in_scopes`]): as [`members_at`], the union of the heads'
+/// pasts, folded (not intersected), with the acceptances of the rows given that complete a seat there, their withdrawals, the answers
+/// of the list changes among them, and every first record among `rows` of each list a first record of which is read (every first
+/// record of one key is the one head of its list: `KEY_KIND.md` 5d; `seat._with_first_records`). `None` with no head, or a head not held.
+fn rows_at_heads<'r, R: SeatRow, S: CutSpec<R>>(
+    rows: &[&'r R],
+    past: &dyn Fn(&R::Id, &R::Id) -> bool,
+    law: &SeatLaw,
+    spec: &S,
+    obj: &ObjOf<R>,
+    heads: &[R::Id],
+) -> Option<Vec<&'r R>> {
     let heads = counted_heads(law, heads, &|h| rows.iter().copied().find(|q| q.id() == h), past);
     if heads.is_empty() || !heads.iter().all(|h| rows.iter().any(|q| q.id() == h)) {
-        return scopes.iter().map(|_| BTreeSet::new()).collect();
+        return None;
     }
     let by: BTreeMap<&R::Id, &R> = rows.iter().map(|q| (q.id(), *q)).collect();
-    // as members_at: the union of the heads' pasts, folded (not intersected), with the acceptances of the rows
-    // given that complete a seat there and their withdrawals
     let at = |q: &R| heads.iter().any(|h| q.id() == h || past(q.id(), h));
     let sg = signs_by_past(rows, past, law, spec);
     let acc: BTreeSet<&R::Id> = completing(rows, law, &by, obj, &at, past, &sg).iter().map(|q| q.id()).collect();
@@ -12129,14 +12198,21 @@ pub(crate) fn members_in_scopes_with<R: SeatRow, S: CutSpec<R>>(
         })
         .map(|a| a.id())
         .collect();
-    let sub: Vec<&R> = rows
-        .iter()
-        .copied()
-        .filter(|q| at(q) || q.seat_kind() == SeatKind::Withdraw || acc.contains(q.id()) || ans.contains(q.id()))
-        .collect();
-    let sc = concluded_in(spec.order(), sub);
-    let seats = Seats::build(&sc, law, spec, None, None, state.as_ref());
-    scopes.iter().map(|scope| seats.holders(scope, obj, None)).collect()
+    let families: BTreeSet<Family<R>> =
+        rows.iter().copied().filter(|q| at(q)).filter_map(|q| founding_family(law, q)).collect();
+    let first_record = |q: &R| !families.is_empty() && founding_family(law, q).is_some_and(|f| families.contains(&f));
+    Some(
+        rows.iter()
+            .copied()
+            .filter(|q| {
+                at(q)
+                    || first_record(q)
+                    || q.seat_kind() == SeatKind::Withdraw
+                    || acc.contains(q.id())
+                    || ans.contains(q.id())
+            })
+            .collect(),
+    )
 }
 
 /// [`left_in_past`] for persons: the keys whose own leaving is among `p`, a concluded withdrawal signed by a key that

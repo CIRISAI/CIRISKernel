@@ -194,7 +194,8 @@ plant "a holder's own acceptance in a row's past not read (acceptances, (a))" sr
 plant "an ended offer completed by an acceptance (acceptances, bound 2)" src/seat.rs '        if stands {
             out.push(a);' '        if true {
             out.push(a);'
-plant "members_in reads no answer that lands a device list's change" src/seat.rs '        .filter(|q| at(q) || q.seat_kind() == SeatKind::Withdraw || acc.contains(q.id()) || ans.contains(q.id()))' '        .filter(|q| at(q) || q.seat_kind() == SeatKind::Withdraw || acc.contains(q.id()))'
+plant "members_in reads no answer that lands a device list's change" src/seat.rs '                    || acc.contains(q.id())
+                    || ans.contains(q.id())' '                    || acc.contains(q.id())'
 plant "window: an answer to a plain change is read as a window's and concludes nothing" src/window.rs '        if k == WinKind::Answer {
             return None;
         }' '        if k == WinKind::Answer {
@@ -646,7 +647,7 @@ plant "the recall's holder apart by key, not by person" src/seat.rs '        pp.
 plant "a window's answers read by key before the opener's withdrawal" src/window.rs '        (opener_own.contains(&own(a.id(), a.signer())) || x.opener_signers.contains(a.signer()))' '        x.opener_signers.contains(a.signer())'
 plant "the opener's own withdrawal needs a voter person (a key of no person withdraws nothing)" src/window.rs '        (opener_own.contains(&own(a.id(), a.signer())) || x.opener_signers.contains(a.signer()))' '        person(a).is_some_and(|p| opener_own.contains(&Ok(p)))'
 plant "a room key's offer accepted again re-seats it" src/seat.rs 'SeatKind::Accept if revoked_before(law, spec, r, p, &by, cache) => false,' 'SeatKind::Accept if false => false,'
-plant "a window's base read when asked keeps the agents" src/window.rs '            m = persons(m, &agents);' ''
+plant "a window's base read when asked keeps the agents" src/window.rs '            m = persons(m, &out);' ''
 plant "two bindings one in the other's past read as one stint" src/standing.rs 'if rebinds(*c, b, rows) || rebinds(b, *c, rows) {' 'if past.in_past(c.id(), b.id())? || past.in_past(b.id(), c.id())? {'
 plant "a One clause over a duty leaves out an agent's act" src/window.rs '        let keys = if cl.how == How::One { held(&cl.over) } else { base(&cl.over) };' '        let keys = base(&cl.over);'
 plant "the tips read as their common members" src/seat.rs 'let t = self.fold_of(s, o, &at);' 'let t = self.tips_common(s, o);'
@@ -1537,6 +1538,23 @@ plant "place: a list with several first records takes its kind from the one with
 plant "place: the seats at a row's heads read only the first record a row names (first_records_by_name)" src/seat.rs '            || first_record(q)
             || g.row(q).seat_kind() == SeatKind::Withdraw' '            || g.row(q).seat_kind() == SeatKind::Withdraw'
 plant "place: a list change's standing reads only the first record it names (first_records_by_name)" src/seat.rs 'rows.iter().copied().filter(|&x| anc.contains(&x) || first_record(x)).collect()' 'rows.iter().copied().filter(|&x| anc.contains(&x)).collect()'
+plant "place: a member whose seat is an agent's place is counted in a window's base" src/seat.rs '        out.extend(seats.placed("member", obj, true));
+        if scope != "member" {
+            out.extend(seats.placed(scope, obj, true));
+        }' '        if scope != "member" {
+            out.extend(seats.placed(scope, obj, true));
+        }'
+plant "place: a key whose place on a list is a machine's is counted in a window over the list" src/seat.rs '        out.extend(seats.placed(list_scope, obj, false));
+    } else {
+        out.extend(seats.placed("member", obj, true));' '    } else {
+        out.extend(seats.placed("member", obj, true));'
+plant "place: the seats at a window's heads read only the first record a row names (first_records_by_name)" src/seat.rs '                    || first_record(q)
+                    || q.seat_kind() == SeatKind::Withdraw' '                    || q.seat_kind() == SeatKind::Withdraw'
+plant "place: a node's seat is counted in a window's base" src/seat.rs '    for sc in [AGENT, NODE] {
+        if has(sc) {
+            out.extend(seats.holders(sc, obj, None));' '    for sc in [AGENT] {
+        if has(sc) {
+            out.extend(seats.holders(sc, obj, None));'
 # (no plant for the pass a host of 0.17.0 made between its two: `Links::ends_only` reads nothing, and tests/key_kind.rs holds a pass made with
 # it equal to the pass before; none for a key whose place is a machine's on one list and a person's on another, which no case has)
 # whom a room's key reached, and who may mint (0.16.2; check_epoch.py's and check_key_grant.py's plants)

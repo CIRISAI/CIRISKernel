@@ -397,11 +397,6 @@ impl<'x, R: WindowRow, S: CutSpec<R>, D> Ctx<'x, R, S, D> {
         m
     }
 
-    /// Whether any row read holds a seat of [`AGENT`] scope: without one, no key is an agent's here.
-    fn has_agents(&self) -> bool {
-        self.rows.iter().any(|q| q.scope().is_some_and(|s| s.as_ref() == AGENT))
-    }
-
     /// The words a ballot says ([`ballot_words`]) and, where the cell is `assent`, the words that object (the clauses
     /// over `others`, in both vocabularies): an objection its signer withdrew is no answer.
     fn ballot_words(&self) -> BTreeSet<&str> {
@@ -448,11 +443,22 @@ impl<'x, R: WindowRow, S: CutSpec<R>, D> Ctx<'x, R, S, D> {
             return m.clone();
         }
         let mut m = self.members(self.rows, scope);
-        if scope != AGENT && self.has_agents() {
+        if scope != AGENT {
             // in no count: the agents at the head are out of the base and the voices for every scope a clause
-            // reads, a named one (`moderate`) included
-            let agents = self.members(self.rows, AGENT);
-            m = persons(m, &agents);
+            // reads, a named one (`moderate`) included. An agent's seat, a node's, and a seat that is an agent's place (the row
+            // that gave it has the key's `agent` word in its past); over a list, a key whose place is a machine's: the same keys
+            // a counted row leaves out (`seat.counted_keys`)
+            let out = seat::uncounted_in_scope_with(
+                self.rows,
+                self.past,
+                self.law,
+                self.spec,
+                &self.obj,
+                self.head,
+                scope,
+                self.judged,
+            );
+            m = persons(m, &out);
         }
         m = self.live(m);
         if matches!(b, Base::Others) {
