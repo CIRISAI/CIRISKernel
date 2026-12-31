@@ -20,7 +20,7 @@ Part 2. Planted breaks (seat.MUT), each of which must change a case's answer:
     persons_unread        a count of keys, not persons: two keys of one person are two voices, a device no voice
     base_by_key           the base read by key: a person seated by two keys is two members (KP4)
     revoked_voice_kept    a key's own revocation leaves its voice, and its devices speak for it (KP6)
-    agent_speaks          an agent's key that is also a key of a person's roster speaks for that person (KP5)
+    (agent_speaks, a machine-placed key on a list read as the person's, is planted in check_key_kind.py since the place rule: no case here turns on it)
     lift_author_device    the lift leaves out only the remover's own key, not its devices (KP1)
     genesis_unread        each roster a person: two rosters of one genesis key make a key of two persons (K7)
     fold_lift_by_key      the fold's lift reads its objections by key over the persons: a device's objection lost (KP-A)
@@ -41,7 +41,7 @@ Part 2. Planted breaks (seat.MUT), each of which must change a case's answer:
     one_head_merges_rows  the records of one key merged into one row before admission (the retired rewrite): only one concludes
     renewal_not_genesis_head  a renewal (a record naming an earlier record of its key) is no genesis head: a second roster
     self_voice_counted_together  a key's self and voice foundings counted as one family, whatever the room
-    type_one_record      a voice is an agent's only where the one record a row names says so, not any held record
+    (type_one_record, a voice typed by the one record a row names, is planted in check_key_kind.py since the place rule: no case here turns on it)
     reader_void_roster_unread  a change void for the reader by its line still adds its key to the roster the reader reads
     as_itself_speaks / as_itself_own_party / own_row_unread / iss_unread  statement_voice's four plants (SV)
     seated_key_founds     a key seated in another identity's self roster authors its own `user` record as a genesis record
@@ -2832,8 +2832,8 @@ LINE_CASES += [
 ]
 
 PLANTS = ("one_head_unread", "two_records_two_rosters", "one_head_merges_rows", "renewal_not_genesis_head", "self_voice_counted_together",
-          "type_one_record", "reader_void_roster_unread", "person_evict_unread", "person_first", "person_any_kind", "person_end_unread", "concurrent_eviction_unread",
-          "persons_unread", "base_by_key", "revoked_voice_kept", "agent_speaks", "lift_author_device", "genesis_unread",
+          "reader_void_roster_unread", "person_evict_unread", "person_first", "person_any_kind", "person_end_unread", "concurrent_eviction_unread",
+          "persons_unread", "base_by_key", "revoked_voice_kept", "lift_author_device", "genesis_unread",
           "fold_lift_by_key", "fold_author_by_key", "remover_counted_over", "opener_withdrawal_voter", "opener_withdrawal_by_key",
           "apart_by_key", "person_keys_by_offer", "nodes_by_offer", "nodes_two_owners_kept", "nodes_revocation_unread",
           "evicted_genesis_speaks", "seated_key_founds",
