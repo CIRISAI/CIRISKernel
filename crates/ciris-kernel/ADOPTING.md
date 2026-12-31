@@ -2872,8 +2872,15 @@ signed over the key is no word of it. Only a row that concluded is a word.
 
 **What a host asks.**
 - `seat::kinds_at(&c, &law, row, key)` gives `(node, agent)` for the place that `row` gives `key`. **Where the kernel is given an
-  `Identity` as a caller's fact** (a trust-root grant's, a manifest's `identity`), fill it from this at the row that grants: `user` or
-  `accord_holder` only where it answers `(false, false)`.
+  `Identity` as a caller's fact** (a trust-root grant's, a manifest's `identity`), a machine's answer at the row that grants is `node`.
+  The answer `(false, false)` there is not by itself a person's: a grant seldom has a record of its grantee in its past, so it answers
+  the same for a machine whose word the grant does not name. State `user` or `accord_holder` only where it answers `(false, false)` AND
+  every record of the key that is held says so. Where a held record of the key says `node` or `agent`, or the held records disagree,
+  state no `user`: the grant then stands only on an owner's acceptance, and no recovery rests on it. This fact leans to the machine
+  where a seat leans to the person, because a grant read as a person's asks no owner (`RootView::recovery_grant`). The price: a
+  person who holds a grant loses its use by a later machine's word of their own key, until the root's holders grant anew. A producer
+  ends the question: a grant to a machine names the machine's word, and then the grant's own past decides. This is to become a kernel
+  answer, so that no host states it.
 - `Seats::kinds_of(scope, obj, key)` and `Seats::placed(scope, obj, agent)` answer for a seat as it stands: a member whose seat is an
   agent's place is on the roster and in no count. A fact a host keeps of a seated key ("the subject is an agent") is read from these,
   never from a record of the key that is merely held.

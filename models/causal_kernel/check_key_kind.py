@@ -123,6 +123,7 @@ VF2A = ST.offer("vf2", "V", ("V",), "key", "@", "self", room="gc", identity=("ag
 VFAA = ST.offer("va", "V", ("V",), "key", "@", "self", room="gc", identity=("agent",))       # the same with the lesser id
 VKO = lambda over, *names: named(ladd("vk", over, "K", ("V",), (over,), scope="key", room="gc"), *names)      # a room key added over a first record
 S1N = ST.offer("S1n", "p1", ("p1",), "self", "@", "self", identity=("node",))                 # a second first record of p1, saying node
+S0N = ST.offer("S0n", "p1", ("p1",), "self", "@", "self", identity=("node",))                 # the same with the lesser id ("S0n" before "S1")
 # a room of three persons, which admits by a strict majority of its persons; a further admission that two of them sign, counted at the first
 ROOM3 = LS[:3] + [ST.found("gt", "p1", ["p1", "p2", "p3"], {"moderate": ("p2",)}, cosigners=("p2", "p3"), names=("S1", "S2", "S3"))]
 AY = ST.offer("ay", "p1", "y", "member", "gt", "group", ("gt", "az"), head=("az",), policy="community_invite", cosigners=("p2", "y"))
@@ -210,6 +211,8 @@ PLACE_CASES = [
      [LS[0], S1N, L1B], {("stands", "l1b"): T, ("keys", "p1"): ["p1", "p1b"]}),
     ("the same, the key added over the record that says node: the list is one, and the key is added",
      [LS[0], S1N, ladd("l1b", "S1n", "p1b", ("p1",), ("S1n",))], {("stands", "l1b"): T, ("keys", "p1"): ["p1", "p1b"]}),
+    ("the same, the record that says node having the lesser id and the add naming only that record: the lesser id decides nothing",
+     [LS[0], S0N, ladd("l1b", "S0n", "p1b", ("p1",), ("S0n",))], {("stands", "l1b"): T, ("keys", "p1"): ["p1", "p1b"]}),
     ("a person whose one first record says node adds no key by its own signature", [S1N, ladd("l1b", "S1n", "p1b", ("p1",), ("S1n",))],
      {("stands", "l1b"): F, ("keys", "p1"): ["p1"]}),
     # ---- two rows that give one key the same seat: a row that placed it as a person's keeps it one (4) ----

@@ -127,6 +127,7 @@ BASE_T = [LA, LB, LC] + LT
 LA2 = ST.offer("R", "A", ("A",), "self", "@", "self", identity=("agent",))             # a second first record of A's list, saying agent
 U_ON_T = K.add("u", "S", "U", ("B", "C", "T"), ("LT",))                                  # a change on T's landing, by the count
 U_ANS = [K.add("u", "S", "U", ("B",), ("LT",)), K.ans("ua1", "C", "u", "assent"), K.ans("ua2", "T", "u", "assent")]
+U_R = [K.add("u", "S", "U", ("B",), ("c",)), K.ans("ua1", "C", "u", "assent")]              # a change on C's addition, landed by C's answer
 D14B = [
     # (name, rows, removing, heads, cites)
     ("A removes itself: its own one-day addition T is left out, C's addition is the head", BASE_T, ("A",), ["c"], []),
@@ -142,6 +143,11 @@ D14B = [
     ("the same with no change yet: the head is the record with the lesser id, and the other first record is named with it",
      [LA, LA2], (), ["R"], ["S"]),
     ("the same, a removal: the other first record is named as well", [LA, LA2, LB, LC], ("A",), ["c"], ["R"]),
+    # the list is asked by `S`, which is not its head here (the record `R` has the lesser id): the rows over `S` are the list's all the same,
+    # so an answer that landed a change is cited as usual, beside the other first record
+    ("the same, and a further change landed by an answer: the answer is cited, and the other first record with it",
+     [LA, LA2, LB, LC] + U_R, (), ["u"], ["R", "ua1"]),
+    ("the same, a removal", [LA, LA2, LB, LC] + U_R, ("A",), ["u"], ["R", "ua1"]),
 ]
 
 
@@ -189,6 +195,9 @@ def check_d14b(mut=()):
             got = ST.next_change_names(S, "S", removing)
             if got != (heads, cites):
                 problems.append("D14b %s: %s, want %s" % (name, got, (heads, cites)))
+            # a list with a second first record is asked by either record and names the same rows (KEY_KIND.md 5d)
+            if any(r["id"] == "R" for r in rows) and ST.next_change_names(S, "R", removing) != (heads, cites):
+                problems.append("D14b %s, asked by the other first record: %s, want %s" % (name, ST.next_change_names(S, "R", removing), (heads, cites)))
     finally:
         ST.MUT.clear()
     return problems

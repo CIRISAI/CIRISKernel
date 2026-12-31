@@ -122,7 +122,10 @@ fact of a withdrawal's target (CC 2.4.1.1 rule 5, the owner's withdrawal of its 
 an `agent` word or an `agent` seat anywhere among the rows. That reading is not moved: the rule already needs the owner-binding the
 withdrawal names in the target's own past. A row that
 a key with records of both kinds signs in no place at all, as itself: such a row gives its signer no place and no voice in any count. A
-grant's own `identity` field at the trust root, and a manifest's: the caller's fact, to be filled by this rule at the granting row. And one
+grant's own `identity` field at the trust root, and a manifest's: the caller's fact. A machine's place at the granting row is `node`. `user` is
+stated only where that row gives no machine's place AND every record of the key that is held says `user`: a grant seldom has its grantee's
+record in its past, and a grant read as a person's asks no owner, so this fact leans to the machine (ADOPTING). It is to become a kernel
+answer. And one
 part of 5a is not read yet: a seat that a row gives a key AS an agent (scope `agent`) is an agent's seat here whether or not the row has the
 key's word in its past. That seat gives no person's place and no vote, so nothing rests on the difference; the released producers write no
 such seat. For a node listed in the founding record of an infrastructure community it is read: without the node's word in the record's past

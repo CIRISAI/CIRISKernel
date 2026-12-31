@@ -1316,6 +1316,13 @@ def next_names_cases():
         assert ST.next_change_names(NN.world(rows), "S", removing) == (heads, cites), name
         out.append({"name": name, "rows": with_refs(rows, refs), "refs": refs, "obj": "S", "removing": list(removing), "own": None,
                     "heads": heads, "cites": cites})
+        # a list with a second first record (`R`) is asked by that record too, and names the same rows (KEY_KIND.md 5d): whichever
+        # of the two is the list's head, one of the two asks is by the record that is not
+        if any(r["id"] == "R" for r in rows):
+            refs = {}
+            assert ST.next_change_names(NN.world(rows), "R", removing) == (heads, cites), name
+            out.append({"name": name + " (asked by the other first record)", "rows": with_refs(rows, refs), "refs": refs, "obj": "R",
+                        "removing": list(removing), "own": None, "heads": heads, "cites": cites})
     for name, rows, removing, own, heads, cites, _after in NN.OWN:
         refs = {}
         assert ST.next_change_names(NN.world(rows), "S", removing, own) == (heads, cites), name
