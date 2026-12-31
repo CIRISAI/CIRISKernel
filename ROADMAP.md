@@ -61,7 +61,7 @@ A person and their devices, a key's end, who is seated, who holds the room's key
 | A key's kind is read at its place: the row that gives a key its seat, its place on a list or its binding decides whether it is a machine's there, and a word signed later changes nothing (0.18.0; CIRISConstitution#335) | Released. It replaces the reading of 0.17.0, and a host takes that release's middle pass out again. |
 | A Commit by a device that has ended (#172; a later minor) | Built, on a branch. It is rebuilt on the latest release. |
 | The tables re-pinned to rc25 (#182) | Not done. It includes the count where everyone must agree (1 of 1, 2 of 2) and making the co-sign fact required. |
-| An agent with several keys | The text is in rc25. A first model is on a branch. It waits for the Constitution's answers of 2026-12-27. |
+| An agent with several keys | The text is in rc25. A first model is on a branch, with the Constitution's answers of 2026-12-27 in it. Joining it into the seat readings is not started; it follows 0.18.0. |
 | A node's occurrence at several placements | The reading is agreed with the Constitution. Not modelled. |
 | A withdrawal reaches whom its target reached (#181) | Not built. |
 | MLS (#102, #103, #104, #107, #109, #110, #111) | Seven issues not yet closed. Some may be done already; the review sorts them. |

@@ -5812,6 +5812,9 @@ def person_in(P, k, keep=lambda g: True):
     rule 4). The person is named by its identity key (person_key: the genesis key that signed its rosters' founding
     records). None for no person or two."""
     hit = rosters_of(P, k, keep)
+    # a key whose every place on a list is a machine's (an agent's voice's own room key; a key added by a row with its word in its past) is
+    # its own key, as _rep reads it: no key of the list's person, and never nobody (KEY_KIND.md 5c, 5d; MUTATION agent_speaks reads no such place)
+    if not hit and "agent_speaks" not in MUT and machine_placed(P, k): return k
     # a person is its IDENTITY key (the self roster's object is the identity key, never one roster row or one key
     # record): two rosters founded by one genesis key are one person (MUTATION genesis_unread: each roster a person)
     names = sorted(set(hit)) if "genesis_unread" in MUT else sorted({person_key(P, g) for g in hit})

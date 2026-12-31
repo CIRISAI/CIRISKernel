@@ -9240,7 +9240,13 @@ fn person_over<R: SeatRow, S: CutSpec<R>>(
     keep: &dyn Fn(&ObjOf<R>, &str) -> bool,
 ) -> Option<ObjOf<R>> {
     let keep = |g: &ObjOf<R>, s: &str, key: &R::Key| key != k || keep(g, s);
-    let hit = rosters_by_key(rows, law, spec, &keep).0.remove(k).unwrap_or_default();
+    let (mut rosters, machines) = rosters_by_key(rows, law, spec, &keep);
+    let hit = rosters.remove(k).unwrap_or_default();
+    // a key whose every place on a list is a machine's (an agent's voice's own room key; a key added by a row with its word in its
+    // past) is its own key, as [`Persons::voice`] reads it: no key of the list's person, and never nobody (`KEY_KIND.md` 5c, 5d)
+    if hit.is_empty() && machines.contains(k) {
+        return Some(Obj::Key(k.clone()));
+    }
     // the person is its IDENTITY key, the genesis key that signed its rosters' founding records (the self roster's
     // object is the identity key, never one roster row or one key record): two rosters of one genesis key are one
     let names: BTreeSet<&R::Key> = hit.iter().map(|g| g.signer()).collect();
@@ -12127,13 +12133,7 @@ pub(crate) fn members_in_scopes_with<R: SeatRow, S: CutSpec<R>>(
     scopes: &[&str],
     judged: Option<&LoneMemo<R::Id>>,
 ) -> Vec<BTreeSet<R::Key>> {
-    let state = judged.map(MembersAt::with_lone);
-    let Some(sub) = rows_at_heads(rows, past, law, spec, obj, heads) else {
-        return scopes.iter().map(|_| BTreeSet::new()).collect();
-    };
-    let sc = concluded_in(spec.order(), sub);
-    let seats = Seats::build(&sc, law, spec, None, None, state.as_ref());
-    scopes.iter().map(|scope| seats.holders(scope, obj, None)).collect()
+    seats_in_scopes_with(rows, past, law, spec, obj, heads, scopes, judged, false).into_iter().map(|x| x.0).collect()
 }
 
 /// The keys over `obj` at the heads that are in no count of `scope`, read over `rows` as [`members_in_scopes`] reads the seats: an AI
@@ -12151,40 +12151,75 @@ pub(crate) fn uncounted_in_scope_with<R: SeatRow, S: CutSpec<R>>(
     scope: &str,
     judged: Option<&LoneMemo<R::Id>>,
 ) -> BTreeSet<R::Key> {
-    let has = |sc: &str| rows.iter().any(|q| q.scope().is_some_and(|s| s.as_ref() == sc));
-    let worded = rows.iter().any(|q| word_of(law, *q).is_some());
-    if !(has(AGENT) || has(NODE) || worded) {
+    if !may_be_uncounted(law, rows) {
         return BTreeSet::new(); // no seat of those scopes and no word of any key: nothing is out of the count
     }
+    seats_in_scopes_with(rows, past, law, spec, obj, heads, &[scope], judged, true)
+        .pop()
+        .map(|x| x.1)
+        .unwrap_or_default()
+}
+
+/// Whether some key can be in no count over `rows`: a row of scope [`AGENT`] or [`NODE`], or a key's own word ([`word_of`]).
+fn may_be_uncounted<R: SeatRow>(law: &SeatLaw, rows: &[&R]) -> bool {
+    rows.iter()
+        .any(|q| q.scope().is_some_and(|s| s.as_ref() == AGENT || s.as_ref() == NODE) || word_of(law, *q).is_some())
+}
+
+/// In ONE walk of the seats at the heads, for each scope of `scopes`: its holders ([`members_in_scopes`]) and, where `uncounted`, the
+/// keys in no count of it ([`uncounted_in_scope_with`]; empty otherwise).
+#[allow(clippy::too_many_arguments, clippy::type_complexity)]
+pub(crate) fn seats_in_scopes_with<R: SeatRow, S: CutSpec<R>>(
+    rows: &[&R],
+    past: &dyn Fn(&R::Id, &R::Id) -> bool,
+    law: &SeatLaw,
+    spec: &S,
+    obj: &ObjOf<R>,
+    heads: &[R::Id],
+    scopes: &[&str],
+    judged: Option<&LoneMemo<R::Id>>,
+    uncounted: bool,
+) -> Vec<(BTreeSet<R::Key>, BTreeSet<R::Key>)> {
     let state = judged.map(MembersAt::with_lone);
-    let Some(sub) = rows_at_heads(rows, past, law, spec, obj, heads) else { return BTreeSet::new() };
+    let Some(sub) = rows_at_heads(rows, past, law, spec, obj, heads) else {
+        return scopes.iter().map(|_| (BTreeSet::new(), BTreeSet::new())).collect();
+    };
     let sc = concluded_in(spec.order(), sub);
     let seats = Seats::build(&sc, law, spec, None, None, state.as_ref());
-    let mut out = BTreeSet::new();
+    if !(uncounted && may_be_uncounted(law, rows)) {
+        return scopes.iter().map(|scope| (seats.holders(scope, obj, None), BTreeSet::new())).collect();
+    }
+    // the seats of the two machine scopes, each read only where some row is of that scope
+    let has = |sc: &str| rows.iter().any(|q| q.scope().is_some_and(|s| s.as_ref() == sc));
+    let mut machines: BTreeSet<R::Key> = BTreeSet::new();
     for sc in [AGENT, NODE] {
         if has(sc) {
-            out.extend(seats.holders(sc, obj, None));
+            machines.extend(seats.holders(sc, obj, None));
         }
-    }
-    if !worded {
-        return out;
     }
     let get = |i: &R::Id| rows.iter().copied().find(|q| q.id() == i);
-    if is_self_kind(kind_of(law, &get, obj)) {
-        // a list of keys: the scope its first record states
-        let own = match obj {
-            Obj::Row(g) => get(g).and_then(|g| g.scope()),
-            Obj::Key(_) => None,
-        };
-        let list_scope = own.as_ref().map_or(scope, |w| w.as_ref());
-        out.extend(seats.placed(list_scope, obj, false));
-    } else {
-        out.extend(seats.placed("member", obj, true));
-        if scope != "member" {
-            out.extend(seats.placed(scope, obj, true));
-        }
-    }
-    out
+    let list = is_self_kind(kind_of(law, &get, obj));
+    // a list of keys: the scope its first record states
+    let own = match obj {
+        Obj::Row(g) if list => get(g).and_then(|g| g.scope()),
+        _ => None,
+    };
+    let member_places = if list { BTreeSet::new() } else { seats.placed("member", obj, true) };
+    scopes
+        .iter()
+        .map(|scope| {
+            let mut out = machines.clone();
+            if list {
+                out.extend(seats.placed(own.as_ref().map_or(*scope, |w| w.as_ref()), obj, false));
+            } else {
+                out.extend(member_places.iter().cloned());
+                if *scope != "member" {
+                    out.extend(seats.placed(scope, obj, true));
+                }
+            }
+            (seats.holders(scope, obj, None), out)
+        })
+        .collect()
 }
 
 /// The rows a reading of the seats at `heads` reads among `rows` ([`members_in_scopes`]): as [`members_at`], the union of the heads'

@@ -2755,10 +2755,17 @@ def _typed(rows, tid): return [dict(r, identity=("agent",)) if r["id"] == tid el
 _VA2 = voice_in("vA", ["rk:a0", "rk:a1"], "g")
 _VB2 = voice_in("vB", ["rk:a0", "rk:b1"], "g")
 CASES += [
-    ("same-room records disagreeing on agent typing, the first typed: an agent's voice, neither add speaks",
-     _typed(_VA2 + _VB2, "vA") + [at(("vA+1", "vB+1"))], "rk:b1", None),
-    ("same-room records disagreeing on agent typing, the second typed: an agent's voice, neither add speaks",
-     _typed(_VA2 + _VB2, "vB") + [at(("vA+1", "vB+1"))], "rk:a1", None),
+    # KEY_KIND.md 5d (the Constitution's reading of 2026-12-30; before it, the reading of 2026-12-18 typed the voice by any held record): of
+    # several first records of a voice, one that is no word of its first key is enough for a person's list. The add under that record
+    # speaks; the add under the record that says agent has only that record in its own past, and concludes nothing
+    ("same-room records disagreeing on agent typing, the first typed: the voice has a person's list, and the add under the other record "
+     "speaks", _typed(_VA2 + _VB2, "vA") + [at(("vA+1", "vB+1"))], "rk:b1", "rk:a0"),
+    ("same-room records disagreeing on agent typing, the first typed: the add under the record that says agent concludes nothing",
+     _typed(_VA2 + _VB2, "vA") + [at(("vA+1", "vB+1"))], "rk:a1", None),
+    ("same-room records disagreeing on agent typing, the second typed: the voice has a person's list, and the add under the other record "
+     "speaks", _typed(_VA2 + _VB2, "vB") + [at(("vA+1", "vB+1"))], "rk:a1", "rk:a0"),
+    ("same-room records disagreeing on agent typing, the second typed: the add under the record that says agent concludes nothing",
+     _typed(_VA2 + _VB2, "vB") + [at(("vA+1", "vB+1"))], "rk:b1", None),
 ]
 FAMILY_T = dict(found("T", "k1"), group_kind="family")
 CASES += [

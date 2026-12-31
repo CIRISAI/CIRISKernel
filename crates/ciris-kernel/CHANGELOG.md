@@ -35,6 +35,10 @@ afterwards that it is a machine's takes nothing back, whichever of the person's 
   holds a member's or a founder's seat in that room that is a person's place. The room ends that seat by its removal first.
 - **The names of a list's next change** (`seat::next_change_names`) hold every first record of the list that is held and is not in the
   tips' past, and the function takes a list named by any of its first records.
+- **A one-day window's count** leaves out the same keys a counted row does: an agent's seat, a node's seat, a member's seat that is an
+  agent's place, and on a list a key whose place is a machine's. Before, it left out the holders of an `agent` seat alone.
+- **`seat::person_at`** answers the key itself for a key whose every place on a list is a machine's (an agent's voice's own room key; a key
+  added by a row that has its word in its past), as the voices of a count already read it.
 
 **New.** `seat::word_of` (a row as a key's own word), `seat::kinds_at` (a key's kinds at the row that places it: what a host fills a
 caller's fact of a key's kind from), `Seats::kinds_of`, `Seats::placed`.

@@ -513,24 +513,35 @@ impl<'x, R: WindowRow, S: CutSpec<R>, D> Ctx<'x, R, S, D> {
         let mut scopes: Vec<&str> = alloc::vec![w.counted.as_str(), "moderate", AGENT];
         scopes.extend(named.iter().copied());
         scopes.extend(extra);
-        let mut sets = self.members_of(self.rows, &scopes);
-        let got = extra.and_then(|_| sets.pop());
+        // (each scope's holders, and the keys in no count of it: `seat.counted_keys`, in one walk)
+        let mut sets = seat::seats_in_scopes_with(
+            self.rows,
+            self.past,
+            self.law,
+            self.spec,
+            &self.obj,
+            self.head,
+            &scopes,
+            self.judged,
+            true,
+        );
+        let got = extra.and_then(|_| sets.pop()).map(|x| x.0);
         let mut cache = self.cache.borrow_mut();
-        // a count of the room is by person: the agents at the head are no voice and not counted over
-        let at_head = sets[2].clone();
-        let agents = if w.counted == AGENT { BTreeSet::new() } else { at_head.clone() };
-        let all = self.live(persons(sets[0].clone(), &agents));
+        // a count of the room is by person: the agents at the head are no voice and not counted over. An agent's seat, a node's, and
+        // a seat that is an agent's place; over a list, a key whose place is a machine's
+        let agents = if w.counted == AGENT { BTreeSet::new() } else { sets[0].1.clone() };
+        let all = self.live(persons(sets[0].0.clone(), &agents));
         let mut others = all.clone();
         for k in &self.opener_signers {
             others.remove(k);
         }
         cache.insert("others".into(), others);
         cache.insert("all".into(), all);
-        for (scope, set) in scopes.iter().zip(sets).skip(1) {
+        for (scope, (set, out)) in scopes.iter().zip(sets).skip(1) {
             // a named scope's base leaves its agents out too; its holders, agents included, are what a clause
             // one holder's act resolves reads
             // (the holders a one-holder clause reads, `held|{scope}`, are read at the head by `held`, not here)
-            let set = if *scope == AGENT { set } else { self.live(persons(set, &at_head)) };
+            let set = if *scope == AGENT { set } else { self.live(persons(set, &out)) };
             cache.insert((*scope).into(), set);
         }
         got
