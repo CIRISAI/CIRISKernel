@@ -39,11 +39,13 @@ that a row placed as a person's stays one there, whatever a later row that place
 signed as its person by being placed a second time with its word. (A second addition of a key that is already on a PERSON's list seats
 nothing new at all.)
 
-**What this page does not have yet** (the Constitution's rule of 2026-12-31 for a seat in a room, which comes with the next release). A
-room seats a NAME, and the name's kind is read from the first records of its first key that the seating row's own past holds, all of them
-together; a later record of that key types the key on a list and gives no seat. As shipped in 0.18.0 a seat's kind is read from any word
-of the seated key that the seating row is or has in its past. The two differ in one case: a clean first record and a later word of the
-same key in one seating row's past (0.18.0: a machine's place; the rule: a person's seat).
+**What this page does not have yet** (the Constitution's rule for a seat in a room, CIRISConstitution#335; it comes with the next
+release). A room seats a NAME, and the name's kind is read from the first records of its first key that the seating row's own past holds,
+all of them together; a later record of that key types the key on a list and gives no seat. As shipped in 0.18.0 a seat's kind is read
+from any word of the seated key that the seating row is or has in its past. The two differ in one case: a clean first record and a later
+word of the same key in one seating row's past (0.18.0: a machine's place; the rule: a person's seat). Status of that rule: derived from
+the text by the Constitution's session on 2026-12-31, in no edition yet, not yet run on a model, and the Constitution's steward may
+overturn it. The same status holds for its reading of points 3 (two rows that give one seat) and 5k below.
 
 **5. What follows.**
 - **5a. A seat in a room.** A key seated as a member by a row with no word of the key in its past holds a person's seat. A word that turns
