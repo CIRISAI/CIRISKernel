@@ -250,16 +250,19 @@ def agent_seat(S, r_or_none, k, room, heads, past=None):
     return k in at(ST.AGENT) or ("member_seat_free" not in MUT and k in ST.placed_at(P, before, room, tuple(heads), "member", "agent"))
 
 
-def is_agent(S, k):
-    """Key k holds an agent's place over some room among the rows held (seat.agent_places): what a removal of its seat is found by."""
-    return _memo(S, ("agent", k), lambda: k in ST.agent_places(list(S.Cs)))
-
-
 def removal_of(S, k, room):
-    """A concluded unseat of k's agent seat over room, the least id; None."""
-    ids = sorted(q["id"] for q in S.Cs if q["kind"] == "unseat" and q.get("obj") == room
-                 and (q.get("scope") == ST.AGENT or (q.get("scope") == "member" and is_agent(S, k)))
-                 and k in as_tuple(q.get("to")))
+    """A concluded unseat of k's agent seat over room, the least id; None. An unseat of its `member` seat is one where that seat was an
+    agent's PLACE at the heads the unseat names, read over the unseat's own past (seat.placed_at: the row that gave the seat is the key's
+    `agent` word or has it in its past, KEY_KIND.md 5a). A member's seat that is a person's place is no agent's seat, whatever the key says
+    later. MUTATION removal_by_held_word: the member's seat of a key with an `agent` word anywhere among the rows held (the reading up to
+    0.17.0)."""
+    before = lambda a, b: a in S.anc[b]
+    def agent_member(q):
+        if "removal_by_held_word" in MUT: return k in ST.registered_agents(list(S.Cs))
+        P = [x for x in S.Cs if x["id"] in S.anc[q["id"]]]
+        return k in ST.placed_at(P, before, room, as_tuple(q.get("head")), "member", "agent")
+    ids = sorted(q["id"] for q in S.Cs if q["kind"] == "unseat" and q.get("obj") == room and k in as_tuple(q.get("to"))
+                 and (q.get("scope") == ST.AGENT or (q.get("scope") == "member" and agent_member(q))))
     return ids[0] if ids else None
 
 

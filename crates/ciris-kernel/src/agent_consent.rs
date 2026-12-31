@@ -339,8 +339,6 @@ struct Cx<'c, 'a, R: AgentConsentRow, S: CutSpec<R>> {
     c: &'c Concluded<'a, R>,
     law: &'c SeatLaw,
     spec: &'c S,
-    // the keys the rows know as agents', read once
-    agents: RefCell<Option<BTreeSet<KeyOf<R>>>>,
     // the owner-bindings read, by key and the row read at (None: over every row held)
     // and the class asked (`None`: the general owner; `Some(room)`: the owner in that room, OWNERS.md)
     owners: RefCell<BTreeMap<(KeyOf<R>, Option<usize>, Option<Obj<IdOf<R>, KeyOf<R>>>), Binding<R>>>,
@@ -503,36 +501,35 @@ impl<'c, 'a, R: AgentConsentRow, S: CutSpec<R>> Cx<'c, 'a, R, S> {
         }
         // no row is being read: the index is never asked of the past `members_at` builds from `past`
         let p = Past::new(&self.c.g, 0, past);
-        let at = |scope: &str| seat::members_at(&p, self.law, self.spec, &Obj::Row(room.clone()), heads, scope);
-        at(seat::AGENT).contains(k) || (self.is_agent(k) && at("member").contains(k))
+        let obj = Obj::Row(room.clone());
+        // an `agent` seat, or a member's seat that is an agent's PLACE: the row that gave it is the key's own `agent` word or has it in
+        // its past (`KEY_KIND.md` 5a; [`seat::placed_at`]). A word the seating row does not have in its past changes nothing in the seat
+        seat::members_at(&p, self.law, self.spec, &obj, heads, seat::AGENT).contains(k)
+            || seat::placed_at(&p, self.law, self.spec, &obj, heads, "member", true).contains(k)
     }
 
-    // a key the rows know as an agent's (the crate's one agent recognition, [`seat::registered_agents_held`]: a registration that says
-    // agent, or an agent's voice in a private room), read from every row held; its seat is read from a row's past
-    fn is_agent(&self, k: &KeyOf<R>) -> bool {
-        if self.agents.borrow().is_none() {
-            // (`k` is the ACTING key, so the key ask: a first key that was taken off its list and says it is an agent's is bound as
-            // one, and acts by no consent it does not hold)
-            let all = seat::registered_agents_held(self.law, self.spec, self.c.cs().iter().map(|&q| self.row(q)));
-            *self.agents.borrow_mut() = Some(all);
-        }
-        self.agents.borrow().as_ref().is_some_and(|a| a.contains(k))
-    }
-
-    // a concluded unseat of k's agent seat over room (or of its `member` seat, where the rows know it as an agent's): the least id
+    // a concluded unseat of k's agent seat over room: the least id. An unseat of its `member` seat is one where that seat was an agent's
+    // place at the heads the unseat names, read over the unseat's own past. The reference is `agent_consent.removal_of`.
     fn removal_of(&self, k: &KeyOf<R>, room: &IdOf<R>) -> Option<IdOf<R>> {
+        let g = &self.c.g;
+        let obj = Obj::Row(room.clone());
+        let agent_member = |qi: usize| {
+            let past: Vec<usize> = self.c.cs().iter().copied().filter(|&x| g.in_past(x, qi)).collect();
+            let p = Past::new(g, qi, &past);
+            seat::placed_at(&p, self.law, self.spec, &obj, g.row(qi).head(), "member", true).contains(k)
+        };
         self.c
             .cs()
             .iter()
-            .map(|&q| self.row(q))
-            .filter(|q| {
+            .copied()
+            .filter(|&qi| {
+                let q = g.row(qi);
                 q.seat_kind() == SeatKind::Unseat
-                    && q.obj() == Some(Obj::Row(room.clone()))
-                    && q.scope()
-                        .is_some_and(|s| s.as_ref() == seat::AGENT || (s.as_ref() == "member" && self.is_agent(k)))
+                    && q.obj().as_ref() == Some(&obj)
                     && q.to().contains(k)
+                    && q.scope().is_some_and(|s| s.as_ref() == seat::AGENT || (s.as_ref() == "member" && agent_member(qi)))
             })
-            .map(|q| q.id().clone())
+            .map(|qi| g.row(qi).id().clone())
             .min()
     }
 
@@ -703,7 +700,7 @@ pub fn acts_under<R: AgentConsentRow, S: CutSpec<R>>(
     spec: &S,
     row: &IdOf<R>,
 ) -> ActsUnder<IdOf<R>, KeyOf<R>> {
-    let cx = Cx { c, law, spec, owners: RefCell::new(BTreeMap::new()), agents: RefCell::new(None) };
+    let cx = Cx { c, law, spec, owners: RefCell::new(BTreeMap::new()) };
     let g = &c.g;
     let Some(i) = g.idx(row) else { return ActsUnder::Waits(Missing::Row(row.clone())) };
     let r = cx.row(i);
@@ -803,7 +800,7 @@ pub fn may_act<R: AgentConsentRow, S: CutSpec<R>>(
     room: &IdOf<R>,
     heads: &[IdOf<R>],
 ) -> MayAct<IdOf<R>, KeyOf<R>> {
-    let cx = Cx { c, law, spec, owners: RefCell::new(BTreeMap::new()), agents: RefCell::new(None) };
+    let cx = Cx { c, law, spec, owners: RefCell::new(BTreeMap::new()) };
     let g = &c.g;
     if !cx.agent_seat(key, room, heads, c.cs()) {
         return match cx.removal_of(key, room) {

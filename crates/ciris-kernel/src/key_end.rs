@@ -170,23 +170,21 @@ pub fn conclude_rule_with_seat<R: KeyEndRow + SeatRow>(p: &Past<'_, '_, R>) -> b
     conclude_rule(p)
 }
 
-/// The key records of `k` that state an end for it (the reference is `key_end.recs`). A record of a machine's key (some record of `k` types it
-/// `node` or `agent`: [`EndRule::Required`]) that states `user` or `accord_holder` ([`EndRule::Forbidden`]) states no end and gives the key no term (CC 8.3.4
-/// "A key's kind across its records": "for the key's kind and for its term"): it is skipped by [`live`], [`ended`] and [`greatest_end`], whatever
-/// order the records came in.
+/// The key records of `k` that state an end for it (the reference is `key_end.recs`). A record that states `user` or `accord_holder`
+/// ([`EndRule::Forbidden`]) and has a machine's record of the same key ([`EndRule::Required`]: `node` or `agent`) in its OWN past states
+/// no end and gives the key no term (`KEY_KIND.md` 5h; the Constitution's reading of 2026-12-30 of CC 8.3.4 "A key's kind across its
+/// records"): it is skipped by [`live`], [`ended`] and [`greatest_end`]. Every other record of the key covers as its own bytes say,
+/// whatever else is held and in whatever order the records came.
 fn records<'c, R: KeyEndRow>(c: &'c Concluded<'_, R>, k: &R::Key) -> impl Iterator<Item = Record<'c, R::Key, R::T>> + 'c
 where
     R::Key: 'c,
 {
-    let kk = k.clone();
-    let all = move || {
-        c.cs().iter().filter_map(move |&i| c.g.row(i).record()).filter({
-            let kk = kk.clone();
-            move |x| *x.key == kk
-        })
-    };
-    let machine = all().any(|x| x.end == EndRule::Required);
-    all().filter(move |x| !(machine && x.end == EndRule::Forbidden))
+    let all: Vec<(usize, Record<'c, R::Key, R::T>)> =
+        c.cs().iter().filter_map(|&i| c.g.row(i).record().map(|x| (i, x))).filter(|(_, x)| x.key == k).collect();
+    let machine: Vec<usize> = all.iter().filter(|(_, x)| x.end == EndRule::Required).map(|&(i, _)| i).collect();
+    all.into_iter()
+        .filter(move |(i, x)| !(x.end == EndRule::Forbidden && machine.iter().any(|&m| c.g.in_past(m, *i))))
+        .map(|(_, x)| x)
 }
 
 /// Whether key `k` has revoked itself by `now`: some self-revocation states no `revoked_after` (revoke-all, negative

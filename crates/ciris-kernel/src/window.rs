@@ -1964,8 +1964,12 @@ pub(crate) fn lone_reason<R: WindowRow, S: CutSpec<R>>(
     if seat::role_of(o).is_some_and(|w| w.as_ref() != "member") {
         return Some(LoneReason::NotAProposal);
     }
-    // (the subject is a NAME: asked as a name is, 0.17.0)
-    if seat::registered_agents_named(law, refs.iter().copied(), &seat::unstanding(law, spec, &refs, &[])).contains(k) {
+    // the subject's kind is asked of the proposal, the row that would give the seat (`KEY_KIND.md` 4, 5a): its own `agent` word that
+    // is the proposal or is in the proposal's past
+    let placed_agent = rows
+        .iter()
+        .any(|&q| (q == pi || g.in_past(q, pi)) && seat::word_of(law, g.row(q)).is_some_and(|w| &w.0 == k && w.2));
+    if placed_agent {
         return Some(LoneReason::NotAProposal);
     }
     if !seat::proposal_expiry_valid(law, o) {
