@@ -129,6 +129,14 @@ AY = ST.offer("ay", "p1", "y", "member", "gt", "group", ("gt", "az"), head=("az"
 # a room of the four persons whose founding record names no first record of any of them, and a second first record of p1 that says agent
 GP = ST.found("gp", "p1", ["p1", "p2", "p3", "p4"], {"moderate": ("p2",)}, cosigners=("p2", "p3", "p4"))
 S1A = ST.offer("S1a", "p1", ("p1",), "self", "@", "self", identity=("agent",))
+# a private room of five voices, one room key each: A founds it, B is let in by A, C and D by A and B, E by A, B and C (the scene of Persist's
+# run of 2026-12-31). Each admission names the voice it admits and no record of any other key
+V5 = [ST.offer("v" + k, k, (k,), "key", "@", "self", room="r5") for k in "ABCDE"]
+ADM5 = lambda i, who, signers, head: ST.offer(i, signers[0], who, "member", "r5", "group", (head, "v" + who), head=(head,),
+                                              policy="community_invite", cosigners=tuple(signers[1:]) + (who,))
+ROOM5 = V5 + [ST.found("r5", "A", ["A"], {"moderate": ("A",)}, names=("vA",), membership="private"), ADM5("aB", "B", ("A",), "r5"),
+              ADM5("aC", "C", ("A", "B"), "aB"), ADM5("aD", "D", ("A", "B"), "aC"), ADM5("aE", "E", ("A", "B", "C"), "aD")]
+FIVE = {("roster", "r5"): list("ABCDE"), ("stands", "aC"): T, ("stands", "aD"): T, ("stands", "aE"): T, ("keys", "B"): ["B"], ("placed", "r5"): []}
 # rooms that one or two keys found
 ONE = [LS[0], L1B, L1C]
 G1 = lambda *names: ST.found("g1", "p1", ["p1"], {"moderate": ("p1",)}, names=("S1",) + tuple(names))
@@ -280,6 +288,11 @@ PLACE_CASES = [
     ("C. a key that holds no seat in the room is admitted in scope agent: seated, on the roster and in no count",
      ROOM3 + [ST.offer("zg", "p1", "z", "agent", "gt", "group", ("gt",), head=("gt",), policy="community_invite", cosigners=("p2", "p3", "z"))],
      {("stands", "zg"): T, ("roster", "gt"): ["p1", "p2", "p3", "z"]}),
+    # ---- a member's only key says afterwards that it is a machine's: the votes it gave stay a person's (the room of five) ----
+    ("a private room of five, each a voice with one room key; the second member's key, which voted for the third, fourth and fifth, signs "
+     "a record of itself that says agent and names nothing: the room is as it was", ROOM5 + [reg("rB", "B", "agent")], FIVE),
+    ("the same, the record naming the last admission", ROOM5 + [reg("rB", "B", "agent", names=("aE",))], FIVE),
+    ("the same, the record saying node", ROOM5 + [reg("rB", "B", "node")], FIVE),
     # ---- a room's founding record (5f) ----
     ("a room one person founds; their first key is then taken off and says it is a node's: the room stands, with its founder",
      ONE + [G1(), OFF1, named(P1N, "off1")], {("stands", "g1"): T, ("roster", "g1"): ["p1"], ("holders", "g1"): ["p1"], ("locked", "g1"): F}),
