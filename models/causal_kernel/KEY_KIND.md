@@ -82,7 +82,9 @@ overturn it. The same status holds for its reading of points 3 (two rows that gi
   reads each answer at the answer's own past.
   (ii) A row the kernel does not read through a voice is not read so. The author of a statement placed at the room is the host's to read,
   with `seat::machine_seated_in`. Not read so at all: the taking back of a person's row by another key of that person, an acceptance of a
-  seat there by the key as the person's device, a grant placed at the room, and an affiliation's officers.
+  seat there by the key as the person's device, a grant placed at the room, and an affiliation's officers. The first of these has one
+  shape that an honest agent signs: its own resignation from the room names no target, so it is read as the resignation of the person
+  whose list names the key too, and that person's seat there ends with the agent's. It is the first to be cured, in the release after.
   (iii) A row the key signs under the person's name and one it signs under its own are both read as the key's own.
   (iv) One key taken in twice, as a machine and then as a member in a person's place (the other order is refused, 5k; two such rows
   concurrent at one head both seat it). Where NO list names the key, that member's seat is in no base while the machine's seat stands,

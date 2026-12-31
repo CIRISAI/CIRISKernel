@@ -2911,6 +2911,8 @@ signed over the key is no word of it. Only a row that concluded is a word.
     ballot) is read at the past of the row that counts it.
   - **Put no agent's or node's key on a person's device list.** A machine is its own identity, held by an owner-binding. Listed as a
     device by a row that names no record of it, it is a device of that person everywhere but in a room that has seated it as a machine.
+    In 0.18.0 one thing still follows the list there: the key's own resignation from that room is read as that person's resignation
+    too, and ends that person's seat. The release after reads it as the key's own.
     A key that two persons' lists hold speaks for no party, also where it accepts a machine's seat on a row of its own: the admission
     then concludes and seats nobody (`KEY_KIND.md` 5b, limit vi). Its signature on the admission itself seats it.
   - **The room's key.** The call group reads a machine's seat as the key's own (`mls::members_at`, above). What it does not read yet:

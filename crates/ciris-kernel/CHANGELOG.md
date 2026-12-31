@@ -51,7 +51,7 @@ place rule takes the held record away, and this keeps the room's own agent out o
 The crate reads it in the count of a counted row, a lift, a count's receipt, a window's answers, a duty holder's lone act, a
 countersignature, a moderator election (a ballot, a decline, the rows of its window) and `seat::persons_over` (what the moderation
 readings and a host compare two keys by). Not read so in this release (`KEY_KIND.md` 5b lists the six limits): the taking back of a
-person's row by another key of that person, an acceptance of a seat, a grant placed at the room, an affiliation's officers; a vote on a
+person's row by another key of that person (the key's own resignation from the room ends that person's seat there too), an acceptance of a seat, a grant placed at the room, an affiliation's officers; a vote on a
 row of its own is read at the past of the row that counts it; a key no list names keeps 0.17.0's reading of a member's seat it also
 holds; once a machine's seat has ended the call group still reads the key as its person's device; and a key two lists hold takes no
 machine's seat by an acceptance on a row of its own.
