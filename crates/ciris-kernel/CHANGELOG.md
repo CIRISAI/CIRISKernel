@@ -68,6 +68,13 @@ and no vote. The `agent` fact of a withdrawal's target stays a host's fact from 
 `seat.kinds_at_in`, `seat.person_seated`; `seat.one_head_state` carries what every first record of a list says. `check_key_kind.py` is
 rewritten: 14 words, 76 places (each in three orders, in one pass and with the device links), 7 terms, 24 planted breaks. The standing
 rule, `STANDING`, `LINK_ENDS` and the middle pass are gone.
+A place that lands after a day is given by the request or the proposal, never by the landing: one case each in `check_roster_change.py`
+(a key added to a list) and `check_family_lone_admit.py` (41c4).
+
+**A test that had gone quiet.** The unit test that holds a window's two readings of a base equal
+(`prefilled_scopes_answer_as_scopes_read_when_asked`) seated no agent from 0.13.0 on: the lock stopped its admission, so a base that kept
+the agents read the same as one that left them out. It now states that the lock is not read, seats a key as an agent and then as a
+member, and fails unless more than 200 of its rooms have such a key.
 
 ## [0.17.0]
 

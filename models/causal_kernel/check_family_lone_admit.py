@@ -226,6 +226,12 @@ case("41c", "the same, and the removed first key then says it is an agent's: Sea
      [fam(), KSK, KK2, KK3, KOFF, KAG, P(names=("offk",)), AC(signer="K2"), H(), L()], {"p": SEATS}, {"K": True})
 case("41c3", "the same, the record named by the acceptance and so in the landing's past, the proposal not naming it: Seats (the seat's kind is asked "
      "of the proposal alone)", [fam(), KSK, KK2, KK3, KOFF, KAG, P(names=("offk",)), AC(signer="K2", names=("rg",)), H(), L()], {"p": SEATS}, {"K": True})
+# the seat's own kind is given by the proposal too, never by the landing: with the record in the landing's past and not in the proposal's, K's
+# seat is a person's place, and K's voice counts in the family (the removal is signed by A and K's second key: two voices of three)
+case("41c4", "the same (the record in the landing's past and not in the proposal's), and A and K's second key then remove X, naming the landing: "
+     "X is removed (K's seat is a person's place, so K counts)",
+     [fam(), KSK, KK2, KK3, KOFF, KAG, P(names=("offk",)), AC(signer="K2", names=("rg",)), H(), L(),
+      REM("r", "A", "X", ("K2",), head=("l",), names=("l",))], {"p": SEATS}, {"K": True, "X": False})
 case("41c2", "the same, the proposal itself naming that record: it places an agent: Nothing(not_a_proposal)",
      [fam(), KSK, KK2, KK3, KOFF, KAG, P(names=("offk", "rg")), AC(signer="K2"), H(), L()], {"p": N("not_a_proposal")}, {"K": False})
 case("41d", "the subject's first key, still on its list, says it is an agent's, and the proposal names the record: Nothing(not_a_proposal)",

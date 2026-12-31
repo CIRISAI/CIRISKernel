@@ -3075,9 +3075,11 @@ mod tests {
         // the founding record, and the agent's key by the room's counted admission
         let mut law = SeatLaw::default();
         law.policy.insert("community_invite".into(), Policy::AtLeast(2, 3));
+        // a check about counting: the room states no duty holder, and the lock would stop every admission in it
+        law.lock = crate::seat::LockLaw::NotRead;
         let mut g = Lcg(3);
         let mut h = Lcg(17);
-        let (mut cases, mut bad, mut landed) = (0usize, 0usize, 0usize);
+        let (mut cases, mut bad, mut landed, mut both) = (0usize, 0usize, 0usize, 0usize);
         for _ in 0..3_000 {
             let n = 2 + g.next(6) as u32;
             let mut f = W::new(0, vec![], 1);
@@ -3117,6 +3119,7 @@ mod tests {
             // change or the founding row, never a note)
             let mut newest = 0;
             // now and then the last key holds an agent's seat as well: every base leaves it out, read either way
+            let mut agent_and_member = None;
             if (id + n).is_multiple_of(4) {
                 let mut o = W::new(id, vec![0], 1);
                 o.kind = SeatKind::Offer;
@@ -3130,7 +3133,25 @@ mod tests {
                 o.head = vec![0];
                 o.policy = Some("community_invite".into());
                 newest = o.id;
+                let seated_by_founding = rows[0].to.contains(&n);
                 rows.push(o);
+                // an agent's seat is never given to a key that holds a person's seat there (`KEY_KIND.md` 5k), so that admission
+                // seats the last key only where the founding record does not. There the room then admits the same key as a member
+                // too, naming the agent's admission as its head: the key holds both seats
+                if !seated_by_founding {
+                    let mut m = W::new(id + 1, vec![id], 1);
+                    m.kind = SeatKind::Offer;
+                    m.to = vec![n];
+                    m.cosigners = rows[0].to.iter().copied().filter(|&k| k != 1).chain([n]).collect();
+                    m.scope = Some("member".into());
+                    m.obj = Some(Obj::Row(0));
+                    m.conf = Some(Conf::Group);
+                    m.head = vec![id];
+                    m.policy = Some("community_invite".into());
+                    newest = m.id;
+                    agent_and_member = Some((id, m.id));
+                    rows.push(m);
+                }
             }
             let v = W::new(100, rows.iter().map(|r| r.id).collect(), 1);
             rows.push(v);
@@ -3200,6 +3221,9 @@ mod tests {
             let (a, b) = (concl(true), concl(false));
             cases += 1;
             bad += (a.all() != b.all()) as usize;
+            // (the two admissions of the last key both conclude: the worlds this check is for)
+            both +=
+                agent_and_member.is_some_and(|(o, m)| [o, m].iter().all(|i| a.concluded(a.g.idx(i).unwrap()))) as usize;
             let op = a.g.idx(&200).unwrap();
             let oa = outcome(&a, op, &tables, &law, &NoCut, &|_| true);
             let ob = {
@@ -3226,6 +3250,9 @@ mod tests {
             bad += (oa != ob) as usize;
         }
         assert!(landed > 300, "only {landed} windows landed");
+        // without a key that holds a seat the base counts and an agent's seat beside it, a base that keeps the agents reads as one
+        // that leaves them out, and this check would say nothing about it (it did not from 0.13.0, where the lock came in, to 0.17.0)
+        assert!(both > 200, "the last key holds an agent's seat and a member's in only {both} worlds");
         assert_eq!(bad, 0, "{bad} of {cases} differ");
     }
 }

@@ -285,6 +285,11 @@ def list_cases():
          two + [ST.unseat("rv", "z", "z", "registered", "z", "self", ("d1",))], {"rv": O}, []),
         ("a one-day addition: the landing admits", two + [KP.AOP] + [WN.receipt("ra", "k1", "opa", 0),
          WN.landing("La", "k1", "opa", "ra", "landed", KP.AW)], {"opa": O, "La": A("k2")}, []),
+        # the place of a key added by a day is given by the request, never by the landing (KEY_KIND.md 5a): a record the key signs after the
+        # request types nothing in that place, also where the landing has it in its past
+        ("... the key added says it is an agent's after the request, and the landing names that record: it is the member's key",
+         two + [KP.AOP, WN.receipt("ra", "k1", "opa", 0), ST.offer("w2", "k2", "k2", "registered", "k2", "self", identity=("agent",)),
+                WN.landing("La", "k1", "opa", "ra", "landed", KP.AW, ("w2",))], {"opa": O, "La": A("k2")}, []),
         ("a one-day addition that most of the others object to: nothing is admitted", three + [
             dict(WN.opener("opa", "k1", "self_roster_add", "S", ("d2",)), to=("k9",), cosigners=("k9",)), WN.receipt("ra", "k1", "opa", 0),
             WN.landing("La", "k1", "opa", "ra", "landed", KP.AW), WN.answer("n1", "g1", "opa", "object", ("opa",)),

@@ -26,7 +26,7 @@ records, not what the reader holds beside it.
 |---|---|
 | The first key of a list (a person's own, a voice's) | the list's first record |
 | A further key on a list | the row that adds it (for an addition that landed after a day: its request) |
-| A seat in a room: member, founder, a duty, `agent`, `node` | the row that seats the key: the founding record, or the admission or conferral |
+| A seat in a room: member, founder, a duty, `agent`, `node` | the row that seats the key: the founding record, or the admission or conferral (for a family's admission by one member that landed after its window: its proposal) |
 | A node under its owner, an agent under its owner | the owner-binding (it is the key's word) |
 | A seat by delegation (a deferral seat, a root grant) | the row that confers it |
 
