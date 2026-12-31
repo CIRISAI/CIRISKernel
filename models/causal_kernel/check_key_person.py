@@ -1093,6 +1093,23 @@ R74_CASES += [
     ("the same room: AG, m1, m2 and m3 are three of five", W1BOTH + [_both(("AG", "m1", "m2", "m3"))], "ay", True, CR.RULE),
 ]
 
+# A LIFT'S OBJECTIONS are read the same way. A moderator removes the agent AG alone. AG2, a key on m3's own list (the add names no record of
+# it), objects with m2 and m4. Where the room's count has seated AG2 as an agent, its objection is no voice of m3
+SM3 = found("Sm3", "m3")
+AAG2 = add("aAG2", "Sm3", "AG2", ("m3",), ("Sm3",))
+AG2S = CR.admit("ag2", "AG2", ("m1", "m2", "m3"), ("ag",), "agent")
+def lift_ag2(seated, objectors):
+    x = CR.lone("x", "m1", "AG", ("ag2" if seated else "ag",))
+    objs = [WN.answer("o_" + k, k, "x", "object", ("x", "aAG2")) for k in objectors]
+    return CR.PV + [SM3, AAG2] + ([AG2S] if seated else []) + [x] + objs + [CR.lift("rs", "m2", "AG", "x", ("x",), tuple(o["id"] for o in objs))]
+R74_CASES += [
+    ("a lift's objections: m3's device AG2 objects with m2 and m4: three of the four others, and they lift",
+     lift_ag2(False, ("AG2", "m2", "m4")), "rs", True, CR.RULE),
+    ("the same where the room's count has seated AG2 as an agent: its objection is no voice of m3, so m2 and m4 are two of the four others, "
+     "short", lift_ag2(True, ("AG2", "m2", "m4")), "rs", False, CR.RULE),
+    ("and m3 objects under m3's own key: three of the four others, and they lift", lift_ag2(True, ("m3", "m2", "m4")), "rs", True, CR.RULE),
+]
+
 # an agent typed ONLY by its owner-binding's target_kind (CC 8.3.4: the one kind reading, registered_agents): the same room, no registered record
 AGBIND = ST.offer("bagk", "AG", "m1", "owner", "AG", "self", ("g",), cosigners=("m1",), target_kind="agent")
 AGBINDW = ST.withdraw("bagkw", "m1", "bagk", ("bagk",))
