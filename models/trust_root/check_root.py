@@ -204,8 +204,9 @@ CASES = [
      [B0, REC, AMD], (), (), RD(anchor="b0", acks=("rc", "am")),
      {"concluded": {"rc": T, "am": T}, "heads": ("am", "rc"), "holders": {"h1", "h2", "h3b", "h4"}}),
     ("recovery", "concurrent with an amend that changes the charter: the tips do not fold, and the holders are those "
-                 "common to them: h1 and h2 (h3b and h4 wait for a bundle that names both)",
-     [B0, REC, AMDC], (), (), RD(anchor="b0", acks=("rc", "am")), {"heads": ("am", "rc"), "holders": {"h1", "h2"}}),
+                 "common to them: h1, h2 and h3b, the holder one tip recovered, in force under the recovered key (CC 3.2 T6, "
+                 "rc25; CIRISKernel#183: before, h1 and h2 only); h4 waits for a bundle that names both",
+     [B0, REC, AMDC], (), (), RD(anchor="b0", acks=("rc", "am")), {"heads": ("am", "rc"), "holders": {"h1", "h2", "h3b"}}),
     ("recovery", "two recoveries of one seat, neither in the other's past (h3 forks its own recovery to h3b and h3c): "
                  "contested, neither replaces the seat, and h3's seat stays as it was",
      [B0, REC, nxt("rc2", "b0", ("h1", "h2", "h3c"), ("r:h3",), recovers=("h3", "h3c"),
@@ -1534,7 +1535,8 @@ PLANTS = ("rule5_unread", "rotation_first_only", "rotation_all_or_none", "bound_
           "settler_closed_by_line", "settler_overturns_settled", "join_signers_unread", "recovery_behind_sibling", "thumbs_pick_first", "detail_as_name", "retired_reseat_allowed", "spent_on_branch_unread", "added_signers_join_only", "owner_any_row", "settler_signs_for_added", "rotation_unsigned_leaves",
           "rotation_is_removal", "fold_by_key", "rotation_outlives_removal", "rotation_shape_unread", "grant_count_by_key",
           "double_rotation_say", "double_signer_tips_unread", "double_signer_halt_by_key", "halt_at_fold",
-          "double_rotation_consent_dropped", "subscope_unread", "subscope_widens")
+          "double_rotation_consent_dropped", "subscope_unread", "subscope_widens",
+          "recovered_holder_unread", "revoked_statement_voiced")
 
 
 def answer(bs, rv, gs, rd, want):
