@@ -2900,8 +2900,7 @@ the head yourself.
 
 **What a producer owes.** A row that gives a machine its place names the machine's word: the admission that seats an agent, the
 founding record or roster row that lists a node, the list change that adds a machine's key. Without it the entry gives a person's place
-(or, for a node listed in an `infrastructure` founding, concludes nothing). A producer that holds the word of a key seated as a person's
-SHOULD remove that seat by the room's count and seat the key again by a row that names the word.
+(or, for a node listed in an `infrastructure` founding, concludes nothing).
 
 **What it costs** (the Constitution's words, shortened): a machine whose rows never carry its word reads as a person's, as a fresh `user`
 key does; a key can read as a person's in one room and a machine's in another; a key seated as a person's whose word turns up later

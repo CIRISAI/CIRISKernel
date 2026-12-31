@@ -33,10 +33,17 @@ records, not what the reader holds beside it.
 A reading that is asked of no row (who owns this node, who is given this room's key now, which keys are a person's) stands on the row that
 gives the key its place.
 
-**Two rows that give one key the same place.** Where a key is given one seat by two rows (a member admitted a second time; a voice's room
-key added a second time), the place is a machine's only where EVERY one of them gives a machine's place. A key that a row placed as a
-person's stays one there, whatever a later row that places it again has in its past: a key cannot take back what it signed as its person
-by being placed a second time with its word. (A second addition of a key that is already on a PERSON's list seats nothing new at all.)
+**Two rows that give one key the same place** (AS SHIPPED in 0.18.0). Where a key is given one seat by two rows (a member admitted a
+second time; a voice's room key added a second time), the place is a machine's only where EVERY one of them gives a machine's place. A key
+that a row placed as a person's stays one there, whatever a later row that places it again has in its past: a key cannot take back what it
+signed as its person by being placed a second time with its word. (A second addition of a key that is already on a PERSON's list seats
+nothing new at all.)
+
+**What this page does not have yet** (the Constitution's rule of 2026-12-31 for a seat in a room, which comes with the next release). A
+room seats a NAME, and the name's kind is read from the first records of its first key that the seating row's own past holds, all of them
+together; a later record of that key types the key on a list and gives no seat. As shipped in 0.18.0 a seat's kind is read from any word
+of the seated key that the seating row is or has in its past. The two differ in one case: a clean first record and a later word of the
+same key in one seating row's past (0.18.0: a machine's place; the rule: a person's seat).
 
 **5. What follows.**
 - **5a. A seat in a room.** A key seated as a member by a row with no word of the key in its past holds a person's seat. A word that turns
@@ -74,7 +81,7 @@ by being placed a second time with its word. (A second addition of a key that is
   an `agent` seat there, or a member's seat that is an agent's place (5a). A removal of its member's seat is an agent's removal where that
   seat was an agent's place at the heads the removal names, read over the removal's own past. A key seated as a person is bound by no such
   rule and its removal is no agent's removal, whatever word of it is held.
-- **5k. An agent's seat is never given to a seated person** (CC 4.5.4; the Constitution's reading of 2026-12-31). An offer of scope `agent`
+- **5k. An agent's seat is never given to a seated person** (as shipped in 0.18.0; CC 4.5.4). An offer of scope `agent`
   concludes nothing where a key it seats holds, at the heads the offer names, a member's or a founder's seat in that room that is a person's
   place. An agent's key is in no count of the room whatever other seat it holds, so such an admission would take a member out of every
   count by the admission's count and that one key's signature, where the room's removal is needed. The room ends the person's seat first.
