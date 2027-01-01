@@ -5556,6 +5556,8 @@ pub struct Seats<'c, 'a, R: SeatRow, S: CutSpec<R>> {
     spec: &'c S,
     by: BTreeMap<&'a R::Id, &'a R>,
     stale: BTreeSet<usize>,
+    /// The counted rows that one person's key alone met and an end of that key does not reach ([`single_acts_void`]): they are in `stale` too.
+    single: BTreeSet<usize>,
     /// The counted changes of a list whose count is not met here (they are in `stale` too): open requests, or ones only a landing
     /// carries. What such a landing or approval changes is read with its request ([`roster_change`]).
     open_requests: BTreeSet<usize>,
@@ -5877,6 +5879,15 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
         let dead = fallen_counts(c, law, spec, &stale, cs, cache);
         if !dead.is_empty() {
             stale.extend(named_on(g, cs, dead));
+        }
+        // a count met by one person's key alone, and an end of that key that does not reach it, is no act: no authority, and what is built on it counts
+        // while it does ([`single_acts_void`]; CC 2.6.1.7, the Constitution session's answers of 2027-01-01 on issue #226)
+        let single = single_acts_void(c, law, spec, own, &|i| !cut.counts(i) || stale.contains(&i));
+        if !single.is_empty() {
+            let b: BTreeSet<usize> =
+                cs.iter().copied().filter(|&j| single.iter().any(|&x| g.ancestors(j).has(x))).collect();
+            stale.extend(single.iter().copied());
+            stale.extend(b);
         }
         // each unseat that counts, with its object read once
         // a one-officer affiliation's act is a proposal: decided only by an eligible outside voice on its own row
@@ -6723,6 +6734,7 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
             spec: host,
             by,
             stale,
+            single,
             open_requests,
             undone,
             beaten,
@@ -6787,6 +6799,11 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
     /// The counted acts that do not count for this reader.
     pub fn stale(&self) -> &BTreeSet<usize> {
         &self.stale
+    }
+    /// The counted rows that one person's key alone met and an end of that key does not reach ([`single_acts_void`]; R3d of `PERSONS_AND_DEVICES.md`),
+    /// for this reader: no authority, and in [`Seats::stale`] with the rows built on them.
+    pub fn single(&self) -> &BTreeSet<usize> {
+        &self.single
     }
     /// Every live seat.
     pub fn recs(&self) -> &[Live<R::Id, R::Key, R::Word>] {
@@ -10047,12 +10064,197 @@ fn voice_unreached<R: SeatRow + crate::key_end::KeyEndRow, S: CutSpec<R>>(
     k: &R::Key,
     own: &BTreeSet<R::Key>,
 ) -> bool {
-    revocation_unreached(c, at, k)
-        || key_evictions_of(c, law, spec, k).iter().any(|e| {
+    revocation_unreached(c, at, k) || !unreached_evictions(c, law, spec, at, k, own).is_empty()
+}
+
+/// The evictions of key `k` from a self roster that the reader holds and that do not reach row `at`: the ONE list [`voice_unreached`] and the single act
+/// ([`single_key_keeps`]) read (the revocations of `k` are the key lane's, read by the first). `own`: the persons whose lists hold `k` in the row's past;
+/// where there is one, the removal of `k` from ANOTHER person's list is the two-lists rule's to read. The Python twin is `seat.unreached_ends`.
+fn unreached_evictions<R: SeatRow, S: CutSpec<R>>(
+    c: &Concluded<'_, R>,
+    law: &SeatLaw,
+    spec: &S,
+    at: usize,
+    k: &R::Key,
+    own: &BTreeSet<R::Key>,
+) -> Vec<usize> {
+    key_evictions_of(c, law, spec, k)
+        .into_iter()
+        .filter(|e| {
             let theirs = own.is_empty()
                 || matches!(&e.1, Obj::Row(g) if c.g.idx(g).is_some_and(|gi| own.contains(c.g.row(gi).signer())));
             theirs && !end_reaches(c, e.0, at) && !reseated_before(c, law, spec, e, at, k)
         })
+        .map(|e| e.0)
+        .collect()
+}
+
+/// Whether key `k`'s signature on the counted row `at` keeps its authority there, for the single act ([`single_acts_void`]): `k` speaks for a person in the
+/// row's past, no two persons' lists hold it, and every eviction of it that does not reach the row is one the reader kept (`kept`: the reader's own row has
+/// the row in its past and not that eviction). As [`author_person_at`] reads a voice, over the evictions alone (a key's own revocation is read by the key
+/// view of the count's voices). The Python twin is `seat.author_person_at` with `kept`.
+fn single_key_keeps<R: SeatRow, S: CutSpec<R>>(
+    c: &Concluded<'_, R>,
+    law: &SeatLaw,
+    spec: &S,
+    at: usize,
+    k: &R::Key,
+    kept: &dyn Fn(usize) -> bool,
+) -> bool {
+    let rows: Vec<&R> = c.cs().iter().copied().filter(|&q| q == at || c.g.in_past(q, at)).map(|q| c.g.row(q)).collect();
+    let pp = Persons::over(&rows, law, spec, None, kv_of::<R, _>(spec));
+    if pp.voice(k).is_none() || lists_hold_two(c, law, spec, at, k, &|_| false) {
+        return false;
+    }
+    let own: BTreeSet<R::Key> = pp.far.as_ref().unwrap_or(&pp.near).named(k).into_iter().collect();
+    unreached_evictions(c, law, spec, at, k, &own).into_iter().all(kept)
+}
+
+/// What sort of count row `q` is, for the single act (CC 2.6.1.7; the Constitution session's answers of 2027-01-01 on issue #226, answers 0 and 4), or `None`
+/// for a row that is none: `admission`, `removal`, `record` (a change of the room's policy), `dissolve`, `duty` (a conferral or withdrawal) or `officer` (an act
+/// of an affiliation). Not one: a founding record (no count is taken at founding), a row of a person's own list or a voice's list of room keys (each key is
+/// a voice there), an election's acceptance, a lift, and a moderator's lone removal of an agent's key. The Python twin is `seat.single_kind`.
+fn single_kind<R: SeatRow>(law: &SeatLaw, by: &BTreeMap<&R::Id, &R>, q: &R) -> Option<&'static str> {
+    let sk = q.seat_kind();
+    if sk != SeatKind::Offer && sk != SeatKind::Unseat {
+        return None;
+    }
+    let obj = q.obj()?;
+    if obj == Obj::Row(q.id().clone()) || q.conf() != Some(Conf::Group) {
+        return None;
+    }
+    let get = |i: &R::Id| by.get(i).copied();
+    let kd = kind_of(law, &get, &obj)?;
+    let scope = q.scope().map(|s| s.as_ref());
+    let reseating = q.content().and_then(|x| by.get(x)).is_some_and(|u| u.seat_kind() == SeatKind::Unseat);
+    if is_self_kind(Some(kd))
+        || is_election(law, q)
+        || reseating
+        || scope == Some("act")
+        || (sk == SeatKind::Unseat && q.to().len() == 1 && scope == Some(AGENT))
+    {
+        return None;
+    }
+    let decl = declared::<R>(by, &obj);
+    Some(if kd == CommunityKind::Affiliation {
+        "officer"
+    } else if is_dissolve(q) {
+        "dissolve"
+    } else if scope == Some("record") {
+        "record"
+    } else if sk == SeatKind::Unseat {
+        "removal"
+    } else if scope.is_some_and(|s| law.is_duty(s, &decl)) || q.counted().is_some_and(|w| w.as_ref() == "duty") {
+        "duty"
+    } else {
+        "admission"
+    })
+}
+
+/// {person: the keys of it that voice on the counted row `p.row()`}: the persons of the row's counted base whose keys sign it ([`Persons::voices`], one voice
+/// each), with the keys of each that do. The signature of whoever is admitted is no voice (CC 2.6.1.7). The Python twin is `seat.count_person_keys`.
+fn count_person_keys<R: SeatRow, S: CutSpec<R>>(p: &Past<'_, '_, R>, law: &SeatLaw, spec: &S) -> BTreeMap<R::Key, BTreeSet<R::Key>> {
+    let r = p.row();
+    let mut out: BTreeMap<R::Key, BTreeSet<R::Key>> = BTreeMap::new();
+    let (Some(obj), Some(body)) = (r.obj(), counted_body(p, law, spec, r)) else { return out };
+    if obj == Obj::Row(r.id().clone()) {
+        // a founding record, whose signers are its count (read only where a founding record is read as such a count)
+        for k in signers(r) {
+            let who = person_at_row(p, law, spec, r, &k).into_iter().find(|x| *x != k).unwrap_or_else(|| k.clone());
+            out.entry(who).or_default().insert(k);
+        }
+        return out;
+    }
+    let base = count_members_in(p, law, spec, None, Some(body));
+    let mut vs = voices_with(r, p, spec);
+    if r.seat_kind() == SeatKind::Offer {
+        vs.retain(|k| !r.to().contains(k));
+    }
+    let rows: Vec<&R> = p.rows().collect();
+    let pp = Persons::of_row(&rows, law, spec, &obj, Some(r), None);
+    for k in vs {
+        for who in pp.voices(&BTreeSet::from([k.clone()]), &base) {
+            out.entry(who).or_default().insert(k.clone());
+        }
+    }
+    out
+}
+
+/// The rows that concluded and have no authority, for the reader `own`, because the count was met by ONE person's key alone and an end of that key the
+/// reader holds does not reach the row (CC 2.6.1.7: "One count is read as a single act and needs the eviction to reach it. It is the count in which no voice
+/// but the ended key's is counted, whether it was met at once or landed after a window"; the Constitution session's answers of 2027-01-01 on issue #226). The
+/// rows are [`single_kind`]'s, and a family's lone admission that landed after its window (the proposer's voice alone: the joiner's yes is no voice). The row
+/// stands where one of the person's keys on it keeps its authority ([`single_key_keeps`]), or the reader's own row has it in its past and not the eviction
+/// (answer 3: `kept`). `skip`: rows the reading leaves out (they do not count, or are void already). What is built on a row of the answer is void with it
+/// (the caller). The Python twin is `seat.single_acts_void`.
+fn single_acts_void<R: SeatRow, S: CutSpec<R>>(
+    c: &Concluded<'_, R>,
+    law: &SeatLaw,
+    spec: &S,
+    own: Option<&R::Key>,
+    skip: &dyn Fn(usize) -> bool,
+) -> BTreeSet<usize> {
+    let g = &c.g;
+    let cs = c.cs();
+    let mut out: BTreeSet<usize> = BTreeSet::new();
+    // (no end of any key is held: nothing is read)
+    if !cs.iter().any(|&i| is_key_end(g, g.row(i))) {
+        return out;
+    }
+    let by: BTreeMap<&R::Id, &R> = cs.iter().map(|&i| (g.row(i).id(), g.row(i))).collect();
+    // the reader's own rows: a row of it is the row or has it in its past
+    let ends_ok = own.map(|k| seat_lane_ends_ok(c, k));
+    let mine: Vec<usize> = match (own, &ends_ok) {
+        (Some(k), Some(ok)) => cs.iter().copied().filter(|&a| own_row(c, a, k, ok)).collect(),
+        _ => Vec::new(),
+    };
+    for &i in cs {
+        if skip(i) {
+            continue;
+        }
+        let q = g.row(i);
+        let anc: Vec<usize> = in_past_of(g, cs.iter().copied(), i);
+        let p = Past::new(g, i, &anc);
+        let people: BTreeMap<R::Key, BTreeSet<R::Key>> = match q.landing() {
+            Some((op, says)) => {
+                // a family's proposal that landed after its window: the proposer's voice alone
+                let Some(pi) = g.idx(op).filter(|&pi| c.concluded(pi) && g.row(pi).seat_kind() == SeatKind::Proposal) else {
+                    continue;
+                };
+                let pr = g.row(pi);
+                let family = pr
+                    .obj()
+                    .is_some_and(|o| kind_of(law, &|x: &R::Id| by.get(x).copied(), &o) == Some(CommunityKind::Family));
+                if says.as_ref() != "landed" || !family {
+                    continue;
+                }
+                let mut m: BTreeMap<R::Key, BTreeSet<R::Key>> = BTreeMap::new();
+                for k in [pr.signer().clone(), q.signer().clone()] {
+                    let who = person_at_row(&p, law, spec, q, &k).into_iter().find(|x| *x != k).unwrap_or_else(|| k.clone());
+                    m.entry(who).or_default().insert(k);
+                }
+                m
+            }
+            None => {
+                if single_kind(law, &by, q).is_none() {
+                    continue;
+                }
+                count_person_keys(&p, law, spec)
+            }
+        };
+        if people.len() != 1 {
+            continue;
+        }
+        let keys: BTreeSet<R::Key> = people.into_values().next().unwrap_or_default();
+        if !keys.iter().any(|k| names_key_end(c, k)) {
+            continue;
+        }
+        let kept = |e: usize| mine.iter().any(|&a| (a == i || g.in_past(i, a)) && !g.in_past(e, a));
+        if !keys.iter().any(|k| single_key_keeps(c, law, spec, i, k, &kept)) {
+            out.insert(i);
+        }
+    }
+    out
 }
 
 /// A row that ends a key's seat or record: an unseat, a key's revocation, and a landing of a one-day eviction. The Python
