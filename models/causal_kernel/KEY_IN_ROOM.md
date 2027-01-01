@@ -116,6 +116,11 @@ Part 2 of the way to scenes that are exhaustive over the wire. Each intent below
 it again in each shape of each intent in it, and asks for the same answers. The list is to be drawn from the pinned policy and family tables, and a row
 family or member that no shape names is an error of the generator, so that nothing on the wire is left out in silence.
 
+A first version (`check_shapes.py`) writes the scenes of three checks in the explicit shapes of an admission and of a leaving: 334 rewritten cases, no
+difference on the model of 0.18.0. It showed why the scenes missed shapes: they are written in a short form that one helper (`seat.present`) expands into
+one wire shape, so a joiner's consent by a signature on the admission alone was never exercised there. The generator takes that helper's place. Two acts
+are two shapes of one act only where they do the same: a resignation ends every seat a key holds, a withdrawal of an offer ends that seat.
+
 | Intent | Shapes |
 |---|---|
 | The joiner consents | a signature on the admission; an acceptance that names the offer; a standing acceptance the offer names; an acceptance of a proposal |
