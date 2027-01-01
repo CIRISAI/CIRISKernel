@@ -8328,9 +8328,11 @@ def count_left(P, past, obj, scope):
     out = left_in_past(P, obj, scope, past)
     by = {q["id"]: q for q in P}
     # a family's founder role ends with any leaving of the key (its member seat, or the founding row) in the row's
-    # past, whatever head that row names (MUTATION founder_role_survives_leave)
-    role = ((scope == "founder" and kind_of(by, obj) == "family") or (scope == OFFICER and kind_of(by, obj) == "affiliation")) \
-        and "founder_role_survives_leave" not in MUT
+    # past, whatever head that row names. (The switch that left the role out is taken out, #220: it changes what this
+    # function returns, but in none of 1944 worlds of a family, a promoted founder's leaving by each signer, target, scope,
+    # head and cite, and an admission, a removal and a record change at them, does a row conclude differently: the head rules
+    # read the leaving out already. Searched, not proved.)
+    role = (scope == "founder" and kind_of(by, obj) == "family") or (scope == OFFICER and kind_of(by, obj) == "affiliation")
     if is_duty(scope, declared(by, obj)) or role: out = out | stay_ended_in_past(P, past, obj)
     return out | list_revoked(P, obj, by)
 
@@ -9426,7 +9428,9 @@ def _count_under(r, P, past, by, table=None, again=None):
     if r.get("floor") is not None and len(yes - frozenset(r.get("to", ()))) < r["floor"]: return False
     if K.rule(table or POLICY, r.get("policy"), ("unknown",))[0] == "ranked":
         # the election's acceptance: its electorate is the roster at the head it names, its count its own set's (election_count)
-        if again is not None and "fold_ranked_counted" not in MUT: return True
+        # (the fold asks it again over the same past and the same readings as its conclusion, so the count is its own answer
+        # again: a switch that counted it here is taken out, #220; 12 such asks in the election checks, none differed)
+        if again is not None: return True
         return election_count(r, P, past, by)
     if r.get("policy") in DUTY_POLICY: return duty_count(r, P, yes, mem)
     # the recall is told by its act where the binding reads one (act_of: an unseat of a duty counted over the
