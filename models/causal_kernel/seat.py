@@ -6927,15 +6927,16 @@ def linked_keys(S, key):
     person_keys, and the person's own key); (iv) every key it owns or owned by an owner-binding, the inverse of (i)
     (owned_ever), so a node reaches its owner, the owner's person, and every node any of that person's keys bound. A
     statement signed under two keys is no link (MUTATION link_both_signed: it is).
-    MUTATIONS link_person_unread: (iii) dropped; link_owned_unread: (iv) dropped."""
+    MUTATION link_owned_unread: (iv) dropped."""
     out = set(owners_ever(S, key)) | set(roster_mates(S, key))
     if "link_owned_unread" not in MUT:
         out |= set(owned_ever(S, key))
-    if "link_person_unread" not in MUT:
-        P = list(S.Cs)
-        p = rep_of(P, key)
-        if p is not None:
-            out |= set(person_keys(S, p)) | {p}
+    # (iii) stands as the text has it, though no answer changes by it: a person's keys are the keys of its roster, and (ii) has those (no break
+    # is planted on it: none of 766 (key, case) pairs of check_key_person's cases answers otherwise without it, #220)
+    P = list(S.Cs)
+    p = rep_of(P, key)
+    if p is not None:
+        out |= set(person_keys(S, p)) | {p}
     if "link_both_signed" in MUT:
         for q in S.Cs:
             sg = signers(q)
@@ -9101,9 +9102,10 @@ def _count_under(r, P, past, by, table=None, again=None):
     # a family under founder_only: a removal takes an active founder other than the one it names
     if r.get("exclude_target"): vot = vot - frozenset(r.get("to", ()))
     # an eviction from a self roster: the key evicted is no voice of it (no key keeps itself in by its own signature;
-    # a roster whose only live key is the one evicted cannot evict it: the one-key residual) (MUTATION
-    # evicted_key_votes)
-    if k == "unseat" and r.get("policy") == "self_roster_evict" and "evicted_key_votes" not in MUT:
+    # a roster whose only live key is the one evicted cannot evict it: the one-key residual). No break is planted on this line: over a
+    # self roster of one to five keys, for every target and every set of signers of a counted eviction, no row concludes otherwise
+    # without it (searched, not proved), #220
+    if k == "unseat" and r.get("policy") == "self_roster_evict":
         # `target_voice: assent`: the evicted key that signs the proposal or assents by an answer row is one approving voice
         # (a key that says two things says nothing), and its raised counts for nothing (_standing_over)
         t_ass = frozenset()
