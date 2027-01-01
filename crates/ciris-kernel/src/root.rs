@@ -1457,8 +1457,12 @@ where
                 if self.siblings(b, c) && (self.cuts_kept(b, c) || self.cuts_kept(c, b)) {
                     // the holder is the voice, under its key or its recovery key
                     let oc: BTreeSet<B::Key> = self.counting_voices(c).iter().map(|k| self.owner_opt(k, at)).collect();
-                    let ks: Vec<B::Key> =
-                        self.counting_voices(b).iter().map(|k| self.owner_opt(k, at)).filter(|k| oc.contains(k)).collect();
+                    let ks: Vec<B::Key> = self
+                        .counting_voices(b)
+                        .iter()
+                        .map(|k| self.owner_opt(k, at))
+                        .filter(|k| oc.contains(k))
+                        .collect();
                     out.entry(b.prev().iter().cloned().collect()).or_default().extend(ks);
                 }
                 // a holder's two rotations at one head (the Constitution's ruling, 0.5.2): siblings each rotating the

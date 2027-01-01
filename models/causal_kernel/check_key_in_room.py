@@ -747,6 +747,11 @@ CASES += [
     ("the same where it is m1 whose other device objects: m1 by that device and m2 by w, three", two_for_one("m1", "m2", more=("m4", "m1b")), {"rs": T}, {("AG", "agent"): T}),
     ("w objects for m1, with m4 and q, and then for m2 as well: what w signs later takes nothing from m1's voice", two_for_one("m1", "m2", more=("m4", "q")), {"rs": T}, {("AG", "agent"): T}),
     ("w objects and names itself: two lists hold it and it has no name of its own, so nobody's; two of four", two_for_one("w", more=("m4", "q")), {"rs": F}, {("AG", "agent"): F}),
+    ("w cosigns an admission for m1, with m2 and m3: m1's voice, three of five", BASE + [SM2_, *W12_, dict(ln_(CR.admit("ay", "y", ("m2", "w", "m3"), ("ag",)), "am1w", "am2w"), authors={"w": "m1"})],
+     {"ay": T}, {("y", "member"): T}),
+    ("the same where w names nobody: two lists hold it, so nobody's, two of five", BASE + [SM2_, *W12_, ln_(CR.admit("ay", "y", ("m2", "w", "m3"), ("ag",)), "am1w", "am2w")], {"ay": F}, {("y", "member"): F}),
+    ("the same where w names m4, whose list does not have it: nobody's", BASE + [SM2_, *W12_, dict(ln_(CR.admit("ay", "y", ("m2", "w", "m3"), ("ag",)), "am1w", "am2w"), authors={"w": "m4"})],
+     {"ay": F}, {("y", "member"): F}),
     ("a ballot: w votes for m1, and m3 votes for, two against: two against two, not decided", two_ballots("m1"), {}, {"pz": "!fallback"}),
     ("w votes for m1 and for m2, and m3 for, two against: w is one voice for, two against two", two_ballots("m1", "m2"), {}, {"pz": "!fallback"}),
     ("the same, and m2 votes for under its own key too: three for, two against, decided", two_ballots("m1", "m2", more=(("m3", "for"), ("m2", "for"))), {"Ld": T}, {"pz": "fallback"}),
@@ -975,7 +980,7 @@ PLANTS = ("seated_key_ends_person", "seated_agent_speaks", "seated_end_gives_voi
           "stated_scope_believed", "author_at_count", "named_key_by_list", "fold_binding_unread", "signed_over_head_rows", "own_void_by_key", "leaving_by_own_past",
           "seat_goes_with_key", "leaving_of_named_key", "list_ends_all_left_out", "held_record_over_list", "own_record_takes_seat", "author_read_beside_machines",
           "reply_back_by_key", "proposal_back_by_key", "list_answer_back_by_person", "request_withdrawal_needs_head", "silent_fact_on_list", "silent_fact_over_records",
-          "own_name_is_nobodys", "own_name_by_list", "own_name_held_first", "own_machine_unread", "own_word_after_counts", "act_by_every_list", "vote_by_every_list", "one_key_many_voices", "taken_back_place_decides", "own_name_unread", "linked_voice_takes_seat", "w:opened_by_presented",
+          "own_name_is_nobodys", "own_name_by_list", "own_name_held_first", "own_machine_unread", "own_word_after_counts", "act_by_every_list", "vote_by_every_list", "one_key_many_voices", "cosigner_author_unread", "taken_back_place_decides", "own_name_unread", "linked_voice_takes_seat", "w:opened_by_presented",
           "w:ballot_back_by_key", "w:plain_withdrawal_unread", "w:plain_withdrawal_any")     # `w:`: a planted break of window.py
 
 

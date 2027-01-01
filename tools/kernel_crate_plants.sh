@@ -678,7 +678,9 @@ plant "an agent's key of a person's roster speaks for that person" src/seat.rs '
 # of one roster and the names of a key's rosters are one, so the break is not reached either: no case can make it. The breaks
 # above, "two records of one key are two rosters", break the rule itself.
 plant "a count of keys, not persons" src/seat.rs '        let b = self.base(base);
-        voices.iter().filter_map(|v| self.seat_voice(v, &b)).collect()' '        voices.intersection(base).cloned().collect()'
+        let pairs = voices.iter().filter_map(|v| Some((self.seat_voice(v, &b)?, v.clone())));
+        own_key_each(pairs.filter(|(p, _)| !less.contains(p)))' '        let _ = less;
+        voices.intersection(base).cloned().collect()'
 plant "the base read by key: a person seated by two keys is two members" src/seat.rs '        keys.iter().map(|k| self.member(k)).collect()' '        keys.clone()'
 # retired: "the lift reads the author's devices as other voices" (count_of counts a lift's voices among the members alone, and the author is
 # none of them, so the break changed no answer; "the re-seating counts the author over" holds the rule)
@@ -1128,7 +1130,9 @@ plant "the root: the join's prev unread" src/root.rs 'if first.map(|q| q.id()) !
 plant "the root: a join revives a retired key" src/root.rs 'let gone = if prevs.len() >= 2 { self.retired(prevs) } else { BTreeSet::new() };' 'let gone: BTreeSet<B::Key> = BTreeSet::new();'
 plant "the root: a grant resolves without the in-force count" src/root.rs 'if !self.majority(&voices, &held, &listed, &hs) {' 'if false {'
 plant "the root: a grant's cosignatures unread" src/root.rs '            if r.cosigns() == Some(gid) {' '            if false && r.cosigns() == Some(gid) {'
-plant "the root: a double signer a voice on both siblings (rule 6)" src/root.rs 'self.voices(b).iter().map(|k| self.owner_opt(k, at)).filter(|k| oc.contains(k)).collect();' 'Vec::new();'
+plant "the root: a double signer a voice on both siblings (rule 6)" src/root.rs '                        .filter(|k| oc.contains(k))
+                        .collect();' '                        .filter(|k| oc.contains(k) && false)
+                        .collect();'
 plant "the root: a double signer a voice for a grant at that head" src/root.rs 'self.grant_voices(gid).into_iter().filter(|k| held.contains(k) && !ns.contains(&self.owner(k))).collect();' 'self.grant_voices(gid).into_iter().filter(|k| held.contains(k) || ns.is_empty() && false).collect();'
 plant "the root: a double signer a voice for settling (only on the successors it signed)" src/root.rs 'let d = ds.get(&p).unwrap_or(&none);' 'let d = if bs.iter().any(|c| self.siblings(b, c) && (self.cuts_kept(b, c) || self.cuts_kept(c, b))) { ds.get(&p).unwrap_or(&none) } else { &none };'
 plant "the root: a double signer's halt suppressed" src/root.rs 'if !self.fires(h.signer(), &hs, rd) {' 'if !self.fires(h.signer(), &hs, rd) || self.no_say(rd).contains(&self.owner(h.signer())) {'
@@ -1170,7 +1174,6 @@ plant "the root: a recovery key's identity unread" src/root.rs 'if !id.user || i
 plant "the root: a holder one tip recovered, in force under neither key, where the charters differ" src/root.rs 'let (idr, gone) = (self.holder_ident_with(tips, true), self.retired(tips));' 'let (idr, gone) = (self.holder_ident_with(tips, false), self.retired(tips));'
 plant "the root: the key a recovery retired, in force beside a tip that seats it, where the charters differ" src/root.rs '!gone.contains(*k) && bs.iter().all(|c| c.holders().iter().any(|j| Self::find_in(&idr, j) == h))' 'bs.iter().all(|c| c.holders().iter().any(|j| Self::find_in(&idr, j) == h))'
 plant "the root: a statement under a key its holder revoked with no bound voiced in a later bundle" src/root.rs '        v.into_iter().filter(|k| !un.contains(k)).collect()' '        let _ = &un; v'
-        v.into_iter().filter(|k| !un.contains(k)).collect()' 'v'
 plant "stalled read over the row's own counted scope" src/seat.rs '    let scope = "founder";' '    let scope = p.row().counted().map(|c| c.as_ref()).unwrap_or("member");'
 plant "a stalled recovery while live" src/seat.rs '    if founders > m {' '    if false {'
 plant "a stalled recovery that changes more" src/seat.rs 'if r.to().len() != 1 || r.consensus_protocol().is_some() || !r.cosigners().is_empty() {' 'if false {'
@@ -1590,7 +1593,7 @@ plant "key in a room: and by the count of a lift or an election (named_author_un
 plant "key in a room: and where a grant placed at the room is read (named_author_unread)" src/seat.rs 'c.g.row(at), k);
     if signs_machine(&near, law, spec, c.g.row(at), k) {' 'c.g.row(at), k).filter(|_| false);
     if signs_machine(&near, law, spec, c.g.row(at), k) {'
-plant "key in a room: a counted row's author is not read by its count (named_author_unread)" src/seat.rs '                let (k, a) = (r.signer(), r.author()?);' '                let (k, a) = (r.signer(), r.author().filter(|_| false)?);'
+plant "key in a room: a counted row's author is not read by its count (named_author_unread)" src/seat.rs '                let own = r.author().map(|a| (r.signer(), a));' '                let own = r.author().map(|a| (r.signer(), a)).filter(|_| false);'
 plant "key in a room: an answer's author is not read by its window (named_author_unread)" src/window.rs '        let stated = by_id.get(rid).filter(|r| !pp.keys() && r.signer() == k).and_then(|r| r.author());' '        let stated = by_id.get(rid).filter(|r| !pp.keys() && r.signer() == k).and_then(|r| r.author()).filter(|_| false);'
 plant "key in a room: a seated key votes for the member's seat that names it (seated_unlisted_votes)" src/seat.rs '        if self.seated.contains(k) {
             return None;
@@ -1602,8 +1605,8 @@ plant "key in a room: nor in the base of a window (both_seats_out_of_base)" src/
             machines.remove(&k);
         }' ''
 plant "key in a room: an objection is read at the lift that names it, not at its own row (vote_read_at_count)" src/seat.rs '        let near: Vec<&R> = p.rows().filter(|q| p.past(q.id(), c.id())).collect();
-        pp.vote(' '        let near: Vec<&R> = p.rows().collect();
-        pp.vote('
+        Some((pp.vote(' '        let near: Vec<&R> = p.rows().collect();
+        Some((pp.vote('
 plant "key in a room: a ballot is read at the acceptance, not at its own row (vote_read_at_count)" src/seat/vote/count.rs '        p.iter().copied().filter(|&q| self.c.g.in_past(q, x)).map(|q| self.row(q)).collect()' '        let _ = x;
         p.iter().map(|&q| self.row(q)).collect()'
 plant "key in a room: an objection its person took back is a voice of the lift (withdrawn_objection_counts)" src/seat.rs '            if !p.rows().any(|w| back(&w)) && !v.iter()' '            let _ = &back;
@@ -1687,10 +1690,19 @@ plant "key in a room: and one that is only held goes before the list in the row'
     }'
 plant "key in a room: an agent's own record is no identity of its own (own_machine_unread)" src/seat.rs '        let own = self.founders.contains(k) || self.words.contains(k);' '        let own = self.founders.contains(k);'
 plant "key in a room: a word a device says of itself while a list has it begins an identity (own_word_after_counts)" src/seat.rs '.filter(|(q, k)| begins(q, k)).map(' '.filter(|(q, k)| begins(q, k) || true).map('
-plant "key in a room: an act that names its person is read by every list that has the key (act_by_every_list)" src/seat.rs '        return if act { alone(named) } else { (None, named.clone()) };' '        let _ = act;
-        return (None, named.clone());'
-plant "key in a room: a vote is read by the named person's list alone, so one key is two voices (vote_as_act)" src/seat.rs '        return if act { alone(named) } else { (None, named.clone()) };' '        let _ = act;
-        return alone(named);'
+plant "key in a room: a row that names its person is read by every list that has the key (act_by_every_list, vote_by_every_list)" src/seat.rs '    if named != k {
+        return alone(named);
+    }' '    if named != k {
+        return (None, named.clone());
+    }'
+plant "key in a room: one key is two voices of one count, in a lift and on a counted row (one_key_many_voices)" src/seat.rs '    if by_key.values().all(|ps| ps.len() < 2) {
+        return keys_of.into_keys().collect();
+    }' '    if true {
+        return keys_of.into_keys().collect();
+    }'
+plant "key in a room: and in a window (one_key_many_voices)" src/window.rs '        placed.len() + mine.iter().filter(|s| !gave.iter().any(|(q, v, _)| q == **s && v == value)).count()' '        let _ = placed;
+        mine.len()'
+plant "key in a room: whom a cosigner names is not read" src/seat.rs '                let others = r.cosigners().iter().filter_map(|k| Some((k, r.cosigner_author(k)?)));' '                let others = r.cosigners().iter().filter_map(|k| Some((k, r.cosigner_author(k)?))).filter(|_| false);'
 plant "key in a room: a removal from another person's list ends an act that names its person" src/seat.rs '    key_evictions_of(c, law, spec, k).into_iter().filter(read).collect()' '    key_evictions_of(c, law, spec, k).into_iter().filter(|e| read(e) || true).collect()'
 plant "key in a room: and the seat it leaves" src/seat.rs '                && k == w.signer()
 ' '                && false && k == w.signer()

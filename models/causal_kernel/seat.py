@@ -6872,7 +6872,7 @@ def own_key_each(pairs):
 def names_on(r):
     """Whom each signer of counted row r names (`author`: the presenting signer's `iss`; `authors`: each cosigner's, by key), as persons_of's `nears`: each read at r's own
     past. A signer that names nobody is read by the lists, as before."""
-    named = dict(r.get("authors") or {})
+    named = dict(r.get("authors") or {}) if "cosigner_author_unread" not in MUT else {}                          # MUTATION: whom a cosigner names is not read
     if r.get("author") is not None: named.setdefault(r["signer"], r["author"])
     return {k: ((None, a),) for k, a in named.items() if a is not None} or None
 
