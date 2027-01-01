@@ -2305,8 +2305,12 @@ def withdraws_as_author(by, before, r, t):
 def same_author(by, before, r, t, mine=None):
     """Row r is signed by the party that signed row t, each read at its own row (signs_as): any live device of a person for a row of that person,
     a key the room has seated as a machine for its own rows alone. A key that speaks for nobody is the party of a row it signed itself while it is
-    live (own_key_live)."""
+    live (own_key_live). Over a person's own list of keys "Only the key that signed an answer withdraws it" (CC 3.3.6.4): the keys are read, no person.
+    MUTATION list_answer_back_by_person: there too the person's."""
     k, s = r["signer"], t["signer"]
+    top = by.get(t.get("target") or t.get("of"))
+    over = t.get("obj") or (top.get("obj") if top is not None else None)
+    if kind_of(by, over) in SELF_KINDS and "list_answer_back_by_person" not in MUT: return k == s
     pr, pt = _party(signs_as(by, before, r) if mine is None else mine, k), _party(signs_as(by, before, t), s)
     if pr is not None and pr == pt: return True
     return pr is None and s == k and "own_key_refused" not in MUT and own_key_live(by, before, r)
@@ -2623,12 +2627,24 @@ def reseats(r, by):
     return r["kind"] == "offer" and c is not None and c["kind"] == "unseat"
 
 
+def objection_back(a, P, past):
+    """Objection `a` was taken back among P (a lift's own past) by the party that signed it, from any live device of a person: then it is none of the
+    lift's voices ("A person's live vote rows", CC 4.5.13). A withdrawal the lift does not have in its past changes nothing in it. MUTATION
+    withdrawn_objection_counts: an objection the lift names is a voice whatever its signer did after."""
+    if "withdrawn_objection_counts" in MUT: return False
+    ws = [w for w in P if w["kind"] == "withdraw" and w.get("target") == a["id"]]
+    if not ws: return False
+    by = {q["id"]: q for q in P}
+    return any(same_author(by, lambda x, y: past(x["id"], y["id"]), w, a) for w in ws)
+
+
 def objection_rows(r, P, past, v):
     """Of each signer in `v` (lift_voices), the own past of each objection of theirs that lift `r` names (own_past)."""
     rem = lifted(r, {q["id"]: q for q in P})
     out = {}
     for a in P:
-        if a["kind"] == "answer" and rem is not None and a.get("of") == rem["id"] and a.get("says") == "object" and a["id"] in r["names"] and a["signer"] in v:
+        if a["kind"] == "answer" and rem is not None and a.get("of") == rem["id"] and a.get("says") == "object" and a["id"] in r["names"] and a["signer"] in v \
+                and not objection_back(a, P, past):
             out.setdefault(a["signer"], []).append(own_past(P, past, a))
     return out
 
@@ -2643,7 +2659,7 @@ def lift_voices(r, P, past, by):
         # takedown on an immediate-removal basis is not objectable: the lift concludes nothing (CC 4.5.13)
         if not liftable_basis(rem): return None
         v = frozenset(a["signer"] for a in P if a["kind"] == "answer" and a.get("of") == rem["id"]
-                      and a.get("says") == "object" and a["id"] in r["names"])
+                      and a.get("says") == "object" and a["id"] in r["names"] and not objection_back(a, P, past))
         return v if "author_voice" in MUT else v - {rem["signer"]}
     if r["kind"] != "offer" or rem is None or rem["kind"] != "unseat" or not lone_removal(rem, P, past): return None
     # the same seat. The re-seating names the newest counted changes in its own past, as every roster row does (H4),
@@ -2653,7 +2669,7 @@ def lift_voices(r, P, past, by):
     # each objection by the end rule, through the key view (MUTATION lift_key_view_unread: every objection counts)
     kv = KEY_VIEW[-1] if "lift_key_view_unread" not in MUT else None
     v = frozenset(a["signer"] for a in P if a["kind"] == "answer" and a.get("of") == rem["id"] and a.get("says") == "object"
-                  and a["id"] in r["names"] and (kv is None or kv(a["id"], a["signer"])))
+                  and a["id"] in r["names"] and (kv is None or kv(a["id"], a["signer"])) and not objection_back(a, P, past))
     return v if "author_voice" in MUT else v - {rem["signer"]}      # MUTATION author_voice: the author's objection counts
 
 

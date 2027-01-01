@@ -88,6 +88,21 @@ CASES += [
 ]
 
 
+def taken_back(taker, known=True):
+    """m1, m3 and m4 object to m2's lone removal of AG; `taker` takes m1's objection back, in the lift's past or (`known` false) beside the lift."""
+    rows = objected("never", "m1"); l = rows[-1]
+    tb = out("tb", taker, "o_m1", ("o_m1", "am1c"))
+    return rows[:-1] + [tb, dict(l, names=tuple(l["names"]) + (("tb",) if known else ()))]
+
+
+CASES += [
+    ("m1 takes the objection back before the lift: two of four, not carried", taken_back("m1"), {"tb": T, "rs": F}, {("AG", "agent"): F}),
+    ("m1's second device takes it back: the same", taken_back("m1b"), {"tb": T, "rs": F}, {("AG", "agent"): F}),
+    ("another member takes it back: nothing, and the lift stands", taken_back("m3"), {"tb": F, "rs": T}, {("AG", "agent"): T}),
+    ("m1 takes it back, and the lift does not have that in its past: the lift stands as it was counted", taken_back("m1", False), {"tb": T, "rs": T}, {("AG", "agent"): T}),
+]
+
+
 # ---- a key that no list names, seated as a machine and as a member (4): the member's seat is in the base at all times, and the key never votes for it --
 def both(signers, end=None, seat=True):
     """The room of five (m1 to m4 and q) seats the key z as an agent and then as a member; `end`: its machine's seat is over (the room's count, or z's own
@@ -152,7 +167,7 @@ def check(orders=4):
 
 
 PLANTS = ("seated_key_ends_person", "seated_agent_speaks", "seated_end_gives_voice", "vote_read_at_count", "both_seats_out_of_base", "seated_unlisted_votes",
-          "leaving_by_signing_key", "leaving_both_kinds",
+          "leaving_by_signing_key", "leaving_both_kinds", "withdrawn_objection_counts",
           "w:ballot_back_by_key")     # `w:`: a planted break of window.py
 
 

@@ -148,7 +148,9 @@ recovery the person must be shown, read at the widening, which "is signed by the
 
 Answered on draft 2: the agent's set from the same rows as the list (2b); a room key as its voice, then its person (2d).
 
-Still asked:
-1. **An objection taken back, in a lift.** The kernel counts the objections a lift names, also one that its author has withdrawn in the lift's past. A ballot is
-   read otherwise: one that was withdrawn is not counted. Proposed: an objection withdrawn in the lift's own past is none of its voices. Nothing in this page
-   depends on it.
+Answered after draft 3: an objection that its signer's person withdrew is none of a lift's voices where the lift has the withdrawal in its past ("A person's live
+vote rows on one proposal that agree count as one voice", CC 4.5.13); one the lift does not know of changes nothing in it. Any live key of the person takes it
+back, and never a key the room has seated as a machine. On a person's own list of keys it is otherwise: "Only the key that signed an answer withdraws it"
+(CC 3.3.6.4).
+
+Nothing is still asked.
