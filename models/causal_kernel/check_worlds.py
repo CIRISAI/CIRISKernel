@@ -4,7 +4,8 @@
 Part 3 of "When the scenes are enough" (ROADMAP.md). The cases of check_key_in_room.py are written by hand; here nobody chooses the worlds.
 
 THE ROOM. g is private and has three persons p1, p2, p3, founded by all three; p1 and p2 hold `moderate`. The agent's key is A. p1 has a list of keys with a
-second device d1. The START varies: A is on p1's list (by a row that names no record of A), or on no list.
+second device d1. The START varies: A is on p1's list (by a row that names no record of A), or on no list. A's own record, which says that it is an agent, is held in
+every world and named by no row.
 
 THE EVENTS, each one row (the lift also has the two objections that carry it):
     ea    the room's count (p2, p3) admits A as an agent, with A's own signature      en    the same admission without A's consent
@@ -155,10 +156,11 @@ G = ST.found("g", "p1", ("p1", "p2", "p3"), {"moderate": ("p1", "p2")}, cosigner
 SP = ST.offer("Sp", "p1", ("p1",), "self", "@", "self")
 AD1 = add_to_list("ad1", "d1", ("p1",), ("Sp",))
 AA = add_to_list("aA", "A", ("p1", "d1"), ("ad1",))
+RA = ST.offer("rA", "A", "A", "registered", "A", "self", identity=("agent",))      # A's own record, held and named by no row: no reader counts a row whose signer's record it lacks
 
 
 def base_rows(start):
-    return [G, SP, AD1] + ([AA] if start else [])
+    return [G, SP, AD1, RA] + ([AA] if start else [])
 
 
 def list_ids(start):
@@ -509,7 +511,7 @@ def batch_check(n, sample=40):
 
 
 # ---- the planted breaks -----------------------------------------------------------------------------------------------------------------------
-PLANTS = ("seated_key_ends_person", "seated_agent_speaks", "seated_end_gives_voice", "both_seats_out_of_base", "seated_unlisted_votes", "leaving_both_kinds",
+PLANTS = ("own_machine_unread", "seated_key_ends_person", "seated_agent_speaks", "seated_end_gives_voice", "both_seats_out_of_base", "seated_unlisted_votes", "leaving_both_kinds",
           "any_word_types_seat", "seated_key_own_seat", "seat_goes_with_key", "stranger_evicts", "leaving_of_named_key",
           "m:machine_seat_by_list", "m:ended_machine_leaf")     # `m:`: a planted break of mls.py
 # Breaks of the model's switches that these worlds have no event for. Each was run over every world of up to 3 events and changed no answer: they are about an

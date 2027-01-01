@@ -156,7 +156,7 @@ the author of content a host asks `seat::machine_seated_in`.
 ## 8. The acceptance cases
 
 The eleven checks of CIRISConstitution#335, each over every world a generator makes and not only on hand-written ones. `check_worlds.py` makes every room of three
-persons and one agent's key with up to three events among twelve, each event with every past it can have: 5,072 worlds. Ten of the eleven sentences hold in every
+persons and one agent's key with up to three events among twelve, each event with every past it can have: 5,072 worlds. The agent's own record is held in each, and no row names it. Ten of the eleven sentences hold in every
 one; the one on a further key of an agent waits for that reading. Two more hold in every one: a removal from a person's list moves no base and leaves the removed key no vote and no
 leaving for the person's seat, and a list that never had the key removes nothing. The crate reads the same worlds and gives the same answers. In short: a seated key, and a further
 key of a seated agent, adds no voice; no seating and no end of a machine's seat moves a base or changes whose voice a set of signatures gives; the key is
