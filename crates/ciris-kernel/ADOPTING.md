@@ -2958,8 +2958,11 @@ lone act and its receipt, a window, an election, a grant placed at the room, and
   **State it also where it is the signing key itself** (0.19.1). Older rows are signed so by every device. The kernel reads such a row of a key that a person's list has as the
   person's, unless the key had an identity of its own (a first record that it signed as itself: a person's, an agent's or a node's): then it is that identity's. 0.19.0 read it as nobody's, so a host on 0.19.0 states
   `None` there; take that out with 0.19.1. What you hold decides where the row's past says nothing, so give the kernel the lists and the first records of the key as for any row.
-  An act that names a person is read by that person's list alone, so leave no other person's list out of the rows for it. `None` says nothing, and the row is
-  read by its signer alone, as before. State it on a row whose bytes name an author; on a counted row (several statements over one payload) state `None`, and read a
+  A row that names a person is read by that person's list alone, an act and (from 0.20.0) a vote alike, so leave no other person's list out of the rows for it. `None` says
+  nothing, and the row is read by its signer alone, as before.
+- **`SeatRow::cosigner_author(key)`, on a counted row** (0.20.0): whom that cosigner signs as, the `iss` of its own statement over the row. Default `None`: the signature is read by
+  the lists of keys, as before, and then a key that two persons' lists hold is no voice. Stated, the signature is the named person's voice where that person's list has the
+  key. One key is at most one voice of one answer of a count, whichever persons its rows name. State it on a row whose bytes name an author; on a counted row (several statements over one payload) state `None`, and read a
   statement whose `iss` is not its key's with `seat::Persons::statement_voice`, as now.
 - **`SeatRow::held_kinds(key)`, on a row that seats a key in a room** (an admission, or the founding record for each key it lists). `Some((node, agent))`: what the FIRST RECORDS of
   that key that you hold say, all together: `node` and `agent` are true only where EVERY one of them says node or agent, and say which was said. `Some((false, false))` where one of
