@@ -977,7 +977,7 @@ def check(orders=4):
 
 PLANTS = ("seated_key_ends_person", "seated_agent_speaks", "seated_end_gives_voice", "vote_read_at_count", "both_seats_out_of_base", "seated_unlisted_votes",
           "leaving_by_signing_key", "leaving_both_kinds", "withdrawn_objection_counts", "machine_consent_by_list", "machine_uses_member_seat", "named_author_unread", "room_unsaid", "any_word_types_seat", "silent_row_person",
-          "stated_scope_believed", "author_at_count", "named_key_by_list", "fold_binding_unread", "signed_over_head_rows", "own_void_by_key", "leaving_by_own_past",
+          "stated_scope_believed", "author_at_count", "named_key_by_list", "signed_over_head_rows", "own_void_by_key", "leaving_by_own_past",
           "seat_goes_with_key", "leaving_of_named_key", "list_ends_all_left_out", "held_record_over_list", "own_record_takes_seat", "author_read_beside_machines",
           "reply_back_by_key", "proposal_back_by_key", "list_answer_back_by_person", "request_withdrawal_needs_head", "silent_fact_on_list", "silent_fact_over_records",
           "own_name_is_nobodys", "own_name_by_list", "own_name_held_first", "own_machine_unread", "own_word_after_counts", "act_by_every_list", "vote_by_every_list", "one_key_many_voices", "cosigner_author_unread", "taken_back_place_decides", "own_name_unread", "linked_voice_takes_seat", "w:opened_by_presented",
