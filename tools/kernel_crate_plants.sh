@@ -3692,7 +3692,7 @@ plant "keeps: a family under founder_only is counted over its members" src/seat.
                 let mut founders'
 plant "keeps: the lock stops a keeps row" src/seat/vote.rs 'LockClass { class: "keeps", may_conclude: true,' 'LockClass { class: "keeps", may_conclude: false,'
 # the end a duty seat's own row states closes by a held row and a landing (CC 4.5.13, models/causal_kernel/SEAT_END.md): the plants of check_seat_end.py
-plant "seat end: a landing closes nothing (seat_end_unread)" src/seat.rs '            seat_end_closed(c, law, spec, &by)' '            BTreeSet::new()'
+plant "seat end: a landing closes nothing (seat_end_unread)" src/seat.rs '            seat_end_closed(&c.g, cs, law, spec, &by)' '            BTreeSet::new()'
 plant "seat end: a held row before the end counts (seat_end_before_unread)" src/seat.rs '        if at < end || !counts(h) {' '        if !counts(h) {'
 plant "seat end: any key signs the held row (seat_end_non_member)" src/seat.rs '        if pp.voices(&BTreeSet::from([h.signer().clone()]), &mem).is_empty() {' '        if false && pp.voices(&BTreeSet::from([h.signer().clone()]), &mem).is_empty() {'
 plant "seat end: the landing by another key than the held row's (seat_end_any_signer)" src/seat.rs '                && l.signer() == h.signer()
@@ -3713,16 +3713,16 @@ plant "deputy: an edge not accepted counts (deputy_accept_unread)" src/seat.rs '
 plant "deputy: an edge of another duty counts (deputy_scope_unread)" src/seat.rs '        if !e.scope().is_some_and(|s| covers(s.as_ref(), duty)) {' '        if false && !e.scope().is_some_and(|s| covers(s.as_ref(), duty)) {'
 plant "deputy: a further delegation needs no grant (deputy_sub_unread)" src/seat.rs '            if !up.sub() {' '            if false && !up.sub() {'
 plant "deputy: a chain of any depth counts (deputy_depth_unread)" src/seat.rs '        if chain.len() >= law.depth {' '        if false && chain.len() >= law.depth {'
+plant "deputy: an edge whose stated end a landing closed counts (deputy_edge_end_unread)" src/seat.rs '    if chain.iter().any(|e| closed_edges.contains(e.id())) {' '    if false && chain.iter().any(|e| closed_edges.contains(e.id())) {'
 plant "deputy: a withdrawn edge counts (deputy_withdrawal_unread)" src/seat.rs '        if acts_for_in(p, law, spec, w.signer(), w.id(), obj, &ends, false, cache) {' '        if false && acts_for_in(p, law, spec, w.signer(), w.id(), obj, &ends, false, cache) {'
 plant "deputy: the seat need not be live at the head (deputy_seat_live_unread)" src/seat.rs '    acts_for_in(p, law, spec, top.signer(), r.id(), obj, &holds, false, cache) // else `deputy_under_not_held`' '    true // else `deputy_under_not_held`'
 # any other window of a locked room is stopped (CC 4.5.13, the cell `window:{state}`; models/causal_kernel/LOCK_WINDOWS.md): the plants of check_lock_windows.py
 plant "lock: any other window of the room concludes (lock_window_all_exempt)" src/seat/vote.rs '        class: "other_window",
         may_conclude: false,' '        class: "other_window",
         may_conclude: true,'
-plant "lock: the members' fallback on a report is stopped (lock_fallback_stopped)" src/window.rs '        && !fallback_window(o, &|i: &R::Id| p.get(i), law)' '        && true'
-plant "lock: the election's ballot window and grace are stopped (lock_election_window_stopped)" src/seat/vote.rs '    if election {
-        "window_row"' '    if false && election {
-        "window_row"'
+plant "lock: every window is stopped (lock_every_window_stopped)" src/window.rs '        && stopped_window(o, &|i: &R::Id| p.get(i), law)' '        && true'
+plant "lock: the election's ballot window and grace are stopped (lock_election_window_stopped)" src/seat/vote.rs '    if election || seat {' '    if seat {'
+plant "lock: the end a seat's row states is stopped (lock_seat_end_window_stopped)" src/seat/vote.rs '    if election || seat {' '    if election {'
 
 # what a report is after a withhold (REPORTS.md): the plants of check_reports.py; tests/moderation.rs holds the crate to its cases
 plant "reports: an unvoted second report removes an item whose other report was voted on (r10_no_inherit)" src/moderation.rs 'filter(|&o| counted(o) && count_answers(k, o))' 'filter(|&o| counted(o) && count_answers(k, o) && k == o)'

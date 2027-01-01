@@ -5423,19 +5423,18 @@ fn own_keys<R: SeatRow>(by: &BTreeMap<&R::Id, &R>, obj: &ObjOf<R>) -> BTreeSet<R
 
 /// The seating rows whose stated end a landing has closed (CC 4.5.13: "The end a seat's own row states closes by the same two rows, the held row
 /// naming the seating row. That end has run when the held row's `asserted_at` is not before it, and no node's clock is read. Until that landing
-/// the seat stands for every row, and the landing is an end read at the head it names."). A held row ([`SeatRow::window_seat`]) of a seating
+/// the seat stands for every row"; the landing names no head, answer 2 of the Constitution session of 2027-01-01 on CIRISConstitution#338: it is an end as a holder's withdrawal of the seat's row is, read in the rows that have it in their past). A held row ([`SeatRow::window_seat`]) of a seating
 /// offer whose [`SeatRow::expires`] the held row's [`SeatRow::asserted`] is not before (an instant missing: not run), signed by a member of the
 /// room at the newest counted changes of the held row's own past; a landing ([`SeatKind::WindowLanded`], [`SeatRow::window_held`]) signed by the
-/// same key. Each roster is read over the rows in the held row's own past alone, so a reading below this one holds fewer rows and ends. The
+/// same key, that of the held row's person (answer 3). The rows are `cs`, concluded, of graph `g`: the seats read them all, an act's deputy chain reads its own past. Each roster is read over the rows in the held row's own past alone, so a reading below this one holds fewer rows and ends. The
 /// Python twin is `seat.seat_end_closed`.
 fn seat_end_closed<'a, R: SeatRow, S: CutSpec<R>>(
-    c: &Concluded<'a, R>,
+    g: &Graph<'a, R>,
+    cs: &[usize],
     law: &SeatLaw,
     spec: &S,
     by: &BTreeMap<&'a R::Id, &'a R>,
 ) -> BTreeSet<R::Id> {
-    let g = &c.g;
-    let cs = c.cs();
     let mut out = BTreeSet::new();
     let kv = spec.key_view();
     let counts = |q: &R| kv.is_none_or(|kv| kv.counts(q.id(), q.signer()));
@@ -5445,7 +5444,10 @@ fn seat_end_closed<'a, R: SeatRow, S: CutSpec<R>>(
             continue;
         }
         let Some(seat) = h.window_seat() else { continue };
-        let Some(s) = by.get(seat).copied().filter(|s| s.seat_kind() == SeatKind::Offer && c.concluded_id(s.id()))
+        let Some(s) = by
+            .get(seat)
+            .copied()
+            .filter(|s| s.seat_kind() == SeatKind::Offer && g.idx(s.id()).is_some_and(|si| cs.contains(&si)))
         else {
             continue;
         };
@@ -5696,7 +5698,7 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
         let cs = c.cs();
         // the duty seats whose own row states an end that a landing has closed (CC 4.5.13; `seat.py` `seat_end_closed`): they end as a withdrawal ends them
         let closed_ends = if cs.iter().any(|&i| g.row(i).window_seat().is_some()) {
-            seat_end_closed(c, law, spec, &by)
+            seat_end_closed(&c.g, cs, law, spec, &by)
         } else {
             BTreeSet::new()
         };
@@ -14559,6 +14561,11 @@ fn deputy_act_counts<R: SeatRow, S: CutSpec<R>>(
         }
         chain.push(e);
         at = e.under().and_then(|u| by.get(u).copied());
+    }
+    // the end an edge's own row states closes as a seat's stated end does (answer 7): a landing in the act's past ends the edge for it
+    let closed_edges = seat_end_closed(p.graph(), p.ancestors(), law, spec, &by);
+    if chain.iter().any(|e| closed_edges.contains(e.id())) {
+        return false; // `deputy_edge_ended`
     }
     // the chain ends at a seat row (not a deputy's edge) held in the past
     let (Some(first), Some(top), Some(_seat)) = (chain.first().copied(), chain.last().copied(), at) else {

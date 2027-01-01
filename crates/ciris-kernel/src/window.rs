@@ -307,11 +307,15 @@ fn target_only_assents<'r, R: WindowRow + 'r, S: CutSpec<R>>(
         || (law.acts.is_some() && bound_family(law, get, o).is_some_and(|f| spec.target_assents(f)))
 }
 
-/// Whether opener `o` opens the members' fallback on a report (CC 4.5.13): the window `moderation_fallback`, or, where the law binds acts, the
-/// act the acts table binds it to has the policy row `moderation_action`. The one window of a community the lock lets land. `seat.py` `window_class`.
-fn fallback_window<'r, R: WindowRow + 'r>(o: &'r R, get: &dyn Fn(&R::Id) -> Option<&'r R>, law: &'r SeatLaw) -> bool {
-    o.window().is_some_and(|n| n.as_ref() == "moderation_fallback")
-        || (law.acts.is_some() && bound_family(law, get, o) == Some("moderation_action"))
+/// Whether opener `o` opens one of the four windows the lock stops (CC 4.5.13; the Constitution session's answers of 2027-01-01 on CIRISConstitution#338,
+/// answer 5): `default_content`, `default_standing`, `default_irreversible` and `community_invite`, by the window's name (before any `@`), or, where the law
+/// binds acts, by the policy row the acts table binds the opener to. The others go on in a locked room: the members' fallback on a report, the members'
+/// check on a holder's act (answer 4). `seat.py` `window_class`.
+fn stopped_window<'r, R: WindowRow + 'r>(o: &'r R, get: &dyn Fn(&R::Id) -> Option<&'r R>, law: &'r SeatLaw) -> bool {
+    const STOPPED: [&str; 4] = ["default_content", "default_standing", "default_irreversible", "community_invite"];
+    let named = |n: &str| STOPPED.contains(&n.split('@').next().unwrap_or(""));
+    o.window().is_some_and(|n| named(n.as_ref()))
+        || (law.acts.is_some() && bound_family(law, get, o).is_some_and(named))
 }
 
 /// An opener's table: where the law binds acts and the caller gives the families, the family the acts table binds it
@@ -1216,10 +1220,10 @@ fn rule_with<R: WindowRow, S: CutSpec<R>>(
         return Some(Ok(any || seated(r, &rows, &past, law, spec, &ms, duties(scope, &ms, &none), &obj)));
     }
     let Some(o) = r.of().and_then(|o| p.get(o)) else { return Some(Ok(false)) };
-    // CC 4.5.13, the lock: a receipt or a landing of any window of the room but the members' fallback on a report, with the lock in its causal
+    // CC 4.5.13, the lock: a receipt or a landing of one of the four windows the lock stops, with the lock in its causal
     // past, concludes nothing (`community_locked`): what was proposed before the room locked does not land after it. `seat.py` `window_class`
     if matches!(k, WinKind::Receipt | WinKind::Landing)
-        && !fallback_window(o, &|i: &R::Id| p.get(i), law)
+        && stopped_window(o, &|i: &R::Id| p.get(i), law)
         && seat::lock_stops_window(p, law, spec, r)
     {
         return Some(Ok(false));

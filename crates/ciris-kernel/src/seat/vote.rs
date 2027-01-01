@@ -763,15 +763,17 @@ fn window_room<'a, R: SeatRow + 'a>(p: &crate::layers::Past<'_, 'a, R>, r: &R) -
 /// `data/lock_table.tsv`). The members' fallback on a report is no such row here: its receipt and landing are window rows
 /// ([`crate::window::rule`]), which ask [`LOCK_CLASSES`] `other_window` themselves unless they are the fallback's. `seat.py` `window_class`.
 fn window_class<'a, R: SeatRow + 'a>(r: &R, get: &dyn Fn(&R::Id) -> Option<&'a R>) -> &'static str {
-    let election = if r.seat_kind() == SeatKind::WindowLanded {
+    // an election's window, or the end a seat's row (a deputy's edge) states: both go on in a locked room (answers 4 and 5 of the Constitution
+    // session of 2027-01-01 on CIRISConstitution#338; the model's `window_class`)
+    let (election, seat) = if r.seat_kind() == SeatKind::WindowLanded {
         match r.window_held().and_then(get) {
-            Some(h) => h.election_id().is_some(),
-            None => r.election_id().is_some(),
+            Some(h) => (h.election_id().is_some(), h.window_seat().is_some()),
+            None => (r.election_id().is_some(), false),
         }
     } else {
-        r.election_id().is_some()
+        (r.election_id().is_some(), r.window_seat().is_some())
     };
-    if election {
+    if election || seat {
         "window_row"
     } else {
         "other_window"
