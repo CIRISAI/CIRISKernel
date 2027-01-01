@@ -354,6 +354,8 @@ pub struct TRow {
     pub win_held: Option<String>,
     /// A held row of a seat's end: the seating row it names (the model's `seat`).
     pub win_seat: Option<String>,
+    /// A deputy's act: the edge it acts under (the model's `under_edge`).
+    pub under_edge: Option<String>,
     /// A membership acceptance's or decline's proposal (`refs.answers`).
     pub answers: Option<String>,
     pub target: Option<String>,
@@ -538,6 +540,7 @@ impl TRow {
             win_cand: if matches!(m.get("cand"), Some(J::Str(_))) { opt(&m, "cand") } else { None },
             win_held: if matches!(m.get("held"), Some(J::Str(_))) { opt(&m, "held") } else { None },
             win_seat: if matches!(m.get("seat"), Some(J::Str(_))) { opt(&m, "seat") } else { None },
+            under_edge: if matches!(m.get("under_edge"), Some(J::Str(_))) { opt(&m, "under_edge") } else { None },
             // a self roster's vote (the model's `answer` row over a roster) answers the proposal its `of` names
             answers: opt(&m, "answers").or_else(|| {
                 let vote = matches!(m.get("kind"), Some(J::Str(k)) if k == "answer")
@@ -926,6 +929,9 @@ impl SeatRow for TRow {
     }
     fn window_seat(&self) -> Option<&String> {
         self.win_seat.as_ref()
+    }
+    fn under_edge(&self) -> Option<&String> {
+        self.under_edge.as_ref()
     }
     fn cites(&self) -> &[String] {
         &self.cites

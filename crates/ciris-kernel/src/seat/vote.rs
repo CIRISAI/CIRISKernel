@@ -270,6 +270,8 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
                 && matches!(c.conf(), Some(super::Conf::Own | super::Conf::Group))
                 && c.to().len() == 1
                 && c.scope().is_some_and(|sc| !roster(sc) && self.law.is_duty(sc.as_ref(), &decl))
+                && !(c.under().is_some()
+                    && !super::under_root_get(&|i: &R::Id| self.c.g.idx(i).map(|x| self.row(x)), *c))
         }) {
             // a conferral counted beside a newer counted change of the room (neither in the other's past) is void on the line, and of two
             // tips neither may stand: only a conferral no counted change of the room is concurrent with is a candidate (`seat.py`)
@@ -278,7 +280,9 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
                 qi != ci
                     && !g_.in_past(qi, ci)
                     && !g_.in_past(ci, qi)
-                    && super::change(self.law, self.row(qi), &room, Some(decl.as_slice()))
+                    && super::change(self.law, self.row(qi), &room, Some(decl.as_slice()), &|i: &R::Id| {
+                        g_.idx(i).map(|x| g_.row(x))
+                    })
             }) {
                 continue;
             }
@@ -384,6 +388,13 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
             let decl: Vec<&str> =
                 self.row(gi).duties().iter().map(|d| d.as_ref()).filter(|d| !roster_word(d)).collect();
             if self.law.roster_seats.iter().any(|x| x == sc.as_ref()) || !self.law.is_duty(sc.as_ref(), &decl) {
+                continue;
+            }
+            // a deputy's edge seats nobody (CC 4.5.5): no seating row of an election
+            if r.under().is_some()
+                && matches!(r.conf(), Some(super::Conf::Own | super::Conf::Seat))
+                && !super::under_root_get(&|i: &R::Id| self.c.g.idx(i).map(|x| self.row(x)), r)
+            {
                 continue;
             }
             let said = |k: &R::Key| {

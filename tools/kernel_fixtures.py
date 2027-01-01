@@ -844,6 +844,11 @@ def seat_cases():
     for _cid, _name, rows, asks, _rule, fl in SEC.CASES:
         record(FX.name_landings(rows), A.SEAT, [(k, sc, FX.OBJ) for k, sc, _ in asks if sc not in ("stands", "concludes")],
                law={"lock": "text", "early_close": fl.get("early", "off")}, facts={"election": True})
+    # a deputy's act counts under the seat it hangs from (CC 4.5.4): check_deputy_act.py's cases, under the window rule
+    import check_deputy_act as DAC
+    cur["law"] = lawof(DAC)
+    for _cid, _name, rows, _asks, _rule, _fl in DAC.CASES:
+        record(rows, A.WIN)
     # a met count is final against its members (CC 2.7.5): check_counted_voice.py's cases, under the seat rule
     import check_counted_voice as CVC
     cur["law"] = lawof(CVC)
