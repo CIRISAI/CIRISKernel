@@ -225,6 +225,7 @@ GROUP_CHECKS = {
     "family_lone_admit.json": ['check_family_lone_admit'],
     "author_device.json": ['check_author_device'],
     "links.json": ['check_links'],
+    "worlds.json": ['check_worlds'],
     "node_claims.json": ['check_node_claims'],
     "acts_person.json": ['check_acts_by_person'],
     "key_kind.json": ['check_key_kind'],
@@ -2158,6 +2159,8 @@ def main():
     dump("family_lone_admit.json", under("family_lone_admit.json", lambda: family_lone_admit_cases()), out)
     dump("author_device.json", under("author_device.json", lambda: author_device_cases()), out)
     dump("links.json", under("links.json", lambda: links_cases()), out)
+    import check_worlds as WLC
+    dump("worlds.json", under("worlds.json", lambda: WLC.fixture(with_refs)), out)
     dump("node_claims.json", under("node_claims.json", lambda: node_claims_cases()), out)
     dump("acts_person.json", under("acts_person.json", lambda: acts_person_cases()), out)
     dump("key_kind.json", under("key_kind.json", lambda: key_kind_cases()), out)

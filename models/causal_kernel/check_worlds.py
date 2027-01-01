@@ -315,6 +315,27 @@ def full(start, po):
     return R
 
 
+def record(start, po, with_refs):
+    """One world as the crate reads it (tests/worlds.rs): its rows with the probes, the vouches and the note, and what the model answers over all of them, concluded
+    as a host concludes them (seat.concluded_linked): the rows that conclude, who holds which seat, the roster's two parts, and the leaves of the call group."""
+    R = core(start, po)
+    rows = list(R.rows) + probe_rows(start, po, R)
+    ST.forget_memos()
+    S = ST.concluded_linked(CK.kept(rows), CR.RULE)
+    Q, refs = ST.Seats(S), {}
+    return {"name": "%s; %s" % ("A is on p1's list" if start else "A is on no list", "; ".join("%s after %s" % (e, "+".join(p) or "-") for e, p in po) or "nothing"),
+            "rows": with_refs(rows, refs), "refs": refs, "concluded": sorted(r["id"] for r in rows if S.C.get(r["id"])),
+            "holders": {s: sorted(Q.holders(s, "g")) for s in ("member", "agent", "moderate")},
+            "persons": sorted(Q.roster_keys("g", False)), "machines": sorted(Q.roster_keys("g", True)), "leaves": list(M.members_at(S, "g", "nn"))}
+
+
+def fixture(with_refs, n=2, sample=150):
+    """The fixture `worlds.json`: every world of up to `n` events in both starts, and `sample` of the worlds with one event more."""
+    small = [(s, p) for s in (False, True) for p in worlds(n)[0]]
+    more = [(s, p) for s in (False, True) for p in worlds(n + 1)[0] if len(p) == n + 1]
+    return {"cases": [record(s, p, with_refs) for s, p in small + random.Random(11).sample(more, min(sample, len(more)))]}
+
+
 # ---- the sentences ----------------------------------------------------------------------------------------------------------------------------
 STATS = {"exception": 0, "compared": 0, "alike": 0, "unlike": 0}
 
