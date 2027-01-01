@@ -594,7 +594,19 @@ def R5(i, holders, signers):
     return nxt(i, "b0", holders, signers, recovery={h: "r:" + h for h in holders})
 
 
+# a recovery is a voice of its recovering holder when the self-forked are told (recovery_exempt): b0, a sibling s1 of the recovery rc (h1 and
+# h2 sign s1; h3's recovery key recovers h3 to h3z at b0, and h1 and h2 build c1 on the recovery). h3 is a voice of rc only; s1, which h3
+# did not sign, is void by T because h1 and h2, who hold the most there, built on the other side (#220)
+_REC3 = lambda hs: {h: "r:" + h for h in hs}
+_XB0 = dict(B0, recovery=_REC3(H3))
+_XS1 = nxt("s1", "b0", H3, ("h1", "h2"), recovery=_REC3(H3))
+_XR0 = nxt("r0", "b0", ("h1", "h2", "h3z"), ("r:h3",), recovers=("h3", "h3z"), recovery=_REC3(("h1", "h2", "h3z")))
+_XC1 = nxt("c1", "r0", ("h1", "h2", "h3z"), ("h1", "h2"), version=2, recovery=_REC3(("h1", "h2", "h3z")))
+
 CASES += [
+    ("recovery", "a sibling of a recovery that h1 and h2 built on is void by T, where the recovery is counted as its recovering "
+                 "holder's voice (recovery_exempt)", [_XB0, _XS1, _XR0, _XC1], (), (), RD(anchor="b0", acks=("c1",)),
+     {"concluded": {"s1": T, "r0": T, "c1": T}, "void": {"s1"}}),
     ("rule5", "two siblings each remove h3, and one needs h3's own voice for its count (h2 and h3 of three), the other does not (all "
               "three): the dependent one falls and the reader is at the other", [B0, R5("s0", ("h1", "h2"), ("h2", "h3")), R5("s1", ("h1", "h2"), H3)],
      (), (), RD(anchor="b0", acks=("s0", "s1")), {"concluded": {"s0": T, "s1": T}, "heads": ("s1",), "holders": {"h1", "h2"}}),
@@ -1569,7 +1581,7 @@ PLANTS = ("rule5_unread", "rotation_first_only", "rotation_all_or_none", "bound_
           "family_unread", "commitments_unread", "recovery_other_seat", "spent_unread", "fold_common", "fold_union",
           "charter_folds", "anchor_unread", "ack_per_bundle", "root_sf_unread", "root_t_unread",
           "grant_count_unread", "grant_charter_unread", "grant_scope_unread", "recovery_fork_both", "joins_fork_both",
-          "grant_head_unread", "join_common_base", "recovery_t_unread",
+          "grant_head_unread", "join_common_base", "recovery_t_unread", "join_union", "charter_part", "recovery_exempt",
           "join_void_prev_blocks", "grant_antichain_unread", "regime_reads_commitments", "reader_line_unread",
           "recovery_holders_slice", "recovery_seats_slice", "settler_holders_slice", "settler_seats_slice",
           "settler_recovery_slice",

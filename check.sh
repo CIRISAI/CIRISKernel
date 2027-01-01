@@ -120,7 +120,7 @@ shard_set models_c \
   accord_halt ties manifest audience rootplace loneacts presenter readeralike contactend lonesil amend \
   readmit lockwld verifyjoin time ranked purge pollcount parents locktab lockcls famtable diverge \
   conferral authdev m_planes m_recall_union m_regime m_revision m_revoke_all m_signers m_study \
-  m_withdraws keyinroom onereading shapes worlds planted
+  m_withdraws keyinroom onereading shapes worlds planted kvectors
 
 skipped=0
 declare -A SEEN
@@ -284,6 +284,7 @@ step "key_plane_model (writer's keys)"    keyplane  python3 -I models/key_plane/
 step "divergence list (counts)"           diverge   python3 -I tools/divergence_counts.py
 step "plants name text that is there"   targets   python3 -I tools/kernel_plants_targets.py
 step "every break is planted (source)"  planted   python3 -I tools/breaks_planted.py
+step "kernel_vectors (the neutral cases, #224)" kvectors python3 -I tools/kernel_vectors.py --check
 # the three tables about this repository (data/README.md): each is held to the pages and the code it was read from
 step "claims table (data/claims.tsv)"     claims    python3 -I tools/claims_table.py --check
 step "ties table (data/ties.tsv)"         ties      python3 -I tools/ties_table.py --check

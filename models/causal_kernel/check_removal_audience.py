@@ -134,6 +134,11 @@ CASES = [
      BASE + [KP.evict("eg", "S", "k1", ("k2", "k3"), ("a3",))],
      [dict(r, removal_target="k1") if r["id"] == "prop" else r for r in with_target(rows_over(), "k1")],
      {"prop": (("k1",), ())}),
+    ("a held row of the removal that is placed nowhere (a window row at the commons) gives the row that names it nothing: "
+     "an objection naming only it is not owed to the removed key or its node", BASE + [E3],
+     with_target(rows_over()) + [row("uw", "window:held", "federation", signer="k1", names=["prop"]),
+                                 row("ans_u", "objection:raised", "self", signer="k1", names=["uw"])],
+     {"prop": (("k3", "n3"), ()), "ans_u": ((), ("k3", "n3"))}),
     ("a stranger's proposal naming n3 (the victim's node): n3 is owed those rows, the stranger gains nothing of the "
      "victim's", BASE + [E3, T],
      [row("sp", "identity:occurrence_revocation", "self", signer="t1", kind="unseat", obj="T", to=("n3",),
@@ -299,7 +304,7 @@ def check_named_within():
 PLANTS = [
     ("owed_unread", "cases"), ("owed_target_unread", "cases"), ("owed_window_unread", "cases"),
     ("owed_answers_unread", "cases"), ("owed_withdrawals_unread", "cases"), ("owed_answers_extras_only", "cases"),
-    ("owed_any_row", "cases"), ("owed_any_family", "cases"),
+    ("owed_any_row", "cases"), ("owed_any_family", "cases"), ("owed_unplaced", "cases"),
     ("nodes_ever_live_only", "cases"),  ("nodes_ever_sold_kept", "cases"),
     ("person_keys_ever_live_only", "cases"),
 ]
@@ -329,7 +334,8 @@ def fixture(with_refs):
                 for p in ("k1", "t1")}
         cases.append({"name": name, "rows": with_refs(seat_rows, refs), "refs": refs, "arows": arows, "ever": ever,
                       "people": list(PEOPLE),
-                      "answers": {i: [a, list(r)] for i, (a, r) in answer(seat_rows, arows).items()}})
+                      "answers": {i: [a, list(r)] for i, (a, r) in answer(seat_rows, arows).items()
+                                  if a not in ("refused", "undecided")}})         # (a row placed nowhere has no audience to compare)
     out = room_answers(("dn",))
     room = {"roster": {k: sorted(v) for k, v in ROOM_ROSTER.items()}, "extra": ["dn"],
             "arows": ROOM_ROWS, "at_head": {"rp": ["a", "b", "c", "d"]},
