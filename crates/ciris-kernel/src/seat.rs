@@ -5041,6 +5041,8 @@ fn signs_by_past<'s, 'r: 's, R: SeatRow, S: CutSpec<R>>(
         if let Some(v) = memo.borrow().get(w.id()) {
             return v.clone();
         }
+        // (a row about a list of keys is read by its own past alone: that list is what a link is read from, and to read it from everything held would ask it of itself)
+        let by = |i: &R::Id| rows.iter().copied().find(|q| q.id() == i).map(|q| -> &'s R { q });
         let beside = w.seat_kind() == SeatKind::Withdraw
             && lists
                 .get_or_init(|| {
@@ -5049,7 +5051,8 @@ fn signs_by_past<'s, 'r: 's, R: SeatRow, S: CutSpec<R>>(
                     all.filter(|q| of_list(law, &|i: &R::Id| by.get(i).copied(), *q)).collect()
                 })
                 .iter()
-                .any(|q| q.id() != w.id() && !past(q.id(), w.id()));
+                .any(|q| q.id() != w.id() && !past(q.id(), w.id()))
+            && !of_list(law, &by, w);
         if beside {
             let set = held.get_or_init(|| concluded_in(spec.order(), rows.iter().map(|q| -> &'s R { q })));
             if let Some(at) = set.g.idx(w.id()) {
