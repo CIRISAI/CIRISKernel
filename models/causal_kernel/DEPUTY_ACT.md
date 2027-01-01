@@ -26,7 +26,9 @@ count. An act at the withdrawal's head, at an older head or at a concurrent one 
 
 ## The new fact
 
-An act row states the edge it acts under: `acts_under` in the model, `SeatRow::acts_under` on the host's row trait (the crate), default none, so a
+(Named `under_edge`. `acts_under` is taken: `agent_consent.acts_under` asks whether an agent's row acts under its owner's trace consent. `via`, on the conferral and standing rows, is the same fact for a deputy's act in the node-standing reading, and a name a host row would then have twice on two traits; `SeatRow` gets its own.)
+
+An act row states the edge it acts under: `under_edge` in the model, `SeatRow::under_edge` on the host's row trait (the crate), default none, so a
 host that fills nothing reads as before 0.20: no act is a deputy's. The row names that edge among the rows it names, so it waits for it.
 
 ## The rules
@@ -65,10 +67,17 @@ can name only a row that concluded), and it still seats nobody: `Seats` reads no
 election, no own conferral and no change of the room's roster heads (`deputy_edge`). Every answer of `check_duty_seats.py` (who holds which seat)
 is unchanged; the one difference is that the edge row is now a concluded row.
 
+## One reading, twice
+
+`conferral_end.py` (E6.depth, E6.no_sub, E6.upstream) reads the same two rules, depth and `sub_delegation`, over a node standing's deputy acts
+(`via`, `deputy_depth`). The two read different rows (an act with `via` and a flag, here an offer with `under`, a scope and `sub`), so this page
+does not call the one from the other. They are two copies of "a chain of at most five edges, each onward hop granted by the edge above it"; to
+join them is a change of the shared rows, and it is left to the coordinator (the round of the DRY consolidation).
+
 ## Asked
 
 1. Which wire role carries the edge an act acts under? The text says an edge names the edge it hangs from in `refs.also.under`, and does not say
-   how an act names its own edge. The model reads one row named by the act (`acts_under`); a host would write `refs.also.under` on the act as
+   how an act names its own edge. The model reads one row named by the act (`under_edge`); a host would write `refs.also.under` on the act as
    well, if that is the answer.
 2. The edge's own stated end (`expires_at` on an edge): "no sentence says which instant that end is read against" (CC 8.3.4). Not built.
 3. Which acts of a holder may a deputy do? The text says "A deputy's act". The model gives a deputy every act a holder does alone, covered by the

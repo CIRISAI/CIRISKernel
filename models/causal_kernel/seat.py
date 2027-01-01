@@ -2629,10 +2629,10 @@ def deputy_edge_stands(r, P, by):
 
 
 def deputy_chain(r, by):
-    """The edges the act r hangs from, the act's own edge first (the `acts_under` fact of the row), and the seat edge the last hangs from: (seat,
+    """The edges the act r hangs from, the act's own edge first (the `under_edge` fact of the row), and the seat edge the last hangs from: (seat,
     chain, None), or (None, None, reason). `deputy_depth_exceeded`: more edges than the chain's depth (CC 4.5.5, five by default); `no_edge`: the
     row names no deputy's edge held, or the edges reach no seat row. MUTATION deputy_depth_unread: no depth is read."""
-    chain, e, seen = [], by.get(r.get("acts_under")), set()
+    chain, e, seen = [], by.get(r.get("under_edge")), set()
     while e is not None and deputy_edge(e, by) and e["id"] not in seen:
         seen.add(e["id"]); chain.append(e)
         if len(chain) > DEPTH and "deputy_depth_unread" not in MUT: return None, None, "deputy_depth_exceeded"
@@ -2644,7 +2644,7 @@ def deputy_chain(r, by):
 def deputy_act_reason(r, P, past, obj, heads, duty):
     """CC 4.5.4 and CC 4.5.5: "A deputy's act counts under the seat it hangs from, where that seat is live at the head the act names. Where the
     seat its edge names is held and is not live at that head, the act concludes nothing, `deputy_under_not_held`." None where act r (it states
-    the edge it acts under, `acts_under`) counts as an act of `duty`; else the reason it counts for nothing:
+    the edge it acts under, `under_edge`) counts as an act of `duty`; else the reason it counts for nothing:
       no_edge                            the row names no deputy's edge it may act under
       deputy_not_the_signer              the edge's delegate is not the act's signer (its person, from any live device)
       deputy_edge_not_accepted           the delegation is two consents: the deputy never accepted it (a hop: the hop's delegate)
@@ -2687,7 +2687,7 @@ def holder_or_deputy(r, P, past, obj, heads, duty, by_key=False):
     """Row r is an act of `duty` over the room: its signer holds the duty (lone_holder, THE reading of a lone act), or it is a deputy's act that
     counts under the seat it hangs from (deputy_act_reason). MUTATION deputy_act_unread: no deputy's act counts."""
     if lone_holder(r["signer"], P, past, obj, heads, duty, r["id"], by_key): return True
-    return "deputy_act_unread" not in MUT and r.get("acts_under") is not None and deputy_act_reason(r, P, past, obj, heads, duty) is None
+    return "deputy_act_unread" not in MUT and r.get("under_edge") is not None and deputy_act_reason(r, P, past, obj, heads, duty) is None
 
 
 def _lone(r, P, by):

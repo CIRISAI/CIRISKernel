@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 check_deputy_act.py: a deputy's act counts under the seat it hangs from (CC 4.5.4, CC 4.5.5; issue 186 of the kernel). DEPUTY_ACT.md states
-each rule with its sentence. The act states the edge it acts under (`acts_under`, the host's fact `SeatRow::acts_under`); the edge states the row
+each rule with its sentence. The act states the edge it acts under (`under_edge`, the host's fact `SeatRow::under_edge`); the edge states the row
 it hangs from (`under`). Every case is a hand-written answer, read in every arrival order of its rows above the first.
 
     python3 -I check_deputy_act.py      exit 1 on any difference
@@ -33,7 +33,7 @@ ACC = lambda i="ae", signer="p3", of="e1": ST.accept(i, signer, of)
 
 def act(i="qw", signer="p3", edge="e1", kind="quarantine:withhold", target="p4", names=("ae",), **kw):
     """A lone act of `slash`; `edge` the row it acts under (None: it states none)."""
-    kw = dict(kw, acts_under=edge) if edge is not None else kw
+    kw = dict(kw, under_edge=edge) if edge is not None else kw
     return ST.R(i, kind, signer, ("g",) + tuple(names) + ((edge,) if edge else ()), obj=OBJ, head=("g",), window="moderation_overturn",
                 target=target, **kw)
 
