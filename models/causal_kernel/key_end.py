@@ -164,12 +164,17 @@ def arrived(order):
 
 # ---- derived ---------------------------------------------------------------------------------------------
 def recs(S, k):
-    """The key records of k that state an end for it. A record of a machine's key (some record of k types it `node` or `agent`) that states `user` or
-    `accord_holder` states no end and gives the key no term (CC 8.3.4 "A key's kind across its records": "for the key's kind and for its term"): it is
-    skipped by live, ended and the latest end, whatever order the records came in. MUTATION machine_user_record_counts."""
+    """The key records of k that state an end for it, less a `user` or `accord_holder` record that has the key's own machine record in its own
+    past (it is skipped by live, ended and the latest end, in whatever order the records came)."""
     rs = [r for r in K.sel(S.Cs, kind="rec") if r["key"] == k]
-    if "machine_user_record_counts" not in MUT and any(r["typ"] in END_REQUIRED for r in rs):
-        rs = [r for r in rs if r["typ"] not in END_FORBIDDEN]
+    # KEY_KIND.md 5h (the place rule): a `user` or `accord_holder` record that has the key's own machine record in ITS OWN past concludes nothing:
+    # it covers no instant and lengthens no term. Any other record of the key covers as its own bytes say, whatever else is held.
+    # MUTATIONS machine_user_record_counts (such a record counts), machine_user_record_held (any machine record of the key held takes the term
+    # from every such record: the reading of 0.9 to 0.17.0)
+    if "machine_user_record_counts" not in MUT:
+        machine = [r["id"] for r in rs if r["typ"] in END_REQUIRED]
+        after = lambda r: bool(machine) if "machine_user_record_held" in MUT else any(m in S.anc[r["id"]] for m in machine)
+        rs = [r for r in rs if not (r["typ"] in END_FORBIDDEN and after(r))]
     return rs
 
 

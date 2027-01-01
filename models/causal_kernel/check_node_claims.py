@@ -210,8 +210,10 @@ ROOMS = [
      VB + [vev("w2", ("w1", "w3")), vbind("w2", ("a3",))], voice_owner, None),
     ("N5.10 the removal has the removed key's binding in its past: it stands",
      VB + [vbind("w2", ("a3",)), vev("w2", ("w1", "w3"), ("nb",))], voice_owner, "w1"),
-    ("N5.11 an agent's voice owns nothing, whatever its keys",
-     VB + [ST.offer("rag", "w1", "w1", "registered", "w1", "self", identity=("agent",)), vbind("w1")], voice_owner, None),
+    ("N5.11 an agent's voice (its first record says agent) owns nothing, whatever its keys",
+     [dict(V, identity=("agent",)), a2, a3, vbind("w1")], voice_owner, None),
+    ("N5.11b a person's voice whose first key has a separate agent record that the binding does not name: the voice owns (the kind of a key is "
+     "asked of the row that places it)", VB + [ST.offer("rag", "w1", "w1", "registered", "w1", "self", identity=("agent",)), vbind("w1")], voice_owner, "w1"),
 ]
 
 # N6: a person whose first key revoked itself (D12, row 7): the person is still there through its other devices; the
@@ -265,8 +267,8 @@ ROOMS += [
     ("N5.15 every key revoked itself: nothing",
      VB + [vbind("w1", ("a3",)), rkv("r1", "w1", ("a3",)), rkv("r2", "w2", ("a3",)), rkv("r3", "w3", ("a3",))], voice_owner, None),
 ]
-# the room: a first room key that was taken off the voice's list and then says it is an agent's (0.16.4). The name of a voice is typed as the name of
-# a person is, by a record that stands against the ends of its first key: the voice's other keys keep their nodes
+# the room: a first room key that says it is an agent's after the voice was founded, on its list still or taken off it. A voice whose first record
+# has no such word in its own past stays a person's voice (KEY_KIND.md 5d): its keys keep their nodes
 # (each binding names the voice's first record, which is the first room key's own record: seat.present then gives that key no other record, and
 # the voice owns by the room keys' own route, as a host's rows have it)
 vag = lambda n=(): ST.offer("rag", "w1", "w1", "registered", "w1", "self", tuple(n), identity=("agent",))
@@ -276,8 +278,8 @@ ROOMS += [
     ("N5.17 the same, the record naming nothing", VB + [vbind("w2", ("a3", "V")), vev("w1", ("w2", "w3")), vag()], voice_owner, "w1"),
     ("N5.18 the first key binds, is removed with the binding in the past, then says it is an agent's: the voice's other keys own",
      VB + [vbind("w1", ("V",)), vev("w1", ("w2", "w3"), ("nb",)), vag(("e",))], voice_owner, "w1"),
-    ("N5.19 a first key still on the list says it is an agent's, and the second key binds: an agent's voice owns nothing",
-     VB + [vag(), vbind("w2", ("a3",))], voice_owner, None),
+    ("N5.19 a first key still on the list says it is an agent's, and the second key binds: the voice was founded as a person's, and owns",
+     VB + [vag(), vbind("w2", ("a3",))], voice_owner, "w1"),
 ]
 
 
@@ -316,8 +318,7 @@ def problems():
 
 
 PLANTS = ["binding_key_end_by_now", "binding_end_past_only", "act_link_in_past_only", "act_end_unreached_unread", "binding_link_in_past_only", "owner_revoked_link_in_past_only",
-          "binding_withdraw_ungated_in_rule", "links_unread", "act_link_unwired", "owner_voice_first_key_only", "person_live_first_key_only", "owner_voice_standing_unread",
-          "voice_standing_unread"]
+          "binding_withdraw_ungated_in_rule", "links_unread", "act_link_unwired", "owner_voice_first_key_only", "person_live_first_key_only", "owner_agent_room_key"]
 
 
 def main():

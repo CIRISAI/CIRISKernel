@@ -118,16 +118,10 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
         let sub = concluded_in(self.c.g.order(), self.taken(p).into_iter().map(|q| self.c.g.row(q)));
         let seats = Seats::build(&sub, self.law, self.spec, None, None, Some(self.memo));
         let agents = seats.holders(AGENT, obj, None);
-        // a registered agent's key (an agent registration, or an agent voice's room key) holds no duty as a person either
-        // (a holder is a NAME: asked as a name is, 0.17.0)
-        let rows: Vec<&R> = p.iter().map(|&q| self.c.g.row(q)).collect();
-        let off = super::unstanding(self.law, self.spec, &rows, &[]);
-        let registered = super::registered_agents_held_named(self.law, self.spec, rows.iter().copied(), &off);
-        seats
-            .holders("duty", obj, None)
-            .into_iter()
-            .filter(|k| !agents.contains(k) && !registered.contains(k))
-            .collect()
+        // a duty seat that is an agent's PLACE (the row that gave it is the key's `agent` word or has it in its past, `KEY_KIND.md`
+        // 5a) holds no duty as a person either
+        let placed = seats.placed("duty", obj, true);
+        seats.holders("duty", obj, None).into_iter().filter(|k| !agents.contains(k) && !placed.contains(k)).collect()
     }
 
     /// The rows `p` less the election's acceptances, as a concluded set: a person is its self roster's, never a seat's (the persons of a
@@ -203,10 +197,9 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
                 || r.key_revocation().is_some()
                 || r.rotates().is_some()
         };
-        // (the founding's holders are NAMES: asked as a name is, 0.17.0)
-        let rows: Vec<&R> = p.iter().map(|&q| self.row(q)).collect();
-        let off = super::unstanding(self.law, self.spec, &rows, &[]);
-        let agents = super::registered_agents_held_named(self.law, self.spec, rows.iter().copied(), &off);
+        // (every key with an `agent` word among the rows: more than the agents by their seats, so the shortcut says "not locked" less
+        // often, never wrongly)
+        let agents = super::registered_agents(self.law, p.iter().map(|&q| self.row(q)));
         if self.id_seats(g).iter().any(|s| !agents.contains(&s.1)) && !p.iter().any(ends) {
             return false;
         }

@@ -52,6 +52,17 @@ def room(opener="p2", rec="p2", land="p2", voters=(("vp1", "p1", "for"), ("vp2",
     return [p, r, L] + [WN.answer(i, k, "pz", w) for i, k, w in voters]
 
 
+# A room of its own whose founding record seats p1's second device beside the three persons and has that device's own `agent` record in its past: a
+# machine's place (KEY_KIND.md 5a), so there the device signs as itself and no act of it is p1's (5b). (At the founding, since the fixture is made
+# with the lock read, and a room with no moderator admits nobody.)
+R1B = ST.offer("r1b", "p1b", "p1b", "registered", "p1b", "self", identity=("agent",))
+GA = ST.offer("ga", "p1", ("p1", "p2", "p3", "p1b"), "member", "@", "self", ("a1c", "S2", "S3", "r1b"), cosigners=("p2", "p3", "p1b"))
+def seated(rows):
+    """The same rows over that room."""
+    return [R1B, GA] + [dict(r, obj="ga", head=("ga",), names=tuple("ga" if n == "g" else n for n in r["names"])) if r.get("head") == ("g",) else r
+                        for r in rows]
+
+
 X = decision()
 E1 = K.evict("e", "S1", "p1", ("p1b", "p1c"), ("a1c",))                              # the first phone removed
 E1B = K.evict("eb", "S1", "p1b", ("p1", "p1c"), ("a1c",))                             # the second phone removed
@@ -90,6 +101,9 @@ CASES = [
     # in a ROOM any live device of a seated person opens, holds and lands (the link from what is held, the end at the row's past)
     ("the second device opens", room(opener="p1b"), FB),
     ("the second device holds the waiting row and lands", room(rec="p1b", land="p1b"), FB),
+    ("the second device opens, and it has an agent's place in the room: no member opens, nothing", seated(room(opener="p1b")), NOT),
+    ("the second device, in an agent's place, holds the waiting row and lands: no member concludes, nothing", seated(room(rec="p1b", land="p1b")), NOT),
+    ("and p1 opens, holds and lands under the first key beside that seat", seated(room(opener="p1", rec="p1", land="p1")), FB),
     ("the second device lands the first device's hold: the same key signs both, or nothing", room(rec="p1", land="p1b"), NOT),
     ("the waiting row by one device and the landing by another of one person: nothing", room(rec="p1b", land="p1c"), NOT),
     ("a removed device opens, the removal beside", room(opener="p1b") + [E1B], FB),
@@ -163,7 +177,7 @@ def check(mut=()):
     return problems
 
 
-PLANTS = ("link_ends_all_read", "link_end_concurrent_read", "window_room_by_key", "link_revocation_moment_unread", "link_revocation_outside_past")
+PLANTS = ("seated_agent_speaks", "link_ends_all_read", "link_end_concurrent_read", "window_room_by_key", "link_revocation_moment_unread", "link_revocation_outside_past")
 
 
 def main():

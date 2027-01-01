@@ -7,14 +7,38 @@
 # fetches the pinned tla2tools v1.7.4 once, or reads $TLA2TOOLS_JAR).
 # The checks run one after another; some use three worker processes and the calling one.
 #
+# SHARDS. Every step belongs to exactly one named shard (the table below the steps' helpers). With nothing set,
+# ./check.sh runs every step, as always. CI sets CHECK_SHARD=<name> so that one job runs one shard (ci.yml has a job
+# for each): the run then prints a "skip" line for each step of another shard and exits 1 if a step of its own shard fails.
+#   ./check.sh --list   print each step with its shard (tab separated), then the count per shard; runs nothing; exits 1
+#                       if a step has no shard, a step is named twice in the table, or the table names a step that is not here
+#   ./check.sh --plan   print what this run would run (with CHECK_SHARD, only that shard's steps); runs nothing
+# The shards are named, not k of n, on purpose: a modulo split moves every step when one is added, and these shards are
+# balanced by the time each step took on the CI runner (see the table), which a modulo cannot know. A step added below
+# without a line in the table fails the run (an unsharded one too) and --list: it cannot fall out of CI quietly.
+#
 # CHECK_LOGS=<dir> keeps the run there instead of a temporary directory: one <name>.log per step, steps.tsv (a row a step:
 # its label, log, command, seconds, peak memory in KB where GNU time is there to measure it, exit code and last line),
 # versions.txt (the tools that ran and the tree they ran on), and proofs/ (proofs/build.sh's own logs, PROOF_LOGS). The
 # paths of this checkout and of the home directory are written as <repo> and <home> in what is kept.
 set -u
+mode=run
+case "${1:-}" in
+  "") ;;
+  --list) mode=list ;;
+  --plan) mode=plan ;;
+  *) echo "usage: ./check.sh [--list | --plan]   (CHECK_SHARD=<name> runs only that shard)"; exit 2 ;;
+esac
+shard="${CHECK_SHARD:-}"
+shard_names="key_person seat_table heads models_a models_b models_c"
+if [ -n "$shard" ]; then
+  case " $shard_names " in *" $shard "*) ;; *) echo "CHECK_SHARD=$shard: want one of: $shard_names"; exit 2 ;; esac
+fi
 root="$(cd "$(dirname "$0")" && pwd)"
 keep=0
-if [ -n "${CHECK_LOGS:-}" ]; then
+if [ "$mode" != run ]; then
+  logs=""   # --list and --plan run nothing and keep nothing
+elif [ -n "${CHECK_LOGS:-}" ]; then
   keep=1; mkdir -p "$CHECK_LOGS"; logs="$(cd "$CHECK_LOGS" && pwd)"
   export PROOF_LOGS="$logs/proofs"
   printf 'label\tlog\tcommand\tseconds\tpeak_kb\texit\tlast_line\n' > "$logs/steps.tsv"
@@ -26,7 +50,7 @@ if [ -n "${CHECK_LOGS:-}" ]; then
     echo "cargo: $(cargo --version 2>&1)"
     echo "java: $(java -version 2>&1 | head -n 1)"
     echo "system: $(uname -srm), $(nproc 2>/dev/null) processors, $(awk '/MemTotal/ {printf "%.0f GB", $2/1048576}' /proc/meminfo 2>/dev/null) memory"
-    echo "run: CHECK_SKIP_CRATE=${CHECK_SKIP_CRATE:-} CHECK_SKIP_PLANTS=${CHECK_SKIP_PLANTS:-}"
+    echo "run: CHECK_SKIP_CRATE=${CHECK_SKIP_CRATE:-} CHECK_SKIP_PLANTS=${CHECK_SKIP_PLANTS:-} CHECK_SHARD=${shard:-}"
   } > "$logs/versions.txt"
 else
   logs="$(mktemp -d)"
@@ -38,15 +62,90 @@ rc=0
 n=0
 bad=0
 
-lv="$(lean --version 2>/dev/null || true)"
-case "$lv" in
-  *"version 4.14.0"*) ;;
-  "") echo "lean not found on PATH: install Lean 4.14.0 (README.md, Build and run)"; exit 1 ;;
-  *) echo "note: the proofs are checked under Lean 4.14.0; found: $lv" ;;
-esac
+if [ "$mode" = run ]; then
+  lv="$(lean --version 2>/dev/null || true)"
+  case "$lv" in
+    *"version 4.14.0"*) ;;
+    "") echo "lean not found on PATH: install Lean 4.14.0 (README.md, Build and run)"; exit 1 ;;
+    *) echo "note: the proofs are checked under Lean 4.14.0; found: $lv" ;;
+  esac
+fi
+
+# The shard of every step, by its log name (the second word of its step line). Times are from the run of main on
+# 2026-12-31 (the pull request run 52939650936, 321 minutes in one job), on the GitHub runner; steps that were not in
+# that run are marked "time not known yet". Steps are the unit: a shard is a list of them, nothing is split inside a step.
+declare -A SHARD_OF
+dup=""
+shard_set() {  # shard_set <shard> <log name>...
+  local s="$1" nm; shift
+  for nm in "$@"; do
+    [ -n "${SHARD_OF[$nm]:-}" ] && dup="$dup $nm"
+    SHARD_OF[$nm]="$s"
+  done
+}
+# key_person: one step, alone. With 0.17.0 it ran 71 minutes on the runner (4281 s) in one process. 0.18.0's cases cost
+# about three times as much, so the step runs its planted breaks three at a time (--jobs 3: each in a process forked
+# after the cases, the same answers): about 75 minutes on the build box under load, not yet timed on the runner. Bringing
+# the cost of its cases down is tracked separately; the shard has its own time limit (ci.yml) and holds up no other.
+shard_set key_person \
+  keyperson
+# seat_table: one step, check_attacks (the seat rule's table of cases): 56 minutes on the runner (3376 s).
+shard_set seat_table \
+  attacks
+# heads: check_count_heads 29 min + kernel_fixtures 33 min on the runner = 62 minutes. crate, conform and plants are
+# skipped in CI (CHECK_SKIP_CRATE, CHECK_SKIP_PLANTS) and run here only on a local run of this shard.
+shard_set heads \
+  cheads fixtures crate conform plants
+# models_a: the old steps took 2637 s on the runner (44 min); the 9 m_* steps are new: on the build box they took 40 s
+# (admission), 113 s (blob), 255 s (commit) and under 3 s each for the rest; not yet timed on the runner.
+shard_set models_a \
+  tla rchange keyview key_end trustrows election roomkey selfline winrows lean elnow devlinks two fold \
+  epoch root keeps polspec cosignend rkvec tassent rootdescent targets retain nextnames keyplane \
+  m_admission m_blind m_blob m_claims m_commit m_config m_consent_state m_copy m_erasure
+# models_b: the old steps took 2637 s on the runner (44 min); the 8 m_* steps are new: on the build box they took 38 s
+# (family_lone_admit), 32 s (key_grant) and under 8 s each for the rest; not yet timed on the runner.
+shard_set models_b \
+  agent refpeer inforce roomkeys actsperson quarantine rootseed check elrows dutyseat nodeclaims rosters \
+  acts reports namedrows route lockshort charter key_kind fork winperson devlist manifrows deleg recall \
+  manifends claims m_family_lone_admit m_half_binding m_kept m_key_grant m_location m_mls m_moderation \
+  m_owner_lane
+# models_c: the old steps took 2636 s on the runner (44 min), in many short steps; the 8 m_* steps are new: on the build
+# box each took under 6 s; not yet timed on the runner.
+shard_set models_c \
+  agcons refgath content onechat call_groups signpres agentseat resign consent rmerge elclose rmaud cut \
+  accord_halt ties manifest audience rootplace loneacts presenter readeralike contactend lonesil amend \
+  readmit lockwld verifyjoin time ranked purge pollcount parents locktab lockcls famtable diverge \
+  conferral authdev m_planes m_recall_union m_regime m_revision m_revoke_all m_signers m_study \
+  m_withdraws
+
+skipped=0
+declare -A SEEN
+badshard=0
+# step_wanted <label> <log name>: says whether this run should run the step. Counts it, and prints, for the other modes
+step_wanted() {
+  local label="$1" name="$2" sh="${SHARD_OF[$2]:-}"
+  SEEN[$name]=1
+  if [ -z "$sh" ]; then
+    badshard=$((badshard + 1))
+    if [ "$mode" = list ]; then printf 'none\t%s\t%s\n' "$name" "$label"
+    else printf 'FAIL  %-34s        no shard: add %s to shard_set in check.sh\n' "$label" "$name"; fi
+    return 1
+  fi
+  case "$mode" in
+    list) printf '%s\t%s\t%s\n' "$sh" "$name" "$label"; return 1 ;;
+    plan) if [ -z "$shard" ] || [ "$sh" = "$shard" ]; then printf 'plan  %-10s %s\n' "$sh" "$label"; else
+            printf 'skip  %-10s %s\n' "$sh" "$label"; fi; return 1 ;;
+  esac
+  if [ -n "$shard" ] && [ "$sh" != "$shard" ]; then
+    printf 'skip  %-34s        in shard %s, not %s (CHECK_SHARD)\n' "$label" "$sh" "$shard"
+    skipped=$((skipped + 1)); return 1
+  fi
+  return 0
+}
 
 step() {  # step <label> <log name> <command...>
   local label="$1" name="$2" log="$logs/$2.log"; shift 2
+  step_wanted "$label" "$name" || return 0
   local t0=$SECONDS peak=""
   if [ -n "$timer" ]; then
     ( cd "$root" && "$timer" -o "$logs/$name.peak" -f %M "$@" ) > "$log" 2>&1
@@ -69,6 +168,11 @@ step() {  # step <label> <log name> <command...>
     printf 'FAIL  %-34s %4ss  exit %s: %s\n' "$label" "$((SECONDS - t0))" "$code" "$last"
     bad=$((bad + 1)); rc=1
   fi
+}
+
+step_env_skip() {  # step_env_skip <label> <log name> <why>: a step this run leaves to another job; shown in its shard only
+  step_wanted "$1" "$2" || return 0
+  printf 'skip  %-34s        %s\n' "$1" "$3"
 }
 
 step "proofs/build.sh"                    lean      bash proofs/build.sh
@@ -131,7 +235,7 @@ step "check_agent_seat (no count)"         agentseat python3 -I models/causal_ke
 step "check_removal_in_force (an end)"     inforce   python3 -I models/causal_kernel/check_removal_in_force.py
 step "check_room_keys (a room key's end)"  roomkeys  python3 -I models/causal_kernel/check_room_keys.py
 step "room_key_vectors (a room row's door)" rkvec  python3 -I models/causal_kernel/room_key_vectors.py
-step "check_key_person (a key's person)"   keyperson python3 -I models/causal_kernel/check_key_person.py
+step "check_key_person (a key's person)"   keyperson python3 -I models/causal_kernel/check_key_person.py --jobs 3
 step "check_count_heads (newest heads)"    cheads    python3 -I models/causal_kernel/check_count_heads.py
 step "check_roster_merge (one roster)"   rmerge    python3 -I models/causal_kernel/check_roster_merge.py
 step "check_self_line (a device list)"   selfline   python3 -I models/causal_kernel/check_self_line.py
@@ -166,24 +270,67 @@ step "plants name text that is there"   targets   python3 -I tools/kernel_plants
 step "claims table (data/claims.tsv)"     claims    python3 -I tools/claims_table.py --check
 step "ties table (data/ties.tsv)"         ties      python3 -I tools/ties_table.py --check
 step "parent paths (data/parent_paths.tsv)" parents python3 -I tools/parent_paths.py --check
+# Model checks that existed in models/causal_kernel/ but no step ran (added to the run 2026-12-31). Their run times are not
+# known yet: the shard table says where each runs, and the times are to be read from the first run and written there.
+step "check_admission (not run before)"  m_admission python3 -I models/causal_kernel/check_admission.py
+step "check_blind (not run before)"     m_blind python3 -I models/causal_kernel/check_blind.py
+step "check_blob (not run before)"      m_blob python3 -I models/causal_kernel/check_blob.py
+step "check_claims (not run before)"    m_claims python3 -I models/causal_kernel/check_claims.py
+step "check_commit (not run before)"    m_commit python3 -I models/causal_kernel/check_commit.py
+step "check_config (not run before)"    m_config python3 -I models/causal_kernel/check_config.py
+step "check_consent_state (not run before)"  m_consent_state python3 -I models/causal_kernel/check_consent_state.py
+step "check_copy (not run before)"      m_copy python3 -I models/causal_kernel/check_copy.py
+step "check_erasure (not run before)"   m_erasure python3 -I models/causal_kernel/check_erasure.py
+step "check_family_lone_admit (not run before)"  m_family_lone_admit python3 -I models/causal_kernel/check_family_lone_admit.py
+step "check_half_binding (not run before)"  m_half_binding python3 -I models/causal_kernel/check_half_binding.py
+step "check_kept (not run before)"      m_kept python3 -I models/causal_kernel/check_kept.py
+step "check_key_grant (not run before)"  m_key_grant python3 -I models/causal_kernel/check_key_grant.py
+step "check_location (not run before)"  m_location python3 -I models/causal_kernel/check_location.py
+step "check_mls (not run before)"       m_mls python3 -I models/causal_kernel/check_mls.py
+step "check_moderation (not run before)"  m_moderation python3 -I models/causal_kernel/check_moderation.py
+step "check_owner_lane (not run before)"  m_owner_lane python3 -I models/causal_kernel/check_owner_lane.py
+step "check_planes (not run before)"    m_planes python3 -I models/causal_kernel/check_planes.py
+step "check_recall_union (not run before)"  m_recall_union python3 -I models/causal_kernel/check_recall_union.py
+step "check_regime (not run before)"    m_regime python3 -I models/causal_kernel/check_regime.py
+step "check_revision (not run before)"  m_revision python3 -I models/causal_kernel/check_revision.py
+step "check_revoke_all (not run before)"  m_revoke_all python3 -I models/causal_kernel/check_revoke_all.py
+step "check_signers (not run before)"   m_signers python3 -I models/causal_kernel/check_signers.py
+step "check_study (not run before)"     m_study python3 -I models/causal_kernel/check_study.py
+step "check_withdraws (not run before)"  m_withdraws python3 -I models/causal_kernel/check_withdraws.py
 # CI sets CHECK_SKIP_CRATE=1: there crate.yml's own jobs build the crate (host, no_std, wasm, the docs) and run its
 # tests and this conformance step, on runners of their own; here they would be built and run a second time.
-if [ "${CHECK_SKIP_CRATE:-}" = 1 ]; then
-  printf 'skip  %-34s        %s\n' "ciris-kernel build, conformance" "CHECK_SKIP_CRATE=1: run elsewhere (in CI, crate.yml's test and nostd jobs)"
+if [ "${CHECK_SKIP_CRATE:-}" = 1 ] && [ "$mode" != list ]; then
+  step_env_skip "ciris-kernel build (no_std)" crate "CHECK_SKIP_CRATE=1: run elsewhere (in CI, crate.yml's test and nostd jobs)"
+  step_env_skip "ciris-kernel conformance" conform "CHECK_SKIP_CRATE=1: run elsewhere (in CI, crate.yml's test and nostd jobs)"
 else
   step "ciris-kernel build (no_std)"         crate     bash tools/kernel_crate_build.sh
   step "ciris-kernel conformance"            conform   bash tools/kernel_conformance.sh
 fi
 # CI sets CHECK_SKIP_PLANTS=1: there the plants run as parallel jobs of crate.yml (tools/kernel_crate_plants.sh
 # says why), and this step would run them all again, one after another.
-if [ "${CHECK_SKIP_PLANTS:-}" = 1 ]; then
-  printf 'skip  %-34s        %s\n' "ciris-kernel plants" "CHECK_SKIP_PLANTS=1: run elsewhere (the build box; crate.yml's plants jobs are manual)"
+if [ "${CHECK_SKIP_PLANTS:-}" = 1 ] && [ "$mode" != list ]; then
+  step_env_skip "ciris-kernel plants" plants "CHECK_SKIP_PLANTS=1: run elsewhere (the build box; crate.yml's plants jobs are manual)"
 else
   step "ciris-kernel plants"                 plants    bash tools/kernel_crate_plants.sh
 fi
 step "tla (TLC, nine specs, plants)"       tla       bash tools/tla_check.sh
 
 echo "---"
+if [ "$mode" != run ]; then
+  if [ "$mode" = list ]; then
+    for nm in "${!SHARD_OF[@]}"; do [ -n "${SEEN[$nm]:-}" ] || { echo "stale: shard_set names $nm, which is not a step"; badshard=$((badshard + 1)); }; done
+    for sh in $shard_names; do
+      c=0; for nm in "${!SHARD_OF[@]}"; do [ "${SHARD_OF[$nm]}" = "$sh" ] && c=$((c + 1)); done
+      echo "shard $sh: $c steps"
+    done
+    echo "steps listed: ${#SEEN[@]}"
+  fi
+  [ -n "$dup" ] && { echo "named in two shard_set lines:$dup"; badshard=$((badshard + 1)); }
+  [ $badshard -eq 0 ] && exit 0 || { echo "$badshard shard problems"; exit 1; }
+fi
+[ -n "$dup" ] && { echo "FAIL  named in two shard_set lines:$dup"; bad=$((bad + 1)); rc=1; }
+if [ $badshard -gt 0 ]; then bad=$((bad + badshard)); rc=1; fi
+[ -n "$shard" ] && echo "shard $shard: ran $n steps, left $skipped to the other shards"
 if [ $keep -eq 1 ]; then
   [ -d "$logs/proofs" ] && sed -i -e "s#$root#<repo>#g" -e "s#$HOME#<home>#g" "$logs"/proofs/* 2>/dev/null
   [ $rc -eq 0 ] && echo "all $n steps passed; the run is kept in $logs" || echo "$bad of $n steps did not pass; the run is kept in $logs"

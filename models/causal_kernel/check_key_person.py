@@ -20,7 +20,8 @@ Part 2. Planted breaks (seat.MUT), each of which must change a case's answer:
     persons_unread        a count of keys, not persons: two keys of one person are two voices, a device no voice
     base_by_key           the base read by key: a person seated by two keys is two members (KP4)
     revoked_voice_kept    a key's own revocation leaves its voice, and its devices speak for it (KP6)
-    agent_speaks          an agent's key that is also a key of a person's roster speaks for that person (KP5)
+    seated_agent_speaks   a key that a room has seated as a machine speaks there for the person whose list names it (KP5; agent_speaks, a place on a list, is planted in check_key_kind.py)
+    seated_end_gives_voice  only a machine's seat that still stands is read: a removal or the key's own leaving gives the key a person's voice in that room
     lift_author_device    the lift leaves out only the remover's own key, not its devices (KP1)
     genesis_unread        each roster a person: two rosters of one genesis key make a key of two persons (K7)
     fold_lift_by_key      the fold's lift reads its objections by key over the persons: a device's objection lost (KP-A)
@@ -41,7 +42,7 @@ Part 2. Planted breaks (seat.MUT), each of which must change a case's answer:
     one_head_merges_rows  the records of one key merged into one row before admission (the retired rewrite): only one concludes
     renewal_not_genesis_head  a renewal (a record naming an earlier record of its key) is no genesis head: a second roster
     self_voice_counted_together  a key's self and voice foundings counted as one family, whatever the room
-    type_one_record      a voice is an agent's only where the one record a row names says so, not any held record
+    (type_one_record, a voice typed by the one record a row names, is planted in check_key_kind.py since the place rule: no case here turns on it)
     reader_void_roster_unread  a change void for the reader by its line still adds its key to the roster the reader reads
     as_itself_speaks / as_itself_own_party / own_row_unread / iss_unread  statement_voice's four plants (SV)
     seated_key_founds     a key seated in another identity's self roster authors its own `user` record as a genesis record
@@ -408,6 +409,26 @@ R78K_CASES = [
      "the removal stands", receipted(("p2", "p3")), False),
     ("KP-C: the remover's device is no voice of the receipt: p1b and p2 are one of three, AG back",
      receipted(("p1b", "p2")), True),
+]
+# THE SAME TWO COUNTS WITH A KEY THE ROOM HAS SEATED AS A MACHINE among the voices (KEY_KIND.md 5b): m2's device m2b, and p2's device p2b, each
+# admitted by the room's count as an agent before the removal. Its objection, and its signature on the receipt, are no voice of its person
+AM2S = CRK.admit("as", "m2b", ("m1", "m2", "m3", "m4"), ("ag",), "agent")
+def lifted_seated(objectors):
+    lw = [r for r in LW if r["id"] != "x"] + [AM2S, CRK.lone("x", "m1", "AG", ("as",))]
+    os_ = [WN.answer("o_" + k, k, "x", "object", ("x", "am2b")) for k in objectors]
+    return lw + os_ + [CRK.lift("rs", "m2", "AG", "x", ("x",), tuple(o["id"] for o in os_)), AZ]
+P2B = add("a2b", "S2", "p2b", ("p2",), ("S2",))
+AP2S = CRF.admit("as", "p2b", ("p1", "p3", "p4"), ("ag",), "agent")
+def receipted_seated(signers, seated=True):
+    r5 = [r for r in R5D if r["id"] != "x"] + [SP[2], P2B] + ([AP2S] if seated else []) + [CRF.lone("x", "p1", "AG", ("as" if seated else "ag",))]
+    qc = CRF.counted_receipt("qc", signers, "x", ("x",))
+    return r5 + [dict(qc, names=tuple(qc["names"]) + ("a2b",)), ST.withdraw("wm", "p1", "g", ("x",), scope="moderate")]
+R78K_CASES += [
+    ("the fold's lift: m2b, seated as an agent, objects with m3 and m4: two of the five others, AG stays removed",
+     lifted_seated(("m2b", "m3", "m4")), False),
+    ("and m2 objects under m2's own key: three of the five others, AG re-seated", lifted_seated(("m2", "m3", "m4")), True),
+    ("the count's receipt: p2's device p2b and p3 are two of three, the removal stands", receipted_seated(("p2b", "p3"), seated=False), False),
+    ("the same where the room has seated p2b as an agent: it is no voice of p2, one of three, AG back", receipted_seated(("p2b", "p3")), True),
 ]
 
 
@@ -1040,6 +1061,73 @@ R74_CASES += [
      [AGG, AGRAG, AGS1, AGA1, AGAM, agadm(("AG", "m2", "m3"), ("aAG",))], "ay", False, RULE),
     ("and it is in no count's base: m1, m2 and m3 are three of the four persons, and admit y",
      [AGG, AGRAG, AGAM, agadm(("m1", "m2", "m3"))], "ay", True, RULE),
+]
+
+# A KEY THE ROOM HAS SEATED AS A MACHINE SIGNS THERE AS ITSELF (KEY_KIND.md 5b; the Constitution's reading of 2026-12-31 for CC 4.5.4 "in no
+# count and in no base of any count" and CC 4.5.13 "its consent and no voice"). A key that a row in the past of a row has seated in that row's
+# room as a machine gives the row nothing under a person's name, whether or not that seat still stands; in a room that never seated it so it
+# is read by its place on the list. World 1 is KP5's room above (AG holds an `agent` seat, and m1 put AG on m1's own list by a row that names
+# no record of AG); world 2 the room just above (AG admitted as a member by a row that has AG's agent record in its past). Each answer is
+# written from that sentence.
+def admit_at(i, head, signers, extra=()):
+    return ST.offer(i, signers[0], "y", "member", "g", "group", tuple(head) + tuple(extra), head=tuple(head),
+                    policy="community_invite", cosigners=tuple(signers[1:]) + ("y",))
+W1AG = CR.PV + [SM, AAG]
+W2AG = [AGG, AGRAG, AGS1, AGA1, AGAM]
+XAM = CRK.remove("xm", "AG", ("m1", "m2", "m3"), ("am",))                    # the room's count removes AG's member seat (world 2)
+R74_CASES += [
+    ("world 1 after a moderator's lone removal of AG: a removal gives the removed key no person's voice: AG, m2 and m3 are two of five",
+     W1AG + [CR.XL, admit_at("ay", ("x",), ("AG", "m2", "m3"), ("Sm1", "aAG"))], "ay", False, CR.RULE),
+    ("world 1 after the room's counted removal of AG: the same",
+     W1AG + [CR.XA, admit_at("ay", ("xa",), ("AG", "m2", "m3"), ("Sm1", "aAG"))], "ay", False, CR.RULE),
+    ("world 1 after AG laid its agent's seat down: the same (the key's own leaving gives it no person's voice either)",
+     W1AG + [CR.WAG, admit_at("ay", ("ag",), ("AG", "m2", "m3"), ("Sm1", "aAG", "wag"))], "ay", False, CR.RULE),
+    ("world 1 after AG's own resignation, a row that names no target: the same (no end of the stay gives the voice back, whatever its shape)",
+     W1AG + [ST.resignation("rs", "AG", "g", ("ag",), ("ag",)), admit_at("ay", ("ag",), ("AG", "m2", "m3"), ("Sm1", "aAG", "rs"))], "ay", False,
+     CR.RULE),
+    ("world 1, an admission at the head before AG was seated, AG's seating not in its past: the row is read by the list, AG is m1's voice, "
+     "and AG, m2 and m3 are three of five",
+     W1AG + [admit_at("ay", ("aq",), ("AG", "m2", "m3"), ("Sm1", "aAG"))], "ay", True, CR.RULE),
+    ("world 1, and m1's other device signs with m2 and m3: the person keeps their voice under another key: three of five",
+     W1AG + [AM1B, admit_at("ay", ("ag",), ("m1b", "m2", "m3"), ("Sm1", "aAG", "am1b"))], "ay", True, CR.RULE),
+    ("world 2 after the room's counted removal of AG's member seat: AG, m2 and m3 are two of four",
+     W2AG + [XAM, admit_at("ay", ("xm",), ("AG", "m2", "m3"), ("aAG",))], "ay", False, RULE),
+    ("a room that never seated AG: AG is m1's device there by its place on the list, whatever seat it holds in another room: AG, m2 and "
+     "m3 are three of four",
+     W2AG + [ST.found("h", "m1", ("m1", "m2", "m3", "m4"), {"moderate": ("m1",)}, cosigners=("m2", "m3", "m4")),
+             ST.offer("hy", "AG", "y", "member", "h", "group", ("h", "aAG", "am"), head=("h",), policy="community_invite",
+                      cosigners=("m2", "m3", "y"))], "hy", True, RULE),
+]
+# THE BASE STAYS BY THE LIST. World 1, and the room's count also admits AG as a member, by a row that names no record of AG: a person's place,
+# and by the list m1's own (one member with m1's seat). Then AG lays its agent's seat down. The room has seated AG as a machine, so AG casts
+# no vote, neither m1's nor one of its own for that seat; m1 speaks under m1's own key, and the room has five persons, never six
+AMG = ST.offer("am", "m1", "AG", "member", "g", "group", ("ag",), head=("ag",), policy="community_invite", cosigners=("m2", "m3", "AG"))
+WAGM = ST.withdraw("wag", "AG", "ag", ("ag", "am"))
+W1BOTH = W1AG + [AMG, WAGM]
+_both = lambda signers: admit_at("ay", ("am",), signers, ("Sm1", "aAG", "wag"))
+R74_CASES += [
+    ("world 1, AG also admitted as a member and its agent's seat laid down: m1, m2 and m3 are three of five (AG's member seat is m1's by "
+     "the list, no sixth member)", W1BOTH + [_both(("m1", "m2", "m3"))], "ay", True, CR.RULE),
+    ("the same room: AG, m2 and m3 are two of five (AG casts no vote for that seat)", W1BOTH + [_both(("AG", "m2", "m3"))], "ay", False, CR.RULE),
+    ("the same room: AG, m1 and m2 are two of five (AG and m1 are not two voices)", W1BOTH + [_both(("AG", "m1", "m2"))], "ay", False, CR.RULE),
+    ("the same room: AG, m1, m2 and m3 are three of five", W1BOTH + [_both(("AG", "m1", "m2", "m3"))], "ay", True, CR.RULE),
+]
+
+# A LIFT'S OBJECTIONS are read the same way. A moderator removes the agent AG alone. AG2, a key on m3's own list (the add names no record of
+# it), objects with m2 and m4. Where the room's count has seated AG2 as an agent, its objection is no voice of m3
+SM3 = found("Sm3", "m3")
+AAG2 = add("aAG2", "Sm3", "AG2", ("m3",), ("Sm3",))
+AG2S = CR.admit("ag2", "AG2", ("m1", "m2", "m3"), ("ag",), "agent")
+def lift_ag2(seated, objectors):
+    x = CR.lone("x", "m1", "AG", ("ag2" if seated else "ag",))
+    objs = [WN.answer("o_" + k, k, "x", "object", ("x", "aAG2")) for k in objectors]
+    return CR.PV + [SM3, AAG2] + ([AG2S] if seated else []) + [x] + objs + [CR.lift("rs", "m2", "AG", "x", ("x",), tuple(o["id"] for o in objs))]
+R74_CASES += [
+    ("a lift's objections: m3's device AG2 objects with m2 and m4: three of the four others, and they lift",
+     lift_ag2(False, ("AG2", "m2", "m4")), "rs", True, CR.RULE),
+    ("the same where the room's count has seated AG2 as an agent: its objection is no voice of m3, so m2 and m4 are two of the four others, "
+     "short", lift_ag2(True, ("AG2", "m2", "m4")), "rs", False, CR.RULE),
+    ("and m3 objects under m3's own key: three of the four others, and they lift", lift_ag2(True, ("m3", "m2", "m4")), "rs", True, CR.RULE),
 ]
 
 # an agent typed ONLY by its owner-binding's target_kind (CC 8.3.4: the one kind reading, registered_agents): the same room, no registered record
@@ -2755,10 +2843,17 @@ def _typed(rows, tid): return [dict(r, identity=("agent",)) if r["id"] == tid el
 _VA2 = voice_in("vA", ["rk:a0", "rk:a1"], "g")
 _VB2 = voice_in("vB", ["rk:a0", "rk:b1"], "g")
 CASES += [
-    ("same-room records disagreeing on agent typing, the first typed: an agent's voice, neither add speaks",
-     _typed(_VA2 + _VB2, "vA") + [at(("vA+1", "vB+1"))], "rk:b1", None),
-    ("same-room records disagreeing on agent typing, the second typed: an agent's voice, neither add speaks",
-     _typed(_VA2 + _VB2, "vB") + [at(("vA+1", "vB+1"))], "rk:a1", None),
+    # KEY_KIND.md 5d (the Constitution's reading of 2026-12-30; before it, the reading of 2026-12-18 typed the voice by any held record): of
+    # several first records of a voice, one that is no word of its first key is enough for a person's list. The add under that record
+    # speaks; the add under the record that says agent has only that record in its own past, and concludes nothing
+    ("same-room records disagreeing on agent typing, the first typed: the voice has a person's list, and the add under the other record "
+     "speaks", _typed(_VA2 + _VB2, "vA") + [at(("vA+1", "vB+1"))], "rk:b1", "rk:a0"),
+    ("same-room records disagreeing on agent typing, the first typed: the add under the record that says agent concludes nothing",
+     _typed(_VA2 + _VB2, "vA") + [at(("vA+1", "vB+1"))], "rk:a1", None),
+    ("same-room records disagreeing on agent typing, the second typed: the voice has a person's list, and the add under the other record "
+     "speaks", _typed(_VA2 + _VB2, "vB") + [at(("vA+1", "vB+1"))], "rk:a1", "rk:a0"),
+    ("same-room records disagreeing on agent typing, the second typed: the add under the record that says agent concludes nothing",
+     _typed(_VA2 + _VB2, "vB") + [at(("vA+1", "vB+1"))], "rk:b1", None),
 ]
 FAMILY_T = dict(found("T", "k1"), group_kind="family")
 CASES += [
@@ -2776,8 +2871,10 @@ VAGA = ST.offer("vA1", "rk:a0", ("rk:a0",), "key", "@", "self", room="g", identi
 VPLN = voice_in("vB", ["rk:a0", "rk:b1"], "g")                  # a record of the same voice, not typed: and an add under it
 TYPE_CASES = [
     ("the add under the untyped record concludes where no record typed agent is held", [VPLN[0], VPLN[1]], (), "vB+1", True),
-    ("the add under the untyped record concludes nothing where another record of the voice is typed agent (held beside)",
-     [VPLN[0], VPLN[1]], (VAGA,), "vB+1", False),
+    ("the add under the untyped record concludes also where another first record of the voice says agent: a first record without the word "
+     "founds a person's list, and one that is the word takes nothing from it (KEY_KIND.md 5d)", [VPLN[0], VPLN[1], VAGA], (), "vB+1", True),
+    ("the same, the add itself naming the agent's record: it is a change of the person's list all the same",
+     [VPLN[0], dict(VPLN[1], names=tuple(VPLN[1]["names"]) + (VAGA["id"],)), VAGA], (), "vB+1", True),
 ]
 def type_problems():
     out = []
@@ -2822,9 +2919,12 @@ LINE_CASES += [
      GW + [GEV, S1N, E3_S2, E3_ACK, admit_z(("p1n", "p2", "p3"), ("an",))], "p1b", "az", False),
 ]
 
+# (0.18.0: type_from_past and type_any_record_unread are off this list, and kind_from_held is on it. A key's kind is now read at the placing
+# row with its past and from no held record beside it: that was the planted reading of type_from_past, so it is the rule and no break, and
+# seat.py holds no code for either name. kind_from_held plants the reading of 0.9 to 0.17.0, any held word, and six cases here catch it.)
 PLANTS = ("one_head_unread", "two_records_two_rosters", "one_head_merges_rows", "renewal_not_genesis_head", "self_voice_counted_together",
-          "type_one_record", "reader_void_roster_unread", "person_evict_unread", "person_first", "person_any_kind", "person_end_unread", "concurrent_eviction_unread",
-          "persons_unread", "base_by_key", "revoked_voice_kept", "agent_speaks", "lift_author_device", "genesis_unread",
+          "reader_void_roster_unread", "person_evict_unread", "person_first", "person_any_kind", "person_end_unread", "concurrent_eviction_unread",
+          "persons_unread", "base_by_key", "revoked_voice_kept", "seated_agent_speaks", "seated_end_gives_voice", "seated_resignation_read", "seated_key_own_seat", "kind_from_held", "lift_author_device", "genesis_unread",
           "fold_lift_by_key", "fold_author_by_key", "remover_counted_over", "opener_withdrawal_voter", "opener_withdrawal_by_key",
           "apart_by_key", "person_keys_by_offer", "nodes_by_offer", "nodes_two_owners_kept", "nodes_revocation_unread",
           "evicted_genesis_speaks", "seated_key_founds",
@@ -2833,7 +2933,7 @@ PLANTS = ("one_head_unread", "two_records_two_rosters", "one_head_merges_rows", 
           "claimed_cosigner_counted", "seat_voice_counted", "line_key_end_unread", "agent_by_seat_only", "person_key_lane_unread",
           "end_in_past_only", "two_lists_by_past", "other_list_end_read", "softened_revocation_grants", "trusted_through_ignored", "counts_take_author_end",
           "registered_by_past", "voice_founder_unread", "voice_key_reseats", "agent_voice_adds", "agent_voice_counted", "agent_founds_alone", "room_key_no_person",
-          "roster_seat_ended", "founding_withdrawal_ends", "room_key_stays", "genesis_revoked_ends_person", "empty_list_removal_stands", "landed_addition_bars", "landed_removal_bars", "undone_head_voids", "undone_head_own_past", "answer_identity_key_unread", "duty_holders_read_now", "built_by_past", "list_beside_bars", "removal_on_landing_silences", "first_key_readded", "fold_seated_base_self", "fold_answers_unread") + ("type_from_past", "node_signer_person", "type_any_record_unread", "node_founder_seated", "node_admitted_seated", "infra_person_unsigned_ok", "founding_node_needs_sign", "person_rule_any_roster", "node_barred_any_roster") + SV_PLANTS + ANSWER_PLANTS + RCV_PLANTS + LIVE_OWNER_PLANTS
+          "roster_seat_ended", "founding_withdrawal_ends", "room_key_stays", "genesis_revoked_ends_person", "empty_list_removal_stands", "landed_addition_bars", "landed_removal_bars", "undone_head_voids", "undone_head_own_past", "answer_identity_key_unread", "duty_holders_read_now", "built_by_past", "list_beside_bars", "removal_on_landing_silences", "first_key_readded", "fold_seated_base_self", "fold_answers_unread") + ("node_signer_person", "node_founder_seated", "node_admitted_seated", "infra_person_unsigned_ok", "founding_node_needs_sign", "person_rule_any_roster", "node_barred_any_roster") + SV_PLANTS + ANSWER_PLANTS + RCV_PLANTS + LIVE_OWNER_PLANTS
 KE_PLANTS = ("person_key_lane_unread",)
 WN_PLANTS = ("duty_holders_read_now",)   # planted in window: the holders a one-holder clause reads, read at the head
 
@@ -2919,30 +3019,41 @@ FP_GO = ST.found("go", "p1", ["p1"])
 FP_ADM = ST.offer("goz", "p1", "n9", "member", "go", "group", ("go",), head=("go",), policy="community_invite",
                   cosigners=("n9",))
 FOUNDING_CASES = [
-    _fcase("a community of two nodes, the records unlinked to it: it concludes nothing and seats nobody (world 2)",
-           list(FP_N) + [FP_F, FP_N3], FP_N, [(("c", "f"), False), (("h", "member", "f"), [])]),
-    _fcase("the same, the records in its past", list(FP_N) + [FP_FL, FP_N3], FP_N,
+    # a key's kind is asked of the row that places it (KEY_KIND.md 5f; the Constitution's reading of 2026-12-30): a founding record reads its signers
+    # by their own words in ITS OWN past. A record of a signer that is held and that the founding record does not name changes nothing there
+    _fcase("a community two keys found, their node records held and not in its past: both sign as persons, and it seats both",
+           list(FP_N) + [FP_F, FP_N3], FP_N, [(("c", "f"), True), (("h", "member", "f"), ["a", "b"])]),
+    _fcase("a community of two nodes, the records in its past: it concludes nothing and seats nobody", list(FP_N) + [FP_FL, FP_N3], FP_N,
            [(("c", "f"), False), (("h", "member", "f"), [])]),
     _fcase("a community of two agents concludes nothing (as before)", list(FP_G) + [FP_FL], FP_G,
            [(("c", "f"), False), (("h", "member", "f"), [])]),
     _fcase("two users found it: seated both", list(FP_U) + [FP_F], FP_U, [(("c", "f"), True), (("h", "member", "f"), ["a", "b"])]),
     _fcase("no key record held: both are persons and seated", [FP_F], (), [(("c", "f"), True), (("h", "member", "f"), ["a", "b"])]),
-    _fcase("a node signs beside a person: it concludes, and the node is not seated as a member",
-           list(FP_MIX) + [FP_F], FP_MIX, [(("c", "f"), True), (("h", "member", "f"), ["b"])]),
-    _fcase("a person's key whose second held record says node is no person: a lone founding concludes nothing",
-           list(FP_TWO) + [FP_LONE], FP_TWO, [(("c", "f"), False)]),
-    _fcase("a later admission of a node-typed key to a community seats it nowhere",
-           [_reg("rn9", "n9", "node"), FP_GO, FP_ADM], [_reg("rn9", "n9", "node")],
+    _fcase("a node signs beside a person, its record in the founding record's past: it concludes, and the node is not seated as a member",
+           list(FP_MIX) + [dict(FP_F, names=("ra",))], FP_MIX, [(("c", "f"), True), (("h", "member", "f"), ["b"])]),
+    _fcase("the same, the record not in its past: the key signs as a person and is seated",
+           list(FP_MIX) + [FP_F], FP_MIX, [(("c", "f"), True), (("h", "member", "f"), ["a", "b"])]),
+    _fcase("a key with a user record and a node record, the founding record naming the node record: no person founded it, it concludes nothing",
+           list(FP_TWO) + [dict(FP_LONE, names=("ra2",))], FP_TWO, [(("c", "f"), False)]),
+    _fcase("the same, the founding record naming neither: one person founds the room",
+           list(FP_TWO) + [FP_LONE], FP_TWO, [(("c", "f"), True)]),
+    _fcase("a later admission of a key by a row that names the key's node record seats it nowhere",
+           [_reg("rn9", "n9", "node"), FP_GO, dict(FP_ADM, names=tuple(FP_ADM["names"]) + ("rn9",))], [_reg("rn9", "n9", "node")],
            [(("c", "goz"), True), (("h", "member", "go"), ["p1"])]),
-    _fcase("an infrastructure community founded by its persons seats its listed node as a node, never a founder",
-           [FP_RN, FP_I()], [FP_RN], [(("c", "g"), True), (("h", "founder", "g"), ["p1", "p2"]), (("h", "node", "g"), ["n1"])]),
+    _fcase("the same admission not naming the record: a person's seat",
+           [_reg("rn9", "n9", "node"), FP_GO, FP_ADM], [_reg("rn9", "n9", "node")],
+           [(("c", "goz"), True), (("h", "member", "go"), ["n9", "p1"])]),
+    _fcase("an infrastructure community founded by its persons, naming its listed node's record, seats the node as a node, never a founder",
+           [FP_RN, FP_I(names=("rn",))], [FP_RN], [(("c", "g"), True), (("h", "founder", "g"), ["p1", "p2"]), (("h", "node", "g"), ["n1"])]),
     _fcase("the same, the node's own signature on it: it is still a node's seat, never a founder's",
-           [FP_RN, FP_I(cosigners=("p2", "n1"))], [FP_RN],
+           [FP_RN, FP_I(cosigners=("p2", "n1"), names=("rn",))], [FP_RN],
            [(("c", "g"), True), (("h", "founder", "g"), ["p1", "p2"]), (("h", "node", "g"), ["n1"])]),
+    _fcase("the same record not naming the node's record: the key is listed as a person who did not sign, and the record stands nowhere",
+           [FP_RN, FP_I()], [FP_RN], [(("c", "g"), False), (("h", "node", "g"), [])]),
     _fcase("an infrastructure community whose listed person did not sign stands nowhere",
            [FP_RN, FP_I(cosigners=())], [FP_RN], [(("c", "g"), False), (("h", "node", "g"), [])]),
     _fcase("an infrastructure community of nodes alone concludes nothing", [FP_RN, ST.offer(
-        "g", "n1", ("n1",), "founder", "@", "self", cohort_subkind="infrastructure", consensus_protocol="quorum:1/1")],
+        "g", "n1", ("n1",), "founder", "@", "self", ("rn",), cohort_subkind="infrastructure", consensus_protocol="quorum:1/1")],
         [FP_RN], [(("c", "g"), False)]),
     _fcase("a node's own roster of keys is no room: its founding concludes (the person rule is a room's)",
            [FP_RN2, ST.found("sf", "n1", ["n1"], scope="self", names=("rn",))], [FP_RN2], [(("c", "sf"), True)]),
@@ -3249,7 +3360,54 @@ def plant_hits():
           [c[0] for c in RCV_CASES if rcv_case(c) != c[4]] + rcv_problems() + answer_problems() + sv_hit() + landed_fx_problems() + founding_problems() + deciding_problems() + type_problems() + retired_hits()
 
 
-def main():
+def plant_run(plant, base):
+    """The cases whose answer the planted break `plant` changes (those that already differ with none planted are not counted)."""
+    (KE.MUT if plant in KE_PLANTS else AU.MUT if plant in RCV_PLANTS else WN.MUT if plant in WN_PLANTS else ST.MUT).add(plant)
+    try:
+        return [h for h in plant_hits() if h not in base]
+    finally:
+        ST.MUT.discard(plant)
+        KE.MUT.discard(plant)
+        AU.MUT.discard(plant)
+        WN.MUT.discard(plant)
+
+
+def plants_forked(base, jobs):
+    """plant_run for every planted break, `jobs` at a time, each in a child process forked from this one after the cases have run: it starts
+    from the same state as a planted break does in the loop, and gives its memory back when it ends. {plant: the cases it changes}, None for
+    a child that ended without a result. The check then runs in about a third of the time on three processors (it is the longest of all)."""
+    import json
+    import tempfile
+    out, running, todo = {}, {}, list(PLANTS)
+    with tempfile.TemporaryDirectory() as d:
+        while todo or running:
+            while todo and len(running) < jobs:
+                plant = todo.pop(0)
+                f = os.path.join(d, "%d.json" % len(out))
+                out[plant] = None
+                sys.stdout.flush()
+                pid = os.fork()
+                if pid == 0:
+                    try:
+                        hit = plant_run(plant, base)
+                        with open(f, "w") as w:
+                            json.dump(hit, w)
+                        os._exit(0)
+                    except BaseException:
+                        os._exit(4)
+                running[pid] = (plant, f)
+                out[plant] = f
+            pid, _status = os.wait()
+            plant, f = running.pop(pid)
+            try:
+                with open(f) as r:
+                    out[plant] = json.load(r)
+            except (OSError, ValueError):
+                out[plant] = None
+    return out
+
+
+def main(jobs=1):
     set_ = apply_one_head()
     if set_ != sum(c for *_, c in ONE_HEAD_NOW):
         print("the cases the one-head reading changes: %d expectations set, listed %d" % (set_, sum(c for *_, c in ONE_HEAD_NOW)))
@@ -3258,15 +3416,13 @@ def main():
     problems += deciding_problems()
     base = set(plant_hits())      # what differs at the default: none now (the expectations are the one-record answers)
     caught = 0
+    forked = plants_forked(base, jobs) if jobs > 1 else None
     for plant in PLANTS:
-        (KE.MUT if plant in KE_PLANTS else AU.MUT if plant in RCV_PLANTS else WN.MUT if plant in WN_PLANTS else ST.MUT).add(plant)
-        try:
-            hit = [h for h in plant_hits() if h not in base]
-        finally:
-            ST.MUT.discard(plant)
-            KE.MUT.discard(plant)
-            AU.MUT.discard(plant)
-            WN.MUT.discard(plant)
+        hit = forked[plant] if forked is not None else plant_run(plant, base)
+        if hit is None:
+            print("  plant %-20s NO RESULT (its process ended without one)" % plant)
+            problems.append("plant %s: no result" % plant)
+            continue
         caught += bool(hit)
         print("  plant %-20s %s" % (plant, "caught by %d cases, first: %s" % (len(hit), hit[0]) if hit else "NOT CAUGHT"))
         if not hit:
@@ -3286,5 +3442,7 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    # --jobs N: the planted breaks N at a time, each in a process of its own (plants_forked); the cases and the answers are the same
+    _jobs = int(sys.argv[sys.argv.index("--jobs") + 1]) if "--jobs" in sys.argv else 1
+    sys.exit(main(_jobs))
 

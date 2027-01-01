@@ -252,6 +252,10 @@ D has a second device key `d2` (a self roster of D that lists it); `d2` signs fo
 | B07 | W5; H5 but E's ballot names another election; acc(C; bA..bD) | C, B not seated | R7: kept, not counted; A, B, C, D leave B 2, C 2 (E9) |
 | B08 | as B07 with E's ballot in the acceptance's set | C not seated | R15: a set holding a row that is not of the election is not the set (the break "any id counts" would seat C: E9) |
 | B09 | W5; a ballot of X, who is no member (no row seats X), `X>C`, with H5 less bE; acc(C; H5 rows less bE, bX) | C, B not seated | R13: a ballot of any other person counts for nothing: A, B, C, D leave B 2, C 2 |
+| B10 | W5 where the room's count has admitted D's device `d2` as an agent before A laid the duty down; A, B, C, E as H5; bD2 `d2>C`; acc(C) | C not seated | R9, R13: a key the room has seated as a machine signs there as itself (KEY_KIND.md 5b; CC 4.5.4 "It is in no count and in no base of any count, whatever scope the count reads"): its ballot is no ballot of D: B 2, C 2, a tie |
+| B11 | as B10 with bD `D>C` in place of bD2 | C seated | R9: D still votes under D's own key: C has C, D, E |
+| B12 | as B11, the ballot window's two rows signed by `d2` | C not seated | R19: the window's rows are a member's; `d2` signs in this room as itself, so the window is not run |
+| B13 | the room of B10; A, B, C rank D; acc(D); a decline signed by `d2`, concurrent with the acceptance | D seated | R22: the decline is no decline of D (signed by D it seats nobody) |
 
 ### C. The electorate and who left (R12, R13, R14, R15; E2, E3, E8)
 

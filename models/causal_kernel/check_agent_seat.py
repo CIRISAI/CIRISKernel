@@ -129,8 +129,26 @@ G3 = ST.found("g", "p1", ("p1", "p2", "p3"), {"moderate": ("p1", "p2")}, cosigne
 W3 = [G3, admit("ag", "AG", ("p1", "p2", "p3"), ("g",), "agent"), RAG, OAG]
 # W3 with the agent holding `review`, conferred by the two duty holders
 W3R = W3 + [aconfer("cr", "review", ("p1", "p2"), ("ag",))]
-WM = [G3, admit("ag", "AG", ("p1", "p2", "p3"), ("g",)), RAG, OAG]
+# AG admitted as a MEMBER: by a row that names its agent record (the seat is an agent's place, KEY_KIND.md 5a), and by a row that does not (a
+# person's seat, whatever is held beside it)
+WM = [G3, RAG, OAG, admit("ag", "AG", ("p1", "p2", "p3"), ("g",), cites=("rag",))]
+WMP = [G3, admit("ag", "AG", ("p1", "p2", "p3"), ("g",)), RAG, OAG]
+RAG2 = ST.offer("rag2", "AG2", "AG2", "registered", "AG2", "self", identity=("agent",))
 P1, P2, P3 = {"p1"}, {"p1", "p2"}, {"p1", "p2", "p3"}
+# four persons (p1 and p2 moderate) and an agent
+G4 = ST.found("g", "p1", ("p1", "p2", "p3", "p4"), {"moderate": ("p1", "p2")}, cosigners=("p2", "p3", "p4"))
+W4 = [G4, admit("ag", "AG", ("p1", "p2", "p3"), ("g",), "agent"), RAG, OAG]
+P4 = P3 | {"p4"}
+# p3's own list and a second device D on it (the add names the list's head only), and D's agent record
+DEV3 = [ST.offer("S3", "p3", ("p3",), "self", "@", "self"),
+        ST.offer("d3", "p3", "D", "self", "S3", "group", ("S3",), head=("S3",), policy="self_roster_add", counted="self", cosigners=("D",))]
+RD = ST.offer("rd", "D", "D", "registered", "D", "self", identity=("agent",))
+named = lambda r, *ids: dict(r, names=tuple(r.get("names", ())) + tuple(ids))      # a row that also names these (the list it signs under)
+# p1's own list: a second device D1, and the room's agent key AG put on it by p1 (the add names no record of AG)
+DEV1 = [ST.offer("S1", "p1", ("p1",), "self", "@", "self"),
+        ST.offer("d1", "p1", "D1", "self", "S1", "group", ("S1",), head=("S1",), policy="self_roster_add", counted="self", cosigners=("D1",)),
+        ST.offer("d1a", "p1", "AG", "self", "S1", "group", ("d1",), head=("d1",), policy="self_roster_add", counted="self",
+                 cosigners=("D1", "AG"))]
 
 # (name, rows, {row: concludes}, members, roster, [(key, scope, stands)], {window: outcome})
 CASES = [
@@ -220,14 +238,53 @@ CASES = [
      "cosigning, and the duty stands on nothing (the conferral's own past holds only the ended binding)",
      W3R + [ORV, OSK, ST.accept("acc", "AG", "cr", ("cr", "osk")) | {"cosigners": ("SK",)}], {"orv": T}, P3,
      P3 | {"AG"}, [("AG", "review", F)], {}),
-    ("r75: an agent is an agent by its registration, whatever seat it was admitted in: AG admitted as a member holds a "
-     "conferred duty only with its owner's signature",
+    ("r75: an agent is an agent by its place, whatever scope it was admitted in: AG admitted as a member by a row that names its record "
+     "holds a conferred duty only with its owner's signature",
      WM + [ST.offer("cr", "p1", "AG", "review", OBJ, "group", ("ag",), head=("ag",), policy="duty_confer",
                     counted="duty", cosigners=("p2", "AG"))], {"cr": T}, P3 | {"AG"}, P3 | {"AG"}, [("AG", "review", F)], {}),
     ("and with it (OW cosigning, the conferral naming the binding): the duty stands",
      WM + [ST.offer("cr", "p1", "AG", "review", OBJ, "group", ("ag", "oag"), head=("ag",), policy="duty_confer",
                     counted="duty", cosigners=("p2", "AG", "OW"))], {"cr": T}, P3 | {"AG"}, P3 | {"AG"},
      [("AG", "review", T)], {}),
+    ("AG admitted as a member by a row that does not name its record is seated as a person: a duty conferred on it stands by its own "
+     "signature, whatever record of it is held",
+     WMP + [ST.offer("cr", "p1", "AG", "review", OBJ, "group", ("ag",), head=("ag",), policy="duty_confer",
+                     counted="duty", cosigners=("p2", "AG"))], {"cr": T}, P3 | {"AG"}, P3 | {"AG"}, [("AG", "review", T)], {}),
+    ("a member whose seat is an agent's place is in no count of a window: p2 and p3 object to p1's removal of the agent, two of the three "
+     "other persons, and the removal is lifted",
+     W4 + [RAG2, admit("ag2", "AG2", ("p1", "p2", "p3"), ("ag",), cites=("rag2",)), lone("x", "p1", "AG", ("ag2",)),
+           WN.answer("o2", "p2", "x", "object"), WN.answer("o3", "p3", "x", "object")],
+     {"x": T}, P4 | {"AG2"}, P4 | {"AG2"}, [], {"x": "lifted"}),
+    ("the same member seated as a person by a row that does not name its record: it is in the base, two of four others are too few, and "
+     "the removal stands",
+     W4 + [RAG2, admit("ag2", "AG2", ("p1", "p2", "p3"), ("ag",)), lone("x", "p1", "AG", ("ag2",)),
+           WN.answer("o2", "p2", "x", "object"), WN.answer("o3", "p3", "x", "object")],
+     {"x": T}, P4 | {"AG2"}, P4 | {"AG2"}, [], {"x": "open"}),
+    # a key that the room has seated as a machine answers there as itself (KEY_KIND.md 5b; the Constitution's reading of 2026-12-31): D is
+    # p3's device by p3's own list, and the room admits D as an agent. Its objection is p3's only where the objection's own past holds no
+    # such seating; the seating is read like an end, at the past of the row the voice is on
+    ("a member's device objects to p1's removal of the agent: p2 and p3 (by its device D) are two of the three other persons, lifted",
+     W4 + DEV3 + [lone("x", "p1", "AG", ("ag",)), WN.answer("o2", "p2", "x", "object"), WN.answer("o3", "D", "x", "object")],
+     {"x": T}, P4, P4, [], {"x": "lifted"}),
+    ("the same device, admitted to the room as an agent before it objects: it answers as itself, no voice of p3: one of three, and the "
+     "removal stands",
+     W4 + DEV3 + [RD, admit("ad", "D", ("p1", "p2", "p3"), ("ag",), "agent", cites=("rd",)), lone("x", "p1", "AG", ("ad",)),
+                  WN.answer("o2", "p2", "x", "object"), WN.answer("o3", "D", "x", "object")],
+     {"x": T, "ad": T}, P4, P4 | {"D"}, [], {"x": "open"}),
+    ("the same device objects first and is admitted as an agent afterwards: the objection does not have the seating in its past, so it "
+     "stands as p3's: two of three, lifted",
+     W4 + DEV3 + [lone("x", "p1", "AG", ("ag",)), WN.answer("o3", "D", "x", "object"), RD,
+                  admit("ad", "D", ("p1", "p2", "p3"), ("x",), "agent", cites=("rd",)), WN.answer("o2", "p2", "x", "object")],
+     {"x": T, "ad": T}, P4, P4 | {"D"}, [], {"x": "lifted"}),
+    # the same for an act: p1 moderates and put the room's agent key AG on p1's own list. A lone removal of another agent that AG signs is
+    # AG's own act, and AG holds no duty: it concludes nothing. Signed by p1's other device it is p1's act
+    ("the room's agent key, also on a moderator's list, signs a moderator's lone removal of another agent: it acts as itself, and the "
+     "removal concludes nothing",
+     W4 + DEV1 + [RAG2, admit("ag2", "AG2", ("p1", "p2", "p3"), ("ag",), "agent", cites=("rag2",)), named(lone("x", "AG", "AG2", ("ag2",)), "d1a")],
+     {"x": F}, P4, P4 | {"AG", "AG2"}, [], {}),
+    ("the same removal signed by the moderator's other device: the moderator's act, and it concludes",
+     W4 + DEV1 + [RAG2, admit("ag2", "AG2", ("p1", "p2", "p3"), ("ag",), "agent", cites=("rag2",)), named(lone("x", "D1", "AG2", ("ag2",)), "d1a")],
+     {"x": T}, P4, P4 | {"AG"}, [], {}),
     # the owner must be a person, read where the duty seat reads its owner (the one qualification, seat.owner_qualifies)
     ("an agent-typed owner: its binding concludes, and the agent's duty seat under it does not stand",
      W3 + [ST.offer("rao", "OW", "OW", "registered", "OW", "self", identity=("agent",)),
@@ -248,7 +305,8 @@ CASES = [
 ]
 PLANTS = ("agent_voice", "agent_counted_over", "agent_unread", "lone_any_key", "roster_cut_any_scope", "stay_scope_ungated",
           "one_leaves_agents", "agent_duty_owner_unread", "agent_owner_end_unread",
-          "owner_acceptance_unread", "binding_on_carrier", "agent_by_seat_only", "duty_owner_any_key")      # scope_keeps_agents is caught by COUNTED_CASE, read in main()
+          "owner_acceptance_unread", "binding_on_carrier", "agent_by_seat_only", "duty_owner_any_key",
+          "seated_agent_speaks", "seated_any_row_held")      # scope_keeps_agents is caught by COUNTED_CASE, read in main()
 # A counted clause over moderate (no table of the policy has one, so this window is the check's own and is not in
 # the fixture): a strict majority of the moderators approves. p1 and the agent moderator approve; the moderators
 # counted are the persons p1 and p2, so one of two, and nothing lands.

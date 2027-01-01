@@ -397,10 +397,11 @@ fn deferral_seat_over_seat_rows() {
     assert!(Handed.answers() && Domain.answers() && !Unseated.answers());
 }
 
-/// The holder of a deferral seat is a NAME (0.17.0; `KEY_KIND.md` 3g): a person whose first key ended itself and then says it is an
-/// agent's still holds the unscoped seat as a person, and approves; a first key that says so while it is the person's is an agent's.
+/// The kind of the holder of a deferral seat is asked of the row that conferred the seat (`KEY_KIND.md` 4): an agent's where that row has
+/// the key's own `agent` word in its past, which answers and never approves. A word the key signs after the seat was conferred changes
+/// nothing in the seat, whether the key has ended itself by then or not: the conferrer ends such a seat by withdrawing it.
 #[test]
-fn deferral_seat_of_a_person_whose_first_key_says_agent() {
+fn deferral_seat_of_a_key_that_says_agent() {
     let list = || {
         let mut sp = offer("SP", &[], "P", "P", "self", Conf::Own, None, false);
         sp.obj = Some(Obj::Row(s("SP")));
@@ -412,12 +413,15 @@ fn deferral_seat_of_a_person_whose_first_key_says_agent() {
         pa.agent = true;
         pa
     };
-    let base = || {
+    // `names`: what the conferral of P's seat names beside the binding and P's list
+    let base = |names: &[&str]| {
+        let mut refs = vec!["own", "SP"];
+        refs.extend_from_slice(names);
         vec![
             steward_registration(),
             offer("own", &["sreg"], "A", "S", "owner", Conf::Own, None, false),
             list(),
-            offer("wP", &["own", "SP"], "S", "P", "resolve_deferral", Conf::Seat, Some("own"), true),
+            offer("wP", &refs, "S", "P", "resolve_deferral", Conf::Seat, Some("own"), true),
         ]
     };
     let law = seat_law_text();
@@ -425,9 +429,11 @@ fn deferral_seat_of_a_person_whose_first_key_says_agent() {
         let c = Concluded::with(Graph::new(rows.iter()), None);
         deferral_seat_at(&c, &law, &Plain, &s(head), &s("A"), &s("P"), None)
     };
+    let domain =
+        |names: &[&str]| offer("wD", names, "S", "D", "resolve_deferral:medical", Conf::Seat, Some("own"), false);
     use DeferralSeat::*;
-    // the first key ends itself, then signs a record of itself that says agent: the record does not stand against the end
-    let mut ended = base();
+    // the key ends itself, then signs a record of itself that says agent: nothing changes in the seat
+    let mut ended = base(&[]);
     ended.push(SR {
         id: s("rvP"),
         names: vec![s("wP")],
@@ -440,20 +446,38 @@ fn deferral_seat_of_a_person_whose_first_key_says_agent() {
         ..SR::default()
     });
     ended.push(record(&["rvP"]));
-    ended.push(offer("wD", &["wP", "pag"], "S", "D", "resolve_deferral:medical", Conf::Seat, Some("own"), false));
+    ended.push(domain(&["wP", "pag"]));
     assert_eq!(seat_of_p(&ended, "wD"), Some(Unscoped), "a record after the key's end takes nothing from the person");
-    // the same record while the key is the person's: an agent's, which answers and never approves
-    let mut live = base();
-    live.push(record(&["wP"]));
-    live.push(offer("wD", &["wP", "pag"], "S", "D", "resolve_deferral:medical", Conf::Seat, Some("own"), false));
+    // the same record while the key is live, signed after the seat was conferred: the seat was given to a person, and stays one
+    let mut later = base(&[]);
+    later.push(record(&["wP"]));
+    later.push(domain(&["wP", "pag"]));
     assert_eq!(
-        seat_of_p(&live, "wD"),
+        seat_of_p(&later, "wD"),
+        Some(Unscoped),
+        "a word signed after the conferral changes nothing in the seat"
+    );
+    // the record held and not named by the conferral: a person's seat all the same
+    let mut held = base(&[]);
+    held.insert(3, record(&["SP"]));
+    held.push(domain(&["wP", "pag"]));
+    assert_eq!(
+        seat_of_p(&held, "wD"),
+        Some(Unscoped),
+        "a word the conferral does not have in its past changes nothing"
+    );
+    // the conferral has the key's agent record in its past: an agent's seat, which answers and never approves
+    let mut placed = base(&["pag"]);
+    placed.insert(3, record(&["SP"]));
+    placed.push(domain(&["wP"]));
+    assert_eq!(
+        seat_of_p(&placed, "wD"),
         Some(Handed),
-        "a first key that says agent while it is the person's types the person"
+        "a seat conferred by a row with the key's agent word in its past is an agent's"
     );
     // with no such record: the person
-    let mut plain = base();
-    plain.push(offer("wD", &["wP"], "S", "D", "resolve_deferral:medical", Conf::Seat, Some("own"), false));
+    let mut plain = base(&[]);
+    plain.push(domain(&["wP"]));
     assert_eq!(seat_of_p(&plain, "wD"), Some(Unscoped));
 }
 

@@ -1,35 +1,22 @@
 #!/usr/bin/env python3
 """
-check_key_kind.py: a key's kind across its records (CC 8.3.4 "A key's kind across its records", CC 2.6.1.7, CC 3.2 "Who owns a key"; seat.machine_kinds).
+check_key_kind.py: a key's kind, by its place (KEY_KIND.md draft 3; the Constitution's reading of 2026-12-30 on CC 8.3.4 "A key's kind across its
+records", CC 2.4.1.1, CC 2.6.1.7, CC 3.2 "Who owns a key").
 
-THE RULE. A key that any HELD row types `node` or `agent` is a machine's key, in every reading, whatever other record of it says and in whatever order
-the rows are held. A row types its key where it is a key record (`registered`) stating `node` or `agent`, or an owner-binding over the key whose
-`target_kind` is `node` or `agent` (live or ended). A record of such a key that states `user` or `accord_holder` gives it nothing. A record types its
-own key whatever has happened to the key since (a revocation, a rotation, a withdrawal). A binding that states no `target_kind`, or a guardian's
-(`person`), types nobody. The rows read are those the READER holds (not only the row's own past); whether a row CONCLUDES depends on its own past alone.
+THE RULE. A key is a machine's IN A PLACE where the row that gives it that place is its own word that it is a machine's, or has that word in its
+past. A word that the placing row neither is nor has in its past changes nothing there, whenever it is held or named later. No end of a key is
+read for its kind, no record that is only held, and every case reads the same in one pass.
 
-THE READINGS (every place the model asks "is this key a person / a user / an accord holder"):
-    seat.machine_kinds                THE ONE FUNCTION
-    seat.not_a_person                 counts, founders, voices: reads it
-    seat.node_typed / is_agent_key    founding entries, node seats, duty holders: read it
-    seat.owner_is_person              WAS its own test (a `user` registration, ignored every machine record): reads it now
-    seat.owner_qualifies, present()   the presentation of a scenario: read it now
-    registered_agents                 an agent voice's room key: folded into machine_kinds
-    seat.py root grant / recovery     read the GRANT's own `identity` field (a trust-root fact), not key records: not affected (asked in the report)
-    manifest.owner_of_identity        the same field of a grant: not affected (asked in the report)
-    roster.py persons_only            the founding row's own `identity_type`: not affected (asked in the report)
-    roomkey.py node rows              read the one record handed in: not affected
-    key_end.py END_REQUIRED/FORBIDDEN a record's own end, read from the record alone: NOT yet reading machine_kinds (asked in the report)
-LIST_CASES (0.16.3, KEY_KIND.md 3d and 3e): a machine's key on another key's list is its own key (no voice of the person, none of the person's keys,
-in no count of the list), and the key that founded a list is left out of the list's own count only by the founding record or a row of the
-change's own past. Read with the presentation (an admission is its proposal and its acceptance). Planted breaks: node_speaks, agent_speaks,
-typed_genesis_own, list_founder_typed_out.
-
-Cases: (name, rows, asks). `asks`: {"person": key -> bool: is the key a person (not not_a_person), "owner": key -> bool: owner_is_person,
-"owner_of": {node: owner or None}}. Each case in every order of its rows. Planted breaks (seat.MUT): owner_agent_record_unread, last_record_wins,
-ended_record_unread, any_binding_types, binding_kind_unread.
+Part 1, WORD_CASES: what a key's own word is (seat.word_of).
+Part 2, PLACE_CASES: (name, rows, {(ask, key): the answer}). Each case in its rows' order, reversed and rotated, in ONE pass, and again with
+    the device links of a first pass (seat.concluded_linked): the answers are the same. The asks: `stands` (the row concluded and, a list's counted
+    change, its count is met), `keys` (seat.person_keys), `roster`, `holders` (the moderators), `founders`, `nodes`, `placed` (the members whose
+    seat is an agent's place), `locked`, `reading` (seat.founding_reading over the record's own past), `owner` (the owner of a key), `kinds`
+    (seat.kinds_at: asked of (row, key)), `agent` (seat.agent_keys: a key with an `agent` word or an `agent` seat anywhere, which a host fills
+    the `agent` fact of a withdrawal's target from; it is no seat's kind).
+Part 3, the term of a key (key_end.recs; KEY_KIND.md 5h).
+Planted breaks: PLANTS (seat.MUT; `ke:` for key_end.MUT).
 """
-import itertools
 import os
 import sys
 
@@ -41,226 +28,405 @@ import seat as ST  # noqa: E402
 
 CK = ST.CK
 RULE = lambda r, P, past: ST.seat_rule(r, P, past)
-# the cases state their own records: they are read without the presentation, inside this check only (the generator makes other groups after it)
+T, F = True, False
 
-reg = lambda i, k, *t: ST.offer(i, k, k, "registered", k, "self", identity=tuple(t))
+reg = lambda i, k, *t, **kw: dict(ST.offer(i, k, k, "registered", k, "self", identity=tuple(t)), **kw)
 own = lambda i, k, o, **kw: ST.offer(i, k, o, "owner", k, "self", cosigners=(o,), **kw)
+named = lambda r, *ids: dict(r, names=tuple(r["names"]) + tuple(ids))          # the same row, naming these rows too
 
-RP, RN = reg("rp", "P", "user"), reg("rn", "N", "node")
-AG, LATE = reg("ra", "AG", "agent"), reg("ru", "AG", "user")
-AH = reg("rah", "AG", "accord_holder")
-BN, BA = own("bn", "N", "AG"), own("ba", "AG", "P")
-WA = ST.withdraw("wa", "P", "ba", ("ba",))
-KREC = KE.rec("krec", "AG", 1, None, typ="agent")                    # the agent's key record (the key lane)
-REV = KE.revoke("rv", "AG", None, names=("krec",))                  # it revokes itself; its `registered` record is not in the end's past
-# a key with no record of its own, typed only by an owner-binding that states what it binds
-W = reg("rw", "W", "user")
-BW = lambda **kw: own("bw", "W", "P", **kw)
-GW = ST.withdraw("gw", "P", "bw", ("bw",))
-NN = reg("rnn", "NN", "node")
-BNN = own("bnn", "N2", "NN")
-NODE_LATE = reg("rnu", "N", "user")
-
-VOICE = ST.offer("vf", "V", ("V",), "key", "@", "self", identity=("user",))      # the founding of a voice (its first room key V)
-WV = ST.withdraw("wv", "V", "vf", ("vf",))
-BNV = own("bnv", "N", "V", names=("vf",))
-
-P_, T, F = "person", True, False
-CASES = [
-    # (name, rows, the keys: person?, the keys: qualifies as an owner?, owner of a node)
-    ("agent record, owned, later user record: no person", [RP, RN, AG, LATE, BA, BN], {"AG": F}, {"AG": F}, {"N": None}),
-    ("the same, its owner's binding withdrawn", [RP, RN, AG, LATE, BA, BN, WA], {"AG": F}, {"AG": F}, {"N": None}),
-    ("agent record, no binding held, later user record", [RN, AG, LATE, BN], {"AG": F}, {"AG": F}, {"N": None}),
-    ("agent record alone", [RN, AG, BN], {"AG": F}, {"AG": F}, {"N": None}),
-    ("the agent's key revokes itself, its record not in the end's past: still a machine's", [RN, AG, LATE, BN, KREC, REV], {"AG": F}, {"AG": F}, {"N": None}),
-    ("a node's key with a later user record", [RP, RN, NODE_LATE, BN], {"N": F}, {"N": F}, {}),
-    ("accord_holder instead of user on an agent's key", [RN, AG, AH, BN], {"AG": F}, {"AG": F}, {"N": None}),
-    ("a person's key: user, then accord_holder: a person", [RP, reg("rpa", "P", "accord_holder")], {"P": T}, {"P": T}, {}),
-    ("the owner of a node is a person: it owns", [RP, RN, own("bnp", "N", "P")], {"P": T}, {"P": T}, {"N": "P"}),
-    ("the owner of an agent is a person", [RP, AG, own("bap", "AG", "P")], {"P": T}, {"P": T}, {"AG": "P"}),
-    ("the owner of an agent is an agent with a later user record: it owns nothing", [RP, AG, LATE, RN, own("bnn2", "N", "AG")], {"AG": F}, {"AG": F},
-     {"N": None}),
-    ("the owner of a node is a node: it owns nothing", [RP, NN, RN, own("bnn3", "N", "NN")], {"NN": F}, {"NN": F}, {"N": None}),
-    # an owner-binding whose target_kind types its key (CC 3.2), live or ended
-    ("a binding stating target_kind agent types its key, though its record says user", [W, BW(target_kind="agent")], {"W": F}, {"W": F}, {}),
-    ("the same binding withdrawn: still typed", [W, BW(target_kind="agent"), GW], {"W": F}, {"W": F}, {}),
-    ("a binding stating target_kind node types its key", [W, BW(target_kind="node")], {"W": F}, {"W": F}, {}),
-    ("a guardian's binding (target_kind person) of a person's key types nobody", [W, BW(target_kind="person")], {"W": T}, {"W": F}, {}),    # (a ward is bound: not an owner, still a person)
-    ("a ward with a guardian's binding, withdrawn: still a person", [W, BW(target_kind="person"), GW], {"W": T}, {"W": T}, {}),
-    ("a binding that states no target_kind types nobody", [W, BW()], {"W": T}, {"W": F}, {}),
-    # a room key owns by its live seat in its voice; the voice's founding states `user` too, and is no registration of a person: once the seat has
-    # ended, nothing makes the key an owner
-    ("a person's room key with a live seat in its voice owns a node", [RN, VOICE, BNV], {"V": T}, {"V": F}, {"N": "V"}),
-    ("the same, its seat ended: the voice's founding is no registration, it owns nothing", [RN, VOICE, WV, dict(BNV, names=("vf", "wv"))],
-     {"V": T}, {"V": F}, {"N": None}),
+# ---- Part 1: a key's own word ----------------------------------------------------------------------------------------------------------------------
+WORD_CASES = [
+    # (name, the row, (key, kinds) or None)
+    ("a key's own record that says agent", reg("r", "K", "agent"), ("K", ["agent"])),
+    ("a key's own record that says node", reg("r", "K", "node"), ("K", ["node"])),
+    ("a key's own record that says user", reg("r", "K", "user"), None),
+    ("a key's own record that says accord_holder", reg("r", "K", "accord_holder"), None),
+    ("a record over the key that another key signed", dict(reg("r", "K", "agent"), signer="z"), None),
+    ("an owner-binding the key signed whose target_kind is agent", own("b", "K", "P", target_kind="agent"), ("K", ["agent"])),
+    ("the same, target_kind node", own("b", "K", "P", target_kind="node"), ("K", ["node"])),
+    ("a guardian's binding (target_kind person)", own("b", "K", "P", target_kind="person"), None),
+    ("a binding that states no target_kind", own("b", "K", "P"), None),
+    ("a binding over the key that another key signed", dict(own("b", "K", "P", target_kind="agent"), signer="z"), None),
+    ("the first record of a voice that says agent: the word of its first room key",
+     ST.offer("v", "V", ("V",), "key", "@", "self", identity=("agent",)), ("V", ["agent"])),
+    ("the first record of a person's list that says user", ST.offer("s", "P", ("P",), "self", "@", "self", identity=("user",)), None),
+    ("the first record of a list that says agent: the word of its first key",
+     ST.offer("s", "A", ("A",), "self", "@", "self", identity=("agent",)), ("A", ["agent"])),
+    ("the founding record of a room", ST.found("g", "P", ["P"], {"moderate": ("P",)}), None),
 ]
 
 
-def reads(rows, asks):
-    S = CK.concluded(CK.kept(list(rows)), RULE)
-    Cs = list(S.Cs)
-    out = []
-    for k in sorted(asks[0]):
-        out.append(("person", k, not ST.not_a_person(Cs, k)))
-    for k in sorted(asks[1]):
-        out.append(("owner", k, ST.owner_is_person(Cs, k)))
-    for n in sorted(asks[2]):
-        out.append(("owner_of", n, ST.Seats(S).owner(n)))
-    return out
-
-
-def problems_of_cases(first=False):
+def word_problems(first=False):
     bad = []
-    for name, rows, per, own_, ofs in CASES:
-        want = [("person", k, v) for k, v in sorted(per.items())] + [("owner", k, v) for k, v in sorted(own_.items())] + \
-               [("owner_of", n, v) for n, v in sorted(ofs.items())]
-        for o in (list(itertools.permutations(rows)) if len(rows) <= 5 else [rows, rows[::-1], rows[2:] + rows[:2]]):
-            got = reads(list(o), (per, own_, ofs))
-            if got != want:
-                bad.append("%s: %r, wants %r" % (name, got, want))
-                break
-        if first and bad:
-            return bad
-    return bad
-
-
-PLANTS = [
-    ("owner_agent_record_unread", "the owner of an agent is an agent with a later user record: it owns nothing"),
-    ("last_record_wins", "agent record alone"),
-    ("ended_record_unread", "the agent's key revokes itself, its record not in the end's past: still a machine's"),
-    ("any_binding_types", "a guardian's binding (target_kind person) of a person's key types nobody"),
-    ("binding_kind_unread", "a binding stating target_kind agent types its key, though its record says user"),
-    ("typing_signer_unread", "a stranger's agent record over a person's key"),
-    ("person_ends_in_past_only", "p1 evicted by an honest eviction that names the agent record (trusted_through): the record stands, the person is a machine's"),
-    ("agent_registration_any_signer", "a stranger's agent record over a person's key"),
-    ("agent_binding_unread", "an agent known only by its owner-binding is recognised"),
-    ("device_types_person", "a device's agent record FOR the person's key (the key the record names): the key is not typed, nor the person"),
-    ("person_take_up_unread", "p1 evicted, then signs an agent record that no end has in its past; a row the reader signed has the record in its past and not the end: it stands, the person is a machine's"),
-    ("identity_standing_unread", "p1 evicted, then p1 signs an agent record"),
-    ("node_speaks", "a node's key on a person's list"),
-    ("agent_speaks", "an agent's key on a person's list"),
-    ("typed_genesis_own", "a first key taken off its list, then typed: nobody's key"),
-    ("list_founder_typed_out", "a first key taken off its list, then typed: the list stays as it was"),
-    ("key_standing_read", "p1 evicted, then p1 signs an agent record"),
-    ("voice_standing_unread", "a voice's first room key taken off its list, then typed: no key of the voice"),
-    ("name_standing_unread", "a first key off its list, then typed: the person keeps the seat"),
-    ("name_ends_beside_unread", "a first key off its list, then typed: the removal is read beside the room's head"),
-    ("middle_pass_unread", "two others alone, the vote not naming the removal: not met"),
-    ("link_ends_unread", "the third key votes: the removal is read beside the vote in the linked pass"),
-]
-
-
-def trace_problems():
-    """owner_at_rows: the gate reads the held set beside the trace row's past. A record of the owner's key typing it an agent's, held later and in
-    no past, takes the reading from the owner back to none (the old promise was: never back)."""
-    bad = []
-    T1 = CK.row("t1", "note", "P", ("bn",), family="chat:message")
-    base = [RP, RN, LATE, BN, T1]
-    for name, rows, want in (("the owner's key has a user record only: the trace row reads the owner", base, "AG"),
-                             ("the same, an agent record of the owner's key held and in no past: no owner", base + [AG], None),
-                             ("the same, held first: no owner", [AG] + base, None)):
-        S = CK.concluded(CK.kept(list(rows)), RULE)
-        got = ST.owner_at_rows(S, "N", ["t1"])[0]
-        got = got["owner"] if got else None
+    for name, row, want in WORD_CASES:
+        w = ST.word_of(row)
+        got = None if w is None else (w[0], sorted(w[1]))
         if got != want:
-            bad.append("%s: %r, wants %r" % (name, got, want))
+            bad.append("word: %s: got %r, wants %r" % (name, got, want))
+            if first: break
     return bad
 
 
-# ---- who signed it; key and identity; the term -----------------------------------------------------------------------------
-Q1 = reg("q1", "p1", "user")                                                    # (the person's own record is the genesis founding, below)
-G1 = ST.offer("G1", "p1", ("p1",), "self", "@", "self", identity=("user",))     # the genesis of person p1
-A1 = ST.offer("a1", "p1", "p1b", "self", "G1", "group", ("G1",), head=("G1",), policy="self_roster_add", counted="self", cosigners=("p1b",))
-A2 = ST.offer("a2", "p1", "p1c", "self", "G1", "group", ("a1",), head=("a1",), policy="self_roster_add", counted="self", cosigners=("p1c", "p1b"))
-EV = ST.unseat("ev", "p1b", "p1", "self", "G1", "group", ("a2",), head=("a2",), policy="self_roster_evict", counted="self", cosigners=("p1c",))
-BP1 = own("bp1", "N", "p1")
-AGENT_NAMING_END = reg("rag", "p1", "agent")
-AFTER = dict(AGENT_NAMING_END, names=("ev",))                                   # signed by p1 after its eviction
-KR = KE.rec("kr1", "p1", 1, None, typ="user")
-REVP = KE.revoke("rvp", "p1", None, names=("kr1",))                             # p1 revokes itself
-ROT = KE.rec("kr2", "p1c", 1, None, typ="user", names=("kr1",), succ_of="p1", at_old=5)
-AFTER_ROT = dict(AGENT_NAMING_END, names=("kr2",))
-FOUND_B = ST.found("fb", "p1b", ["p1b"], {"moderate": ("p1b",)})                  # a founding signed by the person's other device
+# ---- Part 2: places --------------------------------------------------------------------------------------------------------------------------------
+def ladd(i, roster, k, signers, heads, **kw):
+    """A key added to a list by the list's own count, the key signing its own seat (a person's list: scope `self`)."""
+    sc = kw.pop("scope", "self")
+    return ST.offer(i, signers[0], k, sc, roster, "group", tuple(heads), head=tuple(heads), policy="self_roster_add", counted=sc,
+                    cosigners=tuple(signers[1:]) + (k,), **kw)
 
 
-def view(rows, held=(), reader=None):
-    S = CK.concluded(CK.kept(list(rows)), RULE)
-    Cs = list(S.Cs)
-    with ST.holding(held):
-        return {"key:p1": bool(ST.machine_kinds(Cs, "p1")), "id:p1": bool(ST.machine_kinds(Cs, "p1", identity=True, reader=reader)),
-                "p1b_person": not ST.not_a_person(Cs, "p1b"), "p1c_person": not ST.not_a_person(Cs, "p1c"),
-                "owns": ST.owner_is_person(Cs, "p1", reader=reader), "fb_stands": ST.no_person_founder(S.by["fb"], Cs) is False if "fb" in S.by else None}
+def loff(i, roster, k, signers, heads, scope="self", **kw):
+    """A key taken off a list by the list's own count."""
+    return ST.unseat(i, signers[0], k, scope, roster, "group", tuple(heads), head=tuple(heads), policy="self_roster_evict", counted=scope,
+                     cosigners=tuple(signers[1:]), **kw)
 
 
-STR = lambda t, **kw: dict(reg("rs", "p1", t), signer="z", **kw)                # a stranger's record over p1's key
-BSTR = dict(BP1, id="bs", signer="z", target_kind="agent")                       # a stranger's binding (target_kind agent) over p1
-DEVREC = dict(reg("rdev", "p1", "agent"), signer="p1b", names=("a2",))          # a device of the person (p1b) signs an agent record FOR p1
-READER = CK.row("rdr", "note", "R", ("rag",), family="chat:message")           # a row the reader signed: it has the agent record in its past, not the end
-READER_D = CK.row("rdr2", "note", "R", (), family="chat:message")
-READER_D = dict(READER_D, names=("rdev",))     # a row the reader signed holds the device's record (so it stands against the eviction)
-IDCASES = [
-    # (name, rows, held, wanted view, the reader)
-    ("a device's agent record FOR the person's key (the key the record names), taken up by the reader: the key is not typed, nor the person", [G1, A1, A2, EV, BP1],
-     [DEVREC, READER_D], {"key:p1": F, "id:p1": F, "owns": T}, "R"),
-    ("a stranger's agent record over a person's key, held: types nobody", [G1], [STR("agent")],
-     {"key:p1": F, "id:p1": F}),
-    ("a stranger's node record over a person's key, held: types nobody", [G1], [STR("node")], {"key:p1": F, "id:p1": F}),
-    ("a stranger's binding stating target_kind agent over a person's key, held: types nobody", [G1], [BSTR], {"key:p1": F, "id:p1": F}),
-    ("p1 evicted, then p1 signs an agent record: the KEY is a machine's, the PERSON is not; p1b still votes, the person still owns N, p1b's founding stands",
-     [G1, A1, A2, EV, AFTER, BP1, FOUND_B], [], {"key:p1": T, "id:p1": F, "p1b_person": T, "p1c_person": T, "owns": T, "fb_stands": T}),
-    ("p1 evicted, then signs an agent record that no end has in its past; a row the reader signed has the record in its past and not the end: it stands, the person is a machine's",
-     [G1, A1, A2, EV, AGENT_NAMING_END, READER, BP1], [], {"key:p1": T, "id:p1": T, "owns": F}, "R"),
-    ("the same without the reader's row: the record does not stand against the eviction, the person is not a machine's",
-     [G1, A1, A2, EV, AGENT_NAMING_END, BP1], [], {"key:p1": T, "id:p1": F, "owns": T}, "R"),
-    ("p1 evicted by an honest eviction that names the agent record (trusted_through): the record stands, the person is a machine's",
-     [G1, A1, A2, dict(EV, tt=("rag",), names=("a2", "rag")), reg("rag", "p1", "agent"), BP1], [], {"key:p1": T, "id:p1": T, "owns": F}),
-    ("the eviction names a later row of p1 that has the agent record in its past: the record stands",
-     [G1, A1, A2, dict(EV, tt=("later",), names=("a2", "later")), dict(reg("rag", "p1", "agent")), dict(CK.row("later", "note", "p1", ("rag",), family="chat:message")), BP1],
-     [], {"key:p1": T, "id:p1": T, "owns": F}),
-    ("an eviction whose window has not landed is no end: the record stands", [G1, A1, A2, dict(EV, cosigners=()), dict(AGENT_NAMING_END, names=("ev",)), BP1], [],
-     {"key:p1": T, "id:p1": T, "owns": F}),
-    ("an eviction followed by a re-add of the genesis key (the first key is never added back, D9): the eviction still ends it, the record does not stand",
-     [G1, A1, A2, EV, ST.offer("a3", "p1b", "p1", "self", "G1", "group", ("ev",), head=("ev",), policy="self_roster_add", counted="self", cosigners=("p1", "p1c")), dict(AGENT_NAMING_END, names=("a3",)), BP1], [],
-     {"key:p1": T, "id:p1": F, "owns": T}),
-    ("the same, the agent record signed before the eviction and in its past: the person is a machine's", [G1, A1, A2, dict(EV, names=("a2", "rag")), dict(reg("rag", "p1", "agent")), BP1],
-     [], {"key:p1": T, "id:p1": T, "owns": F}),
-    ("p1 revokes itself, then signs an agent record: the person is not a machine's", [G1, KR, REVP, dict(AGENT_NAMING_END, names=("rvp",)), BP1], [],
-     {"key:p1": T, "id:p1": F, "owns": T}),
-    ("p1 revokes itself and names its agent record in trusted_through, the record in no end's past: the record stands, the person is a machine's",
-     [G1, KR, dict(REVP, tt=("rag",)), reg("rag", "p1", "agent"), BP1], [], {"key:p1": T, "id:p1": T, "owns": F}),
-    ("the same, the revocation naming nothing: the record does not stand", [G1, KR, REVP, reg("rag", "p1", "agent"), BP1], [],
-     {"key:p1": T, "id:p1": F, "owns": T}),
-    ("a rotation p1 to p1c, then p1 states agent: p1c stays a person's", [G1, KR, ROT, AFTER_ROT], [], {"key:p1": T, "id:p1": F, "p1c_person": T}),
+def admit(signers, extra=(), who="z", i="az", room="gc"):
+    return ST.offer(i, signers[0], who, "member", room, "group", (room,) + tuple(extra), head=(room,), policy="community_invite",
+                    cosigners=tuple(signers[1:]) + (who,))
+
+
+# four persons, each with a list of its own; p1 has three keys. They are the members of a room that admits by two thirds: three voices of four
+LS = [ST.offer("S%d" % i, "p%d" % i, ("p%d" % i,), "self", "@", "self") for i in (1, 2, 3, 4)]
+L1B = ladd("l1b", "S1", "p1b", ("p1",), ("S1",))
+L1C = ladd("l1c", "S1", "p1c", ("p1", "p1b"), ("l1b",))
+OFF1 = loff("off1", "S1", "p1", ("p1b", "p1c"), ("l1c",))                        # p1's first key taken off by the two others
+ROOM4 = ST.found("gc", "p1", ["p1", "p2", "p3", "p4"], {"moderate": ("p2",)}, cosigners=("p2", "p3", "p4"), names=("l1b", "S2", "S3", "S4"))
+LBASE = LS + [L1B, ROOM4]
+NP = LBASE + [L1C, OFF1]
+R4 = ["p1", "p2", "p3", "p4"]
+A3 = lambda names: admit(("p1b", "p2", "p3"), names)          # the person's second key and two others: three voices of four
+A2 = lambda names: admit(("p2", "p3"), names)                  # two others alone: two voices of four, not met
+P1N, P1A = reg("r1", "p1", "node"), reg("r1", "p1", "agent")
+P1BN, P1BA = reg("rb", "p1b", "node"), reg("rb", "p1b", "agent")
+# the moderator p2 with three keys, the first taken off
+L2B, L2C = ladd("l2b", "S2", "p2b", ("p2",), ("S2",)), ladd("l2c", "S2", "p2c", ("p2", "p2b"), ("l2b",))
+OFF2 = loff("off2", "S2", "p2", ("p2b", "p2c"), ("l2c",))
+P2N, P2A = reg("r2", "p2", "node"), reg("r2", "p2", "agent")
+NM = LBASE + [L2B, L2C, OFF2]
+# a further key K of p1, and what K says of itself
+LK = ladd("lk", "S1", "K", ("p1", "p1b"), ("l1b",))
+KN, KA, KU = reg("rk", "K", "node"), reg("rk", "K", "agent"), reg("rk", "K", "user")
+KB = own("bk", "K", "p1", target_kind="node")
+KSTR = dict(reg("rk", "K", "node"), signer="q9")                                  # a stranger's record over K
+KG = own("bk", "K", "p1", target_kind="person")                                   # a guardian's binding of K
+VK4 = lambda *extra: admit(("K", "p2", "p3"), ("lk",) + tuple(extra))            # K votes with two others
+RM4 = lambda signers, names=(): ST.unseat("rm4", signers[0], "p4", "member", "gc", "group", ("gc",) + tuple(names), head=("gc",),
+                                          policy="community_remove", counted="member", cosigners=tuple(signers[1:]))
+# a voice in a room, with further room keys
+VF = ST.offer("vf", "V", ("V",), "key", "@", "self", room="gc")
+VK = ladd("vk", "vf", "K", ("V",), ("vf",), scope="key", room="gc")
+VK3 = ladd("vk3", "vf", "K3", ("V", "K"), ("vk",), scope="key", room="gc")
+VOFF = loff("voff", "vf", "V", ("K", "K3"), ("vk3",), scope="key", room="gc")
+VAG = reg("rv", "V", "agent")
+VF2A = ST.offer("vf2", "V", ("V",), "key", "@", "self", room="gc", identity=("agent",))      # a second first record of the voice, saying agent
+VFAA = ST.offer("va", "V", ("V",), "key", "@", "self", room="gc", identity=("agent",))       # the same with the lesser id
+VKO = lambda over, *names: named(ladd("vk", over, "K", ("V",), (over,), scope="key", room="gc"), *names)      # a room key added over a first record
+S1N = ST.offer("S1n", "p1", ("p1",), "self", "@", "self", identity=("node",))                 # a second first record of p1, saying node
+S0N = ST.offer("S0n", "p1", ("p1",), "self", "@", "self", identity=("node",))                 # the same with the lesser id ("S0n" before "S1")
+# a room of three persons, which admits by a strict majority of its persons; a further admission that two of them sign, counted at the first
+ROOM3 = LS[:3] + [ST.found("gt", "p1", ["p1", "p2", "p3"], {"moderate": ("p2",)}, cosigners=("p2", "p3"), names=("S1", "S2", "S3"))]
+AY = ST.offer("ay", "p1", "y", "member", "gt", "group", ("gt", "az"), head=("az",), policy="community_invite", cosigners=("p2", "y"))
+# a room of the four persons whose founding record names no first record of any of them, and a second first record of p1 that says agent
+GP = ST.found("gp", "p1", ["p1", "p2", "p3", "p4"], {"moderate": ("p2",)}, cosigners=("p2", "p3", "p4"))
+S1A = ST.offer("S1a", "p1", ("p1",), "self", "@", "self", identity=("agent",))
+# a private room of five voices, one room key each: A founds it, B is let in by A, C and D by A and B, E by A, B and C. Each admission names
+# the voice it admits and no record of any other key
+V5 = [ST.offer("v" + k, k, (k,), "key", "@", "self", room="r5") for k in "ABCDE"]
+ADM5 = lambda i, who, signers, head: ST.offer(i, signers[0], who, "member", "r5", "group", (head, "v" + who), head=(head,),
+                                              policy="community_invite", cosigners=tuple(signers[1:]) + (who,))
+ROOM5 = V5 + [ST.found("r5", "A", ["A"], {"moderate": ("A",)}, names=("vA",), membership="private"), ADM5("aB", "B", ("A",), "r5"),
+              ADM5("aC", "C", ("A", "B"), "aB"), ADM5("aD", "D", ("A", "B"), "aC"), ADM5("aE", "E", ("A", "B", "C"), "aD")]
+FIVE = {("roster", "r5"): list("ABCDE"), ("stands", "aC"): T, ("stands", "aD"): T, ("stands", "aE"): T, ("keys", "B"): ["B"], ("placed", "r5"): []}
+# rooms that one or two keys found
+ONE = [LS[0], L1B, L1C]
+G1 = lambda *names: ST.found("g1", "p1", ["p1"], {"moderate": ("p1",)}, names=("S1",) + tuple(names))
+G2 = ST.found("g2", "p1", ["p1", "p2"], {}, cosigners=("p2",), names=("S1", "S2"))
+G3 = ST.found("g3", "p1", ["p1", "p2"], None, cosigners=("p2",), names=("S1", "S2"))
+GAB = lambda *names: ST.found("f", "a", ["a", "b"], {"moderate": ("a",)}, cosigners=("b",), names=tuple(names))
+RA, RB = reg("ra", "a", "node"), reg("rb2", "b", "node")
+GI = lambda *names: ST.offer("gi", "p1", ("p1", "p2", "n1"), "founder", "@", "self", cosigners=("p2",), cohort_subkind="infrastructure",
+                             consensus_protocol="quorum:2/2", names=("S1", "S2") + tuple(names))
+RN1 = reg("rn1", "n1", "node")
+# owners
+RP, RN, AG, LATE = reg("rp", "P", "user"), reg("rn", "N", "node"), reg("ra", "AG", "agent"), reg("ru", "AG", "user")
+NN = reg("rnn", "NN", "node")
+VOICE = ST.offer("vo", "V", ("V",), "key", "@", "self", identity=("user",))
+VOICE_AG = ST.offer("vo", "V", ("V",), "key", "@", "self", identity=("agent",))
+
+PLACE_CASES = [
+    # ---- the first key of a list (KEY_KIND.md 5d) ----
+    ("a person's first key is taken off its list by the two others and then says it is a node's: nothing changes for the person",
+     NP + [named(P1N, "off1"), A3(("off1",))], {("stands", "az"): T, ("roster", "gc"): R4 + ["z"], ("keys", "p1"): ["p1b", "p1c"]}),
+    ("the same, it says it is an agent's", NP + [named(P1A, "off1"), A3(("off1",))],
+     {("stands", "az"): T, ("roster", "gc"): R4 + ["z"], ("keys", "p1"): ["p1b", "p1c"]}),
+    ("the same, two others sign alone: two of four, not met", NP + [P1N, A2(())], {("stands", "az"): F, ("roster", "gc"): R4}),
+    ("the same with an agent's record: the person stays in the count", NP + [P1A, A2(())], {("stands", "az"): F}),
+    ("a first key still on its list says it is a node's: it is the person's key as before, and votes", LBASE + [L1C, P1N, admit(("p1", "p2", "p3"), ("r1",))],
+     {("stands", "az"): T, ("roster", "gc"): R4 + ["z"], ("keys", "p1"): ["p1", "p1b", "p1c"]}),
+    ("a first key says it is an agent's, and then adds a key to its list by a row that names the record: the list is the person's, the add stands",
+     [LS[0], P1A, named(L1B, "r1")], {("stands", "l1b"): T, ("keys", "p1"): ["p1", "p1b"]}),
+    ("a list whose first record says agent: its first key's own signature adds no key to it",
+     [dict(LS[0], identity=("agent",)), L1B], {("stands", "l1b"): F, ("kinds", ("S1", "p1")): ["agent"]}),
+    # ---- a further key on a list (5c) ----
+    ("a key added to a person's list by a row that names the key's node record: none of the person's keys, and no voice of theirs",
+     LBASE + [KN, named(LK, "rk"), VK4()], {("stands", "az"): F, ("keys", "p1"): ["p1", "p1b"], ("kinds", ("lk", "K")): ["node"]}),
+    ("the same with an agent's record", LBASE + [KA, named(LK, "rk"), VK4()], {("stands", "az"): F, ("keys", "p1"): ["p1", "p1b"]}),
+    ("the same, the key's word an owner-binding it signed", LBASE + [KB, named(LK, "bk"), VK4()], {("stands", "az"): F, ("keys", "p1"): ["p1", "p1b"]}),
+    ("the adding row does not name the node record: the key is the person's device, whatever is held",
+     LBASE + [KN, LK, VK4()], {("stands", "az"): T, ("keys", "p1"): ["K", "p1", "p1b"], ("kinds", ("lk", "K")): []}),
+    ("the record is signed after the add and names it: the key stays the person's device", LBASE + [LK, named(KN, "lk"), VK4("rk")],
+     {("stands", "az"): T, ("keys", "p1"): ["K", "p1", "p1b"]}),
+    ("the adding row names a user record of the key: the person's device", LBASE + [KU, named(LK, "rk"), VK4()],
+     {("stands", "az"): T, ("keys", "p1"): ["K", "p1", "p1b"]}),
+    ("the adding row names a node record over the key that a stranger signed: no word of the key", LBASE + [KSTR, named(LK, "rk"), VK4()],
+     {("stands", "az"): T, ("keys", "p1"): ["K", "p1", "p1b"]}),
+    ("the adding row names a guardian's binding of the key: no word", LBASE + [KG, named(LK, "bk"), VK4()], {("keys", "p1"): ["K", "p1", "p1b"]}),
+    ("the list's own count: a key whose place is a machine's and one other of three keys add a key: one voice of two, not met",
+     LBASE + [KN, named(LK, "rk"), ladd("l1c", "S1", "p1c", ("K", "p1b"), ("lk",))], {("stands", "l1c"): F, ("keys", "p1"): ["p1", "p1b"]}),
+    ("the list's own count: the person's two keys add a key beside it: two of two",
+     LBASE + [KN, named(LK, "rk"), ladd("l1c", "S1", "p1c", ("p1", "p1b"), ("lk",))], {("stands", "l1c"): T, ("keys", "p1"): ["p1", "p1b", "p1c"]}),
+    ("the SECOND device votes with two others to remove a member and then says it is a node's: the removal stands, the member stays out",
+     LBASE + [L1C, RM4(("p1b", "p2", "p3")), named(P1BN, "rm4")], {("stands", "rm4"): T, ("roster", "gc"): ["p1", "p2", "p3"], ("keys", "p1"): ["p1", "p1b", "p1c"]}),
+    ("the same, it says it is an agent's, naming nothing", LBASE + [L1C, RM4(("p1b", "p2", "p3")), P1BA],
+     {("stands", "rm4"): T, ("roster", "gc"): ["p1", "p2", "p3"], ("keys", "p1"): ["p1", "p1b", "p1c"]}),
+    ("a voice's further room key added by a row that names its agent record: no key of the voice", [VF, KA, named(VK, "rk")], {("keys", "V"): ["V"]}),
+    ("the same, the adding row not naming it: a key of the voice", [VF, KA, VK], {("keys", "V"): ["K", "V"]}),
+    ("a voice's first room key is taken off by the two others and then says it is an agent's: it stays off, the others are the voice's keys",
+     [VF, VK, VK3, VOFF, named(VAG, "voff")], {("stands", "voff"): T, ("keys", "V"): ["K", "K3"]}),
+    # ---- several first records of one key (5d): every one is the list's one head, and one that is no word is enough for a person's list ----
+    ("a voice with two first records, one of them saying agent: it has a person's list, and its own count adds a room key",
+     [VF, VF2A, VK], {("stands", "vk"): T, ("keys", "V"): ["K", "V"]}),
+    ("the same, the record that says agent having the lesser id", [VFAA, VF, VK], {("stands", "vk"): T, ("keys", "V"): ["K", "V"]}),
+    ("the same, the room key added over the record that says agent by a row that names both records", [VF, VF2A, VKO("vf2", "vf")],
+     {("stands", "vk"): T, ("keys", "V"): ["K", "V"]}),
+    ("the same with the lesser id", [VFAA, VF, VKO("va", "vf")], {("stands", "vk"): T, ("keys", "V"): ["K", "V"]}),
+    ("the same, added over the other record by a row that names both", [VFAA, VF, VKO("vf", "va")], {("stands", "vk"): T, ("keys", "V"): ["K", "V"]}),
+    ("a room key added by a row that names only the record that says agent: an agent's voice as that row reads it, and nothing is added",
+     [VF, VF2A, VKO("vf2")], {("stands", "vk"): F, ("keys", "V"): ["V"]}),
+    ("the same with the lesser id", [VFAA, VF, VKO("va")], {("stands", "vk"): F, ("keys", "V"): ["V"]}),
+    ("a voice whose one first record says agent adds no room key",
+     [ST.offer("vf", "V", ("V",), "key", "@", "self", room="gc", identity=("agent",)), VK], {("stands", "vk"): F, ("keys", "V"): ["V"]}),
+    ("a person with two first records, one of them saying node: the person's list, and its count adds a key",
+     [LS[0], S1N, L1B], {("stands", "l1b"): T, ("keys", "p1"): ["p1", "p1b"]}),
+    ("the same, the key added over the record that says node: the list is one, and the key is added",
+     [LS[0], S1N, ladd("l1b", "S1n", "p1b", ("p1",), ("S1n",))], {("stands", "l1b"): T, ("keys", "p1"): ["p1", "p1b"]}),
+    ("the same, the record that says node having the lesser id and the add naming only that record: the lesser id decides nothing",
+     [LS[0], S0N, ladd("l1b", "S0n", "p1b", ("p1",), ("S0n",))], {("stands", "l1b"): T, ("keys", "p1"): ["p1", "p1b"]}),
+    ("a person whose one first record says node adds no key by its own signature", [S1N, ladd("l1b", "S1n", "p1b", ("p1",), ("S1n",))],
+     {("stands", "l1b"): F, ("keys", "p1"): ["p1"]}),
+    # ---- two rows that give one key the same seat: a row that placed it as a person's keeps it one (4) ----
+    ("a voice's room key says it is a node's and is added to the voice a second time by a row that names that record: the first row placed "
+     "it as the voice's key, and it stays one",
+     [VF, VK, VK3, reg("rk", "K", "node", names=("vk3",)), named(ladd("vk2", "vf", "K", ("V", "K3"), ("vk3",), scope="key", room="gc"), "rk")],
+     {("stands", "vk2"): T, ("keys", "V"): ["K", "K3", "V"], ("kinds", ("vk2", "K")): ["node"], ("kinds", ("vk", "K")): []}),
+    ("a member seated as a person is admitted a second time by a row that names its agent record: the seat stays a person's until the room "
+     "removes it",
+     LBASE + [reg("rz", "z", "agent"), admit(("p1", "p2", "p3")),
+              ST.offer("az2", "p1", "z", "member", "gc", "group", ("gc", "az", "rz"), head=("az",), policy="community_invite",
+                       cosigners=("p2", "p3", "z"))],
+     {("stands", "az2"): T, ("roster", "gc"): R4 + ["z"], ("placed", "gc"): [], ("kinds", ("az2", "z")): ["agent"]}),
+    ("the SECOND device votes with two others to remove a member, says it is a node's, and is added to its list a second time by a row that "
+     "names that record: the first row placed it as the person's key, so it stays one and the removal stands",
+     LBASE + [L1C, RM4(("p1b", "p2", "p3")), named(P1BN, "rm4"), named(ladd("l1b2", "S1", "p1b", ("p1", "p1c"), ("l1c",)), "rb")],
+     {("stands", "rm4"): T, ("roster", "gc"): ["p1", "p2", "p3"], ("keys", "p1"): ["p1", "p1b", "p1c"], ("kinds", ("l1b2", "p1b")): ["node"],
+      ("kinds", ("l1b", "p1b")): []}),
+    # ---- a seat in a room, and its counts (5a, 5b) ----
+    ("a key admitted as a member by a row that names its agent record: seated, and in no count",
+     LBASE + [reg("rz", "z", "agent"), admit(("p1", "p2", "p3"), ("rz",))],
+     {("stands", "az"): T, ("roster", "gc"): R4 + ["z"], ("placed", "gc"): ["z"], ("seated", ("gc", "z")): T, ("seated", ("gc", "p1")): F}),
+    # no end of the stay is read for "has seated", whatever its shape: the key's own resignation (it names no target), and, where the key
+    # consented on a row of its own, its withdrawal of that acceptance
+    ("the key admitted by a row that names its agent record, and then its own resignation: off the roster, and still a key the room has "
+     "seated as a machine",
+     LBASE + [reg("rz", "z", "agent"), admit(("p1", "p2", "p3"), ("rz",)), ST.resignation("rsz", "z", "gc", ("az",), ("az",))],
+     {("stands", "rsz"): T, ("roster", "gc"): R4, ("seated", ("gc", "z")): T}),
+    ("the key admitted with its consent on a row of its own, which names its agent record: seated as a machine",
+     LBASE + [reg("rz", "z", "agent"), ST.accept("yz", "z", None, ("rz",), scope="member"),
+              ST.offer("az", "p1", "z", "member", "gc", "group", ("gc", "yz"), head=("gc",), policy="community_invite", cosigners=("p2", "p3"))],
+     {("stands", "az"): T, ("roster", "gc"): R4 + ["z"], ("placed", "gc"): ["z"], ("seated", ("gc", "z")): T}),
+    ("and then it withdraws that acceptance: off the roster, and still a key the room has seated as a machine",
+     LBASE + [reg("rz", "z", "agent"), ST.accept("yz", "z", None, ("rz",), scope="member"),
+              ST.offer("az", "p1", "z", "member", "gc", "group", ("gc", "yz"), head=("gc",), policy="community_invite", cosigners=("p2", "p3")),
+              ST.withdraw("wyz", "z", "yz", ("yz", "az"))],
+     {("roster", "gc"): R4, ("seated", ("gc", "z")): T}),
+    ("the same key admitted by a row that does not name it: a person's seat", LBASE + [reg("rz", "z", "agent"), admit(("p1", "p2", "p3"))],
+     {("stands", "az"): T, ("roster", "gc"): R4 + ["z"], ("placed", "gc"): [], ("agent", "z"): T, ("agent", "p1"): F,
+      ("seated", ("gc", "z")): F}),
+    # 5b: a key that a row HAS seated in the room as a machine, whether or not that seat still stands (seat.machine_seated; what a host asks
+    # for a row the kernel does not read through a voice): the room's counted removal of the seat changes nothing in it
+    ("the key admitted by a row that names its agent record, and then removed by the room's count: off the roster, and still a key the room "
+     "has seated as a machine",
+     LBASE + [reg("rz", "z", "agent"), admit(("p1", "p2", "p3"), ("rz",)),
+              ST.unseat("rmz", "p1", "z", "member", "gc", "group", ("az",), head=("az",), policy="community_remove", counted="member",
+                        cosigners=("p2", "p3"))],
+     {("stands", "rmz"): T, ("roster", "gc"): R4, ("seated", ("gc", "z")): T}),
+    ("a member whose seat is an agent's place is in no count of the room: two of the three persons admit a further member",
+     ROOM3 + [reg("rz", "z", "agent"), admit(("p1", "p2"), ("rz",), room="gt"), AY],
+     {("stands", "ay"): T, ("roster", "gt"): ["p1", "p2", "p3", "y", "z"], ("placed", "gt"): ["z"], ("agent", "z"): T}),
+    ("the same room, the member seated as a person by a row that does not name its record: it is in the count, and two of four are too few",
+     ROOM3 + [reg("rz", "z", "agent"), admit(("p1", "p2"), room="gt"), AY],
+     {("stands", "ay"): F, ("roster", "gt"): ["p1", "p2", "p3", "z"], ("placed", "gt"): []}),
+    ("its agent record signed after the admission: the seat stays a person's, until the room removes it",
+     LBASE + [admit(("p1", "p2", "p3")), reg("rz", "z", "agent", names=("az",))],
+     {("roster", "gc"): R4 + ["z"], ("placed", "gc"): [], ("seated", ("gc", "z")): F}),
+    ("a key admitted as a member by a row that names its node record: seated nowhere", LBASE + [reg("rz", "z", "node"), admit(("p1", "p2", "p3"), ("rz",))],
+     {("roster", "gc"): R4}),
+    ("the same, the admission not naming the record: a person's seat", LBASE + [reg("rz", "z", "node"), admit(("p1", "p2", "p3"))],
+     {("roster", "gc"): R4 + ["z"]}),
+    ("the room's moderator, the first key taken off its list and then saying node: the room has its moderator and is not locked",
+     NM + [named(P2N, "off2")], {("holders", "gc"): ["p2"], ("roster", "gc"): R4, ("locked", "gc"): F}),
+    ("the same, it says agent", NM + [named(P2A, "off2")], {("holders", "gc"): ["p2"], ("roster", "gc"): R4, ("locked", "gc"): F}),
+    ("the moderator's first key still on its list says node, the founding record not naming it: the room is as it was",
+     LBASE + [L2B, L2C, P2N], {("holders", "gc"): ["p2"], ("roster", "gc"): R4, ("locked", "gc"): F}),
+    # ---- the three cases of the Constitution's answer of 2026-12-31 ----
+    ("A. a member seated by a row that names no first record; its first key then signs a second first record that says agent, and another "
+     "member cites that record in a counted row which holds no other first record of the member: nothing changes there, the member is in "
+     "the base and its vote counts",
+     LS + [GP, S1A, ST.offer("az", "p2", "z", "member", "gp", "group", ("gp", "S1a"), head=("gp",), policy="community_invite",
+                            cosigners=("p1", "p3", "z"))],
+     {("stands", "az"): T, ("roster", "gp"): R4 + ["z"], ("placed", "gp"): []}),
+    ("A. the same counted row without the member's signature: two of four, not met", 
+     LS + [GP, S1A, ST.offer("az", "p2", "z", "member", "gp", "group", ("gp", "S1a"), head=("gp",), policy="community_invite",
+                            cosigners=("p3", "z"))],
+     {("stands", "az"): F, ("roster", "gp"): R4}),
+    ("B. a member whose seat is an agent's place signs an admission with two of the four persons, which is no voice; then it ends its own "
+     "key by a row that names its seat and that admission and not its record: the seat is still an agent's place and the admission is "
+     "still not met",
+     LBASE + [reg("rz", "z", "agent"), admit(("p1", "p2", "p3"), ("rz",)),
+              ST.offer("ay", "p1", "y", "member", "gc", "group", ("gc", "az"), head=("az",), policy="community_invite", cosigners=("p2", "z", "y")),
+              CK.row("rvz", "revoke", "z", ("az", "ay"), key="z", ra=None)],
+     {("stands", "ay"): F, ("roster", "gc"): R4 + ["z"], ("placed", "gc"): ["z"], ("kinds", ("az", "z")): ["agent"]}),
+    ("B. a room that one key founds, with the key's node record in the founding record's past, concludes nothing; the key then ends itself "
+     "by a row that names neither: the room is still founded by no person (no end of a key takes a word out of a placing row's past)",
+     [RA, ST.found("g5", "a", ["a"], None, names=("ra",)), CK.row("rva", "revoke", "a", (), key="a", ra=None)],
+     {("stands", "g5"): F, ("roster", "g5"): []}),
+    ("C. a member seated as a person is admitted in scope agent by the room's count and its own signature: the admission concludes "
+     "nothing, and the member is in every count as before",
+     ROOM3 + [admit(("p1", "p2"), room="gt"),
+              ST.offer("zg", "p1", "z", "agent", "gt", "group", ("gt", "az"), head=("az",), policy="community_invite", cosigners=("p2", "p3", "z")),
+              ST.offer("ay", "p1", "y", "member", "gt", "group", ("gt", "az"), head=("az",), policy="community_invite", cosigners=("p2", "z", "y"))],
+     {("stands", "zg"): F, ("stands", "ay"): T, ("roster", "gt"): ["p1", "p2", "p3", "y", "z"], ("placed", "gt"): []}),
+    ("C. a member's admission and an admission in scope agent of one key, concurrent at one head, neither in the other's past: both seat "
+     "it, and it is in no count while it holds the agent's seat (two of the three persons admit a further member)",
+     ROOM3 + [admit(("p1", "p2"), room="gt"),
+              ST.offer("zg", "p1", "z", "agent", "gt", "group", ("gt",), head=("gt",), policy="community_invite", cosigners=("p2", "p3", "z")),
+              ST.offer("ay", "p1", "y", "member", "gt", "group", ("gt", "az", "zg"), head=("az", "zg"), policy="community_invite",
+                       cosigners=("p2", "y"))],
+     {("stands", "az"): T, ("stands", "zg"): T, ("stands", "ay"): T, ("roster", "gt"): ["p1", "p2", "p3", "y", "z"], ("placed", "gt"): []}),
+    ("C. a key that holds no seat in the room is admitted in scope agent: seated, on the roster and in no count",
+     ROOM3 + [ST.offer("zg", "p1", "z", "agent", "gt", "group", ("gt",), head=("gt",), policy="community_invite", cosigners=("p2", "p3", "z"))],
+     {("stands", "zg"): T, ("roster", "gt"): ["p1", "p2", "p3", "z"]}),
+    # ---- a member's only key says afterwards that it is a machine's: the votes it gave stay a person's (the room of five) ----
+    ("a private room of five, each a voice with one room key; the second member's key, which voted for the third, fourth and fifth, signs "
+     "a record of itself that says agent and names nothing: the room is as it was", ROOM5 + [reg("rB", "B", "agent")], FIVE),
+    ("the same, the record naming the last admission", ROOM5 + [reg("rB", "B", "agent", names=("aE",))], FIVE),
+    ("the same, the record saying node", ROOM5 + [reg("rB", "B", "node")], FIVE),
+    # ---- a room's founding record (5f) ----
+    ("a room one person founds; their first key is then taken off and says it is a node's: the room stands, with its founder",
+     ONE + [G1(), OFF1, named(P1N, "off1")], {("stands", "g1"): T, ("roster", "g1"): ["p1"], ("holders", "g1"): ["p1"], ("locked", "g1"): F}),
+    ("a room whose one founder's node record is in the founding record's past: no person founded it, it concludes nothing",
+     ONE + [P1N, G1("r1")], {("stands", "g1"): F, ("roster", "g1"): []}),
+    ("an older record with no map of duty holders that one key signs, the key's node record in its past: no person founded the room, it concludes "
+     "nothing", [RA, ST.found("g5", "a", ["a"], None, names=("ra",))], {("stands", "g5"): F, ("roster", "g5"): []}),
+    ("the same record not naming the node record: one person founds the room", [RA, ST.found("g5", "a", ["a"], None)],
+     {("stands", "g5"): T, ("roster", "g5"): ["a"]}),
+    ("a record two keys sign whose node records it does not name: it stands and seats both, as persons", [RA, RB, GAB()],
+     {("stands", "f"): T, ("roster", "f"): ["a", "b"]}),
+    ("the same record naming both node records: it concludes nothing", [RA, RB, GAB("ra", "rb2")], {("stands", "f"): F, ("roster", "f"): []}),
+    ("the same naming one of them: the other signer is a person, the node is seated nowhere and holds no duty", [RA, RB, GAB("rb2")],
+     {("stands", "f"): T, ("roster", "f"): ["a"], ("holders", "f"): ["a"]}),
+    ("a record two persons signed that names no duty holder is refused, whatever one signer's first key says later",
+     ONE + [LS[1], G2, OFF1, named(P1N, "off1")], {("stands", "g2"): F}),
+    ("an older record with no map of duty holders that two persons signed stands with no moderator, whatever one signer's first key says later",
+     ONE + [LS[1], G3, OFF1, named(P1N, "off1")], {("reading", "g3"): "stands_no_moderator"}),
+    ("an infrastructure community that lists a node and names the node's record: the node holds a node's seat",
+     [LS[0], LS[1], RN1, GI("rn1")], {("stands", "gi"): T, ("founders", "gi"): ["p1", "p2"], ("nodes", "gi"): ["n1"]}),
+    ("the same not naming the record: the key is listed as a person who did not sign, and the record stands nowhere",
+     [LS[0], LS[1], RN1, GI()], {("stands", "gi"): F, ("nodes", "gi"): []}),
+    ("a founder of an infrastructure community whose first key says node later keeps the founder's seat",
+     [LS[0], LS[1], RN1, GI("rn1"), named(P1N, "gi")], {("founders", "gi"): ["p1", "p2"], ("nodes", "gi"): ["n1"]}),
+    # ---- the owner of a key (5g) ----
+    ("the owner of a node is a person", [RP, RN, own("bn", "N", "P", target_kind="node")], {("owner", "N"): "P", ("kinds", ("bn", "N")): ["node"]}),
+    ("the owner is an agent, the binding naming the owner's agent record: it owns nothing",
+     [AG, LATE, RN, own("bn", "N", "AG", names=("ra",))], {("owner", "N"): None}),
+    ("the owner's agent record is not named by the binding, and it has a separate user record: it owns (a machine that never shows its word)",
+     [AG, LATE, RN, own("bn", "N", "AG")], {("owner", "N"): "AG"}),
+    ("the owner's user record names its own agent record: it concludes nothing, and the owner has no registration",
+     [AG, named(LATE, "ra"), RN, own("bn", "N", "AG")], {("owner", "N"): None}),
+    ("the owner is a node, the binding naming its node record: it owns nothing", [RP, NN, RN, own("bn", "N", "NN", names=("rnn",))],
+     {("owner", "N"): None}),
+    ("a person's room key with a live seat in its voice owns a node", [RN, VOICE, own("bn", "N", "V", names=("vo",))], {("owner", "N"): "V"}),
+    ("an agent's voice owns nothing", [RN, VOICE_AG, own("bn", "N", "V", names=("vo",))], {("owner", "N"): None}),
+    ("a person's owner whose key says agent after the binding: it still owns", [RP, RN, own("bn", "N", "P"), reg("rpa", "P", "agent", names=("bn",))],
+     {("owner", "N"): "P"}),
 ]
 
 
-def id_problems(first=False):
+def place_view(rows, passes, asks, state=False):
+    """The answers of a place case. A case that asks for an owner states its own records and is read without the presentation (as a host's rows
+    are); every other is read with it (an admission is its proposal and its acceptance)."""
+    ST.PRESENT.append(not any(a == "owner" for a, _ in asks))
+    try:
+        S = ST.concluded_linked(CK.kept(list(rows)), RULE) if passes else CK.concluded(CK.kept(list(rows)), RULE)
+        seats = ST.seats_of(list(S.Cs))
+
+        def answer(a, k):
+            if a == "stands": return ST.stands(S, k) if k in S.by else False
+            if a == "keys": return sorted(ST.person_keys(S, k))
+            if a == "roster": return sorted(seats.roster(k))
+            if a == "holders": return sorted(seats.holders("moderate", k))
+            if a == "founders": return sorted(seats.holders("founder", k))
+            if a == "nodes": return sorted(seats.holders(ST.NODE, k))
+            if a == "placed": return sorted(seats.placed("member", k, "agent"))
+            if a == "seated": return ST.machine_seated(list(S.Cs), k[0], k[1])     # asked of (the room, the key), over every row concluded
+            if a == "locked": return ST.room_locked(list(S.Cs), k)
+            if a == "reading": return ST.founding_reading(S.by[k], [q for q in S.Cs if q["id"] in S.anc.get(k, ())])[0]
+            if a == "owner": return ST.Seats(S).owner(k)
+            if a == "kinds": return sorted(ST.kinds_at(S, k[0], k[1]))
+            if a == "agent": return k in ST.agent_keys(list(S.Cs))      # what a host fills a withdrawal's `agent` fact from: a word or an agent seat anywhere
+            raise KeyError(a)
+        got = {(a, k): answer(a, k) for a, k in asks}
+    finally:
+        ST.PRESENT.pop()
+    return (got, S) if state else got
+
+
+def place_problems(first=False):
     bad = []
-    for name, rows, held, want, *rd in IDCASES:
-        for order in (rows, rows[::-1]):
-            got = view(order, held, rd[0] if rd else None)
-            diff = {k: (got[k], v) for k, v in want.items() if got[k] != v}
-            if diff:
-                bad.append("%s: %r (got, wanted)" % (name, diff))
-                break
+    for name, rows, want in PLACE_CASES:
+        for order in (rows, rows[::-1], rows[len(rows) // 2:] + rows[:len(rows) // 2]):
+            for linked in (False, True):
+                got = place_view(order, linked, want)
+                diff = {k: (got[k], v) for k, v in want.items() if got[k] != v}
+                if diff:
+                    bad.append("%s%s: %r (got, wanted)" % (name, " (with the passes)" if linked else "", diff))
+                    break
+            else:
+                continue
+            break
         if first and bad:
             break
     return bad
 
 
+# ---- Part 3: the term of a key (key_end.recs; KEY_KIND.md 5h) --------------------------------------------------------------------------------------
 def term_cases():
-    """(name, rows, key, {instant: (live, ended)}): CC 8.3.4 "for its term": a record of a machine's key that states user or accord_holder gives it no term."""
+    """(name, rows, key, {instant: (live, ended)})."""
     out = []
     for m in ("agent", "node"):
         a = KE.rec("e1", "AG", 1, 10, typ=m)
         for typ in ("user", "accord_holder"):
             u = KE.rec("e2", "AG", 1, None, typ=typ, names=("e1",))
-            out.append(("%s record ending at 10, later %s record" % (m, typ), [a, u], "AG", {5: (True, False), 11: (False, True)}))
+            out.append(("%s record ending at 10, then a %s record that names it: the later record gives no term" % (m, typ), [a, u], "AG",
+                        {5: (True, False), 11: (False, True)}))
+        out.append(("%s record ending at 10, and a separate user record that does not name it: that record covers as its bytes say" % m,
+                    [a, KE.rec("e2", "AG", 1, None, typ="user")], "AG", {5: (True, False), 11: (True, False)}))
     out.append(("a person's key: its user record states no end, and it is live", [KE.rec("p1r", "PK", 1, None, typ="user")], "PK", {50: (True, False)}))
     return out
 
 
-def term_problems():
+def term_problems(first=False):
     bad = []
     for name, rows, k, want in term_cases():
         for order in (rows, rows[::-1]):
@@ -268,7 +434,9 @@ def term_problems():
             for now, w in want.items():
                 got = (KE.live(S, k, now), KE.ended(S, k, now))
                 if got != w:
-                    bad.append("%s: (live, ended) at %d %r, wants %r" % (name, now, got, w))
+                    bad.append("term: %s: (live, ended) at %d %r, wants %r" % (name, now, got, w))
+        if first and bad:
+            break
     return bad
 
 
@@ -277,409 +445,78 @@ def term_fixture(with_refs):
             for name, rows, k, want in term_cases()]
 
 
-def term_plant():
-    KE.MUT.add("machine_user_record_counts")
-    try:
-        return term_problems()
-    finally:
-        KE.MUT.discard("machine_user_record_counts")
+# ---- planted breaks ------------------------------------------------------------------------------------------------------------------------------------
+PLANTS = [
+    "seated_resignation_read",       # "has seated": only a withdrawal that names the seating row is left out, so a resignation unseats it
+    "kind_from_held",                # any word of the key among the rows read types it in every place (0.9 to 0.17.0, less the held records)
+    "typing_signer_unread",          # a record another key signed over the key is its word
+    "binding_kind_unread",           # an owner-binding is no word
+    "any_binding_types",             # every owner-binding over a key says agent
+    "agent_speaks",                  # a key whose place on a list is a machine's is the person's key
+    "node_speaks",                   # a key whose place on a list is a node's is counted in the list
+    "node_admitted_seated",          # a member's seat that a row with the key's node word in its past gave is a seat
+    "node_founder_seated",           # the same for a founding record
+    "agent_founds_alone",            # a room no person signed for concludes
+    "owner_agent_record_unread",     # an owner that is a machine's at the binding owns
+    "owner_agent_room_key",          # an agent's voice owns
+    "kinds_any_seat",                # a seat two rows give is a machine's place where one of them gives one
+    "head_record_types",             # a list with several first records is typed by the one with the least id
+    "first_records_by_name",         # ... or by the first records a row names, and not every one among the rows read
+    "agent_seat_over_person",        # a key that holds a person's seat in a room is given an agent's seat there, and is in no count
+    "place_counted",                 # a member's seat that is an agent's place is counted in the room's counts
+    "type_any_record",               # one first record of a voice that says agent makes it an agent's voice
+    "type_one_record",               # a voice is an agent's by the one record a row names
+    "agent_voice_adds",              # an agent's voice adds a room key by its own count
+    "agent_by_seat_only",            # the host's agent fact reads no word
+    "user_record_after_word_counts", # a user record that has the key's machine word in its own past is a registration
+    "founding_node_needs_sign",      # a node listed in an infrastructure founding that names its record is not seated
+    "ke:machine_user_record_counts", # the term: a later user record that names the machine record gives a term
+    "ke:machine_user_record_held",   # the term: any machine record held takes the term from a separate user record
+]
+
+
+def problems(first=False):
+    return word_problems(first) or place_problems(first) or term_problems(first) if first else word_problems() + place_problems() + term_problems()
 
 
 def fixture(with_refs):
-    """The cases for the crate (tools/kernel_fixtures.py writes it to tests/fixtures/key_kind.json): each case its rows, the rows the reader holds
-    beside them (`held`), and probes: ask `key` (is the key a machine's: seat.machine_kinds, the key ask), `person` (the person it names, with the
-    reader's key where one is given) or `owner_of` (the live owner of a node), with the model's answer."""
-    out = []
-    for name, rows, per, own_, ofs in CASES:
+    """The cases for the crate (tools/kernel_fixtures.py writes it to tests/fixtures/key_kind.json): `words` (a row and the word it is), `cases`
+    (rows, read in one pass and again with the passes, and probes with the model's answers) and `terms`."""
+    words = []
+    for name, row, want in WORD_CASES:
         refs = {}
-        probes = [{"ask": "key", "key": k, "reader": None, "want": not v} for k, v in sorted(per.items())]
-        probes += [{"ask": "owner_of", "key": n, "reader": None, "want": v} for n, v in sorted(ofs.items())]
-        out.append({"name": name, "rows": with_refs(rows, refs), "held": [], "refs": refs, "probes": probes})
-    for name, rows, held, want, *rd in IDCASES:
+        words.append({"name": name, "rows": with_refs([row], refs), "refs": refs, "row": row["id"],
+                      "want": None if want is None else {"key": want[0], "kinds": want[1]}})
+    cases = []
+    for name, rows, want in PLACE_CASES:
         refs = {}
-        S = CK.concluded(CK.kept(list(rows)), RULE)
-        probes = []
-        if rd:                                  # a reader's take-up is read by a host only (the crate's owner readings pass none): not replayed
-            continue
-        for k in ("p1", "p1b", "p1c"):
-            with ST.holding(held):
-                probes.append({"ask": "key", "key": k, "reader": None, "want": bool(ST.machine_kinds(list(S.Cs), k))})
-        with ST.holding(held):
-            probes.append({"ask": "person", "key": "p1", "reader": rd[0] if rd else None,
-                           "want": bool(ST.machine_kinds(list(S.Cs), "p1", identity=True, reader=rd[0] if rd else None))})
-        out.append({"name": name, "rows": with_refs(rows, refs), "held": with_refs(list(held), refs), "refs": refs, "probes": probes})
-    for name, rows, want, *held in AGENT_CASES:
-        refs = {}
-        out.append({"name": name, "rows": with_refs(rows, refs), "held": with_refs(list(held[0]) if held else [], refs), "refs": refs,
-                    "probes": [{"ask": "agent", "key": k, "reader": None, "want": v} for k, v in sorted(want.items())]})
-    for name, rows, held, want in LIST_CASES:
-        refs = {}
-        got, S = list_view(rows, held, want, state=True)
-        out.append({"name": name, "rows": with_refs(S.rows, refs), "held": with_refs(list(held), refs), "refs": refs,
-                    "probes": [{"ask": a, "key": k, "reader": None, "want": got[(a, k)]} for a, k in sorted(want)]})
-    return {"source": "models/causal_kernel/check_key_kind.py", "cases": out, "terms": term_fixture(with_refs), "names": name_fixture(with_refs)}
-
-
-# ---- the agent recognition reads the same ask (seat.registered_agents, agent_keys_of, agents_at; the consent reading) ----------------------------
-AX = own("bax", "AX", "P", target_kind="agent")                                # an agent known only by its owner-binding's target_kind
-AXW = ST.withdraw("axw", "P", "bax", ("bax",))
-AXN = own("bxn", "AX", "P", target_kind="node")
-STR_AG = dict(reg("rsa", "P", "agent"), signer="z")                               # a stranger's agent record over a person's key
-
-
-AGENT_CASES = [
-    ("an agent known only by its owner-binding is recognised", [RP, AX], {"AX": T, "P": F}),
-    ("the same, the binding withdrawn: still an agent's key", [RP, AX, AXW], {"AX": T, "P": F}),
-    ("a binding stating node is no agent", [RP, AXN], {"AX": F}),
-    ("a stranger's agent record over a person's key, held beside the rows", [RP], {"P": F}, [STR_AG]),
-    ("a key's own agent record", [RP, AG], {"AG": T}),
-    ("a key's own agent record held beside the rows", [RP], {"AG": T, "P": F}, [AG]),
-]
-
-
-def agent_problems(first=False):
-    """The one agent recognition (registered_agents, so agent_keys_of, agents_at, the person map and the consent reading) is typed by the key ask:
-    an agent known only by its binding (live or ended) is one; a node's binding is not an agent; a stranger's record over a person types nobody."""
-    bad = []
-    for name, rows, want, *held in AGENT_CASES:
-        S = CK.concluded(CK.kept(list(rows)), RULE)
-        Cs = list(S.Cs)
-        for k, w in want.items():
-            with ST.holding(held[0] if held else ()):
-                got = (k in ST.registered_agents(Cs), k in ST.agent_keys_of(Cs, ()), k in ST.agents_at(Cs, lambda a, b: False, "none", ()))
-            if got != (w, w, w):
-                bad.append("%s: %s %r (registered_agents, agent_keys_of, agents_at), wants %r" % (name, k, got, w))
-        if first and bad:
-            return bad
-    return bad
-
-
-# ---- a machine's key on another key's list (0.16.3; CC 2.6.1.7: an occurrence "never binds a `node` or `agent` key under an identity whose genesis
-# record is `user` or `accord_holder`"). Four persons, each with a list of its own; p1 has a second key. They are the members of a room that
-# admits by two thirds of four: three voices. A further key of p1's list signs an admission with p2 and p3.
-def ladd(i, roster, k, signers, heads, **kw):
-    """A key added to a list by the list's own count, the key signing its own seat (a person's list: scope `self`)."""
-    sc = kw.pop("scope", "self")
-    return ST.offer(i, signers[0], k, sc, roster, "group", tuple(heads), head=tuple(heads), policy="self_roster_add", counted=sc,
-                    cosigners=tuple(signers[1:]) + (k,), **kw)
-
-
-def loff(i, roster, k, signers, heads):
-    """A key taken off a person's list by the list's own count."""
-    return ST.unseat(i, signers[0], k, "self", roster, "group", tuple(heads), head=tuple(heads), policy="self_roster_evict", counted="self",
-                     cosigners=tuple(signers[1:]))
-
-
-LS = [ST.offer("S%d" % i, "p%d" % i, ("p%d" % i,), "self", "@", "self") for i in (1, 2, 3, 4)]
-L1B = ladd("l1b", "S1", "p1b", ("p1",), ("S1",))
-# (the room names a moderator, so it is not locked: p2, whose keys no case touches)
-ROOM4 = ST.found("gc", "p1", ["p1", "p2", "p3", "p4"], {"moderate": ("p2",)}, cosigners=("p2", "p3", "p4"), names=("l1b", "S2", "S3", "S4"))
-LBASE = LS + [L1B, ROOM4]
-LK = ladd("lk", "S1", "K", ("p1", "p1b"), ("l1b",))                              # the key K on p1's list, by p1's two keys and K itself
-LKR = dict(LK, names=tuple(LK["names"]) + ("rk",))                                # the same, citing K's own record (as a host's row does)
-LKB = dict(LK, names=tuple(LK["names"]) + ("bk",))                                # the same, citing the owner-binding that types K
-L1C = ladd("l1c", "S1", "p1c", ("p1", "p1b"), ("l1b",))                          # p1's third key
-OFF1 = loff("off1", "S1", "p1", ("p1b", "p1c"), ("l1c",))                        # p1's first key taken off the list by the two others
-KN, KA, KU = reg("rk", "K", "node"), reg("rk", "K", "agent"), reg("rk", "K", "user")
-KB = own("bk", "K", "p1", target_kind="node")                                    # K typed by an owner-binding it cosigned, no record of it
-P1A, P1N = reg("r1", "p1", "agent"), reg("r1", "p1", "node")                     # a record of p1's first key, naming nothing
-VF = ST.offer("vf2", "V", ("V",), "key", "@", "self", room="gc")                 # a voice in the room, and a further room key of it
-VK = ladd("vk", "vf2", "K", ("V",), ("vf2",), scope="key", room="gc")
-
-
-def again(i):
-    """Another FIRST record of p1's key: the same key, naming no earlier record. Every first record of one key is the one head of its list
-    (CC 2.4.1.1; D18 of PERSONS_AND_DEVICES.md), whichever of them has the lesser id."""
-    return ST.offer(i, "p1", ("p1",), "self", "@", "self")
-
-
-VK3 = ladd("vk3", "vf2", "K3", ("V", "K"), ("vk",), scope="key", room="gc")          # the voice's third room key
-VOFF = ST.unseat("voff", "K", "V", "key", "vf2", "group", ("vk3",), head=("vk3",), policy="self_roster_evict", counted="key",
-                 cosigners=("K3",), room="gc")                                        # its first room key taken off by the two others
-VA, VN = reg("rv", "V", "agent"), reg("rv", "V", "node")                             # a record of the voice's first room key, naming nothing
-
-
-def admit(signers, extra=()):
-    return ST.offer("az", signers[0], "z", "member", "gc", "group", ("gc",) + tuple(extra), head=("gc",), policy="community_invite",
-                    cosigners=tuple(signers[1:]) + ("z",))
-
-
-LIST_CASES = [
-    # (name, rows, the records held beside them, {(ask, key): the answer}); ask `stands`: the row's count is met; `keys`: seat.person_keys
-    ("a person's further key signs with two others: three voices, and it is a key of the person",
-     LBASE + [KU, LKR, admit(("K", "p2", "p3"), ("lk",))], [], {("stands", "az"): T, ("keys", "p1"): ["K", "p1", "p1b"]}),
-    ("a node's key on a person's list, its record in the vote's past: no voice of the person, and no key of theirs",
-     LBASE + [KN, LKR, admit(("K", "p2", "p3"), ("lk",))], [], {("stands", "az"): F, ("keys", "p1"): ["p1", "p1b"]}),
-    ("the same, the node's record held beside the rows", LBASE + [LK, admit(("K", "p2", "p3"), ("lk",))], [KN],
-     {("stands", "az"): F, ("keys", "p1"): ["p1", "p1b"]}),
-    ("the same key with no record of it held: a person's key", LBASE + [LK, admit(("K", "p2", "p3"), ("lk",))], [],
-     {("stands", "az"): T, ("keys", "p1"): ["K", "p1", "p1b"]}),
-    ("a key typed a node's by an owner-binding it cosigned, on a person's list: no voice",
-     LBASE + [KB, LKB, admit(("K", "p2", "p3"), ("lk",))], [], {("stands", "az"): F, ("keys", "p1"): ["p1", "p1b"]}),
-    ("an agent's key on a person's list, its record held beside the rows: no voice, no key of theirs",
-     LBASE + [LK, admit(("K", "p2", "p3"), ("lk",))], [KA], {("stands", "az"): F, ("keys", "p1"): ["p1", "p1b"]}),
-    ("the person's own second key signs while a node's key is on the list: three voices",
-     LBASE + [KN, LKR, admit(("p1b", "p2", "p3"), ("lk",))], [], {("stands", "az"): T}),
-    ("the node's key not on the list: no voice", LBASE + [KN, admit(("K", "p2", "p3"), ("rk",))], [], {("stands", "az"): F}),
-    # the list's own count: by key, and a machine's key on another key's list is in no count of it
-    ("the list's own count: the node's key and one other of three keys add a key: one voice of two, not met",
-     LBASE + [KN, LKR, ladd("l1c", "S1", "p1c", ("K", "p1b"), ("lk",))], [], {("stands", "l1c"): F, ("keys", "p1"): ["p1", "p1b"]}),
-    ("the same, the node's record held beside the rows", LBASE + [LK, ladd("l1c", "S1", "p1c", ("K", "p1b"), ("lk",))], [KN],
-     {("stands", "l1c"): F, ("keys", "p1"): ["p1", "p1b"]}),
-    ("the list's own count: the person's two keys add a key beside the node's: two of two",
-     LBASE + [KN, LKR, ladd("l1c", "S1", "p1c", ("p1", "p1b"), ("lk",))], [], {("stands", "l1c"): T, ("keys", "p1"): ["p1", "p1b", "p1c"]}),
-    ("the list's own count with a person's third key in the node's place: two of three",
-     LBASE + [KU, LKR, ladd("l1c", "S1", "p1c", ("K", "p1b"), ("lk",))], [], {("stands", "l1c"): T}),
-    # a voice's list of room keys
-    ("a voice's further room key, a person's: a key of the voice", [VF, KU, VK], [], {("keys", "V"): ["K", "V"]}),
-    ("a voice's further room key whose record says node: no key of the voice", [VF, VK], [KN], {("keys", "V"): ["V"]}),
-    ("a voice's further room key whose record says agent: no key of the voice", [VF, VK], [KA], {("keys", "V"): ["V"]}),
-    # the key that founded a list is counted in its own list whatever it is typed
-    ("a first key taken off its list by the two others, with no record of it: the two others are the person's keys, and one of them votes",
-     LBASE + [L1C, OFF1, admit(("p1b", "p2", "p3"), ("off1",))], [], {("stands", "off1"): T, ("stands", "az"): T, ("keys", "p1"): ["p1b", "p1c"]}),
-    ("the same, and the first key then says it is an agent's (held beside the rows): the list stays as it was, and the first key is nobody's",
-     LBASE + [L1C, OFF1, admit(("p1b", "p2", "p3"), ("off1",))], [P1A], {("stands", "l1b"): T, ("stands", "off1"): T, ("keys", "p1"): ["p1b", "p1c"]}),
-    ("the same, the first key says it is a node's", LBASE + [L1C, OFF1], [P1N],
-     {("stands", "l1b"): T, ("stands", "off1"): T, ("keys", "p1"): ["p1b", "p1c"]}),
-    ("the same, the record naming the removal", LBASE + [L1C, OFF1, dict(P1A, names=("off1",))], [],
-     {("stands", "off1"): T, ("keys", "p1"): ["p1b", "p1c"]}),
-    # ... nor by another first record of itself, whichever of the two records has the lesser id (the list has one head)
-    ("a first key taken off its list, then another first record of it with the LESSER id: it stays off, the two others are the person's keys",
-     LBASE + [L1C, OFF1, again("A1")], [], {("stands", "off1"): T, ("keys", "p1"): ["p1b", "p1c"]}),
-    ("the same, the new record with the greater id", LBASE + [L1C, OFF1, again("Z1")], [],
-     {("stands", "off1"): T, ("keys", "p1"): ["p1b", "p1c"]}),
-    ("the same, the new record naming the removal", LBASE + [L1C, OFF1, dict(again("A1"), names=("off1",))], [],
-     {("stands", "off1"): T, ("keys", "p1"): ["p1b", "p1c"]}),
-    ("the first key, off its list, signs an admission that names its new record: no voice", LBASE + [L1C, OFF1, again("A1"),
-     admit(("p1", "p2", "p3"), ("off1", "A1"))], [], {("stands", "az"): F, ("keys", "p1"): ["p1b", "p1c"]}),
-    ("a person's second key signs it instead: three voices", LBASE + [L1C, OFF1, again("A1"), admit(("p1b", "p2", "p3"), ("off1", "A1"))], [],
-     {("stands", "az"): T}),
-    ("a voice's first room key taken off by the two others: they are the voice's keys", [VF, KU, VK, VK3, VOFF], [],
-     {("stands", "voff"): T, ("keys", "V"): ["K", "K3"]}),
-    ("the same, then another first record of that room key with the LESSER id: it stays off",
-     [VF, KU, VK, VK3, VOFF, ST.offer("va0", "V", ("V",), "key", "@", "self", room="gc")], [], {("stands", "voff"): T, ("keys", "V"): ["K", "K3"]}),
-    ("the same, the new record with the greater id",
-     [VF, KU, VK, VK3, VOFF, ST.offer("vz9", "V", ("V",), "key", "@", "self", room="gc")], [], {("stands", "voff"): T, ("keys", "V"): ["K", "K3"]}),
-    # ... and a voice's first room key is read as a person's first key is (0.16.4; CC 2.4.1.1: "The founding records of a voice are read the same
-    # way within their one room"): off its list, it is no key of the voice again by saying it is a machine's
-    ("a voice's first room key taken off by the two others, and it then says it is an agent's (held beside the rows): it stays off",
-     [VF, KU, VK, VK3, VOFF], [VA], {("stands", "voff"): T, ("keys", "V"): ["K", "K3"]}),
-    ("the same, the first room key says it is a node's", [VF, KU, VK, VK3, VOFF], [VN], {("stands", "voff"): T, ("keys", "V"): ["K", "K3"]}),
-    ("the same, the agent's record among the rows", [VF, KU, VK, VK3, VOFF, VA], [], {("stands", "voff"): T, ("keys", "V"): ["K", "K3"]}),
-    ("the same, the record naming the removal", [VF, KU, VK, VK3, VOFF, dict(VA, names=("voff",))], [],
-     {("stands", "voff"): T, ("keys", "V"): ["K", "K3"]}),
-    ("a first key still on its list says it is an agent's, in a record held beside the rows: the list holds what it held",
-     LBASE + [L1C], [P1A], {("stands", "l1b"): T, ("stands", "l1c"): T, ("keys", "p1"): ["p1", "p1b", "p1c"]}),
-    ("a voice's first room key still on its list says it is an agent's, held beside the rows: the list holds what it held",
-     [VF, KU, VK, VK3], [VA], {("stands", "vk3"): T, ("keys", "V"): ["K", "K3", "V"]}),
-    # ... and is left out of it by a row of the change's own past: an agent's own signature adds no key to the agent
-    ("a first key whose own record says agent, the record in the change's past: its signature adds no key to its list",
-     [LS[0], P1A, dict(L1B, names=tuple(L1B["names"]) + ("r1",))], [], {("stands", "l1b"): F, ("keys", "p1"): ["p1"]}),
-    ("the same for a first key whose own record says node", [LS[0], P1N, dict(L1B, names=tuple(L1B["names"]) + ("r1",))], [],
-     {("stands", "l1b"): F, ("keys", "p1"): ["p1"]}),
-    ("a list whose founding record says agent: its first key's signature adds no key to it",
-     [dict(LS[0], identity=("agent",)), L1B], [], {("stands", "l1b"): F}),
-]
-
-
-# ---- the NAME of a person or a voice in a ROOM (0.16.5; KEY_KIND.md 3g; CC 8.3.4: a record "types the identity the key founded ... only where
-# it stands against the key's own ends"). The room of four above: p1 with three keys, the first taken off by the two others; p2 the moderator,
-# in the second world with three keys of its own, the first taken off. A record that the removed first key then signs of itself takes nothing
-# from the person: not the seat, not the place in a count, not the duty, not the room. `passes`: read as a host reads, with the passes
-# (seat.concluded_linked); a row that does not name the removal is read right only so.
-A3 = lambda names: admit(("p1b", "p2", "p3"), names)          # the person's second key and two others: three voices of four
-A2 = lambda names: admit(("p2", "p3"), names)                  # two others alone: two voices of four, not met
-A3C = lambda names: admit(("p1c", "p2", "p3"), names)         # the person's third key, whose place on the list the room's rows do not name
-NP = LBASE + [L1C, OFF1]
-L2B, L2C = ladd("l2b", "S2", "p2b", ("p2",), ("S2",)), ladd("l2c", "S2", "p2c", ("p2", "p2b"), ("l2b",))
-OFF2 = loff("off2", "S2", "p2", ("p2b", "p2c"), ("l2c",))
-P2N, P2A = reg("r2", "p2", "node"), reg("r2", "p2", "agent")
-NM = LBASE + [L2B, L2C, OFF2]
-ONE = [LS[0], L1B, L1C, OFF1]                                                          # p1 alone, three keys, the first taken off
-G1 = ST.found("g1", "p1", ["p1"], {"moderate": ("p1",)}, names=("S1",))               # a room p1 founds alone, before the removal
-G2 = ST.found("g2", "p1", ["p1", "p2"], {}, cosigners=("p2",), names=("S1", "S2"))    # two persons sign a record that names no duty holder
-G3 = ST.found("g3", "p1", ["p1", "p2"], None, cosigners=("p2",), names=("S1", "S2"))  # the older presentation: no map of duty holders at all
-GI = ST.offer("gi", "p1", ("p1", "p2"), "founder", "@", "self", cosigners=("p2",), cohort_subkind="infrastructure",
-              consensus_protocol="quorum:2/2", names=("S1", "S2"))                    # an infrastructure community that p1 and p2 found
-R4 = ["p1", "p2", "p3", "p4"]
-NAME_CASES = [
-    # (name, rows, the records held beside them, read with the passes, {(ask, key): the answer}); asks: `stands`, `roster` (the room's roster),
-    # `holders` (its moderators), `locked` (seat.room_locked), `founders` and `nodes` (the holders of those seats), `reading`
-    # (seat.founding_reading of the record over its own past, with the rows of the pass before beside it where the case is read with the passes)
-    ("a first key off its list says it is a node's: the person keeps the seat, and their second key votes with two others (three of four)",
-     NP + [A3(("off1",))], [P1N], F, {("stands", "az"): T, ("roster", "gc"): R4 + ["z"]}),
-    ("the same, two others sign alone: two of four, not met", NP + [A2(("off1",))], [P1N], F, {("stands", "az"): F, ("roster", "gc"): R4}),
-    ("a first key off its list says it is an agent's: the person stays in the count, two others alone are two of four",
-     NP + [A2(("off1",))], [P1A], F, {("stands", "az"): F, ("roster", "gc"): R4}),
-    ("the same, the second key votes with two others", NP + [A3(("off1",))], [P1A], F, {("stands", "az"): T}),
-    ("the node's record among the rows and naming the removal, the vote naming both",
-     NP + [dict(P1N, names=("off1",)), A3(("off1", "r1"))], [], F, {("stands", "az"): T, ("roster", "gc"): R4 + ["z"]}),
-    ("a first key still on its list says it is a node's: the person has no seat", LBASE + [L1C], [P1N], F, {("roster", "gc"): ["p2", "p3", "p4"]}),
-    # a vote that does not name the removal: read with the passes
-    ("the vote does not name the removal (node): with the passes the second key votes with two others", NP + [A3(())], [P1N], T,
-     {("stands", "az"): T, ("roster", "gc"): R4 + ["z"]}),
-    ("the same, two others alone: two of four, not met (it concluded in the first pass alone)", NP + [A2(())], [P1N], T,
-     {("stands", "az"): F, ("roster", "gc"): R4}),
-    ("the vote does not name the removal (agent): two others alone are two of four", NP + [A2(())], [P1A], T, {("stands", "az"): F}),
-    ("the third key, whose place the room's rows do not name, votes with two others: the link and the removal are both read beside the vote",
-     NP + [A3C(())], [P1N], T, {("stands", "az"): T}),
-    ("the removed first key itself signs with two others, the vote naming the removal: it has no voice, in the middle pass too (a pass that read "
-     "less of the vote's past than the first one would count it)", NP + [admit(("p1", "p2", "p3"), ("off1",))], [P1N], T,
-     {("stands", "az"): F, ("roster", "gc"): R4}),
-    # the room's moderator
-    ("the moderator's first key off its list says it is a node's: the room stands, it has its moderator and is not locked", NM, [P2N], T,
-     {("stands", "gc"): T, ("holders", "gc"): ["p2"], ("roster", "gc"): R4, ("locked", "gc"): F}),
-    ("the same, it says it is an agent's", NM, [P2A], T,
-     {("stands", "gc"): T, ("holders", "gc"): ["p2"], ("roster", "gc"): R4, ("locked", "gc"): F}),
-    ("the same, the agent's record among the rows and naming the removal", NM + [dict(P2A, names=("off2",))], [], T,
-     {("stands", "gc"): T, ("holders", "gc"): ["p2"], ("roster", "gc"): R4, ("locked", "gc"): F}),
-    # a room that one person founds alone, and the persons who signed a founding record
-    ("a room one person founds alone; their first key is then taken off its list and says it is a node's: the room stands, with its founder",
-     ONE + [G1], [P1N], T, {("stands", "g1"): T, ("roster", "g1"): ["p1"], ("holders", "g1"): ["p1"], ("locked", "g1"): F}),
-    ("the same, it says it is an agent's", ONE + [G1], [P1A], T,
-     {("stands", "g1"): T, ("roster", "g1"): ["p1"], ("holders", "g1"): ["p1"], ("locked", "g1"): F}),
-    ("the same read in one pass alone: the founding record is read with no removal beside it, and seats nobody (a host reads with the passes)",
-     ONE + [G1], [P1N], F, {("stands", "g1"): F, ("roster", "g1"): []}),
-    ("a record two persons signed that names no duty holder is refused, also where one signer's removed first key says it is a node's",
-     ONE + [LS[1], G2], [P1N], T, {("stands", "g2"): F, ("roster", "g2"): []}),
-    ("an older record with no map of duty holders that two persons signed stands with no moderator, also where one signer's removed first key "
-     "says it is a node's (seat.founding_reading, the host's reading of the record over its own past)", ONE + [LS[1], G3], [P1N], T,
-     {("reading", "g3"): "stands_no_moderator"}),
-    # an infrastructure community: a founder is a person, and stays one
-    ("an infrastructure community's founder whose first key is taken off its list and then says it is a node's keeps the founder's seat",
-     ONE + [LS[1], GI], [P1N], T, {("stands", "gi"): T, ("founders", "gi"): ["p1", "p2"], ("nodes", "gi"): []}),
-    ("the same read in one pass", ONE + [LS[1], GI], [P1N], F, {("founders", "gi"): ["p1", "p2"], ("nodes", "gi"): []}),
-    ("the moderator's first key still on its list says it is a node's: the founding record seats nobody", LBASE + [L2B, L2C], [P2N], T,
-     {("holders", "gc"): [], ("roster", "gc"): []}),
-]
-
-
-def name_view(rows, held, passes, asks, state=False):
-    ST.PRESENT.append(True)
-    try:
-        with ST.holding(held):
-            S = ST.concluded_linked(CK.kept(list(rows)), RULE) if passes else CK.concluded(CK.kept(list(rows)), RULE)
-            seats = ST.seats_of(list(S.Cs))
-            def reading(k):
-                own = [q for q in S.Cs if q["id"] == k or q["id"] in S.anc.get(k, ())]
-                ST.LINK_ENDS.append(tuple(S.Cs) if passes else ())
-                try:
-                    return ST.founding_reading(S.by[k], own)[0]
-                finally:
-                    ST.LINK_ENDS.pop()
-            got = {(a, k): (bool(S.C.get(k)) if a == "stands" else sorted(seats.roster(k)) if a == "roster"
-                            else ST.room_locked(list(S.Cs), k) if a == "locked" else sorted(seats.holders("founder", k)) if a == "founders"
-                            else sorted(seats.holders(ST.NODE, k)) if a == "nodes" else reading(k) if a == "reading"
-                            else sorted(seats.holders("moderate", k)))
-                   for a, k in asks}
-    finally:
-        ST.PRESENT.pop()
-    return (got, S) if state else got
-
-
-def name_fixture(with_refs):
-    """NAME_CASES for the crate: each case its rows, the records held beside them, `passes` (read as a host reads, with the passes: the first,
-    the middle one where seat.ends_take_typing says so, the linked one), and its probes. `without_middle`: the answers of the same probes with
-    the middle pass left out, stated where they differ (a host that forgets the middle pass reads those, and is wrong)."""
-    out = []
-    for name, rows, held, passes, want in NAME_CASES:
-        refs = {}
-        got, S = name_view(rows, held, passes, want, state=True)
-        case = {"name": name, "rows": with_refs(S.rows, refs), "held": with_refs(list(held), refs), "refs": refs, "passes": passes,
-                "probes": [{"ask": a, "key": k, "reader": None, "want": got[(a, k)]} for a, k in sorted(want)]}
-        if passes:
-            ST.MUT.add("middle_pass_unread")
-            try:
-                two = name_view(rows, held, passes, want)
-            finally:
-                ST.MUT.discard("middle_pass_unread")
-            if two != got:
-                case["without_middle"] = [{"ask": a, "key": k, "want": two[(a, k)]} for a, k in sorted(want)]
-        out.append(case)
-    return out
-
-
-def name_problems(first=False):
-    """The name of a person in a room is typed by what stands: each case in its rows' order, reversed and rotated."""
-    bad = []
-    for name, rows, held, passes, want in NAME_CASES:
-        for order in (rows, rows[::-1], rows[len(rows) // 2:] + rows[:len(rows) // 2]):
-            got = name_view(order, held, passes, want)
-            diff = {k: (got[k], v) for k, v in want.items() if got[k] != v}
-            if diff:
-                bad.append("%s: %r (got, wanted)" % (name, diff))
-                break
-        if first and bad:
-            break
-    return bad
-
-
-def list_view(rows, held, asks, state=False):
-    """The answers of a list case, read WITH the presentation (an admission is its proposal and its acceptance), whatever the caller reads under."""
-    ST.PRESENT.append(True)
-    try:
-        with ST.holding(held):
-            S = CK.concluded(CK.kept(list(rows)), RULE)
-            got = {(a, k): (ST.stands(S, k) if a == "stands" else sorted(ST.person_keys(S, k))) for a, k in asks}
-    finally:
-        ST.PRESENT.pop()
-    return (got, S) if state else got
-
-
-def list_problems(first=False):
-    """A machine's key on another key's list is its own: no voice of the person, no key of theirs, and in no count of the list; and the key that
-    founded a list is counted in it whatever it is typed. Each case in its rows' order, reversed and rotated."""
-    bad = []
-    for name, rows, held, want in LIST_CASES:
-        for order in (rows, rows[::-1], rows[len(rows) // 2:] + rows[:len(rows) // 2]):
-            got = list_view(order, held, want)
-            diff = {k: (got[k], v) for k, v in want.items() if got[k] != v}
-            if diff:
-                bad.append("%s: %r (got, wanted)" % (name, diff))
-                break
-        if first and bad:
-            break
-    return bad
+        got, S = place_view(rows, False, want, state=True)
+        cases.append({"name": name, "rows": with_refs(S.rows, refs), "refs": refs, "presented": not any(a == "owner" for a, _ in want),
+                      "probes": [{"ask": a, "key": list(k) if isinstance(k, tuple) else k, "want": got[(a, k)]} for a, k in sorted(want, key=str)]})
+    return {"source": "models/causal_kernel/check_key_kind.py", "words": words, "cases": cases, "terms": term_fixture(with_refs)}
 
 
 def main():
-    ST.MUT.clear()
-    bad = problems_of_cases() + trace_problems() + id_problems() + term_problems() + agent_problems() + list_problems() + name_problems()
+    ST.MUT.clear(); KE.MUT.clear()
+    bad = problems()
     caught = 0
-    for m, _case in PLANTS:
+    for m in PLANTS:
         ST.MUT.clear(); KE.MUT.clear()
         (KE.MUT if m.startswith("ke:") else ST.MUT).add(m.replace("ke:", ""))
         try:
-            h = problems_of_cases(first=True) or trace_problems() or id_problems(first=True) or agent_problems(first=True) or list_problems(first=True) \
-                or name_problems(first=True)
+            h = problems(first=True)
         finally:
             ST.MUT.clear(); KE.MUT.clear()
         caught += bool(h)
-        print("  plant %-28s %s" % (m, "caught: %s" % h[0][:70] if h else "NOT CAUGHT"))
+        print("  plant %-30s %s" % (m, "caught: %s" % h[0][:80] if h else "NOT CAUGHT"))
         if not h:
             bad.append("plant %s not caught" % m)
-    h = term_plant()
-    caught += bool(h)
-    print("  plant %-28s %s" % ("machine_user_record_counts", "caught: %s" % h[0][:70] if h else "NOT CAUGHT"))
-    if not h:
-        bad.append("plant machine_user_record_counts not caught")
-    for b in bad[:20]:
+    for b in bad[:30]:
         print(b)
-    print("RESULT: %s: %d cases in every order, %d of %d planted breaks caught" % ("ok" if not bad else "%d problems" % len(bad), len(CASES) + len(IDCASES) + len(LIST_CASES) + len(NAME_CASES) + 1, caught, len(PLANTS) + 1))
+    n = len(WORD_CASES) + len(PLACE_CASES) + len(term_cases())
+    print("RESULT: %s: %d cases (%d words, %d places in three orders, %d terms), %d of %d planted breaks caught" % (
+        "ok" if not bad else "%d problems" % len(bad), n, len(WORD_CASES), len(PLACE_CASES), len(term_cases()), caught, len(PLANTS)))
     return 1 if bad else 0
-
-
-def unpresented(f):
-    def g(*a, **k):
-        ST.PRESENT.append(False)
-        try: return f(*a, **k)
-        finally: ST.PRESENT.pop()
-    g.__doc__ = f.__doc__
-    return g
-
-
-for _n in ("problems_of_cases", "id_problems", "trace_problems", "fixture", "main"):
-    globals()[_n] = unpresented(globals()[_n])
 
 
 if __name__ == "__main__":
