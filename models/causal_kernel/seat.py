@@ -2221,11 +2221,10 @@ def signs_as_machine(byx, before, row):
     person's row and accepts no person's seat. MUTATION seated_key_ends_person (not read: the key signs as the person whose list names it)."""
     if "seated_key_ends_person" in MUT or row["kind"] not in ("withdraw", "accept", "answer"): return False
     k = row["signer"]
-    # cheap first: some counted or founding row that lists the key has to be in the row's past
-    near = [x for x in byx.values() if x["id"] != row["id"] and before(x, row)]
-    if not any(x["kind"] == "offer" and k in x.get("to", ()) and x.get("scope") not in SELF_KINDS for x in near): return False
+    # cheap first: some counted or founding row of a room has to list the key
+    if not any(x["kind"] == "offer" and k in x.get("to", ()) and x.get("scope") not in SELF_KINDS for x in byx.values()): return False
     room = act_room(byx, row)
-    return room is not None and machine_seated(near, room, k)
+    return room is not None and machine_seated([x for x in byx.values() if x["id"] != row["id"] and before(x, row)], room, k)
 
 
 def signs_as(by, before, row, held=None):
@@ -6241,6 +6240,8 @@ def machine_seated(P, room, k, past=None):
     cands = [q for q in P if q["kind"] == "offer" and q.get("obj") == room and k in q.get("to", ())
              and (q.get("conf") == "group" or q["id"] == room)]
     if not cands: return False
+    # an ordinary member, answered at once: a machine's seat is of scope `agent`, or its key's own word (or what its held records say, silent_kinds) is there
+    if not any(q.get("scope") == AGENT or q.get("held_kinds") for q in cands) and not any(w is not None and w[0] == k for w in map(word_of, P)): return False
     past = past or _past_in(P)
     if "seated_end_gives_voice" in MUT:
         hs = tuple(t["id"] for t in seats_of(P).tips(room))
@@ -6547,7 +6548,7 @@ def seat_voice(k, b, P, room=None, near=None):
     (R3b of PERSONS_AND_DEVICES.md). MUTATION links_merge_seats: the base and the voices are read with the links.
     A key that a row of its vote's past has seated in the room as a machine is no voice of any count there, also where no list names it and a member's
     seat does (KEY_IN_ROOM.md 4; MUTATION seated_unlisted_votes: that key votes for the seat that names it)."""
-    if room is not None and "agent_voice" not in MUT and not ("seated_unlisted_votes" in MUT and rep_of(P, k) == k) and machine_seated(P if near is None else near, room, k): return None
+    if room is not None and not MUT & {"agent_voice", "agent_in_roster"} and not ("seated_unlisted_votes" in MUT and rep_of(P, k) == k) and machine_seated(P if near is None else near, room, k): return None
     if not LINKS[-1] or "links_merge_seats" in MUT:
         x = rep_of(P, k, room=room, near=near)
         return x if x is not None and x in b else None

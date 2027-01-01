@@ -170,9 +170,13 @@ case("B10", "a device the room has seated as an agent casts no ballot of its per
 case("B11", "that person still votes under their own key: C has C, D, E",
      d2world([wb("bd", "D", "C", names=_ND2)]), MOD("C"), "R9")
 _bdD = wb("bd", "D", "C", names=_ND2)
-case("B12", "the ballot window's rows signed by that device are no member's: the window is not run, C is not seated",
-     [SD, D2, GD, AGD2, LMD2] + B5D2 + [_bdD, acc("ec", "C", ids(B5D2) + ("bd",), names=_ND2, head=("agd",))] + window(signer="d2"),
+_w2 = lambda ns: [dict(r, names=tuple(r["names"]) + tuple(ns)) if r["kind"] == "ewin" else r for r in window(signer="d2")]
+case("B12", "the ballot window's rows signed by that device are no member's, its seating as an agent in their past: the window is not run, C is not seated",
+     [SD, D2, GD, AGD2, LMD2] + B5D2 + [_bdD, acc("ec", "C", ids(B5D2) + ("bd",), names=_ND2, head=("agd",))] + _w2(_ND2),
      NOMOD("C"), "R19")
+case("B12b", "the same rows, and the one that holds the window does not have that seating in its past: it is read by the list, as D's: the window is run",
+     [SD, D2, GD, AGD2, LMD2] + B5D2 + [_bdD, acc("ec", "C", ids(B5D2) + ("bd",), names=_ND2, head=("agd",))] + window(signer="d2"),
+     MOD("C"), "R19, KEY_IN_ROOM.md 2b")
 _b3D = [wb("ba", "A", "D", names=_ND2), wb("bb", "B", "D", names=_ND2), wb("bc", "C", "D", names=_ND2)]
 case("B13", "a decline signed by that device beside D's acceptance is no decline of D: D is seated",
      [SD, D2, GD, AGD2, LMD2] + _b3D + [acc("ed", "D", ids(_b3D), names=_ND2, head=("agd",)), FX.decline("dd", "d2", names=_ND2)] + WIN,

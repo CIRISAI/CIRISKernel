@@ -135,8 +135,8 @@ CASES = [
      [G2, AG, RB, keeps("k", "AG", "B", "ag", ("rb",), names=("rb",))], "k", F),
     ("an agent signs with the one voice that remains: that voice's signature meets the count",
      [G2, AG, RB, keeps("k", "A", "B", "ag", ("rb",), names=("rb",), cosigners=("AG",))], "k", T),
-    ("an agent that holds a member seat too is no member counted over: A, the one person that remains, signs alone",
-     [G2, AGB, AGM, RB, keeps("k", "A", "B", "agm", ("rb",), names=("rb",))], "k", T),
+    ("an agent's key that holds a member's seat in a person's place too: that seat stays in the base and its key votes for it no more, so A is one of the "
+     "two that remain (KEY_IN_ROOM.md 4)", [G2, AGB, AGM, RB, keeps("k", "A", "B", "agm", ("rb",), names=("rb",))], "k", F),
     ("the same agent signs alone: it is no voice", [G2, AGB, AGM, RB, keeps("k", "AG", "B", "agm", ("rb",), names=("rb",))], "k", F),
     ("an old head: the row has D's admission in its past and names the head before it: it concludes nothing (A and C sign)",
      [G3, MD, RB, keeps("k", "A", "B", "g", ("rb",), names=("rb", "md"), cosigners=("C",))], "k", F),
