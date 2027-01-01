@@ -5046,8 +5046,23 @@ def lone_act_rule(r, P, past):
     if not community(by, obj): return False
     if "lone_act_counted" in MUT: return count_met(dict(r, counted="duty", policy="duty_confer"), P, past)
     # one duty holder's signature, from any live device of the holder (acts_for: the person, read in the act's past)
-    return lone_holder(r["signer"], P, past, obj, heads, LONE_ACTS[k], r["id"], "lone_act_by_key" in MUT) \
+    return (lone_holder(r["signer"], P, past, obj, heads, LONE_ACTS[k], r["id"], "lone_act_by_key" in MUT) or detection_owner_signs(r, P, past)) \
         and (len(signers(r)) == 1 or "lone_act_cosigned" in MUT) and not second_bite(r, P, past)   # CC 4.5.13: no second bite
+
+
+def detection_owner_signs(r, P, past):
+    """The one exception to the duty-holder gate of a takedown notice (CC 4.5.3, "Notice admission": "The one exception is `PerceptualHashCsam` on a hash match:
+    the owner of the node where the detection occurred signs it"; CC 4.5.7: "The person who owns the node where the detection occurred signs that notice",
+    "The owner's notice names that row, and a node admits the notice when its signer owns the node that signed the detection"; #193): a notice on the basis
+    `perceptual_hash_csam` that cites exactly one `detection:*` row in its past, signed by a key that is, or speaks as the person of, a live owner of the key
+    that signed that row (an owner-binding of the node not withdrawn). A notice that names no detection row, or names a row that is no detection, has no such
+    node: the fact is not given, and it reads as no. MUTATIONS hash_owner_unread (the exception is not read: the notice needs the duty), hash_owner_any_signer (a notice that cites a detection row counts, whoever signs it)."""
+    if "hash_owner_unread" in MUT or family(r) != "takedown_notice" or family_param(r) != "perceptual_hash_csam": return False
+    det = cited(r, {q["id"]: q for q in P}, lambda q: family(q) == "detection")
+    if det is None: return False
+    owners = agent_owners(P, det["signer"])
+    if "hash_owner_any_signer" in MUT: return True
+    return bool(owners) and acts_for(r["signer"], owners, P, r.get("obj"), past, r["id"])
 
 
 def reconsidered(r):
@@ -5152,7 +5167,9 @@ def act_in_force(S, act, own=None, duty=None):
         # stands where its author's end has it in its past, and an end concurrent with it cuts it (rule 4). MUTATION
         # release_end_read: the E rules read the release too (review-58's n1: the withhold comes back)
         standing = r["kind"] != "quarantine:release" or "release_end_read" in MUT
-        if standing and "lone_act_end_unread" not in MUT and not removal_in_force(
+        # an owner's notice on a hash match rests on no duty seat, so no end of a seat ends it (#193: its reversal and its lift read as for any notice)
+        owner_notice = detection_owner_signs(r, P, past)
+        if standing and not owner_notice and "lone_act_end_unread" not in MUT and not removal_in_force(
                 S, r, unseats, Seats(S, own=own, roster=False), scope=duty):
             return False
         counts = lambda e: Q.cut.counts(e) and e["id"] not in Q.stale

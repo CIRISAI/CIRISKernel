@@ -352,7 +352,27 @@ CASES += [
     ("#189: a report of another item is no recusal: p4 reported c4, p4's reversal of the takedown of c1 concludes",
      W + [C4, ST.R("rp", "content_class:reported", "p4", ("g", "c4"), obj="g", head=("g",), of="c4"), TD, RCR("p4")], {"rc": T}, {"td": F}),
 ]
-PLANTS = ("recuse_signer_unread", "recuse_reporter_unread", "lone_act_counted", "lone_act_cosigned", "lone_act_end_unread", "lone_act_lift_unread",
+# #193: a notice on a hash match (`perceptual_hash_csam`) is signed by the owner of the node where the detection occurred, and names the detection row. The node
+# N1 signs the detection; o1 owns N1 by a binding (the offer of the node key to its owner, the owner's cosignature), o2 owns nothing
+DET = lambda signer="N1": CK.row("det", "detection:hash_match", signer, ("g", "c1"), room=OBJ, of="c1")
+NB = lambda owner="o1": ST.offer("nb", "N1", owner, "owner", "N1", "self", (), cosigners=(owner,))
+HN = lambda signer, basis="perceptual_hash_csam", names=("det", "nb"), cites=("det",): act(
+    "td", "takedown_notice:" + basis, signer, names=("c1",) + tuple(names), of="c1", cites=tuple(cites))
+CASES += [
+    ("#193: the owner of the node that signed the detection signs the notice on the hash match: it concludes and is in force, though it holds no takedown duty",
+     W + [DET(), NB(), HN("o1")], {"td": T}, {"td": T}),
+    ("#193: a key that owns no node signs it: concludes nothing", W + [DET(), NB(), HN("o2")], {"td": F}, {"td": F}),
+    ("#193: the node is owned by another: o1 signs, concludes nothing", W + [DET(), NB("o2"), HN("o1")], {"td": F}, {"td": F}),
+    ("#193: a notice that names no detection row reads no node of detection: concludes nothing", W + [DET(), NB(), HN("o1", cites=(), names=("nb",))],
+     {"td": F}, {"td": F}),
+    ("#193: the basis is another (ncmec_csam): the exception is for the hash match alone", W + [DET(), NB(), HN("o1", basis="ncmec_csam")], {"td": F},
+     {"td": F}),
+    ("#193: the owner-binding was withdrawn before the notice: concludes nothing", W + [DET(), NB(), ST.withdraw("wb", "o1", "nb", ("nb",)),
+                                                                                          HN("o1", names=("det", "nb", "wb"))], {"td": F}, {"td": F}),
+    ("#193: a takedown holder signs it with no detection named: the duty reads as before", W + [act("td", "takedown_notice:perceptual_hash_csam", "p1",
+                                                                                                 names=("c1",), of="c1")], {"td": T}, {"td": T}),
+]
+PLANTS = ("hash_owner_unread", "hash_owner_any_signer", "recuse_signer_unread", "recuse_reporter_unread", "lone_act_counted", "lone_act_cosigned", "lone_act_end_unread", "lone_act_lift_unread",
           "reconsideration_unread", "release_unread", "unproven_fires", "countersign_unread", "self_release", "release_by_any_holder", "first_cite", "release_end_read", "release_concurrent_kept",
           "target_any_room", "lift_base_lift_head", "lift_immediate_unread", "lift_unknown_basis_liftable",
           "second_bite_unread", "second_bite_any_holder", "second_bite_item_unread", "second_bite_act_unread",

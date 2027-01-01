@@ -29,6 +29,15 @@ Models: `seat.py` (`reconsideration_rule`, `reviewer_is_author`, `recusal_rows`,
    `reach_only_named`, `reach_cut_all`, `takedown_unforced` (`check_takedown_reach.py`).
    "The tombstone of an undefended report reaches the row the report names, and no other" (CC 4.5.3, same paragraph) is the host's: no row but the named one is cut.
 
+## A notice on a hash match (#193)
+6. **T6 The owner of the node of detection signs it.** CC 4.5.3, "Notice admission": "The one exception is `PerceptualHashCsam` on a hash match: the owner of the node where
+   the detection occurred signs it (CC 4.5.7)." CC 4.5.7: "The person who owns the node where the detection occurred signs that notice", "The owner's notice names that row
+   [the `detection:*` row], and a node admits the notice when its signer owns the node that signed the detection." A notice on the basis `perceptual_hash_csam` that cites
+   exactly one `detection:*` row in its past, signed by a key that is, or speaks as the person of, a live owner of the key that signed that row (`agent_owners`: an
+   owner-binding of the node not withdrawn), concludes without the `takedown` duty (`detection_owner_signs`). It rests on no duty seat, so no end of a seat ends it; the
+   reversal by a review holder still takes it down (`act_in_force`). A notice that names no detection row has no node of detection: the fact is not given and it reads as
+   no, so it needs the duty as before. Plants `hash_owner_unread`, `hash_owner_any_signer`.
+
 ## Asked
 - **"Reported" and a private report (#189).** CC 4.5.13, "Two acts, not one": "A **report filed privately with the duty holder** (a named moderator) opens no window and
   is not shown to the room". A private report is no row the other readers hold, so the kernel reads no recusal from it. Pulling one way: "an item they ... reported"
@@ -36,3 +45,7 @@ Models: `seat.py` (`reconsideration_rule`, `reviewer_is_author`, `recusal_rows`,
   cannot be told to undo it. **Does "reported" cover a report filed privately?** Not built: the kernel reads the public `content_class:reported` rows only.
 - **"An act that names them" (#189).** For a takedown notice the text does not say which persons besides the content's author the notice names (its claimant is its
   signer, case (a)). **Which persons does a takedown notice name, beyond the signer and the author of the content?** Nothing more is read for a takedown.
+- **A private room (#193).** CC 4.5.7, "Detection in a private room": "Ownership is read from the owner-binding inside the room, which is a row of the room and names no
+  identity. A node admits the notice when its signer owns, by that row, the room key that signed the detection." The kernel reads the owner-binding rows it holds (as
+  `agent_owners` does) and reads no room-key class apart. **Is the owner-binding of a private room read by the same rows as a public room's, with the room key as the
+  owner?** Read so; a room key that is the owner's person is read as the person.
