@@ -1,9 +1,9 @@
-# Mesh configuration: emergency relief and lasting settings (rules page, draft 1: modelled, CIRISKernel #192)
+# Mesh configuration: emergency relief and lasting settings (rules page, draft 2; CIRISKernel #192)
 
 Text: CIRISConstitution `rc26`, CC 4.2.1 ("Mesh-config authorship", rules (1) to (4), "Keys and values"), CC 4.2.1.4 (the node detects, the root relieves),
 CC 3.1.9.2 and CC 2.6.1.4 (the row's members), CC 3.2 T3 (the acceptance edge), CC 2.6.1.11 (the count's floor), `constitution/mesh_config_keys.tsv` (the
 closed key registry) and `constants.tsv` (`mesh_config_emergency_ttl_secs`).
-Model: `mesh_config.py`, checked by `check_mesh_config.py` (53 cases, 19 planted breaks). It reuses `accord_halt.py` for the count of a strict majority of the
+Model: `mesh_config.py`, checked by `check_mesh_config.py` (72 cases, 25 planted breaks). It reuses `accord_halt.py` for the count of a strict majority of the
 holders of a bundle in force (`accord_halt.majority`), as a halt's confirmation does.
 
 The kernel reads no clock. The host hands in `now`, in the unit of `valid_until` (milliseconds), and the kernel answers for that instant.
@@ -39,8 +39,8 @@ The kernel reads no clock. The host hands in `now`, in the unit of `valid_until`
    > "A durable `mesh_config` setting is a grant from that root. It is a row counted over a strict majority of the holders of the bundle in force, and it names that bundle in `refs.head`." (CC 4.2.1)
 
    > "A door admits and keeps a well-formed row, and a durable row concludes nothing until its count is met." (CC 4.2.1)
-5. **M5 Emergency relief is one holder's row.** It stands where its signer is a holder of a bundle in force (of any of them at a fork, as for a halt), it names a
-   bundle in force in `refs.head`, and it is well formed: a `valid_until` later than `asserted_at` and at most 72 hours (259,200,000 ms) after it. The floor of two never
+5. **M5 Emergency relief is one holder's row.** It stands where its signer is a holder of a bundle it names in `refs.head` that is in force (any of them at a fork,
+   as for a halt), and it is well formed: a `valid_until` later than `asserted_at` and at most 72 hours (259,200,000 ms) after it. The floor of two never
    touches it. Rests on:
    > "Emergency relief is one holder's row, TTL ≤ 72 h." (CC 4.2.1 rule (3))
 
@@ -65,23 +65,21 @@ The kernel reads no clock. The host hands in `now`, in the unit of `valid_until`
 The answer is `setting(key) = (value, taken)`; `taken` is true only where a row stands and the node consumes the key. Each row also has a state, for a gathering
 screen: `stands`, `refused`, `unaccepted`, `out_of_range`, `expands`, `waits`, `replaced`, `short`, `not_holder`, `ill_formed`, `relieved_already`, `expired`.
 
-## Asked (the text does not decide; the model has taken the plainest reading of each)
-1. **The signer cell of `mesh_config:{key}`.** The kernel's table (`signers_table.rs`) has `SignerCell::Undecided`. Sentences pulling each way: CC 4.2.1 says the holders
-   "sign it as the root's conferring roster, as the holders of any lineage sign a grant from theirs" (a durable row), and "Emergency relief is one holder's row"; the
-   payload table of CC 2.6.1.4 gives the emergency row an `author` ("The holder whose relief the row is") and a durable row "carries no author"; CC 4.2.1.4 says a node "MUST NOT
-   author a `mesh_config` value" and that the author is "the root: a strict majority of the holders of the bundle in force, or one holder for emergency relief"; the policy
-   table names the signer of `attest` as `steward`, cosigned `accord_majority`; the lock table calls the family `free`. The question: is the signer of a `mesh_config:{key}` row
-   (both forms) a seat of role `holder` of a root's bundle in force, as for `accord:*`, with the durable count over the holders' statements on top, and what is the
-   `steward` of the policy table? The model reads the statements the host verified and does not read the signer cell.
-2. **Ratifying an emergency.** "The root's own quorum MAY establish a durable setting directly (cold), or MAY ratify a held emergency's `payload_sha256` as a linked
-   object." The model reads a durable row as standing by its own count and does not read the link. Does a ratified relief differ from a cold durable row in any answer?
-3. **How a durable setting ends or is replaced.** The policy table gives `withdraw` (author, subject: `selfAct`) and `supersede` (author: `selfAct`) for a family whose durable row carries no author.
-   No sentence says who withdraws a durable row or which of two durable rows of one root and key rules. The model composes every durable row that stands (most restrictive)
-   and reads no withdrawal. What ends a durable setting?
-4. **An emergency relief's `refs.head`.** The model requires that it name a bundle in force (any of them at a fork), as a durable row must. The text says the relief names "the
-   bundle in force"; it does not say what a relief that names another bundle is. The model: it concludes nothing, `replaced`.
-5. **Two reliefs of one holder asserted at one instant.** "Earlier" is read as strictly earlier `asserted_at`; at an equal instant neither is earlier and both stand. Is that meant?
-6. **"In force" for an earlier relief that itself concluded nothing.** The model: it is not in force, so a holder whose second relief was voided by the first is not blocking a third.
-7. **A value outside the registry's range.** The text says a door "admits and keeps a well-formed row" and names the range as registry data. The model reads an out-of-range value as concluding nothing, not as refused.
-8. **Redundancy keys' defaults, and `onion.cap_factor`'s maximum.** The registry leaves these cells `unstated`. The model reads a missing default as "nothing can be compared: concludes nothing" and a missing maximum as no maximum.
-9. **The node's own default.** Whether the owner's default can sit above the registry's range is not stated; the model takes the owner's default as given.
+10. **M10 A lasting row ends by the count that made it.** A withdrawal of a lasting row, counted as a lasting row is (M4), or a lasting row that stands and names it as
+    its target, ends it. The target is a lasting row of the same root and key; a relief is never ended so, it ends at its `valid_until`. Two rows that stand, neither
+    naming the other, compose to the more restrictive (M8). An end once counted stays, though a later row ends the row that ended. Rests on the answer of the Constitution session
+    (2027-01-01, CIRISConstitution#338, answer 3): "As any grant from a root. The same count withdraws it (CC 2.4.1.1 rule 0), or replaces it by a lasting row that names it as its target."
+11. **M11 The signer.** In both forms the signer is a holder of the bundle the row names in `refs.head` (answer 1): the lasting form is counted over those holders, a strict
+    majority and the floor of CC 2.6.1.11, with no author; the emergency form is one holder's authored row. "It is no accord invocation" (CC 4.2.1), and any root's holders sign so for their own root.
+12. **M12 A bundle not held waits; one held and not in force concludes nothing** (answer 4), in both forms, at sibling tips any of them is in force. The row states `waits` or `replaced`.
+
+The answers below are those of the Constitution session of 2027-01-01 on CIRISConstitution#338 (derived from the text; the steward may overturn them). They settle what the first draft asked:
+- a lasting row stands by its own count; its link to a relief is evidence, and the relief still ends at its `valid_until` ("Two routes to one authority", CC 4.2.1): no answer differs (answer 2);
+- two reliefs of one holder asserted at one instant: both stand and compose to the more restrictive (answer 5);
+- an earlier relief that itself concluded nothing is in force for nobody (answer 6);
+- a value out of the key's range concludes nothing and is kept (answer 7); the registry's redundancy defaults and `onion.cap_factor`'s maximum stay unstated: with no default a row on those keys
+  concludes nothing, a missing maximum is none (answer 8); the range binds a row's `value`, the owner's default is the owner's own choice and may lie above the range (answer 9).
+
+## Asked
+None open. What the kernel's generated signer table (`signers_table.rs`, pinned) still says: `SignerCell::Undecided` for `mesh_config:{key}`. The re-pin must set it to a rule like
+`accord:*`: who `SeatRole("holder")`, via none, of the bundle the row names in `refs.head`. `mesh_config` reads the signer itself until then.
