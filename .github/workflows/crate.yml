@@ -96,6 +96,10 @@ jobs:
     if: needs.gate.outputs.run == 'true' && github.event.pull_request.draft != true
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    env:
+      # 26 of this job's 32 minutes were the build of its 110 test programs with link-time optimization on (0.18.0). A host builds the
+      # crate with its own profile; no test reads this one.
+      CARGO_PROFILE_RELEASE_LTO: 'off'
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@1.95.0  # pinned: change it here and in ci.yml together
@@ -103,14 +107,10 @@ jobs:
       - run: cargo test --offline --release -p ciris-kernel
       - run: bash tools/kernel_conformance.sh
 
-  # The planted breaks: MANUAL ONLY (workflow_dispatch). Each plant is a release rebuild of every test binary and
-  # the whole suite. At 54 plants (2026-11-22) they ran in this workflow on every push; at 160 (2026-11-26) a shard
-  # of six ran 41 minutes; at 775 (0.5.0) six shards cannot finish inside 70 minutes each, so on a push the job could
-  # only time out, holding six shared runners for seven hours and leaving main red. Until a plant names the one test
-  # binary that catches it (so a plant builds one binary, not 37: the 0.5.1 item), the full run is local, on the
-  # build box (tools/kernel_crate_plants.sh with PLANTS_SHARD), and the release notes state what ran. This job is
-  # kept for a deliberate run from the Actions page: of the breaks that are new or changed since a release (`plants_since`),
-  # which is what a release has to show again (112 of 2,330 for 0.19.0), or of every one.
+  # The planted breaks: MANUAL ONLY (workflow_dispatch). A plant is a rebuild of the crate and of the test programs that read its file, and of the whole
+  # suite where those pass (tools/kernel_crate_plants.sh). A release runs the ones that are new or changed since the release before it
+  # (`plants_since`: 112 of 2,331 for 0.19.0); an empty input runs every one. The copy without a break is not tested here: the job `test` of the
+  # same run does that, so a run of this job is read only where that one is green.
   plants:
     name: plants (shard ${{ matrix.shard }} of 10)
     if: github.event_name == 'workflow_dispatch'
@@ -132,6 +132,7 @@ jobs:
         env:
           PLANTS_SHARD: ${{ matrix.shard }}/10
           PLANTS_SINCE: ${{ inputs.plants_since }}
+          PLANTS_TREE_TESTED: 1
 
   fixtures:
     name: fixtures current (regenerate, then git diff)

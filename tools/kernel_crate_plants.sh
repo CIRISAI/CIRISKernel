@@ -3,9 +3,11 @@
 # differential tests catch each. Exits 1 if a plant is not caught or the unbroken copy fails.
 #
 # PLANTS_SHARD=k/n runs only the plants whose place in the list below is k modulo n (k from 1 to n), so that n
-# runs with k = 1..n between them run every plant once. CI runs the shards as separate jobs (crate.yml): each
-# plant is a release rebuild and the whole test suite, about 41 s on a runner, and 54 of them one after another
-# took the check job past its time limit. Without PLANTS_SHARD every plant runs, as ./check.sh does locally.
+# runs with k = 1..n between them run every plant once. CI runs the shards as separate jobs (crate.yml). Without
+# PLANTS_SHARD every plant runs, as ./check.sh does locally.
+#
+# A plant is asked of the test programs that read its file first (near), and of the whole suite only where those pass. Link-time optimization is
+# off: with it the 110 test programs took 26 minutes to build on a runner (2026-12-31), for every plant.
 #
 # PLANTS_SINCE=<ref> runs only the plants that are new or changed since that commit or tag (tools/kernel_plants_since.py): what
 # a release has to show again. The shards are of those.
@@ -20,7 +22,7 @@ cp -a "$root/data" "$work/data"
 export CARGO_TARGET_DIR="$work/target"
 # no wall-clock bound in this run (tests/seat.rs's chain test): shards run side by side on a loaded machine, and a
 # plant counts as caught only by a wrong answer
-export KERNEL_NO_TIME_BOUND=1
+export KERNEL_NO_TIME_BOUND=1 CARGO_PROFILE_RELEASE_LTO=off CARGO_INCREMENTAL=0
 caught=0; total=0; seen=0
 shard="${PLANTS_SHARD:-1/1}"
 k="${shard%/*}"; n="${shard#*/}"
@@ -37,35 +39,63 @@ mine() {  # true when the next plant in the list belongs to this shard
   seen=$((seen + 1))
   [ $(( (seen - 1) % n )) -eq $((k - 1)) ]
 }
-plant() {  # plant <name> <file> <old> <new>
-  listed "$1" || return 0
-  mine || return 0
-  local name="$1" f="$work/crates/ciris-kernel/$2"
+near() {  # near <source file>: the test programs that read it. They catch nearly every break planted in it, and each is one program to build; the whole suite is 110
+  local t
+  case "$1" in
+    src/seat.rs) echo seat worlds key_person key_kind founding founding_refusal acts_person node_claims links mls ;;
+    src/seat/vote*) echo seat worlds vote_count vote_grace election_now ;;
+    src/window.rs) echo seat window_person key_person family_lone_admit private_room ;;
+    src/mls.rs) echo mls mls_commit node_claims seat ;;
+    src/graph.rs|src/cut.rs|src/derived.rs|src/line.rs|src/head.rs|src/layers.rs) echo seat key_person causal closure held_view purge ;;
+    src/standing.rs) echo manifest_ends manifest_rows ;;
+    src/ops.rs|src/ranked.rs) echo lib_ops fast_paths ;;
+    src/erasure_table.rs) echo erasure ;;
+    src/suites.rs) echo root_suites ;;
+    *) for t in "$root/crates/ciris-kernel/tests/$(basename "$1" .rs)"*.rs; do [ -e "$t" ] && basename "$t" .rs; done ;;
+  esac
+}
+# What a run on the copy shows: 0, everything passes; 1, a test fails, or ends in the middle; 2, nothing was tested (no build, no such program)
+suite() {  # suite [test program]...: the tests of the copy, all of them where none is named
+  local t a=()
+  for t in "$@"; do a+=(--test "$t"); done
+  (cd "$work/crates/ciris-kernel" && cargo test --offline --release -q "${a[@]}") > "$work/log" 2>&1 && return 0
+  grep -q "^test result: FAILED\|process didn't exit successfully" "$work/log" && return 1
+  return 2
+}
+passes() {  # passes <source file>: the near tests are asked first, and the whole suite only where they pass
+  local t; t="$(near "$1")"
+  if [ -n "$t" ]; then suite $t || return; fi
+  suite
+}
+conforms() {
+  KERNEL_CRATE_DIR="$work/crates/ciris-kernel" bash "$root/tools/kernel_conformance.sh" > "$work/log" 2>&1 && return 0
+  grep -q '^error: could not compile' "$work/log" && return 2
+  return 1
+}
+broken() {  # broken <how it is asked> <name> <file> <old> <new>: one break in the copy, asked, and taken out again
+  local how="$1" name="$2" f="$work/crates/ciris-kernel/$3"
   cp "$f" "$f.orig"
-  python3 -I -c 'import sys; p,a,b=sys.argv[1:4]; s=open(p).read(); assert a in s, a; open(p,"w").write(s.replace(a,b,1))' "$f" "$3" "$4" || { echo "plant $name: text not found"; exit 1; }
+  python3 -I -c 'import sys; p,a,b=sys.argv[1:4]; s=open(p).read(); assert a in s, a; open(p,"w").write(s.replace(a,b,1))' "$f" "$4" "$5" || { echo "plant $name: text not found"; exit 1; }
   total=$((total + 1))
-  if (cd "$work/crates/ciris-kernel" && cargo test --offline --release -q > "$work/log" 2>&1); then
-    echo "NOT CAUGHT  $name"
-  else
-    caught=$((caught + 1)); echo "caught      $name"
-  fi
+  "$how" "$3"
+  case $? in
+    0) echo "NOT CAUGHT  $name" ;;
+    1) caught=$((caught + 1)); echo "caught      $name" ;;
+    *) echo "NOT TESTED  $name: $(grep -m 1 '^error' "$work/log")" ;;
+  esac
   mv "$f.orig" "$f"
+  touch "$f"                      # a new time: or cargo takes the library built with this break for the restored one
+}
+plant() {  # plant <name> <file> <old> <new>: a test of the suite must fail on the copy
+  listed "$1" && mine && broken passes "$@"
+  return 0
 }
 plant_run() {  # plant_run <name> <file> <old> <new>: the conformance step must fail on the copy
-  listed "$1" || return 0
-  mine || return 0
-  local name="$1" f="$work/crates/ciris-kernel/$2"
-  cp "$f" "$f.orig"
-  python3 -I -c 'import sys; p,a,b=sys.argv[1:4]; s=open(p).read(); assert a in s, a; open(p,"w").write(s.replace(a,b,1))' "$f" "$3" "$4" || { echo "plant $name: text not found"; exit 1; }
-  total=$((total + 1))
-  if KERNEL_CRATE_DIR="$work/crates/ciris-kernel" bash "$root/tools/kernel_conformance.sh" > "$work/log" 2>&1; then
-    echo "NOT CAUGHT  $name"
-  else
-    caught=$((caught + 1)); echo "caught      $name"
-  fi
-  mv "$f.orig" "$f"
+  listed "$1" && mine && broken conforms "$@"
+  return 0
 }
-(cd "$work/crates/ciris-kernel" && cargo test --offline --release -q > "$work/log" 2>&1) || { echo "the unbroken copy fails"; exit 1; }
+# the unbroken copy passes, or nothing below means anything. PLANTS_TREE_TESTED=1 where another job of the same run shows it (crate.yml's tests)
+[ -n "${PLANTS_TREE_TESTED:-}" ] || suite || { echo "the unbroken copy fails"; exit 1; }
 plant "a removal voids rows in its own past"          src/derived.rs '|| c.g.in_past(i, x))' ')'
 plant "two cuts saying the same thing contest"         src/cut.rs 'if as_cut && self.spec.says(xr) == self.spec.says(rr) {' 'if false {'
 plant "a counted offer's proposer ends it alone"      src/seat.rs '&& o.conf() != Some(Conf::Group) && !eq && !founds_itself(o)))' '&& !eq && !founds_itself(o)))'
