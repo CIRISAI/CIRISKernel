@@ -288,6 +288,87 @@ CASES += [
 ]
 
 
+# ---- who a count sets apart (2b, 3): the author of an act it judges, as they were AT THE ACT; a key the counted row names, as it is at that row -----------
+AH = CR.admit("ah", "AH", M, ("ag",), "agent")                                     # a second agent of the room
+OWN = ST.offer("ob", "AG", "m1", "owner", "AG", "self", (), cosigners=("m1",))      # m1 owns AG, so m1's signature lets it hold a duty itself
+MOD = ST.offer("cm", "m1", "AG", "moderate", "g", "group", ("ah", "ob") + LN, head=("ah",), policy="duty_confer", counted="duty", cosigners=("m2", "m3", "m4", "AG"))
+DUTY = BASE + [M1C, AH, OWN, MOD]                                                  # m1 to m4 moderate, and so does the agent AG, whose key m1's list names
+OUT = ST.unseat("xc", "m1", "m1c", "self", "Sm1", "group", ("am1c", "x"), head=("am1c",), policy="self_roster_evict", counted="self", cosigners=("m1b", "AG"))
+def ln(r, *more): return dict(r, names=tuple(dict.fromkeys(tuple(r["names"]) + LN + more)))
+
+
+def removed(author, after=None, heads=("cm",)):
+    """`author` removes the agent AH alone. `after`: what then becomes of the author's key, in the past of every later row: the room seats it as an agent
+    (`seat`), or m1 takes it off the list (`list`). Returns (the rows, the room's head, the ids a later row names for it)."""
+    x = ln(CR.lone("x", author, "AH", heads), "am1c")
+    if after == "seat": return [x, ln(CR.admit("as", author, M, ("x",), "agent"), "am1c")], "as", ()
+    if after == "list": return [x, OUT], "x", ("xc",)
+    return [x], "x", ()
+
+
+def lifted_by(author, objectors, after=None, tips=False):
+    """The objections of `objectors` to that removal, and m3's lift that names them; `tips`: an admission of y beside the lift, so that the room has two tips and
+    AH is seated at one of them: the count of its lift is taken again there."""
+    rows, h, also = removed(author, after)
+    os_ = [ln(WN.answer("o_" + k, k, "x", "object", ("x",))) for k in objectors]
+    l = ln(CR.lift("rs", "m3", "AH", "x", (h,), tuple(a["id"] for a in os_)), *also)
+    return DUTY + rows + os_ + [l] + ([ln(CR.admit("ay", "y", M, (h,)), "am1c")] if tips else [])
+
+
+def duty_ended(signers, who="AG", i="u"):
+    return ln(ST.unseat(i, signers[0], who, "moderate", "g", "group", ("cm",), head=("cm",), policy="duty_withdraw", counted="duty", cosigners=tuple(signers[1:])))
+
+
+def receipted(author, signers, after=None):
+    """That removal, with its author's duty ended beside it (by the others), and the room's own receipt of it, which `signers` sign: more than half of the room
+    less the author keeps the removal in force."""
+    rows, h, also = removed(author, after)
+    q = CK.row("q", "ack", signers[0], tuple(dict.fromkeys((h, "x"))), of="x", conf="group", obj="g", head=(h,), policy="accord_majority", cosigners=tuple(signers[1:]))
+    return DUTY + rows + [duty_ended(("m2", "m3", "m4"), "AG" if author == "AG" else "m1", "e"), ln(q, *also)]
+
+
+def admitted_again(author, signers, after=None):
+    """After that removal the room admits AH again by its ordinary count: the removal's author is no voice of it, and two voices at least are needed."""
+    rows, h, also = removed(author, after)
+    return DUTY + rows + [ln(CR.admit("ah2", "AH", signers, (h,), "agent"), *also)]
+
+
+def four(tips):
+    """A room of four (q has left): m1 removes AH alone, m2 and m3 admit it again, two of the three others; `tips`: an admission of y beside that one."""
+    lq = ST.withdraw("lq", "q", "aq", ("cm",))
+    x = ln(CR.lone("x", "m1", "AH", ("cm",)), "lq")
+    return DUTY + [lq, x, ln(CR.admit("ah2", "AH", ("m2", "m3"), ("x",), "agent"))] + ([ln(CR.admit("ay", "y", M, ("x",)), "lq")] if tips else [])
+
+
+IN, OFF = {("AH", "agent"): T}, {("AH", "agent"): F}
+CASES += [
+    ("an agent that moderates removes another alone; m1, whose list names it, objects with m3 and m4: no act of m1, three of five, lifted",
+     lifted_by("AG", ("m1", "m3", "m4")), {"cm": T, "x": T, "rs": T}, {("AH", "agent"): T, ("AG", "moderate"): T}),
+    ("m3 and m4 alone object: two of five, not lifted", lifted_by("AG", ("m3", "m4")), {"rs": F}, OFF),
+    ("the first lift, with an admission of y beside it: both stand at the two tips", lifted_by("AG", ("m1", "m3", "m4"), None, True), {"rs": T, "ay": T},
+     {("AH", "agent"): T, ("y", "member"): T}),
+    ("m1's device removes it, and m1 objects with m3 and m4: the remover, two of four, not lifted", lifted_by("m1c", ("m1", "m3", "m4")), {"x": T, "rs": F}, OFF),
+    ("the same, and the room has seated that device as an agent since: still m1's removal", lifted_by("m1c", ("m1", "m3", "m4"), "seat"), {"as": T, "rs": F}, OFF),
+    ("the same, and m1 has taken that device off the list since: still m1's", lifted_by("m1c", ("m1", "m3", "m4"), "list"), {"xc": T, "rs": F}, OFF),
+    ("m2, m3 and m4 object, and the room has seated the device since: three of four, lifted", lifted_by("m1c", ("m2", "m3", "m4"), "seat"), {"rs": T}, IN),
+    ("two of the four other holders end the agent's duty: not carried", DUTY + [duty_ended(("m2", "m3"))], {"u": F}, {("AG", "moderate"): T}),
+    ("three do, m1 among them: ended", DUTY + [duty_ended(("m1", "m2", "m3"))], {"u": T}, {("AG", "moderate"): F, ("m1", "moderate"): T}),
+    ("the agent's removal of AH, its duty ended beside it: m1, m2 and m3 keep it in force, three of five", receipted("AG", ("m1", "m2", "m3")), {"x": T, "e": T, "q": T}, OFF),
+    ("m2 and m3 do: two of five, not kept", receipted("AG", ("m2", "m3")), {}, IN),
+    ("the same of m1's device: m1 is no voice on m1's own act, two of four, not kept", receipted("m1c", ("m1", "m2", "m3")), {"x": T, "e": T}, IN),
+    ("and with that device seated as an agent since", receipted("m1c", ("m1", "m2", "m3"), "seat"), {"as": T}, IN),
+    ("and with that device off the list since", receipted("m1c", ("m1", "m2", "m3"), "list"), {"xc": T}, IN),
+    ("m2, m3 and m4 keep it", receipted("m1c", ("m2", "m3", "m4"), "seat"), {"q": T}, OFF),
+    ("AH is admitted again after the agent's removal by m1, m2 and m3: seated", admitted_again("AG", ("m1", "m2", "m3")), {"ah2": T}, IN),
+    ("after the removal by m1's device, by the same three: m1 is no voice, two of four", admitted_again("m1c", ("m1", "m2", "m3")), {"ah2": F}, OFF),
+    ("and with that device seated as an agent since", admitted_again("m1c", ("m1", "m2", "m3"), "seat"), {"as": T, "ah2": F}, OFF),
+    ("and with that device off the list since", admitted_again("m1c", ("m1", "m2", "m3"), "list"), {"xc": T, "ah2": F}, OFF),
+    ("by m2, m3 and m4: seated", admitted_again("m1c", ("m2", "m3", "m4"), "seat"), {"ah2": T}, IN),
+    ("a room of four: m1 removed AH, and m2 and m3 of the three others admit it again: seated", four(False), {"lq": T, "x": T, "ah2": T}, IN),
+    ("and with an admission of y beside that one: both stand at the two tips", four(True), {"ah2": T, "ay": T}, {("AH", "agent"): T, ("y", "member"): T}),
+]
+
+
 def read(rows):
     ST.forget_memos()
     S = ST.concluded_linked(CK.kept(list(rows)), CR.RULE)         # (the links from a device to its person are read from everything held)
@@ -314,7 +395,7 @@ def check(orders=4):
 
 PLANTS = ("seated_key_ends_person", "seated_agent_speaks", "seated_end_gives_voice", "vote_read_at_count", "both_seats_out_of_base", "seated_unlisted_votes",
           "leaving_by_signing_key", "leaving_both_kinds", "withdrawn_objection_counts", "machine_consent_by_list", "machine_uses_member_seat", "named_author_unread", "room_unsaid", "any_word_types_seat", "silent_row_person",
-          "stated_scope_believed",
+          "stated_scope_believed", "author_at_count", "named_key_by_list", "fold_binding_unread",
           "w:ballot_back_by_key")     # `w:`: a planted break of window.py
 
 

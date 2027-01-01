@@ -2736,7 +2736,7 @@ def lift_count(r, P, past, by):
     # the author's own keys are the author (KP1): base and objections by person, the author apart by person
     # (MUTATION lift_author_device, author_voice: the author's keys voices of it; lift_over_all: the author counted over)
     odd = MUT & {"author_voice", "lift_over_all", "lift_author_device"}
-    mem, yes = count_persons(P, r["obj"], mem, v, vot, apart=None if odd else author, nears=objection_rows(r, P, past, v), apart_near=own_past(P, past, lifted(r, by)))
+    mem, yes = count_persons(P, r["obj"], mem, v, vot, nears=objection_rows(r, P, past, v), acts=() if odd else (lifted(r, by),), past=past)
     if odd:
         a = {author, rep_of(P, author), rep_of(P, author, member=True)}
         if "lift_over_all" not in MUT: mem = mem - a
@@ -4301,7 +4301,11 @@ class Seats:
                 mem = counted_keys(P, past, over, r.get("head", ()), counted)[0] - count_left(P, past, over, counted)
                 if ok is not None: mem = mem & ok
                 key_mem = mem
-                mem, yes = count_persons(P, over, key_mem, voices(r, P))
+                # an admission that a lone removal binds is counted here as the seat rule counted it: the authors apart, two voices at least (MUTATION
+                # fold_binding_unread: the authors counted over, so the admission falls at two tips)
+                authors = () if "fold_binding_unread" in MUT else removal_binding(r, P, past, {q["id"]: q for q in P})
+                mem, yes = count_persons(P, over, key_mem, voices(r, P), acts=authors, past=past)
+                if authors and len(yes) < 2 and "binding_floor_unread" not in MUT: return False
                 if is_election(r) and "fold_ranked_counted" not in MUT:
                     continue                    # an election's acceptance is read by its set alone (beaten, the seat rule)
                 if r.get("policy") in DUTY_POLICY:
@@ -4321,7 +4325,7 @@ class Seats:
                     elif "fold_author_by_key" in MUT:
                         mem, yes = count_persons(P, over, key_mem - ({author} if v else set()), v)
                     else:
-                        mem, yes = count_persons(P, over, key_mem, v, apart=author, nears=objection_rows(r, P, past, v), apart_near=own_past(P, past, lifted(r, S.by)) if v else None)
+                        mem, yes = count_persons(P, over, key_mem, v, nears=objection_rows(r, P, past, v), acts=(lifted(r, S.by),) if v else (), past=past)
                     if not room_count(yes, mem): return False
                 elif not count_of(r.get("policy"), True, r.get("to", ()), mem, yes, r.get("need"), r.get("weights"),
                                   signed=voices(r, P)):
@@ -4577,10 +4581,10 @@ def count_receipt(S, q, x):
     # as the overturn and the lift; MUTATION remover_counted_over)
     if "count_receipt_unchecked" in MUT: mem = as_persons(mem, P, over)
     elif "remover_counted_over" in MUT:
-        mem, yes = as_persons(mem, P, over), count_persons(P, over, mem, voices(q, P), vot, apart=x["signer"])[1]
+        mem, yes = as_persons(mem, P, over), count_persons(P, over, mem, voices(q, P), vot, acts=(x,), past=past)[1]
     else:
         # the room less the remover, by person, in the base as in the voices (KP-C)
-        mem, yes = count_persons(P, over, mem, voices(q, P), vot, apart=x["signer"])
+        mem, yes = count_persons(P, over, mem, voices(q, P), vot, acts=(x,), past=past)
     if "receipt_row_policy" in MUT: return met(q.get("policy"), len(yes), len(mem), q.get("need"))
     return room_count(yes, mem)
 
@@ -7260,28 +7264,42 @@ def live_roster(S, room):
     return frozenset(k for k in hs if not key_record_ended(list(S.Cs), k))
 
 
-def count_persons(P, obj, base, vs, voters=None, apart=None, nears=None, apart_near=None):
+def count_persons(P, obj, base, vs, voters=None, apart=None, nears=None, acts=(), past=None):
     """The one reading of a count by person (ruled on CIRISConstitution#224): (the base, the voices), the base
     counted by member (as_persons), the voices mapped to persons and held to the voting base (`voters`, else the
-    base), and a named key set apart BY PERSON from both (`apart`: a lift's author, a receipt's remover), so its own
-    devices are it. Every count reads it: the seat rule's count and lift, the fold, the count's receipt."""
+    base), and who is set apart BY PERSON from both, so their own devices are them: the keys the counted row names (`apart`: a recall's holder, read at that row),
+    and the authors of the acts it judges (`acts`: a lift's removal, a receipt's, read at the act: act_author). Every count reads it: the seat rule's count
+    and lift, the fold, the count's receipt."""
     # P is the counted row's own past: a key that a row of it has seated in the room as a machine signs there as itself (rep_of): it is
     # no voice of its person. The base is read by the list, so a seat that key holds counts as its person's
     b = as_persons(base, P, obj, room=obj)
     # (`nears`: votes on rows of their own, each read at its own past, objection_rows)
     v = persons_of(vs, base if voters is None else voters, P, obj, room=obj, nears=nears)
-    if apart is None: return b, v
-    ks = apart_persons(P, obj, apart, apart_near)
+    if apart is None and not acts: return b, v
+    ks = frozenset() if apart is None else apart_persons(P, obj, apart)
+    for x in acts: ks = ks | act_author(P, past, obj, x)
     return b - ks, v - ks
 
 
-def apart_persons(P, obj, apart, near=None):
+def act_author(P, past, obj, x):
+    """The keys the author of act `x` counts as where a row of `obj` judges that act (a lift of a removal, the room's receipt of it, an admission of the key it
+    removed): the party whose act it was, read AT THE ACT as the standing it was made by is (lone_holder). Nothing that happens to the key afterwards makes the
+    act somebody else's, or lets its author judge it: not its removal from the person's list, and not a machine's seat the room gives it (KEY_IN_ROOM.md 2b).
+    MUTATION author_at_count: who the key is at the row that counts."""
+    k = x["signer"]
+    if keys_counted(P, obj) or "apart_by_key" in MUT: return frozenset((k,))
+    if "author_at_count" in MUT: return apart_persons(P, obj, k)
+    ks = person_set(P, k, past, x["id"])
+    return frozenset((k,)) | ks | frozenset(rep_of(P, j, member=True) for j in ks - {k})
+
+
+def apart_persons(P, obj, apart):
     """The keys a count sets apart BY PERSON: the named keys and every counted key of their persons (the representative
     and the member key of each), so a person's other devices are it; by key alone where the room counts keys."""
     ks = frozenset({apart}) if isinstance(apart, str) else frozenset(apart)
     if not keys_counted(P, obj) and "apart_by_key" not in MUT:   # MUTATION apart_by_key: only the key itself apart
-        # (`near`: the past of the act whose author this is. An author the room had seated as a machine is itself, and nobody whose list names it)
-        mine = {k for k in ks if machine_here(P, near, obj, k)}
+        # (a key the room has seated as a machine is itself, and nobody whose list names it. MUTATION named_key_by_list: its person by the list is apart too)
+        mine = set() if "named_key_by_list" in MUT else {k for k in ks if machine_here(P, None, obj, k)}
         ks = ks | {rep_of(P, k) for k in ks - mine} | {rep_of(P, k, member=True) for k in ks - mine}
     return ks
 
@@ -8750,33 +8768,34 @@ def still_met(r, P, past, voices_out):
 
 
 def removal_binding(r, P, past, by):
-    """CC 4.5.13: the authors (keys) of the lone removals that bind admission r; empty where none does. r is an admission of an
+    """CC 4.5.13: the lone removals that bind admission r; empty where none does. r is an admission of an
     agent's key (an offer of scope `agent`, counted) that has in its past a lone removal of that key over its room
     still in force (not out of force by the end rule or the author's withdrawal: Seats.dropped; not lifted by a
     concluded re-seating citing it), and the removal's author, a person from any device, holds a seat over the room
     at the heads r names. Families and communities alike. A lift is no such admission (it cites the removal). The
-    author is then no voice and not counted over (the caller's `apart`), and the count needs two voices at least. Two
+    author (act_author) is then no voice and not counted over (the caller's `acts`), and the count needs two voices at least. Two
     members who each removed the key are both apart, whatever the order the rows arrived in (MUTATION
     binding_one_author: the first removal by id alone is read).
     Where the author holds no seat, nothing binds: an ordinary admission. MUTATIONS binding_unread (never read),
     binding_seat_unread (read though the author holds no seat), binding_any_removal (a removal not in force binds)."""
-    if "binding_unread" in MUT or r["kind"] != "offer" or r.get("scope") != AGENT or r.get("conf") != "group": return frozenset()
-    if r["obj"] == r["id"] or lifted(r, by) is not None: return frozenset()
+    if "binding_unread" in MUT or r["kind"] != "offer" or r.get("scope") != AGENT or r.get("conf") != "group": return ()
+    if r["obj"] == r["id"] or lifted(r, by) is not None: return ()
     ks = frozenset(r.get("to", ()))
     rems = [q for q in P if q["kind"] == "unseat" and q.get("scope") == AGENT and q.get("conf") == "group"
             and q.get("obj") == r["obj"] and ks & frozenset(q["to"])]
-    if not rems: return frozenset()
+    if not rems: return ()
     out = []
     Q = seats_of(P)
     for u in rems:
         if u["id"] in Q.dropped and "binding_any_removal" not in MUT: continue
         if any(q["kind"] == "offer" and lifted(q, by) is u for q in P): continue
         if not lone_act(u, Q.S): continue
+        # (the author as they were at the removal; the seat they hold, at the heads r names)
         if "binding_seat_unread" not in MUT and not lone_holder(
-                u["signer"], P, past, r["obj"], r.get("head", ()), "member", r["id"]): continue
-        out.append((u["id"], u["signer"]))
-    if "binding_one_author" in MUT: out = sorted(out)[:1]
-    return frozenset(k for _, k in out)
+                u["signer"], P, past, r["obj"], r.get("head", ()), "member", r["id"] if "author_at_count" in MUT else u["id"]): continue
+        out.append(u)
+    if "binding_one_author" in MUT: out = sorted(out, key=lambda u: u["id"])[:1]
+    return tuple(out)
 
 
 def count_met(r, P, past, table=None):
@@ -8878,7 +8897,7 @@ def _count_under(r, P, past, by, table=None):
     # one member per person, as one voice (ruled on CIRISConstitution#224): the base counted by person (as_persons)
     key_mem = mem
     authors = removal_binding(r, P, past, by)
-    mem, yes = count_persons(P, obj, key_mem, voices(r, P), vot, apart=authors or None)
+    mem, yes = count_persons(P, obj, key_mem, voices(r, P), vot, acts=authors, past=past)
     # a lone removal in force binds an admission of its key: each author no voice and not in the base, two voices at least
     # (MUTATION binding_floor_unread: the author apart and no floor)
     if authors and len(yes) < 2 and "binding_floor_unread" not in MUT: return False
