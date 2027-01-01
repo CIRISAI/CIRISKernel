@@ -803,7 +803,7 @@ def affiliation_count(r, P, past):
     return len(yes) >= (1 if "two_voices_unread" in MUT else 2)
 
 
-def officer_key(P, k, seats, obj):
+def officer_key(P, k, seats, obj, near=None):
     """Key k is one of the officers' keys over P, BY PERSON (ruled on CIRISConstitution#224, as every count): a key
     of the deciding seats, or another live key of an officer's person (its own device). The person is read in P, the
     act's own past, as every count reads it (the rival foundings are read at the row too): a verdict for a presented
@@ -813,7 +813,8 @@ def officer_key(P, k, seats, obj):
     if k in seats: return True
     if "officers_by_key" in MUT: return False
     op = as_persons(seats, P, obj)
-    if machine_here(P, None, obj, k): return False          # a key the affiliation has seated as a machine is no officer's device (KEY_IN_ROOM.md 3)
+    # a key the affiliation has seated as a machine is no officer's device (KEY_IN_ROOM.md 3): read at the act's own past (`near`, where P holds more than it)
+    if machine_here(P, near, obj, k): return False
     return rep_of(P, k, room=obj) in op or rep_of(P, k, member=True) in op
 
 
@@ -1078,14 +1079,15 @@ def countersigners(u, Pu, past, held=None):
     seat that are the designated official of the record in force in u's own past Pu, or a review holder of the body
     the record's overseen_by names, at the newest counted changes over it there. The seat is read by person (officer_key)
     (MUTATIONS countersign_inside_seat, overseers_unread). `held`: the rows a reader holds (rows_for_act): the link from a
-    device to its person is read from all of them, whether or not the act names it."""
+    device to its person is read from all of them, whether or not the act names it. A seat that made a key a machine's is read in u's own past (MUTATION
+    countersign_seat_held: in the rows held, so a later seating of the officer's device makes its voice an outside one)."""
     PP = Pu if held is None or "countersign_held_unread" in MUT else held   # MUTATION countersign_held_unread
     byu = {q["id"]: q for q in Pu}
     obj = act_obj(u)
     seats = deciding_seats(Pu, past, obj, act_heads(u, Pu, past))
     # outside the seat by person: another key of the officer's own person is the officer (MUTATION countersign_inside_seat)
     outside = signers(u) if "countersign_inside_seat" in MUT else \
-        frozenset(k for k in signers(u) if not officer_key(PP, k, seats, obj))
+        frozenset(k for k in signers(u) if not officer_key(PP, k, seats, obj, None if "countersign_seat_held" in MUT else Pu))
     off = record_value(byu, obj, "official")
     body = record_value(byu, obj, OVERSEEN_BY)
     ov = overseers(Pu, past, body) if body is not None and "overseers_unread" not in MUT else frozenset()

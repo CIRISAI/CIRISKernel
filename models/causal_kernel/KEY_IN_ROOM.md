@@ -1,15 +1,17 @@
-# Who a key is in a room (rules page, draft 3)
+# Who a key is in a room (rules page)
 
-Status: not modelled or built yet. It follows `KEY_KIND.md` 5b as shipped in 0.18.0 and replaces its seven limits. The rule is the Constitution
+Status: built in 0.19.0, in the model and in the crate. It follows `KEY_KIND.md` 5b as shipped in 0.18.0 and closes six of its seven limits; the seventh, a
+further key of a seated agent, waits for the reading of an agent with several keys. The rule is the Constitution
 session's public ruling of 2026-12-31 (UTC), CIRISConstitution#335, the comment "Two things that follow from the rule above". It is derived from the
 text, and its steward may overturn it. A quotation with a CC number stands in that number at rc24 (the edition the kernel pins) and at rc25, or at rc25 alone where that is said.
-It takes in the session's answers to drafts 1 and 2; section 10 lists them, and what is still asked.
+It takes in the session's answers to its drafts; section 10 lists them.
 
 ## 1. Why one page
 
-0.18.0 reads "whose key is this" a lane at a time. In the crate 80 functions work it out for themselves. The fix of 0.18.0 was found incomplete eight
+0.18.0 read "whose key is this" a lane at a time. In the crate 80 functions worked it out for themselves. The fix of 0.18.0 was found incomplete eight
 times, each time in a lane or a wire shape that nobody had written down; the eighth, a receipt, was wrong in the crate alone. So this page gives one
-reading, and section 7 the one function that every lane calls.
+reading, and section 7 the one function that every lane calls. Going through the source once more for that function, and reading every small room instead of
+chosen ones (section 8), then found more of the same kind: the last part of 2b, and the last point of 5.
 
 ## 2. The reading
 
@@ -28,6 +30,16 @@ rows as the person's list would be on that row (in a count, the row's own past),
 eviction has: a row that names only what it answers may have a past that stops before the seating, or before the owner's add of a further key, and there
 the person's list is read.
 
+The same holds of a row that another row judges or takes in, and it is where a reading goes wrong unseen:
+- **An act that a count judges** (a removal, in the lift of it, in the room's receipt of it, and in an admission of the key it removed) is its author's as
+  they were AT THE ACT. The author is no voice of that count and not counted over, whatever has become of the key since: taken off their list, or seated by the
+  room as an agent.
+- **A leaving, in the past of a row that reads a roster at the heads it names**, is signed by whoever signed it in its OWN past. The rows at those heads need not
+  hold the list that says whose device that was. So a person who left under a second device is on no roster that has the leaving in its past: not for a count,
+  not for an open decision, not for a lone act, not for the room's keys.
+- **A key that the counted row names** (the holder whose duty is ended, the officer's target) is read at that row, and where the room has seated it as a machine
+  it is that key and nobody whose list names it.
+
 **2d. A private room.** A room key is read as its voice, and the voice as its person, by the same rules; no machine's seat is read through a voice. An agent has
 no set there: "an agent's voice is one room key", and a second room key of it "is a second voice" (CC 3.1.3.2). From a voice to its person takes the
 binding: "A tally of persons there is missing at a node until that node holds the bindings" (CC 4.5.13). Where it is not held the function says that the
@@ -39,8 +51,9 @@ holds, all of them together: a machine's seat where every one of them says so. A
   (CC 2.6.1.8: a statement whose signer's key record is not held waits, so no reader counts such a seat without one). A founding record is the seating
   row of each key that signs it, so the same is asked there. Nothing another later row names is read.
 - Two rows that give one key a seat are two seats, each read at its own row.
-- **The scope `agent` is this reading, and nobody states it.** From this release the kernel takes the scope of a seating row, and of a removal, from the row
-  itself. Until then a host states it, and a host's word alone could silence a person whose records are clean.
+- **The scope `agent` is this reading, and nobody states it.** The signed bytes of a seating row, and of a removal, state no scope. What a host states for a
+  key whose first records are a person's is a member's seat, and what it states for a key whose every first record says `agent` is an agent's. Where nothing says
+  what the key is, the stated scope stands.
 - A seat placed without its key's consent changes nothing the key gives or is owed; over an infrastructure community a node's seat asks no consent, and it
   changes nothing either.
 
@@ -75,8 +88,10 @@ Of a key that 2a reads as the machine, itself:
 - **A resignation names who leaves**: `member`, "The leaving member, equal to the CWT sub" (CC 2.6.1.4). 2a says whether the signing key may say so, and section 4
   which seats are theirs. A person's ends every seat in that room that counts as theirs, one that names another of their keys included, "whichever device
   signed" (CC 4.5.13, rc25), and no machine's seat. A machine's ends its own seat and nobody else's. (A counted removal goes the other way: it ends the seat of the
-  key it names, and "the person's other seated key keeps its seat", rc25.) The kernel's row does not carry the field today and takes the seats from the signer. That is why an agent that
-  leaves also unseats the person whose list names it: the first case of the release.
+  key it names, and "the person's other seated key keeps its seat", rc25.) Up to 0.18.0 the kernel's row did not carry the field and the seats were taken from the
+  signer alone, so an agent that left also unseated the person whose list names it.
+- **A yes given beside one's own leaving is void** (ruled on CIRISConstitution#224 for a key; by person here, as every end): whose yes it is, is whose seat it
+  takes, read by the list as a base reads it. So a person who leaves under one device is not brought back by another of their devices, admitted beside that.
 
 ## 6. What the key is owed
 
@@ -87,23 +102,28 @@ Of a key that 2a reads as the machine, itself:
 
 ## 7. One function, and the check that holds it
 
-One public function answers 2a: given the rows, the row signed, the key, the named author and the room, it returns the machine, the person, the key itself or
-nobody. Every lane calls it. A build check fails where other code builds a person map or maps a key to a person, with a short list of exceptions, each
-with its reason (a person's own list and its changes; who owns a key; a trust-root row: none is a row of a room).
+One function answers 2a: given a row, its own past and the key that signed it, it says who that is, and takes the room and the named author from the row itself, so
+that no caller can forget to say them (`seat.signs_as` and `seat.rep_for_act` in the model; in the crate `seat::signs_on`, and `Persons::of_row` for the persons
+of a row's count). One more splits a roster into its persons and its machines (`Seats.roster_keys`), and one says who an act's author is to a later count
+(`act_author`). Every lane calls them. `check_one_reading.py` and the crate's `tests/one_reading.rs` read the SOURCE and fail where other code maps a key to a
+person, with a list of exceptions, each with its reason (a person's own list and its changes; who owns a key; the base, which is read by the list). For
+the author of content a host asks `seat::machine_seated_in`.
 
-| Lane | What changes |
+| Lane | What changed in 0.19.0 |
 |---|---|
 | A counted row's own signatures; the merge; a window's answers; a lone act and its receipt; a countersignature | nothing but section 4 |
 | A lift, a count's receipt, an election's ballots, declines and leavers | each read at its own row, not at the row that counts it |
 | A family, where a member's seat does what `moderate` does in a community (CC 4.5.13); the proposal of a lone admission | read at every one of those places |
 | A window's opener, held row and landing | the same reading at each |
-| Leaving, an acceptance, a reply to an invitation, the taking back of a row, a grant placed at the room, an affiliation's officers | read; today they are not |
-| The author of content | a kernel answer by rule 2 alone: "An eviction ends authority and not authorship" (CC 2.6.1.7), so a removed device's content stays its person's |
+| Leaving, an acceptance, a reply to an invitation, the taking back of a row, a grant placed at the room, an affiliation's officers | read; before, they were not |
+| The author of content | the host's, by rule 2 alone (`seat::machine_seated_in`): "An eviction ends authority and not authorship" (CC 2.6.1.7), so a removed device's content stays its person's |
 | The call group's leaves | nothing new after the seat's end |
 
 ## 8. The acceptance cases
 
-The eleven checks of CIRISConstitution#335, each over every world the generator makes and not only on hand-written ones. In short: a seated key, and a further
+The eleven checks of CIRISConstitution#335, each over every world a generator makes and not only on hand-written ones. `check_worlds.py` makes every room of three
+persons and one agent's key with up to three events among twelve, each event with every past it can have: 5,072 worlds. Ten of the eleven sentences hold in every
+one; the one on a further key of an agent waits for that reading. In short: a seated key, and a further
 key of a seated agent, adds no voice; no seating and no end of a machine's seat moves a base or changes whose voice a set of signatures gives; the key is
 owed the room's keys by its seat, whoever lists it, and nobody else by it; nothing new after the end, which takes the keys from that key alone; a seat with no
 consent changes nothing; no list and no end of a person's seat gives, takes or ends a machine's seat.

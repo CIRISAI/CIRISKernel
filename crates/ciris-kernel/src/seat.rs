@@ -3762,9 +3762,14 @@ fn countersigners_held<R: SeatRow, S: CutSpec<R>>(
     let u = pu.row();
     let Some(obj) = act_obj(u) else { return BTreeSet::new() };
     let seats = deciding_seats(pu, law, spec, &obj, &act_heads(pu, law, &obj));
-    // outside the seat by person: another key of the officer's own person is the officer
+    // outside the seat by person: another key of the officer's own person is the officer (the links from the rows held, and a seat that made a key a
+    // machine's from the act's own past: [`Persons::of_row`])
+    let near: Vec<&R> = pu.rows().collect();
     let pp = match held {
-        Some(h) => Persons::over(h, law, spec, Some(&obj), kv_of::<R, _>(spec)),
+        Some(h) => {
+            let over = Persons::over(h, law, spec, Some(&obj), kv_of::<R, _>(spec));
+            over.seen(&near, law, spec, &obj, Some(u))
+        }
         None => officers(pu, law, spec, &obj),
     };
     // a reader reads each signer as the act's own reach lets it speak ([`act_signs`]): a key that speaks for nobody at the
@@ -3790,7 +3795,6 @@ fn countersigners_held<R: SeatRow, S: CutSpec<R>>(
     // the official and the overseers act as persons, from any live device
     let official: BTreeSet<R::Key> = off.into_iter().cloned().collect();
     // (a key the room has seated as a machine acts there as itself: the seating is read at the act's own past, [`Persons::of_row`])
-    let near: Vec<&R> = pu.rows().collect();
     let held_for = |o: &ObjOf<R>| {
         held.map(|h| {
             let over = Persons::over(h, law, spec, Some(o), kv_of::<R, _>(spec));
