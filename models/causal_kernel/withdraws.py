@@ -304,21 +304,23 @@ def admits(w, t, W):
     return ("not_admitted",)
 
 
-def takedowns(S, row, own=None):
+def takedowns(S, row, own=None, lifts=None):
     """The takedown notices in force that reach row `row` (CC 4.5.3, "The same bytes in two rooms": "A duty holder's notice counts for every row of the room it is
     placed in that commits to the bytes it names, and for no row of another room"; #190), as [{id, requires, cut}] ascending by id: the notice that names the row
     (`of`), and a notice placed in the row's room whose content row commits to a digest the row commits to (`digests`), later rows included. What rows are held
     decides, never an order. `requires` is what the notice's basis requires of a holder (`seat.basis_requires`); `cut` the digests the notice cuts (the row's
     own digests where the notice names it, else those it shares with the notice's content row). A row that is not held is reached only by a notice naming it.
     MUTATIONS reach_any_room (a notice of another room reaches a row), reach_only_named (no row but the one named), reach_cut_all (all the row's digests are cut),
-    takedown_unforced (a notice not in force counts)."""
+    takedown_unforced (a notice not in force counts). `lifts`: {notice id: the facts of the members' lift of it by objections} (`moderation.in_force`): a notice they
+    lifted reaches nothing."""
     import seat as ST
+    import moderation as M
     x = S.by.get(row)
     room = None if x is None else x.get("room", x.get("obj"))
     mine = set() if x is None else set(x.get("digests", ()))
     out = []
     for n in S.Cs:
-        if ST.family(n) != "takedown_notice" or not ("takedown_unforced" in MUT or ST.act_in_force(S, n["id"], own)):
+        if ST.family(n) != "takedown_notice" or not ("takedown_unforced" in MUT or M.in_force(S, n["id"], own, (lifts or {}).get(n["id"]))):
             continue
         named = n.get("of") == row
         c = S.by.get(n.get("of"))
@@ -331,6 +333,6 @@ def takedowns(S, row, own=None):
     return sorted(out, key=lambda t: t["id"])
 
 
-def taken_down(S, content, own=None):
+def taken_down(S, content, own=None, lifts=None):
     """The ids of the takedown notices in force that reach the row `content` (`takedowns`): what a host that asks only whether a row is taken down reads."""
-    return [t["id"] for t in takedowns(S, content, own)]
+    return [t["id"] for t in takedowns(S, content, own, lifts)]

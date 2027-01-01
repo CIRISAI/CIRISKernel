@@ -47,6 +47,18 @@ Models: `seat.py` (`reconsideration_rule`, `reviewer_is_author`, `recusal_rows`,
    reversal by a review holder still takes it down (`act_in_force`). A notice that names no detection row has no node of detection: the fact is not given and it reads as
    no, so it needs the duty as before. Plants `hash_owner_unread`, `hash_owner_any_signer`.
 
+## One answer for whether an act is in force (#208)
+7. **T7 In force, the members' lift included.** CC 4.5.13, "The members' check": a duty holder's single signature "takes effect at once, and the members may lift it", by
+   `objection:raised` rows that name the act; "Short of that count when the window closes, the act stands." The counted lift ROW (`seat.act_in_force`) and the count of
+   objections (`moderation.lift_standing`, no row) were two halves. `moderation.in_force(S, act, own, lift)` is the one answer: the act is in force by the end rule, not
+   lifted by a counted lift row, a takedown not reversed, AND not lifted by the members' objections, for which the host states the facts of the count (`lift`: the
+   arguments of `lift_standing`). `withdraws.takedowns` reads it, so a takedown the members lifted reaches no row.
+8. **T8 What no lift reaches** (`lift_reaches`). CC 4.5.13: "A removal on an immediate-removal basis is not objectable." A takedown on one, or on a basis outside the
+   closed set, is not lifted by any count (`seat.liftable_basis`); every other lone act is reached. "A moderator's ruling on a report filed privately is not objectable,
+   and no objection row names the report or its reporter" and "A removal from the roster, apart from an agent's key, was never a moderator's act and has its own door"
+   are no lone act of a duty holder that the kernel holds: a host presents no objection to them, and no case reads them. Plants `in_force_lift_unread`, `lift_reaches_all`
+   (`check_act_in_force.py`).
+
 ## Asked
 - **"Reported" and a private report (#189).** CC 4.5.13, "Two acts, not one": "A **report filed privately with the duty holder** (a named moderator) opens no window and
   is not shown to the room". A private report is no row the other readers hold, so the kernel reads no recusal from it. Pulling one way: "an item they ... reported"
@@ -62,3 +74,9 @@ Models: `seat.py` (`reconsideration_rule`, `reviewer_is_author`, `recusal_rows`,
   identity. A node admits the notice when its signer owns, by that row, the room key that signed the detection." The kernel reads the owner-binding rows it holds (as
   `agent_owners` does) and reads no room-key class apart. **Is the owner-binding of a private room read by the same rows as a public room's, with the room key as the
   owner?** Read so; a room key that is the owner's person is read as the person.
+- **A takedown that stands again (#208).** A takedown the members lifted, and then a lift withdrawn, or a new takedown that names the same row. CC 4.5.13 says "No second
+  bite. The moderator whose act was lifted MUST NOT take the same act on the same item again. Another holder of the duty MAY act on it, and so MAY the same moderator on
+  new facts stated in the act." It says nothing of an objection withdrawn after the lift counted (CC rc26 only: "An objection that its signer's person withdrew is no voice
+  of a lift that has the withdrawal in its past", and that is read per objection, not for a lift that once stood), nor of what a reader holds of a row that came back in
+  between. **Where the lift was counted from objections and one of those objections is later withdrawn, is the act in force again from that withdrawal?** Not built: a
+  count is read where the host states it, and no reader's earlier answer is kept.

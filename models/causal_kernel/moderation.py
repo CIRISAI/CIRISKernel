@@ -617,6 +617,25 @@ def item_result(S, item, item_room, reports, secs, now, own=None, cannot_say=Fal
     return combine_reports(res)
 
 
+def lift_reaches(r):
+    """Whether the members' lift reaches act `r` at all (CC 4.5.13, "What no lift reaches": "A removal on an immediate-removal basis is not objectable"): every lone act
+    but a takedown notice outside the bases that withhold first (`seat.liftable_basis`). MUTATION lift_reaches_all: the immediate-removal basis is reached too."""
+    return "lift_reaches_all" in MUT or ST.liftable_basis(r)
+
+
+def in_force(S, act, own=None, lift=None, duty=None):
+    """THE ONE ANSWER (#208): whether a duty holder's act is in force: `seat.act_in_force` (concluded, in force by the end rule, not lifted by a counted lift row, a
+    takedown not reversed) AND not lifted by the members' objections, which are no row. `lift`: the facts of the count for this act, `lift_standing`'s arguments
+    (members, author, objections, act_held, secs, now[, closes]), or None where the host holds no objection to it. A lift that does not reach the act
+    (`lift_reaches`) reads nothing. MUTATION in_force_lift_unread: the objections are not read."""
+    if not ST.act_in_force(S, act, own, duty):
+        return False
+    r = S.by.get(act)
+    if lift is None or r is None or "in_force_lift_unread" in MUT or not lift_reaches(r):
+        return True
+    return lift_standing(*lift) != ("lifted",)
+
+
 def removal_withheld(state):
     """What a host does with the bytes of an item in `state` (#188): for `removed` (an undefended report), the seconds it keeps them withheld before it deletes
     them, else None. CC 4.5.13, "How the fallback closes": "The removal of an undefended report is withheld for the `CommunityStandards` window of CC 4.5.3

@@ -2110,6 +2110,9 @@ def moderation_cases():
     out["keeps"] = keeps_cases()
     out["releases"] = releases_cases()
     out["item_answers"] = item_answers_cases()
+    import check_act_in_force as AIF
+    assert not AIF.misses()
+    out["in_force"] = AIF.fixture(with_refs)["cases"]
     return out
 
 
