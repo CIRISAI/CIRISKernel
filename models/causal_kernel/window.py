@@ -790,8 +790,18 @@ def unwithdrawn(spec, answers, rows):
     if "withdrawal_revives" in MUT:                 # MUTATION: a withdrawal its signer withdrew withdraws nothing
         gone = {(w["target"], w["signer"]) for w in ws}
         ws = [w for w in ws if (w["id"], w["signer"]) not in gone]
-    wd = {(w["target"], own(w)) for w in ws}
-    return [a for a in answers if a["says"] not in words or (a["id"], own(a)) not in wd]
+    if "withdrawal_id_only" in MUT or "ballot_back_by_key" in MUT:      # MUTATION ballot_back_by_key: only the key that signed the ballot takes it back
+        wd = {(w["target"], own(w)) for w in ws}
+        return [a for a in answers if a["says"] not in words or (a["id"], own(a)) not in wd]
+    # taken back by the party that signed it, from any live device of a person, each row read at its own past (ST.same_author); a key the room has
+    # seated as a machine takes back only its own (KEY_IN_ROOM.md 3)
+    at = {}
+    for w in ws: at.setdefault(w["target"], []).append(w)
+    if not any(a["id"] in at for a in answers): return answers
+    by = {q["id"]: q for q in list(rows) + list(answers)}
+    past = ST._past_in(list(by.values()))
+    before = lambda x, y: past(x["id"], y["id"])
+    return [a for a in answers if a["says"] not in words or not any(ST.same_author(by, before, w, a) for w in at.get(a["id"], ()))]
 
 
 def author_apart(spec):

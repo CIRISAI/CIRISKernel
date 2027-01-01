@@ -2203,6 +2203,31 @@ def seat_class(o, sc, holds=None):
     return None
 
 
+def act_room(byx, row):
+    """The room row `row` acts in: the community or family that it, or the row it is about (its target, what it answers or accepts, and so on down),
+    names as its object or is placed at. None for a row about a list of keys, or about no room."""
+    r, seen = row, set()
+    while r is not None and r["id"] not in seen:
+        seen.add(r["id"])
+        for o in (r.get("obj"), r.get("room"), r["id"] if r["kind"] == "offer" and r.get("obj") == r["id"] else None):
+            if o is not None and o in byx: return o if community(byx, o) and kind_of(byx, o) not in SELF_KINDS else None
+        r = byx.get(r.get("target") or r.get("of") or r.get("answers"))
+    return None
+
+
+def signs_as_machine(byx, before, row):
+    """Row `row` is signed by a key that a row in its own past has seated, as a machine, in the room it acts in (machine_seated; KEY_IN_ROOM.md 2a):
+    the key signs there as itself, and no person's list is read for it. So its leaving ends its own seat and nobody else's, and it takes back no
+    person's row and accepts no person's seat. MUTATION seated_key_ends_person (not read: the key signs as the person whose list names it)."""
+    if "seated_key_ends_person" in MUT or row["kind"] not in ("withdraw", "accept", "answer"): return False
+    k = row["signer"]
+    # cheap first: some counted or founding row that lists the key has to be in the row's past
+    near = [x for x in byx.values() if x["id"] != row["id"] and before(x, row)]
+    if not any(x["kind"] == "offer" and k in x.get("to", ()) and x.get("scope") not in SELF_KINDS for x in near): return False
+    room = act_room(byx, row)
+    return room is not None and machine_seated(near, room, k)
+
+
 def signs_as(by, before, row, held=None):
     """The keys row's signer signs as, read in row's OWN past (`before(x, row)`: x is concluded and in row's past): the
     signer itself and the person it speaks for there (person_set). A seat is its person's: a person's own end of its
@@ -2211,6 +2236,7 @@ def signs_as(by, before, row, held=None):
     if "stay_by_key" in MUT: return frozenset((row["signer"],))
     byx = dict(by)
     byx[row["id"]] = row
+    if signs_as_machine(byx, before, row): return frozenset((row["signer"],))
     # a reader that holds rows (`held`) reads the link from all of them (rep_for_act); a reading inside such a read, and a
     # rule over a row's past, reads the row's own past (the seats it would need are the ones being built)
     # (the links a rule reads beside its past, LINKS, are not handed in here: this reading is part of a seat build)
@@ -2273,7 +2299,15 @@ def withdraws_as_author(by, before, r, t):
     s, k = t["signer"], r["signer"]
     if mine & ((signers(t) - {s}) | seats): return True
     if "removed_key_takes_back" in MUT and s == k and mine: return True
-    pr, pt = _party(mine, k), _party(signs_as(by, before, t), s)
+    return same_author(by, before, r, t, mine)
+
+
+def same_author(by, before, r, t, mine=None):
+    """Row r is signed by the party that signed row t, each read at its own row (signs_as): any live device of a person for a row of that person,
+    a key the room has seated as a machine for its own rows alone. A key that speaks for nobody is the party of a row it signed itself while it is
+    live (own_key_live)."""
+    k, s = r["signer"], t["signer"]
+    pr, pt = _party(signs_as(by, before, r) if mine is None else mine, k), _party(signs_as(by, before, t), s)
     if pr is not None and pr == pt: return True
     return pr is None and s == k and "own_key_refused" not in MUT and own_key_live(by, before, r)
 

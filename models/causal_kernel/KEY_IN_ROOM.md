@@ -1,9 +1,9 @@
-# Who a key is in a room (rules page, draft 2)
+# Who a key is in a room (rules page, draft 3)
 
 Status: not modelled or built yet. It follows `KEY_KIND.md` 5b as shipped in 0.18.0 and replaces its seven limits. The rule is the Constitution
 session's public ruling of 2026-12-31 (UTC), CIRISConstitution#335, the comment "Two things that follow from the rule above". It is derived from the
-text, and its steward may overturn it. A quotation with a CC number stands in that number at rc24 (the edition the kernel pins) and at rc25.
-Draft 2 takes in the session's answers to draft 1; section 10 lists them, and what is still asked.
+text, and its steward may overturn it. A quotation with a CC number stands in that number at rc24 (the edition the kernel pins) and at rc25, or at rc25 alone where that is said.
+It takes in the session's answers to drafts 1 and 2; section 10 lists them, and what is still asked.
 
 ## 1. Why one page
 
@@ -22,8 +22,15 @@ reading, and section 7 the one function that every lane calls.
 4. **Itself**, where no list names it.
 
 **2b. At which row.** At the past of the row the key signs, and at no other: "A vote is read in the past of the row it is on" (CC 2.6.1.7). The seating
-is read where the key's end is read. A count that takes votes from rows of their own reads each at its own row. The cost is the one an eviction has: a
-row that names only what it answers may have a past that stops before the seating, and there the list is read.
+is read where the key's end is read. A count that takes votes from rows of their own reads each at its own row. The agent's own set is read from the same
+rows as the person's list would be on that row (in a count, the row's own past), so that neither is read further than the other. The cost is the one an
+eviction has: a row that names only what it answers may have a past that stops before the seating, or before the owner's add of a further key, and there
+the person's list is read.
+
+**2d. A private room.** A room key is read as its voice, and the voice as its person, by the same rules; no machine's seat is read through a voice. An agent has
+no set there: "an agent's voice is one room key", and a second room key of it "is a second voice" (CC 3.1.3.2). From a voice to its person takes the
+binding: "A tally of persons there is missing at a node until that node holds the bindings" (CC 4.5.13). Where it is not held the function says that the
+person is not known yet, and never "itself".
 
 **2c. A seat is a name's.** A seat's kind is read at the row that gives it, from the first records of the seated name's first key that this row's own past
 holds, all of them together: a machine's seat where every one of them says so. A later record of the key gives no seat and changes none.
@@ -31,8 +38,10 @@ holds, all of them together: a machine's seat where every one of them says so. A
   (CC 2.6.1.8: a statement whose signer's key record is not held waits, so no reader counts such a seat without one). A founding record is the seating
   row of each key that signs it, so the same is asked there. Nothing another later row names is read.
 - Two rows that give one key a seat are two seats, each read at its own row.
-- An `agent` seat is a machine's whatever the records say. A seat placed without its key's consent changes nothing the key gives or is owed; over an
-  infrastructure community a node's seat asks no consent, and it changes nothing either.
+- **The scope `agent` is this reading, and nobody states it.** From this release the kernel takes the scope of a seating row, and of a removal, from the row
+  itself. Until then a host states it, and a host's word alone could silence a person whose records are clean.
+- A seat placed without its key's consent changes nothing the key gives or is owed; over an infrastructure community a node's seat asks no consent, and it
+  changes nothing either.
 
 ## 3. What the signature gives
 
@@ -60,9 +69,12 @@ Of a key that 2a reads as the machine, itself:
   withdrawal of the key's acceptance, where the owner-binding is in that acceptance's own past and the acceptance is a row of its own (CC 2.4.1.1, rules 0
   and 5); by the room's removal, by its count or by the one member who may sign it alone (CC 4.5.13); by the key's own revocation, unless that has the
   acceptance in its past; by the end the seating row states; by the end of the room. By nothing of a person's list or a person's seat.
-- It **stands again** by the lift, or where a lone removal falls out of force.
-- **A resignation names who leaves**: `member`, "The leaving member, equal to the CWT sub" (CC 2.6.1.4). It ends the seats of that name and no other. 2a says
-  whether the signing key may say so. The kernel's row does not carry the field today and takes the seats from the signer. That is why an agent that
+- It **stands again** by the lift, where a lone removal falls out of force, and by the remover's own withdrawal of it: "The author's withdrawal restores the
+  seat and admits nothing" (CC 4.5.13).
+- **A resignation names who leaves**: `member`, "The leaving member, equal to the CWT sub" (CC 2.6.1.4). 2a says whether the signing key may say so, and section 4
+  which seats are theirs. A person's ends every seat in that room that counts as theirs, one that names another of their keys included, "whichever device
+  signed" (CC 4.5.13, rc25), and no machine's seat. A machine's ends its own seat and nobody else's. (A counted removal goes the other way: it ends the seat of the
+  key it names, and "the person's other seated key keeps its seat", rc25.) The kernel's row does not carry the field today and takes the seats from the signer. That is why an agent that
   leaves also unseats the person whose list names it: the first case of the release.
 
 ## 6. What the key is owed
@@ -134,9 +146,9 @@ by every first record held; a row under another's name is kept and nobody's. **A
 machine: a pipeline's grant "confers nothing until its acceptance is held" (CC 3.1.2.1), which the owner signs, so no kind is needed; for a stalled room's
 recovery the person must be shown, read at the widening, which "is signed by the named key itself" (CC 3.2 T7).
 
+Answered on draft 2: the agent's set from the same rows as the list (2b); a room key as its voice, then its person (2d).
+
 Still asked:
-1. **From which rows the agent's own set is read** (2a, rule 2). The kernel reads the link from a device to its person from every row held where an act is
-   concerned, and from the row's own past where a count is. Proposed: the agent's set from the same rows as the person's list would be on that row, so that one
-   is never read further than the other.
-2. **A room key.** In a private room a person acts under a room key, whose first record is the voice's. Proposed: 2a reads it as the voice, and the voice as the
-   person, by the same four rules, and a machine's seat is never read through a voice.
+1. **An objection taken back, in a lift.** The kernel counts the objections a lift names, also one that its author has withdrawn in the lift's past. A ballot is
+   read otherwise: one that was withdrawn is not counted. Proposed: an objection withdrawn in the lift's own past is none of its voices. Nothing in this page
+   depends on it.
