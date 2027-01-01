@@ -20,6 +20,7 @@ mod dag;
 #[path = "../tests/common/mod.rs"]
 mod common;
 
+use ciris_kernel::audience;
 use ciris_kernel::cut::CutSpec;
 use ciris_kernel::graph::Graph;
 use ciris_kernel::head::{self, Entry, Kind, Reading};
@@ -1081,6 +1082,16 @@ fn main() {
             h.run("key_end::ended", n, || key_end::ended(&c, &k0, 60));
             h.run("key_end::retained", n, || key_end::retained(&c, 60).len());
             h.run("key_end::conclude", n, || layers::conclude(rows.iter(), key_end::conclude_rule, None).cs().len());
+        }
+        if h.wants(&["audience::family"]) {
+            // a family name against the first `n` patterns of the table (the table has 388 of them: a size past that is
+            // the whole table), and against the whole table (`family_of`: the seat asks it several times a row, issue 116)
+            let table = &audience::FAMILIES[..n.min(audience::FAMILIES.len())];
+            let names = ["chat:general", "event:lifecycle:open", "accord:invoke:drill:d7", "evidence:s:k:c:p", "no:such:family:at:all"];
+            h.run("audience::family_in/table", n, || {
+                names.iter().map(|w| matches!(audience::family_in(table, w), audience::FamilyMatch::One(_)) as usize).sum::<usize>()
+            });
+            h.run("audience::family_of", n, || names.iter().map(|w| audience::family_of(w).is_some() as usize).sum::<usize>());
         }
         if h.wants(&["seat::person_keys", "seat::roster_changes"]) {
             // a person's device list with `n` changes (n pairs: a device added, then taken off), every row concluded:
