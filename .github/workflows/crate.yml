@@ -155,6 +155,21 @@ jobs:
           key: pip-${{ runner.os }}-py312-${{ hashFiles('tools/kernel_fixtures.py') }}
       - run: python3 -I tools/kernel_fixtures.py
       - run: git diff --exit-code -- crates/ciris-kernel/tests/fixtures
+      # The files as this run made them (33 minutes here, 65 on the build box). Take them from the run at the root of the repository
+      # (gh run download <id> -n scenes), look at what changed, and commit them.
+      - name: Gather the scene files that are out of date
+        if: failure()
+        run: |
+          mkdir -p "$RUNNER_TEMP/scenes"
+          git diff --name-only -- crates/ciris-kernel/tests | xargs -r cp --parents -t "$RUNNER_TEMP/scenes"
+      - name: Hand back the scene files that are out of date
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: scenes
+          path: ${{ runner.temp }}/scenes
+          if-no-files-found: ignore
+          retention-days: 3
 
   nostd:
     name: no_std and wasm builds, docs
