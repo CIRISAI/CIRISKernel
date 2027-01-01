@@ -133,6 +133,8 @@ TWO = BASE + [M1C, dict(AB1, names=("ag", "am1b")), dict(AC1, names=("ab1", "am1
 CASES += [
     ("m1 is seated by two keys and resigns under the first: both seats end, and the agent's seat of m1's third device stays",
      TWO + [resign("r", "m1", "ac1", ("am1c",))], {"r": T}, {("m1", "member"): F, ("m1b", "member"): F, ("m1", "moderate"): F, ("m1c", "agent"): T, ("AG", "agent"): T}),
+    ("m1b was seated before it was put on m1's list, and consented as itself; m1 resigns under the first: that seat counts as m1's by then, and ends too",
+     BASE + [dict(AB1, names=("ag",)), resign("r", "m1", "ab1")], {"r": T}, {("m1", "member"): F, ("m1b", "member"): F, ("m1", "moderate"): F}),
     ("the same under the second", TWO + [resign("r", "m1b", "ac1", ("am1c",))], {"r": T},
      {("m1", "member"): F, ("m1b", "member"): F, ("m1", "moderate"): F, ("m1c", "agent"): T}),
     ("m1 is seated by two keys and resigns under the first, naming nothing of the list, which the reader holds: both seats end",
@@ -384,6 +386,38 @@ CASES += [
 ]
 
 
+# ---- a leaving is the person's wherever it is read (5): an open decision, and a consent given beside it ------------------------------------------
+def voter_leaves(by, ballot="m1", known=False, shape="resign"):
+    """m2 opens the members' decision; m1 and m2 vote for it and m3 against. m1 leaves under the key `by`, by a resignation or by taking back the founding seat,
+    beside the ballot or (`known`) before it; the landing has the leaving in its past: one to one, and nothing is decided."""
+    r = resign("r", by) if shape == "resign" else out("r", by, "g", ("ag",))
+    vs = [dict(WN.answer("v_" + k, k, "pz", w), names=("pz",) + LN + (("r",) if known and k == ballot else ())) for k, w in ((ballot, "for"), ("m2", "for"), ("m3", "against"))]
+    return BASE + [WN.opener("pz", "m2", "moderation_fallback", "g", ("ag",)), r] + vs + [WN.receipt("w", "m2", "pz", 0),
+        WN.landing("Ld", "m2", "pz", "w", "fallback", WN.secs("moderation_fallback"), tuple(v["id"] for v in vs) + ("r",))]
+
+
+def beside_leaving(device="m1b", by="m1", seat="member"):
+    """The room's count admits m1's `device`, with that key's own yes, beside m1's leaving under `by`."""
+    a = CR.admit("ad", device, ("m2", "m3", "m4"), ("ag",), seat)
+    return BASE + [ln(a), resign("r", by)]
+
+
+CASES += [
+    ("m1 votes for it and leaves under the first key beside that: one to one, not decided", voter_leaves("m1"), {"r": T, "Ld": F}, {"pz": "!fallback"}),
+    ("m1 leaves under the second device: the same", voter_leaves("m1b"), {"r": T, "Ld": F}, {"pz": "!fallback"}),
+    ("m1 votes under the second device and leaves under the first", voter_leaves("m1", "m1b"), {"r": T, "Ld": F}, {"pz": "!fallback"}),
+    ("m1 has left under the second device before the ballot", voter_leaves("m1b", "m1", True), {"r": T, "Ld": F}, {"pz": "!fallback"}),
+    ("m1 takes the founding seat back under the second device", voter_leaves("m1b", "m1", False, "withdraw"), {"r": T, "Ld": F}, {"pz": "!fallback"}),
+    ("m4, who did not vote, leaves: decided, two to one", voter_leaves("m4"), {"r": T, "Ld": T}, {"pz": "fallback"}),
+    ("m1's second device is admitted as a member, and it says yes, beside m1's leaving: that yes is m1's own, and void", beside_leaving(), {"r": T},
+     {("m1", "member"): F, ("m1b", "member"): F}),
+    ("the same where the second device signs the leaving", beside_leaving(by="m1b"), {"r": T}, {("m1", "member"): F, ("m1b", "member"): F}),
+    ("another person's key is admitted beside m1's leaving: seated", beside_leaving("y"), {"r": T}, {("m1", "member"): F, ("y", "member"): T}),
+    ("m1's second device is admitted as an agent beside m1's leaving: its own seat, and its own yes", beside_leaving(seat="agent"), {"r": T},
+     {("m1", "member"): F, ("m1b", "agent"): T}),
+]
+
+
 def read(rows):
     ST.forget_memos()
     S = ST.concluded_linked(CK.kept(list(rows)), CR.RULE)         # (the links from a device to its person are read from everything held)
@@ -410,7 +444,7 @@ def check(orders=4):
 
 PLANTS = ("seated_key_ends_person", "seated_agent_speaks", "seated_end_gives_voice", "vote_read_at_count", "both_seats_out_of_base", "seated_unlisted_votes",
           "leaving_by_signing_key", "leaving_both_kinds", "withdrawn_objection_counts", "machine_consent_by_list", "machine_uses_member_seat", "named_author_unread", "room_unsaid", "any_word_types_seat", "silent_row_person",
-          "stated_scope_believed", "author_at_count", "named_key_by_list", "fold_binding_unread", "leaving_at_heads_by_key",
+          "stated_scope_believed", "author_at_count", "named_key_by_list", "fold_binding_unread", "signed_over_head_rows", "own_void_by_key",
           "w:ballot_back_by_key")     # `w:`: a planted break of window.py
 
 

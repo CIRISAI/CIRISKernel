@@ -280,7 +280,7 @@ def problems():
 
 PLANTS = ["ended_machine_leaf", "machine_seat_by_list", "node_leaf", "vouch_unread", "revocation_unread", "withdraw_unread", "supersede_unread", "term_unread",
           "seat_unread", "not_by_member_unread", "delta_drops_removal", "evicted_by_whole_key",
-          "s:leaving_at_heads_by_key"]                                         # `s:`: a planted break of seat.py
+          "s:signed_over_head_rows"]                                         # `s:`: a planted break of seat.py
 
 
 def main():

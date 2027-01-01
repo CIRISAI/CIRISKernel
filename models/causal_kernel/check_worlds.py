@@ -17,7 +17,8 @@ THE EVENTS, each one row (the lift also has the two objections that carry it):
 A WORLD is a start and a set of at most N events together with every way their pasts can stand to each other: each row's past is a choice of earlier rows,
 closed downwards. Worlds are made by construction and kept once each (an event set with its pasts, not an order). A row's `head` is not guessed: it is the
 newest counted roster changes the model itself reads in that row's past (Seats.tips of the world made of that past alone), so a head never names a row that
-did not conclude. Left out of the worlds, and counted in the report: a withdrawal whose past does not hold the admission it withdraws, and a lift whose past
+did not conclude. A row that is one key's own (A's resignation or withdrawal, p1's and d1's, p2's lone removal) states its author, who its signer signs as in
+that past, as it does on the wire. Left out of the worlds, and counted in the report: a withdrawal whose past does not hold the admission it withdraws, and a lift whose past
 does not hold the removal it lifts (they name a row they do not hold).
 
 Every sub-world of a world (its past at any row) is itself a world of at most N events, so reading every world reads every row's past; a row whose past is the
@@ -41,8 +42,9 @@ THE ONE EXCEPTION of sentences 2 and 3: a later admission of the same key is not
 where a concluded lone removal, with no lift, is in the past of an admission (ea or em) of A is read as equal apart from p2 in the base, and its probes are
 not compared; the report counts those comparisons.
 "Without" is the same world with the event taken out, and what names it taken out with it (a withdrawal of the admission, a lift of the removal).
-A comparison is made only LIKE FOR LIKE: every other event concludes in both worlds as it did (a count that lost a person's voice, or an admission that an
-earlier leaving now refuses, is the difference of that event and not of the one asked about); the report counts those left out. Sentence 8 is asked of an
+A comparison is made only LIKE FOR LIKE: every other event concludes, and stands on the room's line, in both worlds as it did. A count that lost a person's
+voice, an admission that an earlier leaving now refuses, or a change built on one that a removal beside it cut (it falls with it, CC 2.7.8, whoever it is
+about) is the difference of that event and not of the one asked about; the report counts those left out. Sentence 8 is asked of an
 admission with no consent of A anywhere in its past (after A's own admission it is a second seat row of a seated key, which the model lets conclude).
 A head is the frontier of the concluded roster changes in the row's past, cut ones too (a row that names two concurrent changes says it has seen both).
 
@@ -159,8 +161,18 @@ def list_ids(start):
     return ("Sp", "ad1") + (("aA",) if start else ())
 
 
-def event_rows(start, ev, past_evs, heads, lheads):
-    """The rows of event `ev`, whose past holds the events `past_evs`; `heads`: the room's counted roster changes there, `lheads`: p1's list's."""
+SINGLE = ("res", "wdr", "lone", "p1r", "d1r")      # the events that are one key's own row: on the wire each states its author (`iss`, a resignation's `member`)
+
+
+def event_rows(start, ev, past_evs, heads, lheads, rep):
+    """The rows of event `ev`, whose past holds the events `past_evs`; `heads`: the room's counted roster changes there, `lheads`: p1's list's. `rep`: who each
+    key signs as in that past. A row of one key's own states it, as every such row does on the wire: so a list that names the key beside the row, and
+    arrives later, makes the row nobody else's."""
+    rows = event_rows_(start, ev, past_evs, heads, lheads)
+    return [dict(r, author=rep.get(r["signer"]) or r["signer"]) for r in rows] if ev in SINGLE else rows
+
+
+def event_rows_(start, ev, past_evs, heads, lheads):
     i = "e_" + ev
     nm = tuple("e_" + x for x in sorted(past_evs)) + tuple("e_lift_o%d" % n for n in (1, 3) if "lift" in past_evs) + list_ids(start)
     nm = nm + tuple(heads)
@@ -188,7 +200,7 @@ def event_rows(start, ev, past_evs, heads, lheads):
 # ---- the readings -----------------------------------------------------------------------------------------------------------------------------
 class Reading:
     """What the model answers in one world: kept as plain values."""
-    __slots__ = ("rep", "base", "hold", "machines", "out", "leaves", "c", "pk", "seated_persons", "tips", "ltips", "rows", "errors", "recursed", "links")
+    __slots__ = ("rep", "base", "hold", "machines", "out", "leaves", "c", "pk", "seated_persons", "tips", "ltips", "rows", "errors", "recursed", "links", "stands")
 
 
 CORE = {}           # (start, poset) -> Reading without probes (rows, tips and the seat answers)
@@ -206,7 +218,7 @@ def all_rows(start, po):
     for ev in sorted(d, key=lambda e: (len(d[e]), e)):
         sub = restrict(po, d[ev])
         c = core(start, sub)
-        rows += event_rows(start, ev, d[ev], tuple(sorted(c.tips)), tuple(sorted(c.ltips)))
+        rows += event_rows(start, ev, d[ev], tuple(sorted(c.tips)), tuple(sorted(c.ltips)), c.rep)
     return rows
 
 
@@ -238,7 +250,9 @@ def core(start, po):
     past = lambda a, b: a in S.anc[b]
     mem, vot = ST.count_base(P, past, "g", tuple(sorted(R.tips)), "member")
     R.base = frozenset(ST.count_persons(P, "g", mem, frozenset(), vot)[0])
+    # (concluded, and standing on the room's line: a change built on one that was cut beside it is void, whatever it says)
     R.c = {e: bool(S.C.get("e_" + e)) for e, _ in po}
+    R.stands = {e: R.c[e] and "e_" + e not in Q.stale for e, _ in po}
     R.pk = {p: frozenset(ST.person_keys(S, p)) for p in PERSONS}
     R.seated_persons = frozenset(ST.as_persons(R.hold["member"], P, "g", room="g"))
     R.out = R.leaves = R.errors = None
@@ -312,9 +326,9 @@ def exception_applies(po, R):
 
 
 def alike(R, R2, po, po2):
-    """The two worlds differ by the event taken out and nothing else: every other event concludes as it did. Where it does not (a count that had the
+    """The two worlds differ by the event taken out and nothing else: every other event concludes, and stands, as it did. Where it does not (a count that had the
     person's voice and now has not, an admission that an earlier leaving now refuses) the difference is that event's, not the one being asked about."""
-    ok = all(R.c.get(e) == R2.c.get(e) for e, _ in po2)
+    ok = all(R.c.get(e) == R2.c.get(e) and R.stands.get(e) == R2.stands.get(e) for e, _ in po2)
     STATS["alike" if ok else "unlike"] += 1
     return ok
 
