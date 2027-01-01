@@ -113,6 +113,67 @@ CASES = [
     ("a removed device lands, the removal beside", room(rec="p1b", land="p1b") + [E1B], FB),
     ("a removed device lands, the removal in the landing's past", room(rec="p1b", land="p1b", lands=("eb",)) + [E1B], NOT),
 ]
+# p1 leaves beside a decision, by the second phone, and p1's answer that the leaving does not know of is no voice any more. Whose leaving it is, by the author it names
+# (KEY_IN_ROOM.md 2a, rule 1): p1's where it names p1 or the phone itself, whatever p2's list does with the phone and whatever record of the phone's own is held
+CONFIRM = halt((("c1", "p1"), ("c2", "p2")))
+def phone_leaves(who, known=True): return [dict(ST.withdraw("w", "p1b", "gh", ("gh", "a1b") if known else ("gh",)), author=who)]
+ON2 = [ST.offer("b2", "p2", "p1b", "self", "S2", "group", ("S2",), head=("S2",), policy="self_roster_add", counted="self", cosigners=("p1b",)),                       # p2's list has it too,
+       ST.offer("c2k", "p2", "p2c", "self", "S2", "group", ("b2",), head=("b2",), policy="self_roster_add", counted="self", cosigners=("p2c", "p1b"))]
+OFF2 = ST.unseat("o2", "p2", "p1b", "self", "S2", "group", ("c2k",), head=("c2k",), policy="self_roster_evict", counted="self", cosigners=("p2c",))      # and its two others take it off
+OWN1B = ST.offer("s1b", "p1b", ("p1b",), "self", "@", "self")                                                                                               # a record of its own
+CASES += [
+    ("p1's second phone leaves for p1 beside the answers: one of three", CONFIRM + phone_leaves("p1"), "open"),
+    ("the same where p2's list has the phone too", CONFIRM + phone_leaves("p1") + ON2, "open"),
+    ("the same where p2's list takes it off beside the leaving", CONFIRM + phone_leaves("p1") + ON2 + [OFF2], "open"),
+    ("the leaving names p2, whose list has the phone no more: nobody's", CONFIRM + phone_leaves("p2") + ON2 + [OFF2], "confirmed"),
+    ("the leaving names the phone itself: p1's", CONFIRM + phone_leaves("p1b"), "open"),
+    ("the same where the leaving does not know of p1's list", CONFIRM + phone_leaves("p1b", False), "open"),
+    ("the leaving names the phone itself and knows of p1's list, and a record of the phone's own is held: p1's", CONFIRM + phone_leaves("p1b") + [OWN1B], "open"),
+]
+# p1's list has let the second phone go, and the room seats that key after that: the seat is the key's own, and so is its leaving (KEY_IN_ROOM.md 4)
+GOWN = ST.offer("go", "p1", ("p1", "p2", "p1b"), "holder", "@", "self", ("a1c", "S2", "eb"), cosigners=("p2", "p1b"))
+def own_seat(*more): return [E1B, GOWN, WN.opener("pz", "p2", "halt_fuse", "go", ("go",)), WN.answer("c1", "p1", "pz", "confirm"), WN.answer("c3", "p1b", "pz", "confirm")] + list(more)
+CASES += [("a key that p1's list let go has a seat of its own: two of three confirm", own_seat(), "confirmed")]
+CASES += [("the same, and the key leaves beside its answer, naming %s: one of two" % (who or "nobody"), own_seat(dict(ST.withdraw("w", "p1b", "go", ("go",)), author=who)), "open") for who in (None, "p1b")]
+CASES += [("the same, and the leaving names p1, whose list let it go: nobody's", own_seat(dict(ST.withdraw("w", "p1b", "go", ("go",)), author="p1")), "confirmed")]
+# The same beside a LANDING, where the base does not say it: two yes, landed, and two no beside that, one of them by a key that leaves beside its no. Only a leaving of that
+# seat takes the no away, and then the landing stands
+def split(room, no, *more):
+    p = WN.opener("pz", "p2", "moderation_fallback", room, (room,)); v = [WN.answer("v" + k, k, "pz", "for") for k in ("p2", "p3")]
+    return [p] + v + [WN.receipt("r", "p2", "pz", 0), WN.landing("Ld", "p2", "pz", "r", FB, D, ("vp2", "vp3"))] + [WN.answer("n" + k, k, "pz", "against") for k in no] + list(more)
+def phone_out(room, who, *names): return dict(ST.withdraw("w", "p1b", room, (room,) + names), author=who)
+G4 = [SP[4], ST.offer("g4", "p1", ("p1", "p2", "p3", "p4"), "member", "@", "self", ("a1c", "S2", "S3", "S4"), cosigners=("p2", "p3", "p4"))]
+GX = [E1B, ST.offer("gx", "p1", ("p1", "p2", "p3", "p1b"), "member", "@", "self", ("a1c", "S2", "S3", "eb"), cosigners=("p2", "p3", "p1b"))]
+CASES += [
+    ("two yes, landed, and two no beside that", G4 + split("g4", ("p1", "p4")), "contested"),
+    ("the same, and p1 leaves by the second phone beside its no", G4 + split("g4", ("p1", "p4"), phone_out("g4", "p1", "a1b")), FB),
+    ("the same, and p2's list, which has the phone too, takes it off beside that", G4 + split("g4", ("p1", "p4"), phone_out("g4", "p1", "a1b"), *ON2, OFF2), FB),
+    ("the same, and the leaving names p2: nobody's", G4 + split("g4", ("p1", "p4"), phone_out("g4", "p2", "a1b"), *ON2, OFF2), "contested"),
+    ("a key that p1's list let go has a seat of its own and says no: two against two", GX + split("gx", ("p1", "p1b")), "contested"),
+    ("the same, and it leaves beside its no, naming nobody", GX + split("gx", ("p1", "p1b"), phone_out("gx", None)), FB),
+    ("the same, and it leaves beside its no, naming itself", GX + split("gx", ("p1", "p1b"), phone_out("gx", "p1b")), FB),
+    ("the same, and it names p1, whose list let it go: nobody's", GX + split("gx", ("p1", "p1b"), phone_out("gx", "p1")), "contested"),
+]
+# And for a DUTY, whose holder resolves the matter alone: a moderator who has laid the duty down says beside the landing that the matter is answered
+def moderated(mod, *more):
+    """A room of p1, p2, p3 (and the key `mod`, where it is none of them) in which p2 gives `mod` the duty. The members decide and land; beside that `mod` says "answered"."""
+    own = mod == "p1b"; seats = ("p1", "p2", "p3") + ((mod,) if own else ())
+    g = dict(ST.found("gm", "p2", seats, {"moderate": ("p2",)}, cosigners=tuple(k for k in seats if k != "p2"), membership="private"), names=("a1c", "S2", "S3") + (("eb",) if own else ()))
+    md = ST.offer("md", "p2", mod, "moderate", "gm", "group", ("gm",), head=("gm",), policy="duty_confer", counted="duty", cosigners=tuple(k for k in seats if k not in ("p2", mod)) + (mod,))
+    v = [WN.answer("v" + k, k, "pz", "for") for k in ("p2", "p3") + (("p1",) if own else ())]
+    return ([E1B] if own else []) + [g, md, WN.opener("pz", "p2", "moderation_fallback", "gm", ("md",))] + v + [
+        WN.receipt("r", "p2", "pz", 0), WN.landing("Ld", "p2", "pz", "r", FB, D, tuple(x["id"] for x in v)), WN.answer("am", mod, "pz", "answered")] + list(more)
+def lays_down(who, *names): return dict(ST.withdraw("um", "p1b", "md", ("Ld", "md") + names), author=who)
+CASES += [
+    ("the moderator p1 says beside the members' landing that the matter is answered", moderated("p1"), "contested"),
+    ("the same, and p1 has laid the duty down by the second phone", moderated("p1", lays_down("p1", "a1b")), FB),
+    ("the same, and p2's list, which has the phone too, takes it off beside that", moderated("p1", lays_down("p1", "a1b"), *ON2, OFF2), FB),
+    ("the same, and the laying down names p2: nobody's", moderated("p1", lays_down("p2", "a1b"), *ON2, OFF2), "contested"),
+    ("a key that p1's list let go is moderator for itself, and says so", moderated("p1b"), "contested"),
+    ("the same, and it has laid the duty down, naming nobody", moderated("p1b", lays_down(None)), FB),
+    ("the same, and it has laid the duty down, naming itself", moderated("p1b", lays_down("p1b")), FB),
+    ("the same, and the laying down names p1, whose list let it go: nobody's", moderated("p1b", lays_down("p1")), "contested"),
+]
 # a one-day removal whose request is a plain opening (kind open, with a target), landed by a device of the same person
 def lone_open(names=()):
     op = dict(WN.opener("opx", "p1c", "self_roster_evict", "S1", ("a1c",), target="p1b"), names=("S1",) + tuple(names))

@@ -2270,14 +2270,53 @@ def signs_as_machine(byx, before, row):
     return machine_here(near, near, room, k)
 
 
+def lists_at_row(P, near, k, named, act=False):
+    """BY WHOSE LISTS A ROW OF A ROOM IS READ THAT NAMES ITS AUTHOR, AND WHOM IT NAMES (KEY_IN_ROOM.md 2a, rule 1): (P less the other lists, the author it is read as
+    naming). Key k signs the row, `near` is its own past, `named` the author it states (the wire's `iss`, a resignation's `member`; None: not said, and every list is read).
+    1. A row that names the signing key ITSELF names k's own name or the person whose list has k, by the first of these that there is:
+         a record of k's own in the row's past (own_identity); a list that names k in the row's past; a record of k's own that is only held; a list that is only held.
+       "A reader that holds one reads it as it reads a statement of the key signed as the identity", and "Where the key had an identity of its own before it was bound, what it
+       signs under that identity speaks for that identity alone" (CC 2.6.1.7). Two lists of other persons: nobody's.
+    2. An ACT (`act`) that names somebody else is read by that person's list alone: "A statement's key MUST be a key of its `iss`" (CC 2.6.1.7). A vote is not: a key that two lists
+       hold would be two voices.
+    MUTATIONS own_name_is_nobodys (a row under the key's own name is never the person's: 0.19.0), own_name_by_list (a record of k's own in the row's past goes after the
+    list), own_name_held_first (one that is only held goes before the list in the row's past), act_by_every_list (an act is read by every list), vote_as_act (and a vote by the
+    named person's alone)."""
+    on = lists_naming(P, k)
+    act = act or "vote_as_act" in MUT
+    if named is None or not on or named != k and (not act or len(on) < 2 or "act_by_every_list" in MUT) or "own_name_is_nobodys" in MUT and named == k: return P, named
+    mine = {named}
+    if named == k:
+        # (a list is read from its own rows: what was done in rooms says nothing of it, and a reading of it asks for no act's person again)
+        by, ids, ends = {q["id"]: q for q in P}, {q["id"] for q in near}, {e["id"] for e in ends_of_key(P, k)}
+        rows = [q for q in P if act_room(by, q) is None]
+        there, held = [q for q in rows if q["id"] in ids], [q for q in rows if q["id"] not in ends or q["id"] in ids]      # (an end beside the row frees nothing: lists_hold_two)
+        past = set(persons_named(there, k)) - {k}
+        own = own_identity(there, k) or (not past or "own_name_held_first" in MUT) and own_identity(held, k)
+        mine = past | set(persons_named(held, k)) - {k}
+        if own and not (mine and "own_name_by_list" in MUT): mine = {k}
+        elif len(mine) == 1: named = min(mine)
+        elif not mine: return P, named
+    return [g for g in P if g["signer"] in mine or not is_self_founding(g)], named
+
+
+def own_identity(P, k):
+    """Key k has an IDENTITY OF ITS OWN by a row of P: a first record that it signed as itself. That is the founding record of a list of its own, or its own word that it is a
+    machine's (word_of: an agent's or a node's record, or the owner-binding it signed). None that k signs while a person's list has it, as that record's own past shows, begins
+    one: "One that the key authors as itself is the genesis record of nothing" (CC 2.4.1.1; such a founding record concludes nothing). MUTATIONS own_machine_unread (a machine's
+    word is none, so an agent's leaving would be that of the person whose list has its key), own_word_after_counts (one signed while a list has the key is one)."""
+    if founded_self(P, k): return True
+    words = [] if "own_machine_unread" in MUT else [q for q in P if (word_of(q) or (None,))[0] == k]
+    past = _past_in(P) if words else None
+    return any("own_word_after_counts" in MUT or not set(persons_named([x for x in P if past(x["id"], q["id"])], k)) - {k} for q in words)
+
+
 def signs_as(by, before, row, held=None):
-    """_signs_as, held to the author the row states (`author`: the wire's `iss`, a resignation's `member`): a row in a room that names somebody else than its signer signs as
-    there is kept and is nobody's (KEY_IN_ROOM.md 2a, rule 1; MUTATION named_author_unread)."""
+    """Whose row `row` is (_signs_as), the row known as the one that is judged: the room it is in, and the author it names, are read from it (lists_at_row, rep_of)."""
     if given(row) is not None: return given(row)[0]
-    ks = _signs_as(by, before, row, held)
-    if row.get("author") is None or "named_author_unread" in MUT: return ks
-    byx = dict(by); byx[row["id"]] = row
-    return ks if act_room(byx, row) is None or _party(ks, row["signer"]) == row["author"] else frozenset()
+    JUDGED.append(row)
+    try: return _signs_as(by, before, row, held)
+    finally: JUDGED.pop()
 
 
 def about_list(by, r):
@@ -2298,10 +2337,12 @@ def _signs_as(by, before, row, held=None):
     if "stay_by_key" in MUT: return frozenset((row["signer"],))
     byx = dict(by)
     byx[row["id"]] = row
-    if signs_as_machine(byx, before, row): return frozenset((row["signer"],))
+    # (a key that signs as itself and names somebody else: the row is nobody's, as rep_of reads every other)
+    itself = frozenset((row["signer"],)) if row.get("author") in (None, row["signer"]) or "named_author_unread" in MUT or act_room(byx, row) is None else frozenset()
+    if signs_as_machine(byx, before, row): return itself
     # the consent to a machine's seat is the seated key's own, and no person's list is read for it (KEY_IN_ROOM.md 5), so a key that two persons' lists
     # hold, which speaks for no party, takes such a seat as any other key does. MUTATION machine_consent_by_list: it is read by the lists
-    if row["kind"] == "accept" and row.get("scope") == AGENT and "machine_consent_by_list" not in MUT: return frozenset((row["signer"],))
+    if row["kind"] == "accept" and row.get("scope") == AGENT and "machine_consent_by_list" not in MUT: return itself
     # a reader that holds rows (`held`) reads the link from all of them (rep_for_act); a reading inside such a read, and a
     # rule over a row's past, reads the row's own past (the seats it would need are the ones being built)
     # (the links a rule reads beside its past, LINKS, are not handed in here: this reading is part of a seat build)
@@ -3252,7 +3293,7 @@ def election_rows(P, past, obj, E, heads):
     # no person's, CC 4.5.4 "in no count and in no base of any count"; read over the rows the election reads, the acceptance's own past)
     roster = as_persons(mem, Pn, obj, room=obj)                                                 # R13
     pw = lambda x, w: x["id"] in by and past(x["id"], w["id"])
-    res = [(w, person_for(k, roster, Pn, by, obj, room=obj, near=own_past(P, past, w))) for w, k, gg in stay_ends([q for q in P if q["kind"] == "withdraw"], by, pw, held=None if "election_held_unread" in MUT else Pn)
+    res = [(w, person_for(k, roster, Pn, by, obj, room=obj, near=own_past(P, past, w), named=w.get("author") if k == w["signer"] else None)) for w, k, gg in stay_ends([q for q in P if q["kind"] == "withdraw"], by, pw, held=None if "election_held_unread" in MUT else Pn)
            if gg == obj]
     res = [(w, p) for w, p in res if p is not None]
     left = frozenset(p for _, p in res)
@@ -6185,6 +6226,15 @@ def key_evicted_at(S, rid, k, evs=None):
     return any(not reseated_before(S, e, rid, k) for e in evs)
 
 
+def lists_naming(P, k):
+    """The persons whose lists of keys name key k in a row of P, landed or not: the key itself for a founding record of its own, and the first key of each list that an
+    addition of k is about. The cheap test before a list is read (lists_hold_two, lists_at_row)."""
+    by = {q["id"]: q for q in P}
+    selfs = {q["id"] for q in P if q["kind"] == "offer" and q.get("obj") == q["id"] and kind_of(by, q["id"]) in SELF_KINDS}
+    return {k for g in selfs if by[g]["signer"] == k} | {
+        by[q["obj"]]["signer"] for q in P if q["kind"] in ("offer", "open") and q.get("obj") in selfs and k in (q.get("to") or ())}
+
+
 def lists_hold_two(P, past, rid, k):
     """An AUTHORED act and a key on two persons' lists (CC 4.4.3.30, ruled 2026-12-17: "a roster key speaks for no party where
     two selves' rosters hold it"): whether two persons' lists hold key k for the act on row `rid`, read from every row HELD. A
@@ -6194,12 +6244,7 @@ def lists_hold_two(P, past, rid, k):
     that concluded stays concluded. MUTATION two_lists_by_past: the lists are read from the act's own past alone."""
     if "two_lists_by_past" in MUT: return False
     if "agent_speaks" not in MUT and machine_placed(P, k): return False   # a key whose places on lists are a machine's is its own
-    by = {q["id"]: q for q in P}
-    selfs = {q["id"] for q in P if q["kind"] == "offer" and q.get("obj") == q["id"] and kind_of(by, q["id"]) in SELF_KINDS}
-    # a key that no two lists name is on no two lists (the cheap test first)
-    named = {by[g]["signer"] for g in selfs if by[g]["signer"] == k} | {
-        by[q["obj"]]["signer"] for q in P if q["kind"] in ("offer", "open") and q.get("obj") in selfs and k in (q.get("to") or ())}
-    if len(named) < 2: return False
+    if len(lists_naming(P, k)) < 2: return False                 # (a key that no two lists name is on no two lists: the cheap test first)
     ends = {e["id"] for e in ends_of_key(P, k)}
     rows = [q for q in P if q["id"] not in ends or past(q["id"], rid)]
     return len(persons_named(rows, k)) > 1
@@ -6436,7 +6481,7 @@ def _with_links(P, k):
     return [q for q in more if q["id"] not in gone]
 
 
-def rep_of(P, k, member=False, room=None, near=None, named=None, seat=None):
+def rep_of(P, k, member=False, room=None, near=None, named=None, seat=None, act=False):
     """The one voice and one member key k counts as in a count read over P (ruled on CIRISConstitution#224: "one
     voice however many live keys sign", one member however many keys are seated): the key its person is named by
     (its self roster's genesis key, person_key) where k is a live key of exactly one self roster; k itself where k is
@@ -6446,7 +6491,7 @@ def rep_of(P, k, member=False, room=None, near=None, named=None, seat=None):
     gives it (_member_rep). Kept per (P, k).
     `room`: the room of the row k signs, where the caller reads a voice, an answer or an act there; `near`: that row's own past, where P holds
     more than it (the links a reader holds beside it). A key that a row of that past has seated in the room as a machine is read as ITSELF
-    there, whatever list names it (machine_seated)."""
+    there, whatever list names it (machine_seated). `act`: the row is an act, no vote (lists_at_row)."""
     import key_end as _KE                                         # its revocations read key_end's planted breaks too
     P_in = P
     if LINKS[-1]:                                                 # inside a rule: the device links the reader holds (R3)
@@ -6467,15 +6512,14 @@ def rep_of(P, k, member=False, room=None, near=None, named=None, seat=None):
     # no vote of its own for that seat, and its person has one voice, never two (ruled on CIRISConstitution#224: every count by person).
     # MUTATION seated_key_own_seat: the base reads the key as itself too, a member beside its person.
     # A key that two lists hold speaks for nobody, and where the room has seated it as a machine for itself (no list is read for it there); one that ended
-    # itself stays nobody's. `named`: the author the row states (`author`, the wire's `iss`): a row that names somebody else than its signer signs as is kept and is nobody's
-    # (KEY_IN_ROOM.md 2a, rule 1; MUTATION named_author_unread)
+    # itself stays nobody's. `named`: the author the row names (`author`, the wire's `iss`): a row that names somebody else than its signer signs as is kept and is nobody's
+    # (KEY_IN_ROOM.md 2a, rule 1; MUTATION named_author_unread). By which lists that is read: lists_at_row
     if room is not None and (not member or "seated_key_own_seat" in MUT) and x != k and (
             x is not None or (len(persons_named(P, k)) > 1 and not key_record_ended(P, k))) and machine_here(P, P_in if near is None else near, room, k): x = k
-    if room is not None and not member and named is not None and named != x and "named_author_unread" not in MUT:
-        # a key that names ITSELF as the author, and that no list names in the row's own past, is its own there, whatever list names it beside the row (a person who
-        # adds the key afterwards makes none of its rows theirs). MUTATION named_itself_by_list: such a row is nobody's once a list that names the key is held
-        return k if named == k and x is not None and "named_itself_by_list" not in MUT and _past_rep(P_in if near is None else near, k) == k else None
-    return x
+    elif room is not None and not member:
+        L, named = lists_at_row(P, P_in if near is None else near, k, named, act)
+        if len(L) < len(P): x = _past_rep(L, k)
+    return x if room is None or member or named is None or x == named or "named_author_unread" in MUT else None
 
 
 JUDGED = [None]      # the row a rule is judging: it is not among its own past
@@ -6779,9 +6823,10 @@ def rep_for_act(P, past, rid, k, member=False, room=None):
     persons' lists hold for the act acts for nobody (lists_hold_two). `room`: the room the act is in; a machine's seat of the key there
     is read at the act's own past (rep_of)."""
     if room is None: room = room_of_row(P, rid)
-    near = None if room is None else [q for q in P if q["id"] == rid or past(q["id"], rid)]
-    if lists_hold_two(P, past, rid, k) and not (near is not None and not key_record_ended(near, k) and machine_here(P, near, room, k)): return None
-    return rep_of(act_rows(P, past, rid, k), k, member, room, near, None if room is None else named_by(P, rid, k))
+    near, named = (None, None) if room is None else ([q for q in P if q["id"] == rid or past(q["id"], rid)], named_by(P, rid, k))
+    if near is None or key_record_ended(near, k) or not machine_here(P, near, room, k):
+        if lists_hold_two(P if near is None else lists_at_row(P, near, k, named, True)[0], past, rid, k): return None
+    return rep_of(act_rows(P, past, rid, k), k, member, room, near, named, act=True)
 
 
 def as_persons(keys, P, obj=None, room=None, near=None):
@@ -6796,11 +6841,11 @@ def as_persons(keys, P, obj=None, room=None, near=None):
     return frozenset(rep_of(P, k, member=True, room=room, near=near, seat=obj) for k in keys)
 
 
-def _past_rep(P, k, member=False, room=None, near=None, seat=None):
+def _past_rep(P, k, member=False, room=None, near=None, seat=None, named=None):
     """rep_of over P alone, with no link from outside it (LINKS)."""
     LINKS.append(None)
     try:
-        return rep_of(P, k, member, room, near, seat=seat)
+        return rep_of(P, k, member, room, near, named, seat)
     finally:
         LINKS.pop()
 
@@ -6814,13 +6859,12 @@ def seat_voice(k, b, P, room=None, near=None, named=None):
     A key that a row of its vote's past has seated in the room as a machine is no voice of any count there, also where no list names it and a member's
     seat does (KEY_IN_ROOM.md 4; MUTATION seated_unlisted_votes: that key votes for the seat that names it)."""
     if room is not None and not MUT & {"agent_voice", "agent_in_roster"} and not ("seated_unlisted_votes" in MUT and rep_of(P, k) == k) and machine_here(P, near, room, k): return None
-    if room is not None and named is not None and rep_of(P, k, room=room, near=near, named=named) is None: return None
     if not LINKS[-1] or "links_merge_seats" in MUT:
-        x = rep_of(P, k, room=room, near=near)
+        x = rep_of(P, k, room=room, near=near, named=named)
         return x if x is not None and x in b else None
-    x = _past_rep(P, k, room=room, near=near)
+    x = _past_rep(P, k, room=room, near=near, named=named)
     if x is not None and x in b: return x
-    x = rep_of(P, k, room=room, near=near)
+    x = rep_of(P, k, room=room, near=near, named=named)
     if x is None or x in b: return x
     return min((m for m in b if m is not None and rep_of(P, m, True, seat=None if "linked_voice_takes_seat" in MUT else room) == x), default=None)
 

@@ -2,7 +2,7 @@
 //! crate. On 2026-12-31 eight gaps were found in one fix, because eighty functions each worked out for themselves whose key a signature is; the reference
 //! model has the same guard (`check_one_reading.py`).
 //!
-//! A reading in a room goes through `Persons::of_row` (the persons of a row of a room), `signs_on` or `signs_row` (who signed a row) or `votes_as_person`
+//! A reading in a room goes through `Persons::of_row` (the persons of a row of a room), `signs_on` or `signs_row` (who signed a row) or `Persons::vote`
 //! (a vote on a row of its own): each takes the room, and the author a row states, from the row. What builds a person map by hand, or looks up a machine's
 //! seat itself, is on the list below with its reason. A line of the list that no code needs any more fails too, so the list cannot go stale.
 
@@ -45,7 +45,8 @@ const LISTED: &[(&str, &str, &str)] = &[
     ("seat.rs", "binding_voice", "the same"),
     ("seat.rs", "act_person", "the same"),
     ("seat.rs", "own_key_live", "whether a key that two lists hold is live: about the lists"),
-    ("seat.rs", "lists_hold_two", "about the lists"),
+    ("seat.rs", "lists_holding", "about the lists"),
+    ("seat.rs", "listed_by", "about the lists"),
     ("seat.rs", "person_keys", "a person's keys: about the lists"),
     ("seat.rs", "linked_keys", "what links an identity's keys: about the lists"),
     ("seat.rs", "persons_of", "for a host: the persons behind keys, by the lists"),
