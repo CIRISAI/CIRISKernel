@@ -17442,16 +17442,6 @@ pub fn ended_seats_under<'a, R: SeatRow>(
     ends_of(Some(law), by, r).into_iter().map(|(k, sc, o)| (k.clone(), sc.map(String::from), o)).collect()
 }
 
-/// [`ended_seats_under`] read without the law, so a withdrawal of a seat on a person's own list, which ends nothing
-/// (CC 3.3.6.4), is read here as an end.
-#[deprecated(note = "use ended_seats_under, which reads the kinds of the law")]
-pub fn ended_seats<'a, R: SeatRow>(
-    by: &BTreeMap<&R::Id, &'a R>,
-    r: &'a R,
-) -> Vec<(R::Key, Option<String>, Option<ObjOf<R>>)> {
-    ends_of(None, by, r).into_iter().map(|(k, sc, o)| (k.clone(), sc.map(String::from), o)).collect()
-}
-
 /// (2): an end of a seat that has an end of that seat in its own past is no end, whoever signed either (a
 /// lay-down, a counted unseat, a withdrawal of the offer): every seat `r` ends has a concluded end in `r`'s
 /// past with no seating of the key in that scope after it there.
