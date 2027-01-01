@@ -270,8 +270,7 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
                 && matches!(c.conf(), Some(super::Conf::Own | super::Conf::Group))
                 && c.to().len() == 1
                 && c.scope().is_some_and(|sc| !roster(sc) && self.law.is_duty(sc.as_ref(), &decl))
-                && !(c.under().is_some()
-                    && !super::under_root_get(&|i: &R::Id| self.c.g.idx(i).map(|x| self.row(x)), *c))
+                && (c.under().is_none() || super::under_root_get(&|i: &R::Id| self.c.g.idx(i).map(|x| self.row(x)), *c))
         }) {
             // a conferral counted beside a newer counted change of the room (neither in the other's past) is void on the line, and of two
             // tips neither may stand: only a conferral no counted change of the room is concurrent with is a candidate (`seat.py`)

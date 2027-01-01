@@ -880,6 +880,7 @@ fn word_lifted<R: ModerationRow>(
 /// report has what ended the withhold in its past (a new matter), or its window's landing is in the withhold's past. `report` `None`: the item
 /// with no report. `cannot_say`: the host cannot say (a reading waits or a fact is not given): [`ReportWord::CannotSay`], gated, never removed.
 /// Priority where several withholds answer: standing, lifted, taken back, out of force. `moderation.py` `report_word`.
+#[allow(clippy::too_many_arguments)]
 pub fn report_word<R, S>(
     c: &Concluded<'_, R>,
     law: &crate::seat::SeatLaw,

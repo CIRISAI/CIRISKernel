@@ -80,7 +80,7 @@ pub fn entry(key: &str) -> Option<&'static Entry> {
 
 impl Entry {
     fn in_range(&self, v: i64) -> bool {
-        self.min.map_or(true, |m| v >= m) && self.max.map_or(true, |m| v <= m)
+        self.min.is_none_or(|m| v >= m) && self.max.is_none_or(|m| v <= m)
     }
 
     /// The value lets no more flow than `default` (M2).
@@ -237,7 +237,7 @@ where
             if !en.in_range(r.value) {
                 return State::OutOfRange;
             }
-            if !self.default_of(en).map_or(false, |d| en.no_more_than(r.value, d)) {
+            if !self.default_of(en).is_some_and(|d| en.no_more_than(r.value, d)) {
                 return State::Expands;
             }
         }
@@ -259,7 +259,7 @@ where
         }
         let seated = l.root.halter_holders(&tips);
         let at_heads = l.root.halter_holders(&named);
-        if !r.signer.as_ref().map_or(false, |s| at_heads.contains_key(s)) {
+        if !r.signer.as_ref().is_some_and(|s| at_heads.contains_key(s)) {
             return State::NotHolder;
         }
         let me = r.signer.as_ref().and_then(|s| seated.get(s));
@@ -276,7 +276,7 @@ where
                 && e.signer.as_ref().and_then(|s| seated.get(s)) == me
                 && e.asserted_at < r.asserted_at
                 && matches!(done.get(&e.id), Some(State::Stands) | Some(State::Expired))
-                && e.valid_until.map_or(false, |u| r.asserted_at < u)
+                && e.valid_until.is_some_and(|u| r.asserted_at < u)
         });
         if blocked {
             return State::RelievedAlready;

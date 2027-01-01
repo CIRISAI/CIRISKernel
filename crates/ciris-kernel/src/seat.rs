@@ -745,7 +745,7 @@ pub trait SeatRow: Row {
         None
     }
     /// A `detection:*` row (CC 3.4.8, CC 4.5.7): a node's claim that a match was made. A takedown notice on the basis `perceptual_hash_csam` that names one is
-    /// signed by the owner of the node that signed it ([`detection_owner_signs`]). Default false.
+    /// signed by the owner of the node that signed it (`detection_owner_signs`). Default false.
     fn detection(&self) -> bool {
         false
     }
@@ -2803,7 +2803,7 @@ fn confirmation_rule<R: SeatRow, S: CutSpec<R>>(p: &Past<'_, '_, R>, law: &SeatL
 fn detection_owner_signs<R: SeatRow, S: CutSpec<R>>(p: &Past<'_, '_, R>, law: &SeatLaw, spec: &S) -> bool {
     let r = p.row();
     if r.seat_kind() != SeatKind::TakedownNotice
-        || !r.family_param().is_some_and(|w| w.as_ref() == "perceptual_hash_csam")
+        || r.family_param().is_none_or(|w| w.as_ref() != "perceptual_hash_csam")
     {
         return false;
     }
@@ -6420,10 +6420,12 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
                     continue;
                 }
                 for sc in scopes_of(o, k, signed) {
+                    // (a duty seat whose own stated end has closed by a held row and a landing: `seat_end_closed`)
+                    let closed = closed_ends.contains(o.id())
+                        && o.obj().is_some_and(|ob| law.is_duty(sc.s(), &declared(&by, &ob)));
                     if !off_ended(o, k, sc)
                         && !deputy_edge(law, &by, o)
-                        && !(closed_ends.contains(o.id())
-                            && o.obj().is_some_and(|ob| law.is_duty(sc.s(), &declared(&by, &ob))))
+                        && !closed
                         && !unseated(oi, k, sc)
                         && !resigned(oi, k, sc)
                         && !merged_out(oi, k, sc)
@@ -12148,7 +12150,7 @@ impl<'r, R: SeatRow + 'r> Persons<'r, R> {
         ks
     }
 
-    /// The persons of `base` the keys `voices` speak for, one voice each (`Persons::seat_voice`), and each by a key of its own ([`own_key_each`]).
+    /// The persons of `base` the keys `voices` speak for, one voice each (`Persons::seat_voice`), and each by a key of its own (`own_key_each`).
     pub fn voices(&self, voices: &BTreeSet<R::Key>, base: &BTreeSet<R::Key>) -> BTreeSet<R::Key> {
         self.voices_less(voices, base, &[])
     }
@@ -17068,7 +17070,7 @@ fn own_conferral<'r, R: SeatRow + 'r>(
     get: &dyn Fn(&R::Id) -> Option<&'r R>,
 ) -> bool {
     // a deputy's edge changes nothing of the room: it seats nobody (CC 4.5.5; `seat.py` `own_conferral`)
-    !(q.under().is_some() && !under_root_get(get, q))
+    (q.under().is_none() || under_root_get(get, q))
         && q.seat_kind() == SeatKind::Offer
         && matches!(q.conf(), Some(Conf::Own) | Some(Conf::Seat))
         && q.obj().as_ref() == Some(obj)
@@ -17875,7 +17877,7 @@ fn seat_rule_with<R: SeatRow, S: CutSpec<R>>(
                         room == Obj::Row((*n).clone())
                             || by.get(*n).is_some_and(|q| {
                                 change(law, *q, &room, Some(declared(&by, &room).as_slice()), &|i: &R::Id| {
-                                    by.get(i).map(|x| *x)
+                                    by.get(i).copied()
                                 })
                             })
                     })
