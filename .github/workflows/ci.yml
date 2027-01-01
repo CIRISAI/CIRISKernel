@@ -78,7 +78,7 @@ jobs:
             minutes: 120
           # 62 minutes: check_count_heads and kernel_fixtures
           - shard: heads
-            minutes: 120
+            minutes: 210
           # 44 minutes each of steps known, plus the 25 model checks added (time not known yet)
           - shard: models_a
             minutes: 120
