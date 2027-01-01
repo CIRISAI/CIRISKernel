@@ -876,6 +876,10 @@ def seat_cases():
     cur["law"] = lawof(LWN)
     for _cid, _name, rows, _asks, _rule, _fl in LWN.CASES:
         record(rows, A.WIN)
+    # the election's ballot window and a candidate's grace are read by the seat rule's lock class (`window_class`), which the window rule never asks
+    # for them: the same cases under the seat rule (check_lock_windows.py R3: `lock_election_window_stopped`)
+    for _cid, _name, rows, _asks, _rule, _fl in LWN.CASES:
+        if _cid in ("W08", "W13"): record(rows, A.SEAT)
     # a count is read at the newest counted heads in its own past; one reader's line; the line before the cut:
     # check_count_heads.py's cases, under the seat rule (each reader an ack's signer)
     import check_count_heads as CH

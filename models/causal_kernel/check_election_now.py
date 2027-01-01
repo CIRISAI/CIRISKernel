@@ -24,6 +24,9 @@ _cf = ST.offer("cf", "A", "C", "moderate", OBJ, "self", ("g",))
 _vc = ST.accept("vc", "C", "cf")
 _ends = [ST.withdraw("lA", "A", "g", ("vc", "cf"), scope="moderate"), ST.withdraw("lC", "C", "cf", ("vc", "lA"))]
 E1 = FX.eid("cf")
+# a duty seat whose own row states an end (CC 4.5.13): the held row at the end and its landing close it, and the election reads the landing as an end it names
+_G5E = dict(FX.G5, expires_at=100)
+_SH, _SL = ST.send_held("sh", "B", "g", 100, names=("g",)), ST.send_land("sl", "B", "sh", 101, names=("sh",))
 # (name, rows, law, want: "why", or {field: value} of the answer)
 CASES = [
     ("a room with a moderator has no election", [room(3)], {}, "not_locked"),
@@ -41,6 +44,9 @@ CASES = [
     ("a tie", [room(2), LM, B("A", "A"), B("B", "B")] + WIN, {}, {"winner": None, "voted": "AB"}),
     ("a conferral is the seating row: its acceptance is named beside it, and both ends", [room(3), _cf, _vc] + _ends +
      [B("A", "B", of=E1, names=("lC",)), B("B", "B", of=E1, names=("lC",))], {}, {"id": E1, "winner": "B", "head": ("cf",), "cites": ("lA", "lC", "vc")}),
+    ("a stated end has run and landed: the room is locked, and the election names the landing as an end", [_G5E, _SH, _SL], {},
+     {"id": ("election", "g", ("g",)), "cites": ("sl",), "head": ("g",), "winner": None}),
+    ("a held row at the stated end and no landing: the seat stands, and there is no election", [_G5E, _SH], {}, "not_locked"),
     ("a room never seated: the founding record", [CE.MG3, ballot("b1", "p1", ("p2",), of=GEN, names=("g",)), ballot("b3", "p3", ("p2",), of=GEN, names=("g",))],
      {}, {"id": GEN, "winner": "p2", "head": ("g",), "cites": ()}),
     ("a ballot of an election that is over is no row of this one", [room(3), LM, B("A", "B"), ballot("bx", "B", "B", of=FX.eid("zz"))], {},
@@ -153,7 +159,7 @@ def fixture(with_refs):
     return {"about": "read under seat.json's law, each case with its own lock and early close", "cases": out}
 
 
-PLANTS = ("now_ends_unnamed", "now_accepts_unnamed", "now_ends_in_set", "now_passed_unread", "now_passed_unnamed", "now_floor_unread")
+PLANTS = ("seat_end_unnamed", "now_ends_unnamed", "now_accepts_unnamed", "now_ends_in_set", "now_passed_unread", "now_passed_unnamed", "now_floor_unread")
 
 
 def main():
