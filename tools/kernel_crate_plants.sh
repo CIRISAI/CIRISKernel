@@ -1770,6 +1770,8 @@ plant "key grant: another device signs in a device's name" src/key_grant.rs 'if 
 plant "reports: a withhold placed in another room than the item's counts" src/moderation.rs 'r.content_flag() && r.flag_item() == Some(item) && over_room(r, item_room)' 'r.content_flag() && r.flag_item() == Some(item)'
 plant "reports: a keep placed in another room than the item's counts" src/moderation.rs 'if !over_room(r, item_room) || !c.concluded(i)' 'if !c.concluded(i)'
 plant "reports: a report whose opener does not count is read" src/moderation.rs 'c.g.idx(report).is_some_and(|i| c.concluded(i))' 'c.g.idx(report).is_some()'
+plant "reports: only the first keep row of a report is read" src/moderation.rs '!reports[o].keep_rows.iter().all(|d| in_past(k, o, d))' '!reports[o].keep_rows.iter().take(1).all(|d| in_past(k, o, d))'
+plant "reports: only the first landing of a count is read" src/moderation.rs '!reports[o].landings.iter().any(|d| in_past(k, o, d))' '!reports[o].landings.iter().take(1).any(|d| in_past(k, o, d))'
 # what each report makes of the item, and the lift by objections (0.16.2; check_reports.py's plants)
 plant "reports: the lift by objections is not read" src/moderation.rs '            *word = ReportWord::Lifted;' '            let _ = word;'
 plant "reports: one objection of a lift in a report's past makes it a new matter" src/moderation.rs '!by.is_empty() && by.iter().all(|o| c.g.idx(o)' '!by.is_empty() && by.iter().any(|o| c.g.idx(o)'

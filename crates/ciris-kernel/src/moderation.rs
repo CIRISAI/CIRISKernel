@@ -566,16 +566,18 @@ pub struct ItemReport<I, T> {
     pub id: I,
     /// What the host's lanes conclude about it: the window's opening instant, a keep, a takedown, the vote.
     pub readings: Readings<T>,
-    /// The row where its ballots landed, if the host states one: a report that has it in its past is a new matter (R10).
-    pub landing: Option<I>,
-    /// The moderator's keep row, if the host states one: a report that has it in its past is a new matter (R10).
-    pub keep_row: Option<I>,
+    /// The rows where its ballots landed: several members may sign the landing of one count. A report that has ANY of them in its past has the count
+    /// in its past and is a new matter as to it (R10), so state every one you hold; none stated: the count answers every other report.
+    pub landings: Vec<I>,
+    /// The moderators' keep rows on it: two moderators may each keep one report. Each keep is a decision of its own, so one answers another report
+    /// unless ITS row is in that report's past; state every one you hold; none stated: the keep answers every other report.
+    pub keep_rows: Vec<I>,
 }
 
 impl<I, T> ItemReport<I, T> {
-    /// A report with no stated landing and no stated keep row.
+    /// A report with no stated landings and no stated keep rows.
     pub fn new(id: I, readings: Readings<T>) -> Self {
-        ItemReport { id, readings, landing: None, keep_row: None }
+        ItemReport { id, readings, landings: Vec::new(), keep_rows: Vec::new() }
     }
 }
 
@@ -874,13 +876,16 @@ where
     }
     let words: Vec<ReportWord> =
         reports.iter().map(|r| word_lifted(c, &read, &lifts, Some(&r.id), cannot_say)).collect();
-    // a decision on report `o` (the row `d`) answers report `k` unless it is another report's and in `k`'s past
-    let past = |k: usize, o: usize, d: &Option<R::Id>| match (d, c.g.idx(&reports[k].id)) {
-        (Some(d), Some(ki)) => k != o && c.g.idx(d).is_some_and(|di| c.g.in_past(di, ki)),
-        _ => false,
+    // the row `d` of report `o` is in the past of report `k`, another report (`moderation.py` `_effective`)
+    let in_past = |k: usize, o: usize, d: &R::Id| {
+        k != o && matches!((c.g.idx(d), c.g.idx(&reports[k].id)), (Some(di), Some(ki)) if c.g.in_past(di, ki))
     };
-    let keep_past = |k: usize, o: usize| past(k, o, &reports[o].keep_row);
-    let landing_past = |k: usize, o: usize| past(k, o, &reports[o].landing);
+    // a keep is a decision of its own: report `o`'s keeps answer `k` unless EVERY keep row is in `k`'s past (`keeps_answer`)
+    let keeps_answer = |k: usize, o: usize| {
+        reports[o].keep_rows.is_empty() || !reports[o].keep_rows.iter().all(|d| in_past(k, o, d))
+    };
+    // a count of ballots is one decision, whoever signed its landing: it answers `k` only where NONE of its landings is in `k`'s past (`count_answers`)
+    let count_answers = |k: usize, o: usize| !reports[o].landings.iter().any(|d| in_past(k, o, d));
     let mut gated_by_votes = false;
     let mut states: Vec<Item> = Vec::new();
     for (k, r) in reports.iter().enumerate() {
@@ -897,11 +902,11 @@ where
                     // a moderator's keep answers whatever became of a withhold on its own report; the ballots of a window a withhold answered
                     // were set aside, unless that withhold fell
                     let counted = |o: usize| matches!(words[o], ReportWord::NotAnswered | ReportWord::OutOfForce);
-                    if (0..reports.len()).any(|o| reports[o].readings.keep && !keep_past(k, o)) {
+                    if (0..reports.len()).any(|o| reports[o].readings.keep && keeps_answer(k, o)) {
                         Item::Shown
                     } else {
                         let votes: Vec<Vote> = (0..reports.len())
-                            .filter(|&o| counted(o) && !landing_past(k, o))
+                            .filter(|&o| counted(o) && count_answers(k, o))
                             .map(|o| reports[o].readings.vote)
                             .filter(|v| *v != Vote::None)
                             .collect();

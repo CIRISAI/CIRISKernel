@@ -1464,7 +1464,7 @@ id, signer, class, ascending by id; "the flag" of a single display is the first)
 
 **What a report is after a withhold (0.15.0; `models/causal_kernel/REPORTS.md`).** One reading, `moderation::report_word(&concluded, &law, &spec, &item, &item_room, Some(&report), own,
 cannot_say) -> ReportWord`, that `report_state` and `item_state` both read; set `Readings::word` from it (`Readings::new(opened, vote)` is the constructor; the struct is
-non-exhaustive). Present every report of the item as an `ItemReport` (`id`, `readings`, and `landing` / `keep_row` where you hold the row where its ballots landed or the
+non-exhaustive). Present every report of the item as an `ItemReport` (`id`, `readings`, and `landings` / `keep_rows` (lists, 0.19.2) where you hold the rows where its ballots landed or the
 moderator's keep). Present the row where a report's ballots landed with `ModerationRow::landing_of` (the report it landed) and a withdrawal of a withhold with `flag_withdraws`.
 - A withhold counts at the reader unless the end of its signer's seat is in its past, or an end is held that it is not in the past of and no row the READER (any device of
   their person) signed has it in its past and not the end; then it is as if not held. A withdrawal by the signer (any device) ends it and is a keep only on the same terms.
@@ -1480,7 +1480,7 @@ moderator's keep). Present the row where a report's ballots landed with `Moderat
   counts of all the item's reports together decide, and nothing is removed.
 - **`Readings::keep`: fill it from `moderation::keep_counts(&concluded, &law, &spec, &keep_row, &item_room, own)`, not from `seat::act_in_force`.** A keep signed before its signer's
   seat ended goes on counting, receipt or none; read as an act in force it fell when that moderator left, and an item they had kept could be removed. Give the row as
-  `ItemReport::keep_row`. A fact you cannot give: `cannot_say` (gated, never removed).
+  `ItemReport::keep_rows`. A report can have several keeps (two moderators) and several landings (several members sign one count): state every one you hold. A later report that has ANY landing of a count in its past is a new matter as to that count; a keep answers it unless THAT keep row is in its past. A fact you cannot give: `cannot_say` (gated, never removed).
 
 ## Manifest standing (`manifest`, 0.9.0): what a host implements, and the one call
 

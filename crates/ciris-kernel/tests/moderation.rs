@@ -428,7 +428,6 @@ fn what_a_report_is_after_a_withhold() {
             let now = case.at("now").i();
             let cannot = case.at("cannot_say").b();
             let own = if case.at("own").is_null() { None } else { Some(case.at("own").s().to_string()) };
-            let opt = |j: &J| if j.is_null() { None } else { Some(j.s().to_string()) };
             let reports: Vec<ItemReport<String, i64>> = case
                 .at("reports")
                 .arr()
@@ -440,8 +439,8 @@ fn what_a_report_is_after_a_withhold() {
                     );
                     rd.keep = r.at("keep").b();
                     let mut ir = ItemReport::new(r.at("id").s().to_string(), rd);
-                    ir.landing = opt(r.at("landing"));
-                    ir.keep_row = opt(r.at("keep_row"));
+                    ir.landings = r.at("landings").strs();
+                    ir.keep_rows = r.at("keep_rows").strs();
                     ir
                 })
                 .collect();
@@ -563,8 +562,8 @@ fn what_each_report_makes_of_the_item() {
                     rd.keep = r.at("keep").b();
                     rd.taken_down = r.at("taken_down").b();
                     let mut ir = ItemReport::new(r.at("id").s().to_string(), rd);
-                    ir.landing = r.at("landing").opt_s();
-                    ir.keep_row = r.at("keep_row").opt_s();
+                    ir.landings = r.at("landings").strs();
+                    ir.keep_rows = r.at("keep_rows").strs();
                     ir
                 })
                 .collect();
