@@ -207,6 +207,33 @@ CASES += [
 ]
 
 
+# ---- a seat is a name's (2c): what the first records of its key say, in the seating row's past or, where that holds none, held by the reader --------
+ZP = ST.offer("rzp", "z", ("z",), "self", "@", "self")                                          # z's first record of a list of their own: a person's
+ZA = ST.offer("rza", "z", "z", "registered", "z", "self", identity=("agent",))                    # z's record that says agent
+def seated_z(scope="member", names=(), held=None, signers=("m1", "m2", "m3"), more=()):
+    """The room of five (m1 to m4, q) admits z in `scope`, by a row that names `names`; the host states what the first records it holds of z say (`held`).
+    Then `signers` admit y: three of five where z is a machine, three of six, which is not enough, where z is a person."""
+    zs = CR.admit("zs", "z", M, ("ag",), scope)
+    zs = dict(zs, names=tuple(zs["names"]) + tuple(names), **({} if held is None else {"held_kinds": (("z", held),)}))
+    a = CR.admit("ay", "y", signers, ("zs",))
+    return BASE + [ZP, ZA] + [zs, dict(a, names=tuple(a["names"]) + tuple(more))]
+
+
+CASES += [
+    ("the admission of z has z's agent record in its past, and no other: an agent, and three of five admit y", seated_z(names=("rza",)), {"zs": T, "ay": T}, {}),
+    ("it has z's person's record: a person, three of six", seated_z(names=("rzp",)), {"zs": T, "ay": F}, {}),
+    ("it has both: one of them is a person's, so a person", seated_z(names=("rza", "rzp")), {"ay": F}, {}),
+    ("the same stated as an agent's seat by the host: still a person's", seated_z("agent", names=("rza", "rzp")), {"zs": T, "ay": F}, {}),
+    ("a silent row, and every first record the reader holds says agent: an agent", seated_z(held=("agent",)), {"zs": T, "ay": T}, {}),
+    ("a silent row, and one the reader holds is a person's: a person", seated_z(held=()), {"ay": F}, {}),
+    ("the same stated as an agent's seat: still a person's", seated_z("agent", held=()), {"ay": F}, {}),
+    ("a silent row with no record of the key held: as the host states it, a member", seated_z(), {"ay": F}, {}),
+    ("the same stated as an agent's: an agent", seated_z("agent"), {"ay": T}, {}),
+    ("a later row that names z's agent record changes nothing in the seat", seated_z(held=(), more=("rza",)), {"ay": F}, {}),
+    ("z signs as the third of the five, seated by a silent row as an agent: no voice", seated_z(held=("agent",), signers=("m1", "m2", "z")), {"ay": F}, {}),
+]
+
+
 # ---- acts about somebody: whose post, whose key, whose officer (3) ---------------------------------------------------------------------------------
 import check_acts_by_person as AP  # noqa: E402
 P1SEAT = ST.offer("ags", "p2", "p1b", "agent", "g", "group", ("g",), head=("g",), policy="community_invite", cosigners=("p3", "p4", "p1b"))
@@ -265,7 +292,8 @@ def check(orders=4):
 
 
 PLANTS = ("seated_key_ends_person", "seated_agent_speaks", "seated_end_gives_voice", "vote_read_at_count", "both_seats_out_of_base", "seated_unlisted_votes",
-          "leaving_by_signing_key", "leaving_both_kinds", "withdrawn_objection_counts", "machine_consent_by_list", "machine_uses_member_seat", "named_author_unread", "room_unsaid",
+          "leaving_by_signing_key", "leaving_both_kinds", "withdrawn_objection_counts", "machine_consent_by_list", "machine_uses_member_seat", "named_author_unread", "room_unsaid", "any_word_types_seat", "silent_row_person",
+          "stated_scope_believed",
           "w:ballot_back_by_key")     # `w:`: a planted break of window.py
 
 

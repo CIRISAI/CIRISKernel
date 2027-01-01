@@ -228,8 +228,8 @@ def _live(S, room, roster, t, V=None, commit=False):
     if "machine_seat_by_list" in MUT:
         machines, persons = frozenset(), ST.as_persons(roster, P)
     else:
-        machines = (Q.holders(ST.AGENT, room) | Q.placed("member", room, "agent")) & frozenset(roster)
-        stay = Q.holders("member", room) - Q.placed("member", room)
+        machines = (Q.roster_keys(room, True) - Q.placed("member", room, "node")) & frozenset(roster)
+        stay = Q.roster_keys(room, False)
         persons = ST.as_persons(frozenset(k for k in roster if k in stay or not (k in machines or k in nodes)), P) | machines
     vs = [q for q in V.Cs if q["kind"] == "leaf_vouch"
           and (q.get("room") == room or (commit and "other_room_vouch" in MUT))]

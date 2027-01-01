@@ -2378,8 +2378,9 @@ def withdrawal_by_author(S, wid, kept=None):
 def machine_place(by, past, o, k):
     """The seat offer o gives key k is a machine's (KEY_IN_ROOM.md 2c): of scope `agent` or `node`, or given by a row that is k's own word or has it in
     its past."""
-    if o.get("scope") in (AGENT, NODE): return True
-    return any((q["id"] == o["id"] or past(q["id"], o["id"])) for q in by.values() for w in (word_of(q),) if w is not None and w[0] == k)
+    if o.get("scope") == NODE: return True
+    said = place_reading(o, [q for q in by.values() if past(q["id"], o["id"])], k)
+    return bool(said) or (said is None and o.get("scope") == AGENT)
 
 
 def leavers(by, before, w, held=None):
@@ -3874,13 +3875,20 @@ class Seats:
         # (no end of a key is read: a word that concluded stays the key's word in every placing row that has it in its past, whatever the key
         # signs or ends later. Where a seat survives the key's own revocation, the revocation has the seating row in its past and with it the
         # word, so the two could not differ there; a founding record is read by the words in its own past in the same way)
-        def kat_row(rid, k):
-            anc, out = S0.anc.get(rid, ()), frozenset()
-            for wid, kinds in words.get(k, ()):
-                if wid == rid or wid in anc or "kind_from_held" in MUT: out |= kinds
+        firsts = {}
+        for q in S0.Cs:
+            fk = first_record_key(q)
+            if fk is not None: firsts.setdefault(fk, []).append(q["id"])
+
+        def said_of(rid, k):
+            """place_reading of row rid for key k: None where nothing says it. Asked only of a key that has a word, a first record or a held fact."""
+            if "kind_from_held" in MUT: return frozenset().union(*(kinds for _, kinds in words.get(k, ()))) or None
             r0 = S0.by.get(rid)
-            if r0 is not None and r0.get("held_kinds"): out |= silent_kinds(r0, [q for q in S0.Cs if q["id"] in anc], k)
-            return out
+            if r0 is None or not (k in words or k in firsts or r0.get("held_kinds")): return None
+            anc = S0.anc.get(rid, ())
+            return place_reading(r0, [q for q in S0.Cs if q["id"] in anc], k)
+
+        def kat_row(rid, k): return said_of(rid, k) or frozenset()
 
         def kat(rid, k):
             # the first key of a list that has several first records (every one of them is the list's one head, head_map): its place on the
@@ -3889,7 +3897,7 @@ class Seats:
             if rid in family and "head_record_types" not in MUT:
                 return frozenset.intersection(*(kat_row(x, k) for x in family[rid]))
             return kat_row(rid, k)
-        self.kat = kat
+        self.kat, self.said_of = kat, said_of
 
         def node_barred(o, k, sc):
             # a roster of keys (kind self or voice) is no room: a node's or an agent's own roster seats its key (CC 3.1.3.2,
@@ -4010,7 +4018,13 @@ class Seats:
             with_officer = {S.by[oid]["obj"] for oid, _, sc, _, _, _ in self.live if sc == OFFICER}
             ended = {o for o in objs if o not in with_officer and kind_of(S.by, o) == "affiliation"}
             if ended: self.live = frozenset(x for x in self.live if S.by[x[0]]["obj"] not in ended)
-        self.recs = [{"id": "%s/%s/%s" % (oid, k, sc), "offer": oid, "k": k, "scope": sc, "obj": S.by[oid]["obj"],
+        def as_read(oid, k, sc):
+            """The scope of a seat as the kernel reads it: `agent` is the reading of the place and nobody's to state, so a stated `agent` over a key whose first
+            records are a person's is a member's seat (a host's word alone silences nobody: KEY_IN_ROOM.md 2c). Where nothing says what the key is, the
+            stated scope stands. MUTATION stated_scope_believed: it always stands."""
+            return "member" if sc == AGENT and "stated_scope_believed" not in MUT and said_of(oid, k) == frozenset() else sc
+
+        self.recs = [{"id": "%s/%s/%s" % (oid, k, sc), "offer": oid, "k": k, "scope": as_read(oid, k, sc), "obj": S.by[oid]["obj"],
                       "depth": d, "root": root, "roots": roots, "kinds": kat(oid, k)} for oid, k, sc, d, root, roots in self.live]
         # a self roster's lone-path addition that LANDED seats its key, as a counted addition does, and the same ends
         # reading ends it (a later counted or landed eviction, with the landing in its past) (MUTATION
@@ -4101,6 +4115,18 @@ class Seats:
         got = [r.get("kinds", frozenset()) for r in K.sel(self.recs, obj=o, k=k) if self._has(r, s) and self._member(r)]
         if "kinds_any_seat" in MUT: return frozenset.union(*got) if got else frozenset()
         return frozenset.intersection(*got) if got else frozenset()
+
+    def is_machine(self, r):
+        """Seat record r is a MACHINE's (KEY_IN_ROOM.md 2c): its place says so (place_reading), or, where nothing says it, the scope `agent` its row states."""
+        return bool(r["kinds"]) or r["scope"] == AGENT
+
+    def roster_keys(self, o, machine):
+        """The keys that hold a seat on the roster of room o (a member's or an agent's) that is a machine's, or a person's: the one split every reader of a
+        room asks. A key may be in both (a member's seat beside a machine's)."""
+        on = self.holders("member", o) | self.holders(AGENT, o)
+        oo = self.hm.get(o, o)
+        return frozenset(r["k"] for r in K.sel(self.recs, obj=oo) if r["k"] in on and r["scope"] in ("member", "founder", AGENT) and self.is_machine(r) == machine
+                         and r["k"] in self.holders(AGENT if r["scope"] == AGENT else "member", o))
 
     def placed(self, s, o, kind=None):
         """The holders of scope s over o whose seat is a machine's place, of `kind` or of any kind."""
@@ -6276,8 +6302,7 @@ def machine_seated(P, room, k, past=None):
             # this seat). Its shape does not matter, nor who signed it
             if "seated_resignation_read" in MUT: P2 = [x for x in P if not (x["kind"] == "withdraw" and x.get("target") in ids)]
             else: P2 = [x for x in P if x["kind"] != "withdraw" or past(x["id"], q["id"])]
-            if k in members_at(P2, past, room, hs, AGENT): return True
-            if k in placed_at(P2, past, room, hs, "member"): return True
+            if k in roster_at(P2, past, room, hs, True): return True
             sc = q.get("scope")
             if sc not in (None, AGENT, "member") and k in placed_at(P2, past, room, hs, sc): return True
         return False
@@ -7696,10 +7721,17 @@ def agents_at(P, past, obj, heads, scope="member"):
     # a key that holds a member's seat in a PERSON's place beside a machine's seat: that seat is the person's and stays in the base, whether or not
     # the machine's seat stands, so no seating and no end of a machine's seat moves a base (KEY_IN_ROOM.md 4; its key casts no vote: seat_voice).
     # MUTATION both_seats_out_of_base: the key is out of the base while it holds the machine's seat, and back in it after
-    if out and "both_seats_out_of_base" not in MUT:
-        out = out - (members_at(P, past, obj, heads, "member") - placed_at(P, past, obj, heads, "member"))
     if "place_counted" in MUT: return out      # MUTATION: a seat in a room that is an agent's place is counted as a person's
-    return out | placed_at(P, past, obj, heads, "member", "agent") | placed_at(P, past, obj, heads, scope, "agent")
+    out |= roster_at(P, past, obj, heads, True)
+    if "both_seats_out_of_base" not in MUT: out -= roster_at(P, past, obj, heads, False)
+    return out if scope in ("member", "founder", AGENT, NODE) else out | placed_at(P, past, obj, heads, scope, "agent")
+
+
+def roster_at(P, past, obj, heads, machine):
+    """Seats.roster_keys at the heads: the keys seated over room obj there in a machine's place, or in a person's."""
+    if "meet_tips" in MUT: return frozenset()
+    Q = seats_at(P, past, obj, heads)
+    return frozenset() if Q is None else Q.roster_keys(obj, machine)
 
 
 def counted_keys(P, past, obj, heads, scope="member"):
@@ -8521,10 +8553,29 @@ def silent_kinds(r, past_rows, k):
     return frozenset(held) & NOT_PERSON
 
 
+def place_reading(r, P, k):
+    """THE ONE READING of what key k is in the place row r gives it, P the rows of r's own past (KEY_KIND.md 1; KEY_IN_ROOM.md 2c): the kinds it is a
+    machine's by there (`node`, `agent`), empty for a person's place, None where nothing says it.
+    In a ROOM a seat is a NAME's (CIRISConstitution#335): the first records of the key that r's own past holds decide, all of them together, a machine's place
+    only where every one says so; a later record, or a binding, gives no seat its kind. Where that past holds none (a SILENT row) the first records the reader
+    holds decide, as the host hands them in (`held_kinds`); without that fact the key's other words in r's past are read, and else nothing says it.
+    On a list of keys, and in any other place: a word of the key that is r or is in its past. MUTATION any_word_types_seat: so in a room too (0.18.0)."""
+    own = tuple(P) + (r,)
+    said = frozenset().union(*(w[1] for w in map(word_of, own) if w is not None and w[0] == k))
+    by = {q["id"]: q for q in own}
+    if r.get("obj") not in by or not community(by, r["obj"]) or kind_of(by, r["obj"]) in SELF_KINDS or "any_word_types_seat" in MUT:
+        return said | silent_kinds(r, P, k)
+    firsts = [q for q in own if first_record_key(q) == k]
+    if firsts and "silent_fact_over_records" not in MUT:
+        return said & frozenset().union(*(word_of(q)[1] for q in firsts)) if all(word_of(q) is not None for q in firsts) else frozenset()
+    held = dict(r.get("held_kinds") or ())
+    if k in held and "silent_row_person" not in MUT: return frozenset(held[k]) & NOT_PERSON
+    return said or None
+
+
 def placing_kinds(r, P, k):
-    """The kinds key k is a machine's by in the place row r gives it, r's own past P handed in: its words there (kinds_in), and, where r is silent
-    about it, what its held first records say (silent_kinds)."""
-    return kinds_in(tuple(P) + (r,), k) | silent_kinds(r, P, k)
+    """place_reading, a place nothing is said of read as a person's."""
+    return place_reading(r, P, k) or frozenset()
 
 
 def no_person_at(r, P, k):
@@ -8537,14 +8588,9 @@ def kinds_at(S, rid, k):
     """THE ONE READING of a key's kind (KEY_KIND.md 1): the kinds key k is a machine's by IN THE PLACE that row `rid` gives it: a word of k that is
     `rid` itself or is in its past, among the rows of S. A word that is held and is neither changes nothing there. MUTATION kind_from_held: any
     word of the key among the rows read (the reading of 0.9 to 0.17.0, less the records held beside them)."""
-    anc = S.anc.get(rid, ())
-    out = frozenset()
-    for q in S.Cs:
-        if q["id"] == rid or q["id"] in anc or "kind_from_held" in MUT:
-            w = word_of(q)
-            if w is not None and w[0] == k: out |= w[1]
-    r = S.by.get(rid)
-    return out | (silent_kinds(r, [q for q in S.Cs if q["id"] in anc], k) if r is not None and r.get("held_kinds") else frozenset())
+    if "kind_from_held" in MUT: return kinds_in(S.Cs, k)
+    r, anc = S.by.get(rid), S.anc.get(rid, ())
+    return frozenset() if r is None else placing_kinds(r, [q for q in S.Cs if q["id"] in anc], k)
 
 
 def machine_kinds(P, k, extra=(), identity=False, reader=None):

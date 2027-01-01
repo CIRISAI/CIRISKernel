@@ -325,8 +325,9 @@ PLACE_CASES = [
     # ---- a room's founding record (5f) ----
     ("a room one person founds; their first key is then taken off and says it is a node's: the room stands, with its founder",
      ONE + [G1(), OFF1, named(P1N, "off1")], {("stands", "g1"): T, ("roster", "g1"): ["p1"], ("holders", "g1"): ["p1"], ("locked", "g1"): F}),
-    ("a room whose one founder's node record is in the founding record's past: no person founded it, it concludes nothing",
-     ONE + [P1N, G1("r1")], {("stands", "g1"): F, ("roster", "g1"): []}),
+    ("a room whose one founder has a person's first record and one that says node, both in the founding record's past: a seat in a room is a name's, read "
+     "from its first records all together, and one of them is a person's (CIRISConstitution#335): a person founded it",
+     ONE + [P1N, G1("r1")], {("stands", "g1"): T, ("roster", "g1"): ["p1"]}),
     ("an older record with no map of duty holders that one key signs, the key's node record in its past: no person founded the room, it concludes "
      "nothing", [RA, ST.found("g5", "a", ["a"], None, names=("ra",))], {("stands", "g5"): F, ("roster", "g5"): []}),
     ("the same record not naming the node record: one person founds the room", [RA, ST.found("g5", "a", ["a"], None)],
