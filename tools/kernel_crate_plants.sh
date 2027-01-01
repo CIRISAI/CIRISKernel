@@ -295,6 +295,8 @@ plant "silence: a landing of the target removing the signer is no sign of life (
 plant "silence: line 3 read wide (any landing of the target is a sign of life)" src/window.rs 'let removes = q.of().and_then(evicted).as_ref() == Some(rec.signer());' 'let removes = true;'
 plant "silence: a stored conclusion reads the unheld citation as V1 does" src/window.rs '        if matches!(self, Newest::Unheld) {' '        if false && matches!(self, Newest::Unheld) {'
 plant "silence: the cites of the held row are not read (silence_newest_unread)" src/window.rs '    let Some(cited) = rec.cited() else { return Newest::NoRef };' '    let Some(cited) = rec.cited().filter(|_| false) else { return Newest::NoRef };'
+plant "undone_landing_counts: a landing that was undone is a roster head as any landing is" src/seat.rs '                    && !(self_roster_change(o) && stands(o))
+                    && force(q)' '                    && !(self_roster_change(o) && stands(o))'
 plant "a key's own revocation waits for the rows it holds good (tt)" src/window.rs '        || r.self_revocation().is_some()' '        || false'
 plant "policy row: a prose fraction unread against its rule" src/window.rs 'Stated::Fraction(n, d) => rule.kind == "fraction" && rule.num == Some(*n) && rule.den == Some(*d),' 'Stated::Fraction(..) => true,'
 plant "policy row: the standing set's exclusion unread" src/window.rs 'if less == excl.is_empty() {' 'if false {'
