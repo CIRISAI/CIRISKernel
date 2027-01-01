@@ -37,7 +37,7 @@ A rule is solid when all six hold. A step is done when every rule it lists is on
 
 Today most rules are on rung 3. The remaining work is mostly rungs 1, 4, 5 and 6. Rung 5 cannot be seen from the kernel alone: Server runs three-node scenarios, and the rules they cover are still to be listed.
 
-**When the scenes are enough.** Hand-written scenes cannot cover every combination the wire allows. On 2026-12-31 seven gaps were found in one fix, each a
+**When the scenes are enough.** Hand-written scenes cannot cover every combination the wire allows. On 2026-12-31 eight gaps were found in one fix, each a
 combination nobody had written: the same act in another wire shape, the same rule in another reader, the same rows in another order. So the scenes are
 generated, in four parts:
 
@@ -75,7 +75,7 @@ A person and their devices, a key's end, who is seated, who holds the room's key
 | A key that ended itself counts no more (0.16.2) | Released. Persist 63.9.0 and Edge 47.11.0 carry it. |
 | A removed first key's later records change nothing: another first record (0.16.4), a record of what it is (0.16.3, 0.16.4), and the same in a room (0.17.0) | Released. |
 | A key's kind is read at its place: the row that gives a key its seat, its place on a list or its binding decides whether it is a machine's there, and a word signed later changes nothing (0.18.0; CIRISConstitution#335) | Released. It replaces the reading of 0.17.0, and a host takes that release's middle pass out again. |
-| One reading of who a key is in a room, for every lane, in place of the 80 functions that each work it out; every act written in every shape the tables allow (the release after 0.18.0) | The rules page is written, draft 1. It closes the six limits of 0.18.0, first that an agent's resignation also ends the seat of the person whose list names its key. |
+| One reading of who a key is in a room, for every lane, in place of the 80 functions that each work it out; every act written in every shape the tables allow (the release after 0.18.0) | The rules page is written, draft 2. It closes the seven limits of 0.18.0, first that an agent's resignation also ends the seat of the person whose list names its key. |
 | The scope of a seating row and of a removal is read by the kernel: a host states only what the signed bytes state, and an agent's seat is read from the seating row's past everywhere (the release after 0.18.0) | Not built. Model first. Until then a host that gives a row its scope itself reads it with `seat::kinds_at_in` (ADOPTING). |
 | A Commit by a device that has ended (#172; a later minor) | Built, on a branch. It is rebuilt on the latest release. |
 | The tables re-pinned to rc25 (#182) | Not done. It includes the count where everyone must agree (1 of 1, 2 of 2) and making the co-sign fact required. |
