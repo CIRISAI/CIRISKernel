@@ -7824,8 +7824,16 @@ fn removal_in_force<R: SeatRow, S: CutSpec<R>>(
             if qr.conf() == Some(Conf::Group) {
                 return count_receipt(c, q, x, law, spec, cache).then_some((q, true));
             }
-            // a duty holder's receipt is its person's, from any live device
-            let qs = sgs(qr);
+            // a duty holder's receipt is its person's, from any live device; a key that a row in the receipt's own past has seated in the
+            // room as a machine receipts as itself ([`machine_seated_in`], `KEY_KIND.md` 5b), so as no duty holder whose list names it
+            let mut qs = sgs(qr);
+            if qs.iter().any(|k| k != qr.signer()) {
+                let near: Vec<&R> =
+                    c.cs().iter().copied().filter(|&i| i == q || g.in_past(i, q)).map(|i| g.row(i)).collect();
+                if machine_seated_in(&near, law, spec, &obj, qr.signer()) {
+                    qs.retain(|k| k == qr.signer());
+                }
+            }
             if !qs.iter().any(|k| duty.contains(k)) {
                 return None;
             }

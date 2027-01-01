@@ -252,6 +252,14 @@ case("46", "the landing names a proposal not held: Waits(proposal)", [fam(), AC(
 case("47", "the founding record is not held: Waits(founding record)", [P(), AC(), H(), L()], {"p": WAITS("g")})
 case("48", "A's second device signs the held row and the landing: any live device of the proposer: Seats (ruling 4)",
      DEVICE + [fam(), P(), AC(), H(signer="A2", names=("aa2",)), L(signer="A2", names=("ac", "aa2"))], {"p": SEATS}, {"K": True})
+# A's second device, admitted by the family's count by a row that has the device's own `agent` record in its past: a machine's place (KEY_KIND.md
+# 5a), so there it signs as itself and no act of it is A's (5b)
+RA2 = ST.offer("ra2", "A2", "A2", "registered", "A2", "self", identity=("agent",))
+FAB = fam(("A", "B", "X"))
+SEATED2 = DEVICE + [FAB, RA2, P("p2", to="A2"), AC("ac2", "A2", "p2"), FADM("ag2", "A", "A2", ("B",), names=("g", "p2", "ac2", "ra2", "aa2"))]
+case("48b", "the same device, which the family has seated as a machine, signs the held row and the landing: no member's: Nothing(not_concluder)",
+     SEATED2 + [P(head="ag2"), AC(), H(signer="A2"), L(signer="A2")], {"p": N("not_concluder")}, {"K": False})
+case("48c", "and A holds and lands under A's first key beside that seat: Seats", SEATED2 + [P(head="ag2"), AC(), H(), L()], {"p": SEATS}, {"K": True})
 case("49", "the held row by A's second device, the landing by A: two keys, not the same key: Nothing(not_concluder)",
      DEVICE + [fam(), P(), AC(), H(signer="A2", names=("aa2",)), L(signer="A", names=("ac", "aa2"))], {"p": N("not_concluder")}, {"K": False})
 case("50", "B signs a held row and a landing of A's proposal: another member's: Nothing(not_concluder)",
@@ -373,6 +381,7 @@ PLANTS = [
     ("family_floor_unread", "21 a removal of the lost seat on one voice after the landing"),
     ("lone_waits_unread", "22 a missing row reads as no row"),
     ("agent_subject_seats", "23 an agent subject seats by the window"),
+    ("seated_agent_speaks", "48b a device the family has seated as a machine acts there as its person"),
     ("kind_from_held", "23b a subject whose agent record is in the landing's past and not in the proposal's is no proposal"),
     ("landing_head_unread", "R1 the landing is no roster head"),
     ("lone_objection_withdrawal_read", "R2 a withdrawn objection no longer stops"),

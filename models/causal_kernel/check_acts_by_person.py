@@ -398,6 +398,55 @@ case("a countersign by the officer's own other device decides nothing: concluded
      first=T, live=F)
 
 
+# ---- a device the room has seated as an agent: no act of its person there (KEY_KIND.md 5b) ------------------------------------
+# The cases above, the person's device seated by the room's count as an agent before the acts. The seating is the head every act names. The add
+# to the person's list names no record of the key, so the key is the person's device everywhere but in this room
+def seated(build, key, admitter="p2", others=("p3", "p4"), room_="g", last="g"):
+    ags = ST.offer("ags", admitter, key, "agent", room_, "group", (last,), head=(last,), policy="community_invite", cosigners=tuple(others) + (key,))
+
+    def b(kind):
+        rows, q = build(kind)
+        out = []
+        for r in rows:
+            if r.get("head") == (last,): r = dict(r, head=("ags",), names=tuple("ags" if n == last else n for n in r["names"]))
+            if r["kind"] == "withdraw" and r.get("target") == last: r = dict(r, names=tuple(r["names"]) + ("ags",))    # a lay-down names the newest head
+            out.append(r)
+            if r["id"] == last: out.append(ags)
+        return out, q
+    return b
+
+
+case("a takedown by its holder's device, which the room has seated as an agent: the key's own act, and it holds no duty",
+     seated(td_by("dev"), "p1b"), "concl", live=F)
+case("a takedown by the holder's first key, their device seated as an agent: the holder's", seated(td_by("first"), "p1b"), "concl", live=T)
+case("a release by the holder's device, seated as an agent, of the withhold the first key made: no act of the holder",
+     seated(release_by("first", "dev"), "p1b"), "concl", live=F)
+case("the review holder's device, seated as an agent, reverses a takedown: no act of the review holder",
+     seated(reconsider("p3", "dev"), "p1b"), "concl", live=F)
+case("a receipt from another holder's device, seated as an agent: no receipt of that holder, the act is not kept",
+     seated(receipted_by_device, "p2b", admitter="p1", others=("p3", "p4")), "force", live=F)
+
+
+# the official's device in an affiliation: a member's seat there by a row that has the key's own `agent` word in its past is a machine's place
+RO2 = ST.offer("ro2", "O2", "O2", "registered", "O2", "self", identity=("agent",))
+
+
+def countersigned_from_a_seat(signer, word):
+    def b(kind):
+        a1o = ST.offer("a1o", "A", ("O2",), "member", "a1", "group", ("a1b",) + (("ro2",) if word else ()), head=("a1b",), cosigners=("O2",),
+                       counted=ST.OFFICER)
+        atd = act("atd", TDK, "A", ("a1o",), ("b1",), obj="a1", of="b1", cosigners=(signer,))
+        return [SO, O2, a1_row(), A1B, RO2, a1o, B1, atd], "atd"
+    return b
+
+
+case("an affiliation's act countersigned by the official's device, which has a machine's seat there: no countersign of the official",
+     countersigned_from_a_seat("O2", True), "force", live=F)
+case("the same device, its seat given by a row that names no record of it: the official's countersign", countersigned_from_a_seat("O2", False),
+     "force", live=T)
+case("and the official countersigns under their first key beside the machine's seat", countersigned_from_a_seat("O", True), "force", live=T)
+
+
 # ---- an invitation: accepting it, declining it -------------------------------------------------------------------------------
 SZ = found("SZ", "z")
 Z2 = add("az2", "SZ", "z2", ("z",), ("SZ",))

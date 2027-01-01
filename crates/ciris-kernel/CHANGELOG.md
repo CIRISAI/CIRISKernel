@@ -49,13 +49,17 @@ on the list. The seating is read at the row's own past, so a seating that arrive
 base stays by the list: a seat such a key holds in a person's place counts as its person's, so the person has one voice and never two.
 Up to 0.17.0 an agent's key never spoke for the person whose list named it, by its seat over any room or by any held record of it; the
 place rule takes the held record away, and this keeps the room's own agent out of every count, window, election and duty of that room.
-The crate reads it in the count of a counted row, a lift, a count's receipt, a window's answers, a duty holder's lone act, a
+The crate reads it in the count of a counted row, a lift, a count's receipt, a window's answers, a duty holder's lone act and its receipt, a
 countersignature, a moderator election (a ballot, a decline, the rows of its window) and `seat::persons_over` (what the moderation
-readings and a host compare two keys by). Not read so in this release (`KEY_KIND.md` 5b lists the six limits): the taking back of a
+readings and a host compare two keys by). Not read so in this release (`KEY_KIND.md` 5b lists the seven limits): the taking back of a
 person's row by another key of that person (the key's own resignation from the room ends that person's seat there too), an acceptance of a seat, a grant placed at the room, an affiliation's officers; a vote on a
 row of its own is read at the past of the row that counts it; a key no list names keeps 0.17.0's reading of a member's seat it also
-holds; once a machine's seat has ended the call group still reads the key as its person's device; and a key two lists hold takes no
-machine's seat by an acceptance on a row of its own.
+holds; once a machine's seat has ended the call group still reads the key as its person's device; a key two lists hold takes no machine's
+seat by an acceptance on a row of its own; and a further key of a seated agent, on a person's list, still speaks there as that person.
+
+**A row that says nothing of the key it seats** (`KEY_KIND.md`, "A silent seating row"; `ADOPTING.md`). Producers wrote admissions of agents
+before 0.18.0 with no record of the agent in their past. A host states the scope of such a row from every first record of the key it holds, so
+that an agent already seated does not get a vote with this release. The kernel reads such rows itself in the release after.
 
 **The call group: a machine's seat is the key's own** (`mls`; CC 4.5.4 "in a scope of its own", CC 3.1.4 "the signer is the member whose
 leaf it is"). The key that holds an `agent` seat, or a member's seat that is an agent's place, is a leaf by its own vouch under its own

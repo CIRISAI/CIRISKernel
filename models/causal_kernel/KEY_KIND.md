@@ -48,7 +48,8 @@ the text by the Constitution's session on 2026-12-31, in no edition yet, not yet
 overturn it. The same status holds for its reading of points 3 (two rows that give one seat) and 5k below.
 
 **5. What follows.**
-- **5a. A seat in a room.** A key seated as a member by a row with no word of the key in its past holds a person's seat. A word that turns
+- **5a. A seat in a room.** A key seated as a member by a row with no word of the key in its past holds a person's seat (a row that holds no
+  first record of the key at all is read below, "The scope a host states"). A word that turns
   up later changes nothing there: the room ends such a seat by its count, as it ends any seat. A key whose seating row has its `node` word in
   its past is seated in no room but an infrastructure community (as before). An entry that seats a key AS a node or an agent needs the key's
   word in the seating row's past; without it the entry concludes nothing for that key.
@@ -74,10 +75,10 @@ overturn it. The same status holds for its reading of points 3 (two rows that gi
     "a tally counts fedIDs"; ruled on CIRISConstitution#224: every count is by person).
 
   The kernel reads it wherever it reads a voice or a person's act in a room: the count of a counted row, a lift, a count's receipt, a
-  window's answers, a duty holder's lone act, a countersignature, a moderator election (a ballot, a decline, the rows of its window), and
+  window's answers, a duty holder's lone act and its receipt, a countersignature, a moderator election (a ballot, a decline, the rows of its window), and
   where the moderation readings ask whether two keys are one person (`seat.machine_seated`, `seat.rep_of` with `room`).
 
-  AS SHIPPED in 0.18.0, six limits. Each is to be read by one sentence on who a key is in a room, in the release after.
+  AS SHIPPED in 0.18.0, seven limits. Each is to be read by one sentence on who a key is in a room, in the release after.
   (i) A vote on a row of its own is read at the past of the row that counts it, not at its own: an objection at the past of the lift row
   that names it, a ballot at the past of the acceptance that counts it. The end of that key is read at the vote's own row, so the two are
   not read at one row there. A key that the room seated as a machine after it had voted, and before that row, is no voice of it. A window
@@ -106,6 +107,11 @@ overturn it. The same status holds for its reading of points 3 (two rows that gi
   machine's seat on a row of its own is read so too: the admission concludes and seats nobody. The same key's signature on the admission
   itself seats it, and `seat::machine_seated_in`, which reads at the admission's own past, answers that the room has seated it. To be one
   reading: the consent to a machine's seat is the key's own, in both shapes, and no person's list is read for it.
+  (vii) A further key of a seated agent. Only the key the room has seated is read as a machine there. Another key of the same agent, put on a
+  person's device list by a row that names no word of it, speaks there as that person, also where an owner-binding that says `agent` is in the
+  past of the row it signs (0.17.0 did not count it then). Where the agent's own list is in that past as well, two lists hold the key and it
+  speaks for nobody. The Constitution reads it otherwise (2026-12-31, derived): the room has seated the agent, and every key of its own set
+  signs there as the machine's.
 - **5c. A device on a person's list.** A key added by a row with no word of the key in its past is that person's device, whatever record
   of it is held. Where the adding row is the key's word or has it in its past, the key is a machine's there: no voice of the person, none of
   the person's keys, in no count of the list (`machine_key_under_person`).
@@ -166,7 +172,14 @@ the middle pass of 0.17.0 (`seat::needs_middle_pass`, `Links::ends_only`): no en
 
 **The scope a host states.** Where the signed bytes of an admission state no scope and the host gives the row its scope, it states `agent`
 exactly where the row has the key's `agent` word in its own past (`seat.kinds_at_in`), and a removal states the scope of the seat it ends.
-A scope taken from a record that is merely held, or held later, would undo rule 1 one layer above this reading. A word's own term is not
+A scope taken from a record that is merely held, or held later, would undo rule 1 one layer above this reading.
+
+**A silent seating row** is one whose own past holds no first record of the key it seats, neither a word nor a record free of one. There the
+first records of that key that the host HOLDS decide, all together: `agent` where every one of them calls it an agent's or a node's, and at
+least one an agent's; else `member`. Once a record free of the word is held the seat is a person's and stays one, and nothing a later row names
+is read. (The Constitution's reading of 2026-12-31, derived: a statement whose signer's key record is not held waits and is never counted, CC
+2.6.1.8, so no reader counts such a seat without a record of its key.) AS SHIPPED in 0.18.0 this is the host's to state; the kernel reads it itself
+in the release after. A host cannot state it of a FOUNDING record that lists an agent and names no record of it: 0.18.0 seats that key as a person. A word's own term is not
 read: a record that has run out is the key's word all the same.
 
 **8. Not in this page.** The agent's set of a name (the keys an owner adds to an agent: 5e), and with it the third kind of word. The `agent`

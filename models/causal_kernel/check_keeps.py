@@ -91,6 +91,10 @@ PERS2 = [GP, LA2, OA2, AOA2, RD2, ST.resignation("rb", "B", OBJ, "g"), ST.resign
 AGB = admit("agb", "AG", ("A", "B"), ("g",), "agent")
 AGM = admit("agm", "AG", ("A", "B"), ("agb",))
 # (name, rows, the keeps row's id, whether it counts)
+# C's second key C2, on C's own list, and the same key admitted by the room's count as an agent (KEY_KIND.md 5b)
+LC = [ST.found("lc", "C", ("C",), scope="self"), ST.offer("oc2", "C", ("C2",), "self", "lc", "self", ("lc",)), ST.accept("aoc2", "C2", "oc2", ("oc2",))]
+AC2 = admit("ac2", "C2", ("A", "B", "C"), ("g",), "agent")
+
 CASES = [
     ("a chat of two where B resigned: A, the one voice that remains, signs alone",
      [G2, RB, keeps("k", "A", "B", "g", ("rb",), names=("rb",))], "k", T),
@@ -107,6 +111,10 @@ CASES = [
      [G3, XC, RB, keeps("k", "A", "B", "xc", ("rb",), names=("rb", "xc"))], "k", T),
     ("a room of three where B resigned: one voice of the two that remain is not enough",
      [G3, RB, keeps("k", "A", "B", "g", ("rb",), names=("rb",))], "k", F),
+    ("a room of three where B resigned: A signs, and C by C's second key: the two that remain",
+     [G3] + LC + [RB, keeps("k", "A", "B", "g", ("rb",), names=("rb", "aoc2"), cosigners=("C2",))], "k", T),
+    ("the same where the room has seated that second key as an agent: no voice of C, one of the two that remain",
+     [G3] + LC + [AC2, ST.resignation("rb", "B", OBJ, "ac2"), keeps("k", "A", "B", "ac2", ("rb",), names=("rb", "aoc2"), cosigners=("C2",))], "k", F),
     ("a room of three where B resigned: A and C, the two that remain, are", [G3, RB, keeps("k", "A", "B", "g", ("rb",), names=("rb",),
                                                                                         cosigners=("C",))], "k", T),
     ("a room of three where B resigned: A and B sign, and B is no voice", [G3, RB, keeps("k", "A", "B", "g", ("rb",), names=("rb",),

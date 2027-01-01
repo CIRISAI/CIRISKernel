@@ -410,6 +410,26 @@ R78K_CASES = [
     ("KP-C: the remover's device is no voice of the receipt: p1b and p2 are one of three, AG back",
      receipted(("p1b", "p2")), True),
 ]
+# THE SAME TWO COUNTS WITH A KEY THE ROOM HAS SEATED AS A MACHINE among the voices (KEY_KIND.md 5b): m2's device m2b, and p2's device p2b, each
+# admitted by the room's count as an agent before the removal. Its objection, and its signature on the receipt, are no voice of its person
+AM2S = CRK.admit("as", "m2b", ("m1", "m2", "m3", "m4"), ("ag",), "agent")
+def lifted_seated(objectors):
+    lw = [r for r in LW if r["id"] != "x"] + [AM2S, CRK.lone("x", "m1", "AG", ("as",))]
+    os_ = [WN.answer("o_" + k, k, "x", "object", ("x", "am2b")) for k in objectors]
+    return lw + os_ + [CRK.lift("rs", "m2", "AG", "x", ("x",), tuple(o["id"] for o in os_)), AZ]
+P2B = add("a2b", "S2", "p2b", ("p2",), ("S2",))
+AP2S = CRF.admit("as", "p2b", ("p1", "p3", "p4"), ("ag",), "agent")
+def receipted_seated(signers, seated=True):
+    r5 = [r for r in R5D if r["id"] != "x"] + [SP[2], P2B] + ([AP2S] if seated else []) + [CRF.lone("x", "p1", "AG", ("as" if seated else "ag",))]
+    qc = CRF.counted_receipt("qc", signers, "x", ("x",))
+    return r5 + [dict(qc, names=tuple(qc["names"]) + ("a2b",)), ST.withdraw("wm", "p1", "g", ("x",), scope="moderate")]
+R78K_CASES += [
+    ("the fold's lift: m2b, seated as an agent, objects with m3 and m4: two of the five others, AG stays removed",
+     lifted_seated(("m2b", "m3", "m4")), False),
+    ("and m2 objects under m2's own key: three of the five others, AG re-seated", lifted_seated(("m2", "m3", "m4")), True),
+    ("the count's receipt: p2's device p2b and p3 are two of three, the removal stands", receipted_seated(("p2b", "p3"), seated=False), False),
+    ("the same where the room has seated p2b as an agent: it is no voice of p2, one of three, AG back", receipted_seated(("p2b", "p3")), True),
+]
 
 
 def ag_held(rows):

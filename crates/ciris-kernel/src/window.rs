@@ -629,8 +629,8 @@ fn seated<R: WindowRow, S: CutSpec<R>>(
     let by: BTreeMap<&R::Id, &R> = rows.iter().map(|q| (q.id(), *q)).collect();
     let links: Vec<&R> =
         rows.iter().copied().filter(|q| !is_end_row(*q, &by) && q.self_revocation().is_none()).collect();
-    let near: Vec<&R> = rows.iter().copied().filter(|q| q.id() == r.id() || past(q.id(), r.id())).collect();
-    let pl = seat::Persons::over(&links, law, spec, Some(obj), kv).with_seats(&near, law, spec, obj);
+    // (the base is read by the list; whose voice the row is, a key the room has seated as a machine among them, `voice_at_row` reads)
+    let pl = seat::Persons::over(&links, law, spec, Some(obj), kv);
     if pl.keys() {
         return ms.contains(r.signer());
     }

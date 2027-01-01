@@ -2896,7 +2896,7 @@ signed over the key is no word of it. Only a row that concluded is a word.
   row's past makes a machine's place, whether or not that seat still stands. `rows` is the past of the row the key signs, as it
   concluded; hand it the past you hold for a row that is offered and not held yet, and the same call serves a held row. The kernel
   reads this itself wherever it reads a voice, an answer or a person's act in a room (a count, a lift, a receipt, a window, a duty
-  holder's lone act, a countersignature, a moderator election, and `seat::persons_over` with `seat::same_person`), so a host passes
+  holder's lone act and its receipt, a countersignature, a moderator election, and `seat::persons_over` with `seat::same_person`), so a host passes
   nothing there. A host asks it for what the kernel does not read through a voice: **a statement placed at the room that the key
   signs under a person's name is not that person's where this answers true**, at the door and wherever a held statement's voice is
   read again. A row the key signs as itself is the agent's own and goes on as before. It reads the rows given and nothing beside
@@ -2909,7 +2909,7 @@ signed over the key is no word of it. Only a row that concluded is a word.
   - Not read so in this release: the taking back of a person's row by another key of that person, an acceptance of a seat in that room
     by the key as the person's device, a grant placed at the room, an affiliation's officers. A vote on a row of its own (an objection, a
     ballot) is read at the past of the row that counts it.
-  - **Put no agent's or node's key on a person's device list.** A machine is its own identity, held by an owner-binding. Listed as a
+  - **Put no agent's or node's key on a person's device list**, its further keys included. A machine is its own identity, held by an owner-binding. Listed as a
     device by a row that names no record of it, it is a device of that person everywhere but in a room that has seated it as a machine.
     Of what an honest agent signs, one thing still follows the list there in 0.18.0: the key's own resignation from that room is read
     as that person's resignation too, and ends that person's seat. The release after reads it as the key's own.
@@ -2930,7 +2930,16 @@ signed over the key is no word of it. Only a row that concluded is a word.
 **A host that states a seating row's scope itself.** Where the signed bytes of an admission state no scope and the host gives the row its
 scope (`member` or `agent`), it states `agent` for the key the row seats exactly where `seat::kinds_at_in(&law, rows, row, key)` answers
 `agent`, `rows` being that row with its own past. It never takes the scope from a record of the key that is merely held, or that is held
-later: such a record changes nothing in a seat that is already given. A removal states the scope of the seat it ends, read the same
+later: such a record changes nothing in a seat that is already given.
+
+**With one exception, the silent row**: an admission whose own past holds no first record of the key it seats, neither a word nor a record free
+of one. Producers wrote such rows before 0.18.0. There a host states `agent` where every first record of the key that it holds calls the key an
+agent's or a node's, and at least one an agent's; else `member`. Without this an agent seated by such a row would have a vote from the day the host
+takes 0.18.0. Once a record free of the word is held the seat is a person's and stays one, and nothing a later row names is read. The kernel reads
+a silent row itself in the release after. A founding record that lists an agent and names no record of it cannot be stated so, and 0.18.0 seats that
+key as a person: found the room without the agent, then admit the agent by a row that names its record.
+
+A removal states the scope of the seat it ends, read the same
 way at the row that gave that seat. The kernel reads a lone removal against the seat the key holds at the head the removal names,
 whatever scope the removal states; with the seating row's scope stated as above, no word a key signs later lets one key remove a
 person. (A release after this one takes the scope of a seating row and of a removal into the kernel, so that a host states only what

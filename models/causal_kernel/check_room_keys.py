@@ -439,6 +439,22 @@ def orders(rows):
 
 # every counted row and every seat's end of these cases names the newest counted changes over the room in its own
 # past (H1, H4, the heads ruling of 2026-11-26): what a signer that holds its own past writes
+# ---- the merge of two concurrent changes counts each addition again over the persons it seats (the fold), and reads a key the room has seated as
+# a machine as itself there too (KEY_KIND.md 5b). The agent AG is on m1's own list; m2, m3 and m4 admit y, AG signs with them, and beside it the room
+# removes m4. Without m4, m2 and m3 are two of the four who remain: y is not seated. Signed by m1 in AG's place, they are three of four
+SM1 = ST.offer("Sm1", "m1", ("m1",), "self", "@", "self")
+AAG = ST.offer("aAG", "m1", "AG", "self", "Sm1", "group", ("Sm1",), head=("Sm1",), policy="self_roster_add", counted="self", cosigners=("AG",))
+X4 = remove("x4", "m4", ("m1", "m2", "m3"), ("ag",))
+def admit_y(signers):
+    r = admit("ay", "y", signers, ("ag",))
+    return dict(r, names=tuple(r["names"]) + ("Sm1", "aAG"))
+CASES += [
+    ("the fold: an admission that the room's agent, on m1's list, signs with three, one of them removed beside it: AG is no voice of m1", FINAL_ROW,
+     PV + [SM1, AAG, admit_y(("m2", "m3", "m4", "AG")), X4], {"ay": T, "x4": T}, {"m1", "m2", "m3", "q", "AG"}, [("y", "member", F)]),
+    ("the fold: the same admission signed by m1 under their own key in its place: three of the four who remain", FINAL_ROW,
+     PV + [SM1, AAG, admit_y(("m2", "m3", "m4", "m1")), X4], {"ay": T, "x4": T}, {"m1", "m2", "m3", "q", "y", "AG"}, [("y", "member", T)]),
+]
+
 CASES = [(c[0], c[1], ST.honest(c[2])) + tuple(c[3:]) for c in CASES]
 
 
