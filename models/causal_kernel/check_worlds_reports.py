@@ -27,7 +27,7 @@ withdrawal) taken out with it:
     6  reports of one item are one matter: a second report that is beside the first and names nothing, with and without it, gives the same item
     7  the two moderators are alike: every row of p1 (f1, fw, ld) signed by p2 and every row of p2 (k2) by p1 gives the same answers
 
-    python3 -I -B check_worlds_reports.py [N] [--part=k/m] [--no-plants]      exit 1 on any sentence that fails. A planted break that no world catches is printed and is no failure of the file: its
+    python3 -I -B check_worlds_reports.py [N] [--part=k/m] [--no-plants] [--plant=a,b]      exit 1 on any sentence that fails. A planted break that no world catches is printed and is no failure of the file: its
 sentences are about what must not change, and a break that only changes an answer is seen by the hand-written table of the reading
 """
 import itertools
@@ -188,6 +188,13 @@ PLANTS = ("st:seated_agent_speaks", "lay_down_by_key", "seat_of_signer", "fallen
           "late_withdrawal_keeps", "release_in_past_unread", "answered_votes_tallied", "withdrawn_lifted_shows", "out_shows", "cannot_say_removes")
 
 
+def plants_of(argv):
+    """All the planted breaks, or the ones named by --plant=a,b (so that the breaks can be read in parts, in several runs)."""
+    for a in argv:
+        if a.startswith("--plant="): return tuple(a[8:].split(","))
+    return PLANTS
+
+
 def part_arg(argv):
     for a in argv:
         if a.startswith("--part="):
@@ -211,7 +218,7 @@ def main(argv):
     for s in range(1, 8): print("  sentence %d %s" % (s, "FAILED in %d worlds" % sum(1 for b_ in baseline if b_[0] == s) if s in found else "ok"))
     print("  comparisons made: %d; %.0f s" % (STATS["asked"], time.time() - t0))
     caught = 0; missed = []
-    for p in (() if "--no-plants" in argv else PLANTS):
+    for p in (() if "--no-plants" in argv else plants_of(argv)):
         mut, m = (ST.MUT, p[3:]) if p.startswith("st:") else (M.MUT, p)
         mut.add(m); ST.forget_memos(); t1 = time.time()
         try:
@@ -225,7 +232,7 @@ def main(argv):
         caught += bool(f2)
         if not f2: missed.append(p)
     print("  not caught (no sentence of this file is about what they change): %s" % (", ".join(missed) or "none"))
-    print("RESULT: %s: %d worlds, %d of %d planted breaks caught" % ("ok" if not bad else "%d problems (%s)" % (len(bad), ", ".join(bad)), count, caught, len(PLANTS)))
+    print("RESULT: %s: %d worlds, %d of %d planted breaks caught" % ("ok" if not bad else "%d problems (%s)" % (len(bad), ", ".join(bad)), count, caught, len(plants_of(argv))))
     return 1 if bad else 0
 
 
