@@ -59,11 +59,10 @@ pub trait CutSpec<R: Row> {
     fn links(&self) -> Option<&crate::seat::Links<'_, R>> {
         None
     }
-    /// The key records the reader holds beside a row's own past: `registered` offers over keys, read for the identity type
-    /// of a key (CC 3.1.3.2 "A node gives no acceptance"; CC 3.2 "Infrastructure does not vote"). A key's type is a fact of
-    /// the key, read from every record held and not from a founding's own past, so a founding no person signs concludes
-    /// nothing whatever order its rows came in ([`crate::seat::SeatRow::node_registration`]). Default empty: a record
-    /// counts only in a row's own past and in the concluded set, as before.
+    /// READ NO MORE; kept for one release so that a host's adapter still compiles. Up to 0.17.0 these were the key records the reader
+    /// holds beside a row's own past, read for the kind of a key. A key's kind is asked of the row that gives the key its place now
+    /// ([`crate::seat::kinds_at`]: the key's own word that is that row or is in its past), never of a record that is only held, so no
+    /// reading takes this. A host stops filling it.
     fn held_records(&self) -> &[&R] {
         &[]
     }

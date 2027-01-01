@@ -234,7 +234,10 @@ fn seat_scenarios() {
         for (pid, want) in a.at("windows").obj() {
             let i = c.g.idx(pid).unwrap();
             let got = window::outcome(&c, i, &|x| w.windows.get(x).cloned(), &w.law, &spec, &|j| cut.counts(j));
-            cmp(outcome_word(&got) == want.s(), format!("window {pid}"));
+            cmp(
+                outcome_word(&got) == want.s(),
+                format!("window {pid}: crate {}, fixture {}", outcome_word(&got), want.s()),
+            );
         }
     }
     for (k, (n, b)) in &by_rule {

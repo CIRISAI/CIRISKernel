@@ -285,6 +285,19 @@ def list_cases():
          two + [ST.unseat("rv", "z", "z", "registered", "z", "self", ("d1",))], {"rv": O}, []),
         ("a one-day addition: the landing admits", two + [KP.AOP] + [WN.receipt("ra", "k1", "opa", 0),
          WN.landing("La", "k1", "opa", "ra", "landed", KP.AW)], {"opa": O, "La": A("k2")}, []),
+        # the place of a key added by a day is given by the request, never by the landing (KEY_KIND.md 5a): a record the key signs after the
+        # request types nothing in that place, also where the landing has it in its past
+        ("... the key added says it is an agent's after the request, and the landing names that record: it is the member's key",
+         two + [KP.AOP, WN.receipt("ra", "k1", "opa", 0), ST.offer("w2", "k2", "k2", "registered", "k2", "self", identity=("agent",)),
+                WN.landing("La", "k1", "opa", "ra", "landed", KP.AW, ("w2",))], {"opa": O, "La": A("k2")}, []),
+        # a key whose place on the list is a machine's is in no count of the list, a one-day window's included (KEY_KIND.md 4): m was added by a
+        # row that has m's own `agent` record in its past, so the others of g1's request are k1 alone, and k1's objection undoes the addition
+        ("a one-day addition on a list that holds an agent's key: the one other device objects, and nothing is admitted", two + [
+            ST.offer("wm", "m", "m", "registered", "m", "self", identity=("agent",)),
+            dict(KP.add("d3", "S", "m", ("g1", "k1"), ("d1",)), names=("d1", "wm")),
+            dict(WN.opener("opa", "g1", "self_roster_add", "S", ("d3",)), to=("k9",), cosigners=("k9",)), WN.receipt("ra", "g1", "opa", 0),
+            WN.landing("La", "g1", "opa", "ra", "landed", KP.AW), WN.answer("n1", "k1", "opa", "object", ("opa",))],
+         {"d3": A("m"), "opa": O, "La": O}, []),
         ("a one-day addition that most of the others object to: nothing is admitted", three + [
             dict(WN.opener("opa", "k1", "self_roster_add", "S", ("d2",)), to=("k9",), cosigners=("k9",)), WN.receipt("ra", "k1", "opa", 0),
             WN.landing("La", "k1", "opa", "ra", "landed", KP.AW), WN.answer("n1", "g1", "opa", "object", ("opa",)),
@@ -385,8 +398,11 @@ def cycle(n):
 
 
 def keys_now(S):
-    """The keys on list S now, less those that revoked themselves: who a member's part of a room's key may go to."""
-    return frozenset(k for k in ST.Seats(S).holders(S.by["S"]["scope"], "S") if not ST.key_record_ended(S.Cs, k))
+    """The keys on list S now, less those that revoked themselves and those whose place on the list is a machine's (a key added by a row that
+    has the key's own machine word in its past is its own, and none of the member's keys: KEY_KIND.md 4): who a member's part of a room's
+    key may go to."""
+    Q, sc = ST.Seats(S), S.by["S"]["scope"]
+    return frozenset(k for k in Q.holders(sc, "S") if not ST.key_record_ended(S.Cs, k)) - Q.placed(sc, "S")
 
 
 def strangers(rows):

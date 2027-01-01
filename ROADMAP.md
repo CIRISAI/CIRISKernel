@@ -57,10 +57,12 @@ A person and their devices, a key's end, who is seated, who holds the room's key
 | Item | State |
 |---|---|
 | A key that ended itself counts no more (0.16.2) | Released. Persist 63.9.0 and Edge 47.11.0 carry it. |
-| A removed first key's later records change nothing: another first record (0.16.4), a record of what it is (0.16.3, 0.16.4), and the same in a room (0.17.0) | Released. A host that runs the passes itself adds the middle pass of 0.17.0. |
-| A Commit by a device that has ended (#172; the minor after 0.17.0) | Built, on a branch. Waits for the review of the tagged releases. |
+| A removed first key's later records change nothing: another first record (0.16.4), a record of what it is (0.16.3, 0.16.4), and the same in a room (0.17.0) | Released. |
+| A key's kind is read at its place: the row that gives a key its seat, its place on a list or its binding decides whether it is a machine's there, and a word signed later changes nothing (0.18.0; CIRISConstitution#335) | Released. It replaces the reading of 0.17.0, and a host takes that release's middle pass out again. |
+| The scope of a seating row and of a removal is read by the kernel: a host states only what the signed bytes state, and an agent's seat is read from the seating row's past everywhere (the release after 0.18.0) | Not built. Model first. Until then a host that gives a row its scope itself reads it with `seat::kinds_at_in` (ADOPTING). |
+| A Commit by a device that has ended (#172; a later minor) | Built, on a branch. It is rebuilt on the latest release. |
 | The tables re-pinned to rc25 (#182) | Not done. It includes the count where everyone must agree (1 of 1, 2 of 2) and making the co-sign fact required. |
-| An agent with several keys | The text is in rc25. A first model is on a branch. It waits for the Constitution's answers of 2026-12-27. |
+| An agent with several keys | The text is in rc25. A first model is on a branch, with the Constitution's answers of 2026-12-27 in it. Joining it into the seat readings is not started; it follows 0.18.0. |
 | A node's occurrence at several placements | The reading is agreed with the Constitution. Not modelled. |
 | A withdrawal reaches whom its target reached (#181) | Not built. |
 | MLS (#102, #103, #104, #107, #109, #110, #111) | Seven issues not yet closed. Some may be done already; the review sorts them. |
@@ -124,7 +126,7 @@ When a room's own moderation fails, four layers still hold. This is the belt and
 | **Drill.** Rehearses the fire path. Each holder owes one within 7 days of the genesis bundle; a missing one is visible to every reader. | Tables only. No answer for "which holders have drilled" (#191). | Not known here. The holders know. |
 | **Emergency relief.** One holder restricts a flow for at most 72 hours. It may never widen one. A lasting setting needs a majority. | Not built: no model, and the signer cell is undecided (#192). Persist, Server and Edge name it in their code; what they decide has not been compared. | Not known here. |
 | **A later bundle.** A majority adds or removes a holder or a serving node. | Built. | Once on the live mesh, in December 2026. |
-| **A holder with a new key fires beside a sibling bundle not yet settled.** | Not built (#63). The Constitution's model lacks the case too. | No. |
+| **A holder with a new key fires beside a sibling bundle not yet settled.** | Built in 0.5.2 (#63): at tips not yet joined the holder is in force under both keys, and a halt under either takes hold. The issue was left open and is to be closed. The Constitution's model lacked the case at the last look. | No. |
 | **Recovery.** A holder comes back with their recovery key. | Built. Still owed: by the holder's identity (#65), and two places that do not follow the text yet (#183). | Not known here. |
 | **Un-trust.** An owner cuts their edge to the root. The next halt does not reach them; one already latched does. | Built: the edge is read from rows. Whether a node held it when a halt arrived is a fact the host records. | Not known here. |
 
@@ -141,7 +143,7 @@ When a room's own moderation fails, four layers still hold. This is the belt and
 8. An owner cuts the edge and joins another root.
 9. A takedown on an immediate basis crosses three nodes and the bytes are gone on each. The same notice from a key with no duty does nothing.
 
-**Kernel work this step needs:** #191, #192, #193, #194, #63, #65, #183, and the takedown answer (#190).
+**Kernel work this step needs:** #191, #192, #193, #194, #65, #183, and the takedown answer (#190).
 
 ## 7. Step 4: public rooms
 
@@ -234,7 +236,7 @@ The ten criteria of 2026-12-18, with the state on 2026-12-28.
 |---|---|---|
 | 1. The base | #195 | #172, #181, #182, #184, #201, #202, #204, #207, #209, #210, #102, #103, #104, #107, #109, #110, #111, #112, #118, #120, #124, #75, #76, #77, #78 |
 | 2. Moderation | #196 | #177, #178, #179, #180, #208, #79, #185, #186, #187, #188, #189, #190 |
-| 3. The backstops | #197 | #63, #65, #183, #191, #192, #193, #194 |
+| 3. The backstops | #197 | #65, #183, #191, #192, #193, #194 (#63 is built: to close) |
 | 4. Public rooms | #198 | #4, #116, #203 |
 | 5. Minors | #199 | #105 |
 | 6. The freeze | #200 | #74, #85, #87, #91, #106, #119, #153 |

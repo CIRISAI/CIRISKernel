@@ -238,29 +238,31 @@ def is_grant(g, k):
 
 def agent_seat(S, r_or_none, k, room, heads, past=None):
     """Is key k an agent's, seated over `room` at `heads`, over the rows of `past` (ids; None: every concluded row). Its seat is an
-    `agent` seat, or a roster seat of any other scope held by a key the rows know as an agent's (seat.registered_agents, THE ONE
-    recognition: a registration that says `agent`, or an agent's voice in a private room, whose founding record carries the mark):
-    CC 4.5.4 binds "an agent's key", however the room seated it. What a key IS is read from every row held (a key's type is what
-    any held record of it states), its seat from `past`. MUTATIONS person_seat (a person's seat is read), member_seat_free (an
-    agent's key seated as a member is not bound)."""
+    `agent` seat, or a member's seat that is an agent's PLACE: the row that gave the seat is the key's own `agent` word or has it in
+    its past (KEY_KIND.md 5a; seat.placed_at). CC 4.5.4 binds "an agent's key", however the room seated it. A word that the seating
+    row does not have in its past changes nothing in the seat: the room ends such a seat by its count. MUTATIONS person_seat (a
+    person's seat is read), member_seat_free (a member's seat that is an agent's place is not bound)."""
     P = [q for q in S.Cs if past is None or q["id"] in past]
-    at = lambda scope: ST.members_at(P, lambda a, b: a in S.anc[b], room, tuple(heads), scope)
+    before = lambda a, b: a in S.anc[b]
+    at = lambda scope: ST.members_at(P, before, room, tuple(heads), scope)
     if "person_seat" in MUT:
         return k in at("member")
-    return k in at(ST.AGENT) or ("member_seat_free" not in MUT and is_agent(S, k) and k in at("member"))
-
-
-def is_agent(S, k):
-    # (k is the ACTING key, so the key ask: a first key that was taken off its list and says it is an agent's is bound as one, and acts by no
-    # consent it does not hold; the person's other keys are not asked this)
-    return _memo(S, ("agent", k), lambda: k in ST.registered_agents(list(S.Cs)))
+    return k in at(ST.AGENT) or ("member_seat_free" not in MUT and k in ST.placed_at(P, before, room, tuple(heads), "member", "agent"))
 
 
 def removal_of(S, k, room):
-    """A concluded unseat of k's agent seat over room, the least id; None."""
-    ids = sorted(q["id"] for q in S.Cs if q["kind"] == "unseat" and q.get("obj") == room
-                 and (q.get("scope") == ST.AGENT or (q.get("scope") == "member" and is_agent(S, k)))
-                 and k in as_tuple(q.get("to")))
+    """A concluded unseat of k's agent seat over room, the least id; None. An unseat of its `member` seat is one where that seat was an
+    agent's PLACE at the heads the unseat names, read over the unseat's own past (seat.placed_at: the row that gave the seat is the key's
+    `agent` word or has it in its past, KEY_KIND.md 5a). A member's seat that is a person's place is no agent's seat, whatever the key says
+    later. MUTATION removal_by_held_word: the member's seat of a key with an `agent` word anywhere among the rows held (the reading up to
+    0.17.0)."""
+    before = lambda a, b: a in S.anc[b]
+    def agent_member(q):
+        if "removal_by_held_word" in MUT: return k in ST.registered_agents(list(S.Cs))
+        P = [x for x in S.Cs if x["id"] in S.anc[q["id"]]]
+        return k in ST.placed_at(P, before, room, as_tuple(q.get("head")), "member", "agent")
+    ids = sorted(q["id"] for q in S.Cs if q["kind"] == "unseat" and q.get("obj") == room and k in as_tuple(q.get("to"))
+                 and (q.get("scope") == ST.AGENT or (q.get("scope") == "member" and agent_member(q))))
     return ids[0] if ids else None
 
 

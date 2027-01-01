@@ -15,6 +15,7 @@ Planted breaks (moderation.MUT), each of which must change a case's answer:
     set_aside_answers        ballots set aside by a withhold save a later report
     keep_beats_against       a keep beside an against shows
     key_compare              keys are compared as keys, not as persons (a device's withdrawal, lay-down or recall, the reader's own device)
+    st:seated_agent_speaks   (seat.py's) a device the room has seated as an agent acts there as the person whose list names it
     only_standing_read       only a standing withhold is read: a taken-back item whose window closed with no vote is removed
     seat_end_gates           every withhold whose signer's seat ended (void ones too) gates
     late_withdrawal_keeps    a withdrawal signed after the seat's end is a keep
@@ -198,6 +199,8 @@ DEV = [ST.found("la", "p1", ("p1",), scope="self"), ST.offer("oa", "p1", ("p1b",
        ST.accept("aoa", "p1b", "oa", ("oa",)), ST.found("lb", "p4", ("p4",), scope="self"),
        ST.offer("ob", "p4", ("p4b",), "self", "lb", "self", ("lb",)), ST.accept("aob", "p4b", "ob", ("ob",)),
        ST.offer("mb1", "p1", "p1b", "member", "g", "group", ("g", "aoa"), head=("g",), policy="community_invite", cosigners=("p2", "p3", "p1b"))]
+# the room's count admits p1's device p1b as an agent
+AGB = ST.offer("agb", "p1", "p1b", "agent", "g", "group", ("g", "aoa"), head=("g",), policy="community_invite", cosigners=("p2", "p3", "p1b"))
 RESEAT = ST.offer("rd", "p2", "p1", "moderate", "g", "group", ("rc",), head=("rc",), policy="duty_confer", counted="duty", cosigners=("p1",))
 RECALL2 = ST.unseat("rc", "p2", "p1", "moderate", "g", "group", ("g",), head=("g",), policy="moderator_recall", cosigners=("p3",))
 XP3 = ST.unseat("xp3", "p2", "p3", "member", "g", "group", ("g",), head=("g",), policy="community_remove", cosigners=("p4", "p1"))
@@ -210,6 +213,11 @@ SEATS = [
      IW + [CM.IDT, flag("f3", "p3", heads=("dt",)), ST.withdraw("ld3", "p3", "dt", ("dt", "f3")), RP], [REPORT], "closed", None, "gated", "out_of_force"),
     ("the withhold by one device and the withdrawal by another device of the same person: taken back",
      IW + DEV + [flag("f1", "p1"), fw("w1", "p1b"), RP], [REPORT], "closed", None, "shown", "taken_back"),
+    # a key the room has seated as a machine signs there as itself (KEY_KIND.md 5b): no act of the person whose list names it
+    ("the same where the room's count has seated that device as an agent: its withdrawal is no act of the moderator, so the withhold stands: held",
+     IW + DEV[:6] + [AGB, flag("f1", "p1"), fw("w1", "p1b"), RP], [REPORT], "closed", None, "held", "standing"),
+    ("and the moderator still takes it back under their own key: shown",
+     IW + DEV[:6] + [AGB, flag("f1", "p1"), fw("w1", "p1"), RP], [REPORT], "closed", None, "shown", "taken_back"),
     ("the withhold by one device and the member's resignation by another: the end is the person's, out of force",
      IW + DEV + [flag("f1", "p1"), ST.resignation("rs", "p1b", "g", "mb1", ("f1", "mb1")), RP], [REPORT], "closed", None, "gated", "out_of_force"),
     ("a lay-down by another device of the person, with the row that links the device in its past: the person's end, out of force",
@@ -327,7 +335,7 @@ def answer_of(case):
 
 
 CANNOT = {"the host cannot say: gated, never removed"}
-PLANTS = ("lay_down_by_key", "seat_of_signer", "fallen_before_kept", "item_withhold_unread", "fallen_votes_unread", "out_keep_unread", "keep_as_act_in_force", "reseat_unread", "r10_no_inherit", "set_aside_answers", "keep_beats_against", "key_compare", "only_standing_read", "seat_end_gates", "late_withdrawal_keeps", "release_in_past_unread", "answered_votes_tallied",
+PLANTS = ("st:seated_agent_speaks", "lay_down_by_key", "seat_of_signer", "fallen_before_kept", "item_withhold_unread", "fallen_votes_unread", "out_keep_unread", "keep_as_act_in_force", "reseat_unread", "r10_no_inherit", "set_aside_answers", "keep_beats_against", "key_compare", "only_standing_read", "seat_end_gates", "late_withdrawal_keeps", "release_in_past_unread", "answered_votes_tallied",
           "withdrawn_lifted_shows", "out_shows", "cannot_say_removes", "lift_input_unread", "lift_input_withdrawn_shows", "lift_input_any_objection")
 
 
@@ -370,11 +378,13 @@ def main():
             bad.append("%s: got %r, want %r" % (name, got, want))
     missed = 0
     for p in PLANTS:
-        M.MUT.add(p)
+        mut, m = (ST.MUT, p[3:]) if p.startswith("st:") else (M.MUT, p)      # "st:" names a break of seat.py's
+        mut.add(m)
         try:
-            hit = [n for (n, w), g in zip(WANT, answers()) if g != w]
+            # (a case that already differs with no break planted catches none: it is a problem above, not a catch)
+            hit = [n for (n, w), g, g0 in zip(WANT, answers(), fwd) if g != w and g0 == w]
         finally:
-            M.MUT.discard(p)
+            mut.discard(m)
         print("  plant %-24s %s" % (p, "caught by %d cases, first: %s" % (len(hit), hit[0][:80]) if hit else "NOT CAUGHT"))
         missed += not hit
     for b in bad:

@@ -70,10 +70,14 @@ P1B = add("a1b", "S1", "p1b", ("p1",), ("S1",))
 P1C = add("a1c", "S1", "p1c", ("p1", "p1b"), ("a1b",))
 EV = evict("e1b", "S1", "p1b", ("p1", "p1c"), ("a1c",))               # p1b evicted by p1's two other keys
 X1B = add("x1b", "S2", "p1b", ("p2",), ("S2",))                        # p1b also a key of p2's roster: two persons
-AGA = add("aAG", "S1", "AG", ("p1",), ("S1",))                         # AG is a key of p1's roster ...
-AGR = ST.offer("rg", "AG", "AG", "registered", "AG", "self", identity=("agent",))      # ... and an agent's key
-NDA = add("aND", "S1", "ND", ("p1",), ("S1",))                         # ND is a key of p1's roster ...
-NDR = ST.offer("rn", "ND", "ND", "registered", "ND", "self", identity=("node",))        # ... and a node's key
+# a key's kind on a list is asked of the row that adds it (KEY_KIND.md 5c): AG and ND are added to p1's list by rows that NAME their own records,
+# so each is a machine's key there, and its own. Added by a row that does not name the record (AGA0, NDA0), the same key is p1's device
+AGR = ST.offer("rg", "AG", "AG", "registered", "AG", "self", identity=("agent",))      # AG says it is an agent's key
+NDR = ST.offer("rn", "ND", "ND", "registered", "ND", "self", identity=("node",))        # ND says it is a node's key
+AGA0 = add("aAG", "S1", "AG", ("p1",), ("S1",))
+NDA0 = add("aND", "S1", "ND", ("p1",), ("S1",))
+AGA = dict(AGA0, names=tuple(AGA0["names"]) + ("rg",))
+NDA = dict(NDA0, names=tuple(NDA0["names"]) + ("rn",))
 # the devices of p1 the world names: (rows, names that put them in every row's past)
 WORLDS = {
     "first": ([], (), "p1"),
@@ -82,6 +86,8 @@ WORLDS = {
     "two": ([P1B, X1B], ("a1b", "x1b"), "p1b"),
     "agent": ([AGA, AGR], ("aAG", "rg"), "AG"),
     "node": ([NDA, NDR], ("aND", "rn"), "ND"),
+    "agent_unnamed": ([AGA0, AGR], ("aAG", "rg"), "AG"),
+    "node_unnamed": ([NDA0, NDR], ("aND", "rn"), "ND"),
 }
 EVA = evict("e1a", "S1", "p1", ("p1b", "p1c"), ("a1c",))              # p1 evicted by p1's two other keys
 RVA = KE.revoke("rv1", "p1", None, ("a1c",))      # p1 revoked itself, no moment stated (revoke-all)
@@ -210,6 +216,11 @@ def case(name, build, query, unnamed=None, **want):
     unnamed = dict(unnamed or {})
     if "agent" in want: want.setdefault("node", want["agent"])
     if "agent" in unnamed: unnamed.setdefault("node", unnamed["agent"])
+    # ... and the same key added by a row that does not name its record acts as any device of the person does
+    for w in ("agent_unnamed", "node_unnamed"):
+        if "agent" in want and "live" in want:
+            want.setdefault(w, want["live"])
+            if "live" in unnamed: unnamed.setdefault(w, unnamed["live"])
     CASES.append((name, build, query, want, unnamed))
 
 
@@ -385,6 +396,55 @@ def countersigned_by_officer(kind):
     return [SO, O2, SA, AA2, A1X, A1XB, B1X, atd], "atd"
 case("a countersign by the officer's own other device decides nothing: concluded, not in force", countersigned_by_officer, "force",
      first=T, live=F)
+
+
+# ---- a device the room has seated as an agent: no act of its person there (KEY_KIND.md 5b) ------------------------------------
+# The cases above, the person's device seated by the room's count as an agent before the acts. The seating is the head every act names. The add
+# to the person's list names no record of the key, so the key is the person's device everywhere but in this room
+def seated(build, key, admitter="p2", others=("p3", "p4"), room_="g", last="g"):
+    ags = ST.offer("ags", admitter, key, "agent", room_, "group", (last,), head=(last,), policy="community_invite", cosigners=tuple(others) + (key,))
+
+    def b(kind):
+        rows, q = build(kind)
+        out = []
+        for r in rows:
+            if r.get("head") == (last,): r = dict(r, head=("ags",), names=tuple("ags" if n == last else n for n in r["names"]))
+            if r["kind"] == "withdraw" and r.get("target") == last: r = dict(r, names=tuple(r["names"]) + ("ags",))    # a lay-down names the newest head
+            out.append(r)
+            if r["id"] == last: out.append(ags)
+        return out, q
+    return b
+
+
+case("a takedown by its holder's device, which the room has seated as an agent: the key's own act, and it holds no duty",
+     seated(td_by("dev"), "p1b"), "concl", live=F)
+case("a takedown by the holder's first key, their device seated as an agent: the holder's", seated(td_by("first"), "p1b"), "concl", live=T)
+case("a release by the holder's device, seated as an agent, of the withhold the first key made: no act of the holder",
+     seated(release_by("first", "dev"), "p1b"), "concl", live=F)
+case("the review holder's device, seated as an agent, reverses a takedown: no act of the review holder",
+     seated(reconsider("p3", "dev"), "p1b"), "concl", live=F)
+case("a receipt from another holder's device, seated as an agent: no receipt of that holder, the act is not kept",
+     seated(receipted_by_device, "p2b", admitter="p1", others=("p3", "p4")), "force", live=F)
+
+
+# the official's device in an affiliation: a member's seat there by a row that has the key's own `agent` word in its past is a machine's place
+RO2 = ST.offer("ro2", "O2", "O2", "registered", "O2", "self", identity=("agent",))
+
+
+def countersigned_from_a_seat(signer, word):
+    def b(kind):
+        a1o = ST.offer("a1o", "A", ("O2",), "member", "a1", "group", ("a1b",) + (("ro2",) if word else ()), head=("a1b",), cosigners=("O2",),
+                       counted=ST.OFFICER)
+        atd = act("atd", TDK, "A", ("a1o",), ("b1",), obj="a1", of="b1", cosigners=(signer,))
+        return [SO, O2, a1_row(), A1B, RO2, a1o, B1, atd], "atd"
+    return b
+
+
+case("an affiliation's act countersigned by the official's device, which has a machine's seat there: no countersign of the official",
+     countersigned_from_a_seat("O2", True), "force", live=F)
+case("the same device, its seat given by a row that names no record of it: the official's countersign", countersigned_from_a_seat("O2", False),
+     "force", live=T)
+case("and the official countersigns under their first key beside the machine's seat", countersigned_from_a_seat("O", True), "force", live=T)
 
 
 # ---- an invitation: accepting it, declining it -------------------------------------------------------------------------------

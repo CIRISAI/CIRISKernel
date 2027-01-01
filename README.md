@@ -202,13 +202,14 @@ curl -sSfL https://github.com/leanprover/elan/releases/latest/download/elan-x86_
 ./elan-init -y --default-toolchain leanprover/lean4:v4.14.0
 ```
 
-Then, from the repository root, `./check.sh`. It runs seventy-three steps one after another and prints one line per
-step: the proof build, sixty-one model checks, seven checks of the data and tools (the pinned family table, the
+Then, from the repository root, `./check.sh`. It runs 123 steps one after another and prints one line per
+step: the proof build, 111 model checks, seven checks of the data and tools (the pinned family table, the
 divergence list, the fixtures, the plants' targets, and the three tables about this repository in
 [`data/`](data/README.md)), three crate steps and one TLA+ step. The proof step compiles
 the thirty-four proof files and prints
 `proofs: 34 files, 771 theorems reported, 5106 declarations audited, plant caught, rc=0` in about half a minute.
-Some checks use three worker processes. `CHECK_LOGS=<dir> ./check.sh` keeps the run: every step's output, time and
+Some checks use three worker processes. In CI the steps run as six jobs, one a shard (`CHECK_SHARD=<name>`;
+`./check.sh --list` prints each step with its shard and runs nothing). `CHECK_LOGS=<dir> ./check.sh` keeps the run: every step's output, time and
 peak memory, and the versions of the tools that ran. One such run is in the repository:
 [`data/runs/`](data/runs/README.md).
 Nineteen files are carried from the parent's `formal/causal_order`. Sixteen are byte for byte the parent's at

@@ -90,7 +90,7 @@ jobs:
     needs: gate
     if: needs.gate.outputs.run == 'true' && github.event.pull_request.draft != true
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@1.95.0  # pinned: change it here and in ci.yml together
@@ -131,7 +131,9 @@ jobs:
     runs-on: ubuntu-latest
     # 2026-12-17: 1.5 minutes at 0.7.3; from 0.7.4 the generator runs the persons checks it writes from and every run on main
     # ran past 15 and was cancelled, with no step failed. Raised to 45 from the clock: a budget, not a fix.
-    timeout-minutes: 45
+    # 34 minutes with 0.17.0; 0.18.0's added worlds ran past the 45 this was set to, and the job was cancelled while it was still
+    # regenerating, before it compared anything. A budget until the generator's builders run apart from each other
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

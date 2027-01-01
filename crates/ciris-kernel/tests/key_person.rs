@@ -651,62 +651,41 @@ fn a_voice_keeps_its_rooms_apart_with_both_records_held() {
     assert_eq!(q.holders("key", &Obj::Row("vH".to_string()), None), set(&["rk:a0", "rk:b1"]));
 }
 
-struct HeldCut<'h> {
-    held: &'h [&'h TRow],
-}
-
-impl CutSpec<TRow> for HeldCut<'_> {
-    type Slot = J;
-    type Say = J;
-    common::elect_hooks!();
-    fn key_slot(&self, k: &String) -> J {
-        DictCut.key_slot(k)
-    }
-    fn on_slots(&self, r: &TRow) -> BTreeSet<J> {
-        DictCut.on_slots(r)
-    }
-    fn cuts_of(&self, r: &TRow) -> BTreeSet<J> {
-        DictCut.cuts_of(r)
-    }
-    fn says(&self, r: &TRow) -> J {
-        DictCut.says(r)
-    }
-    fn need(&self, r: &TRow) -> usize {
-        DictCut.need(r)
-    }
-    fn rejects(&self, r: &TRow) -> Vec<String> {
-        DictCut.rejects(r)
-    }
-    fn is_voice_for(&self, cosign: &TRow, cut: &TRow) -> bool {
-        DictCut.is_voice_for(cosign, cut)
-    }
-    fn held_records(&self) -> &[&TRow] {
-        self.held
-    }
-}
-
-/// A key's type is what any held record of it says (CC 3.1.3.2; check_key_person.py TYPE_CASES): an add under the untyped record of
-/// a voice concludes nothing where another record of the voice, typed agent, is held beside it, and concludes where none is.
+/// A voice is an agent's where EVERY first record of it that is read says so (`KEY_KIND.md` 5d; check_key_person.py): of two first
+/// records, one that is no word of the first key is enough for a person's list. The add under the record that says agent has only that
+/// record in its own past and concludes nothing, with the other record held or not. The add under the other record concludes, and
+/// stands with the record that says agent held beside it.
 #[test]
-fn a_voice_is_an_agents_where_any_held_record_says_so() {
+fn a_voice_is_an_agents_where_every_first_record_says_so() {
     let fx = fixture("key_person.json");
     let law = law_of(fx.at("law"));
     let case = fx
         .at("cases")
         .arr()
         .iter()
-        .find(|c| c.at("name").s().starts_with("same-room records disagreeing on agent typing, the second typed"))
+        .find(|c| {
+            c.at("name")
+                .s()
+                .starts_with("same-room records disagreeing on agent typing, the first typed: the voice has")
+        })
         .expect("the case");
     let refs: BTreeMap<String, String> =
         case.at("refs").obj().iter().map(|(k, v)| (k.clone(), v.s().to_string())).collect();
     let rows = rows_with_refs(case.at("rows").arr(), &refs);
-    let own: Vec<&TRow> = rows.iter().filter(|r| r.id == "vA" || r.id == "vA+1").collect();
-    let typed: Vec<&TRow> = rows.iter().filter(|r| r.id == "vB").collect();
-    let concluded = |held: &[&TRow]| {
-        let spec = HeldCut { held };
-        let c = conclude(own.iter().copied(), |p| seat_rule(p, &law, &spec, &|_| true), None);
-        c.concluded_id(&"vA+1".to_string())
+    let pick = |ids: &[&str]| -> Vec<&TRow> { rows.iter().filter(|r| ids.contains(&r.id.as_str())).collect() };
+    let concluded = |set: &[&TRow], id: &str| {
+        let c = conclude(set.iter().copied(), |p| seat_rule(p, &law, &DictCut, &|_| true), None);
+        c.concluded_id(&id.to_string())
     };
-    assert!(concluded(&[]));
-    assert!(!concluded(&typed));
+    // `vA` says agent, `vB` does not. The add under `vA`: nothing, alone and with the other record held
+    assert!(!concluded(&pick(&["vA", "vA+1"]), "vA+1"));
+    assert!(!concluded(&pick(&["vA", "vA+1", "vB"]), "vA+1"));
+    // the add under `vB`: concluded, alone and with the record that says agent held
+    assert!(concluded(&pick(&["vB", "vB+1"]), "vB+1"));
+    assert!(concluded(&pick(&["vA", "vB", "vB+1"]), "vB+1"));
+    // and it stands there: the room key is on the voice's list
+    let set = pick(&["vA", "vB", "vB+1"]);
+    let c = conclude(set.iter().copied(), |p| seat_rule(p, &law, &DictCut, &|_| true), None);
+    let q = Seats::new(&c, &law, &DictCut, None);
+    assert!(q.holders("key", &Obj::Row("vB".to_string()), None).contains("rk:b1"));
 }

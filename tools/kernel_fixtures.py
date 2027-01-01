@@ -1316,6 +1316,13 @@ def next_names_cases():
         assert ST.next_change_names(NN.world(rows), "S", removing) == (heads, cites), name
         out.append({"name": name, "rows": with_refs(rows, refs), "refs": refs, "obj": "S", "removing": list(removing), "own": None,
                     "heads": heads, "cites": cites})
+        # a list with a second first record (`R`) is asked by that record too, and names the same rows (KEY_KIND.md 5d): whichever
+        # of the two is the list's head, one of the two asks is by the record that is not
+        if any(r["id"] == "R" for r in rows):
+            refs = {}
+            assert ST.next_change_names(NN.world(rows), "R", removing) == (heads, cites), name
+            out.append({"name": name + " (asked by the other first record)", "rows": with_refs(rows, refs), "refs": refs, "obj": "R",
+                        "removing": list(removing), "own": None, "heads": heads, "cites": cites})
     for name, rows, removing, own, heads, cites, _after in NN.OWN:
         refs = {}
         assert ST.next_change_names(NN.world(rows), "S", removing, own) == (heads, cites), name
@@ -1941,10 +1948,11 @@ def founding_cases():
 
 def founding_refusal_cases():
     """check_duty_seats.py's FOUNDING_CASES and HELD_CASES (CC 4.5.4 "What the five lines give"): a community's founding record
-    refused whole or standing. Each case: its rows, the key records the reader holds beside them (`held`), the record's id, and
-    the reading `want`: the refusal's token, `stands`, or `stands_no_moderator` (the record stands, carries no `duty_holders`
-    member and is no lone founder's: its listed signers are members and nobody holds `moderate` through it). The record's past
-    is the rows it names. tests/founding_refusal.rs replays it through seat::founding_reading."""
+    refused whole or standing. Each case: its rows, the record's id, and the reading `want`: the refusal's token, `stands`, or
+    `stands_no_moderator` (the record stands, carries no `duty_holders` member and is no lone founder's: its listed signers are
+    members and nobody holds `moderate` through it). The record's past is the rows it names: a HELD_CASES record is written
+    naming the rows of its past (a key's kind is asked of the record's own past, KEY_KIND.md 5f; `held` stays in the fixture,
+    empty, for the replay's shape). tests/founding_refusal.rs replays it through seat::founding_reading."""
     import check_duty_seats as DS
     ST = DS.ST
 
@@ -1957,20 +1965,20 @@ def founding_refusal_cases():
         P = [q for q in rows if q["id"] in g["names"]]
         refs = {}
         out.append({"name": name, "rows": with_refs(rows, refs), "held": [], "refs": refs, "record": "g", "want": reading(g, P)})
-    for name, held, g, _want in DS.HELD_CASES:
+    for name, past, g, _want in DS.HELD_CASES:
         refs = {}
-        with ST.holding(held):
-            want = reading(g, [])
-        out.append({"name": name, "rows": with_refs([g], refs), "held": with_refs(list(held), refs), "refs": refs,
-                    "record": g["id"], "want": want})
+        g2 = dict(g, names=tuple(g["names"]) + tuple(q["id"] for q in past if q["id"] not in g["names"]))
+        out.append({"name": name, "rows": with_refs(list(past) + [g2], refs), "held": [], "refs": refs,
+                    "record": g2["id"], "want": reading(g2, list(past))})
     return {"cases": out, "law": key_person_cases()["law"]}
 
 
 def key_kind_cases():
-    """check_key_kind.py's cases: a key's kind across its records (CC 8.3.4): the key ask, the person ask and the owner of a node, with the
-    rows the reader holds beside them (`held`). tests/key_kind.rs replays it in three arrival orders."""
+    """check_key_kind.py's cases: a key's kind, by its place (KEY_KIND.md draft 3): what a key's own word is (`words`), the places (`cases`: rows
+    and probes, each read in one pass and, where marked, with the passes) and a record's term (`terms`). tests/key_kind.rs replays it in three
+    arrival orders."""
     import check_key_kind as KK
-    assert not KK.problems_of_cases() and not KK.id_problems() and not KK.trace_problems()
+    assert not KK.problems()
     out = KK.fixture(with_refs)
     out["law"] = key_person_cases()["law"]
     return out

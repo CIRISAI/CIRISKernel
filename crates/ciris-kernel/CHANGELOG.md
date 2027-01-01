@@ -1,5 +1,111 @@
 # Changelog — ciris-kernel
 
+## [0.18.0]
+
+Pinned text: CIRISConstitution `v1.0-rc24` (`c44b7c16`), as 0.17.0, read with the Constitution's ruling of 2026-12-31 (UTC) on a key's kind
+(CIRISConstitution#335: derived, ahead of its next edition, and departing from the tag's sentences on purpose). CIRISVerify reads the same
+rule from 27.4.1.
+
+**What a user notices.** Nothing with the apps as released.
+
+**Changed: a key's kind is read at its place** (`KEY_KIND.md`; CC 8.3.4 "A key's kind across its records", CC 2.4.1.1, CC 2.6.1.7,
+CC 3.2 "Who owns a key"). A key is a machine's (a node's, an agent's) in a place where the row that gives it that place is the key's own
+word that it is one, or has that word in its past. A row the key signs in that place is read with the place's kind. A word that the placing
+row neither is nor has in its past changes nothing there, whenever it is held or signed later, and no end of a key is read for its kind.
+Until now a key was a machine's wherever any record of it was held (0.9 to 0.16), and since 0.17.0 the name of a person or a voice only
+where the record stood against the ends of its first key. So a key that signed as its person (an admission, a removal, a vote) and says
+afterwards that it is a machine's takes nothing back, whichever of the person's devices it is and whether or not it was taken off the list.
+
+- **A seat in a room.** A key seated by a row with none of its words in that row's past holds a person's seat, whatever is held beside it;
+  the room ends such a seat by its count. A member whose seating row has its `agent` word in its past is on the roster and in no count
+  (`Seats::placed`, `Seats::kinds_of`); with its `node` word, seated in no room but an infrastructure community, as before.
+- **A device on a list.** A key added by a row with no word of the key in its past is the person's device. Where the adding row has the
+  key's word in its past the key is its own: no voice of the person, none of the person's keys (`seat::person_keys`), in no count of the list.
+- **The first key of a list.** A list whose first record is no word of its first key is a person's list and stays one, whatever the first
+  key signs later. Of several first records of one key, one that is no word is enough, whichever has the lesser id: they are read together.
+- **A room's founding record.** Its signers and duty entries are read at the record: a key is a machine's there where the record's own
+  past holds its word (`seat::founding_reading`, which takes the record's own past and nothing beside it).
+- **The owner of a key.** The owner is a person at the binding where the binding has no word of the owner in its past (`seat::live_owner`).
+- **A record's term.** A `user` or `accord_holder` record with the key's own machine record in its own past concludes nothing; any other
+  record covers as its bytes say (`key_end`).
+- **An agent's consent, a room's lock, a family's lone admission, the persons of an MLS group, a deferral seat**: each asks the seat or the
+  row that gives it. An agent's removal from a member's seat is read from the seat at the removal's own heads.
+- **Two rows that give one key the same seat**: a machine's place only where every one of them gives one.
+- **An agent's seat is never given to a seated person** (CC 4.5.4): an admission of scope `agent` concludes nothing where a key it seats
+  holds a member's or a founder's seat in that room that is a person's place. The room ends that seat by its removal first.
+- **The names of a list's next change** (`seat::next_change_names`) hold every first record of the list that is held and is not in the
+  tips' past, and the function takes a list named by any of its first records.
+- **A one-day window's count** leaves out the same keys a counted row does: an agent's seat, a node's seat, a member's seat that is an
+  agent's place, and on a list a key whose place is a machine's. Before, it left out the holders of an `agent` seat alone.
+- **`seat::person_at`** answers the key itself for a key whose every place on a list is a machine's (an agent's voice's own room key; a key
+  added by a row that has its word in its past), as the voices of a count already read it.
+
+**A key the room has seated as a machine signs there as itself** (`KEY_KIND.md` 5b; the Constitution's reading of 2026-12-31 for CC 4.5.4
+and CC 4.5.13). A key that a row in the past of a row has seated in that row's room as a machine (an `agent` seat, or a seat that the
+key's own word in its seating row's past makes a machine's place) gives that row nothing under a person's name: no voice, no answer, no
+act and no content of the person whose list names it, whether or not that seat still stands. The kernel reads the first three; the
+author of content is a host's to read, with `seat::machine_seated_in`. In a room that never seated it so, it is read by its place
+on the list. The seating is read at the row's own past, so a seating that arrives later takes no voice from a row already signed. The
+base stays by the list: a seat such a key holds in a person's place counts as its person's, so the person has one voice and never two.
+Up to 0.17.0 an agent's key never spoke for the person whose list named it, by its seat over any room or by any held record of it; the
+place rule takes the held record away, and this keeps the room's own agent out of every count, window, election and duty of that room.
+The crate reads it in the count of a counted row, a lift, a count's receipt, a window's answers, a duty holder's lone act and its receipt, a
+countersignature, a moderator election (a ballot, a decline, the rows of its window) and `seat::persons_over` (what the moderation
+readings and a host compare two keys by). Not read so in this release (`KEY_KIND.md` 5b lists the seven limits): the taking back of a
+person's row by another key of that person (the key's own resignation from the room ends that person's seat there too), an acceptance of a seat, a grant placed at the room, an affiliation's officers; a vote on a
+row of its own is read at the past of the row that counts it; a key no list names keeps 0.17.0's reading of a member's seat it also
+holds; once a machine's seat has ended the call group still reads the key as its person's device; a key two lists hold takes no machine's
+seat by an acceptance on a row of its own; and a further key of a seated agent, on a person's list, still speaks there as that person.
+
+**A row that says nothing of the key it seats** (`KEY_KIND.md`, "A silent seating row"; `ADOPTING.md`). Producers wrote admissions of agents
+before 0.18.0 with no record of the agent in their past. A host states the scope of such a row from every first record of the key it holds, so
+that an agent already seated does not get a vote with this release. The kernel reads such rows itself in the release after.
+
+**The call group: a machine's seat is the key's own** (`mls`; CC 4.5.4 "in a scope of its own", CC 3.1.4 "the signer is the member whose
+leaf it is"). The key that holds an `agent` seat, or a member's seat that is an agent's place, is a leaf by its own vouch under its own
+name, whoever lists it, and no person is read in by a machine's seat, an agent's or a node's. With a key's kind read by its place, the
+roster read by the list alone would have made the person whose list names an agent's key a person of the room's roster.
+
+**New.** `seat::word_of` (a row as a key's own word), `seat::kinds_at` (a key's kinds at the row that places it: what a host fills a
+caller's fact of a key's kind from), `seat::kinds_at_in` (the same from a row with its past alone, for a host that states a seating
+row's scope itself), `Seats::kinds_of`, `Seats::placed`, `seat::machine_seated_in` (whether a row among the rows given has seated a
+key in a room as a machine: what a host asks for a statement placed at that room that the key signs under a person's name).
+
+**What a host does** (ADOPTING, "A key's kind, by its place").
+- Take the middle pass of 0.17.0 out. `seat::needs_middle_pass` answers `false` and `Links::ends_only` reads nothing; both stay for this one
+  release so that a host that wired the pass compiles, and go in the next.
+- Stop filling `CutSpec::held_records`: nothing reads it. `seat::is_machine_key`, `seat::is_machine_person` and `seat::machine_of_person`
+  stay for this one release and answer only whether the key has a word among the rows.
+- Give `seat::founding_reading` and `seat::founding_entries` the record's own past.
+- A fact kept of a seated key (the subject is an agent) is read from `Seats::kinds_of`, never from a record that is merely held.
+- A host that gives a seating row its scope itself (the signed bytes state none) states `agent` exactly where `seat::kinds_at_in`
+  answers `agent` at that row, and never from a record that is merely held or held later.
+- A row that gives a machine its place names the machine's word: its `node` or `agent` record, or the owner-binding it cosigned. Without it
+  the entry gives a person's place, or for a node listed in an infrastructure founding nothing.
+- A statement placed at a room that a key signs under a person's name is not that person's where
+  `seat::machine_seated_in(rows, law, spec, room, key)` answers true over the statement's own past. The kernel reads a voice, an answer
+  and a person's act so itself; the author of content it does not.
+
+**What it costs** (the Constitution's words, shortened). A machine whose rows never carry its word reads as a person's, as a fresh `user`
+key does. A key can read as a person's in one room and a machine's in another. A key seated as a person's whose word turns up later
+keeps that seat until the room removes it.
+
+**Not in this release.** A key that has a person's record and a room record, read once per room (the next release). The keys an owner adds
+to an agent. A seat of scope `agent` is an agent's seat whether or not its row has the key's word in its past: it gives no person's place
+and no vote. The `agent` fact of a withdrawal's target stays a host's fact from `seat::agent_keys`.
+
+**The reference model.** `seat.word_of`, `seat.kinds_at`, `Seats.kinds_of`, `Seats.placed`, `seat.placed_at`, `seat.agent_places`;
+`seat.kinds_at_in`, `seat.person_seated`; `seat.one_head_state` carries what every first record of a list says. `check_key_kind.py` is
+rewritten: 14 words, 76 places (each in three orders, in one pass and with the device links), 7 terms, 24 planted breaks. The standing
+rule, `STANDING`, `LINK_ENDS` and the middle pass are gone.
+A place that lands after a day is given by the request or the proposal, never by the landing: one case each in `check_roster_change.py`
+(a key added to a list) and `check_family_lone_admit.py` (41c4).
+
+**A test that had gone quiet.** The unit test that holds a window's two readings of a base equal
+(`prefilled_scopes_answer_as_scopes_read_when_asked`) seated no agent from 0.13.0 on: the lock stopped its admission, so a base that kept
+the agents read the same as one that left them out. It now states that the lock is not read, seats a key as an agent and then as a
+member, and fails unless more than 200 of its rooms have such a key.
+
 ## [0.17.0]
 
 Pinned text: CIRISConstitution `v1.0-rc24` (`c44b7c16`), as 0.16.4. Found by the review of CIRISPersist.
