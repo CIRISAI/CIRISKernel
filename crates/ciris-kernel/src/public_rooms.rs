@@ -35,7 +35,7 @@
 //! viewer stands (`public_rooms.stream_grant` is [`crate::key_grant::concludes`]: a viewer is granted no key, and the grant to a recipient
 //! with no seat is refused as before, `key_grant_recipient_not_seat`).
 
-use crate::audience::{receives, AudienceRow, Placed, Placement, PersonsOf};
+use crate::audience::{receives, AudienceRow, PersonsOf, Placed, Placement};
 use alloc::collections::BTreeSet;
 use alloc::vec::Vec;
 
@@ -257,9 +257,18 @@ pub fn in_room<R: AudienceRow>(room: &R::Id, row: &R, placed: &Placed<R::Id, R::
     matches!(placed, Placed::Placed(Placement::TargetedRoom, _)) && row.room() == Some(room)
 }
 
+/// Who asks: the key of the node that asks, its owner as [`crate::audience::receives`] reads one, and the persons it reads.
+pub struct Asker<'a, K> {
+    /// The key that asks.
+    pub key: &'a K,
+    /// Its owner, if it has a live one ([`crate::seat::live_owner`]).
+    pub owner: Option<&'a K>,
+    /// The persons, as [`crate::audience::receives`] reads them.
+    pub person: &'a PersonsOf<'a, K>,
+}
+
 /// Whether `asker` may read `row` of the room, asked at a node `node_serves` says is (or is not) a member's ([`serves`]). `placed` is
-/// [`crate::audience::place`]'s answer for the row, and `person`, `asker_owner` are what [`crate::audience::receives`] reads. The reference
-/// is `public_rooms.may_read`.
+/// [`crate::audience::place`]'s answer for the row. The reference is `public_rooms.may_read`.
 ///
 /// Every row placed in a public room is read by anyone who asks a member's node ("A non-member ... may read the content and the roster by
 /// asking a member's node", CC 3.2; "The only plaintext bodies at community scope are an authorized `infrastructure` community's and a
@@ -270,16 +279,14 @@ pub fn may_read<R: AudienceRow>(
     room: &R::Id,
     row: &R,
     placed: &Placed<R::Id, R::Key>,
-    asker: &R::Key,
-    asker_owner: Option<&R::Key>,
-    person: &PersonsOf<'_, R::Key>,
+    asker: &Asker<'_, R::Key>,
     node_serves: bool,
 ) -> Read {
     let Placed::Placed(_, audience) = placed else { return Read::No(NotRead::NotPlaced) };
     if reading == Reading::Anyone && in_room(room, row, placed) {
         return if node_serves { Read::OnAsk } else { Read::No(NotRead::NotAMembersNode) };
     }
-    if receives(audience, asker, person, asker_owner) {
+    if receives(audience, asker.key, asker.person, asker.owner) {
         Read::ByAudience
     } else {
         Read::No(NotRead::NotAudience)
@@ -387,7 +394,12 @@ pub fn listing_shown<I: Ord + Clone, K: Ord>(
         .into_iter()
         .filter(|id| {
             regards.iter().any(|r| {
-                r.about_room && trust.contains(&r.signer) && r.positive && !r.withdrawn && r.at_federation && r.names.contains(id)
+                r.about_room
+                    && trust.contains(&r.signer)
+                    && r.positive
+                    && !r.withdrawn
+                    && r.at_federation
+                    && r.names.contains(id)
             })
         })
         .collect()

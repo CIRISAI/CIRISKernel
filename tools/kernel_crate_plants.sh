@@ -3850,12 +3850,12 @@ plant 'public rooms: of two live listings only the first stands (listing_pick_on
     live.sort();
     live.truncate(1);
     live'
-plant 'public rooms: a regard by a key outside the trust set lists the room (regard_outside_trust)' src/public_rooms.rs 'r.about_room && trust.contains(&r.signer) && r.positive' 'r.about_room && r.positive'
-plant 'public rooms: a regard not at federation scope lists the room (regard_not_federation)' src/public_rooms.rs '&& !r.withdrawn && r.at_federation && r.names.contains(id)' '&& !r.withdrawn && r.names.contains(id)'
-plant 'public rooms: a negative regard lists the room (regard_negative)' src/public_rooms.rs 'trust.contains(&r.signer) && r.positive && !r.withdrawn' 'trust.contains(&r.signer) && !r.withdrawn'
-plant 'public rooms: a withdrawn regard lists the room (regard_withdrawn)' src/public_rooms.rs 'trust.contains(&r.signer) && r.positive && !r.withdrawn' 'trust.contains(&r.signer) && r.positive'
-plant 'public rooms: a regard about another subject lists the room (regard_any_room)' src/public_rooms.rs 'r.about_room && trust.contains(&r.signer)' 'trust.contains(&r.signer)'
-plant 'public rooms: a regard that names no live listing lists it (regard_stale)' src/public_rooms.rs '&& r.at_federation && r.names.contains(id)' '&& r.at_federation'
+plant 'public rooms: a regard by a key outside the trust set lists the room (regard_outside_trust)' src/public_rooms.rs '&& trust.contains(&r.signer)' ''
+plant 'public rooms: a regard not at federation scope lists the room (regard_not_federation)' src/public_rooms.rs '&& r.at_federation' ''
+plant 'public rooms: a negative regard lists the room (regard_negative)' src/public_rooms.rs '&& r.positive' ''
+plant 'public rooms: a withdrawn regard lists the room (regard_withdrawn)' src/public_rooms.rs '&& !r.withdrawn' ''
+plant 'public rooms: a regard about another subject lists the room (regard_any_room)' src/public_rooms.rs 'r.about_room' 'true'
+plant 'public rooms: a regard that names no live listing lists it (regard_stale)' src/public_rooms.rs '&& r.names.contains(id)' ''
 plant 'public rooms: a non-member'\''s row in the room is an item (item_any_signer)' src/public_rooms.rs '    signer_on_roster && in_room(room, row, placed)' '    in_room(room, row, placed)'
 plant 'public rooms: a row at another scope that names the room is an item (item_any_scope)' src/public_rooms.rs '    signer_on_roster && in_room(room, row, placed)' '    signer_on_roster && (in_room(room, row, placed) || row.names().contains(room))'
 plant 'public rooms: an outside reply is shown to everyone (reply_shown_to_all)' src/public_rooms.rs '    trust.contains(author) || rosters_read.iter().any(|r| r.contains(author))' '    true'

@@ -6,7 +6,7 @@
 #![allow(clippy::type_complexity)]
 
 use crate::common::{fixture, report, J};
-use ciris_kernel::audience::{is_owner_binding, place, AudienceRow, Joins, Placed, Placement, PersonsOf};
+use ciris_kernel::audience::{is_owner_binding, place, AudienceRow, Joins, PersonsOf, Placed, Placement};
 use ciris_kernel::public_rooms::*;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -156,7 +156,11 @@ fn answer(fn_name: &str, a: &[J]) -> J {
     let w_arg = |i: usize| a.get(i).cloned().unwrap_or_else(empty_w);
     match fn_name {
         "reads" | "membership_of" | "declaration_refused" => {
-            let (rec, later) = if fn_name == "declaration_refused" { (&a[0], &J::Null) } else { (&a[0], a.get(1).unwrap_or(&J::Null)) };
+            let (rec, later) = if fn_name == "declaration_refused" {
+                (&a[0], &J::Null)
+            } else {
+                (&a[0], a.get(1).unwrap_or(&J::Null))
+            };
             let (f, l) = versions(rec, later);
             let lv: Vec<Version<'_>> = l.iter().map(|x| x.v()).collect();
             match fn_name {
@@ -252,7 +256,8 @@ fn answer(fn_name: &str, a: &[J]) -> J {
                     let keys = |_: &String| BTreeSet::new();
                     let person = PersonsOf { voice: &voice, keys: &keys };
                     let p = placed(&row, w);
-                    let got = may_read(reading, &room, &row, &p, &asker, owner.as_ref(), &person, node_serves.is_ok());
+                    let who = Asker { key: &asker, owner: owner.as_ref(), person: &person };
+                    let got = may_read(reading, &room, &row, &p, &who, node_serves.is_ok());
                     J::Bool(matches!(got, Read::OnAsk | Read::ByAudience))
                 }
                 "acceptance_counts" => {
@@ -294,7 +299,10 @@ fn answer(fn_name: &str, a: &[J]) -> J {
                     let entries: Vec<AgeEntry> = a[2]
                         .arr()
                         .iter()
-                        .map(|e| AgeEntry { adult: e.at("band").s() == "adult", own_declaration: e.at("by").s() == "self" })
+                        .map(|e| AgeEntry {
+                            adult: e.at("band").s() == "adult",
+                            own_declaration: e.at("by").s() == "self",
+                        })
                         .collect();
                     match public_seat(reading, &entries) {
                         Ok(()) => list(&["seat"]),
