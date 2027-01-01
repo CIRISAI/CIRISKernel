@@ -3221,7 +3221,8 @@ def election_folded(b_, have, P, past, obj, E):
     idok = lambda q: "ballot_id_unread" in MUT or "ballot_any_election" in MUT or \
         election_id([x for x in P if past(x["id"], q["id"])], past, obj) == E
     gone = {w["target"] for w in wds if w["target"] in by and by[w["target"]]["kind"] == "ballot"
-            and w["signer"] == by[w["target"]]["signer"] and (kv is None or kv(w["id"], w["signer"]))}
+            and (w["signer"] == by[w["target"]]["signer"] if "election_ballot_back_by_key" in MUT        # MUTATION: only the key that cast it takes a ballot back
+                 else same_author(by, lambda a, b: past(a["id"], b["id"]), w, by[w["target"]])) and (kv is None or kv(w["id"], w["signer"]))}
     if "withdrawal_revives" in MUT:      # MUTATION: a withdrawal that is itself withdrawn withdraws nothing
         dead = {w["target"] for w in P if w["kind"] == "withdraw" and w.get("target") in {x["id"] for x in wds}}
         gone = {w["target"] for w in wds if w["id"] not in dead and w["target"] in by and by[w["target"]]["kind"] == "ballot"

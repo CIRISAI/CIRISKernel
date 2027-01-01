@@ -170,6 +170,12 @@ case("B10", "a device the room has seated as an agent casts no ballot of its per
 case("B11", "that person still votes under their own key: C has C, D, E",
      d2world([wb("bd", "D", "C", names=_ND2)]), MOD("C"), "R9")
 _bdD = wb("bd", "D", "C", names=_ND2)
+# a ballot is taken back from any live device of its voter (CC 4.5.13), here D's ballot for C from D's second device d2, which the room has not seated
+_b5 = [wb("ba", "A", "B"), wb("bb", "B", "B"), wb("bc", "C", "C"), wb("be", "E", "C")]
+_bdn = wb("bd", "D", "C", names=("lm", "ad2"))
+case("B14", "D's ballot is the third for C", [SD, D2, GD, LM] + _b5 + [_bdn, acc("ec", "C", ids(_b5) + ("bd",), names=("lm", "ad2"))] + WIN, MOD("C"), "R9")
+case("B15", "D's other device takes it back: B 2, C 2", [SD, D2, GD, LM] + _b5 + [_bdn, ST.withdraw("wbd", "d2", "bd", ("bd", "ad2")),
+     acc("ec", "C", ids(_b5) + ("bd", "wbd"), names=("lm", "ad2"))] + WIN, NOMOD("C"), "R9")
 _w2 = lambda ns: [dict(r, names=tuple(r["names"]) + tuple(ns)) if r["kind"] == "ewin" else r for r in window(signer="d2")]
 case("B12", "the ballot window's rows signed by that device are no member's, its seating as an agent in their past: the window is not run, C is not seated",
      [SD, D2, GD, AGD2, LMD2] + B5D2 + [_bdD, acc("ec", "C", ids(B5D2) + ("bd",), names=_ND2, head=("agd",))] + _w2(_ND2),
@@ -620,6 +626,7 @@ PLANTS = [
     ("lock_any_kind", "lock_any_kind", "R28 every kind of room locked"),
     ("agent_holder_counted", "agent_holder_counted", "R26 a registered agent's duty seat holds the duty"),
     ("seated_agent_speaks", "seated_agent_speaks", "R9 a device the room has seated as an agent casts its person's ballot"),
+    ("election_ballot_back_by_key", "election_ballot_back_by_key", "R9 a ballot is taken back only under the key that cast it"),
     ("shortcut_agent_unread", "shortcut_agent_unread", "R26 an agent-only founding takes the shortcut (not locked)"),
     ("late_decline_unseats", "late_decline_unseats", "R22 a decline that has the acceptance in its past unseats it"),
     ("concurrent_decline_unread", "concurrent_decline_unread", "R22 a decline concurrent with the acceptance seats"),
