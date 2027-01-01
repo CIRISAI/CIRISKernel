@@ -14,14 +14,19 @@ PAGE, ROUND, CEIL, TRACE = "antientropy.page_limit", "antientropy.round_secs", "
 TARGET = "redundancy.target_holders"
 
 
-def D(key, value, *voices, root="R1", heads=("b1",), at=0):
-    """A durable row: the keys whose statements are held."""
-    return (root, "durable", key, value, None, heads, voices, at * HR, None)
+def D(key, value, *voices, root="R1", heads=("b1",), at=0, target=None):
+    """A durable row: the keys whose statements are held; `target`: the lasting row it replaces."""
+    return (root, "durable", key, value, None, heads, voices, at * HR, None, target)
+
+
+def X(key, target, *voices, root="R1", heads=("b1",), at=0):
+    """A withdrawal of a lasting row: the keys whose statements are held."""
+    return (root, "withdrawal", key, None, None, heads, voices, at * HR, None, target)
 
 
 def E(key, value, signer="a", hours=1, at=0, root="R1", heads=("b1",)):
     """An emergency relief by one holder, valid for `hours` after `at` (hours)."""
-    return (root, "emergency", key, value, signer, heads, (), at * HR, (at + hours) * HR)
+    return (root, "emergency", key, value, signer, heads, (), at * HR, (at + hours) * HR, None)
 
 
 def L(w=None, accepted=True, **more):
@@ -58,7 +63,7 @@ SETTING = [
     ("a relief stands until the last instant before valid_until", L(), {"e": E(PAGE, 10, hours=72)}, 71, PAGE, {}, ALL, (10, True)),
     ("a relief of more than 72 hours concludes nothing", L(), {"e": E(PAGE, 10, hours=73)}, 0, PAGE, {}, ALL, (500, False)),
     ("a relief of exactly 72 hours stands", L(), {"e": E(PAGE, 10, hours=72)}, 0, PAGE, {}, ALL, (10, True)),
-    ("a relief with no valid_until concludes nothing", L(), {"e": ("R1", "emergency", PAGE, 10, "a", ("b1",), (), 0, None)}, 0, PAGE, {}, ALL, (500, False)),
+    ("a relief with no valid_until concludes nothing", L(), {"e": ("R1", "emergency", PAGE, 10, "a", ("b1",), (), 0, None, None)}, 0, PAGE, {}, ALL, (500, False)),
     ("a relief that ends before it was asserted concludes nothing", L(), {"e": E(PAGE, 10, hours=-1, at=5)}, 0, PAGE, {}, ALL, (500, False)),
     ("a relief by a key no bundle in force seats concludes nothing", L(), {"e": E(PAGE, 10, signer="x")}, 0, PAGE, {}, ALL, (500, False)),
     ("a relief by a rotated holder's new key stands", L(W(bundles=(G, CA.ROT), tips=("r",))), {"e": E(PAGE, 10, signer="bx", heads=("r",))}, 0, PAGE, {}, ALL, (10, True)),
@@ -80,6 +85,31 @@ SETTING = [
      L(), {"e1": E(PAGE, 10, hours=72), "e2": E(PAGE, 20, at=10, hours=72), "e3": E(PAGE, 30, at=80, hours=10)}, 81, PAGE, {}, ALL, (30, True)),
     ("two reliefs asserted at one instant: neither is earlier, both stand, the more restrictive rules",
      L(), {"e1": E(PAGE, 20), "e2": E(PAGE, 10)}, 0, PAGE, {}, ALL, (10, True)),
+    # a relief's head: the holder of the bundle it names (CC 4.2.1, answer 1)
+    ("a relief by a holder of a sibling bundle in force that its head does not name concludes nothing",
+     L(W(bundles=TWO_KEYS, tips=("r", "s"))), {"e": E(PAGE, 10, signer="bx", heads=("s",))}, 0, PAGE, {}, ALL, (500, False)),
+    ("a relief by a holder of the sibling bundle it names stands",
+     L(W(bundles=TWO_KEYS, tips=("r", "s"))), {"e": E(PAGE, 10, signer="bx", heads=("r",))}, 0, PAGE, {}, ALL, (10, True)),
+    ("a relief that names a bundle not held waits", L(), {"e": E(PAGE, 10, heads=("b9",))}, 0, PAGE, {}, ALL, (500, False)),
+    # the owner's default may sit above the range; the range binds the value (answers 7, 9)
+    ("the owner's default above the range: a value in the range stands", L(), {"d": D(PAGE, 9000, "a", "b")}, 0, PAGE, {PAGE: 20000}, ALL, (9000, True)),
+    ("the owner's default above the range: a value above the range concludes nothing", L(), {"d": D(PAGE, 15000, "a", "b")}, 0, PAGE, {PAGE: 20000}, ALL, (20000, False)),
+    # a lasting row ends by a counted withdrawal, or is replaced by a lasting row that names it (CC 2.4.1.1 rule 0, answer 3)
+    ("a counted withdrawal ends a lasting row", L(), {"d": D(PAGE, 100, "a", "b"), "x": X(PAGE, "d", "a", "c", at=1)}, 0, PAGE, {}, ALL, (500, False)),
+    ("a withdrawal by one holder of three ends nothing", L(), {"d": D(PAGE, 100, "a", "b"), "x": X(PAGE, "d", "a", at=1)}, 0, PAGE, {}, ALL, (100, True)),
+    ("a replacement that stands ends the row it names and rules alone",
+     L(), {"d": D(PAGE, 100, "a", "b"), "n": D(PAGE, 300, "a", "b", at=1, target="d")}, 0, PAGE, {}, ALL, (300, True)),
+    ("a replacement that is short ends nothing", L(), {"d": D(PAGE, 100, "a", "b"), "n": D(PAGE, 300, "a", at=1, target="d")}, 0, PAGE, {}, ALL, (100, True)),
+    ("two lasting rows, neither naming the other, compose to the more restrictive",
+     L(), {"d": D(PAGE, 100, "a", "b"), "n": D(PAGE, 300, "a", "b", at=1)}, 0, PAGE, {}, ALL, (100, True)),
+    ("a withdrawal names a row of another key: it ends nothing",
+     L(), {"d": D(PAGE, 100, "a", "b"), "x": X(ROUND, "d", "a", "c", at=1)}, 0, PAGE, {}, ALL, (100, True)),
+    ("a withdrawal of a row of another root ends nothing",
+     L(R2=(W(), True)), {"d": D(PAGE, 100, "a", "b"), "x": X(PAGE, "d", "a", "c", at=1, root="R2")}, 0, PAGE, {}, ALL, (100, True)),
+    ("a withdrawal names a relief: the relief ends only at its valid_until",
+     L(), {"e": E(PAGE, 10, hours=10), "x": X(PAGE, "e", "a", "c", at=1)}, 0, PAGE, {}, ALL, (10, True)),
+    ("a withdrawn row whose withdrawal is itself withdrawn stays ended",
+     L(), {"d": D(PAGE, 100, "a", "b"), "x": X(PAGE, "d", "a", "c", at=1), "y": X(PAGE, "x", "a", "c", at=2)}, 0, PAGE, {}, ALL, (500, False)),
     # more than one root
     ("two roots both accepted: the more restrictive value",
      L(R2=(W(), True)), {"x": D(PAGE, 400, "a", "b"), "y": D(PAGE, 100, "a", "b", root="R2")}, 0, PAGE, {}, ALL, (100, True)),
@@ -108,12 +138,18 @@ STATES = [
     ("a relief by a stranger is not_holder", L(), {"x": E(PAGE, 10, signer="x")}, 0, {}, {"x": "not_holder"}),
     ("an overlong relief is ill_formed", L(), {"x": E(PAGE, 10, hours=100)}, 0, {}, {"x": "ill_formed"}),
     ("an expanding value is named", L(), {"x": D(PAGE, 900, "a", "b")}, 0, {}, {"x": "expands"}),
+    ("a durable row over a bundle not held waits", L(), {"x": D(PAGE, 100, "a", "b", heads=("b9",))}, 0, {}, {"x": "waits"}),
+    ("a relief over a bundle not held waits", L(), {"x": E(PAGE, 10, heads=("b9",))}, 0, {}, {"x": "waits"}),
+    ("a relief over a bundle held and not in force is replaced",
+     L(W(bundles=(G, nxt("b2", "a", "b", "d")), tips=("b2",))), {"x": E(PAGE, 10)}, 0, {}, {"x": "replaced"}),
+    ("a withdrawn row is named ended", L(), {"d": D(PAGE, 100, "a", "b"), "x": X(PAGE, "d", "a", "c", at=1)}, 0, {}, {"d": "ended", "x": "stands"}),
+    ("a range miss is kept and named", L(), {"x": D(CEIL, 0, "a", "b")}, 0, {}, {"x": "out_of_range"}),
     ("a short count is named", L(), {"x": D(PAGE, 100, "a")}, 0, {}, {"x": "short"}),
 ]
 
 PLANTS = ("unknown_key_kept", "expand_unread", "ttl_unread", "range_unread", "edge_unread", "head_unread", "one_tip", "stranger_relieves",
           "head_unread_relief", "no_expiry", "other_holder_blocks", "tie_blocks", "void_in_force", "window_unread", "least_restrictive",
-          "first_wins", "by_key_holder", "unconsumed_taken", "unconsumed_applied")
+          "first_wins", "by_key_holder", "withdrawal_unread", "replace_unread", "target_any_key", "target_any_form", "withdraw_one_voice", "head_signer_unread", "unconsumed_taken", "unconsumed_applied")
 
 
 def problems():

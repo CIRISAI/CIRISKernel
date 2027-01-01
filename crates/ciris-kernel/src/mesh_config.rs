@@ -99,6 +99,8 @@ pub enum Form {
     Durable,
     /// One holder's relief, bounded by `valid_until`.
     Emergency,
+    /// A withdrawal of a lasting row: counted as a lasting row is, it names its [`Row::target`] and carries no value.
+    Withdrawal,
 }
 
 /// A `mesh_config:{key}` row held, each of its statements verified by the host.
@@ -124,6 +126,8 @@ pub struct Row<I, K> {
     pub asserted_at: u64,
     /// An emergency row's `valid_until`.
     pub valid_until: Option<u64>,
+    /// The lasting row a withdrawal withdraws, or a lasting row replaces (M10).
+    pub target: Option<I>,
 }
 
 /// A root whose rows are handed in: its bundles, its reader, and whether an acceptance edge the node reads accepts it now.
@@ -162,6 +166,8 @@ pub enum State {
     RelievedAlready,
     /// A relief whose `valid_until` has come (M6).
     Expired,
+    /// A withdrawal that stands, or a lasting row that stands and names it as its target, has ended it (M10).
+    Ended,
     /// It stands.
     Stands,
 }
@@ -207,20 +213,36 @@ where
             let s = self.state_of(r, &out);
             out.insert(r.id.clone(), s);
         }
+        self.ended(out)
+    }
+
+    /// M10: a lasting row that a standing withdrawal, or a standing lasting row that names it as its target, ends. The target is a lasting row of the
+    /// same root and key. The reference is `mesh_config.ended`.
+    fn ended(&self, st: BTreeMap<B::Id, State>) -> BTreeMap<B::Id, State> {
+        let mut out = st.clone();
+        for r in self.rows {
+            let Some(t) = r.target.as_ref().filter(|_| st.get(&r.id) == Some(&State::Stands)) else { continue };
+            let Some(t) = self.rows.iter().find(|x| x.id == *t) else { continue };
+            if t.form == Form::Durable && t.root == r.root && t.key == r.key && out.get(&t.id) == Some(&State::Stands) {
+                out.insert(t.id.clone(), State::Ended);
+            }
+        }
         out
     }
 
     fn state_of(&self, r: &Row<B::Id, B::Key>, done: &BTreeMap<B::Id, State>) -> State {
         let Some(en) = entry(&r.key) else { return State::Refused };
         let Some(l) = self.lineages.get(r.root).filter(|l| l.accepted) else { return State::Unaccepted };
-        if !en.in_range(r.value) {
-            return State::OutOfRange;
-        }
-        if !self.default_of(en).map_or(false, |d| en.no_more_than(r.value, d)) {
-            return State::Expands;
+        if r.form != Form::Withdrawal {
+            if !en.in_range(r.value) {
+                return State::OutOfRange;
+            }
+            if !self.default_of(en).map_or(false, |d| en.no_more_than(r.value, d)) {
+                return State::Expands;
+            }
         }
         let tips = l.root.heads(l.rd).unwrap_or_default();
-        if r.form == Form::Durable {
+        if r.form != Form::Emergency {
             return match count_over(l.root, l.rd, &tips, &r.heads, &r.voices) {
                 Count::Counted => State::Stands,
                 Count::Short => State::Short,
@@ -228,22 +250,30 @@ where
                 _ => State::Replaced,
             };
         }
+        if r.heads.iter().any(|h| !l.root.holds(h)) {
+            return State::Waits;
+        }
+        let named: Vec<B::Id> = r.heads.iter().filter(|h| tips.contains(h)).cloned().collect();
+        if named.is_empty() {
+            return State::Replaced;
+        }
         let seated = l.root.halter_holders(&tips);
-        let Some(me) = r.signer.as_ref().and_then(|s| seated.get(s)) else { return State::NotHolder };
+        let at_heads = l.root.halter_holders(&named);
+        if !r.signer.as_ref().map_or(false, |s| at_heads.contains_key(s)) {
+            return State::NotHolder;
+        }
+        let me = r.signer.as_ref().and_then(|s| seated.get(s));
         let Some(until) =
             r.valid_until.filter(|u| r.asserted_at < *u && *u <= r.asserted_at.saturating_add(EMERGENCY_TTL_MS))
         else {
             return State::IllFormed;
         };
-        if !r.heads.iter().any(|h| tips.contains(h)) {
-            return State::Replaced;
-        }
         let blocked = self.rows.iter().any(|e| {
             e.id != r.id
                 && e.form == Form::Emergency
                 && e.root == r.root
                 && e.key == r.key
-                && e.signer.as_ref().and_then(|s| seated.get(s)) == Some(me)
+                && e.signer.as_ref().and_then(|s| seated.get(s)) == me
                 && e.asserted_at < r.asserted_at
                 && matches!(done.get(&e.id), Some(State::Stands) | Some(State::Expired))
                 && e.valid_until.map_or(false, |u| r.asserted_at < u)
@@ -262,7 +292,11 @@ where
         let en = entry(key)?;
         let default = self.default_of(en);
         let st = self.states();
-        let vals = self.rows.iter().filter(|r| r.key == key && st.get(&r.id) == Some(&State::Stands)).map(|r| r.value);
+        let vals = self
+            .rows
+            .iter()
+            .filter(|r| r.key == key && r.form != Form::Withdrawal && st.get(&r.id) == Some(&State::Stands))
+            .map(|r| r.value);
         let pick = match en.more_flow {
             Flow::Higher => vals.min(),
             Flow::Lower => vals.max(),

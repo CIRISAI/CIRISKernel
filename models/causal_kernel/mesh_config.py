@@ -5,8 +5,9 @@ over the rows held, the roots the node's owner accepted, and the facts the host 
 
 lineages   {root: (World, accepted)}: each root's bundles (accord_halt.World: rosters, tips in force, holder identity), and whether an acceptance
            edge this node reads accepts the root
-rows       {id: (root, form, key, value, signer, heads, voices, asserted_at, valid_until)}; form "durable" | "emergency"; a durable row has
-           `voices` (the keys whose statements are held) and no signer; an emergency row has `signer` (one holder) and a `valid_until`
+rows       {id: (root, form, key, value, signer, heads, voices, asserted_at, valid_until, target)}; form "durable" | "emergency" | "withdrawal";
+           a durable row has `voices` (the keys whose statements are held) and no signer, and may name a `target` durable row it replaces; a
+           withdrawal has `voices` and a `target` and no value; an emergency row has `signer` (one holder) and a `valid_until`
 registry   REGISTRY: {key: (min, max, owner_default, more_flow)}; None marks a cell the text leaves unstated
 owner      {key: the node owner's default} where the owner set one; else the registry's
 consumes   the keys this node holds a consumer processor for"""
@@ -30,7 +31,7 @@ REGISTRY = {
     "onion.mix_mean_delay_ms": (0, 60000, 2000, "lower"),
 }
 TTL_MS = 259200 * 1000       # mesh_config_emergency_ttl_secs, 72 h
-ROOT, FORM, KEY, VALUE, SIGNER, HEADS, VOICES, ASSERTED, UNTIL = range(9)
+ROOT, FORM, KEY, VALUE, SIGNER, HEADS, VOICES, ASSERTED, UNTIL, TARGET = range(10)
 
 
 def admission(r):
@@ -65,17 +66,27 @@ def wellformed_relief(r):
     return r[ASSERTED] < u <= r[ASSERTED] + TTL_MS
 
 
-def seated(w, k):
-    """One holder's key, among the holders of a bundle in force (any of them, as for a halt)."""
-    return any(k in w.rosters[b] for b in w.tips)
-
-
 def states(lineages, rows, now, owner):
     """Each row's state at this node: "stands", or the reason it concludes nothing (or is refused). The host passes `now`; the rule that a holder's
     relief on a key, while the same holder's earlier relief there was in force, concludes nothing is read in the order of `asserted_at`."""
     out = {}
     for r in sorted(rows, key=lambda r: (rows[r][ASSERTED], r)):
         out[r] = _state(lineages, rows, r, now, owner, out)
+    return ended(rows, out)
+
+
+def ended(rows, st):
+    """M10: a lasting row that a withdrawal, or a lasting row that names it as its target, ends, where that row stands by its own count. The target is a
+    lasting row of the same root and key. An end once counted is not undone by a later row that ends the row that ended it."""
+    out = dict(st)
+    for r, row in rows.items():
+        if st[r] != "stands" or row[TARGET] is None: continue
+        if row[FORM] == "withdrawal" and "withdrawal_unread" in MUT: continue
+        if row[FORM] == "durable" and "replace_unread" in MUT: continue
+        t = rows.get(row[TARGET])
+        if t is None or t[FORM] != "durable" and "target_any_form" not in MUT: continue
+        if "target_any_key" not in MUT and (t[ROOT], t[KEY]) != (row[ROOT], row[KEY]): continue
+        if out[row[TARGET]] == "stands": out[row[TARGET]] = "ended"
     return out
 
 
@@ -86,18 +97,22 @@ def _state(lineages, rows, r, now, owner, done):
     root, (w, accepted) = row[ROOT], lineages[row[ROOT]]
     if not accepted and "edge_unread" not in MUT: return "unaccepted"
     key = row[KEY]
-    if not in_range(key, row[VALUE]) and "range_unread" not in MUT: return "out_of_range"
-    if not no_more_flow(key, row[VALUE], default_of(key, owner)): return "expands"
-    if row[FORM] == "durable":
+    if row[FORM] != "withdrawal":
+        if not in_range(key, row[VALUE]) and "range_unread" not in MUT: return "out_of_range"
+        if not no_more_flow(key, row[VALUE], default_of(key, owner)): return "expands"
+    if row[FORM] in ("durable", "withdrawal"):
         if any(b not in w.rosters for b in row[HEADS]): return "waits"
         if set(row[HEADS]) != set(w.tips) and "head_unread" not in MUT: return "replaced"
         at = any if "one_tip" in MUT else all
+        if row[FORM] == "withdrawal" and "withdraw_one_voice" in MUT: return "stands" if row[VOICES] else "short"
         if not at(H.majority(w, b, row[VOICES]) for b in w.tips): return "short"
         return "stands"
     # emergency relief: one holder's row
-    if not seated(w, row[SIGNER]) and "stranger_relieves" not in MUT: return "not_holder"
-    if not wellformed_relief(row): return "ill_formed"
+    if any(b not in w.rosters for b in row[HEADS]) and "head_unread_relief" not in MUT: return "waits"
     if "head_unread_relief" not in MUT and not set(row[HEADS]) & set(w.tips): return "replaced"
+    at_heads = w.tips if "head_signer_unread" in MUT else [b for b in row[HEADS] if b in w.tips]
+    if not any(row[SIGNER] in w.rosters[b] for b in at_heads) and "stranger_relieves" not in MUT: return "not_holder"
+    if not wellformed_relief(row): return "ill_formed"
     who = (lambda k: k) if "by_key_holder" in MUT else w.ident
     me = who(row[SIGNER])
     for q, e in rows.items():
@@ -117,7 +132,7 @@ def setting(lineages, rows, now, key, owner, consumes):
     where none stands. `taken` is False where the node holds no consumer for the key (rule (2): it must not report the relief as taken)."""
     st = states(lineages, rows, now, owner)
     d = default_of(key, owner)
-    vals = [rows[r][VALUE] for r in rows if st[r] == "stands" and rows[r][KEY] == key]
+    vals = [rows[r][VALUE] for r in rows if st[r] == "stands" and rows[r][KEY] == key and rows[r][FORM] != "withdrawal"]
     if not vals: return (d, False)
     more = REGISTRY[key][3]
     pick = (max if more == "higher" else min) if "least_restrictive" in MUT else (min if more == "higher" else max)

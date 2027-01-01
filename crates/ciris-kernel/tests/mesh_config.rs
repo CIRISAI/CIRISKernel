@@ -22,6 +22,7 @@ fn state_word(s: State) -> &'static str {
         State::IllFormed => "ill_formed",
         State::RelievedAlready => "relieved_already",
         State::Expired => "expired",
+        State::Ended => "ended",
         State::Stands => "stands",
         x => panic!("{x:?}"),
     }
@@ -39,15 +40,17 @@ fn rows(j: &J, roots: &[S]) -> Vec<Row<S, S>> {
                 form: match a[1].s() {
                     "durable" => Form::Durable,
                     "emergency" => Form::Emergency,
+                    "withdrawal" => Form::Withdrawal,
                     x => panic!("a form {x}"),
                 },
                 key: a[2].s().into(),
-                value: a[3].i(),
+                value: if a[3].is_null() { 0 } else { a[3].i() },
                 signer: (!a[4].is_null()).then(|| a[4].s().into()),
                 heads: a[5].strs(),
                 voices: a[6].strs(),
                 asserted_at: a[7].i() as u64,
                 valid_until: (!a[8].is_null()).then(|| a[8].i() as u64),
+                target: (!a[9].is_null()).then(|| a[9].s().into()),
             }
         })
         .collect()

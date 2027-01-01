@@ -280,7 +280,7 @@ pub struct Invocation<I, K, N> {
 /// H12: the notify and drill rows that are a second row: kept, and they change nothing (`accord_invocation_replayed`). A row is one when an earlier
 /// row of the same kind, itself not a second row, has the same `invocation_id` or the same `nonce`, and this row was admitted when that earlier row's
 /// `valid_until` had not passed. Read in the order of admission. The reference is `accord_halt.replayed`.
-pub fn replayed<I: Ord + Clone, K, N: PartialEq>(rows: &[Invocation<I, K, N>]) -> BTreeSet<I> {
+pub fn replayed<I: Ord + Clone, K: PartialEq, N: PartialEq>(rows: &[Invocation<I, K, N>]) -> BTreeSet<I> {
     let mut order: Vec<&Invocation<I, K, N>> = rows.iter().collect();
     order.sort_by_key(|r| r.seq);
     let (mut out, mut kept): (BTreeSet<I>, Vec<&Invocation<I, K, N>>) = (BTreeSet::new(), Vec::new());

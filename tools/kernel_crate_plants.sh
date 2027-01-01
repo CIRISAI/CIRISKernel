@@ -3753,6 +3753,8 @@ plant "drill: a holder is a key (by_key_drill)" src/accord_halt.rs 'seated.value
 plant "drill: only the first bundle in force is asked (one_tip_drill)" src/accord_halt.rs 'halter_holders(&self.heads)' 'halter_holders(&self.heads[..self.heads.len().min(1)])'
 plant "drill: a drill under a key no bundle seats counts (left_key_counts)" src/accord_halt.rs '.filter_map(|r| seated.get(&r.signer))' '.map(|r| seated.get(&r.signer).unwrap_or(&r.signer))'
 
+plant "drill: a second row is read by the same key only (replay_same_key_only)" src/accord_halt.rs 'e.kind == r.kind &&' 'e.kind == r.kind && e.signer == r.signer &&'
+plant "drill: a holder a bundle removed still owes a drill (removed_holder_owes)" src/root.rs 'self.halters(hs).into_iter().map(|k| (k.clone(), Self::find_in(&idn, &k))).collect()' 'self.live(self.order.iter().flat_map(|t| self.fold(core::slice::from_ref(*t)).0)).into_iter().map(|k| (k.clone(), Self::find_in(&idn, &k))).collect()'
 # emergency relief and lasting settings (MESH_CONFIG.md): the plants of check_mesh_config.py, caught by tests/mesh_config.rs. The plants of the count
 # (head_unread, one_tip) are those of the life of a halt above: one reading of the count serves both (accord_halt::count_over, root::majority_at_each).
 plant "mesh: a key outside the registry is kept (unknown_key_kept)" src/mesh_config.rs 'else { return State::Refused }' 'else { return State::Stands }'
@@ -3760,11 +3762,12 @@ plant "mesh: a value that lets more flow stands (expand_unread)" src/mesh_config
 plant "mesh: a relief may last for ever (ttl_unread)" src/mesh_config.rs '*u <= r.asserted_at.saturating_add(EMERGENCY_TTL_MS)' 'true'
 plant "mesh: a value outside the range stands (range_unread)" src/mesh_config.rs 'if !en.in_range(r.value) {' 'if false && !en.in_range(r.value) {'
 plant "mesh: a root not accepted counts (edge_unread)" src/mesh_config.rs '.filter(|l| l.accepted)' '.filter(|_| true)'
-plant "mesh: a stranger relieves (stranger_relieves)" src/mesh_config.rs 'r.signer.as_ref().and_then(|s| seated.get(s)) else { return State::NotHolder }' 'r.signer.as_ref().map(|s| seated.get(s).unwrap_or(s)) else { return State::NotHolder }'
-plant "mesh: a relief over a bundle not in force stands (head_unread_relief)" src/mesh_config.rs 'if !r.heads.iter().any(|h| tips.contains(h)) {' 'if false && !r.heads.iter().any(|h| tips.contains(h)) {'
+plant "mesh: a stranger relieves (stranger_relieves)" src/mesh_config.rs 'if !r.signer.as_ref().map_or(false, |s| at_heads.contains_key(s)) {' 'if false && !r.signer.as_ref().map_or(false, |s| at_heads.contains_key(s)) {'
+plant "mesh: a relief over a bundle not in force stands (head_unread_relief)" src/mesh_config.rs 'if named.is_empty() {' 'if false && named.is_empty() {'
+plant "mesh: a holder of any bundle in force relieves, named or not (head_signer_unread)" src/mesh_config.rs 'let at_heads = l.root.halter_holders(&named);' 'let at_heads = l.root.halter_holders(&tips);'
 plant "mesh: a relief never ends (no_expiry)" src/mesh_config.rs 'if self.now >= until {' 'if false && self.now >= until {'
-plant "mesh: another holder's earlier relief blocks (other_holder_blocks)" src/mesh_config.rs 'e.signer.as_ref().and_then(|s| seated.get(s)) == Some(me)' 'true'
-plant "mesh: a holder is a key (by_key_holder)" src/mesh_config.rs 'e.signer.as_ref().and_then(|s| seated.get(s)) == Some(me)' 'e.signer == r.signer'
+plant "mesh: another holder's earlier relief blocks (other_holder_blocks)" src/mesh_config.rs 'e.signer.as_ref().and_then(|s| seated.get(s)) == me' 'true'
+plant "mesh: a holder is a key (by_key_holder)" src/mesh_config.rs 'e.signer.as_ref().and_then(|s| seated.get(s)) == me' 'e.signer == r.signer'
 plant "mesh: an earlier relief at the same instant blocks (tie_blocks)" src/mesh_config.rs 'e.asserted_at < r.asserted_at' 'e.asserted_at <= r.asserted_at'
 plant "mesh: a relief that concluded nothing is in force (void_in_force)" src/mesh_config.rs 'matches!(done.get(&e.id), Some(State::Stands) | Some(State::Expired))' 'done.contains_key(&e.id)'
 plant "mesh: the earlier relief blocks for ever (window_unread)" src/mesh_config.rs 'e.valid_until.map_or(false, |u| r.asserted_at < u)' 'true'
@@ -3772,6 +3775,12 @@ plant "mesh: the least restrictive value rules (least_restrictive)" src/mesh_con
 plant "mesh: the first row rules (first_wins)" src/mesh_config.rs '.map(|r| r.value);' '.map(|r| r.value).take(1);'
 plant "mesh: a key with no consumer is reported as taken (unconsumed_taken)" src/mesh_config.rs 'Some(v) if self.consumes.contains(key)' 'Some(v) if true || self.consumes.contains(key)'
 plant "mesh: a key with no consumer has its value applied (unconsumed_applied)" src/mesh_config.rs '_ => Setting { value: default, taken: false },' 'Some(v) => Setting { value: Some(v), taken: false },
+            _ => Setting { value: default, taken: false },'
+plant "mesh: a withdrawal ends nothing (withdrawal_unread)" src/mesh_config.rs '.filter(|_| st.get(&r.id) == Some(&State::Stands))' '.filter(|_| r.form != Form::Withdrawal && st.get(&r.id) == Some(&State::Stands))'
+plant "mesh: a replacement ends nothing (replace_unread)" src/mesh_config.rs '.filter(|_| st.get(&r.id) == Some(&State::Stands))' '.filter(|_| r.form != Form::Durable && st.get(&r.id) == Some(&State::Stands))'
+plant "mesh: a withdrawal ends a row of any root and key (target_any_key)" src/mesh_config.rs ' && t.root == r.root && t.key == r.key' ''
+plant "mesh: a withdrawal ends a row of any form (target_any_form)" src/mesh_config.rs 't.form == Form::Durable && ' 'true && '
+plant "mesh: a withdrawal needs one voice (withdraw_one_voice)" src/mesh_config.rs 'match count_over(l.root, l.rd, &tips, &r.heads, &r.voices) {' 'match (if r.form == Form::Withdrawal && !r.voices.is_empty() { Count::Counted } else { count_over(l.root, l.rd, &tips, &r.heads, &r.voices) }) {'
             _ => Setting { value: default, taken: false },'
 
 # a key's kind across its records (0.15.1), caught by tests/key_kind.rs (fixture key_kind.json, check_key_kind.py)
