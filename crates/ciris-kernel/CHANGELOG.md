@@ -72,6 +72,8 @@ The seventh stays: a further key of a seated agent, on a person's list, still sp
   concludes nothing", CC 3.3.6.4). And the withdrawal of a request to add a device concluded nothing unless it also named the list's newest change, which is asked of a
   row that ends a seat. A withdrawal by another device stays no voice, on both paths.
 - **An objection its person took back** is none of a lift's voices where the lift has that in its past.
+- **A vote that only a held list joins to a seat is matched to it as the row that gave the seat has it.** Where a seat names somebody by a first key that their own list
+  has taken off since, and another person's list names that key later, that other person's vote counted for the seat.
 - **An affiliation's act that its officer's own device countersigned** decides nothing, also after the affiliation has seated that device as an agent.
 - **A key the counted row names** (the holder of a duty that is withdrawn) is that key where the room has seated it as a machine: the person whose list names it keeps
   their vote on it.
@@ -97,7 +99,7 @@ The seventh stays: a further key of a seated agent, on a person's list, still sp
 - Give `seat::Links::with` every row of a list, the removals included. It said before that a landing of a removal must not be passed.
 - The author of content stays the host's to read, with `seat::machine_seated_in`.
 
-**How it is checked.** `check_key_in_room.py`: 185 scenes in four orders, 38 planted breaks. `check_worlds.py`: nobody chooses the scenes; it makes every room of three persons
+**How it is checked.** `check_key_in_room.py`: 207 scenes in four orders, 42 planted breaks. `check_worlds.py`: nobody chooses the scenes; it makes every room of three persons
 and one agent's key with up to three events among twelve (admissions, leavings, removals, a lift, a change of the device list), each with every past it can have: 5,072 rooms.
 Ten sentences of the ruling hold in every one (the eleventh is the limit that stays), and two on what a removal from a list leaves alone. The crate reads the same rooms and
 gives the same answers (`tests/worlds.rs`: 446 of them are kept as a scene file, and all 5,072 were read for this release). `check_shapes.py` writes each scene again in every shape the wire allows.

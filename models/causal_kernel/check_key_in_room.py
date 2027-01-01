@@ -726,6 +726,33 @@ CASES += [
     ("m1's list has taken z off before the room seats it, and a record that says agent is held: an agent, so three of five admit", once_listed(("agent",)), {"odz": T, "ay": T}, {}),
     ("and a record that is a person's: a person of their own, three of six", once_listed(()), {"odz": T, "ay": F}, {}),
 ]
+# the same key on the list of n1, who is not in the room: the list's own row has z's agent record in its past or not
+def listed_outside(word):
+    """Three of the persons admit y: enough where z is an agent there (five persons), and not where the seat is n1's (six)."""
+    az = ST.offer("az9", "n1", "z", "self", "Sn1", "group", ("Sn1",) + (("rza",) if word else ()), head=("Sn1",), policy="self_roster_add", counted="self", cosigners=("z",))
+    return BASE + [N1LIST[0]] + seated_z(held=("agent",), names=("az9",), more=("az9",))[len(BASE):] + [az]
+
+
+CASES += [
+    ("n1, who is not in the room, lists z by a row that has z's agent record in its past: no person's place, so z is an agent there, and three of five admit",
+     listed_outside(True), {"zs": T, "ay": T}, {}),
+    ("the list's row has no such record: the seat is n1's, a sixth person, and three are not enough", listed_outside(False), {"zs": T, "ay": F}, {}),
+]
+# n1's device n1b is in an open room twice: the room ends the first stay, n1's list lets the device go, and the room admits the key again
+GOPEN = ST.found("g", "m1", ("m1", "m2", "m3"), {"moderate": ("m1", "m2")}, cosigners=("m2", "m3"))
+def stays(who, let_go=True):
+    """y is admitted by m1, m2 and `who`, three of the four persons."""
+    adm = lambda i, k, signers, head, *names: dict(CR.admit(i, k, signers, (head,)), names=(head, "an1b") + names)
+    on = ("on",) if let_go else ()
+    return [GOPEN] + N1LIST + [adm("nb", "n1b", M[:3], "g"), ST.unseat("xnb", "m1", "n1b", "member", "g", "group", ("nb",), head=("nb",), policy="community_remove", cosigners=("m2", "m3"))] \
+        + ([OFFN] if let_go else []) + [adm("nb3", "n1b", M[:3], "xnb", *on), adm("ay", "y", ("m1", "m2", who), "nb3", *on)]
+
+
+CASES += [
+    ("a key's second stay, after its list let it go: the seat is its own, and it votes", stays("n1b"), {"xnb": T, "nb3": T, "ay": T}, {}),
+    ("and n1, whose the first stay was, does not", stays("n1"), {"nb3": T, "ay": F}, {}),
+    ("its second stay while it is on the list: n1's again, who votes", stays("n1", False), {"nb3": T, "ay": T}, {}),
+]
 # a room that knows a device by its own name, and by its person's ------------------------------------------------------------------------------------
 # n2 is a device of n3's list (n3, n2). OWN: n2's first record of its own, so a name of its own
 N3LIST = [ST.offer("Sn3", "n3", ("n3",), "self", "@", "self"), on_list("an2", "Sn3", "n2", "n3", "Sn3")]
