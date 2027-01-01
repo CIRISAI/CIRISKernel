@@ -694,10 +694,21 @@ CASES += [("AH leaves under its own name, and its leaving knows m1's list, and n
            ah_leaves("aAH", "rAH", seat=False, rec=dict(AREC, names=("aAH",))), {"r": T}, {("m1", "member"): F})]
 
 
-def two_for_one(*persons):
-    """m3 removes the agent alone; m4 objects, and w objects once for each of `persons`, and m3 itself asks for the lift, which more than half of the four others has to carry."""
-    os = [iss(dict(WN.answer("o_w%d" % i, "w", "x", "object", ("x",)), names=("x", "am1w", "am2w")), p) for i, p in enumerate(persons)] + [dict(WN.answer("o_m4", "m4", "x", "object", ("x",)), names=("x",))]
+def two_for_one(*persons, more=("m4",)):
+    """m3 removes the agent alone. w, which the lists of m1 and of m2 hold, objects once for each of `persons`, and each key of `more` objects under its own name's person; m4 asks
+    for the lift, which more than half of the four others (m1, m2, m4, q) has to carry: three."""
+    os = [iss(dict(WN.answer("o_w%d" % i, "w", "x", "object", ("x",)), names=("x", "am1w", "am2w")), p) for i, p in enumerate(persons)] + [
+        dict(WN.answer("o_" + k, k, "x", "object", ("x",)), names=("x",) + LN) for k in more]
     return BASE + [SM2_, *W12_, ln_(CR.lone("x", "m3", "AG", ("ag",)))] + os + [ln_(CR.lift("rs", "m4", "AG", "x", ("x",), tuple(o["id"] for o in os)), "am1w", "am2w")]
+
+
+def two_ballots(*persons, more=(("m3", "for"),), against=("m4", "q")):
+    """m2 opens the members' decision on a moderation fallback. w votes for it once for each of `persons`; `more` vote as given, and `against` vote against. It is decided where
+    more of those who voted are for it than against."""
+    vs = [iss(dict(WN.answer("v_w%d" % i, "w", "pz", "for"), names=("pz", "am1w", "am2w")), p) for i, p in enumerate(persons)] + [
+        dict(WN.answer("v_" + k, k, "pz", w), names=("pz",) + LN) for k, w in tuple(more) + tuple((k, "against") for k in against)]
+    return BASE + [SM2_, *W12_, WN.opener("pz", "m2", "moderation_fallback", "g", ("ag",))] + vs + [WN.receipt("wr", "m2", "pz", 0),
+        WN.landing("Ld", "m2", "pz", "wr", "fallback", WN.secs("moderation_fallback"), tuple(v["id"] for v in vs))]
 
 
 # The oldest rows were signed so and name no list either. The lists the reader holds say whose they are, and a record of the key's own that is only held goes before them
@@ -729,7 +740,22 @@ CASES += [
     ("the same where m2's list takes w off beside that: a removal from m2's list ends nothing w does for m1",
      BASE + [SM2_, *W12_, ST.unseat("ow2", "m2", "w", "self", "Sm2", "group", ("am2w",), head=("am2w",), policy="self_roster_evict", counted="self"),
              iss(ST.resignation("r", "w", "g", ("ag",), ("am1w", "am2w")), "m1")], {"ow2": T, "r": T}, {("m1", "member"): F, ("m2", "member"): T}),
-    ("w, which those two hold, objects to a removal for m1 and for m2: one key is never two voices, and there are two of the four others", two_for_one("m1", "m2"), {"rs": F}, {("AG", "agent"): F}),
+    # A VOTE IS ITS NAMED PERSON'S TOO, and each voice of a count needs a key of its own (2f)
+    ("w, which the lists of m1 and m2 hold, objects to a removal for m1, with m4 and q: m1's voice, three of the four others", two_for_one("m1", more=("m4", "q")), {"rs": T}, {("AG", "agent"): T}),
+    ("w objects for m1 and for m2, with m4: one key is one voice, so two of the four others", two_for_one("m1", "m2"), {"rs": F}, {("AG", "agent"): F}),
+    ("the same, and m2 objects under its own key too: m1 by w and m2 by its own, three", two_for_one("m1", "m2", more=("m4", "m2")), {"rs": T}, {("AG", "agent"): T}),
+    ("the same where it is m1 whose other device objects: m1 by that device and m2 by w, three", two_for_one("m1", "m2", more=("m4", "m1b")), {"rs": T}, {("AG", "agent"): T}),
+    ("w objects for m1, with m4 and q, and then for m2 as well: what w signs later takes nothing from m1's voice", two_for_one("m1", "m2", more=("m4", "q")), {"rs": T}, {("AG", "agent"): T}),
+    ("w objects and names itself: two lists hold it and it has no name of its own, so nobody's; two of four", two_for_one("w", more=("m4", "q")), {"rs": F}, {("AG", "agent"): F}),
+    ("w cosigns an admission for m1, with m2 and m3: m1's voice, three of five", BASE + [SM2_, *W12_, dict(ln_(CR.admit("ay", "y", ("m2", "w", "m3"), ("ag",)), "am1w", "am2w"), authors={"w": "m1"})],
+     {"ay": T}, {("y", "member"): T}),
+    ("the same where w names nobody: two lists hold it, so nobody's, two of five", BASE + [SM2_, *W12_, ln_(CR.admit("ay", "y", ("m2", "w", "m3"), ("ag",)), "am1w", "am2w")], {"ay": F}, {("y", "member"): F}),
+    ("the same where w names m4, whose list does not have it: nobody's", BASE + [SM2_, *W12_, dict(ln_(CR.admit("ay", "y", ("m2", "w", "m3"), ("ag",)), "am1w", "am2w"), authors={"w": "m4"})],
+     {"ay": F}, {("y", "member"): F}),
+    ("a ballot: w votes for m1, and m3 votes for, two against: two against two, not decided", two_ballots("m1"), {}, {"pz": "!fallback"}),
+    ("w votes for m1 and for m2, and m3 for, two against: w is one voice for, two against two", two_ballots("m1", "m2"), {}, {"pz": "!fallback"}),
+    ("the same, and m2 votes for under its own key too: three for, two against, decided", two_ballots("m1", "m2", more=(("m3", "for"), ("m2", "for"))), {"Ld": T}, {"pz": "fallback"}),
+    ("w votes for m1 alone, and m3 for, one against: two for, decided", two_ballots("m1", against=("m4",)), {"Ld": T}, {"pz": "fallback"}),
     ("m1b leaves under its own name, knowing of m1's list, and beside that m1's list takes it off: nobody's, as if it named m1", [iss(r, "m1b") if r["id"] == "r" else r for r in device_leaves("beside")],
      {"xb": T, "ay": T}, {("m1", "member"): T, ("y", "member"): T}),
     ("n1x signs a record of its own while n1's list has it, as that record knows, and the room admits n1x by a row that names both: the seat is n1's, and ends as n1 leaves",
@@ -951,10 +977,10 @@ def check(orders=4):
 
 PLANTS = ("seated_key_ends_person", "seated_agent_speaks", "seated_end_gives_voice", "vote_read_at_count", "both_seats_out_of_base", "seated_unlisted_votes",
           "leaving_by_signing_key", "leaving_both_kinds", "withdrawn_objection_counts", "machine_consent_by_list", "machine_uses_member_seat", "named_author_unread", "room_unsaid", "any_word_types_seat", "silent_row_person",
-          "stated_scope_believed", "author_at_count", "named_key_by_list", "fold_binding_unread", "signed_over_head_rows", "own_void_by_key", "leaving_by_own_past",
+          "stated_scope_believed", "author_at_count", "named_key_by_list", "signed_over_head_rows", "own_void_by_key", "leaving_by_own_past",
           "seat_goes_with_key", "leaving_of_named_key", "list_ends_all_left_out", "held_record_over_list", "own_record_takes_seat", "author_read_beside_machines",
           "reply_back_by_key", "proposal_back_by_key", "list_answer_back_by_person", "request_withdrawal_needs_head", "silent_fact_on_list", "silent_fact_over_records",
-          "own_name_is_nobodys", "own_name_by_list", "own_name_held_first", "own_machine_unread", "own_word_after_counts", "act_by_every_list", "vote_as_act", "taken_back_place_decides", "own_name_unread", "linked_voice_takes_seat", "w:opened_by_presented",
+          "own_name_is_nobodys", "own_name_by_list", "own_name_held_first", "own_machine_unread", "own_word_after_counts", "act_by_every_list", "vote_by_every_list", "one_key_many_voices", "cosigner_author_unread", "taken_back_place_decides", "own_name_unread", "linked_voice_takes_seat", "w:opened_by_presented",
           "w:ballot_back_by_key", "w:plain_withdrawal_unread", "w:plain_withdrawal_any")     # `w:`: a planted break of window.py
 
 

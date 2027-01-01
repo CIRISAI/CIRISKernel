@@ -298,6 +298,8 @@ pub struct TRow {
     pub kind: String,
     pub to: Vec<String>,
     pub author: Option<String>,
+    /// Whom each cosigner signs as, by key (`SeatRow::cosigner_author`).
+    pub authors: std::collections::BTreeMap<String, String>,
     pub cosigners: Vec<String>,
     pub identity: Vec<String>,
     pub subjects: Vec<String>,
@@ -475,6 +477,7 @@ impl TRow {
             to: strs(&m, "to"),
             // an owner-binding's payload `author` (the model's `author`; null or absent states none)
             author: opt(&m, "author"),
+            authors: m.get("authors").map(|v| v.obj().iter().map(|(k, a)| (k.clone(), a.s().to_string())).collect()).unwrap_or_default(),
             cosigners: strs(&m, "cosigners"),
             identity: strs(&m, "identity"),
             subjects: strs(&m, "subjects"),
@@ -709,6 +712,9 @@ impl SeatRow for TRow {
     }
     fn author(&self) -> Option<&String> {
         self.author.as_ref()
+    }
+    fn cosigner_author(&self, k: &String) -> Option<&String> {
+        self.authors.get(k)
     }
     fn to(&self) -> &[String] {
         &self.to
