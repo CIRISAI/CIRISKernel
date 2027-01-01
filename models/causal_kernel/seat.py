@@ -7888,9 +7888,9 @@ def landed_evictions(S, Cs, V=frozenset()):
           if t is not None]
     # two concurrent landed evictions of each other (each one's target the other's opener, over one roster) are
     # contested (rule 4, CC 2.7.7 rule 5): neither lands, as where both object. The recount already contests each (the other's
-    # opener and receipt are the target's rows concurrent with its landing), so this is the backstop and no plant breaks it (MUTATION mutual_evictions_land)
+    # opener and receipt are the target's rows concurrent with its landing), so this is the backstop and no plant breaks it (#220)
     def mutual(L, p, obj):
-        return "mutual_evictions_land" not in MUT and any(
+        return any(
             L2["id"] != L["id"] and o2 == obj and p2["target"] == p["signer"] and p["target"] == p2["signer"]
             and L["id"] not in S.anc.get(L2["id"], ()) and L2["id"] not in S.anc.get(L["id"], ())
             for L2, p2, _, o2 in ws)
@@ -9035,8 +9035,9 @@ def _count_under(r, P, past, by, table=None, again=None):
     a = act_of(r, by, r.get("obj") is not None and r.get("obj") not in by) if BOUND else None
     if (a[0] == "lift" if a is not None else K.rule(table or POLICY, r.get("policy"), ("unknown",))[0] == "lift"):
         return lift_count(r, P, past, by, to)
-    # H2: a counted row is counted over its own object (MUTATION over_read: over `over`, the field before 0.5.0)
-    obj = r.get("over", r["obj"]) if "over_read" in MUT else r["obj"]
+    # H2: a counted row is counted over its own object (the `over` field, before 0.5.0, is no object: a row stating one that is not its
+    # own concludes nothing, `over_allowed`, so no second break is planted on reading it here, #220)
+    obj = r["obj"]
     mem, vot = map(to, count_base(P, past, obj, heads, r.get("counted", "member")))
     vot = vot - r.get("void_voices", frozenset())    # voices voided by a concurrent counted removal (contested_out)
     if "stranger_assent" in MUT and self_roster_change(r): vot = vot | answer_keys(r)[0]   # MUTATION: a non-key's assent counts

@@ -15,9 +15,9 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # read and planted nowhere since before 0.19.0: each needs a case, or its text taken out. Nothing is added here.
-OPEN = set("""acceptance_key_view_unread close_reads_concluded end_of_ended_seat evicted_key_votes fold_ranked_counted founder_role_survives_leave
+OPEN = set("""acceptance_key_view_unread close_reads_concluded evicted_key_votes fold_ranked_counted founder_role_survives_leave
 laydown_ack_unread laydown_off_line laydown_roster_unread link_person_unread lone_joined_unread
-mutual_evictions_land over_read recount_one_pass resignation_bound silence_newest_unread twin_withdrawal_unread undone_landing_counts
+recount_one_pass resignation_bound silence_newest_unread twin_withdrawal_unread undone_landing_counts
 window_author_by_key""".split())
 
 
