@@ -302,8 +302,9 @@ fn seated_of<R: LeafVouchRow, S: CutSpec<R>>(
 /// **Who a Commit will read as seated, asked before it is a row**: a row naming the roster heads `heads` of `room`, and the rows `names` besides, has those rows and
 /// what lies under them as its past. By name, with no instant and no suite: which device of a person has a live vouch is [`members_for_commit`]'s, once the Commit
 /// is placed. The answer is what that reads its members from, by the same two steps ([`crate::seat::members_at_row`]'s roster at the heads, and whose seats its keys
-/// hold). Ask it again for each smaller past a plan tries. `Err(Wait(x))`: the least id among `heads` and `names` that is not held. The reference is
-/// `mls.seated_before`.
+/// hold). Ask it again for each smaller past a plan tries. `Err(Wait(x))`: the least id among `heads` and `names` that is not held. A head that is held and has not
+/// concluded seats nobody, here as for a placed Commit, whatever other head is named beside it: build nothing on that answer, and ask again when rows arrive. The
+/// reference is `mls.seated_before`.
 pub fn seated_before<R, S>(
     c: &Concluded<'_, R>,
     law: &SeatLaw,

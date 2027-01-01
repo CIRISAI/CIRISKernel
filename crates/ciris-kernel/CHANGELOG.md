@@ -1,5 +1,34 @@
 # Changelog — ciris-kernel
 
+## [0.19.1]
+
+Pinned text: CIRISConstitution `v1.0-rc24` (`c44b7c16`), as 0.19.0.
+
+**What a user notices.** What somebody did in a room from a second phone under an older release counts as theirs: joining, leaving, a vote, an objection. Devices signed those rows under
+their own name, and 0.19.0 read such a row as nobody's. No host had taken up 0.19.0.
+
+**Corrected: a row that names its signing key as the author** (`SeatRow::author`, `KEY_IN_ROOM.md` 2a, rule 1; found by the Constitution's session). "A reader that holds one reads it as
+it reads a statement of the key signed as the identity" (CC 2.6.1.7), so such a row of a key that a person's list has is the person's. Where the key had an identity of its own it
+speaks for that identity alone, and for a seat of its own. Which of the two it is, is read from the row's own past first, and where that says nothing from what is held:
+
+1. a first record of the key's own in the row's past: its own name;
+2. a person's list that has the key in the row's past: the person;
+3. a first record of the key's own that is only held: its own name;
+4. a person's list that is only held: the person.
+
+A first record of its own is the founding record of a list of its own, or the key's word that it is an agent's or a node's. So an agent that leaves still takes nobody with it, also where
+a person's list has its key. Every act and every vote in a room is read so. 0.19.0 told a host to state `author` on every row that names one: that stands, and now holds for these rows too. A host that states `None`
+on them since 0.19.0 takes that out.
+
+**Changed: an act in a room that names a person is read by that person's list alone**: "A statement's key MUST be a key of its `iss`" (CC 2.6.1.7). Until now it was nobody's where another
+list had the key as well, one of the key's own included, so a device that had been set up as an identity of its own before a person took it in could neither join nor leave a room for them.
+A vote is read as before.
+
+**Simpler: one function says by whose lists a row is read** (`lists_at_row`, in the model and in the crate), and one reads a vote on a row of its own against the base of its count
+(`Persons::vote`). They take the place of four copies.
+
+**Doc.** `mls::seated_before` says what a head gives that is held and has not concluded: nobody, as for a Commit that is placed.
+
 ## [0.19.0]
 
 Pinned text: CIRISConstitution `v1.0-rc24` (`c44b7c16`), as 0.18.0, read with the Constitution's ruling of 2026-12-31 (UTC) on who a key is in a room

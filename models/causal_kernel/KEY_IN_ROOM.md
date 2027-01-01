@@ -1,6 +1,6 @@
 # Who a key is in a room (rules page)
 
-Status: built in 0.19.0, in the model and in the crate. It follows `KEY_KIND.md` 5b as shipped in 0.18.0 and closes six of its seven limits; the seventh, a
+Status: built in 0.19.0, in the model and in the crate; rule 1 of 2a as it stands since 0.19.1. It follows `KEY_KIND.md` 5b as shipped in 0.18.0 and closes six of its seven limits; the seventh, a
 further key of a seated agent, waits for the reading of an agent with several keys. The rule is the Constitution
 session's public ruling of 2026-12-31 (UTC), CIRISConstitution#335, the comment "Two things that follow from the rule above". It is derived from the
 text, and its steward may overturn it. A quotation with a CC number stands in that number at rc24 (the edition the kernel pins) and at rc25, or at rc25 alone where that is said.
@@ -17,12 +17,27 @@ chosen ones (section 8), then found more of the same kind: the last part of 2b, 
 
 **2a. Who signs.** Row r of a room is signed by key k and names an author (`iss`). In that room, on that row, in this order:
 1. **Nobody**, where k ended itself in r's past (as now), or where r names an author that is not who rules 2 to 4 give. Such a row is kept and never
-   refused, and it is nobody's: not the named person's, and not the key's own. (A key that names itself, and that no list names in r's past, is its own there, also
-   where a list adds the key beside r: a person who adds a key makes none of its earlier rows theirs.)
+   refused, and it is nobody's: not the named person's, and not the key's own. By whose lists that is read:
+   - **An act that names a person is read by that person's list alone**, whatever other list has the key: "A statement's key MUST be a key of its `iss`" (CC 2.6.1.7). A vote is
+     not read so yet: a key that two persons' lists hold would be two voices of one count.
+   - **A row that names the signing key itself** names who the first of these says, and is read as if it stated them:
+     1. a first record of k's own in r's past: k's own name;
+     2. a list that has k in r's past: that person;
+     3. a first record of k's own that is only held: k's own name;
+     4. a list that is only held: that person.
+
+     A first record of its own is one that k signed as itself: the founding record of a list of its own, or its word that it is an agent's or a node's. So what an agent signs under
+     its own name is the agent's, also where a person's list has its key as a device: its leaving takes nobody with it.
+
+     A producer MUST NOT sign such a row with a key that a list has, and older producers did, on every row. "A reader that holds one reads it as it reads a statement of the key
+     signed as the identity." And "Where the key had an identity of its own before it was bound, what it signs under that identity speaks for that identity alone. It gives no
+     authority in anything the person has a seat in." (Both CC 2.6.1.7.) So k's own name speaks for a seat that this name holds, and for none of the person's, and a person who adds
+     a key to their list makes none of the rows theirs that it signed under a name of its own. A record that k signs while a list has it, as that record's own past
+     shows, begins no name (CC 2.4.1.1). Where two other persons' lists have k the row is nobody's. (0.19.0 read every such row of a listed key as nobody's.)
 2. **The machine, itself**, where a row in r's past has seated in that room, as a machine, k or the agent whose own set names k. Whether or not that
    seat, or k's place in the set, still stands. No person's list is read for such a key. (AS BUILT in this release: k itself. The agent's own set, the keys an
    owner adds to it, comes with the reading of an agent with several keys; until then such a key reads by the person's list, limit vii of 0.18.0.)
-3. **The person** whose list gives k a person's place, where no end of k on that list is in r's past. A key two persons' lists hold is nobody's (as now).
+3. **The person** whose list gives k a person's place, where no end of k on that list is in r's past. A key two persons' lists hold is nobody's (as now), but for what rule 1 says.
 4. **Itself**, where no list names it.
 
 **2b. At which row.** At the past of the row the key signs, and at no other: "A vote is read in the past of the row it is on" (CC 2.6.1.7). The seating
@@ -193,5 +208,8 @@ Answered after draft 3: an objection that its signer's person withdrew is none o
 vote rows on one proposal that agree count as one voice", CC 4.5.13); one the lift does not know of changes nothing in it. Any live key of the person takes it
 back, and never a key the room has seated as a machine. On a person's own list of keys it is otherwise: "Only the key that signed an answer withdraws it"
 (CC 3.3.6.4).
+
+Answered after 0.19.0: the order of rule 1 for a row that names the signing key itself, which is the order of CC 4.5.4 for a seat; and a record signed while a list has the key begins
+no name, for a seat as for a row.
 
 Nothing is still asked.
