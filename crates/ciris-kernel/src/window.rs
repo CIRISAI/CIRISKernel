@@ -2127,7 +2127,7 @@ pub(crate) fn lone_reason<R: WindowRow, S: CutSpec<R>>(
         if refs.iter().any(|q| q.seat_kind() == SeatKind::Accept && q.answers() == Some(pid)) {
             return Some(LoneReason::Refused(Refusal::AcceptanceWithdrawn));
         }
-        if seat::proposal_withdrawn(g, &rows, pid, o) {
+        if seat::taken_back(g, &rows, law, spec, o) {
             return Some(LoneReason::Refused(Refusal::ProposalExpired));
         }
         return Some(LoneReason::NoAcceptance);

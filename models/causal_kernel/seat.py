@@ -7721,8 +7721,7 @@ def family_lone_reason(S, Cs, p, L=None):
     if not accs:
         if live_replies(P, past, k, pid, "decline"): return "membership_declined"
         if any(q["kind"] == "accept" and q.get("answers") == pid for q in P): return "membership_acceptance_withdrawn"
-        if any(q["kind"] == "withdraw" and q.get("target") == pid and q["signer"] == p["signer"] for q in P):
-            return "membership_proposal_expired"
+        if taken_back(P, past, p): return "membership_proposal_expired"
         return "no_acceptance"
     why = []
     for a in accs:
@@ -9583,15 +9582,19 @@ def reply_by(P, past, q, k):
 
 def live_replies(P, past, k, pid, kind):
     """K's live replies of `kind` (accept or decline) to proposal `pid` among the rows `P` (rust `live_replies`): the
-    replies of k, from any live device of k (reply_by); a reply is withdrawn where `P` holds a withdraw row naming it as
-    target, signed by the reply's own signer (CC 3.1.3.2: "K's withdrawal of one reply ends the difference"; #121); a
-    stranger's withdrawal is none. MUTATION reply_withdrawal_unread: no withdrawal is read (every reply live)."""
-    by = {x["id"]: x for x in P}; before = lambda a, b: past(a["id"], b["id"])
-    # (taken back by the party that signed it, from any live device of a person: same_author; MUTATION reply_back_by_key: by the same key alone)
-    back = lambda w, q: w["signer"] == q["signer"] if "reply_back_by_key" in MUT else same_author(by, before, w, q)
+    replies of k, from any live device of k (reply_by), that were not taken back among P (taken_back). MUTATION reply_withdrawal_unread: no
+    withdrawal is read (every reply live)."""
     return [q for q in P if q["kind"] == kind and q.get("answers") == pid and reply_by(P, past, q, k)
-            and ("reply_withdrawal_unread" in MUT or not any(
-                w["kind"] == "withdraw" and w.get("target") == q["id"] and back(w, q) for w in P))]
+            and ("reply_withdrawal_unread" in MUT or not taken_back(P, past, q))]
+
+
+def taken_back(P, past, q):
+    """Whether q, an invitation or a reply to one, was taken back among P: a withdrawal names it as target, by the party that signed it, from any live device of a
+    person (same_author). CC 3.1.3.2: "The inviter withdraws a proposal with the ordinary `withdraws`", and "K's withdrawal of one reply ends the difference"
+    (#121). A stranger's is none. MUTATIONS proposal_back_by_key, reply_back_by_key: the same key alone."""
+    by, before = {x["id"]: x for x in P}, lambda a, b: past(a["id"], b["id"])
+    by_key = ("proposal_back_by_key" if q["kind"] == "proposal" else "reply_back_by_key") in MUT
+    return any(w["kind"] == "withdraw" and w.get("target") == q["id"] and (w["signer"] == q["signer"] if by_key else same_author(by, before, w, q)) for w in P)
 
 
 def admission(r, P, past, k, a):
@@ -9612,9 +9615,7 @@ def admission(r, P, past, k, a):
     if a["id"] not in [q["id"] for q in live_replies(P, past, k, pid, "accept")]:       # the cited acceptance was withdrawn
         return "membership_declined" if declined else "membership_acceptance_withdrawn"
     if declined: return "membership_reply_conflict"
-    if any(q["kind"] == "withdraw" and q.get("target") == pid and q["signer"] == pr["signer"] for q in P) \
-            and "withdrawn_unread" not in MUT:
-        return "membership_proposal_expired"
+    if "withdrawn_unread" not in MUT and taken_back(P, past, pr): return "membership_proposal_expired"
     e = pr.get("expires_at")
     if e is None: return "membership_proposal_expired"
     if r is not None and "expiry_unread" not in MUT and not (r.get("asserted_at") is not None and r["asserted_at"] < e):
@@ -9669,9 +9670,7 @@ def proposal_state(S, pid, now):
     # a family's lone admission that landed and stands seats the person: joined, the landing its row (MUTATION lone_joined_unread)
     lone = sorted(L["id"] for L, q, _, _ in family_lone_landings(S, S.Cs) if q["id"] == pid) if "lone_joined_unread" not in MUT else []
     if lone: return ("joined", lone[0])
-    if "withdraw_unread" not in MUT and any(
-            q["kind"] == "withdraw" and q.get("target") == pid and q["signer"] == pr["signer"] for q in P):
-        return ("withdrawn", None)
+    if "withdraw_unread" not in MUT and taken_back(P, past, pr): return ("withdrawn", None)
     if accepted and declined: return ("contested", None)
     if declined: return ("declined", None)
     ok = sorted(a["id"] for a in live_replies(P, past, k, pid, "accept")

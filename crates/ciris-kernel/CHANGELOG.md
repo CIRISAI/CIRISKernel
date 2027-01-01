@@ -65,7 +65,8 @@ The seventh stays: a further key of a seated agent, on a person's list, still sp
 - **A yes given beside one's own leaving is void by person**, as every end is: a person who leaves under one device is not kept in the room by another of their devices,
   admitted beside that.
 - **A person seated by two keys** who leaves under the first leaves with both.
-- **A ballot, an answer, a reply and an election's ballot are taken back from any live device of their person.** Until now only the key that had signed them could.
+- **A ballot, an answer, a reply, an election's ballot and an invitation are taken back from any live device of their person.** Until now only the key that had signed them
+  could: an invitation withdrawn from a second device still let the invited person in ("The inviter withdraws a proposal with the ordinary `withdraws`", CC 3.1.3.2).
 - **An objection its person took back** is none of a lift's voices where the lift has that in its past.
 - **An affiliation's act that its officer's own device countersigned** decides nothing, also after the affiliation has seated that device as an agent.
 - **A key the counted row names** (the holder of a duty that is withdrawn) is that key where the room has seated it as a machine: the person whose list names it keeps
@@ -92,12 +93,12 @@ The seventh stays: a further key of a seated agent, on a person's list, still sp
 - Give `seat::Links::with` every row of a list, the removals included. It said before that a landing of a removal must not be passed.
 - The author of content stays the host's to read, with `seat::machine_seated_in`.
 
-**How it is checked.** `check_key_in_room.py`: 130 scenes in four orders, 27 planted breaks. `check_worlds.py`: nobody chooses the scenes; it makes every room of three persons
+**How it is checked.** `check_key_in_room.py`: 161 scenes in four orders, 35 planted breaks. `check_worlds.py`: nobody chooses the scenes; it makes every room of three persons
 and one agent's key with up to three events among twelve (admissions, leavings, removals, a lift, a change of the device list), each with every past it can have: 5,072 rooms.
 Ten sentences of the ruling hold in every one (the eleventh is the limit that stays), and two on what a removal from a list leaves alone. The crate reads the same rooms and
 gives the same answers (`tests/worlds.rs`: 446 of them are kept as a scene file, and all 5,072 were read for this release). `check_shapes.py` writes each scene again in every shape the wire allows.
 `check_one_reading.py` and `tests/one_reading.rs` read the source of the model and of the crate, and fail where another function maps a key to a person without a reason on
-their list.
+their list. `tools/breaks_planted.py` reads the models and fails where a planted break is written down and no check plants it.
 
 ## [0.18.0]
 

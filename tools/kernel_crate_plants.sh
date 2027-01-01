@@ -1607,6 +1607,16 @@ plant "key in a room: any word of a key in the seating row's past types its seat
         return Some(said);
     }'
 plant "key in a room: a silent row seats a person whatever the held records say (silent_row_person)" src/seat.rs '    held.or((said != (false, false)).then_some(said))' '    (said != (false, false)).then_some(said)'
+plant "key in a room: what the host says of a held record is read beside a first record in the row's past (silent_fact_over_records)" src/seat.rs '    if !firsts.is_empty() {
+        let all = firsts' '    if !firsts.is_empty() && r.held_kinds(k).is_none() {
+        let all = firsts'
+plant "key in a room: what the host says of a held record is read for a place on a list of keys (silent_fact_on_list)" src/seat.rs '    if kind.is_none() || is_self_kind(kind) {
+        return Some(said);' '    if kind.is_none() || is_self_kind(kind) {
+        return Some(or(said, r.held_kinds(k).unwrap_or_default()));'
+plant "key in a room: an invitation or a reply is taken back only under the key that signed it (reply_back_by_key, proposal_back_by_key)" src/seat.rs '.filter(takes).any(|w| same_author(&near, &past, law, spec, w, q))' '.filter(takes).any(|w| { let _ = (&near, &past, law, spec); w.signer() == q.signer() })'
+plant "key in a room: an answer over a person's own list is taken back by another device (list_answer_back_by_person)" src/seat.rs '    if over.is_some_and(|o| is_self_kind(kind_of(law, &get, &o))) {
+        return s == k;' '    if false && over.is_some_and(|o| is_self_kind(kind_of(law, &get, &o))) {
+        return s == k;'
 plant "key in a room: a stated agent's scope is believed over a person's clean records (stated_scope_believed)" src/seat.rs 'if w.as_ref() == AGENT && g.idx(oid).and_then(|i| said_of(i, k)) == Some((false, false)) =>' 'if false && w.as_ref() == AGENT && g.idx(oid).and_then(|i| said_of(i, k)) == Some((false, false)) =>'
 plant "key in a room: the author of a judged act is who the key is at the count, not at the act (author_at_count)" src/seat.rs '        for k in person_at_row(p, law, spec, x, x.signer()) {' '        for k in pers.apart_keys(core::slice::from_ref(x.signer())) {'
 plant "key in a room: the person whose list names a machine is set apart with it (named_key_by_list)" src/seat.rs '            if !self.keys && !self.seated.contains(k) {' '            if !self.keys {'
@@ -1816,8 +1826,10 @@ plant "a spent acceptance admits again" src/seat.rs '&& q.names().contains(a.id(
 plant "a proposal's emitter is not asked to be a member" src/seat.rs '    if !vouched {' '    if false {'
 plant "a proposal naming nobody admits" src/seat.rs 'if pr.to() != core::slice::from_ref(k) {' 'if pr.to().iter().any(|x| x != k) {'
 plant "a decline of the proposal is unread" src/seat.rs 'let declined = reply_held(g, rows, law, spec, k, pid, SeatKind::Decline);' 'let declined = false;'
-plant "a reply's withdrawal by its key is unread" src/seat.rs 'w.seat_kind() == SeatKind::Withdraw && w.target() == Some(q.id()) && w.signer() == q.signer()' 'false'
-plant "a withdrawn proposal still admits" src/seat.rs 'q.seat_kind() == SeatKind::Withdraw && q.target() == Some(pid) && q.signer() == pr.signer()' 'false'
+plant "a reply's withdrawal is unread" src/seat.rs '    let takes = |w: &&R| w.seat_kind() == SeatKind::Withdraw && w.target() == Some(q.id());' '    let takes = |w: &&R| false && w.target() == Some(q.id());'
+plant "a withdrawn proposal still admits" src/seat.rs '    if taken_back(g, rows, law, spec, pr) {
+        return Err(Refusal::ProposalExpired);' '    if false {
+        return Err(Refusal::ProposalExpired);'
 plant "the owner reading ignores person-ness" src/seat.rs '.or_insert_with(|| self.owner_qualifies(&owner, &r.offer));' '.or_insert_with(|| true);'
 plant "the owner reading is not gated by the registration held in the set" src/seat.rs '    owner_is_person(law, rows, gate.unwrap_or(rows), owner, at)
         || owner_voice_in(' '    owner_is_person(law, rows, gate.unwrap_or(rows), owner, at) || true
@@ -1876,7 +1888,9 @@ plant "role member on a member admission read as a role" src/seat.rs 'r.role().f
 plant "proposal_state: a decline is not terminal" src/seat.rs '    if declined {
         return ProposalState::Declined;' '    if false {
         return ProposalState::Declined;'
-plant "proposal_state: a withdrawal of the proposal unread" src/seat.rs '    if proposal_withdrawn(g, rows, proposal, pr) {' '    if false {'
+plant "proposal_state: a withdrawal of the proposal unread" src/seat.rs '    if taken_back(g, rows, law, spec, pr) {
+        return ProposalState::Withdrawn;' '    if false {
+        return ProposalState::Withdrawn;'
 plant "proposal_state: a proposal past its end is not expired" src/seat.rs '    if pr.expires().is_none_or(|e| now >= e) {' '    if pr.expires().is_none_or(|e| now > e) {'
 # 0.7.5 R1 to R3: a person's nodes across their devices (check_node_claims.py)
 plant "node claims: a device's claim is read in the binding's own past only" src/seat.rs '        let person = if own.as_ref() == Some(a) {' '        let person = if true {'

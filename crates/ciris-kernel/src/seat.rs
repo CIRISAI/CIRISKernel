@@ -14891,18 +14891,24 @@ impl Refusal {
     }
 }
 
-/// Whether the reply `q` (an acceptance or a decline) is withdrawn among `rows`: a withdrawal row naming it as target,
-/// signed by the reply's own signer (CC 3.1.3.2: "K's withdrawal of one reply ends the difference"; #121). A stranger's
-/// withdrawal of it is none.
-pub(crate) fn reply_withdrawn<R: SeatRow>(g: &Graph<'_, R>, rows: &[usize], q: &R) -> bool {
-    rows.iter().any(|&w| {
-        let w = g.row(w);
-        w.seat_kind() == SeatKind::Withdraw && w.target() == Some(q.id()) && w.signer() == q.signer()
-    })
+/// Whether `q`, an invitation or a reply to one, was taken back among the concluded `rows`: a withdrawal naming it as target, by the party that signed it
+/// ([`same_author`]: any live device of the person). CC 3.1.3.2: "The inviter withdraws a proposal with the ordinary `withdraws`", and "K's withdrawal of one
+/// reply ends the difference" (#121). A stranger's withdrawal of it is none. The ONE reading, for [`admission`], [`proposal_state`] and a family's lone admission.
+pub(crate) fn taken_back<R: SeatRow, S: CutSpec<R>>(
+    g: &Graph<'_, R>,
+    rows: &[usize],
+    law: &SeatLaw,
+    spec: &S,
+    q: &R,
+) -> bool {
+    let takes = |w: &&R| w.seat_kind() == SeatKind::Withdraw && w.target() == Some(q.id());
+    let near: Vec<&R> = rows.iter().map(|&i| g.row(i)).collect();
+    let past = |a: &R::Id, b: &R::Id| g.idx(a).zip(g.idx(b)).is_some_and(|(a, b)| g.in_past(a, b));
+    near.iter().copied().filter(takes).any(|w| same_author(&near, &past, law, spec, w, q))
 }
 
 /// Key `k`'s live replies of `kind` (an acceptance or a decline) to proposal `pid` among the concluded `rows`: the
-/// replies not withdrawn by `k` among those rows ([`reply_withdrawn`]), the ONE reading of a reply, for [`admission`] and
+/// replies not withdrawn among those rows ([`taken_back`]), the ONE reading of a reply, for [`admission`] and
 /// [`proposal_state`]. A widening is judged over its own causal past, so `rows` there are that past.
 pub(crate) fn live_replies<'a, R: SeatRow, S: CutSpec<R>>(
     g: &'a Graph<'_, R>,
@@ -14919,7 +14925,7 @@ pub(crate) fn live_replies<'a, R: SeatRow, S: CutSpec<R>>(
             q.seat_kind() == kind
                 && reply_by(g, rows, law, spec, q, k)
                 && q.answers() == Some(pid)
-                && !reply_withdrawn(g, rows, q)
+                && !taken_back(g, rows, law, spec, q)
         })
         .collect()
 }
@@ -14962,15 +14968,6 @@ fn reply_held<R: SeatRow, S: CutSpec<R>>(
     kind: SeatKind,
 ) -> bool {
     !live_replies(g, rows, law, spec, k, pid, kind).is_empty()
-}
-
-/// Whether the proposal's emitter withdrew it (the ordinary `withdraws`: a concluded withdrawal naming it as target,
-/// signed by the proposal's own signer): the ONE reading, for [`admission`] and [`proposal_state`].
-pub(crate) fn proposal_withdrawn<R: SeatRow>(g: &Graph<'_, R>, rows: &[usize], pid: &R::Id, pr: &R) -> bool {
-    rows.iter().any(|&q| {
-        let q = g.row(q);
-        q.seat_kind() == SeatKind::Withdraw && q.target() == Some(pid) && q.signer() == pr.signer()
-    })
 }
 
 /// The vouch: the proposal `pr` (held at index `pi`) over group `obj` has its emitter an active member at the head it
@@ -15078,14 +15075,14 @@ pub(crate) fn admission_over<R: SeatRow, S: CutSpec<R>>(
     // no acceptance (a live decline then declines; none: `membership_acceptance_withdrawn`, terminal), and a live
     // decline beside a live acceptance is both replies in the past
     let declined = reply_held(g, rows, law, spec, k, pid, SeatKind::Decline);
-    if reply_withdrawn(g, rows, a) {
+    if taken_back(g, rows, law, spec, a) {
         return Err(if declined { Refusal::Declined } else { Refusal::AcceptanceWithdrawn });
     }
     if declined {
         return Err(Refusal::ReplyConflict);
     }
     // (2): not withdrawn by its emitter (the ordinary `withdraws`), and (3), (4): the widening before its end
-    if proposal_withdrawn(g, rows, pid, pr) {
+    if taken_back(g, rows, law, spec, pr) {
         return Err(Refusal::ProposalExpired);
     }
     match (pr.expires(), widening.as_ref()) {
@@ -15271,7 +15268,7 @@ pub fn proposal_state<R: SeatRow, S: CutSpec<R>>(
     if let Some(l) = lone {
         return ProposalState::Joined(l.clone());
     }
-    if proposal_withdrawn(g, rows, proposal, pr) {
+    if taken_back(g, rows, law, spec, pr) {
         return ProposalState::Withdrawn;
     }
     let accepted = reply_held(g, rows, law, spec, k, proposal, SeatKind::Accept);

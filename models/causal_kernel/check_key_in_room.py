@@ -171,6 +171,65 @@ CASES += [
 ]
 
 
+# ---- an invitation, and a reply to it, is taken back by its person, from any live device (3) ---------------------------------------------------------
+SW_ = ST.offer("Sw", "w", ("w",), "self", "@", "self")
+AWB = ST.offer("awb", "w", "wb", "self", "Sw", "group", ("Sw",), head=("Sw",), policy="self_roster_add", counted="self", cosigners=("wb",))
+
+
+def invited(back=None, reply="decline", by="w"):
+    """m1 invites w, whose list names a second device wb. w (or wb: `by`) declines and w accepts, or (`reply` another) w only accepts; `back` takes the decline, the
+    acceptance or the invitation back. Then the room admits w with all of that in the admission's past."""
+    p = ST.proposal("wp", "m1", "w", "g", ("ag",), ST.PROPOSAL_MAX_SECONDS, asserted_at=0, names=("awb",))
+    d = [dict(ST.decline("wd", by, "wp"), names=("wp", "awb"))] if reply == "decline" else []
+    y = dict(ST.accept("wy", "w", None, ("wp",) + tuple(r["id"] for r in d), scope="member", obj="g"), answers="wp")
+    what = p if reply == "proposal" else d[0] if d else y
+    tb = [ST.withdraw("tb", back, what["id"], (what["id"], "awb", "ag") + LN)] if back else []        # (an acceptance's names the room's newest change, H4)
+    o = ST.offer("wg", "m1", "w", "member", "g", "group", ("ag", "wy", "awb") + tuple(r["id"] for r in d + tb), head=("ag",), policy="community_invite",
+                 cosigners=("m2", "m3", "m4"), asserted_at=1)
+    return BASE + [SW_, AWB, p] + d + [y] + tb + [o]
+
+
+CASES += [
+    ("w declines the invitation and accepts it: two replies that do not agree, not admitted", invited(), {"wg": F}, {("w", "member"): F}),
+    ("w takes the decline back: admitted", invited("w"), {"tb": T, "wg": T}, {("w", "member"): T}),
+    ("w's second device takes it back: the same", invited("wb"), {"tb": T, "wg": T}, {("w", "member"): T}),
+    ("the second device declined, and the first takes it back: the same", invited("w", by="wb"), {"tb": T, "wg": T}, {("w", "member"): T}),
+    ("another member takes it back: nothing", invited("m3"), {"tb": F, "wg": F}, {("w", "member"): F}),
+    ("w accepts, and the second device takes the acceptance back before the admission: not admitted", invited("wb", "accept"), {"tb": T, "wg": F}, {("w", "member"): F}),
+    ("w accepts, and m1 takes the invitation back before the admission: not admitted", invited("m1", "proposal"), {"tb": T, "wg": F}, {("w", "member"): F}),
+    ("m1's second device takes the invitation back: the same", invited("m1b", "proposal"), {"tb": T, "wg": F}, {("w", "member"): F}),
+    ("another member takes it back: nothing, and w is admitted", invited("m2", "proposal"), {"tb": F, "wg": T}, {("w", "member"): T}),
+    ("the agent, whose key m1's list names, takes it back: nothing, and w is admitted", invited("AG", "proposal"), {"tb": F, "wg": T}, {("w", "member"): T}),
+]
+
+
+# ---- a person's own list of keys counts by key: an answer there is taken back by the key that gave it, and by no other device (CC 3.3.6.4) ------------
+def objected_on_list(back=None):
+    """m1 opens the removal of m1c from their own list of four; the devices AG and m1b object, which refuses it, and AG has cosigned m1b's row; `back` takes m1b's
+    objection back."""
+    op = dict(WN.opener("ope", "m1", "self_roster_evict", "Sm1", ("am1c",)), to=("m1c",))
+    os_ = [WN.answer("ra", "AG", "ope", "object", ("ope",)), dict(WN.answer("rb", "m1b", "ope", "object", ("ope",)), cosigners=("AG",))]
+    return BASE + [M1C, op] + os_ + ([ST.withdraw("tb", back, "rb", ("rb",))] if back else [])
+
+
+CASES += [
+    ("a removal from one's own list, and two other devices object: refused", objected_on_list(), {}, {"ope": "refused"}),
+    ("one takes its objection back: open again", objected_on_list("m1b"), {"tb": T}, {"ope": "!refused"}),
+    ("the device that opened it takes that objection back: no act of its own, and the removal stays refused", objected_on_list("m1"), {"tb": F}, {"ope": "refused"}),
+    ("the device that cosigned the objection withdraws it: its row stands, and the answer is still the other key's", objected_on_list("AG"), {"tb": T}, {"ope": "refused"}),
+]
+
+
+# ---- what the host says of records it only holds (`held_kinds`) is read for a seat in a room and not for a place on a list of keys (2c) -----------------
+M1K = ST.offer("am1k", "m1", "m1k", "self", "Sm1", "group", ("am1b",), head=("am1b",), policy="self_roster_add", counted="self", cosigners=("m1k", "m1b", "AG"))
+VOTE_K = [dict(CR.admit("ay", "y", ("m1k", "m2", "m3"), ("ag",)), names=("ag", "am1k"))]
+CASES += [
+    ("m1's further device votes in the room: m1's voice, three of five", BASE + [M1K] + VOTE_K, {"ay": T}, {}),
+    ("the host holds a record of that key that says agent, which the row on m1's list does not name: still m1's device",
+     BASE + [dict(M1K, held_kinds=(("m1k", ("agent",)),))] + VOTE_K, {"ay": T}, {}),
+]
+
+
 # ---- a family, where a member's seat does what `moderate` does in a community (7): a key the family has seated as an agent does not use it -------
 import check_agent_removal as AR  # noqa: E402
 CG = AR.fadmit("cg", ("a", "b"), "ag", who="c")                                # c, a member, is also admitted as an agent
@@ -226,6 +285,8 @@ CASES += [
     ("it has z's person's record: a person, three of six", seated_z(names=("rzp",)), {"zs": T, "ay": F}, {}),
     ("it has both: one of them is a person's, so a person", seated_z(names=("rza", "rzp")), {"ay": F}, {}),
     ("the same stated as an agent's seat by the host: still a person's", seated_z("agent", names=("rza", "rzp")), {"zs": T, "ay": F}, {}),
+    ("the admission's past has z's person's record, and the host says agent of the ones it holds: the past decides, a person", seated_z(names=("rzp",), held=("agent",)),
+     {"zs": T, "ay": F}, {}),
     ("a silent row, and every first record the reader holds says agent: an agent", seated_z(held=("agent",)), {"zs": T, "ay": T}, {}),
     ("a silent row, and one the reader holds is a person's: a person", seated_z(held=()), {"ay": F}, {}),
     ("the same stated as an agent's seat: still a person's", seated_z("agent", held=()), {"ay": F}, {}),
@@ -581,6 +642,7 @@ PLANTS = ("seated_key_ends_person", "seated_agent_speaks", "seated_end_gives_voi
           "leaving_by_signing_key", "leaving_both_kinds", "withdrawn_objection_counts", "machine_consent_by_list", "machine_uses_member_seat", "named_author_unread", "room_unsaid", "any_word_types_seat", "silent_row_person",
           "stated_scope_believed", "author_at_count", "named_key_by_list", "fold_binding_unread", "signed_over_head_rows", "own_void_by_key", "leaving_by_own_past", "named_itself_by_list",
           "seat_goes_with_key", "leaving_of_named_key", "list_ends_all_left_out", "held_record_over_list", "own_record_takes_seat", "author_read_beside_machines",
+          "reply_back_by_key", "proposal_back_by_key", "list_answer_back_by_person", "silent_fact_on_list", "silent_fact_over_records",
           "w:ballot_back_by_key")     # `w:`: a planted break of window.py
 
 

@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       plants_since:
-        description: 'run only the planted breaks that are new or changed since this tag (empty: every one)'
+        description: 'run only the planted breaks that are new or changed since this tag (empty: every one; none: no planted break)'
         required: false
         default: ''
   push:
@@ -113,7 +113,7 @@ jobs:
   # same run does that, so a run of this job is read only where that one is green.
   plants:
     name: plants (shard ${{ matrix.shard }} of 10)
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' && inputs.plants_since != 'none'
     runs-on: ubuntu-latest
     timeout-minutes: 120
     strategy:
