@@ -113,6 +113,10 @@ Sources (all under models/):
               (some with a row held and not readable): the store's rows, the host's facts, and every round of prepare, of each part of the known
               set (Person, Contacts, Room, Trusted) and of the arriving row: the questions in order, the ids that answered each, the unreadable
               ids, the in_past answers, and the final answer. Persist's store and the crate replay it.
+    public_rooms causal_kernel/check_public_rooms.py (CIRISConstitution#338, the eight answers): a public room: who reads its content and by asking whom,
+              a record's declaration, the joiner rule, the live listings, an item and a reply, a viewer's link, a holding claim, the seat, the
+              publisher, a leaving; each case as the model answers it (the function, its arguments, the answer). tests/public_rooms.rs replays it
+              through public_rooms.
     one_chat causal_kernel/check_one_chat.py (kernel 0.11.0, proofs/TwoRoom.lean): which of two persons' rooms of two is the chat: the full room founded last, then
               the greatest id; the rooms shown, the halves, the rooms still open and what each lacks (a voice, a date, two founding rows,
               a founding row not concluded). tests/one_chat.rs replays it through one_chat::chat.
@@ -260,6 +264,7 @@ GROUP_CHECKS = {
     "moderation.json": ['check_moderation', 'check_reports'],
     "accord_halt.json": ['check_accord_halt'],
     "mesh_config.json": ['check_mesh_config'],
+    "public_rooms.json": ['check_public_rooms'],
     "key_end_counts.json": ['check_key_view'],
     "acts.json": ['check_acts'],
     "policy_spec.json": ['check_policy_spec'],
@@ -2477,6 +2482,8 @@ def main():
     dump("accord_halt.json", under("accord_halt.json", lambda: CAH.fixture()), out)
     import check_mesh_config as CMC
     dump("mesh_config.json", under("mesh_config.json", lambda: CMC.fixture()), out)
+    import check_public_rooms as CPR
+    dump("public_rooms.json", under("public_rooms.json", lambda: CPR.fixture()), out)
     import check_charter as CHC
     dump("charter.json", under("charter.json", lambda: CHC.fixture(with_refs)), out)
     import check_trust_rows as CTR

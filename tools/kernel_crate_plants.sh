@@ -3856,6 +3856,87 @@ plant 'kind: a row another key signed types the key' src/seat.rs '    if q.signe
 plant "kind: an agent known only by its owner-binding is no agent" src/seat.rs '            Some(MachineKind::Agent) => Some((k, false, true)),' '            Some(MachineKind::Agent) => None,'
 plant "kind: a user record with the key's machine record in its own past gives it a term (machine_user_record_counts)" src/key_end.rs '!(x.end == EndRule::Forbidden && machine.iter().any(|&m| c.g.in_past(m, *i)))' '!(false && x.end == EndRule::Forbidden && machine.iter().any(|&m| c.g.in_past(m, *i)))'
 
+# public rooms (PUBLIC_ROOMS.md): the plants of check_public_rooms.py, caught by tests/public_rooms.rs. The two answers that change no function
+# (a push, and a key grant to a viewer) have no plant here: they are the private answers, held by the tests of copy::route and key_grant::concludes.
+plant 'public rooms: a later version'\''s subkind is read (reads_later_subkind)' src/public_rooms.rs '    if founding.cohort_subkind != Some("public") {
+        return Ok(Reading::Roster);' '    if later.iter().rev().find_map(|v| v.cohort_subkind).or(founding.cohort_subkind) != Some("public") {
+        return Ok(Reading::Roster);'
+plant 'public rooms: no subkind is read: every room is its roster'\''s (reads_subkind_unread)' src/public_rooms.rs '    if founding.cohort_subkind != Some("public") {
+        return Ok(Reading::Roster);' '    if true {
+        return Ok(Reading::Roster);'
+plant 'public rooms: a private seating with a public reading reads public (reads_pair_defaulted)' src/public_rooms.rs '    if seating_of(founding, later) == Seating::Private {
+        return Err(DeclarationRefusal::PrivateRefused);' '    if false && seating_of(founding, later) == Seating::Private {
+        return Err(DeclarationRefusal::PrivateRefused);'
+plant 'public rooms: the newest version states the seating (membership_latest)' src/public_rooms.rs '    if founding.membership == Some(Seating::Private) {
+        Seating::Private' '    if _later.iter().rev().find_map(|v| v.membership).or(founding.membership) == Some(Seating::Private) {
+        Seating::Private'
+plant 'public rooms: an infrastructure community that declares private stands (decl_private_unread)' src/public_rooms.rs 'if matches!(rec.kind, Kind::Infrastructure | Kind::Designated) && mem == Some(Seating::Private) {' 'if false && matches!(rec.kind, Kind::Infrastructure | Kind::Designated) && mem == Some(Seating::Private) {'
+plant 'public rooms: a self room that carries membership stands (decl_not_community_unread)' src/public_rooms.rs 'if matches!(rec.kind, Kind::SelfRoom | Kind::Family) && mem.is_some() {' 'if false && matches!(rec.kind, Kind::SelfRoom | Kind::Family) && mem.is_some() {'
+plant 'public rooms: a later version'\''s other membership is accepted (decl_later_moves)' src/public_rooms.rs 'if mem.is_some_and(|m| m != f.membership.unwrap_or(Seating::Public)) {' 'if false && mem.is_some_and(|m| m != f.membership.unwrap_or(Seating::Public)) {'
+plant 'public rooms: a later version'\''s other subkind is accepted (decl_later_subkind_moves)' src/public_rooms.rs 'if rec.cohort_subkind.is_some_and(|s| Some(s) != f.cohort_subkind) {' 'if false && rec.cohort_subkind.is_some_and(|s| Some(s) != f.cohort_subkind) {'
+plant 'public rooms: a private seating with a public reading stands (decl_pair_unread)' src/public_rooms.rs 'if first.cohort_subkind == Some("public") && first.membership == Some(Seating::Private) {' 'if false && first.cohort_subkind == Some("public") && first.membership == Some(Seating::Private) {'
+plant 'public rooms: any node serves the room'\''s rows (read_ask_any_node)' src/public_rooms.rs '    if owner_of_node.is_some_and(|o| roster.contains(o)) {
+        Ok(())' '    if true {
+        Ok(())'
+plant 'public rooms: a node that holds the row serves it (serve_any_holder)' src/public_rooms.rs '    if owner_of_node.is_some_and(|o| roster.contains(o)) {
+        Ok(())' '    if owner_of_node.is_some_and(|o| roster.contains(o)) || _held {
+        Ok(())'
+plant 'public rooms: a public row is read by nobody outside its audience (read_public_no_ask)' src/public_rooms.rs 'if reading == Reading::Anyone && in_room(room, row, placed) {' 'if false && reading == Reading::Anyone && in_room(room, row, placed) {'
+plant 'public rooms: a public row is read on ask at any node (read_ask_any_node, may_read)' src/public_rooms.rs 'return if node_serves { Read::OnAsk } else { Read::No(NotRead::NotAMembersNode) };' 'return Read::OnAsk;'
+plant 'public rooms: every row that names the room is the room'\''s (read_every_row)' src/public_rooms.rs 'matches!(placed, Placed::Placed(Placement::TargetedRoom, _)) && row.room() == Some(room)' 'matches!(placed, Placed::Placed(..)) && row.room() == Some(room)'
+plant 'public rooms: only the content and the roster are read on ask (read_content_only)' src/public_rooms.rs 'matches!(placed, Placed::Placed(Placement::TargetedRoom, _)) && row.room() == Some(room)' 'matches!(placed, Placed::Placed(Placement::TargetedRoom, _)) && row.room() == Some(room) && (row.family().starts_with("chat:") || row.family().starts_with("group:"))'
+plant 'public rooms: the joiner rule reaches a room read by its roster (joiner_rule_private)' src/public_rooms.rs '    if reading != Reading::Anyone {
+        return Acceptance::Counts;
+    }
+    if nodes' '    if false {
+        return Acceptance::Counts;
+    }
+    if nodes'
+plant 'public rooms: a joiner with no binding counts (joiner_any_node)' src/public_rooms.rs 'n.live && n.owner_binding && n.placed == Some(Placement::Commons)' 'true'
+plant 'public rooms: a binding held at self counts for a joiner (joiner_self_binding)' src/public_rooms.rs 'n.live && n.owner_binding && n.placed == Some(Placement::Commons)' 'n.live && n.owner_binding && matches!(n.placed, Some(Placement::Commons | Placement::SelfCollective))'
+plant 'public rooms: a binding that ended counts for a joiner (joiner_revoked)' src/public_rooms.rs 'n.live && n.owner_binding && n.placed == Some(Placement::Commons)' 'n.owner_binding && n.placed == Some(Placement::Commons)'
+plant 'public rooms: a joiner rule that reads no binding (joiner_rule_unread)' src/public_rooms.rs '    if reading != Reading::Anyone {
+        return Acceptance::Counts;
+    }
+    if nodes' '    if true {
+        return Acceptance::Counts;
+    }
+    if nodes'
+plant 'public rooms: a superseded listing is live (listing_superseded_live)' src/public_rooms.rs '.filter(|l| !superseded.contains(&l.id) && !l.withdrawn && l.duty)' '.filter(|l| !l.withdrawn && l.duty)'
+plant 'public rooms: a withdrawn listing is live (listing_withdrawn_live)' src/public_rooms.rs '.filter(|l| !superseded.contains(&l.id) && !l.withdrawn && l.duty)' '.filter(|l| !superseded.contains(&l.id) && l.duty)'
+plant 'public rooms: a listing signed with no duty is live (listing_no_duty)' src/public_rooms.rs '.filter(|l| !superseded.contains(&l.id) && !l.withdrawn && l.duty)' '.filter(|l| !superseded.contains(&l.id) && !l.withdrawn)'
+plant 'public rooms: of two live listings only the first stands (listing_pick_one)' src/public_rooms.rs '        .map(|l| l.id.clone())
+        .collect();
+    live.sort();
+    live' '        .map(|l| l.id.clone())
+        .collect();
+    live.sort();
+    live.truncate(1);
+    live'
+plant 'public rooms: a regard by a key outside the trust set lists the room (regard_outside_trust)' src/public_rooms.rs '&& trust.contains(&r.signer)' ''
+plant 'public rooms: a regard not at federation scope lists the room (regard_not_federation)' src/public_rooms.rs '&& r.at_federation' ''
+plant 'public rooms: a negative regard lists the room (regard_negative)' src/public_rooms.rs '&& r.positive' ''
+plant 'public rooms: a withdrawn regard lists the room (regard_withdrawn)' src/public_rooms.rs '&& !r.withdrawn' ''
+plant 'public rooms: a regard about another subject lists the room (regard_any_room)' src/public_rooms.rs 'r.about_room' 'true'
+plant 'public rooms: a regard that names no live listing lists it (regard_stale)' src/public_rooms.rs '&& r.names.contains(id)' ''
+plant 'public rooms: a non-member'\''s row in the room is an item (item_any_signer)' src/public_rooms.rs '    signer_on_roster && in_room(room, row, placed)' '    in_room(room, row, placed)'
+plant 'public rooms: a row at another scope that names the room is an item (item_any_scope)' src/public_rooms.rs '    signer_on_roster && in_room(room, row, placed)' '    signer_on_roster && (in_room(room, row, placed) || row.names().contains(room))'
+plant 'public rooms: an outside reply is shown to everyone (reply_shown_to_all)' src/public_rooms.rs '    trust.contains(author) || rosters_read.iter().any(|r| r.contains(author))' '    true'
+plant 'public rooms: an outside reply is shown only through a seat (reply_trust_unread)' src/public_rooms.rs '    trust.contains(author) || rosters_read.iter().any(|r| r.contains(author))' '    rosters_read.iter().any(|r| r.contains(author))'
+plant 'public rooms: a node of an outsider answers a viewer (viewer_ask_any_node)' src/public_rooms.rs '        ViewerLeg::Ask if node_is_members => Link::ServedDown,' '        ViewerLeg::Ask => Link::ServedDown,'
+plant 'public rooms: a viewer'\''s media is taken (viewer_sends_media)' src/public_rooms.rs '        ViewerLeg::Ask if node_is_members => Link::ServedDown,' '        ViewerLeg::Ask if node_is_members => Link::ServedDown,
+        ViewerLeg::Send => Link::ServedDown,'
+plant 'public rooms: a viewer'\''s frames are relayed (viewer_relayed)' src/public_rooms.rs '        ViewerLeg::Ask if node_is_members => Link::ServedDown,' '        ViewerLeg::Ask if node_is_members => Link::ServedDown,
+        ViewerLeg::Relay => Link::ServedDown,'
+plant 'public rooms: a public room'\''s holding claim is placed at the room'\''s scope (holding_in_room)' src/public_rooms.rs 'placement: if reading == Reading::Anyone { Placement::Commons } else { Placement::TargetedRoom },' 'placement: Placement::TargetedRoom,'
+plant 'public rooms: a holding claim counts from any node (holding_any_node)' src/public_rooms.rs '        counts: holder_owner_on_roster,' '        counts: true,'
+plant 'public rooms: a person with no age entry takes a seat (seat_no_entry_ok)' src/public_rooms.rs '    if reading != Reading::Anyone || own_entries.iter().any(|e| e.adult) {' '    if true {'
+plant 'public rooms: a person'\''s own declaration of adult is not enough (seat_self_unread)' src/public_rooms.rs '    if reading != Reading::Anyone || own_entries.iter().any(|e| e.adult) {' '    if reading != Reading::Anyone || own_entries.iter().any(|e| e.adult && !e.own_declaration) {'
+plant 'public rooms: a room read by its roster asks for the entry too (seat_private_asked)' src/public_rooms.rs '    if reading != Reading::Anyone || own_entries.iter().any(|e| e.adult) {' '    if own_entries.iter().any(|e| e.adult) {'
+plant 'public rooms: any key publishes a public room'\''s stream (publisher_any)' src/public_rooms.rs '        (Reading::Anyone, false) => Publisher::NotMember,' '        (Reading::Anyone, false) => Publisher::Allowed,'
+plant 'public rooms: a viewer'\''s leaving forces a new key (viewer_leave_rotates)' src/public_rooms.rs '        Leaver::Viewer => reading != Reading::Anyone,' '        Leaver::Viewer => true,'
+plant 'public rooms: a member'\''s removal forces nothing in a public room (member_leave_free)' src/public_rooms.rs '        Leaver::Member => true,' '        Leaver::Member => reading != Reading::Anyone,'
+
 if [ "$n" -eq 1 ]; then
   echo "ciris-kernel plants: $caught of $total caught"
 else

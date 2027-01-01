@@ -12,6 +12,8 @@ two persons' lists hold is read differently.
 
 **Tests: five programs in place of 110** (`rooms`, `persons`, `votes`, `messages`, `base`, and `mls_commit`): one build of the crate's tests takes about a quarter of the time.
 
+**New: `public_rooms`** (step 4 of the roadmap; the Constitution session's eight answers of 2027-01-01, CIRISConstitution#338): who reads a public room's rows and by asking whom (`reads`, `serves`, `may_read`), the joiner rule, the live listings and which a reader is shown, an item and an outside reply, a viewer's link to a stream, a holding claim, the seat (no seat until an `adult` entry is on record), the publisher and a leaving, and the declarations refused (`membership_private_refused`, `membership_not_a_community`). **New: `AudienceRow::declared_membership` and `declared_subkind`**, each with a default that reads as before. No existing function answers differently. ADOPTING.md, "Public rooms".
+
 **The trust root** (step 3 of the roadmap): the drills the holders owe and a second notify or drill row (`accord_halt::replayed`, `Halts::drill_less`; #191); Verify's latch
 sequences replayed through `Halts` (#194); emergency relief and lasting settings (`mesh_config`; #192); a holder that one tip recovered is in force under the recovered key where
 the charters differ, and a statement under a key revoked with no bound is no voice in a later bundle (#183).
