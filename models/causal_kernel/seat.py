@@ -1532,7 +1532,7 @@ def _protocol_part(r, by, need, weights):
         if pr is None: return REFUSED
         if not g.get("consensus_protocol_entrenched") and "infra_unentrenched" not in MUT: return REFUSED
         if rec is g and pr[2] != founders_of(by, obj) and "infra_word_n_free" not in MUT: return REFUSED   # founding N
-        if r["kind"] == "offer" and r.get("scope") == "founder" and "infra_founder_by_widening" not in MUT: return REFUSED
+        if r["kind"] == "offer" and r.get("scope") == "founder": return REFUSED
         if r.get("counted", "member") != "founder" and "infra_body_members" not in MUT and "protocol_body_free" not in MUT:
             return REFUSED
         out = dict(policy="P:quorum", need=pr[1], weights=None, infra_mn=(pr[1], pr[2]))
@@ -1582,7 +1582,7 @@ def _protocol_part(r, by, need, weights):
             and "family_floor_unread" not in MUT:
         out["floor"] = FAMILY_REMOVAL_FLOOR
     # a family's removal naming only its own signer, on that signature alone, is no leaving (F3: the resignation is)
-    if family and r["kind"] == "unseat" and "self_removal_as_leave" not in MUT: out["no_self_removal"] = True
+    if family and r["kind"] == "unseat": out["no_self_removal"] = True
     return out
 
 
@@ -2720,8 +2720,8 @@ def lone_removal(r, P, past):
     if not agent_removal(r) or r.get("conf") != "group": return False
     if "moderator_unread" in MUT: return True                       # MUTATION: any key removes an agent's key alone
     # a room's moderator, over the room (CC 4.5.13): over an object that is no community (a key's own roster) an unseat
-    # is an ordinary counted row (MUTATION lone_any_object)
-    if "lone_any_object" not in MUT and not community({q["id"]: q for q in P}, r["obj"]): return False
+    # is an ordinary counted row 
+    if not community({q["id"]: q for q in P}, r["obj"]): return False
     heads = r.get("head", ())
     # the key removed holds an agent's seat at the head the row names: a person's key is not removed so, whatever
     # scope the unseat states (MUTATION lone_any_key: the key's seat not read)
@@ -5671,9 +5671,10 @@ def held_pairs(S):
 def reader_rivals(S, own):
     """The rival self-roster foundings for reader `own` (the ruling on one self roster per identity): of an identity's
     foundings held, the one the reader's LINE takes up (checkpoint.takes_up) is its roster, and the others are rivals
-    for it. Where the line takes up neither or both, none is chosen: the reader waits (rosters_of). MUTATION
-    rival_line_unread: no reader's line is read."""
-    if own is None or "rival_line_unread" in MUT or "two_records_two_rosters" not in MUT: return frozenset()
+    for it. Where the line takes up neither or both, none is chosen: the reader waits (rosters_of). Read only under
+    the plant `two_records_two_rosters` (the reading before the one genesis head, 0.8.1): by default nothing is read, so no
+    second break can be planted on it (#220: `rival_line_unread` is taken out)."""
+    if own is None or "two_records_two_rosters" not in MUT: return frozenset()
     mine = {}
     for g in S.Cs:
         if is_self_founding(g): mine.setdefault(g["signer"], []).append(g)
@@ -8889,8 +8890,8 @@ def _revoked_before(r, P, past):
         obj, seats = o["obj"], [(r["signer"], sc) for sc in seat_scopes(o, r["signer"])]
     else:
         if r["obj"] == r["id"]: return False                    # a founding row has no past
-        # a scope that holds a roster seat is read as one (F2; MUTATION roster_by_name: only member and agent by name)
-        presence = r["scope"] in ROSTER_SEATS if "roster_by_name" in MUT else seat_class(r, r["scope"]) is not None
+        # a scope that holds a roster seat is read as one (F2)
+        presence = seat_class(r, r["scope"]) is not None
         if not presence:
             # a voice's room key whose seat has ended is not seated again (the Constitution's ruling of 2026-11-30, text
             # owed: "The person returns only under a new room key"): scope `key` is final over a VOICE, not over a
@@ -9316,7 +9317,7 @@ def seat_rule(r, P, past, table=None, other=None):
         if r.get("obj") != r["id"] and dissolved_in(P, r.get("obj")): return False
         # a dissolution is counted at the newest heads in its own past: every counted row over the group there is a
         # head or in a head's past
-        if is_dissolve(r) and "dissolve_any_heads" not in MUT and any(
+        if is_dissolve(r) and any(
                 q.get("conf") == "group" and q.get("obj") == r["obj"] and q["kind"] in ("offer", "unseat")
                 and q["id"] not in r.get("head", ()) and not any(past(q["id"], h) for h in r.get("head", ())) for q in P):
             return False

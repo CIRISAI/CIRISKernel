@@ -974,15 +974,15 @@ def problems_of_cases():
 
 
 def misses(plant=None):
-    for m in (BL.MUT, BL.PL.MUT, AU.MUT):
+    for m in (BL.MUT, BL.PL.MUT, AU.MUT, CP.MUT):
         m.clear()
     if plant:
-        for m in (BL.MUT, BL.PL.MUT, AU.MUT):
+        for m in (BL.MUT, BL.PL.MUT, AU.MUT, CP.MUT):
             m.add(plant)
     try:
         return problems_of_cases()
     finally:
-        for m in (BL.MUT, BL.PL.MUT, AU.MUT):
+        for m in (BL.MUT, BL.PL.MUT, AU.MUT, CP.MUT):
             m.clear()
 
 

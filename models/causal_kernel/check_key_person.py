@@ -59,7 +59,6 @@ Part 2. Planted breaks (seat.MUT), each of which must change a case's answer:
     open_window_void_all  every row built on a proposal not landed by its count is void, its window's rows too
     gone_unstanding_unread  a proposal that does not stand has ended its target's voice
     self_founding_family  a family's founding read as a self roster's (a rival of the person's roster)
-    rival_line_unread     no reader's line is read: a reader on the first roster waits with a fresh one (the rival stalls)
     line_order_unread     the line read out of order: a later row over the rival takes it up too, and the reader waits (P1)
     line_key_end_unread   the line reads no key end: a thief's row with the reader's revoked key seeds it (K1)
     person_key_lane_unread  the person map reads no key-lane revocation (key_end.MUT; r106 PG1)

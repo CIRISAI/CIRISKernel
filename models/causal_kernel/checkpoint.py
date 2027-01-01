@@ -200,8 +200,8 @@ def own_line(S, own, obj):
     reopens them): a row the reader signed acknowledges the counted acts in its past that are not already void for the
     line its earlier rows (those in its own past) drew, nor void for the row itself (a counted row's S'' void, seat sets
     ACK_VOID). So a change behind the reader's line stays behind it even after the reader signs a row naming it as a head.
-    MUTATIONS ack_unvoids (every act in a row's past acknowledged, whatever its earlier line held void); ack_reads_void (a
-    counted row acknowledges its own void changes too)."""
+    MUTATION ack_unvoids (every act in a row's past acknowledged, whatever its earlier line held void). (A counted row's own
+    void is in the roster's S'' void, which holds every row: no break is planted on reading it twice, #220.)"""
     if own is None: return []
     acks = sorted(acknowledgements(S, own, obj), key=lambda a: (len(S.anc[a["id"]]), a["id"]))
     acts = counted_acts(S, obj)
@@ -231,7 +231,7 @@ def own_line(S, own, obj):
         # acknowledgement row's own past, so an explicit `ack` reads S'' over its own past too (MUTATION
         # ack_self_fork_unread: only a counted row does)
         own_row = is_counted_act(a, obj) or (a["kind"] == "ack" and "ack_self_fork_unread" not in MUT)
-        ex = ACK_VOID(S, a) if ACK_VOID and own_row and "ack_reads_void" not in MUT else frozenset()
+        ex = ACK_VOID(S, a) if ACK_VOID and own_row else frozenset()
         cov = covered(a)
         if "ack_unvoids" in MUT:
             got[a["id"]] = {r for r in cov if r == a["id"] or r not in ex}
