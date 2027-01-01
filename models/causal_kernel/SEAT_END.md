@@ -60,13 +60,17 @@ past ends a seat") counts the landing (plant `seat_end_shortcut_unread`).
   (`LOCK_TABLE` class `window_row`). Issue 187 ("the lock: a window of the room that is no ballot window...") changes the class of
   these rows; see `LOCK_WINDOWS.md`.
 
-## Asked
+## Answered (the Constitution session's answers of 2027-01-01 on CIRISConstitution#338)
 
-1. An acceptance that rests on the landing of a seat's end: the text says "An acceptance that rests on that landing MUST name it. One
-   that names no landing stands by the early close alone". That sentence follows the seat's end and reads as if it spoke of the
-   ballot window's landing. Which landing does it mean? The model makes an acceptance name the seat's end's landing in its `cites`
-   (R6) and requires nothing more of it.
-2. "The landing is an end read at the head it names": which head does a landing of a seat's end name (`refs.head` is the election
-   acceptance's, and CC 3.1.3 says the window rows "name no head")? The model reads no head for it.
-3. The held row's signer: is a member of the room the whole rule, or the same member-of-the-roster rule as for the election (a
-   person's device key counts)? The model reads the election's rule.
+1. "The ballot window's landing. The sentence was written of it and still means it. ... Your model's choice is also right and is stated now: where
+   the last seat ended by the landing of its stated end, the acceptance names that landing under `cites`, as it names a holder's withdrawal of the
+   seat's row." Built as R6 (`election_now` `cites`).
+2. "None: a landing names no head, as the payload table says. 'Read at the head it names' was wrong. The landing is an end as a holder's withdrawal of
+   the seat's row is, and it is read at the newest heads of the room's roster in its own past. A row with the landing in its past finds the seat
+   ended. Any other row counts at its own head." This is R6 as built: the model gives the landing no head.
+3. "The election's rule, as your model reads it. ... a person the room's roster seats at the newest heads in the held row's own past, any live key of
+   theirs, and the same key signs the landing." Cases S17 (another key of the same person lands it: nothing) and S18 (any live key signs both:
+   the seat closes). The rule R4 above is this answer.
+
+The lock lets these two rows conclude (answer 5: "the end a seat's row states" goes on; `LOCK_WINDOWS.md`). The sentences "Issue 187 changes the class" above are
+out of date: the class stays `window_row`.

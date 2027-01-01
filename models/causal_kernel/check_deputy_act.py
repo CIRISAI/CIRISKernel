@@ -85,6 +85,18 @@ def chain(n):
 
 case("D16", "a chain of five edges counts", chain(5), OK, "R6")
 case("D17", "a chain of six edges: deputy_depth_exceeded", chain(6), NO, "R6")
+# 7. the end an edge's own row states closes as a seat's stated end does: a held row that names the edge, and its landing (answer 7)
+EH = lambda at=100, signer="p2": ST.send_held("eh", signer, "e1", at, names=("e1",))
+EL = lambda signer="p2": ST.send_land("el", signer, "eh", 101, names=("eh",))
+case("D20", "the edge states an end; the held row at it and its landing in the act's past: the edge has ended, the act counts for nothing",
+     [G, EDGE(expires_at=100), ACC(), EH(), EL(), act(names=("ae", "el"))], NO, "R7")
+case("D21", "the landing concurrent with the act: until the landing the edge stands for every act", [G, EDGE(expires_at=100), ACC(), EH(), EL(), act()], OK, "R7")
+case("D22", "a held row before the end has not run it: the edge stands", [G, EDGE(expires_at=100), ACC(), EH(at=99), EL(), act(names=("ae", "el"))], OK, "R7")
+case("D23", "a landing by a key that is no member closes nothing", [G, EDGE(expires_at=100), ACC(), EH(signer="zz"), EL(signer="zz"), act(names=("ae", "el"))], OK, "R7")
+# 8. what a deputy may not do: the seat's own acts (answer 8)
+case("D24", "a deputy confers the duty on a member: it seats nobody", [G, EDGE(), ACC(), ST.offer("cf", "p3", "p5", "slash", OBJ, "seat", ("g", "e1"), under="e1"), ST.accept("ac5", "p5", "cf")],
+     [("p5", "slash", F)], "R8")
+case("D25", "a deputy lays the delegator's seat down: it ends nothing", [G, EDGE(), ACC(), ST.withdraw("ld", "p3", "g", ("g", "e1"), scope="slash")], [("p1", "slash", T)], "R8")
 X = ST.offer("x", "p5", "p6", "slash", OBJ, "self", ("g",))          # a conferral by a key that holds nothing: it concludes nothing
 case("D18", "an edge that hangs from a row that concluded nothing concludes nothing: its act counts for nothing",
      [G, X, EDGE(under="x"), ACC(), act()], NO, "R3")
@@ -94,7 +106,7 @@ PLANTS = [(p, p, r) for p, r in (
     ("deputy_act_unread", "R1: a deputy's act counts"), ("deputy_signer_unread", "R2: the edge's delegate signs"),
     ("deputy_accept_unread", "R2: two consents"), ("deputy_scope_unread", "R2: the scope is covered, and attenuates"),
     ("deputy_seat_live_unread", "R3: the seat is live at the head"), ("deputy_withdrawal_unread", "R4: the edge ends by withdrawal"),
-    ("deputy_sub_unread", "R5: sub_delegation is granted"), ("deputy_depth_unread", "R6: five edges at most"))]
+    ("deputy_sub_unread", "R5: sub_delegation is granted"), ("deputy_depth_unread", "R6: five edges at most"), ("deputy_edge_end_unread", "R7: an edge's stated end closes by a landing"))]
 
 
 def extras():

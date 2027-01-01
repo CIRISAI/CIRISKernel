@@ -74,12 +74,17 @@ is unchanged; the one difference is that the edge row is now a concluded row.
 does not call the one from the other. They are two copies of "a chain of at most five edges, each onward hop granted by the edge above it"; to
 join them is a change of the shared rows, and it is left to the coordinator (the round of the DRY consolidation).
 
-## Asked
+## Answered (the Constitution session's answers of 2027-01-01 on CIRISConstitution#338)
 
-1. Which wire role carries the edge an act acts under? The text says an edge names the edge it hangs from in `refs.also.under`, and does not say
-   how an act names its own edge. The model reads one row named by the act (`under_edge`); a host would write `refs.also.under` on the act as
-   well, if that is the answer.
-2. The edge's own stated end (`expires_at` on an edge): "no sentence says which instant that end is read against" (CC 8.3.4). Not built.
-3. Which acts of a holder may a deputy do? The text says "A deputy's act". The model gives a deputy every act a holder does alone, covered by the
-   edge's scope, and none that needs the count of holders (a conferral, a recall).
-4. The edge concludes where it did not. Is that the intended reading ("seats nobody" and "concludes nothing" said alike in 0.14.0)?
+6. The act names its edge in `refs.also.under`, a set of exactly one, "on the act as on the edge". `under_edge` is that: the host fills it from
+   `refs.also.under` of the act.
+7. "As a seat's stated end: by the two rows, and against no clock. A held row that names the edge, and its landing, signed as in 3 above. The end has
+   run when the held row's `asserted_at` is not before it, and until the landing the edge stands for every act." Built on the seat's end reading
+   (`seat_end_closed`, one function): R9 below, cases D20 to D23, plant `deputy_edge_end_unread`. The reason is `deputy_edge_ended`.
+8. "As your model has it. Every act a holder does alone, within the edge's scope. No voice in any count, no receipt as a holder, and nothing that is the
+   seat's own: accepting it, laying it down, conferring. A further edge only under `sub_delegation`." Cases D24 (a deputy confers: nobody is seated) and
+   D25 (a deputy lays the seat down: it ends nothing); D13 to D15 pin the further edge. A deputy is no voice because its edge seats nobody.
+9. "Yes. The text says of the edge that it 'seats nobody', never that it concludes nothing ... An edge that names a row not held waits for it."
+
+R9. **An edge's own stated end.** The edge states `expires_at`; a held row naming the edge and its landing close it as they close a seat (R1 to R6 of
+`SEAT_END.md`, the edge where the seating row stands). Until the landing the edge stands for every act.

@@ -22,18 +22,12 @@ holder's acceptance, beside it (concurrent) or after it, and in every arrival or
 R2. **Two consents.** With no acceptance held the seat does not stand, whatever the members did (V04). The holder's own withdrawal ends the
 seat (V05).
 
-## What the text leaves open (the derived reading of 2026-12-01)
+## Answered (the Constitution session's answers of 2027-01-01 on CIRISConstitution#338)
 
-The issue carries a reading the Constitution's session gave, "fail-closed until text": "a member's withdrawal of a counted conferral that does
-not have the met count in its past removes that member's voice; one that has the met count in its past lowers nothing." The model builds the
-second half, which is the sentence above. It builds no first half, because no counted conferral of the model has a withdrawal that lacks the
-met count in its past: the voices of a counted conferral are the cosigners of its one row, so a withdrawal that names the row has the row,
-and the count it meets, in its own past. A member's voice given by a row of its own (a vote row) is a window's, and the window rules read a
-withdrawn ballot already (`window.py`, "a withdrawal concurrent with a landing is recounted").
+10. "The conferral row itself, once it carries the count: 'its consent is a count of its members' signatures on the row'. A duty conferral has no voices
+    that are rows of their own; the policy table gives `duty_confer` no landing."
+11. "No, and my reading of 2026-12-01 is withdrawn in its first half. A cosignature states no past, so nothing orders it against a withdrawal, and the
+    text already had the rule: 'a quorum's act is undone only by a quorum' (CC 2.4.1.1 rule 0) and 'a cosignature once sent is never withdrawn'
+    (CC 4.4.3.29). So a member's withdrawal of a counted conferral lowers nothing at any time, which is your R1 whole."
 
-### Asked
-
-1. Which row is "the met count" of a counted conferral: the conferral row that carries the cosignatures, or the row that first meets the count
-   (for a conferral whose voices are rows of their own)? The model has voices on one row only.
-2. Is there a counted conferral whose count is met by rows a member's withdrawal does not name, so that a withdrawal concurrent with the
-   acceptance may lack the met count in its past? If so, give the row shape (the model cannot state a case without it).
+So R1 stands whole and nothing is left open; the derived reading of 2026-12-01 is withdrawn.

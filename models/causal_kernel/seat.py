@@ -2653,6 +2653,7 @@ def deputy_act_reason(r, P, past, obj, heads, duty):
       deputy_sub_delegation_not_granted  a further delegation of an edge that grants none (`sub`)
       deputy_depth_exceeded              more than five edges
       deputy_edge_withdrawn              the delegator's or the delegate's withdrawal of an edge of the chain is in the act's past
+      deputy_edge_ended                  the end an edge's own row states is closed by a landing in the act's past (seat_end_closed)
       deputy_under_not_held              the seat the top edge hangs from is not held, or is not live at the head the act names
     MUTATIONS deputy_act_unread (no deputy's act counts), deputy_signer_unread, deputy_accept_unread, deputy_scope_unread, deputy_sub_unread,
     deputy_withdrawal_unread, deputy_seat_live_unread."""
@@ -2660,6 +2661,11 @@ def deputy_act_reason(r, P, past, obj, heads, duty):
     seat, chain, why = deputy_chain(r, by)
     if why is not None: return why
     rid = r["id"]
+    # the end an edge's own row states closes as a seat's stated end does (answer 7 of the Constitution session, 2027-01-01, CIRISConstitution#338): by a held row
+    # that names the edge and its landing; until the landing the edge stands for every act. MUTATION deputy_edge_end_unread
+    if "deputy_edge_end_unread" not in MUT:
+        ended = seat_end_closed(P, past, by)
+        if any(e["id"] in ended for e in chain): return "deputy_edge_ended"
     who = lambda k, base: acts_for(k, frozenset(base), P, obj, past, rid)
     if "deputy_signer_unread" not in MUT and not who(r["signer"], chain[0].get("to", ())): return "deputy_not_the_signer"
     for i, e in enumerate(chain):

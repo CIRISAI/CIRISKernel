@@ -48,6 +48,16 @@ case("S08", "a seating row that states no end is closed by nothing", [G5, SH(), 
 # 3. who signs
 case("S09", "the landing signed by another member than the held row's closes nothing", [G, SH(), SL(signer="C")], A_HOLDS, "R4")
 case("S10", "a key that is no member signs both rows: nothing closes", [G, SH(signer="Z"), SL(signer="Z")], A_HOLDS, "R4")
+# 3b. the same key signs both rows (answer 3 of the Constitution session, 2027-01-01, CIRISConstitution#338): B's roster with a second key Bb
+_LOCK = ST.LAW_LOCK[0]
+import check_key_person as KP  # noqa: E402
+ST.LAW_LOCK[0] = _LOCK          # (check_key_person states the lock not read once at its top; these worlds read it as they were)
+SB = KP.found("SB", "B")
+ABB = KP.add("aBb", "SB", "Bb", ("B",), ("SB",))
+G3 = dict(ST.found("g", "A", ("A", "B", "C"), {"moderate": ("A",)}, cosigners=("B", "C")), expires_at=END)
+D = lambda hs, ls: [G3, SB, ABB, ST.send_held("sh", hs, "g", END, names=("g", "aBb")), ST.send_land("sl", ls, "sh", END + 1, names=("sh",))]
+case("S17", "a person's other key lands the row its first key held: nothing closes", D("B", "Bb"), A_HOLDS, "R4")
+case("S18", "any live key of a member signs the held row, and the same key its landing: the seat closes", D("Bb", "Bb"), A_GONE, "R4")
 # 4. which seat
 CB = ST.offer("cb", "A", "B", "moderate", OBJ, "self", ("g",), expires_at=END)         # A's own conferral of the duty to B, stating an end
 AB = ST.accept("ab", "B", "cb")
