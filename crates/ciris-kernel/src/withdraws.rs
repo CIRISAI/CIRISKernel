@@ -490,7 +490,11 @@ where
             _ => Vec::new(),
         };
         if named || !cut.is_empty() {
-            out.push(TakenDown { id: n.id().clone(), requires: seat::basis_requires(n.family_param().map(|w| w.as_ref())), cut });
+            out.push(TakenDown {
+                id: n.id().clone(),
+                requires: seat::basis_requires(n.family_param().map(|w| w.as_ref())),
+                cut,
+            });
         }
     }
     out.sort_by(|a, b| a.id.cmp(&b.id));

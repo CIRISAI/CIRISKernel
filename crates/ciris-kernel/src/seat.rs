@@ -2662,7 +2662,8 @@ fn lone_act_rule<R: SeatRow, S: CutSpec<R>>(p: &Past<'_, '_, R>, law: &SeatLaw, 
     // one duty holder's signature, from any live device of the holder (read in the act's own past)
     community(&by, &obj)
         && signers(r).len() == 1
-        && (lone_holder(p, law, spec, r.signer(), r.id(), &obj, heads, duty, None) || detection_owner_signs(p, law, spec))
+        && (lone_holder(p, law, spec, r.signer(), r.id(), &obj, heads, duty, None)
+            || detection_owner_signs(p, law, spec))
         && !second_bite(p, law, spec) // CC 4.5.13: no second bite
 }
 
@@ -2775,7 +2776,9 @@ fn confirmation_rule<R: SeatRow, S: CutSpec<R>>(p: &Past<'_, '_, R>, law: &SeatL
 /// `seat.detection_owner_signs`.
 fn detection_owner_signs<R: SeatRow, S: CutSpec<R>>(p: &Past<'_, '_, R>, law: &SeatLaw, spec: &S) -> bool {
     let r = p.row();
-    if r.seat_kind() != SeatKind::TakedownNotice || !r.family_param().is_some_and(|w| w.as_ref() == "perceptual_hash_csam") {
+    if r.seat_kind() != SeatKind::TakedownNotice
+        || !r.family_param().is_some_and(|w| w.as_ref() == "perceptual_hash_csam")
+    {
         return false;
     }
     let Some(det) = the_cite(r).and_then(|i| p.get(i)).filter(|q| q.detection()) else { return false };
@@ -2792,7 +2795,10 @@ fn detection_owner_signs<R: SeatRow, S: CutSpec<R>>(p: &Past<'_, '_, R>, law: &S
 fn recusal_rows<'a, R: SeatRow>(t: &'a R, rows: impl IntoIterator<Item = &'a R>) -> Vec<&'a R> {
     let mut out = alloc::vec![t];
     out.extend(rows.into_iter().filter(|q| {
-        q.content_flag() && q.family_param().is_some_and(|w| w.as_ref() == "reported") && t.of().is_some() && q.of() == t.of()
+        q.content_flag()
+            && q.family_param().is_some_and(|w| w.as_ref() == "reported")
+            && t.of().is_some()
+            && q.of() == t.of()
     }));
     out
 }
@@ -2918,19 +2924,7 @@ pub fn lone_act_in_force<R: SeatRow, S: CutSpec<R>>(
                 return false;
             }
         } else if !detection_owner_signs(&p, law, spec)
-            && !removal_in_force(
-                c,
-                i,
-                law,
-                spec,
-                &by,
-                &unseats,
-                &now,
-                &cache,
-                &BTreeSet::new(),
-                &BTreeSet::new(),
-                duty,
-            )
+            && !removal_in_force(c, i, law, spec, &by, &unseats, &now, &cache, &BTreeSet::new(), &BTreeSet::new(), duty)
         {
             // (an owner's notice on a hash match rests on no duty seat, so no end of a seat ends it)
             return false;

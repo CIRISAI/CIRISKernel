@@ -37,10 +37,12 @@ fn a_takedown_reaches_the_rows_that_commit_to_its_bytes() {
             let flags: Vec<bool> = (0..g.len()).map(|i| done.contains(Row::id(g.row(i)))).collect();
             let c = Concluded::with(g, Some(flags));
             let got: Vec<(String, (String, i64), Vec<String>)> =
-                takedowns(&c, &law, &DictCut, &case.at("row").s().to_string(), None, &|_: &String| None::<LiftFacts<String, i64>>)
-                    .into_iter()
-                    .map(|t| (t.id, requires_word(t.requires), t.cut))
-                    .collect();
+                takedowns(&c, &law, &DictCut, &case.at("row").s().to_string(), None, &|_: &String| {
+                    None::<LiftFacts<String, i64>>
+                })
+                .into_iter()
+                .map(|t| (t.id, requires_word(t.requires), t.cut))
+                .collect();
             let want: Vec<(String, (String, i64), Vec<String>)> = case
                 .at("want")
                 .arr()

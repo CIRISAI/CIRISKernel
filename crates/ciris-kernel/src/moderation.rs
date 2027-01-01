@@ -588,6 +588,9 @@ pub struct ItemRead<I, K> {
     /// The classes a reader's own consent must answer: that of every withhold that stands or was lifted, and the report's where the vote gated
     /// the item.
     pub needs: Vec<String>,
+    /// For an item that reads [`Item::Removed`]: how long the host keeps its bytes withheld before it deletes them ([`removal_withheld_secs`]), on its own clock from
+    /// the instant it executes the tombstone. `None` for every other reading.
+    pub withheld_secs: Option<i64>,
 }
 
 /// What one report makes of the item ([`item_answer`]), read with the decisions on the item's other reports (R10).
@@ -646,7 +649,11 @@ fn over_room<R: crate::seat::SeatRow>(r: &R, room: &R::Id) -> bool {
 }
 
 // The content flags against `item` that are over the item's own room, ascending by id (`moderation.py` `withholds_of`).
-fn flags_of<R: ModerationRow + crate::seat::SeatRow>(c: &Concluded<'_, R>, item: &R::Id, item_room: &R::Id) -> Vec<usize> {
+fn flags_of<R: ModerationRow + crate::seat::SeatRow>(
+    c: &Concluded<'_, R>,
+    item: &R::Id,
+    item_room: &R::Id,
+) -> Vec<usize> {
     let mut idx: Vec<usize> = c
         .cs()
         .iter()
@@ -932,6 +939,16 @@ where
     item_answer(c, law, spec, item, item_room, own, reports, w, now, cannot_say, report_class, &|_| None).read
 }
 
+/// How long a host keeps the bytes of an item withheld once an undefended report has removed it, before it deletes them: the window of the basis
+/// `community_standards` ([`crate::seat::BASES`]), on the host's own clock from the instant it executes the tombstone (CC 4.5.13, "How the fallback closes"; `REPORTS.md` R19,
+/// #188). The reference is `moderation.removal_withheld`.
+pub fn removal_withheld_secs() -> i64 {
+    match crate::seat::basis_requires(Some("community_standards")) {
+        crate::seat::Requires::WithholdThenDelete { secs } => secs,
+        _ => unreachable!("the table of bases gives community_standards a window"),
+    }
+}
+
 /// [`item_state`], with what EACH report makes of the item, and with the members' lifts that are no row (0.16.2).
 ///
 /// `lifted`: asked of every withhold of the item, standing or not. `Some(objections)` where [`lift_standing`] says
@@ -987,9 +1004,8 @@ where
         k != o && matches!((c.g.idx(d), c.g.idx(&reports[k].id)), (Some(di), Some(ki)) if c.g.in_past(di, ki))
     };
     // a keep is a decision of its own: report `o`'s keeps answer `k` unless EVERY keep row is in `k`'s past (`keeps_answer`)
-    let keeps_answer = |k: usize, o: usize| {
-        reports[o].keep_rows.is_empty() || !reports[o].keep_rows.iter().all(|d| in_past(k, o, d))
-    };
+    let keeps_answer =
+        |k: usize, o: usize| reports[o].keep_rows.is_empty() || !reports[o].keep_rows.iter().all(|d| in_past(k, o, d));
     // a count of ballots is one decision, whoever signed its landing: it answers `k` only where NONE of its landings is in `k`'s past (`count_answers`)
     let count_answers = |k: usize, o: usize| !reports[o].landings.iter().any(|d| in_past(k, o, d));
     let mut gated_by_votes = false;
