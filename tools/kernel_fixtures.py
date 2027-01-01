@@ -857,6 +857,11 @@ def seat_cases():
     cur["law"] = lawof(DAC)
     for _cid, _name, rows, _asks, _rule, _fl in DAC.CASES:
         record(rows, A.WIN)
+    # a second guardian's step-down (issue 229): check_stepdown.py's cases, under the seat rule
+    import check_stepdown as SDC
+    cur["law"] = lawof(SDC)
+    for _cid, _name, rows, _sd, _gs in SDC.CASES:
+        record(rows, A.SEAT)
     # a met count is final against its members (CC 2.7.5): check_counted_voice.py's cases, under the seat rule
     import check_counted_voice as CVC
     cur["law"] = lawof(CVC)

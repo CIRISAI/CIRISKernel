@@ -18421,6 +18421,21 @@ fn lone<R: SeatRow, S: CutSpec<R>>(
     held.len() == 1 && held.contains(r.signer()) && !lone_offer_stands(law, p, r, &held)
 }
 
+/// Whether owner offer `offer` over `obj` is re-bound: another concluded owner offer over `obj` has it in its causal past (a stint, not a rival; every
+/// class of owner). The re-binding rule of the owner reading ([`Seats::owner`]) without its classes. `seat.py` `rebinding_drops`.
+fn rebound_offer<R: SeatRow>(g: &Graph<'_, R>, cs: &[usize], obj: &ObjOf<R>, offer: &R::Id) -> bool {
+    g.idx(offer).is_some_and(|oi| {
+        cs.iter().any(|&q| {
+            let r = g.row(q);
+            q != oi
+                && r.seat_kind() == SeatKind::Offer
+                && r.scope().is_some_and(|w| w.as_ref() == "owner")
+                && r.obj().as_ref() == Some(obj)
+                && g.in_past(oi, q)
+        })
+    })
+}
+
 fn ender<R: SeatRow, S: CutSpec<R>>(
     law: &SeatLaw,
     spec: &S,
@@ -18443,6 +18458,18 @@ fn ender<R: SeatRow, S: CutSpec<R>>(
     }
     let sc = concluded_in(p.order(), p.rows());
     let sole = Seats::build(&sc, law, spec, None, None, None);
+    // the owner's seat is read with the re-binding rule ([`Seats::owner`]): a guardian whose binding has the earlier binding in its own past is the one
+    // holder there, and its step-down concludes (issue 229; CC 3.2, CC 3.4.13 Q7 rule 3). Two bindings that know nothing of each other are two live
+    // owners, none. `seat.py` `_ender`, `rebinding_drops`
+    if us.as_ref() == "owner" {
+        let held: BTreeSet<&R::Key> = sole
+            .recs
+            .iter()
+            .filter(|x| x.obj == obj && sole.has(x, "owner") && !rebound_offer(&sc.g, sc.cs(), &obj, &x.offer))
+            .map(|x| &x.k)
+            .collect();
+        return held.len() == 1 && held.contains(r.signer());
+    }
     sole.one(us.as_ref(), &obj).as_ref() == Some(r.signer())
 }
 

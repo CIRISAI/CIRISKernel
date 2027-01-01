@@ -4709,8 +4709,7 @@ class Seats:
                 return klass(ks[0]) if ks else None
             rebinds = [(q["id"], offer_class(q["id"])) for q in S.Cs if q["kind"] == "offer" and q.get("scope") == "owner"
                        and q.get("obj") == node and group_ok(q["id"])]
-            recs = [r for r in recs if not any(q != r["offer"] and r["offer"] in S.anc[q] and (c is None or c == klass(r["k"]))
-                                              for q, c in rebinds)]
+            recs = rebinding_drops(S, recs, rebinds, klass)
         if "owner_revocation_unread" not in MUT:
             recs = [r for r in recs if not owner_revoked(self.S, node, r, G0)]
         # D12: the key that stated the binding, once it revoked itself, states no more: an act before its stated moment
@@ -7530,6 +7529,13 @@ def _held_past(G):
     return list(G.Cs), (lambda a, b: a in G.anc.get(b, ()))
 
 
+def rebinding_drops(S, recs, rebinds, klass):
+    """THE RE-BINDING RULE (CC 2.4.1.1; standing.answers): of the owner seats `recs`, those an owner offer in `rebinds` ((id, class) of each concluded owner
+    offer over the node; class None: every class) has the seat's own offer in its causal past, of the seat's class, are ended: a stint, not a rival.
+    The one reading of it, for the owner reading (`Seats.owner_rows`) and for a guardian's step-down (`_ender`)."""
+    return [r for r in recs if not any(q != r["offer"] and r["offer"] in S.anc[q] and (c is None or c == klass(r["k"])) for q, c in rebinds)]
+
+
 def binding_authored(S, r, gate=None):
     """The owner seat `r` (owner statement key r["k"], binding offer r["offer"]) read as the binding's `author` (CC
     2.6.1.3: "An authored family's payload carries `author`, the `iss` of the one who authors the row"; CC 2.6.1.7: "A
@@ -9209,6 +9215,14 @@ def _ender(r, P, by):
     if "owner_unread" in MUT: return True                         # MUTATION: the binding named is enough
     sole = Seats(CK.State(P, {q["id"]: True for q in P}), roster=False)
     if "owner_any_live" in MUT: return sole.stands(r["signer"], up["scope"], r["obj"])
+    # the owner's seat is read by THE ONE OWNER READING, with its re-binding rule (Seats.owner): a binding that has an earlier binding's offer in its own
+    # past re-binds it, so the guardian whose binding names the earlier one is the one owner there, and its step-down concludes (issue 229; CC 3.2,
+    # CC 3.4.13 Q7 rule 3). Two bindings that know nothing of each other are two live owners, none, and neither steps down alone. MUTATION
+    # stepdown_rebinding_unread: the live holders are counted without the re-binding rule
+    if up["scope"] == "owner" and "stepdown_rebinding_unread" not in MUT:
+        held = [x for x in sole.recs if x["obj"] == r["obj"] and sole._has(x, "owner")]
+        rebinds = [(q["id"], None) for q in sole.S.Cs if q["kind"] == "offer" and q.get("scope") == "owner" and q.get("obj") == r["obj"]]
+        return {x["k"] for x in rebinding_drops(sole.S, held, rebinds, lambda k: None)} == {r["signer"]}
     return sole.one(up["scope"], r["obj"]) == r["signer"]
 
 
