@@ -301,6 +301,17 @@ def state_cases():
     ]
 
 
+def lone_state_cases():
+    """An invitation's state where a family's lone admission landed and stands (proposal_state, `joined`, the landing its row): the
+    rows of check_family_lone_admit's case 1 (the window's own rows, which the crate's state fixture does not carry), and the same
+    one second short of the window (the landing concludes nothing, so the invitation is accepted). MUTATION lone_joined_unread."""
+    import check_family_lone_admit as FL
+    return [
+        ("a family's lone admission landed at the window: joined, by the landing", FL.lone(FL.W), "p", 50, "joined", "l"),
+        ("the landing one second short of the window concludes nothing: accepted, by the acceptance", FL.lone(FL.W - 1), "p", 50, "accepted", "ac"),
+    ]
+
+
 def state_answer(rows, pid, now):
     S = state(rows)
     return ST.proposal_state(S, pid, now)
@@ -477,7 +488,7 @@ def check(plant=None):
             if (got or bool(S.C.get("w0"))) != ("d" in members(S)): bad.append(("seats", h))
         for name, rows, want in contested_cases():
             if case_answer(rows)["members"] != want: bad.append(("contested", name))
-        for name, rows, pid, now, tok, who in state_cases():
+        for name, rows, pid, now, tok, who in state_cases() + lone_state_cases():
             if state_answer(rows, pid, now) != (tok, who): bad.append(("state", name, state_answer(rows, pid, now)))
         for name, rows, ok, door, reason in expiry_cases():
             for rs in orders(rows):
@@ -600,7 +611,7 @@ def case_expected(name):
 
 PLANTS = ("owner_founding_unread", "owner_voice_founding_read", "contested_decider_any_obj", "contested_decider_contested", "owner_registration_any_signer",
           "owner_withdrawal_any", "owner_room_key_unread", "owner_agent_room_key", "owner_seat_ends_unread", "contested_unread", "admission_unread", "proposal_names_nobody", "decline_unread", "withdrawn_unread", "expiry_unread",
-          "vouch_unread", "spent_unread", "owner_any_key", "member_role_blocks", "list_row_held",
+          "vouch_unread", "spent_unread", "owner_any_key", "member_role_blocks", "list_row_held", "lone_joined_unread",
           "expiry_beats_accept", "decline_not_terminal", "joined_unread", "withdraw_unread",
           "reply_withdrawal_unread", "expiry_required_unread", "expiry_not_after_unread", "expiry_cap_unread",
           "asserted_missing_valid", "owner_classes_together", "owner_room_other_rooms", "owner_general_in_room",
