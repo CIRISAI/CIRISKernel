@@ -1110,7 +1110,9 @@ R74_CASES += [
      "the list, no sixth member)", W1BOTH + [_both(("m1", "m2", "m3"))], "ay", True, CR.RULE),
     ("the same room: AG, m2 and m3 are two of five (AG casts no vote for that seat)", W1BOTH + [_both(("AG", "m2", "m3"))], "ay", False, CR.RULE),
     ("the same room: AG, m1 and m2 are two of five (AG and m1 are not two voices)", W1BOTH + [_both(("AG", "m1", "m2"))], "ay", False, CR.RULE),
-    ("the same room: AG, m1, m2 and m3 are three of five", W1BOTH + [_both(("AG", "m1", "m2", "m3"))], "ay", True, CR.RULE),
+    ("the same room: m1, AG, m2 and m3 are three of five", W1BOTH + [_both(("m1", "AG", "m2", "m3"))], "ay", True, CR.RULE),
+    ("the same four, and AG puts it forward: a member puts an admission forward, and AG uses no member's seat there (KEY_IN_ROOM.md 3)",
+     W1BOTH + [_both(("AG", "m1", "m2", "m3"))], "ay", False, CR.RULE),
 ]
 
 # A LIFT'S OBJECTIONS are read the same way. A moderator removes the agent AG alone. AG2, a key on m3's own list (the add names no record of
