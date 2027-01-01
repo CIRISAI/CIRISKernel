@@ -1,7 +1,7 @@
 # The root's fold beside a recovery (rules page, draft 1)
 
 No rules page for the trust root existed beside `root.py` or under `models/` (the model's docstring and `check_root.py` carry its rules),
-so this is a new file. Text: the Constitution at `v1.0-rc25`, CC 8.3.4 "A recovery beside another successor", CC 3.2 T6 "Two successors of
+so this is a new file. Text: the Constitution at `origin/rc26` (read again there: every sentence below is the same as in rc25 unless said; CC 8.3.4 still lists the two places as OPEN), CC 8.3.4 "A recovery beside another successor", CC 3.2 T6 "Two successors of
 one bundle" and "Successors that do not count", CC 2.6.1.11 "A recovery is the one exception to the count and its floor" and "The first
 bundle's count stands", CC 2.4.1.1 `revoked_after`. The kernel still pins `v1.0-rc24`; what differs is said under each rule.
 Model: `root.py` (`Root.fold`, `Root.holder_ident`, `Root.double_signers`); cases: `check_root.py` (the "recovery" and "recovery2" rules).
@@ -9,7 +9,7 @@ Issue: CIRISKernel#183. Related: #63 (built: the fold by identity for a signed r
 Model change (this branch): section 1 is `Root.fold` with `holder_ident(recoveries=True)`; section 2 is `Root.counting_voices` read by `double_signers`.
 One existing case changed its answer, "concurrent with an amend that changes the charter" (h1 h2 became h1 h2 h3b): it is the case section 1 describes.
 Planted breaks: `recovered_holder_unread`, `revoked_statement_voiced`.
-Status: for the Constitution's session to read before any crate work. Nothing here is run on the crate.
+Status: the model is built and checked (`check_root.py`, 104 of 104 planted breaks caught); the crate follows it. Open points are under "Asked" at the end.
 
 ## 1. A holder one tip recovered, where the tips differ in regime
 
@@ -69,59 +69,55 @@ no bound leaves the live holders (`live`, `root.py:368`, so it is no base of a l
 (`root.py:965`, `oc = {owner(k) for k in voices(c)}`) therefore reads the holder as having voiced the other successor, the recovery's holder is a
 double signer, and `contested` (`root.py:1028`) takes the recovery out (`b.get("recovers") is not None and ks`).
 
-## Questions for the Constitution's session
-
-1. (Section 1) A holder that one tip recovered and the other tip rotated by a signed routine rotation (k to k2 on one, k to k3 by recovery on the other)
-   has two successor keys. The text says its voice is "the recovered key" and also "one voice under either key" for a rotation. It does not say whether k2 stays
-   in force beside k3. The model as built links all three keys into one holder, drops the retired k, and keeps both k2 and k3, counted as one voice; this is
-   by construction, not by a sentence, and has no case.
-2. (Section 1) The text says "common". The model reads it as: the other tip seats the holder at the recovered key or at a key identity-linked to it.
-   A tip that removes the holder, and a tip that recovers the holder to a different key (two recoveries of one seat, T6 "Two recoveries of one seat"), are
-   no case of this rule.
-3. (Section 2) CC 2.4.1.1 says a row stands against an end "where that end has the row in its past, or where the reader held the row before it held the
-   end", and also "Absent member = revoke-all, whatever the reader held first". The model has no past for a revocation: a revocation with no bound voids the
-   key's statements on every later bundle. If a revocation that has the other successor in its own past spares that statement, the answer for that world
-   differs; the model does not read it, and no sentence of T6 or CC 2.6.1.11 says it does.
-4. (Section 2) The same reading of a statement over a bounded settler (`settler_double_signers`, `root.py:701`, which also builds `oc` from `voices`)
-   is not in the issue. The text on rule 6 for settlers does not mention a revoked key. The model leaves it unchanged.
-5. (Section 1, the halt) A halt is answered per tip (`halt_in_force`, ruled 2026-12-27): a halt under the retired key k still takes hold beside a tip that
-   seats k. CC 3.2 T6 says "A key that a recovery retired is no voice". See section 3.
-
-## 3. #65: the recovery by holder identity, and the retired key (rules page only, no model change)
+## 3. #65: the recovery by holder identity, and the retired key
 
 **The issue** (#65): after a rotation the old key has left, "still a voice on its own branch, never re-seated"; after a recovery the old key is retired,
 "no voice anywhere the recovery is held, so a halt under it does not take hold there". To build: the fold's holder identity read across a recovery, keeping the
 retired-key rule; "the case of a recovery beside a charter-changing amend (today a stated cost)"; two recoveries of one seat stay contested; two rotations by the
 holder's own key are not.
 
-**The text** (rc25; rc24 where said).
+**The text** (rc26).
 
-- "A key that a recovery retired is no voice." (CC 3.2 T6, rc24 too)
-- "A holder that one tip recovered is common too, and its voice is the recovered key, since a recovery retires the key it replaces." (CC 3.2 T6, rc25 only)
+- "A key that a recovery retired is no voice." (CC 3.2 T6)
+- "A holder that one tip recovered is common too, and its voice is the recovered key, since a recovery retires the key it replaces." (CC 3.2 T6)
+- "Where the other tip rotated that holder, it is one voice under either new key until a join names the tips, and the replaced key is no voice (CC 2.6.1.11)." (CC 3.2 T6)
 - "Two recoveries of one seat. Two recoveries of one holder on one bundle, neither in the other's past, are read by the live holders at that bundle that built on
   one of them alone. The recovery with fewer is void. At a tie neither replaces the seat, and the holder stays at the key its predecessor seats until a bundle
-  names both." (CC 3.2 T6 "Successors that do not count", rc25 only)
-- "Self-forked. ... Its voices are the holders at its predecessor whose statements count in it, each under any of its keys, and a recovery's one voice is the holder it
-  recovers." (same place, rc25 only)
-- "A key a holder cannot return to. A holder's retired set holds every key the lineage seated it at and it left, and every recovery key a counted recovery of it spent."
-  (CC 2.6.1.11; read by `retired`/`left`, `root.py:416`, `root.py:439`)
-- "A holder so rotated is kept by the bundle, and is no holder removed and another added" (CC 2.6.1.11 "Which key a later bundle seats", rc25 only), against a recovery,
-  which "removes the key it replaces" (T6 "One say").
+  names both." (CC 3.2 T6 "Successors that do not count")
+- "A holder whose key two successors rotate to different keys has none either [no say]." (same place, "One say")
+- "A holder so rotated is kept by the bundle, and is no holder removed and another added" (CC 2.6.1.11), against a recovery, which "removes the key it replaces" (T6 "One say").
 
-**What the fold should answer.** (a) The holder identity across a recovery is the one section 1 uses, with the retired key out of force. (b) Where the text says "no voice",
-that includes a halt: this is the one place where the page and the model's halt rule (ruled 2026-12-27, any bundle in force) pull apart; see question 5 above and 7 below.
-(c) The recovery beside a charter-changing amend is section 1 (the "stated cost" in `root.py`'s docstring, "the costs", is what section 1 removes).
+**What the fold answers** (model, this branch).
 
-**What `Root` answers today.** `holder_ident` (`root.py:477`): rotations only. `retired` (`root.py:416`) feeds a join's base and the reseat check. `halt_in_force` (`root.py:1332`):
-a halt under k beside a tip that seats k takes hold. Two recoveries of one seat: `recovery_ok`/`contested` void both; the "built on one of them alone" count of the text is not in the model.
+(a) The holder identity across a recovery is `holder_ident(recoveries=True)`, asked where tips' regimes differ; the retired key is out of force there (section 1).
+Where the regimes are equal the guarded fold already reads a recovery by its own rule and the existing case "recovery concurrent with an amend that keeps the
+charter" gives h1 h2 h3b h4 (the retired h3 is out): nothing more to build for that reading, so Q8 of the earlier draft is answered by that case.
+(b) Two recoveries of one seat: the text's count (the live holders that built on one alone, the fewer void, a tie contested) is in `Root.void`
+(`recovery_t_unread`, case RS1). The earlier draft's question 6 was stale: the model had it. Nothing to add.
+(c) Two rotations of one holder's key are no contest of two claimants: the holder is a double signer and loses its say (`double_rotation_say`); already a case.
+(d) The recovery beside a charter-changing amend is section 1.
+(e) Halt: see "Asked" 2.
 
-**Open questions for #65.**
+## Decided by the text: the one existing case that read otherwise
 
-6. The text on two recoveries counts "the live holders at that bundle that built on one of them alone" and voids the one with fewer; the model voids both at once (the
-   existing case "two recoveries of one seat ... contested" has no builder, so it is a tie in both readings). A case with builders on one recovery is missing, and the
-   model would answer differently. Outside #183; to model with #65.
-7. A halt under a key that a recovery retired, at a reader beside a tip that still seats the key: takes hold (today, per tip) or not (#65, "no voice anywhere the recovery
-   is held")? Both are rulings of the Constitution's session; one of them has to give.
-8. Whether `holder_ident` should link keys through a recovery for every reading (counts of grants and joins at one tip or at tips of one regime too), or only where the
-   regimes differ. Today the guarded fold of tips of one regime already reads the recovery by its own rule (CC 2.6.1.11, "changes only its own seat"); the model
-   changes only the differing-regime branch.
+Case "recovery: concurrent with an amend that changes the charter" expected holders {h1, h2} (h3b and h4 wait for a join). The text, CC 3.2 T6: "Where their
+regimes differ the tips do not fold, and the reader acts on the holders and seats common to them. ... A holder that one tip recovered is common too, and its voice is the
+recovered key, since a recovery retires the key it replaces." h3 is recovered to h3b on one tip and kept at h3 by the other, so h3 is common, and its voice is h3b. The case
+now expects {h1, h2, h3b}; h4 (added by the amend only) is not common. The old answer was the model's own, stated as "the cost" in the model's docstring, and CC 8.3.4 names it as
+the place the reference kernel is to follow the text.
+
+## Asked
+
+1. A holder that one tip recovered (k to k3) and the other tip rotated by a signed routine rotation (k to k2): the text says its voice is "the recovered key" and,
+   of a rotated holder, "one voice under either new key". It does not say whether k2 stays in force beside k3. The model links k, k2 and k3 into one holder, drops the
+   retired k, and keeps k2 and k3 as one voice; by construction, not by a sentence, no case.
+2. A halt under a key that a recovery retired, at a reader that holds the recovery tip and another tip that still seats that key. CC 3.2 T6 says "A key that a recovery
+   retired is no voice", and #65 says the halt "does not take hold there". CC 4.2.1.1 as ruled 2026-12-27 says a halt takes hold where its signer is a live holder of any
+   bundle in force at the reader: "a missed halt cannot be recovered and a wrong one costs one fuse". Both cannot hold for this halt. The model keeps the 2026-12-27 ruling
+   (per tip, so the halt takes hold); no case pins either answer. Which one gives?
+3. (from section 2) CC 2.4.1.1 says a row stands against an end "where that end has the row in its past, or where the reader held the row before it held the
+   end", and also "Absent member = revoke-all, whatever the reader held first". The model has no past for a revocation: a revocation with no bound voids the key's
+   statements on every later bundle. If a revocation that has the other successor in its own past spares that statement, the answer differs; no sentence of T6 or
+   CC 2.6.1.11 says it does.
+4. (from section 2) The same reading for a statement over a bounded settler (`settler_double_signers`): the text on rule 6 for settlers does not mention a revoked key.
+   The model leaves it unchanged.
