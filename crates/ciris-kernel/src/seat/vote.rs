@@ -748,6 +748,16 @@ pub fn room_locked_in<R: SeatRow + KeyEndRow, S: CutSpec<R>>(
     ctx.room_locked(c.cs(), obj)
 }
 
+/// The room of a held row or a landing of a seat's end ([`SeatRow::window_seat`], on a landing through its held row): the seating row's object.
+/// `seat.py` `window_room`.
+fn window_room<'a, R: SeatRow + 'a>(p: &crate::layers::Past<'_, 'a, R>, r: &R) -> Option<ObjOf<R>> {
+    let held: &R = match r.window_held().and_then(|h| p.get(h)) {
+        Some(h) if r.seat_kind() == SeatKind::WindowLanded => h,
+        _ => r,
+    };
+    held.window_seat().and_then(|s| p.get(s)).and_then(|s| s.obj())
+}
+
 /// The class of a `window:held` or `window:landed` row presented as [`SeatKind::WindowHeld`] or [`SeatKind::WindowLanded`]: the election's ballot
 /// window and a candidate's grace (it names an election: [`SeatRow::election_id`], on a landing through its held row) are `window_row`, which
 /// the lock lets conclude; any other window of the room is `other_window`, which it stops (CC 4.5.13, the cell `window:{state}` of
@@ -846,7 +856,10 @@ pub(super) fn lock_stops_class<'a, R: SeatRow + 'a, S: CutSpec<R>>(
     if LOCK_CLASSES.iter().find(|c| c.class == class).is_none_or(|c| c.may_conclude) {
         return false;
     }
-    let obj = r.obj().or_else(|| r.of().or(r.answers()).and_then(|x| p.get(x)).and_then(|o| o.obj()));
+    let obj = r
+        .obj()
+        .or_else(|| r.of().or(r.answers()).and_then(|x| p.get(x)).and_then(|o| o.obj()))
+        .or_else(|| window_room(p, r));
     let Some(obj) = obj else { return false };
     let own = Obj::Row(r.id().clone());
     // a room whose founding row is not held in the past is no room the lock reads (`obj not in by`)

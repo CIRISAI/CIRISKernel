@@ -5474,7 +5474,7 @@ fn seat_end_closed<'a, R: SeatRow, S: CutSpec<R>>(
         let past = Past::new(g, hi, &before);
         let mem = members_at(&past, law, spec, &room, &heads, "member");
         let rows: Vec<&R> = before.iter().map(|&q| g.row(q)).filter(|q| !is_election(law, *q)).collect();
-        let pp = Persons::over(&rows, law, spec, Some(&room), crate::key_end::none());
+        let pp = Persons::of_row(&rows, law, spec, &room, Some(h), None);
         if pp.voices(&BTreeSet::from([h.signer().clone()]), &mem).is_empty() {
             continue;
         }
