@@ -1468,9 +1468,9 @@ fn main() {
             });
             h.run("copy::route/me_in_room", n, || copy::route(&row, &copy::Party::Me, &link, &rd).0.word());
         }
-        if h.wants(&["moderation::item_answer", "mls::members_for_commit"]) {
+        if h.wants(&["moderation::item_answer"]) {
             // an item flagged by a moderator and objected to by `n` members (`moderation::item_answer`: the item's answer,
-            // with the members' lift counted), and a commit whose tree holds `n` devices of one member, each vouched
+            // with the members' lift counted); and below, a commit whose tree holds `n` devices of one member, each vouched
             // (`mls::members_for_commit`)
             let (rows, law) = (item_rows(n), common::law_of(common::fixture("owner_lane.json").at("law")));
             let c = Concluded::with(Graph::new(rows.iter()), Some(vec![true; rows.len()]));
@@ -1522,6 +1522,9 @@ fn main() {
                 );
                 a.read.item
             });
+        }
+        // past 32 devices the reading takes minutes (it grows about as the cube of them, COSTS.md), so it is not run there
+        if h.wants(&["mls::members_for_commit"]) && n <= 32 {
             let fx = common::fixture("mls_commit.json");
             let mlaw = common::law_of(fx.at("law"));
             let rows = commit_rows(n);
