@@ -15,10 +15,7 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # read and planted nowhere since before 0.19.0: each needs a case, or its text taken out. Nothing is added here.
-OPEN = set("""acceptance_key_view_unread close_reads_concluded fold_ranked_counted founder_role_survives_leave
-laydown_ack_unread laydown_off_line laydown_roster_unread
-recount_one_pass resignation_bound silence_newest_unread undone_landing_counts
-""".split())
+OPEN = set()
 
 
 def is_mut(x):

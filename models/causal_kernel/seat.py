@@ -3106,8 +3106,9 @@ _UNTAKEN = [frozenset()]      # the rows the reader's roster does not take: S'' 
 def taken(rows):
     """The rows the reader's roster TAKES (the ruling on r93 and r103: every `counted`, `end` and `holds` is as the roster
     takes it, never as concluded): rows less the roster's own S'' void (for every reader, None too), the reader's line void
-    and the seat ends behind its line (MUTATION close_reads_concluded)."""
-    if "close_reads_concluded" in MUT: return list(rows)
+    and the seat ends behind its line. (A switch that read the rows as concluded is taken out, #220: over 1208 election readings of
+    check_election, check_election_close and check_reader_alike, every reader, no call dropped a row, and a lock read over a
+    reader's void is no world any check builds. Searched, not proved.)"""
     out = _UNTAKEN[-1] | _RVOID[-1] | _RENDS[-1]
     return [q for q in rows if q["id"] not in out]
 
@@ -3952,9 +3953,9 @@ class Seats:
         self.cut = C = CUT.Cut(S, without=L)
         Cs = S.Cs
         # one view of a seat end (r104): a lay-down behind the reader's line ends no seat in its roster, as it is no
-        # vacancy for its elections; the holder keeps the seat for it and lays it down again at its line (MUTATION
-        # laydown_roster_unread: the roster takes it while the election does not)
-        RE0 = reader_ends(S, own) if roster and own is not None and "laydown_roster_unread" not in MUT else frozenset()
+        # vacancy for its elections; the holder keeps the seat for it and lays it down again at its line. (The switch that
+        # let the roster take it while the election does not is taken out, #220: see reader_ends)
+        RE0 = reader_ends(S, own) if roster and own is not None else frozenset()
         wd, pos, rs, ended, late, eq, past_, twins, tgt, voice_, off_ended, signs = ender_parts(S, RE0, by_arrival)
         # (MUTATION line_void_unlisted: the acts of the first pass not listed as void)
         self.stale = V = (frozenset() if "line_void_unlisted" in MUT else L) | CP.void(S, C, own, checkpoint, rescued=RR, void_heads=RV)     # counted acts built on one that does not count (unless rescued), or behind the reader's line
@@ -5902,8 +5903,13 @@ def reader_ends(S, own):
     names the newest counted changes over its room and sits on the reader's line by them): each withdrawal of a seat
     over a community whose newest named counted changes (its room's founding row where it names none) are all strictly
     in the past of the own heads of a counted act on the reader's line, it not in that act's past (checkpoint.behind,
-    sibling-safe). Such an end is no vacancy end for that reader (MUTATION laydown_off_line: none is)."""
-    if own is None or "laydown_off_line" in MUT: return frozenset()
+    sibling-safe). Such an end is no vacancy end for that reader.
+    Since the ruling of rc24 a holder's own end is never behind a line, so this set is empty in every reading a check builds (#220:
+    540 readings of the room of check_reader_alike with every signer, target, scope and head of the lay-down, and 2052 readings of
+    the election checks, none non-empty); it is read only under the superseded `own_end_behind_line`. The three switches that turned
+    its parts off (laydown_off_line, laydown_roster_unread, laydown_ack_unread) are taken out: each changed an answer only beside
+    that plant. Searched, not proved."""
+    if own is None: return frozenset()
     past = lambda a, b: a in S.anc.get(b, ())
     out, lines = set(), {}
     for w in S.Cs:
@@ -5921,9 +5927,8 @@ def reader_ends(S, own):
         if not lines[room]: continue
         hs = newest(tuple(n for n in w["names"] if n in S.by and change(S.by[n], room, S.by)), past) or (room,)
         # behind the line, and in the past of none of its acts: an act on the line built on it (an opening's seating
-        # the reader acknowledged) brings it onto the line (MUTATION laydown_ack_unread: it stays behind)
-        if any(CP.behind(S, dict(w, head=hs), c) for c in lines[room]) and (
-                "laydown_ack_unread" in MUT or not any(w["id"] in S.anc[c["id"]] for c in lines[room])):
+        # the reader acknowledged) brings it onto the line
+        if any(CP.behind(S, dict(w, head=hs), c) for c in lines[room]) and not any(w["id"] in S.anc[c["id"]] for c in lines[room]):
             out.add(w["id"])
     return frozenset(out)
 
@@ -8355,9 +8360,11 @@ def count_left(P, past, obj, scope):
     out = left_in_past(P, obj, scope, past)
     by = {q["id"]: q for q in P}
     # a family's founder role ends with any leaving of the key (its member seat, or the founding row) in the row's
-    # past, whatever head that row names (MUTATION founder_role_survives_leave)
-    role = ((scope == "founder" and kind_of(by, obj) == "family") or (scope == OFFICER and kind_of(by, obj) == "affiliation")) \
-        and "founder_role_survives_leave" not in MUT
+    # past, whatever head that row names. (The switch that left the role out is taken out, #220: it changes what this
+    # function returns, but in none of 1944 worlds of a family, a promoted founder's leaving by each signer, target, scope,
+    # head and cite, and an admission, a removal and a record change at them, does a row conclude differently: the head rules
+    # read the leaving out already. Searched, not proved.)
+    role = (scope == "founder" and kind_of(by, obj) == "family") or (scope == OFFICER and kind_of(by, obj) == "affiliation")
     if is_duty(scope, declared(by, obj)) or role: out = out | stay_ended_in_past(P, past, obj)
     return out | list_revoked(P, obj, by)
 
@@ -9453,7 +9460,9 @@ def _count_under(r, P, past, by, table=None, again=None):
     if r.get("floor") is not None and len(yes - frozenset(r.get("to", ()))) < r["floor"]: return False
     if K.rule(table or POLICY, r.get("policy"), ("unknown",))[0] == "ranked":
         # the election's acceptance: its electorate is the roster at the head it names, its count its own set's (election_count)
-        if again is not None and "fold_ranked_counted" not in MUT: return True
+        # (the fold asks it again over the same past and the same readings as its conclusion, so the count is its own answer
+        # again: a switch that counted it here is taken out, #220; 12 such asks in the election checks, none differed)
+        if again is not None: return True
         return election_count(r, P, past, by)
     if r.get("policy") in DUTY_POLICY: return duty_count(r, P, yes, mem)
     # the recall is told by its act where the binding reads one (act_of: an unseat of a duty counted over the

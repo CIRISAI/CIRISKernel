@@ -295,6 +295,9 @@ plant "silence: a landing of the target removing the signer is no sign of life (
         }'
 plant "silence: line 3 read wide (any landing of the target is a sign of life)" src/window.rs 'let removes = q.of().and_then(evicted).as_ref() == Some(rec.signer());' 'let removes = true;'
 plant "silence: a stored conclusion reads the unheld citation as V1 does" src/window.rs '        if matches!(self, Newest::Unheld) {' '        if false && matches!(self, Newest::Unheld) {'
+plant "silence: the cites of the held row are not read (silence_newest_unread)" src/window.rs '    let Some(cited) = rec.cited() else { return Newest::NoRef };' '    let Some(cited) = rec.cited().filter(|_| false) else { return Newest::NoRef };'
+plant "undone_landing_counts: a landing that was undone is a roster head as any landing is" src/seat.rs '                    && !(self_roster_change(o) && stands(o))
+                    && force(q)' '                    && !(self_roster_change(o) && stands(o))'
 plant "a key's own revocation waits for the rows it holds good (tt)" src/window.rs '        || r.self_revocation().is_some()' '        || false'
 plant "policy row: a prose fraction unread against its rule" src/window.rs 'Stated::Fraction(n, d) => rule.kind == "fraction" && rule.num == Some(*n) && rule.den == Some(*d),' 'Stated::Fraction(..) => true,'
 plant "policy row: the standing set's exclusion unread" src/window.rs 'if less == excl.is_empty() {' 'if false {'
@@ -997,6 +1000,7 @@ plant "an undecided record change is in force in a later row's past" src/seat.rs
 plant "edge_countersign_unread: a one-officer affiliation's edge needs no countersign" src/trust_rows.rs '        if !countersigned(seats, i) {' '        if false {'
 plant "an edge's countersign is no countersign" src/seat.rs '        return kind_of(law, get, &b) == Some(CommunityKind::Affiliation);' '        return false;'
 plant "lone_regrowth_unread: a lone conferral concurrent with the grown body's act stands (r81 B2)" src/seat.rs '        if !regrown.is_empty() {' '        if false {'
+plant "recount_one_pass: the re-counts of lone regrowth read in one pass, not to a fixed point (M3b)" src/seat.rs '            let done = next == regrown;' '            let done = true;'
 plant "a reconsideration citing the takedown is not read (G23)" src/seat.rs '                    && the_cite(x) == Some(act)' '                    && false'
 plant "a lift's cited act is not read (G24)" src/seat.rs '    cited(r, get, &|q: &R| liftable(q) || q.seat_kind() == SeatKind::Unseat)' '    cited(r, get, &|_q: &R| false)'
 plant "an outside voice on a one-officer act that is no countersigner is taken (G15)" src/seat.rs '        return vs.iter().all(|k| officer_key(&pp, &seats, k) || cs.contains(k));' '        return true;'
@@ -1584,9 +1588,15 @@ plant "place: the persons of an MLS group are typed by a word that is only held 
 plant "place: the lock's duty holders are typed by a word that is only held" src/seat/vote.rs '        let placed = seats.placed("duty", obj, true);' '        let placed = super::registered_agents(self.law, p.iter().map(|&q| self.c.g.row(q)));'
 plant "place: the subject of a family's lone admission is typed by a word that is only held (kind_from_held)" src/window.rs '        .any(|&q| (q == pi || g.in_past(q, pi)) && seat::word_of(law, g.row(q)).is_some_and(|w| &w.0 == k && w.2));' '        .any(|&q| seat::word_of(law, g.row(q)).is_some_and(|w| &w.0 == k && w.2));'
 plant "place: a key added to a list by its one-day path takes its place from the landing, not the request" src/seat.rs '                        kinds: kat(p, k), // the place is given by the request' '                        kinds: kat(g.row(i), k), // the place is given by the request'
+plant "acceptance_key_view_unread: an election's acceptance by a key that has ended concludes" src/seat/vote/count.rs '        if self.spec.key_view().is_some_and(|kv| !kv.counts(r.id(), r.signer())) {
+            return false;
+        }' '        if false && self.spec.key_view().is_some_and(|kv| !kv.counts(r.id(), r.signer())) {
+            return false;
+        }'
 plant "place: a family's lone admission takes its place from the landing, not the proposal" src/seat.rs '                    kinds: kat(g.row(w.opener), k), // the place is given by the proposal' '                    kinds: kat(g.row(i), k), // the place is given by the proposal'
 plant "place: the members cache does not tell a seat's holders from its machine places" src/seat.rs 'let key = (hs, own, void, obj.clone(), how.tag(scope));' 'let key = (hs, own, void, obj.clone(), String::from(scope));'
 plant "place: an agent's removal from a member's seat is read by a word that is only held (removal_by_held_word)" src/agent_consent.rs '(s.as_ref() == "member" && agent_member(qi))' '(s.as_ref() == "member" && (agent_member(qi) || seat::agent_keys(self.c, self.law, self.spec).contains(k)))'
+plant "resignation_bound: a resignation is read as a withdrawal of the first row it names" src/agent_consent.rs '        if fam == "membership:resignation" {' '        if false && fam == "membership:resignation" {'
 # who a key is in a room, one reading (0.19.0; KEY_IN_ROOM.md; check_key_in_room.py, check_worlds.py). The breaks of 0.18.0 that named one place each (a count, a lift, a
 # receipt, a lone act, an election, a window, the moderation readings) are these now: every place asks the same function
 plant "key in a room: a key the room has seated signs every row as the person whose list names it (seated_agent_speaks)" src/seat.rs '        && room_of_row(law, &get, row).is_some_and(|o| machine_seated_in(near, law, spec, &o, k))

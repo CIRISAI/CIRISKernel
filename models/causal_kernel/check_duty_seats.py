@@ -906,6 +906,20 @@ READER_CASES += [
     ("M3: the re-counts agree: D's seat fails against F's growth, and F's is read over that result and holds on A and B",
      [_M3G, _M3DDE, _M3DFF], None, [("D", "moderate", F), ("E", "moderate", F), ("F", "moderate", T)]),
 ]
+# M3b (searched: random worlds of three and four conferrals at g, 200 drawn, 3 differed): each of D, E and F is seated at g
+# by a counted conferral (d by B, e by C, f by A), and each re-count against the growth of the others reads a different
+# body. One pass (each read over the rows as concluded) leaves F seated; read to a fixed point the later pass voids what
+# the first one let stand, and F holds nothing (MUTATION recount_one_pass). The answers agree in every order of arrival.
+_M3BD = ST.offer("d3", "B", "D", "moderate", OBJ, "group", ("g",), head=("g",), cosigners=("C", "D", "F"),
+                 counted="duty", policy="duty_confer")
+_M3BE = ST.offer("e3", "C", "E", "moderate", OBJ, "group", ("g",), head=("g",), cosigners=("A", "E", "F"),
+                 counted="duty", policy="duty_confer")
+_M3BF = ST.offer("f3", "A", "F", "moderate", OBJ, "group", ("g",), head=("g",), cosigners=("B", "D", "F"),
+                 counted="duty", policy="duty_confer")
+CASES += [
+    ("M3b: the re-counts read to a fixed point: a second pass voids F's seat, which the first left",
+     [_M3G, _M3BD, _M3BE, _M3BF], [("D", "moderate", F), ("E", "moderate", T), ("F", "moderate", F)], None),
+]
 READER_CASES += [
     ("B10 (the Constitution's rule 2): A's later acknowledgement of dde, a row it signed naming a head newer than g, "
      "makes A and B's late row at g their self-fork: F to I are not seated",
@@ -927,7 +941,7 @@ READER_CASES += [
      [_R10, _RDDE, CK.row("ak", "ack", "R", ("dde",), room=OBJ, head=("dde",)), _RSYB], "R",
      [("D", "moderate", T), ("F", "moderate", T), ("I", "moderate", T)]),
 ]
-PLANTS += ("behind_grows", "ahead_changes_only", "seating_withdrawal_not_ahead")
+PLANTS += ("behind_grows", "ahead_changes_only", "seating_withdrawal_not_ahead", "recount_one_pass")
 
 
 def reader_answers(rows, own, asks, plant=None, arrive=True):
