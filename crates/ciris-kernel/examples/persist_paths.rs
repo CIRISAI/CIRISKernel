@@ -1490,13 +1490,14 @@ fn main() {
                 target_votes: false,
                 secs: 172_800,
             };
-            let item = "c1".to_string();
+            let (item, item_room) = ("c1".to_string(), "g".to_string());
             let lifted = |f: &String| (f == "f1").then(|| (2..=n).map(|i| format!("o{i}")).collect::<Vec<String>>());
             let first = moderation::item_answer(
                 &c,
                 &law,
                 &common::DictCut,
                 &item,
+                &item_room,
                 None,
                 &reports,
                 &spec,
@@ -1512,6 +1513,7 @@ fn main() {
                     &law,
                     &common::DictCut,
                     &item,
+                    &item_room,
                     None,
                     &reports,
                     &spec,
