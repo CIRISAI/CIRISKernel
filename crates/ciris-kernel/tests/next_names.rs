@@ -3,7 +3,7 @@
 //! change in their past landed that is not itself in their past. A row naming exactly these reads the list as a reader holding
 //! everything does. Delivery to the writer of the row only: no count reads it.
 
-mod common;
+use crate::common;
 use ciris_kernel::layers::{conclude, kept};
 use ciris_kernel::seat::{next_change_names, seat_rule, Obj};
 use ciris_kernel::window;

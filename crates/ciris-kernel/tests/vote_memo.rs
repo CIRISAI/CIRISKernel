@@ -3,7 +3,7 @@
 //! an admission (a proposal and the joiner's answer); this holds that equal on every world the model has (the lock worlds, the elections, the
 //! ordinary rosters), in six arrival orders.
 
-mod common;
+use crate::common;
 use ciris_kernel::layers::{kept, Past};
 use ciris_kernel::seat::{conclude, keeps_counts, EarlyClose, LockLaw};
 use common::*;

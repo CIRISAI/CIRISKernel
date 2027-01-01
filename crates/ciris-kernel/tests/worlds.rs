@@ -4,7 +4,7 @@
 //! the same answers: what concludes (four probe admissions by chosen signers among it), who holds which seat, the persons and the machines of the roster, and the
 //! leaves of the call group. `KERNEL_WORLDS` names another file beside the fixture (a run over every world the model makes, which is too large to keep).
 
-mod common;
+use crate::common;
 use ciris_kernel::cut::CutSpec;
 use ciris_kernel::layers::{conclude, kept, Concluded};
 use ciris_kernel::mls::members_at;

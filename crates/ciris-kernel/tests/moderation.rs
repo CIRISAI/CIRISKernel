@@ -2,7 +2,7 @@
 //! `moderation::lift_standing`, `moderation::objections_missing`), against `models/causal_kernel/check_moderation.py`
 //! (fixture `moderation.json`). A viewer's case reads rows concluded by the accept-all rule, as listed and reversed.
 
-mod common;
+use crate::common;
 use ciris_kernel::layers::{conclude, kept};
 use ciris_kernel::moderation::{
     held_for, lift_standing, objections_missing, report_state, voices_needed, LiftStanding, ModerationRow, Objection,

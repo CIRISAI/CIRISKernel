@@ -2,7 +2,7 @@
 //! `models/causal_kernel/check_trust_rows.py` (fixture `trust_rows.json`), under the Constitution's rulings (a) to (d)
 //! of 2026-11-27, with the rows as listed and in reverse.
 
-mod common;
+use crate::common;
 use ciris_kernel::layers::{conclude, kept};
 use ciris_kernel::seat::{for_reader, seat_rule, Obj, Seats};
 use ciris_kernel::trust::Charters;

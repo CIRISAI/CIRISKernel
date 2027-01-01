@@ -1,6 +1,5 @@
 //! `graph::Bits`: the compact form of a set is the same set as its dense form, under every operation.
-#[path = "common/dag.rs"]
-mod dag;
+use crate::dag;
 
 use ciris_kernel::graph::Bits;
 use ciris_kernel::held::{Held, Rules};

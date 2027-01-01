@@ -1,7 +1,7 @@
 //! Differential: a key's person at a row (`seat::person_at`), against `models/causal_kernel/check_key_person.py`
 //! (fixture `key_person.json`): each case's rows concluded under the seat rule, the person read at the row `at`.
 
-mod common;
+use crate::common;
 use ciris_kernel::cut::{Cut, CutSpec};
 use ciris_kernel::key_end::KeyView;
 use ciris_kernel::layers::{conclude, kept};

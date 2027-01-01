@@ -4,7 +4,7 @@
 //! address. Every case is replayed in the fixture's row orders, and again with every host fact left at its default, where no answer may turn
 //! NotTaken into Taken. A prepared reader answers every row as a fresh one does.
 
-mod common;
+use crate::common;
 use ciris_kernel::layers::{conclude, kept};
 use ciris_kernel::refused_peer::{Bytes, Claim, Facts, Reader, RoomKey, RoomKeyAnswer, Take, WaitOn, Yes};
 use ciris_kernel::seat::{seat_rule, SeatKind, SeatRow as _};

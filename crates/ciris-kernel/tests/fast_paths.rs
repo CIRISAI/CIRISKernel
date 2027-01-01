@@ -11,9 +11,8 @@
 
 #![allow(deprecated)] // left_in_past, against its definition
 
-mod common;
-#[path = "common/dag.rs"]
-mod dag;
+use crate::common;
+use crate::dag;
 use ciris_kernel::cut::CutSpec;
 use ciris_kernel::graph::Graph;
 use ciris_kernel::key_end::{self, EndRule, KeyEndRow, Record};

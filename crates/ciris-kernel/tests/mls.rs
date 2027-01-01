@@ -2,7 +2,7 @@
 //! `models/causal_kernel/check_mls.py` (fixture `mls.json`). Every case's rows are concluded by the accept-all rule: the
 //! seats read what the rows say, the door is not under test. Each case is read with the rows as listed and reversed.
 
-mod common;
+use crate::common;
 use ciris_kernel::layers::{conclude, kept};
 use ciris_kernel::mls::{delta, leaf_vouch_live, members_at, seated_before};
 use ciris_kernel::seat::Obj;

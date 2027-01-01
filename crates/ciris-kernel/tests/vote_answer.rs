@@ -3,7 +3,7 @@
 //! (scenarios that state `locked`). Each scenario is replayed in six arrival orders.
 //! `SEAT_FIXTURE=<path>` reads another dump of the same shape (the generator's `seat_cases()` in a scratch file).
 
-mod common;
+use crate::common;
 use ciris_kernel::layers::{conclude, kept, Past};
 use ciris_kernel::seat::{room_answer, seat_rule, LockLaw, LockSince, Obj};
 use common::*;

@@ -3,7 +3,7 @@
 //! can arrive in (P3:85, CC 4.2.1 (3), CC 3.2 T6). The case that matters most: the prev chain stops at a bundle that is
 //! not held, and the answer is a wait, never a "no".
 
-mod common;
+use crate::common;
 use ciris_kernel::root::{Descent, Reader, Revocation, Root, RootBundle, RootGrant, WithdrawalCount};
 use common::{fixture, report, J};
 

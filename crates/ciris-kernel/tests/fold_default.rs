@@ -1,8 +1,6 @@
 //! The fold default of CC 3.5.1, against the section's own four rules, and in every order of its rows.
 
-mod common;
-#[path = "common/dag.rs"]
-mod dag;
+use crate::common;
 use ciris_kernel::derived::fold_default;
 use ciris_kernel::graph::Graph;
 use ciris_kernel::layers::Concluded;

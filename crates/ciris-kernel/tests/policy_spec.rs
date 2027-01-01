@@ -2,7 +2,7 @@
 //! `spec_from_policy` over every row of the governance policy table and every plant of `check_policy_spec.py`
 //! (fixture `policy_spec.json`). The row is decoded here from the table's own JSON, unchanged, as a caller would.
 
-mod common;
+use crate::common;
 use ciris_kernel::window::{
     spec_from_policy, Active, Cell, Comparison, CountedCells, PolicyRefusal, PolicyRow, PolicyTable, RuleCell, Stated,
     Why, WindowSpec, Words,

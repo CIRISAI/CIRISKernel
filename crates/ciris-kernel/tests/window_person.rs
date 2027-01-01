@@ -3,7 +3,7 @@
 //! past of the row its voice is on; the LINK from a device to its person is read from every row held; a removal the row
 //! does not have in its past takes no voice from it.
 
-mod common;
+use crate::common;
 use ciris_kernel::cut::Cut;
 use ciris_kernel::layers::{conclude, kept};
 use ciris_kernel::seat::seat_rule;

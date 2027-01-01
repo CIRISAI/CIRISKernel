@@ -6,7 +6,7 @@
 //! `models/causal_kernel/check_key_person.py` (FOUNDING_CASES; fixture `founding.json`), each case read in three arrival
 //! orders. The key records that a case holds beside its rows are held with them: no row names them, so they change nothing.
 
-mod common;
+use crate::common;
 use ciris_kernel::layers::{conclude, kept};
 use ciris_kernel::seat::{seat_rule, Obj, Seats};
 use common::*;

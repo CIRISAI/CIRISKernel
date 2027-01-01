@@ -3,7 +3,7 @@
 //! unlocked a room the full reading locks would let a moderator-less room go on. The model holds the same of its own shortcut
 //! (`check_lock_shortcut.py`).
 
-mod common;
+use crate::common;
 use ciris_kernel::layers::{conclude, kept, Past};
 use ciris_kernel::seat::{room_locked_in, room_locked_in_full, seat_rule, EarlyClose, LockLaw, Obj};
 use common::*;

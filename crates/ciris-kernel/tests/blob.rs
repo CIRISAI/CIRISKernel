@@ -4,7 +4,7 @@
 //! the words of the answers by hand.
 #![allow(clippy::type_complexity)]
 
-mod common;
+use crate::common;
 use ciris_kernel::audience::{contains, Audience, AudienceRow, Joins, PersonsOf};
 use ciris_kernel::blob::{
     arrived, arrived_for, custody_for, held_here, kept_by_other_row, may_offer, may_offer_under, may_receive, Custody,

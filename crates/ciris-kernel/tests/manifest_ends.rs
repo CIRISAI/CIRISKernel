@@ -4,7 +4,7 @@
 //! CC ruled (2026-12-22) that the kernel's reading is the text's: the page's earlier flat reading is a planted break of the
 //! model, not a reading here.
 
-mod common;
+use crate::common;
 use ciris_kernel::conferral::{Role, Standing, Who, DEPUTY_DEPTH};
 use ciris_kernel::manifest::ends;
 use ciris_kernel::standing::{Kind, StandingRow};

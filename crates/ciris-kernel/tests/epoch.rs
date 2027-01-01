@@ -4,7 +4,7 @@
 //! it seals under (its own current mint where that covers the removals; none: mint first). Every case is read with the
 //! grant rows in the order given and reversed.
 
-mod common;
+use crate::common;
 use ciris_kernel::epoch::{
     current, mint_covers, mints, next_epoch, rotation_due, seal_under, seal_under_entitled, EpochGrant, Mint, NextEpoch,
 };

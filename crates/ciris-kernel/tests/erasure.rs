@@ -1,7 +1,7 @@
 //! May a row be erased (`erasure::may_erase`, `erasure::ERASURE_ROUTE`) against `models/causal_kernel/check_erasure.py`
 //! (fixture `erasure.json`). A steward purge's count (`erasure::purge_counted`) is checked in `root.rs`.
 
-mod common;
+use crate::common;
 use ciris_kernel::erasure::{
     may_erase, reach, Act, Descent, Erase, Hold, Plane, Reason, Route, DESCENDS_ON_WITHDRAWAL, ERASURE_ROUTE,
     LEGAL_HOLD_VIOLATION_ATTEMPT,

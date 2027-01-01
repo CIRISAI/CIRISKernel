@@ -6,7 +6,7 @@
 //! both (the name and a deterministic encoding of the member), so equal charters mean equal suites, as the model
 //! compares the whole charter. The member is also given as `suites`, which a recovery compares as written.
 
-mod common;
+use crate::common;
 use ciris_kernel::root::{Reader, Revocation, Root, RootBundle, RootGrant};
 use ciris_kernel::suites::{door, Alg, Kind, SuiteRefused, Suites, Why};
 use common::{fixture, report, J};

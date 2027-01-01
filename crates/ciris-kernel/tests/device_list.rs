@@ -4,7 +4,7 @@
 //! row of the list that a returned row cites; a request still open, a private cited row and another person's rows never.
 //! Delivery only: no count reads it.
 
-mod common;
+use crate::common;
 use ciris_kernel::layers::{conclude, kept};
 use ciris_kernel::seat::{device_list_owed, seat_rule};
 use ciris_kernel::window;

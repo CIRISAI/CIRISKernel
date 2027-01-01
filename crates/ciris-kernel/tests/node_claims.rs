@@ -4,7 +4,7 @@
 //! `models/causal_kernel/check_node_claims.py` (fixture `node_claims.json`), each case read in three arrival orders, the rows
 //! concluded with the device links the reader holds (`seat::Links`), as an adapter reads them.
 
-mod common;
+use crate::common;
 use ciris_kernel::cut::CutSpec;
 use ciris_kernel::layers::{conclude, kept, Concluded};
 use ciris_kernel::seat::{live_binding_at, live_owner, nodes_of, seat_rule, Links, SeatLaw};

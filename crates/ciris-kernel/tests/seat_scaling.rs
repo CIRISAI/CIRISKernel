@@ -18,7 +18,7 @@
 //! `--nocapture`): look at how it grows with `n` for the same asked room; the fix makes it grow with the rows reached,
 //! not exponentially with the counted changes held.
 
-mod common;
+use crate::common;
 use ciris_kernel::seat::{conclude, Obj, Seats};
 use common::{fixture, law_of, parse, rows_with_refs, DictCut, TRow};
 use std::collections::{BTreeMap, BTreeSet};

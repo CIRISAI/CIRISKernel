@@ -4,7 +4,7 @@
 //! life only if its instant is later, or it has the proposal in its past. The window's outcome under recount, the rows
 //! as listed and in reverse.
 
-mod common;
+use crate::common;
 use ciris_kernel::cut::Cut;
 use ciris_kernel::layers::{conclude, kept};
 use ciris_kernel::seat::seat_rule;

@@ -1,7 +1,7 @@
 //! Who may sign a row of a family (`signers::may_sign`, `signers::reads`) against
 //! `models/causal_kernel/check_signers.py` (fixture `signers.json`), and the pinned table's shape.
 
-mod common;
+use crate::common;
 use ciris_kernel::signers::{
     may_sign, reads, Answer, Refusal, SignerCell, SignerFacts, SignerRule, Via, Who, SIGNER_RULE,
 };

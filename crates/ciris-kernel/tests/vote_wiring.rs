@@ -1,7 +1,7 @@
 //! An adopter's own `CutSpec` that forgets to answer the election gets rooms that can never elect, with no word (the defaults fail closed).
 //! `seat::election_wiring` is the check an adopter runs once through its own spec: this test shows it names exactly what a spec leaves out.
 
-mod common;
+use crate::common;
 use ciris_kernel::cut::CutSpec;
 use ciris_kernel::layers::{conclude, kept, Past};
 use ciris_kernel::seat::{election_wiring, seat_rule, EarlyClose, LockLaw, Obj};

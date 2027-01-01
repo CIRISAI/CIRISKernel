@@ -2,7 +2,7 @@
 //! decisions of `models/kernel_lib/reexpress.py` written again with the crate's operators only
 //! (fixtures `lib.json`, `reexpress.json`).
 
-mod common;
+use crate::common;
 use ciris_kernel::ops::{self, Tie};
 use ciris_kernel::ranked::{ranked, runoff};
 use common::*;

@@ -5,7 +5,7 @@
 //! `Root::grant_in_force`, `Root::descends`, `Root::withdrawal_counts`, `standing::answers`, `withdraws::admits` and `replies`.
 //! Each world is replayed with its rows as listed, reversed and rotated, and every answer must be the model's.
 
-mod common;
+use crate::common;
 use ciris_kernel::manifest::{stands_held, Answer, Blob, Held, HeldRow, Kind, ManifestRow, Part, Verdict};
 use ciris_kernel::root::{Identity, Reader, Revocation, Root, RootBundle, RootGrant};
 use ciris_kernel::standing::{Kind as SKind, StandingRow};

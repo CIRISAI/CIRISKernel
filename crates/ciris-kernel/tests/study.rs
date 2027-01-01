@@ -2,7 +2,7 @@
 //! `study.json`, written by `check_study.py`): the group read of the four families, the door of a row from facts, the findings
 //! carried beside an answer.
 
-mod common;
+use crate::common;
 use ciris_kernel::graph::Graph;
 use ciris_kernel::layers::Concluded;
 use ciris_kernel::study::{door, read, Act, Answer, Finding, StudyRow};

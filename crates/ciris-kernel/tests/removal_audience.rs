@@ -3,7 +3,7 @@
 //! and landings, the answers over it and their withdrawals are owed to the key it names, live or not, and to every node a
 //! key of the person ever bound; nothing else is. Delivery only: no count reads it.
 
-mod common;
+use crate::common;
 use ciris_kernel::audience::{
     audiences_owing, receives, Audience, AudienceRow, History, Joins, PersonsOf, Placed, SeatAct,
 };
