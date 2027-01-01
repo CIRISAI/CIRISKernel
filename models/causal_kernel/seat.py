@@ -2378,11 +2378,16 @@ def leavers(by, before, w, held=None):
     byx = dict(by); byx[w["id"]] = w
     if signs_as_machine(byx, before, w): return ks, True
     if not resigns(w) or "leaving_by_signing_key" in MUT: return ks, False
-    near = [x for x in by.values() if x["id"] != w["id"] and before(x, w)]
     v = _party(ks, w["signer"])
     if v is None: return ks, False
-    return ks | {k for o in near if o["kind"] == "offer" and o.get("obj") == w.get("obj") for k in o.get("to", ())
-                 if k not in ks and rep_of(near, k, member=True) == v}, False
+    # whose seat each is, as a base reads it: by the list, the links the reader holds read beside the row's past (rep_of). A resignation changes no list of
+    # keys, so none is read here, and this reading never waits on another leaving
+    near = [x for x in by.values() if x["id"] != w["id"] and before(x, w) and not resigns(x)]
+    seats = {k for o in near if o["kind"] == "offer" and o.get("obj") == w.get("obj") for k in o.get("to", ()) if k not in ks}
+    if not seats: return ks, False
+    LINKS.append([q for q in LINKS[-1] if not resigns(q)] if LINKS[-1] else LINKS[-1])
+    try: return ks | {k for k in seats if rep_of(near, k, member=True) == v}, False
+    finally: LINKS.pop()
 
 
 def accepted_by(by, before, a, k):

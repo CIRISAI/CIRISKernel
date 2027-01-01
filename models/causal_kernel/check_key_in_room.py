@@ -135,6 +135,8 @@ CASES += [
      TWO + [resign("r", "m1", "ac1", ("am1c",))], {"r": T}, {("m1", "member"): F, ("m1b", "member"): F, ("m1", "moderate"): F, ("m1c", "agent"): T, ("AG", "agent"): T}),
     ("the same under the second", TWO + [resign("r", "m1b", "ac1", ("am1c",))], {"r": T},
      {("m1", "member"): F, ("m1b", "member"): F, ("m1", "moderate"): F, ("m1c", "agent"): T}),
+    ("m1 is seated by two keys and resigns under the first, naming nothing of the list, which the reader holds: both seats end",
+     TWO + [resign("r", "m1", "ac1", ())], {"r": T}, {("m1", "member"): F, ("m1b", "member"): F, ("m1", "moderate"): F, ("m1c", "agent"): T}),
     ("the third device, which the room has seated as an agent, resigns: its own seat ends and no other",
      TWO + [resign("r", "m1c", "ac1", ("am1c",))], {"r": T}, {("m1", "member"): T, ("m1b", "member"): T, ("m1", "moderate"): T, ("m1c", "agent"): F}),
     ("a key that is a member and a machine, on no list, resigns: its machine's seat ends, and the member's seat is no machine's to lay down",
@@ -180,7 +182,7 @@ CASES += [
 
 def read(rows):
     ST.forget_memos()
-    S = CK.concluded(CK.kept(list(rows)), CR.RULE)
+    S = ST.concluded_linked(CK.kept(list(rows)), CR.RULE)         # (the links from a device to its person are read from everything held)
     Q = ST.Seats(S)
     return S, Q
 
