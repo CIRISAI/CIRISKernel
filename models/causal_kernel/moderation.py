@@ -41,16 +41,16 @@ held_for(S, state, viewer, item, flag)   "shown" | "held" | "shown_by_choice". `
                   Gated item is held unless the viewer's own live view-consent naming the item is held: signer and sub both the
                   viewer, the flag the gate answers, the item under cites, placed where the item is, no admitted withdrawal
                   (withdraws.admits, rule 1: the signer's). open/keep: shown. removed/taken_down: held (nothing to show).
-lift_standing(members, author, objections, act_held, secs, fresh, now, closes=None)   ("lifted",) or ("stands", open). members: the
-                  persons seated at the head the act names; author apart. objections: [(by, signed, first_held)]. An objection counts
-                  where its signer is a member (author apart), it was first held within `fresh` of its signed instant, and
-                  before the window closed (first_held - act_held < secs, the window opening where the node first held the act).
+lift_standing(members, author, objections, act_held, secs, now, closes=None)   ("lifted",) or ("stands", open). members: the
+                  persons seated at the head the act names; author apart. objections: [(by, first_held) or (by, first_held, after_release)].
+                  An objection counts where its signer is a member (author apart), it is not `after_release` (it has, in its own past, the
+                  counting withdrawal of the act by its signer: it was signed knowing the act was over, `objection_after_release`, #180) and
+                  it was first held before the window closed (first_held - act_held < secs, the window opening where the node first held the act).
                   `closes` (the caller states it; None = unstated = True): False for the lift of a lone removal of an agent's key (CC 4.5.13, "The lift of an
                   agent's removal": "The re-seating row reads no window ... It concludes whenever its objections meet the count"):
                   no objection is late then, and the act stands open for ever (("stands", True)). True for every other act; a caller
-                  that states nothing keeps the close. The freshness rule is not touched: the sentence "An objection counts at a node
-                  only where the node first held it within the freshness window `W` of its signed instant" is in "The members' check"
-                  and the agent paragraph neither repeats nor excepts it, so it still applies (not decided by the text; flagged).
+                  that states nothing keeps the close. There is no freshness window argument (#180): the Constitution has no sentence that
+                  an objection counts only where first held within `W` of its signed instant, and the host states no signed instant.
                   Lifted: more than 1/2 of the members (author apart), never fewer than two voices (policy Lift, seat.group_count).
 objections_missing(...)      (needed, unheard): needed = voices_needed(n) less the voices counted; unheard = the members (author
                   apart) with no counted objection while the window is open, none after it closed (`closes` False: never closed).
@@ -73,7 +73,7 @@ Planted breaks (MUT), each must change a case of check_moderation.py:
     class_unread             a view-consent of another flag shows the item
     removed_viewable         a removed or taken-down item is shown to a viewer who consented
     author_objection_counts  the author's own objection is a voice, and the author is counted over
-    stale_objection_counts   an objection first held later than W after its signed instant counts
+    after_release_counts     an objection that has the act's counting withdrawal in its past counts
     late_objection_counts    an objection first held after the window closed counts
     floor_unread             the floor of two voices is not read
     nonmember_objection_counts   an objection by one not seated at the head counts
@@ -242,12 +242,12 @@ def _closes(closes):
     return bool(closes) or "agent_lift_closes" in MUT
 
 
-def _voices(base, objections, act_held, secs, fresh, closes=None):
+def _voices(base, objections, act_held, secs, closes=None):
     out = []
-    for (by, signed, held) in objections:
+    for (by, held, *after) in objections:
         if by not in base and "nonmember_objection_counts" not in MUT:
             continue
-        if not (held <= signed or held - signed <= fresh) and "stale_objection_counts" not in MUT:
+        if after and after[0] and "after_release_counts" not in MUT:      # signed knowing the act was over (#180)
             continue
         if _closes(closes) and not (held < act_held or held - act_held < secs) and "late_objection_counts" not in MUT:
             continue
@@ -261,9 +261,9 @@ def _opened(act_held, secs, now, closes=None):
     return not closed(act_held, secs, now)
 
 
-def lift_standing(members, author, objections, act_held, secs, fresh, now, closes=None):
+def lift_standing(members, author, objections, act_held, secs, now, closes=None):
     base = _base(members, author)
-    voices = _voices(base, objections, act_held, secs, fresh, closes)
+    voices = _voices(base, objections, act_held, secs, closes)
     yes = len(voices)
     if "half_is_majority" in MUT:
         met = 2 * yes >= len(base) and yes >= (1 if "floor_unread" in MUT else 2)
@@ -274,9 +274,9 @@ def lift_standing(members, author, objections, act_held, secs, fresh, now, close
     return ("stands", _opened(act_held, secs, now, closes))
 
 
-def objections_missing(members, author, objections, act_held, secs, fresh, now, closes=None):
+def objections_missing(members, author, objections, act_held, secs, now, closes=None):
     base = _base(members, author)
-    voices = set(_voices(base, objections, act_held, secs, fresh, closes))
+    voices = set(_voices(base, objections, act_held, secs, closes))
     needed = max(voices_needed(len(base)) - len(voices), 0)
     unheard = sorted(k for k in base if k not in voices) if _opened(act_held, secs, now, closes) else []
     if "unheard_author" in MUT and author not in unheard and _opened(act_held, secs, now, closes):
@@ -452,6 +452,22 @@ def _withdrawals(S, f):
             and same_person(S, w["signer"], f["signer"], f.get("obj"))]
 
 
+def counting_withdrawals(S, f, own=None):
+    """The ids of the withdrawals of the withhold `f` that count (R4): its signer's person's, and not ended by the seat's end by cases (a) and (c) of R1. The one
+    list `withhold_row_reading` reads for a keep and `objection_after_release` reads for the order."""
+    room = f.get("obj")
+    return [w["id"] for w in _withdrawals(S, f) if row_counts(S, w["id"], f, room, own, True)]
+
+
+def objection_after_release(S, withhold, objection, own=None):
+    """Whether the objection row `objection` has, in its own past, a counting withdrawal of the withhold row `withhold` (#180): it was signed knowing the withhold was
+    over, and is no voice of its lift. Where neither has the other in its past there is no order, and the objection counts as it did (R5, R14). What a host
+    fills the third field of each objection of `lift_standing` from. MUTATION release_order_any_withdrawal: a withdrawal that does not count reads too."""
+    f = S.by[withhold]
+    ws = [w["id"] for w in _withdrawals(S, f)] if "release_order_any_withdrawal" in MUT else counting_withdrawals(S, f, own)
+    return any(w in S.anc[objection] for w in ws)
+
+
 _LIFTED = [{}]      # the members' lifts that are no row, of the question in hand (item_answer): {withhold id: the objections it was counted over}
 
 
@@ -481,7 +497,7 @@ def withhold_row_reading(S, f, own=None):
     lifts = [q["id"] for q in S.Cs if q["kind"] == "offer" and q.get("scope") == "act" and ST.the_cite(q) == f["id"]
              and q.get("conf") == "group" and Q.cut.counts(q) and q["id"] not in Q.stale]
     ws = _withdrawals(S, f)
-    keeps = [w["id"] for w in ws if row_counts(S, w["id"], f, room, own, True)]
+    keeps = counting_withdrawals(S, f, own)
     # a signer may always withdraw their own row: a withdrawal that is no keep (it fails (a) or (c)) still ends the withhold, read as R6
     late = [w["id"] for w in ws if w["id"] not in keeps]
     if lifts:

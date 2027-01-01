@@ -2098,6 +2098,7 @@ def moderation_cases():
     out = MDC.fixture(with_refs)
     out["reports"] = reports_cases()
     out["keeps"] = keeps_cases()
+    out["releases"] = releases_cases()
     out["item_answers"] = item_answers_cases()
     return out
 
@@ -2133,6 +2134,19 @@ def item_answers_cases():
                                  "taken_down": bool(r.get("taken_down")), "landings": list(r.get("landings") or []), "keep_rows": list(r.get("keep_rows") or [])} for rid, r in reports],
                     "secs": CR.SECS, "now": CR.NOW[now], "own": own, "item_room": CR.ROOM, "lifted": {f: list(by) for f, by in lifted.items()},
                     "want_item": item, "want_each": each})
+    return out
+
+
+def releases_cases():
+    """check_reports.py's RELEASES (#180): does the objection `o2` have a counting withdrawal of the withhold `f1` in its own past."""
+    import check_reports as CR
+    out = []
+    for name, rows, own, want in CR.RELEASES:
+        refs = {}
+        S = CR.conclude(rows)
+        assert CR.M.objection_after_release(S, "f1", "o2", own) == want, name
+        out.append({"name": name, "rows": with_refs(rows, refs), "refs": refs, "concluded": sorted(r["id"] for r in rows if S.C.get(r["id"])),
+                    "own": own, "want": want})
     return out
 
 

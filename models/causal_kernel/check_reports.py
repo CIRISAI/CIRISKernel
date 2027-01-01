@@ -21,6 +21,7 @@ Planted breaks (moderation.MUT), each of which must change a case's answer:
     late_withdrawal_keeps    a withdrawal signed after the seat's end is a keep
     release_in_past_unread   a report with the release in its past is read as answered
     answered_votes_tallied   the votes of an answered window are tallied after the release
+    release_order_any_withdrawal   a withdrawal that does not count puts an objection after the release (#180)
     keeps_first_only         only the first of a report's keeps is read (#179)
     landings_first_only      only the first of a count's landings is read (#179)
     report_opener_unread     a report whose opener does not count is read as held (#178)
@@ -386,9 +387,26 @@ def answer_of(case):
     return whole[1], [st for _r, _w, st in each]
 
 
+# #180: does the objection `o2` have a counting withdrawal of the withhold `f1` in its past? (name, rows, reader, want)
+OBJ = lambda names=(): WN.answer("o2", "p2", "f1", "object", names=names)
+RELEASES = [
+    ("an objection that has the moderator's withdrawal in its past was signed after the release", _F1 + [fw("w1", "p1"), OBJ(("w1",))], None, True),
+    ("the withdrawal has the objection in its past: signed before the release, it counts", _F1 + [OBJ(), fw("w1", "p1", ("o2",))], None, False),
+    ("the two concurrent: no order, it counts", _F1 + [fw("w1", "p1"), OBJ()], None, False),
+    ("no withdrawal: it counts", _F1 + [OBJ()], None, False),
+    ("a withdrawal that does not count (the seat's end is in its past) sets no order", _F1 + [ILAY("f1"), fw("w1", "p1", ("ld",)), OBJ(("w1",))], None, False),
+    ("another moderator's withdrawal is no release of the withhold", _F1 + [CK.row("w1", "flag_withdraw", "p2", ("f1",), target="f1"), OBJ(("w1",))],
+     None, False),
+]
+
+
+def release_answers():
+    return [M.objection_after_release(conclude(rows), "f1", "o2", own) for _n, rows, own, _w in RELEASES]
+
+
 CANNOT = {"the host cannot say: gated, never removed"}
 PLANTS = ("st:seated_agent_speaks", "lay_down_by_key", "seat_of_signer", "fallen_before_kept", "item_withhold_unread", "fallen_votes_unread", "out_keep_unread", "keep_as_act_in_force", "reseat_unread", "r10_no_inherit", "set_aside_answers", "keep_beats_against", "key_compare", "only_standing_read", "seat_end_gates", "late_withdrawal_keeps", "release_in_past_unread", "answered_votes_tallied",
-          "item_room_unread", "keeps_first_only", "landings_first_only", "report_opener_unread", "withdrawn_lifted_shows", "out_shows", "cannot_say_removes", "lift_input_unread", "lift_input_withdrawn_shows", "lift_input_any_objection")
+          "item_room_unread", "release_order_any_withdrawal", "keeps_first_only", "landings_first_only", "report_opener_unread", "withdrawn_lifted_shows", "out_shows", "cannot_say_removes", "lift_input_unread", "lift_input_withdrawn_shows", "lift_input_any_objection")
 
 
 def conclude(rows):
@@ -410,10 +428,10 @@ def read(case):
 
 
 def answers():
-    return [read(c) for c in CASES] + [M.keep_counts(conclude(rows), "k1", room, own) for _n, rows, own, _w, room in KEEPS] + [answer_of(c) for c in ANSWERS]
+    return [read(c) for c in CASES] + [M.keep_counts(conclude(rows), "k1", room, own) for _n, rows, own, _w, room in KEEPS] + [answer_of(c) for c in ANSWERS] + release_answers()
 
 
-WANT = [(c[0], (c[5], c[6])) for c in CASES] + [(n, w) for n, _r, _o, w, _m in KEEPS] + [(c[0], (c[6], c[7])) for c in ANSWERS]
+WANT = [(c[0], (c[5], c[6])) for c in CASES] + [(n, w) for n, _r, _o, w, _m in KEEPS] + [(c[0], (c[6], c[7])) for c in ANSWERS] + [(n, w) for n, _r, _o, w in RELEASES]
 
 
 def main():

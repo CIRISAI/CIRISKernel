@@ -67,6 +67,15 @@ Model: `moderation.py` (`seat_key`, `seat_ends`, `row_counts`, `withhold_reading
     states every keep row (`keep_rows`) and every landing (`landings`) it holds; none stated answers every other report. Plants `keeps_first_only`,
     `landings_first_only`. The second sentence, read for a count landed by several rows, is this page's reading: see "Asked".
 
+18. **R18 An objection signed after the release is no voice (#180).** An objection that has, in its own past, a counting withdrawal of the withhold (R4) was signed
+    knowing the withhold was over: it is no voice of the members' lift of it. Where neither has the other in its past there is no order, and the objection counts as
+    before (R5, R14). `objection_after_release(S, withhold, objection)` answers it over the rows; the host states the answer as the third field of each objection it
+    hands to `lift_standing` and `objections_missing` (`(by, first_held, after_release)`). Plants `after_release_counts`, `release_order_any_withdrawal`.
+    **The freshness window argument of both functions is gone.** CC 4.5.13 at `v1.0-rc26`, "The members' check", no longer has the sentence "An objection counts at a
+    node only where the node first held it within the freshness window `W` of its signed instant" that `v1.0-rc24` has; the host states no signed instant.
+    Changes at the re-pin: rc26 adds "An objection that its signer's person withdrew is no voice of a lift that has the withdrawal in its past." (not built here:
+    it is the objection's own withdrawal, a different row from the withhold's).
+
 Votes beside a moderator's keep decide nothing on that report, and still answer a later report that has the keep in its past and not the votes.
 
 A takedown under a legal basis, a contested count and a private report stay as they are.
@@ -89,6 +98,13 @@ report reads: taken down, removed, held, gated, shown. Cases and plants: `check_
   is a decision. It does not say whether a count landed by two rows is one decision or two. Read as one (this page): a report with either landing in its past is a
   new matter as to the count. Read as two: the count answers a report unless every landing is in its past, as a keep does. **Is a count landed by two members' rows
   one decision, new as soon as a report has either landing in its past?** Built as one decision; the other reading is one line (`count_answers`).
+
+- **An objection signed after the withhold was taken back (#180).** CC 4.5.13 says of the lift: "The act is lifted when a strict majority of the members seated at the
+  head the act names, the act's author apart, has objected within the 48-hour window", and of the withdrawal: "A lift leaves the item shown only where it has such a
+  withdrawal in its past." No sentence says that an objection which has the withdrawal in its own past is no voice. Pulling one way: such an objection was signed of
+  an act that was over. Pulling the other: the text counts every member's objection in the window and sets apart only the author, the non-member and (rc26) an
+  objection its signer withdrew. **Is an objection that has the withhold's counting withdrawal in its own past no voice of the lift?** Built as the issue states
+  it (no voice); a host that states the field false for every objection reads the text as it stands.
 
 ## Settled with the text's owner
 - A withhold signed after an undefended close stands and is held ("gated" meant only "never removed").
