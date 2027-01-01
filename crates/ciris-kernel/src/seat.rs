@@ -9270,6 +9270,10 @@ fn rosters_known<R: SeatRow, S: CutSpec<R>>(rows: &[&R], law: &SeatLaw, spec: &S
         let shared = crate::cut::WithRosters::new(spec, &memo);
         return Rc::new(rosters_read(rows, law, &shared));
     };
+    #[cfg(test)]
+    if crate::old_reading::on() {
+        return Rc::new(rosters_read(rows, law, spec));
+    }
     let mut ids: Vec<R::Id> = rows.iter().map(|q| q.id().clone()).collect();
     ids.sort();
     if let Some(got) = memo.read.borrow().get(&ids) {
@@ -9774,6 +9778,45 @@ pub fn author_revoker_at<R: SeatRow + crate::key_end::KeyEndRow, S: CutSpec<R>>(
     author_party_at(c, at, law, spec, k, true)
 }
 
+/// Whether a row takes no part in any list of keys: of no seat kind (`Other`), no change of a list (no landing, eviction, addition, key
+/// revocation or key record, no head, row it acts on or answers), no seat (no `to`, no scope or object), and no statement or end in the key lane. The
+/// persons read over a past that holds such a row are the persons of that past without it, so a reading at the row (a vouch, a grant) keeps its
+/// person map by its past alone and shares it with every row that has the same past. Any row that states one of these fields is read with itself
+/// among the rows, as before.
+fn says_nothing_of_lists<R: SeatRow + crate::key_end::KeyEndRow>(r: &R) -> bool {
+    #[cfg(test)]
+    if crate::old_reading::on() {
+        return false;
+    }
+    r.seat_kind() == SeatKind::Other
+        && r.landing().is_none()
+        && r.evicts().is_none()
+        && r.adds().is_none()
+        && r.key_revocation().is_none()
+        && r.rotates().is_none()
+        && r.target().is_none()
+        && r.answers().is_none()
+        && r.of().is_none()
+        && r.head().is_empty()
+        && r.to().is_empty()
+        && r.scope().is_none()
+        && r.obj().is_none()
+        && r.under().is_none()
+        && r.cosigners().is_empty()
+        && r.subjects().is_empty()
+        && r.target_key().is_none()
+        && r.counted().is_none()
+        && r.policy().is_none()
+        && !r.agent_registration()
+        && !r.node_registration()
+        && !r.user_registration()
+        && !r.resigns()
+        && r.record().is_none()
+        && r.statement().is_none()
+        && r.revocation().is_none()
+        && r.roster_end().is_none()
+}
+
 // the one body: `revoking` is the M10.6' branch (a revocation reads no end), kept apart from the grant's
 fn author_party_at<R: SeatRow + crate::key_end::KeyEndRow, S: CutSpec<R>>(
     c: &Concluded<'_, R>,
@@ -9786,10 +9829,17 @@ fn author_party_at<R: SeatRow + crate::key_end::KeyEndRow, S: CutSpec<R>>(
     if !c.concluded(at) {
         return None;
     }
-    let rows: Vec<&R> = c.cs().iter().copied().filter(|&q| q == at || c.g.in_past(q, at)).map(|q| c.g.row(q)).collect();
-    let pp = Persons::over(&rows, law, spec, None, kv_of::<R, _>(spec));
+    let near: Vec<&R> = c.cs().iter().copied().filter(|&q| q != at && c.g.in_past(q, at)).map(|q| c.g.row(q)).collect();
+    // the row itself is among the rows its persons are read over, unless it is one that no list reads (a vouch, a grant): then the persons are those of
+    // its past alone, the same for every such row that has that past, and the reading is kept once for all of them
+    let pp = if says_nothing_of_lists(c.g.row(at)) {
+        Persons::over(&near, law, spec, None, kv_of::<R, _>(spec))
+    } else {
+        let rows: Vec<&R> =
+            c.cs().iter().copied().filter(|&q| q == at || c.g.in_past(q, at)).map(|q| c.g.row(q)).collect();
+        Persons::over(&rows, law, spec, None, kv_of::<R, _>(spec))
+    };
     // (a row in a room is read there: a key the room has seated as a machine is its own author, and the author a row states holds: [`lists_at_row`])
-    let near: Vec<&R> = rows.iter().copied().filter(|q| q.id() != c.g.row(at).id()).collect();
     let named = stated_author(law, &|i: &R::Id| near.iter().copied().find(|q| q.id() == i), c.g.row(at), k);
     if signs_machine(&near, law, spec, c.g.row(at), k) {
         return named.is_none_or(|a| a == k).then(|| k.clone());
