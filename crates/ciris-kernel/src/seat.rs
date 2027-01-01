@@ -5036,7 +5036,7 @@ fn duty_held<R: SeatRow>(law: &SeatLaw, by: &BTreeMap<&R::Id, &R>, o: &R, sc: &s
 /// Row `r` hangs from a root grant's seat: following `under` from it reaches a row of conf `Root` (the walk visits each row
 /// once).
 /// [`under_root`] over a row lookup `get` in place of the map of the rows.
-fn under_root_get<R: SeatRow>(get: &dyn Fn(&R::Id) -> Option<&R>, r: &R) -> bool {
+fn under_root_get<'r, R: SeatRow + 'r>(get: &dyn Fn(&R::Id) -> Option<&'r R>, r: &'r R) -> bool {
     let mut seen: Vec<&R::Id> = Vec::new();
     let mut at = r;
     while let Some(u) = at.under() {
@@ -16984,25 +16984,25 @@ fn duty_gate<R: SeatRow, S: CutSpec<R>>(
 /// may name; with the acts table on, a self-admission concluded under the room's declared protocol is one); and,
 /// where `room` (`obj` is a community), a duty holder's own conferral of a duty over it (an offer `Conf::Own` or
 /// `Conf::Seat`, not the founding row, of a scope that is no roster seat: the lone holder's, on one voice).
-fn change<R: SeatRow>(
+fn change<'r, R: SeatRow + 'r>(
     law: &SeatLaw,
-    q: &R,
+    q: &'r R,
     obj: &ObjOf<R>,
     room: Option<&[&str]>,
-    get: &dyn Fn(&R::Id) -> Option<&R>,
+    get: &dyn Fn(&R::Id) -> Option<&'r R>,
 ) -> bool {
     change_h(law, q, obj, room, &BTreeMap::new(), get)
 }
 
 /// [`change`], every founding record of one key read as its genesis head (`hm`, [`head_map`]): a counted change over either record
 /// of the key is a change of the one roster.
-fn change_h<R: SeatRow>(
+fn change_h<'r, R: SeatRow + 'r>(
     law: &SeatLaw,
-    q: &R,
+    q: &'r R,
     obj: &ObjOf<R>,
     room: Option<&[&str]>,
     hm: &BTreeMap<R::Id, R::Id>,
-    get: &dyn Fn(&R::Id) -> Option<&R>,
+    get: &dyn Fn(&R::Id) -> Option<&'r R>,
 ) -> bool {
     if LineSpec::<R>::counted_act(&SeatLine, q).is_some_and(|(o, _)| alias_obj(hm, o) == alias_obj(hm, obj.clone())) {
         return true;
@@ -17060,12 +17060,12 @@ fn landing_in_force<R: SeatRow, S: CutSpec<R>>(p: &Past<'_, '_, R>, law: &SeatLa
 /// A one-key conferral of a duty over a room: an offer of `Conf::Own` or `Conf::Seat` over `obj`, not its founding
 /// row, of a duty scope (`declared`: the room's declared duties). An own offer of any other scope is no counted
 /// change.
-fn own_conferral<R: SeatRow>(
+fn own_conferral<'r, R: SeatRow + 'r>(
     law: &SeatLaw,
-    q: &R,
+    q: &'r R,
     obj: &ObjOf<R>,
     declared: &[&str],
-    get: &dyn Fn(&R::Id) -> Option<&R>,
+    get: &dyn Fn(&R::Id) -> Option<&'r R>,
 ) -> bool {
     // a deputy's edge changes nothing of the room: it seats nobody (CC 4.5.5; `seat.py` `own_conferral`)
     !(q.under().is_some() && !under_root_get(get, q))
