@@ -1,0 +1,333 @@
+"""
+public_rooms.py: public rooms (ROADMAP step 4; PUBLIC_ROOMS.md is the rules page and has the quotations).
+
+One function for each question. A question a private room already answers is answered by the function that answers it
+there, and this module calls it; it adds only what a public room changes:
+
+    reads(rec, later)                         who reads a room's content: "anyone" | "roster" | ("undecided", token)
+    may_read(rec, later, row, asker, serving, W)   may this asker read this row of the room (asked at node `serving`)
+    pushed_to(rec, later, row, peer, lk, W)   what a node does with the row for a peer: CP.route's answer
+    acceptance_counts(rec, later, key, nodes, W)   does the joiner's acceptance count (the joiner rule)
+    live_listing(rows, room)                  the one live listing row of a room
+    listing_shown(rows, room, trust)          is the room listed for a reader
+    is_item(rec, row, W)                      is this row an item of the room
+    reply_shown(author, trust, reads_rooms)   is an outside reply shown to a reader
+    stream_grant(rec, later, rows, gid, axis, stand_in)   does a stream grant to a viewer stand
+    publisher_allowed(rec, later, publisher_in_roster)    may this key bind a stream as its publisher
+    leave_forces_rotation(rec, later, who)    does this leaving force a new key
+    declaration_refused(rec, later_version)   is a record's declaration refused
+
+Calls, not copies. `seat.private_room` reads a room's seating (the founding row alone); `audience.place` places a row
+and gives its audience; `audience.receives` says whether a node is in an audience; `copy_row.route` says what a node does
+with a row for a party; `key_grant.concludes` answers a key grant (its leg 2, the seat, is the one leg a viewer is
+excused). Nothing here reads a roster, a person or an owner by itself: the caller's W does (as check_copy.py's).
+
+A record `rec` is a dict: id, kind ("community" | "infrastructure" | "designated" | "self" | "family"), membership
+("private" | "public" | None: not stated), cohort_subkind (str | None). `later` is a list of later versions, each a dict
+that states the fields it states. The text does not say whether a later version can change who reads the content, or
+what a private seating with a public reading is: both answer ("undecided", token) and nothing is chosen.
+
+Planted breaks (MUT), each must change a case of check_public_rooms.py; the list is PLANTS there.
+"""
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.dont_write_bytecode = True
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+import audience as AU  # noqa: E402
+import copy_row as CP  # noqa: E402
+import key_grant as KG  # noqa: E402
+import seat as ST  # noqa: E402
+
+MUT = set()
+ANYONE, ROSTER = "anyone", "roster"
+NOT_PUBLISHER = "av_binding_publisher_not_member"
+PRIVATE_REFUSED = "membership_private_refused"
+NOT_A_COMMUNITY = "membership_not_a_community"
+DESIGNATED = ("infrastructure", "designated")
+T_PAIR, T_LATER = "pair_private_seat_public_read", "subkind_in_later_version"
+
+
+def _by(rec):
+    """The founding row of a room as seat.py holds one, so that seat.private_room reads it."""
+    g = {"id": rec["id"], "kind": "offer", "obj": rec["id"]}
+    if rec.get("membership") is not None:
+        g["membership"] = rec["membership"]
+    return {rec["id"]: g}
+
+
+def membership_of(rec, later=()):
+    """How the roster is seated, by the founding record alone ("private" only where it says so; absent reads public):
+    "A room is private or public by its founding record, and no record change moves it between the two" (CC 3.1.3.2).
+    MUTATION membership_latest: the newest version that states a membership."""
+    if "membership_latest" in MUT:
+        for v in reversed(list(later)):
+            if v.get("membership") is not None:
+                return v["membership"]
+    return "private" if ST.private_room(_by(rec), rec["id"]) else "public"
+
+
+def reads(rec, later=()):
+    """Who reads the content: "anyone" where the founding record states `cohort_subkind: public`, else "roster"
+    (an infrastructure room's own plaintext reading is not this page's). Undecided, naming the token: a public reading
+    over a private seating (T_PAIR); a later version that states another `cohort_subkind` (T_LATER). A later version's
+    `membership` is read by nobody (membership_of).
+    MUTATIONS reads_pair_defaulted (the pair reads as public), reads_later_subkind (a later subkind wins),
+    reads_subkind_unread (the subkind is not read: every room is the roster's)."""
+    if "reads_subkind_unread" in MUT:
+        return ROSTER
+    sub = rec.get("cohort_subkind")
+    if "reads_later_subkind" in MUT:
+        for v in reversed(list(later)):
+            if v.get("cohort_subkind") is not None:
+                sub = v["cohort_subkind"]
+                break
+    elif any(v.get("cohort_subkind") not in (None, rec.get("cohort_subkind")) for v in later):
+        return ("undecided", T_LATER)
+    if sub != "public":
+        return ROSTER
+    if membership_of(rec, later) == "private" and "reads_pair_defaulted" not in MUT:
+        return ("undecided", T_PAIR)
+    return ANYONE
+
+
+def _roster(W):
+    r = W.get("roster") or {}
+    return lambda room: r.get(room, ())
+
+
+def _placement(row, W):
+    return AU.place(row, _roster(W), CP._persons(W))
+
+
+def _member_node(room, node, W):
+    """A node whose owner is on the room's roster (the caller's owners and roster)."""
+    o = (W.get("owners") or {}).get(node)
+    return o is not None and o in (W.get("roster") or {}).get(room, ())
+
+
+def may_read(rec, later, row, asker, serving, W):
+    """True | False | ("undecided", token). A row of a public room (the room's content or roster row: placed in the room
+    by `audience.place`) is read by anyone who asks a member's node ("A non-member ... may read the content and the roster
+    by asking a member's node", CC 3.2); any other row, and every row of another reading, is read as now: by the keys of
+    its audience (`audience.receives`). MUTATIONS read_ask_any_node (the node asked need not be a member's),
+    read_public_no_ask (a public row is read by no one outside the audience), read_every_row (every row of the room's
+    family, whatever its placement, is read by anyone)."""
+    rd = reads(rec, later)
+    if isinstance(rd, tuple):
+        return rd
+    p = _placement(row, W)
+    if p[0] != "placed":
+        return False
+    in_room = p[1] == "targeted_room" and row.get("room") == rec["id"]
+    if "read_every_row" in MUT:
+        in_room = row.get("room") == rec["id"]
+    if rd == ANYONE and in_room and "read_public_no_ask" not in MUT:
+        return _member_node(rec["id"], serving, W) or "read_ask_any_node" in MUT
+    owners = W.get("owners") or {}
+    return AU.receives(p[2], asker, CP._persons(W), owners.get(asker))
+
+
+def pushed_to(rec, later, row, peer, lk, W):
+    """What a node does with the row for a peer, the outcome of `copy_row.route`: a public room pushes to the roster's
+    nodes and to no other ("nothing is pushed to a node whose owner has not joined", CC 3.2), so it is the private
+    answer. MUTATION push_public_to_all (a public room's row is offered to any node that asks)."""
+    rd = reads(rec, later)
+    out = CP.route(row, ("peer", peer), lk, W)[0]
+    if "push_public_to_all" in MUT and rd == ANYONE and out == "not_audience" and row.get("room") == rec["id"]:
+        return "offer"
+    return out
+
+
+def acceptance_counts(rec, later, key, nodes, W):
+    """Whether the joiner's acceptance counts. A private room has no such rule. A public room: "a joiner's acceptance
+    counts only from a key whose occurrence sits on a node with a live federation-scope owner-binding" (CC 4.4.3.6). W:
+    `nodes`: the nodes the key has an occurrence on; `bindings` {node: the owner-binding row}; `owners` {node: its live
+    owner, None where the binding or the node ended}. The binding's scope is read by `audience.place`: the commons is
+    the federation. MUTATIONS joiner_rule_private (the rule reaches a private room), joiner_any_node (no binding is
+    read), joiner_self_binding (a binding at `self` counts), joiner_revoked (a binding that ended counts),
+    joiner_rule_unread (the rule is not read at all)."""
+    rd = reads(rec, later)
+    if isinstance(rd, tuple):
+        return rd
+    if "joiner_rule_unread" in MUT or (rd != ANYONE and "joiner_rule_private" not in MUT):
+        return True
+    for n in nodes:
+        b = (W.get("bindings") or {}).get(n)
+        live = (W.get("owners") or {}).get(n) is not None or "joiner_revoked" in MUT
+        if "joiner_any_node" in MUT:
+            return True
+        if b is None or not live or not AU.is_owner_binding(b):
+            continue
+        p = AU.place(b, lambda room: (), CP._persons(W))
+        if p[0] == "placed" and (p[1] == "commons" or ("joiner_self_binding" in MUT and p[1] == "self_collective")):
+            return True
+    return False
+
+
+def live_listing(rows, room):
+    """The one live listing row of a room: a `community:listing` row of the room, signed while its signer held the duty
+    (`duty`), not withdrawn, and named by no later listing of the room as its `supersedes` ("one live row per community",
+    CC 3.1.1 `community:listing`). Returns the row, None where there is none, or ("two_live", ids) where two stand (the
+    text does not say which; see PUBLIC_ROOMS.md, Asked). MUTATIONS listing_superseded_live (a superseded row is live),
+    listing_withdrawn_live, listing_no_duty (a row signed by a key that never held the duty is live)."""
+    ls = [r for r in rows if r["family"] == "community:listing" and r.get("room") == room]
+    sup = {r.get("supersedes") for r in ls}
+    live = [r for r in ls
+            if (r["id"] not in sup or "listing_superseded_live" in MUT)
+            and (not r.get("withdrawn") or "listing_withdrawn_live" in MUT)
+            and (r.get("duty") or "listing_no_duty" in MUT)]
+    if len(live) > 1:
+        return ("two_live", sorted(r["id"] for r in live))
+    return live[0] if live else None
+
+
+def listing_shown(rows, room, trust):
+    """Whether the room is listed for a reader whose trust set is `trust`: "A node lists a room for a reader only where a
+    key in that reader's trust set holds a positive `regard:room` row, placed at federation scope, on that room's listing"
+    (CC 3.2). The regard row names the live listing row by its id. MUTATIONS regard_outside_trust (any key's row),
+    regard_stale (a row naming an earlier listing counts), regard_not_federation (a row at another scope counts),
+    regard_negative (a negative row counts), regard_withdrawn (a withdrawn row counts), regard_any_room (a row about
+    another kind of subject counts)."""
+    L = live_listing(rows, room)
+    if L is None or isinstance(L, tuple):
+        return False
+    for r in rows:
+        if not r["family"].startswith("regard:"):
+            continue
+        if r["family"] != "regard:room" and "regard_any_room" not in MUT:
+            continue
+        if r["signer"] not in trust and "regard_outside_trust" not in MUT:
+            continue
+        if not r.get("positive") and "regard_negative" not in MUT:
+            continue
+        if r.get("withdrawn") and "regard_withdrawn" not in MUT:
+            continue
+        if L["id"] not in r.get("names", ()) and "regard_stale" not in MUT:
+            continue
+        if "regard_stale" in MUT and not (set(r.get("names", ())) & {x["id"] for x in rows if x["family"] == "community:listing"}):
+            continue
+        p = AU.place(r, lambda rm: (), CP._persons({}))
+        if p[0] != "placed" or (p[1] != "commons" and "regard_not_federation" not in MUT):
+            continue
+        return True
+    return False
+
+
+def is_item(rec, row, W):
+    """Whether a row is an item of the room: "An item of a public room is a content row at `cohort_scope: community` with
+    the room's `community_id`, authored by a member" (CC 3.2), as a private room's is (`content::answers` reads the content
+    rows of members). A non-member's reply is its own federation-scope row: it "holds no seat and is no item of the
+    room". Placement is `audience.place`'s. MUTATIONS item_any_signer (a non-member's row in the room counts),
+    item_any_scope (a member's row at federation scope naming the room counts)."""
+    p = _placement(row, W)
+    if p[0] != "placed":
+        return False
+    member = row["signer"] in (W.get("roster") or {}).get(rec["id"], ()) or "item_any_signer" in MUT
+    placed = (p[1] == "targeted_room" and row.get("room") == rec["id"]) or \
+        ("item_any_scope" in MUT and rec["id"] in row.get("names", ()))
+    return bool(member and placed)
+
+
+def reply_shown(author, trust, reads_rooms=(), W=None):
+    """Whether an outside reply (a non-member's row naming an item) is shown to a reader: "A reader is shown it only where
+    its author is in the reader's trust set", and "A key enters a reader's view only through an edge of the reader's trust
+    set or a seat in a room the reader reads" (CC 3.2). `reads_rooms`: the rooms the reader reads; W's roster says who is
+    seated there. MUTATIONS reply_shown_to_all, reply_trust_unread (a seat in a room read is the only way in)."""
+    if "reply_shown_to_all" in MUT:
+        return True
+    if author in trust and "reply_trust_unread" not in MUT:
+        return True
+    roster = (W or {}).get("roster") or {}
+    return any(author in roster.get(r, ()) for r in reads_rooms)
+
+
+def stream_grant(rec, later, rows, gid, axis, stand_in=None, complete=True):
+    """Whether a key grant stands. The private answer is `key_grant.concludes`, which refuses a recipient with no seat
+    (`key_grant_recipient_not_seat`). For a `live_stream` of a public room "A viewer needs no seat: grants are issued to any
+    requester" (CC 5.1): the seat leg is excused and every other leg still stands, so the grant is asked again with the
+    recipient a seated voice (`stand_in`: (sub, key), a member's, the caller's). `rows` is the caller's concluded state
+    (key_grant's S). Axes other than `stream` are not excused. MUTATIONS stream_viewer_needs_seat (the leg is kept),
+    stream_all_axes (an epoch or content grant is excused too), stream_other_legs_unread (no other leg is read)."""
+    rd = reads(rec, later)
+    if isinstance(rd, tuple):
+        return rd
+    ans = KG.concludes(rows, gid, complete=complete)
+    refused = ans[0] == "concludes_nothing" and ans[1] in (KG.NOT_SEAT, KG.NOT_VOICE)
+    if not refused or rd != ANYONE or "stream_viewer_needs_seat" in MUT:
+        return ans
+    if axis != "stream" and "stream_all_axes" not in MUT:
+        return ans
+    if "stream_other_legs_unread" in MUT:
+        return ("concludes", "no_seat")
+    g = dict(rows.by[gid])
+    kg = dict(g["kg"], sub=stand_in[0], recipient_key=stand_in[1])
+    rows2 = _with(rows, dict(g, kg=kg))
+    got = KG.concludes(rows2, gid, complete=complete)
+    return ("concludes", "no_seat") if got == ("concludes", "sealer") else got
+
+
+def _with(S, r2):
+    """The same state with one row replaced (the grant asked again with another recipient)."""
+    import copy
+    S2 = copy.copy(S)
+    S2.by = dict(S.by)
+    S2.by[r2["id"]] = r2
+    return S2
+
+
+def publisher_allowed(rec, later, publisher_in_roster):
+    """May a key bind a stream of a public room as its publisher: "The publisher of a stream there MUST be a member seated
+    on the room's roster. A binding by a key that is not is refused, `av_binding_publisher_not_member`" (CC 5.1).
+    ("allowed",) | ("refused", token). MUTATION publisher_any (no member is asked for)."""
+    rd = reads(rec, later)
+    if isinstance(rd, tuple):
+        return rd
+    if rd != ANYONE:
+        return ("not_asked",)        # a gated room has no viewer without a seat: its streams are the room's
+    if publisher_in_roster or "publisher_any" in MUT:
+        return ("allowed",)
+    return ("refused", NOT_PUBLISHER)
+
+
+def leave_forces_rotation(rec, later, who):
+    """Whether a leaving forces a new key. `who`: "viewer" (leaves a stream: holds no leaf) or "member" (removed from the
+    roster). "For such streams a viewer's leaving MUST NOT force rotation"; "Rotation-on-removal remains MANDATORY for every
+    gated roster" (CC 5.1). A viewer of a stream of a room that is not public is no viewer: it has a seat, so it is a member.
+    MUTATIONS viewer_leave_rotates, member_leave_free (a member's removal forces nothing in a public room)."""
+    rd = reads(rec, later)
+    if isinstance(rd, tuple):
+        return rd
+    if who == "viewer":
+        return "viewer_leave_rotates" in MUT or rd != ANYONE
+    return "member_leave_free" not in MUT or rd != ANYONE
+
+
+def declaration_refused(rec, later_version=False):
+    """A record's declaration: ("refused", token) | ("concludes_nothing",) | ("undecided", token) | ("ok",).
+    An `infrastructure` community and a designated body "MUST declare `public`"; "One that declares `private` is refused, at
+    its founding and at a later version, `membership_private_refused`". A `self` room and a `family` "carry no `membership`"
+    and a record of either that carries it "is refused, `membership_not_a_community`". "A later version of its record that
+    states another `membership` concludes nothing." A private seating with a public reading is the text's open question
+    (PUBLIC_ROOMS.md, Asked). `rec` is the version read; `later_version` is True where it is not the founding record (its
+    `founding` is the founding record, for the comparison). MUTATIONS decl_private_unread, decl_later_unread,
+    decl_not_community_unread, decl_later_moves (a later version's other membership is accepted), decl_pair_refused
+    (the pair is decided), decl_pair_ok (the pair is decided the other way)."""
+    kind, mem = rec.get("kind", "community"), rec.get("membership")
+    if kind in DESIGNATED and mem == "private" and "decl_private_unread" not in MUT \
+            and (not later_version or "decl_later_unread" not in MUT):
+        return ("refused", PRIVATE_REFUSED)
+    if kind in ("self", "family") and mem is not None and "decl_not_community_unread" not in MUT:
+        return ("refused", NOT_A_COMMUNITY)
+    if later_version and mem is not None and mem != (rec.get("founding_membership") or "public") \
+            and "decl_later_moves" not in MUT:
+        return ("concludes_nothing",)
+    if rec.get("cohort_subkind") == "public" and (mem == "private" or (later_version and rec.get("founding_membership") == "private")):
+        if "decl_pair_refused" in MUT:
+            return ("refused", "pair")
+        if "decl_pair_ok" in MUT:
+            return ("ok",)
+        return ("undecided", T_PAIR)
+    return ("ok",)
