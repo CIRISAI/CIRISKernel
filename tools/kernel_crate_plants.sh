@@ -6,6 +6,9 @@
 # runs with k = 1..n between them run every plant once. CI runs the shards as separate jobs (crate.yml): each
 # plant is a release rebuild and the whole test suite, about 41 s on a runner, and 54 of them one after another
 # took the check job past its time limit. Without PLANTS_SHARD every plant runs, as ./check.sh does locally.
+#
+# PLANTS_SINCE=<ref> runs only the plants that are new or changed since that commit or tag (tools/kernel_plants_since.py): what
+# a release has to show again. The shards are of those.
 set -u
 root="$(cd "$(dirname "$0")/.." && pwd)"
 work="$(mktemp -d)"
@@ -23,11 +26,19 @@ shard="${PLANTS_SHARD:-1/1}"
 k="${shard%/*}"; n="${shard#*/}"
 case "$k$n" in *[!0-9]*|"") echo "PLANTS_SHARD=$shard: want k/n"; exit 1 ;; esac
 [ "$n" -ge 1 ] && [ "$k" -ge 1 ] && [ "$k" -le "$n" ] || { echo "PLANTS_SHARD=$shard: want 1 <= k <= n"; exit 1; }
+only=""
+if [ -n "${PLANTS_SINCE:-}" ]; then
+  only="$work/only"
+  python3 -I "$root/tools/kernel_plants_since.py" "$PLANTS_SINCE" > "$only" || exit 1
+  echo "plants new or changed since $PLANTS_SINCE: $(wc -l < "$only")"
+fi
+listed() { [ -z "$only" ] || grep -Fxq -- "$1" "$only"; }  # true for a plant this run is asked for
 mine() {  # true when the next plant in the list belongs to this shard
   seen=$((seen + 1))
   [ $(( (seen - 1) % n )) -eq $((k - 1)) ]
 }
 plant() {  # plant <name> <file> <old> <new>
+  listed "$1" || return 0
   mine || return 0
   local name="$1" f="$work/crates/ciris-kernel/$2"
   cp "$f" "$f.orig"
@@ -41,6 +52,7 @@ plant() {  # plant <name> <file> <old> <new>
   mv "$f.orig" "$f"
 }
 plant_run() {  # plant_run <name> <file> <old> <new>: the conformance step must fail on the copy
+  listed "$1" || return 0
   mine || return 0
   local name="$1" f="$work/crates/ciris-kernel/$2"
   cp "$f" "$f.orig"
