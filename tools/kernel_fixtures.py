@@ -161,6 +161,8 @@ Sources (all under models/):
               trust_rows::read_licence and trust_rows::refusal.
     root      trust_root/check_root.py: the trust root's lineage (the count, S'' and T, the fold, the bundles in
               force per reader, grants) and stalled recoveries judged against it. tests/root.rs replays both.
+    age       causal_kernel/check_age.py: the age band and what reads it, each case as a scene (the entries and their withdrawals, the bindings and what
+              each carries, the court attestations, the co-signatures) with the questions asked and the model's answers. tests/age.rs replays it through age.
     root_suites trust_root/check_root_suites.py: the suites in force per reader, the two bundle refusals and the
               door (CC 2.6.1.13). tests/root_suites.rs replays it.
 """
@@ -2428,6 +2430,8 @@ def main():
     dump("accord_halt.json", under("accord_halt.json", lambda: CAH.fixture()), out)
     import check_mesh_config as CMC
     dump("mesh_config.json", under("mesh_config.json", lambda: CMC.fixture()), out)
+    import check_age as CAG
+    dump("age.json", under("age.json", lambda: CAG.fixture()), out)
     import check_charter as CHC
     dump("charter.json", under("charter.json", lambda: CHC.fixture(with_refs)), out)
     import check_trust_rows as CTR

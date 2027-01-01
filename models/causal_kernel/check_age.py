@@ -28,7 +28,6 @@ import seat as ST  # noqa: E402
 
 T, F = True, False
 N = A.NONE
-ST.PRESENT.append(False)                            # the rows of each case state every registration themselves (as check_admission.py)
 AS = frozenset({"W1", "W2", "W3", "GOV"})          # the keys that hold `assure:age` (a fact the host passes)
 
 
@@ -47,15 +46,51 @@ def prov(i, subj, band, at, w="W1", **kw): return A.age(i, w, subj, "provider", 
 def gov(i, subj, band, at, w="GOV", **kw): return A.age(i, w, subj, "government", band, at, **kw)
 
 
-def band(p): return lambda S: A.band_of(S, p, AS)
-def placed(p): return lambda S: A.placed_minor(S, p, AS)
-def oq(o, scope="self"): return lambda S: A.owner_qualifies_own(S, o, AS, scope)
-def ann(carried): return lambda S: A.announce_ok(S, carried, AS)
-def guards(w, **kw): return lambda S: A.guardians_of(S, w, AS, **kw)
-def cos(act, w, widening=False): return lambda S: A.cosigned(S, act, w, AS, widening)
-def gate(p, cc, req="provider"): return lambda S: A.gate_open(S, p, cc, req, AS)
-def bars(p): return lambda S: A.bars_duty_seat(S, p, AS)
-def gsa(p, hi=False): return lambda S: A.guardian_states_adult(S, p, AS, hi)
+class Ask:
+    """One question asked of the state a case's rows make: the model's function by name, its arguments, and the call. `fn`, `args` and `kw` are what the crate's test replays."""
+    def __init__(self, fn, args, kw): self.fn, self.args, self.kw = fn, list(args), dict(kw)
+    def __call__(self, S): return CALLS[self.fn](S, *self.args, **self.kw)
+
+
+CALLS = {
+    "band_of": lambda S, own, t=A.FOREVER, extra=(): A.band_of(S, own, AS | frozenset(extra), t=t),
+    "reading_of": lambda S, own: A.reading(A.band_of(S, own, AS)),
+    "placed_minor": lambda S, own: A.placed_minor(S, own, AS),
+    "assured_level": lambda S, own: A.assured_level(S, own, AS),
+    "owner_qualifies": lambda S, o: A.owner_qualifies(S, o),
+    "owner_qualifies_own": lambda S, o, scope="self": A.owner_qualifies_own(S, o, AS, scope),
+    "announce_ok": lambda S, carried: A.announce_ok(S, carried, AS),
+    "must_withdraw": lambda S, carried, standing: A.must_withdraw(S, carried, standing, AS),
+    "guardian_admitted": lambda S, ward, g: A.guardian_admitted(S, ward, g),
+    "guardian_states_adult": lambda S, own, hi=False: A.guardian_states_adult(S, own, AS, hi),
+    "guardians_of": lambda S, ward, band=A.OWN: A.guardians_of(S, ward, AS, band=band),
+    "guardianship_counts": lambda S, ward: A.guardianship_counts(S, ward, AS),
+    "guardian_required": lambda S, own: A.guardian_required(S, own, AS),
+    "may_operate": lambda S, own: A.may_operate(S, own, AS),
+    "contested": lambda S, ward: A.contested(S, ward, AS),
+    "power_admitted": lambda S, ward, g: A.power_admitted(S, ward, g, AS),
+    "cosigned": lambda S, act, ward, widening=False: A.cosigned(S, act, ward, AS, widening),
+    "protective_ok": lambda S, ward, signer: A.protective_ok(S, ward, signer, AS),
+    "public_seat_ok": lambda S, own: A.public_seat_ok(S, own, AS),
+    "public_speech_ok": lambda S, minor, signer: A.public_speech_ok(S, minor, signer, AS),
+    "served_row_ok": lambda S, row, minor: A.served_row_ok(row, minor),
+    "gate_open": lambda S, reader, cc, required="provider": A.gate_open(S, reader, cc, required, AS),
+    "bars_duty_seat": lambda S, own: A.bars_duty_seat(S, own, AS),
+    "acceptance_takes_seat": lambda S, row, how: A.acceptance_takes_seat(row, how),
+    "duty_seat_counts": lambda S, key, duty, room: A.duty_seat_counts(S, key, duty, room, AS),
+}
+
+
+def ask(fn, *args, **kw): return Ask(fn, args, kw)
+def band(p, **kw): return ask("band_of", p, **kw)
+def placed(p): return ask("placed_minor", p)
+def oq(o, scope="self"): return ask("owner_qualifies_own", o, scope=scope)
+def ann(carried): return ask("announce_ok", list(carried))
+def guards(w, **kw): return ask("guardians_of", w, **kw)
+def cos(act, w, widening=False): return ask("cosigned", act, w, widening=widening)
+def gate(p, cc, req="provider"): return ask("gate_open", p, cc, required=req)
+def bars(p): return ask("bars_duty_seat", p)
+def gsa(p, hi=False): return ask("guardian_states_adult", p, hi=hi)
 
 
 CASES = []
@@ -67,9 +102,9 @@ def case(name, rows, *asks, asked=False):
 
 # ---- 1. the band of a person, read on the person's own node (CC 3.4.11, CC 3.4.13 Q1) -------------------------------------
 case("no row: no band, and not placed in a minor band; read for a gate as the youngest", [reg("T")],
-     (band("T"), N), (placed("T"), F), (lambda S: A.reading(A.band_of(S, "T", AS)), "under_13"))
+     (band("T"), N), (placed("T"), F), (ask("reading_of", "T"), "under_13"))
 case("the person's own declaration of adult, alone, reads adult at the self level (the ruling of 2026-12-11)", [me("s1", "T", "adult", 1)],
-     (band("T"), "adult"), (placed("T"), F), (lambda S: A.assured_level(S, "T", AS), "self"))
+     (band("T"), "adult"), (placed("T"), F), (ask("assured_level", "T"), "self"))
 case("the person's own declaration of 13_15, alone, is the band", [me("s1", "T", "13_15", 1)], (band("T"), "13_15"), (placed("T"), T))
 case("answer 3 (b): one signer's newer row stands over its older: 13_15 at 1, then the person's own adult at 3: adult",
      [me("s1", "T", "13_15", 1), me("s2", "T", "adult", 3)], (band("T"), "adult"), (placed("T"), F))
@@ -102,7 +137,7 @@ case("a self band younger than the witness lowers it: self 13_15, provider 16_17
 case("answer 3 (a): an own lower declaration made after an assured adult entry stands: provider adult at 1, own 16_17 at 9",
      [prov("p1", "T", "adult", 1), me("s1", "T", "16_17", 9)], (band("T"), "16_17"))
 case("a witness row alone that is adult: adult, at a verified level", [prov("p1", "T", "adult", 1)], (band("T"), "adult"), (placed("T"), F),
-     (lambda S: A.assured_level(S, "T", AS), "provider"))
+     (ask("assured_level", "T"), "provider"))
 case("a retraction takes the row out: the provider's adult retracted by its author: no band",
      [prov("p1", "T", "adult", 1), A.retract("x1", "W1", "p1", 2)], (band("T"), N))
 case("answer 5: a withdrawal by the subject takes an assessor's adult entry out",
@@ -134,9 +169,9 @@ case("answer 7: a minor that states an end: it stands",
 case("an assured row signed by the subject itself concludes nothing (a subject cannot self-mint adult)",
      [ag("p1", "T", "T", "provider", "adult", 1)], (band("T"), N))
 case("an assessor who is also the subject cannot assure their own band (a key that holds `assure:age` for others)",
-     [ag("p1", "T", "T", "provider", "adult", 1)], (lambda S: A.band_of(S, "T", AS | {"T"}), N))
+     [ag("p1", "T", "T", "provider", "adult", 1)], (ask("band_of", "T", extra=sorted({"T"})), N))
 case("the subject's own second device, though it holds `assure:age` for others, cannot assure the person's band",
-     [found("S1", "T"), add("a1b", "S1", "T2", "T", ("S1",)), ag("p1", "T2", "T", "provider", "adult", 1)], (lambda S: A.band_of(S, "T", AS | {"T2"}), N))
+     [found("S1", "T"), add("a1b", "S1", "T2", "T", ("S1",)), ag("p1", "T2", "T", "provider", "adult", 1)], (ask("band_of", "T", extra=sorted({"T2"})), N))
 case("an assured row signed by a key that holds no `assure:age` concludes nothing", [prov("p1", "T", "adult", 1, "Z")], (band("T"), N))
 case("a self row signed by another person's key is no declaration of T", [me("s1", "T", "13_15", 1, signer="Z")], (band("T"), N))
 case("an assured row signed by the subject's own second device is the subject's own: nothing",
@@ -156,10 +191,10 @@ case("answer 8 (a): a provider's `minor` beside another's 16_17 at one instant: 
      [prov("p1", "T", "minor", 3, "W1"), prov("p2", "T", "16_17", 3, "W2")], (band("T"), "under_13"))
 case("the level `self` on an assured row is malformed and read as nothing", [ag("p1", "W1", "T", "self_assured", "adult", 1)], (band("T"), N))
 case("the reading at an instant counts only rows dated at or before it: the declaration of 13_15 at 1, adult at 3",
-     [me("s1", "T", "13_15", 1), me("s2", "T", "adult", 3)], (lambda S: A.band_of(S, "T", AS, t=2), "13_15"), (lambda S: A.band_of(S, "T", AS, t=3), "adult"))
+     [me("s1", "T", "13_15", 1), me("s2", "T", "adult", 3)], (ask("band_of", "T", t=2), "13_15"), (ask("band_of", "T", t=3), "adult"))
 case("a retraction dated after the instant counts only from its date",
      [prov("p1", "T", "adult", 1), A.retract("x1", "W1", "p1", 4)],
-     (lambda S: A.band_of(S, "T", AS, t=3), "adult"), (lambda S: A.band_of(S, "T", AS, t=4), N))
+     (ask("band_of", "T", t=3), "adult"), (ask("band_of", "T", t=4), N))
 
 # leaving the minor band (CC 3.4.13 Q3)
 case("leaving the band needs an assured entry for a person whose band a witness set: a self adult over an assured 13_15 changes nothing",
@@ -195,7 +230,7 @@ case("the owner's band is read over the rows held: the minor row is retracted an
 case("a minor owner of a device whose person is named by a list: the list's person is read", [found("S1", "O"), add("a1b", "S1", "O2", "O", ("S1",)),
      reg("O2"), me("s1", "O", "13_15", 1)], (oq("O2"), F))
 case("on any other node the owner's band is not read: the same rows, the kernel's reading only (no node reads another person's entry)",
-     [reg("O"), me("s1", "O", "13_15", 1)], (lambda S: A.owner_qualifies(S, "O"), T))
+     [reg("O"), me("s1", "O", "13_15", 1)], (ask("owner_qualifies", "O"), T))
 
 # ---- 3. a node that carries a minor is not announced (CC 3.2, CC 5.4.6), asked on the node that carries them -------------
 case("a node that carries a person with no band on record may be announced (the one exception of the fail-secure rule)", [reg("P")], (ann(["P"]), T))
@@ -206,10 +241,10 @@ case("a node that carries an assured adult and a person placed in 16_17 is not a
 case("a node that carries adults only is announced", [prov("p1", "P", "adult", 1), prov("p2", "Q", "adult", 1)], (ann(["P", "Q"]), T))
 case("a node that carries a person whose own word says adult is announced", [me("s1", "P", "adult", 1)], (ann(["P"]), T))
 case("the minor row arrives: the node's binding is to be withdrawn, with no reason stated",
-     [prov("p1", "P", "adult", 1), prov("p2", "P", "13_15", 2)], (lambda S: A.must_withdraw(S, ["P"], True, AS), T))
+     [prov("p1", "P", "adult", 1), prov("p2", "P", "13_15", 2)], (ask("must_withdraw", ["P"], True), T))
 case("the retraction arrives: the node may be announced again (a withdrawal restores)",
-     [prov("p2", "P", "13_15", 2), A.retract("x1", "W1", "p2", 3)], (ann(["P"]), T), (lambda S: A.must_withdraw(S, ["P"], True, AS), F))
-case("no binding stands at federation: nothing to withdraw", [prov("p2", "P", "13_15", 2)], (lambda S: A.must_withdraw(S, ["P"], False, AS), F))
+     [prov("p2", "P", "13_15", 2), A.retract("x1", "W1", "p2", 3)], (ann(["P"]), T), (ask("must_withdraw", ["P"], True), F))
+case("no binding stands at federation: nothing to withdraw", [prov("p2", "P", "13_15", 2)], (ask("must_withdraw", ["P"], False), F))
 case("a person's own younger declaration pulls the node back, and the assured adult of another provider does not lift it",
      [me("s1", "P", "under_13", 1), prov("p1", "P", "adult", 9)], (ann(["P"]), F))
 case("the node is announced once an assured adult of a later date replaces the assured minor of the same provider",
@@ -220,7 +255,7 @@ G12 = [reg("G1"), reg("G2"), reg("G3"), reg("M"), prov("aG1", "G1", "adult", 1),
 B1 = bind("b1", "G1", "M")
 B2 = bind("b2", "G2", "M", ("b1",), yes=("G1",))
 case("admission: a binding that carries the ward's statement and the guardian's: the guardian", G12 + [B1], (guards("M"), ["G1"]),
-     (lambda S: A.guardian_admitted(S, "M", "G1"), T))
+     (ask("guardian_admitted", "M", "G1"), T))
 case("answer 13: the guardian's own node states adult where its band reads adult at the provider level", G12, (gsa("G1"), T), (gsa("G3"), T))
 case("answer 13: a key with no entry states nothing", [reg("G1")], (gsa("G1"), F))
 case("answer 13: a key whose only row is its own declaration of adult states nothing (the provider level is asked)", [reg("G1"), me("sG", "G1", "adult", 1)], (gsa("G1"), F))
@@ -229,22 +264,22 @@ case("answer 13: a high-impact power asks the government level: a provider's adu
      (gsa("G1", True), F), (gsa("G1"), T))
 case("answer 13: a high-impact power: a government adult states it", [reg("G1"), gov("aG1", "G1", "adult", 1)], (gsa("G1", True), T))
 case("a binding that does not carry the guardian's statement of adulthood is no guardianship", [reg("G1"), reg("M"), me("mM", "M", "13_15", 1), bind("b1", "G1", "M", adult=False)],
-     (guards("M"), []), (lambda S: A.guardian_admitted(S, "M", "G1"), F))
+     (guards("M"), []), (ask("guardian_admitted", "M", "G1"), F))
 case("answer 10: the ward's own node states minor only where a row places it in a minor band: a self-declared band is enough",
      [reg("M"), me("mM", "M", "13_15", 1)], (placed("M"), T))
 case("answer 10: a person with no entry is not placed in a minor band: their node does not state it, and a binding without the statement is no guardianship",
-     [reg("G1"), reg("M"), bind("b1", "G1", "M", ward=False)], (placed("M"), F), (guards("M"), []), (lambda S: A.guardian_admitted(S, "M", "G1"), F))
+     [reg("G1"), reg("M"), bind("b1", "G1", "M", ward=False)], (placed("M"), F), (guards("M"), []), (ask("guardian_admitted", "M", "G1"), F))
 case("answer 10: on every other node the binding counts by its statements: the ward's statement is on it, and no entry is held",
-     [reg("G1"), reg("M"), B1], (guards("M"), ["G1"]), (lambda S: A.guardian_admitted(S, "M", "G1"), T))
+     [reg("G1"), reg("M"), B1], (guards("M"), ["G1"]), (ask("guardian_admitted", "M", "G1"), T))
 case("answer 10: an adult is not stewarded by an ordinary guardian binding: their node states no minor band", [reg("G1"), reg("M"), prov("aM", "M", "adult", 1), bind("b1", "G1", "M", ward=False)],
-     (placed("M"), F), (lambda S: A.guardian_admitted(S, "M", "G1"), F), (guards("M"), []))
+     (placed("M"), F), (ask("guardian_admitted", "M", "G1"), F), (guards("M"), []))
 case("a minor with a live guardian may operate; a person with no row needs none",
-     G12 + [B1], (lambda S: A.may_operate(S, "M", AS), T), (lambda S: A.guardian_required(S, "M", AS), T), (lambda S: A.guardian_required(S, "Z", AS), F))
-case("a minor with no binding is steward-less and must not operate", G12, (lambda S: A.may_operate(S, "M", AS), F))
+     G12 + [B1], (ask("may_operate", "M"), T), (ask("guardian_required", "M"), T), (ask("guardian_required", "Z"), F))
+case("a minor with no binding is steward-less and must not operate", G12, (ask("may_operate", "M"), F))
 case("a person with no row and no guardian operates (they use their own and their family's scopes; the co-sign is asked at community scope)",
-     [reg("Z")], (lambda S: A.may_operate(S, "Z", AS), T))
+     [reg("Z")], (ask("may_operate", "Z"), T))
 SD = stepdown("sd", "G1", "M", "b1")
-case("step-down: the guardian's own withdrawal ends it, and the minor is steward-less", G12 + [B1, SD], (guards("M"), []), (lambda S: A.may_operate(S, "M", AS), F))
+case("step-down: the guardian's own withdrawal ends it, and the minor is steward-less", G12 + [B1, SD], (guards("M"), []), (ask("may_operate", "M"), F))
 case("answer 14: a binding beside a guardian, with no statement of that guardian, displaces no one and adds no one: the old guardian stands alone",
      G12 + [B1, bind("b2", "G2", "M", ("b1",))], (guards("M"), ["G1"]))
 case("answer 14: the same with the current guardian's statement: two guardians", G12 + [B1, B2], (guards("M"), ["G1", "G2"]))
@@ -265,22 +300,22 @@ case("answer 14: two first bindings, neither in the other's past, each with the 
 case("answer 14: two first bindings, one without the ward's statement: that one is no guardian",
      G12 + [B1, bind("b2", "G2", "M", ward=False)], (guards("M"), ["G1"]))
 case("answer 14: two bindings, neither with the ward's statement: neither", G12 + [bind("b1", "G1", "M", ward=False), bind("b2", "G2", "M", ward=False)], (guards("M"), []))
-case("answer 6: a guardianship counts while the ward's band reads minor", G12 + [B1], (lambda S: A.guardianship_counts(S, "M", AS), T))
+case("answer 6: a guardianship counts while the ward's band reads minor", G12 + [B1], (ask("guardianship_counts", "M"), T))
 G12N = [x for x in G12 if x["id"] != "mM"]
 case("answer 6: it stops counting where the ward's band reads adult at a verified level: a provider's adult",
-     G12N + [B1, prov("aM", "M", "adult", 5)], (lambda S: A.guardianship_counts(S, "M", AS), F))
+     G12N + [B1, prov("aM", "M", "adult", 5)], (ask("guardianship_counts", "M"), F))
 case("answer 6: it counts again if that entry is withdrawn", G12N + [B1, prov("aM", "M", "adult", 5), A.retract("x1", "W1", "aM", 6)],
-     (lambda S: A.guardianship_counts(S, "M", AS), T))
+     (ask("guardianship_counts", "M"), T))
 case("answer 6: where no binding stands, a self-declared adult ends nothing: a guardianship counts",
-     [reg("M"), me("sM", "M", "adult", 1)], (lambda S: A.guardianship_counts(S, "M", AS), T))
-case("answer 6: a government adult ends it too", G12N + [B1, gov("aM", "M", "adult", 5)], (lambda S: A.guardianship_counts(S, "M", AS), F))
+     [reg("M"), me("sM", "M", "adult", 1)], (ask("guardianship_counts", "M"), T))
+case("answer 6: a government adult ends it too", G12N + [B1, gov("aM", "M", "adult", 5)], (ask("guardianship_counts", "M"), F))
 case("answer 6: the ward's own adult ends no guardianship", [x for x in G12 if x["id"] != "mM"] + [B1, me("mM", "M", "under_13", 1), me("sM", "M", "adult", 2)],
-     (lambda S: A.guardianship_counts(S, "M", AS), T), (band("M"), N))
+     (ask("guardianship_counts", "M"), T), (band("M"), N))
 case("answer 6: the ward's own adult ends no guardianship, and the ward's band reads nothing, with a witness's 13_15 standing it reads 13_15",
      G12 + [B1, prov("pM", "M", "13_15", 1), me("sM", "M", "adult", 2)], (band("M"), "13_15"))
 case("answer 3: while a guardian's binding stands, the person's own adult raises nothing: the band reads none, and is read as under_13",
      [x for x in G12 if x["id"] != "mM"] + [B1, me("mM", "M", "13_15", 1), me("sM", "M", "adult", 2)],
-     (band("M"), N), (lambda S: A.reading(A.band_of(S, "M", AS)), "under_13"))
+     (band("M"), N), (ask("reading_of", "M"), "under_13"))
 case("answer 3 (b): the same person with no binding: their own adult replaces their own 13_15", [reg("M"), me("mM", "M", "13_15", 1), me("sM", "M", "adult", 2)],
      (band("M"), "adult"))
 case("answer 3 (c): a withdrawal of the person's own minor declaration where a binding stands: no band (not adult)",
@@ -289,7 +324,7 @@ case("answer 3 (c): a withdrawal of the person's own minor declaration where a b
 # a court's order (CC 3.2): attestations by the people it binds, by the ward's band
 ORD = lambda i, who, refuses=False: A.court(i, who, "M", "G2", "G1", refuses=refuses)
 W2B = G12 + [B1, B2]
-isc = lambda S: A.contested(S, "M", AS)
+isc = ask("contested", "M")
 case("13_15: the named guardian and the ward admit the order: the displaced guardian is no guardian, the named one is",
      W2B + [ORD("c1", "G2"), ORD("c2", "M")], (guards("M"), ["G2"]), (isc, F))
 case("13_15: the named guardian and the displaced guardian admit it", W2B + [ORD("c1", "G2"), ORD("c2", "G1")], (guards("M"), ["G2"]))
@@ -316,10 +351,10 @@ case("a contest of the ward's own attestation, where they are 16_17, ends when i
      S16 + [ORD("c2", "M"), A.court_withdraw("w2", "M", "c2")], (isc, F), (guards("M"), ["G1", "G2"]))
 case("a stranger's attestation opens no contest", W2B + [ORD("c1", "G3")], (isc, F))
 case("powers freeze while the contest stands: no new act of either guardian is admitted",
-     W2B + [ORD("c1", "G2")], (lambda S: A.power_admitted(S, "M", "G1", AS), F), (lambda S: A.power_admitted(S, "M", "G2", AS), F))
-case("no contest: the guardian's act is admitted; a stranger's is not", G12 + [B1], (lambda S: A.power_admitted(S, "M", "G1", AS), T),
-     (lambda S: A.power_admitted(S, "M", "G2", AS), F))
-case("a contest ended by the order: the new guardian's acts are admitted", W2B + [ORD("c1", "G2"), ORD("c2", "M")], (lambda S: A.power_admitted(S, "M", "G2", AS), T))
+     W2B + [ORD("c1", "G2")], (ask("power_admitted", "M", "G1"), F), (ask("power_admitted", "M", "G2"), F))
+case("no contest: the guardian's act is admitted; a stranger's is not", G12 + [B1], (ask("power_admitted", "M", "G1"), T),
+     (ask("power_admitted", "M", "G2"), F))
+case("a contest ended by the order: the new guardian's acts are admitted", W2B + [ORD("c1", "G2"), ORD("c2", "M")], (ask("power_admitted", "M", "G2"), T))
 case("a court's order that names a guardian admits that guardian's binding though it carries no statement of the guardian beside",
      G12 + [B1, bind("b2", "G2", "M", ("b1",), ward=False), ORD("c1", "G2"), ORD("c2", "G1")], (guards("M"), ["G2"]))
 case("an admitted order moves nothing until the named guardian's binding is held",
@@ -337,7 +372,7 @@ case("answer 16: an order that only removes one of two names the one who stays: 
      W2B + [ORD("c1", "G2"), ORD("c2", "G1")], (guards("M"), ["G2"]))
 case("open point 1 (AGE_BANDS.md section 6): a node that is not the minor's own is given a band for the table: given 13_15, the named guardian and the ward admit it",
      [x for x in W2B if x["id"] != "mM"] + [ORD("c1", "G2"), ORD("c2", "M")],
-     (lambda S: A.guardians_of(S, "M", AS, band="13_15"), ["G2"]), (lambda S: A.guardians_of(S, "M", AS, band="under_13"), ["G1", "G2"]), asked=True)
+     (ask("guardians_of", "M", band="13_15"), ["G2"]), (ask("guardians_of", "M", band="under_13"), ["G1", "G2"]), asked=True)
 
 # ---- 5. a guardian's co-signature (CC 3.4.13 Q1, Q7), asked on the minor's own node -------------------------------------------------
 import causal_kernel as CK  # noqa: E402
@@ -369,8 +404,8 @@ case("answer 2: two guardians: an ordinary act with one guardian's co-signature 
 case("answer 2: two guardians: an ordinary act with no co-signature is not", TWO, (cos("x", "M"), F))
 case("two guardians: a widening with one co-signature is not admitted", TWO + [cs("c1", "G1", "x", "b1")], (cos("x", "M", True), F))
 case("two guardians: a widening with both", TWO + [cs("c1", "G1", "x", "b1"), cs("c3", "G2", "x", "b2")], (cos("x", "M", True), T))
-case("two guardians: one tightens alone", TWO, (lambda S: A.protective_ok(S, "M", "G2", AS), T), (lambda S: A.protective_ok(S, "M", "G1", AS), T),
-     (lambda S: A.protective_ok(S, "M", "G3", AS), F))
+case("two guardians: one tightens alone", TWO, (ask("protective_ok", "M", "G2"), T), (ask("protective_ok", "M", "G1"), T),
+     (ask("protective_ok", "M", "G3"), F))
 case("two guardians: one steps down, the other is the only one, and a widening needs that one", TWO + [stepdown("sd", "G1", "M", "b1"), cs("c1", "G2", "x", "b2")],
      (cos("x", "M", True), T), (guards("M"), ["G2"]))
 case("two guardians: one steps down, and the one who left cannot widen alone", TWO + [stepdown("sd", "G1", "M", "b1"), cs("c1", "G1", "x", "b1")],
@@ -383,23 +418,23 @@ case("answer 2: while a contest stands, no widening counts, with every guardian'
 
 # ---- 6. a minor in a public room (CC 3.4.13 Q5), asked on the asking node's own person ----------------------------------------------
 PG = G12 + [B1]
-case("a person placed in a minor band holds no seat of their own in a public room", PG, (lambda S: A.public_seat_ok(S, "M", AS), F))
-case("an assured adult holds a public seat", PG, (lambda S: A.public_seat_ok(S, "G1", AS), T))
-case("answer 12: a person with no row takes no seat until an `adult` entry is on record", [reg("Z")], (lambda S: A.public_seat_ok(S, "Z", AS), F))
-case("answer 12: their own declaration is enough for that", [reg("Z"), me("sZ", "Z", "adult", 1)], (lambda S: A.public_seat_ok(S, "Z", AS), T))
+case("a person placed in a minor band holds no seat of their own in a public room", PG, (ask("public_seat_ok", "M"), F))
+case("an assured adult holds a public seat", PG, (ask("public_seat_ok", "G1"), T))
+case("answer 12: a person with no row takes no seat until an `adult` entry is on record", [reg("Z")], (ask("public_seat_ok", "Z"), F))
+case("answer 12: their own declaration is enough for that", [reg("Z"), me("sZ", "Z", "adult", 1)], (ask("public_seat_ok", "Z"), T))
 case("answer 12: a ward whose own adult raises nothing takes no seat", [x for x in G12 if x["id"] != "mM"] + [B1, me("mM", "M", "13_15", 1), me("sM", "M", "adult", 2)],
-     (lambda S: A.public_seat_ok(S, "M", AS), F))
-case("what the minor says there is a row the guardian signs", PG, (lambda S: A.public_speech_ok(S, "M", "G1", AS), T))
-case("the minor's own key does not sign it", PG, (lambda S: A.public_speech_ok(S, "M", "M", AS), F))
-case("another adult who is no guardian of the minor does not sign for them", PG, (lambda S: A.public_speech_ok(S, "M", "G3", AS), F))
-case("a guardian who stepped down no longer speaks for the minor", PG + [SD], (lambda S: A.public_speech_ok(S, "M", "G1", AS), F))
+     (ask("public_seat_ok", "M"), F))
+case("what the minor says there is a row the guardian signs", PG, (ask("public_speech_ok", "M", "G1"), T))
+case("the minor's own key does not sign it", PG, (ask("public_speech_ok", "M", "M"), F))
+case("another adult who is no guardian of the minor does not sign for them", PG, (ask("public_speech_ok", "M", "G3"), F))
+case("a guardian who stepped down no longer speaks for the minor", PG + [SD], (ask("public_speech_ok", "M", "G1"), F))
 case("16_17 speaks in a public room only by the guardian's signature", [x if x["id"] != "mM" else me("mM", "M", "16_17", 1) for x in PG],
-     (lambda S: A.public_seat_ok(S, "M", AS), F), (lambda S: A.public_speech_ok(S, "M", "G1", AS), T))
+     (ask("public_seat_ok", "M"), F), (ask("public_speech_ok", "M", "G1"), T))
 case("open point 3 (AGE_BANDS.md section 6): with two guardians the model takes either one's signature for the ward's speech; whose word is needed is open",
-     G12 + [B1, B2], (lambda S: A.public_speech_ok(S, "M", "G1", AS), T), (lambda S: A.public_speech_ok(S, "M", "G2", AS), T), asked=True)
+     G12 + [B1, B2], (ask("public_speech_ok", "M", "G1"), T), (ask("public_speech_ok", "M", "G2"), T), asked=True)
 case("a row the room serves does not name the minor's key or carry the band",
-     [], (lambda S: A.served_row_ok({"signer": "G1", "names_keys": ["G1"]}, "M"), T), (lambda S: A.served_row_ok({"signer": "G1", "names_keys": ["M"]}, "M"), F),
-     (lambda S: A.served_row_ok({"signer": "G1", "band": "13_15"}, "M"), F), (lambda S: A.served_row_ok({"signer": "M"}, "M"), F))
+     [], (ask("served_row_ok", {"signer": "G1", "names_keys": ["G1"]}, "M"), T), (ask("served_row_ok", {"signer": "G1", "names_keys": ["M"]}, "M"), F),
+     (ask("served_row_ok", {"signer": "G1", "band": "13_15"}, "M"), F), (ask("served_row_ok", {"signer": "M"}, "M"), F))
 
 # ---- 7. the gate on adult content (CC 3.4.11), asked on the reader's own node ---------------------------------------------------------
 case("general content is visible to everyone", [reg("R")], (gate("R", "general"), T))
@@ -418,7 +453,7 @@ case("a class the gate does not know is not opened", [prov("p1", "R", "adult", 1
 
 # ---- 8. what the text rules and must stay (CC 3.2, CC 4.5.13) -------------------------------------------------------------------------
 DUTY = ST.found("g", "p1", ("p1", "p2", "p3"), duty_holders={"moderate": ("p1",)}, cosigners=("p2", "p3"))
-dc = lambda S: A.duty_seat_counts(S, "p1", "moderate", "g", AS)
+dc = ask("duty_seat_counts", "p1", "moderate", "g")
 case("a moderator seat counts", [DUTY], (dc, T))
 case("a moderator seat a person placed in a minor band took counts until the members recall it: no count reads an age entry",
      [DUTY, prov("p0", "p1", "13_15", 1)], (dc, T), (placed("p1"), T))
@@ -450,15 +485,15 @@ case("an assured adult row alone bars nothing", [prov("p1a", "p1", "adult", 2)],
 
 # ---- 9. the acceptance of a duty seat states adult (the steward's decision, minors 1) ---------------------------------------------------
 ACC = lambda **kw: CK.row("a1", "accept", "p1", of="o1", scope="moderate", **kw)
-case("answer 1: the acceptance of a conferred duty seat that states adult takes the seat", [], (lambda S: A.acceptance_takes_seat(ACC(adult_stated=True), "conferral"), T))
-case("answer 1: the acceptance of an elected duty seat that states adult takes the seat", [], (lambda S: A.acceptance_takes_seat(ACC(adult_stated=True), "election"), T))
-case("answer 1: an acceptance of a conferred duty seat without it takes no seat", [], (lambda S: A.acceptance_takes_seat(ACC(), "conferral"), F))
-case("answer 1: an acceptance of an elected duty seat without it takes no seat", [], (lambda S: A.acceptance_takes_seat(ACC(), "election"), F))
+case("answer 1: the acceptance of a conferred duty seat that states adult takes the seat", [], (ask("acceptance_takes_seat", ACC(adult_stated=True), "conferral"), T))
+case("answer 1: the acceptance of an elected duty seat that states adult takes the seat", [], (ask("acceptance_takes_seat", ACC(adult_stated=True), "election"), T))
+case("answer 1: an acceptance of a conferred duty seat without it takes no seat", [], (ask("acceptance_takes_seat", ACC(), "conferral"), F))
+case("answer 1: an acceptance of an elected duty seat without it takes no seat", [], (ask("acceptance_takes_seat", ACC(), "election"), F))
 case("answer 1: a statement that is not `true` (a band, not a yes) is no statement: one member, and no band",
-     [], (lambda S: A.acceptance_takes_seat(ACC(adult_stated="13_15"), "conferral"), F))
+     [], (ask("acceptance_takes_seat", ACC(adult_stated="13_15"), "conferral"), F))
 case("answer 1: a founding record is no acceptance and states nothing: it seats by its own rule",
-     [], (lambda S: A.acceptance_takes_seat(CK.row("f1", "offer", "p1"), "founding"), T))
-case("answer 1: any other row is not read for the statement", [], (lambda S: A.acceptance_takes_seat(CK.row("m1", "accept", "p1"), "other"), T))
+     [], (ask("acceptance_takes_seat", CK.row("f1", "offer", "p1"), "founding"), T))
+case("answer 1: any other row is not read for the statement", [], (ask("acceptance_takes_seat", CK.row("m1", "accept", "p1"), "other"), T))
 case("answer 1: the count still reads no age row: the statement is a member of the acceptance, the seat model's own answer does not change",
      [DUTY, prov("p0", "p1", "13_15", 1)], (dc, T))
 
@@ -555,7 +590,69 @@ def run_case(c, many=True):
     return bad
 
 
+def fixture():
+    """What the crate's test replays (`tests/age.rs`): each case as a scene: the entries and their withdrawals, the persons each key is, the keys that hold `assure:age`, the
+    bindings with what each carries and the guardians standing in its own past, who is live now, the court attestations, the co-signatures with the guardians standing as each
+    signed, and the questions asked with the model's answers. The questions a count or lock answers (`duty_seat_counts`) are left to the seat's own tests."""
+    ST.PRESENT.append(False)
+    try:
+        return {"assessors": sorted(AS), "cases": [scene(c) for c in CASES if any(a.fn != "duty_seat_counts" for a, _ in c[2])]}
+    finally:
+        ST.PRESENT.pop()
+
+
+def strings(v):
+    if isinstance(v, str): yield v
+    elif isinstance(v, (list, tuple)):
+        for x in v: yield from strings(x)
+    elif isinstance(v, dict):
+        for x in v.values(): yield from strings(x)
+
+
+def scene(case):
+    name, rows, asks, asked = case
+    S = A.arrived(rows)
+    keys = set()
+    for r in S.Cs:
+        for f in ("signer", "subject", "to", "obj", "named", "displaced", "ward"):
+            keys.update(strings(r.get(f)))
+    for a, _ in asks: keys.update(strings(a.args))
+    persons = {k: A._person(S, k) for k in sorted(keys)}
+    ent = [[r["id"], r["signer"], r["subject"], r["level"], r["band"], r["at"]] for r in S.Cs if r["kind"] == "age"]
+    wd = [[r["target"], r["signer"], r["at"], r["kind"] == "age_recant"] for r in S.Cs if r["kind"] in ("age_retract", "age_recant")]
+    bs = [q for q in S.Cs if q["kind"] == "offer" and q.get("scope") == "owner" and isinstance(q.get("obj"), str)]
+    wards = sorted({q["obj"] for q in bs})
+    binds = [{"id": q["id"], "guardian": q["to"][0], "ward": q["obj"], "ward_says": bool(q.get("w_says")), "adult_says": bool(q.get("g_adult")),
+              "yes": list(q.get("yes", ())), "supersedes": q.get("supersedes"),
+              "knew": [p for p in A._guardian_rows(S, q["obj"], q["id"]) if p != q["to"][0]]} for q in bs]
+    live = {w: A._guardian_rows(S, w, None) for w in wards}
+    att = [{"signer": A._person(S, q["signer"]), "ward": q["ward"], "named": q["named"], "displaced": q["displaced"], "refuses": bool(q["refuses"]),
+            "withdrawn": any(w["kind"] == "court_withdraw" and w["target"] == q["id"] and w["signer"] == q["signer"] for w in S.Cs)} for q in S.Cs if q["kind"] == "court"]
+    cos_ = []
+    for c in S.Cs:
+        if c["kind"] != "gcosign": continue
+        u = next((q for q in bs if q["id"] == c.get("under")), None)
+        view = None
+        if u is not None:
+            with A.as_signed(S, c["id"]):
+                view = {"ward": u["obj"], "live": A._guardian_rows(S, u["obj"], None),
+                        "knew": {q["id"]: [p for p in A._guardian_rows(S, u["obj"], q["id"]) if p != q["to"][0]] for q in bs if q["obj"] == u["obj"]}}
+        cos_.append({"id": c["id"], "signer": c["signer"], "act": c["of"], "under": c.get("under"), "as_signed": view})
+    kernel = {k: A.owner_qualifies(S, k) for a, _ in asks if a.fn in ("owner_qualifies", "owner_qualifies_own") for k in a.args[:1]}
+    return {"name": name, "asked": asked, "persons": persons, "entries": ent, "withdrawals": wd, "bindings": binds, "live": live, "attests": att,
+            "cosigns": cos_, "kernel_owner": kernel,
+            "asks": [{"fn": a.fn, "args": a.args, "kw": a.kw, "want": want} for a, want in asks if a.fn != "duty_seat_counts"]}
+
+
 def main():
+    ST.PRESENT.append(False)
+    try:
+        return main_()
+    finally:
+        ST.PRESENT.pop()
+
+
+def main_():
     problems = []
     n_orders = 0
     for c in CASES:
