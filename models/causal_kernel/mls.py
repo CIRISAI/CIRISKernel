@@ -233,7 +233,7 @@ def _live(S, room, roster, t, V=None, commit=False):
         persons = ST.as_persons(frozenset(k for k in roster if k in stay or not (k in machines or k in nodes)), P) | machines
     vs = [q for q in V.Cs if q["kind"] == "leaf_vouch"
           and (q.get("room") == room or (commit and "other_room_vouch" in MUT))]
-    keys, out = {}, {}
+    keys, out, was = {}, {}, {}
     # M11'': a Commit reads an END of a vouch (its withdrawal, its replacement) only where it is in the Commit's causal past
     past = None if commit and "vouch_end_held_whole" in MUT else ({q["id"] for q in P} if commit else None)
     for v in vs:
@@ -246,6 +246,12 @@ def _live(S, room, roster, t, V=None, commit=False):
         # the leaf of a machine's seat, vouched by that key under its own name: no person's list is read for it, neither a link nor an
         # eviction (a further key of an agent, vouched under the agent's name, is read by the agent's own list below, as before)
         own = m in machines and d == m
+        # a key the room HAS seated as a machine is owed the room's keys by that seat alone and as itself: it is no device of a person there while the seat
+        # stands, and owed nothing new once it has ended, also where the key itself holds a member's seat (KEY_IN_ROOM.md 6; CC 4.4.3.16 "a removed member
+        # receives nothing new"). MUTATION ended_machine_leaf: once its seat has ended the key is read as a device of the person whose list names it
+        if not own and "ended_machine_leaf" not in MUT:
+            if d not in was: was[d] = ST.machine_seated(P, room, d)
+            if was[d]: continue
         if own:
             pass
         elif "not_by_member_unread" not in MUT and commit and "vouch_link_in_head_past" not in MUT:
