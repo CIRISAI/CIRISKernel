@@ -177,7 +177,7 @@ does not name, is founded by no person once those records are held, and conclude
 
 Part 2 of the way to scenes that are exhaustive over the wire (`ROADMAP.md`, "When the scenes are enough"). Each act below has more than one shape. Every case is
 written again in each shape and must give the same answers. The list is drawn from the pinned policy and family tables, and a row family or member that no shape
-names is an error, so that nothing on the wire is left out in silence. `check_shapes.py` is a first version: 334 rewritten cases, no difference on 0.18.0.
+names is an error, so that nothing on the wire is left out in silence. `check_shapes.py` draws the shapes from the acts table (`data/governance_policy_acts.tsv`): 337 rewritten cases, no difference, and it lists the rows of the acts and family tables that no shape names (244 today: 55 acts, 65 act and policy pairs, 15 families, 109 members of families), each of them an error of the check.
 
 | Act | Shapes |
 |---|---|
