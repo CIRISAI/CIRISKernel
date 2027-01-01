@@ -165,10 +165,8 @@ pub fn chat<R: OneChatRow, S: CutSpec<R>>(
     let persons = |k: &R::Key| -> BTreeSet<R::Key> {
         by_key.get(k).map(|v| v.iter().map(|g| g.signer().clone()).collect()).unwrap_or_default()
     };
-    // the same with no end read, as `seat::person_keys_ever`: whose key it ever was, for `rooms` only
-    let unended: Vec<&R> =
-        held.iter().copied().filter(|r| !matches!(r.seat_kind(), SeatKind::Unseat | SeatKind::Withdraw)).collect();
-    let ever_by_key = seat::rosters_by_key(&unended, law, spec, &|_, _, _| true).0;
+    // the same with no end of the key read, as `seat::person_keys_ever`: whose key it ever was, for `rooms` only
+    let ever_by_key = seat::rosters_ever(c, law, spec);
     let ever_of = |k: &R::Key, n: &R::Key| -> bool {
         k == n || ever_by_key.get(k).is_some_and(|v| v.iter().any(|g| g.signer() == n))
     };

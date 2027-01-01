@@ -177,7 +177,18 @@ def check(mut=()):
     return problems
 
 
-PLANTS = ("seated_agent_speaks", "link_ends_all_read", "link_end_concurrent_read", "window_room_by_key", "link_revocation_moment_unread", "link_revocation_outside_past")
+# p1 takes one phone off their list and adds another after that: the new one is heard on a row that names nothing of the list ("A device added today can therefore
+# sign a row written yesterday", CC 2.6.1.7). The list's next change is built on the removal of the other key, so a reading of the new one's place keeps that removal
+NEW = K.add("a1d", "S1", "p1d", ("p1", "p1c"), ("eb",))
+NEW2 = K.evict("ed", "S1", "p1d", ("p1", "p1c"), ("a1d",))
+DV = (("vp1d", "p1d", "for"), ("vp2", "p2", "for"))
+DEC = room(voters=DV, lands=("a1d",))                 # (the landing knows the list; the vote does not)
+CASES += [
+    ("the phone that replaced a removed one votes, and its row names nothing of the list: p1's voice", [E1B, NEW] + DEC, FB),
+    ("the same, and that phone is removed beside the vote", [E1B, NEW, NEW2] + DEC, FB),
+    ("the same, and the vote knows of the removal: no voice", [E1B, NEW, NEW2] + [dict(r, names=tuple(r["names"]) + ("ed",)) if r["id"] == "vp1d" else r for r in DEC], NOT),
+]
+PLANTS = ("list_ends_all_left_out", "seated_agent_speaks", "link_ends_all_read", "link_end_concurrent_read", "window_room_by_key", "link_revocation_moment_unread", "link_revocation_outside_past")
 
 
 def main():

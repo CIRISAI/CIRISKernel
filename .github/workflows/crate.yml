@@ -4,6 +4,11 @@ name: crate
 # minimum supported Rust version, and cargo-deny under persist's licence policy.
 on:
   workflow_dispatch:
+    inputs:
+      plants_since:
+        description: 'run only the planted breaks that are new or changed since this tag (empty: every one; none: no planted break)'
+        required: false
+        default: ''
   push:
     branches: [main]
     # The crate's inputs: its sources and tests, the generators of its fixtures (tools/, models/, data/), the
@@ -91,6 +96,10 @@ jobs:
     if: needs.gate.outputs.run == 'true' && github.event.pull_request.draft != true
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    env:
+      # 26 of this job's 32 minutes were the build of its 110 test programs with link-time optimization on (0.18.0). A host builds the
+      # crate with its own profile; no test reads this one.
+      CARGO_PROFILE_RELEASE_LTO: 'off'
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@1.95.0  # pinned: change it here and in ci.yml together
@@ -98,54 +107,58 @@ jobs:
       - run: cargo test --offline --release -p ciris-kernel
       - run: bash tools/kernel_conformance.sh
 
-  # The planted breaks: MANUAL ONLY (workflow_dispatch). Each plant is a release rebuild of every test binary and
-  # the whole suite. At 54 plants (2026-11-22) they ran in this workflow on every push; at 160 (2026-11-26) a shard
-  # of six ran 41 minutes; at 775 (0.5.0) six shards cannot finish inside 70 minutes each, so on a push the job could
-  # only time out, holding six shared runners for seven hours and leaving main red. Until a plant names the one test
-  # binary that catches it (so a plant builds one binary, not 37: the 0.5.1 item), the full run is local, on the
-  # build box (tools/kernel_crate_plants.sh with PLANTS_SHARD), and the release notes state what ran. This job is
-  # kept for a deliberate run of the six shards from the Actions page.
+  # The planted breaks: MANUAL ONLY (workflow_dispatch). A plant is a rebuild of the crate and of the test programs that read its file, and of the whole
+  # suite where those pass (tools/kernel_crate_plants.sh). A release runs the ones that are new or changed since the release before it
+  # (`plants_since`: 112 of 2,331 for 0.19.0); an empty input runs every one. The copy without a break is not tested here: the job `test` of the
+  # same run does that, so a run of this job is read only where that one is green.
   plants:
-    name: plants (shard ${{ matrix.shard }} of 6)
-    if: github.event_name == 'workflow_dispatch'
+    name: plants (shard ${{ matrix.shard }} of 10)
+    if: github.event_name == 'workflow_dispatch' && inputs.plants_since != 'none'
     runs-on: ubuntu-latest
-    timeout-minutes: 70
+    timeout-minutes: 120
     strategy:
       fail-fast: false
-      # at most five of the organisation's twenty job slots, a quarter
-      max-parallel: 5
+      # at most eight of the organisation's twenty job slots
+      max-parallel: 8
       matrix:
-        shard: [1, 2, 3, 4, 5, 6]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: dtolnay/rust-toolchain@1.95.0  # pinned: change it here and in ci.yml together
       - uses: Swatinem/rust-cache@v2
       - run: bash tools/kernel_crate_plants.sh
         env:
-          PLANTS_SHARD: ${{ matrix.shard }}/6
+          PLANTS_SHARD: ${{ matrix.shard }}/10
+          PLANTS_SINCE: ${{ inputs.plants_since }}
+          PLANTS_TREE_TESTED: 1
 
   fixtures:
     name: fixtures current (regenerate, then git diff)
     needs: gate
     if: needs.gate.outputs.run == 'true'
     runs-on: ubuntu-latest
-    # 2026-12-17: 1.5 minutes at 0.7.3; from 0.7.4 the generator runs the persons checks it writes from and every run on main
-    # ran past 15 and was cancelled, with no step failed. Raised to 45 from the clock: a budget, not a fix.
-    # 34 minutes with 0.17.0; 0.18.0's added worlds ran past the 45 this was set to, and the job was cancelled while it was still
-    # regenerating, before it compared anything. A budget until the generator's builders run apart from each other
-    timeout-minutes: 150
+    # 65 minutes in one process with 0.18.0. The runner has four processors, so four files are made at once (the log's last lines say what each took).
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Cache pip
-        uses: actions/cache@v4
+      - run: python3 -I tools/kernel_fixtures.py --check --jobs=4
+        env:
+          KERNEL_FIXTURES_KEEP: ${{ runner.temp }}/scenes
+      # The files that are out of date, as this run made them: the full generator need not run on the build box. Take them from the run
+      # (gh run download <id> -n scenes -D crates/ciris-kernel/tests), look at what changed, and commit them.
+      - name: Hand back the scene files that are out of date
+        if: failure()
+        uses: actions/upload-artifact@v4
         with:
-          path: ~/.cache/pip
-          key: pip-${{ runner.os }}-py312-${{ hashFiles('tools/kernel_fixtures.py') }}
-      - run: python3 -I tools/kernel_fixtures.py
-      - run: git diff --exit-code -- crates/ciris-kernel/tests/fixtures
+          name: scenes
+          path: ${{ runner.temp }}/scenes
+          if-no-files-found: ignore
+          retention-days: 3
 
   nostd:
     name: no_std and wasm builds, docs

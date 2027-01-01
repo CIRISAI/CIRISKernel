@@ -24,6 +24,7 @@ const NOT_READ: &[(&str, &str)] = &[
     ("signer_links.json", "check_key_person.py: the presented signer and the links of a count"),
     ("tables.json", "check_rosters.py: the tables of a roster's count"),
     ("window_bound.json", "check_acts.py (with check_policy_spec.py): a window's bound opener, a roster's counted act"),
+    ("worlds.json", "check_worlds.py: who a key is in every small room, over a roster's counts"),
 ];
 
 /// Fixtures that are not made by the generator or hold no roster, each with the reason (they state no lock).

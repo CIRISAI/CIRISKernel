@@ -365,7 +365,7 @@ def same_person(S, a, b, room):
 
     def one(k):
         # (seated: the voice the room reads gives the key itself where the list gives another person)
-        if ST.rep_of(S.Cs, k, room=room) == k and ST.rep_of(S.Cs, k) not in (None, k): return frozenset({k})
+        if ST.machine_here(S.Cs, None, room, k): return frozenset({k})
         return ST.as_persons(frozenset({k}), S.Cs, room)
     return bool(one(a) & one(b))
 

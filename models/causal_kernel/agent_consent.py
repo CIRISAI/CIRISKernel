@@ -247,7 +247,7 @@ def agent_seat(S, r_or_none, k, room, heads, past=None):
     at = lambda scope: ST.members_at(P, before, room, tuple(heads), scope)
     if "person_seat" in MUT:
         return k in at("member")
-    return k in at(ST.AGENT) or ("member_seat_free" not in MUT and k in ST.placed_at(P, before, room, tuple(heads), "member", "agent"))
+    return k in (at(ST.AGENT) if "member_seat_free" in MUT else ST.roster_at(P, before, room, tuple(heads), True))
 
 
 def removal_of(S, k, room):

@@ -200,11 +200,15 @@ import roomkey as RK  # noqa: E402
 
 VA, _VH = RK.voice_rows("vA", ["d0", "d1"])
 VT = ST.offer("vt", "d0", "t", "key", "vA", "group", ("vA",), head=("vA",), policy="self_roster_add", counted="key", cosigners=("t",))
+VT2 = ST.offer("vt2", "d0", "t", "key", "vA", "group", ("vA+1",), head=("vA+1",), policy="self_roster_add", counted="key", cosigners=("t", "d1"))
 va = lambda i, k, h: dict(CH.ack(i, k, h), obj="vA", room="vA")
 VOICE_CASES = [
     ("a voice's list: d0 alone seats t beside d1's bind; a reader with no acknowledgement holds all", VA + [VT], None,
      ("d0", "d1", "t")),
     ("... a reader that acknowledged d1's bind: t is void for it", VA + [VT, va("af", "f", "vA+1")], "f", ("d0", "d1")),
+    # an addition that has landed is taken back by nobody, here as on a person's list; a room key may lay down its own place (CC 3.1.3.2)
+    ("a voice's list: d0 withdraws the landed addition of t, naming it alone: t stays", VA + [VT2, ST.withdraw("vw", "d0", "vt2", ("vt2",))], None, ("d0", "d1", "t")),
+    ("... t withdraws it: its own place ends", VA + [VT2, ST.withdraw("vw", "t", "vt2", ("vt2",))], None, ("d0", "d1")),
 ]
 # a room keeps the sibling-safe line: two admissions at one head, one acknowledged: both seat
 RX = CH.admit("ax", "X", CH.FIVE, ("aG",))

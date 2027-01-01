@@ -1,0 +1,163 @@
+# "Every act in every shape", second version, written at the level of the wire. The checks' scenes are in a short form: an admission that the joiner
+# signs, which seat.present() expands into ONE shape (a proposal, the joiner's acceptance, and the admission naming it, the signature left on it).
+# Here each admission of a room is written out in each of its shapes and present() leaves it alone. Shapes:
+#   A        policy cosigned_act: the joiner's signature on the admission is the consent, no proposal, no acceptance
+#   B        policy community_invite: a proposal to each joiner, each one's acceptance answering it, the admission names them; no joiner signs it
+#   A/via, B/via      and a key's own word that the admission names is in its past through another row
+#   B/leave_a, A/leave_r, B/leave_r    and a key's withdrawal of the offer that seats it is a withdrawal of its acceptance, or a resignation
+#
+#     python3 -I check_shapes.py      exit 1 on any difference
+#
+# A first version: three checks, one act at a time, the answers each check already asks. A difference is a finding, or the two shapes are not one act;
+# which of the two is settled by reading, never by leaving the case out without a word.
+import os, sys, time
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import check_key_person as KP, check_key_kind as KK, check_agent_seat as AS, check_room_keys as CR
+ST, CK, ELW = KP.ST, KP.CK, KP.ELW
+ROSTER = ("member", "agent")
+_present = ST.present
+
+
+def present(rows):
+    """seat.present, a row marked `asis` left as it is written (and so read by its own shape)."""
+    hid = {r["id"] for r in rows if r.get("asis")}
+    out = _present([dict(r, kind="asis_offer") if r["id"] in hid else r for r in rows])
+    return [dict(r, kind="offer") if r["id"] in hid else r for r in out]
+
+
+ST.present = present
+
+
+def room_rows(rows):
+    by = {r["id"]: r for r in rows}
+    return by, {r["id"] for r in rows if r["kind"] == "offer" and r.get("obj") == r["id"] and ST.kind_of(by, r["id"]) in ("community", "family")}
+
+
+def admissions(rows):
+    """The admissions of a room in the short form: counted offers of a roster seat whose joiners all sign them, naming no acceptance."""
+    by, rooms = room_rows(rows)
+    for r in rows:
+        if r["kind"] == "offer" and r.get("conf") == "group" and r.get("obj") in rooms and r.get("scope") in ROSTER and r["id"] != r["obj"] \
+                and r.get("policy") == "community_invite" and ST.kind_of(by, r["obj"]) == "community" \
+                and all(k in r.get("cosigners", ()) and k != r["signer"] for k in r.get("to", ())) and r.get("to") \
+                and not any(by.get(i, {}).get("kind") == "accept" for i in r.get("names", ())):
+            yield r
+
+
+def shape_A(rows):
+    ids = {r["id"] for r in admissions(rows)}
+    return [dict(r, policy="cosigned_act", asis=True) if r["id"] in ids else r for r in rows], len(ids)
+
+
+def shape_B(rows):
+    ad = {r["id"]: r for r in admissions(rows)}; out = []
+    for r in rows:
+        if r["id"] in ad:
+            head = tuple(r.get("head") or ()) or (r["obj"],); rest = tuple(i for i in r["names"] if i not in head); ys = []
+            for k in r["to"]:
+                p = ST.proposal("p_%s_%s" % (r["id"], k), r["signer"], k, r["obj"], head, ST.PROPOSAL_MAX_SECONDS, asserted_at=0, names=rest)
+                y = dict(ST.accept("y_%s_%s" % (r["id"], k), k, None, (p["id"],), scope=r["scope"], obj=r["obj"]), answers=p["id"])
+                out += [p, y]; ys.append(y["id"])
+            r = dict(r, cosigners=tuple(k for k in r["cosigners"] if k not in r["to"]), names=tuple(r["names"]) + tuple(ys), asis=True)
+            if r.get("asserted_at") is None: r["asserted_at"] = 1
+        out.append(r)
+    return out, len(ad)
+
+
+def via(rows):
+    by, rooms = room_rows(rows); out, n = [], 0
+    for r in rows:
+        if r["kind"] in ("offer", "proposal") and r.get("obj") in rooms and r["id"] != r.get("obj"):
+            words = [i for i in r.get("names", ()) if i in by and ST.word_of(by[i]) is not None]
+            if words:
+                t = CK.row("note_" + r["id"], "note", r["signer"], tuple(words)); out.append(t); n += 1
+                r = dict(r, names=tuple(i for i in r["names"] if i not in words) + (t["id"],))
+        out.append(r)
+    return out, n
+
+
+def past_of(by, i):
+    seen, todo = set(), list(by[i].get("names", ()))
+    while todo:
+        x = todo.pop()
+        if x in by and x not in seen: seen.add(x); todo += list(by[x].get("names", ()))
+    return seen
+
+
+def own_leaves(rows):
+    by, rooms = room_rows(rows)
+    for w in rows:
+        t = by.get(w.get("target")) if w["kind"] == "withdraw" else None
+        if t is not None and t["kind"] == "offer" and t.get("obj") in rooms and t["id"] != t["obj"] and w["signer"] in t.get("to", ()) \
+                and w.get("scope") is None and t.get("scope") in ROSTER:
+            yield w, t
+
+
+def one_seat(rows, w, t):
+    """The key that leaves holds one roster seat of the room. A resignation ends every seat it holds, a withdrawal of an offer that one seat, so
+    with two seats they are two acts and no two shapes of one."""
+    return sum(1 for r in rows if r["kind"] == "offer" and r.get("obj") == t["obj"] and r.get("scope") in ROSTER and w["signer"] in r.get("to", ())) == 1
+
+
+def leave_r(rows):
+    by, _ = room_rows(rows); ls = {w["id"]: t for w, t in own_leaves(rows) if one_seat(rows, w, t)}; out = []
+    for r in rows:
+        if r["id"] in ls:
+            obj = ls[r["id"]]["obj"]; P = past_of(by, r["id"])
+            ch = [i for i in P if i == obj or ST.change(by[i], obj, by)]          # the newest counted changes of the room in its own past
+            head = tuple(sorted(i for i in ch if not any(i in past_of(by, j) for j in ch if j != i)))
+            r = ST.resignation(r["id"], r["signer"], obj, head, tuple(r.get("names", ())))
+        out.append(r)
+    return out, len(ls)
+
+
+def leave_a(rows):
+    ls = {w["id"]: t for w, t in own_leaves(rows)}; ids = {r["id"] for r in rows}; n = 0; out = []
+    for r in rows:
+        y = "y_%s_%s" % (ls[r["id"]]["id"], r["signer"]) if r["id"] in ls else None
+        if y in ids: r = ST.withdraw(r["id"], r["signer"], y, tuple(r.get("names", ()))); n += 1
+        out.append(r)
+    return out, n
+
+
+def then(f, g):
+    def h(rows):
+        a, n = f(rows); b, m = g(a)
+        return b, (n if m else 0)
+    return h
+
+
+SHAPES = (("A", shape_A), ("B", shape_B), ("A/via", then(shape_A, via)), ("B/via", then(shape_B, via)),
+          ("B/leave_a", then(shape_B, leave_a)), ("A/leave_r", then(shape_A, leave_r)), ("B/leave_r", then(shape_B, leave_r)))
+
+
+def sets():
+    KP.apply_one_head()
+    yield "key_person, counts in a room", [(c[0], c[1], lambda rows, c=c: ST.stands(CK.concluded(CK.kept(list(ELW.opened(rows))), c[4]), c[2]), c[3]) for c in KP.R74_CASES]
+    yield "key_kind, places", [(n, rows, lambda r, w=w: dict(KK.place_view(r, False, w)), dict(w)) for n, rows, w in KK.PLACE_CASES if not any(a == "owner" for a, _ in w)]
+    yield "agent_seat", [(c[0], c[1], lambda rows, c=c: AS.answers((c[0], rows) + tuple(c[2:])), AS.want(c)) for c in AS.CASES]
+
+
+if __name__ == "__main__":
+    t0 = time.time(); total = nd = 0
+    for title, cases in sets():
+        for shape, f in SHAPES:
+            ran = same = 0; diff = []
+            for name, rows, ask, want in cases:
+                try: r2, n = f(list(rows))
+                except Exception as e: diff.append((name, "REWRITE FAILED %r" % (e,))); continue
+                if not n: continue
+                ran += 1
+                try: got = ask(r2)
+                except Exception as e: got = "ERROR %r" % (e,)
+                if got == want: same += 1
+                else:
+                    if isinstance(want, dict) and isinstance(got, dict): got = {k: (got.get(k), v) for k, v in want.items() if got.get(k) != v}
+                    elif isinstance(want, tuple) and isinstance(got, tuple): got = [(g, w) for g, w in zip(got, want) if g != w]
+                    diff.append((name, got))
+            total += ran; nd += len(diff)
+            if ran or diff: print("%-30s %-10s %3d rewritten, %3d the same, %d differ" % (title, shape, ran, same, len(diff)), flush=True)
+            for n, g in diff[:8]: print("     DIFF", n[:170], "| (got, wanted)", str(g)[:260], flush=True)
+    print("RESULT: %s: %d rewritten cases, %d differ, %.0f s" % ("ok" if not nd else "%d problems" % nd, total, nd, time.time() - t0))
+    sys.exit(1 if nd else 0)

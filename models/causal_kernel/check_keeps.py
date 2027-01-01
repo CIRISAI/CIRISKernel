@@ -135,8 +135,8 @@ CASES = [
      [G2, AG, RB, keeps("k", "AG", "B", "ag", ("rb",), names=("rb",))], "k", F),
     ("an agent signs with the one voice that remains: that voice's signature meets the count",
      [G2, AG, RB, keeps("k", "A", "B", "ag", ("rb",), names=("rb",), cosigners=("AG",))], "k", T),
-    ("an agent that holds a member seat too is no member counted over: A, the one person that remains, signs alone",
-     [G2, AGB, AGM, RB, keeps("k", "A", "B", "agm", ("rb",), names=("rb",))], "k", T),
+    ("an agent's key that holds a member's seat in a person's place too: that seat stays in the base and its key votes for it no more, so A is one of the "
+     "two that remain (KEY_IN_ROOM.md 4)", [G2, AGB, AGM, RB, keeps("k", "A", "B", "agm", ("rb",), names=("rb",))], "k", F),
     ("the same agent signs alone: it is no voice", [G2, AGB, AGM, RB, keeps("k", "AG", "B", "agm", ("rb",), names=("rb",))], "k", F),
     ("an old head: the row has D's admission in its past and names the head before it: it concludes nothing (A and C sign)",
      [G3, MD, RB, keeps("k", "A", "B", "g", ("rb",), names=("rb", "md"), cosigners=("C",))], "k", F),
@@ -162,9 +162,13 @@ CASES = [
      names=("rb", "rc", "xd", "aoa2"))], "k", F),
     ("D resigns by the key D2, the link of the two keys in the resignation's past: it ends every seat of the person, and A signs alone",
      PERS2 + [keeps("k", "A", "B", "g", ("rb",), names=("rb", "rc", "rd2", "aoa2"))], "k", T),
-    ("the same with the link not in the resignation's past: every count of the room still reads D seated by the other key, and so does this one",
+    # (a leaving in a row's past is read as a reader who holds that whole past reads it: KEY_IN_ROOM.md 2b)
+    ("the same with the link not in the resignation's past and in the row's own: D has left here too",
      [ST.resignation("rd2", "D2", OBJ, "g") if r["id"] == "rd2" else r for r in PERS2] +
-     [keeps("k", "A", "B", "g", ("rb",), names=("rb", "rc", "rd2", "aoa2"))], "k", F),
+     [keeps("k", "A", "B", "g", ("rb",), names=("rb", "rc", "rd2", "aoa2"))], "k", T),
+    ("and with the link in neither past: D sits by the other key, and A alone is not enough",
+     [ST.resignation("rd2", "D2", OBJ, "g") if r["id"] == "rd2" else r for r in PERS2] +
+     [keeps("k", "A", "B", "g", ("rb",), names=("rb", "rc", "rd2"))], "k", F),
     ("two ends of the member are cited: it concludes nothing",
      [G3, RB, ST.unseat("xb", "A", "B", "member", OBJ, "group", ("g",), head=("g",), policy="community_remove", cosigners=("C",)),
       keeps("k", "A", "B", "xb", ("rb", "xb"), names=("rb", "xb"), cosigners=("C",))], "k", F),

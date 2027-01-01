@@ -1869,8 +1869,40 @@ PLANTS = ["rank_by_arrival", "rank_by_instant", "rank_by_digest", "skip_removal"
           "withdrawn_vouch_counts", "other_room_vouch", "vouch_link_in_head_past", "evicted_by_whole_key"]
 
 
+def planned():
+    """(read, differ): who is seated, asked before each Commit of every case here is a row (mls.seated_before, CIRISKernel#217), against what the placed Commit
+    reads its members from. A Commit whose stated head is not among the rows it names is left out: some cases here write one, and on the wire a row always
+    names its heads."""
+    seen, read, differ = set(), 0, []
+    for lst in [v for v in globals().values() if isinstance(v, list)]:
+        for c in lst:
+            if not (isinstance(c, tuple) and len(c) > 2 and isinstance(c[1], list) and c[1] and isinstance(c[1][0], dict)): continue
+            rows, S1 = c[1], None
+            for r in rows:
+                key = (r["id"], tuple(r["names"]), tuple(r.get("head") or ()), tuple(sorted(q["id"] for q in rows)))
+                if r["kind"] != "commit" or not r.get("head") or not set(r["head"]) <= set(r["names"]) or key in seen: continue
+                seen.add(key)
+                S1 = S1 or conclude(rows)
+                roster = ("wait",) if r["id"] not in S1.by else M.ST.members_at_row(S1, r["id"], "f")
+                if isinstance(roster, tuple): continue
+                p, a, _ = M._seated(M._sub(S1, r["id"]), "f", roster)
+                got = M.seated_before(conclude([q for q in rows if q["id"] != r["id"]]), "f", tuple(r["head"]), tuple(n for n in r["names"] if n not in r["head"]))
+                read += 1
+                if got != (sorted(p), sorted(a)): differ.append("%s, %s: before %r, placed %r" % (c[0], r["id"], got, (sorted(p), sorted(a))))
+    return read, differ
+
+
 def main():
     bad = problems()
+    read, differ = planned()
+    print("  who is seated, asked before the Commit is a row: %d Commits, %d differ" % (read, len(differ)))
+    if read < 500: differ.append("only %d Commits were read before they were rows" % read)
+    for d in differ[:5]: print("DIFF", d)
+    M.MUT.add("seated_by_heads_alone")
+    try: caught = bool(planned()[1])
+    finally: M.MUT.discard("seated_by_heads_alone")
+    print("  plant %-22s %s" % ("seated_by_heads_alone", "caught" if caught else "NOT CAUGHT"))
+    bad = bad + differ + ([] if caught else ["planted break seated_by_heads_alone is not caught"])
     for p in bad:
         print("DIFF", p)
     base = [norm(a) for a in answers()]

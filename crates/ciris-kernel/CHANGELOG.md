@@ -1,5 +1,111 @@
 # Changelog — ciris-kernel
 
+## [0.19.0]
+
+Pinned text: CIRISConstitution `v1.0-rc24` (`c44b7c16`), as 0.18.0, read with the Constitution's ruling of 2026-12-31 (UTC) on who a key is in a room
+(CIRISConstitution#335, the comment "Two things that follow from the rule above": derived, ahead of its next edition).
+
+**What a user notices.**
+- Somebody who replaces a lost phone is heard from the new one everywhere. Until now what the new phone signed did not count for them on a row that does not name their
+  device list, and once they had replaced every device they had, they no longer owned their nodes and agents.
+- Taking a phone off one's list leaves one's rooms as they were. Until now, where a room knew somebody by that phone, the room counted one person more, and the phone kept the vote.
+- A device list ends only a key it has had. Until now one person's list could end somebody else's key.
+- An agent that leaves a room takes nobody with it. Until now it also took out the person on whose device list its key stands.
+- Somebody who leaves a room has left it from whichever device they did it: for its counts, for a decision that is open, and for its calls. Until now a leaving under
+  a second device was seen by the roster and by counts, and not by the other two.
+
+**Changed: who a key is in a room is one reading** (`KEY_IN_ROOM.md`; #214). In 0.18.0 eighty functions each worked out whose key a signature is. Now one does, and
+it takes the room and the named author from the row itself. It closes six of the seven limits 0.18.0 listed:
+
+- **A vote on a row of its own** (an objection to a removal, a ballot, a decline) is read at its own past, where its key's end is read, and not at the row that
+  counts it. An objection given before the room seated the device as an agent is the person's, and stays theirs.
+- **Every row a key signs in a room is read so**: a leaving, an acceptance, the taking back of a row, a reply to an invitation, a grant placed at the room, the acts of an
+  affiliation's officers, and who puts an admission forward.
+- **A row that names an author other than who its signer signs as there is kept, and is nobody's** (`SeatRow::author`, now read on every row): no voice, no act, no leaving.
+- **A member's seat of a key that the room has also seated as a machine** stays in the base at all times, and that key casts no vote for it. So no seating and no end of
+  an agent's seat moves a base. An admission in scope `agent` of a member concludes again (0.18.0 refused it, since it would have taken a member out of every count).
+- **The call group** gives a key nothing new once its machine's seat has ended, and never reads it as a device of the person whose list names it there.
+- **The consent to a machine's seat is the key's own**, by its signature on the admission or by an acceptance on a row of its own. A key that two persons' lists hold takes
+  such a seat by either.
+- **A seat is a name's**: its kind is read from the first records of the key that the seating row's own past holds, all together, and a later word of the key in that past
+  changes nothing in it. Where that past holds none, from what the host says of the ones it holds (`SeatRow::held_kinds`). What a host states as `agent` for a key whose
+  records are a person's is a member's seat.
+
+The seventh stays: a further key of a seated agent, on a person's list, still speaks there as that person. It comes with the reading of an agent with several keys.
+
+**Corrected: how a list of keys is read** (each in 0.18.0 and before). Found by reading every small room with the model and with the crate (`check_worlds.py`,
+`tests/worlds.rs`):
+
+- **A list ends only a key it has had**: "The roster that seats it revokes it by its count" (CC 2.4.1.1). A removal by another list took the key's leaf from every call group, ended
+  the owner-bindings it had signed, and made its leavings nobody's. A removal counts only where the list gave the key a place, with its consent, by a row that does not
+  come after the removal.
+- **Whose a seat is, is read at the row that gives it**: "it stands although the key that accepted it, or signed the founding record, has ended" (CC 2.6.1.7). So where a person
+  takes a device off their list, a seat that names that device stays theirs: no base of a count moves, they vote and leave under their other devices, and the removed device
+  does neither. A seat given to the key after that is the key's own, and so is one given to a key that had a name of its own by then (its first record, in that row's past). No
+  record the key signs later takes the seat, and no second list. Windows read the first part so before; counts, elections and the call group did not.
+- **A person's list decides before a record that is only held** what the seat of a silent row is, where that row's past has the list name the key as a person's (`held_kinds`).
+- **A reading of a key's place on a list leaves out that key's own ends, and no others.** It left out every removal, and with it every later addition, since that one names the
+  removal as its head: a device added after a removal was not linked to its person on a row that does not name the list ("A device added today can therefore sign a row
+  written yesterday", CC 2.6.1.7), and `seat::person_keys_ever` did not have it, so the person had no live key where every earlier device was gone, and owned nothing.
+- **A key acts for itself where its person's list has let it go**, for a seat of its own. The crate read such an act as nobody's, also of a key that had never been on the list.
+- **A leaving that states the signing key itself as its author**, signed while no list named the key, stays that key's where a list adds the key beside it.
+- **A `keeps` row reads whose a resignation is by who signed it**, as every other reading does.
+
+**Corrected, found on the way** (each in 0.18.0 and before):
+
+- **The author of an act is who they were at the act.** A count that judges a removal (the lift of it, the room's receipt of it, an admission of the key it removed) sets the
+  removal's author apart. It read the author at the count, so a device that the room seated as an agent after the act, or that its person took off the list after it, was no
+  longer theirs, and the person had a vote on their own act.
+- **A roster read at the heads a row names knows who signed the leavings in that row's past.** It read them over the heads' rows alone, which need not hold the list that
+  says whose device signed. Counts took such a leaver out by a step of their own. The call group did not (a Commit that kept or brought back their devices stood), nor did an
+  open decision (their ballot still counted), nor a lone act (somebody who had laid `moderate` down under a second device concluded a removal at the same head; no reader
+  took it as in force).
+- **A leaving that a device signs beside its own removal from the person's list takes nobody out.** A reader who holds both reads it as nobody's. A later counted row that has both
+  in its past read the leaving by its own past alone, so the person was on the roster and left out of every count. Both read it alike now.
+- **A yes given beside one's own leaving is void by person**, as every end is: a person who leaves under one device is not kept in the room by another of their devices,
+  admitted beside that.
+- **A person seated by two keys** who leaves under the first leaves with both.
+- **A ballot, an answer, a reply, an election's ballot and an invitation are taken back from any live device of their person.** Until now only the key that had signed them
+  could: an invitation withdrawn from a second device still let the invited person in ("The inviter withdraws a proposal with the ordinary `withdraws`", CC 3.1.3.2).
+- **A request to change one's own device list, taken back by the device that made it, is over.** The day's path read only an answer that says `withdraw`, and a plain
+  withdrawal of the request was not heard there: a landing after it still removed the device ("A lone landing that states `landed` with the withdrawal in its past
+  concludes nothing", CC 3.3.6.4). And the withdrawal of a request to add a device concluded nothing unless it also named the list's newest change, which is asked of a
+  row that ends a seat. A withdrawal by another device stays no voice, on both paths.
+- **An objection its person took back** is none of a lift's voices where the lift has that in its past.
+- **A vote that only a held list joins to a seat is matched to it as the row that gave the seat has it.** Where a seat names somebody by a first key that their own list
+  has taken off since, and another person's list names that key later, that other person's vote counted for the seat.
+- **An affiliation's act that its officer's own device countersigned** decides nothing, also after the affiliation has seated that device as an agent.
+- **A key the counted row names** (the holder of a duty that is withdrawn) is that key where the room has seated it as a machine: the person whose list names it keeps
+  their vote on it.
+
+**New.**
+- `mls::seated_before`: who a Commit will read as seated, asked before it is a row: the room's heads, and the ids of the other rows it will name; the persons and the agents by
+  name, or the least id that is missing (#217, for CIRISEdge#1301). The same two steps `mls::members_for_commit` takes its members from.
+- `SeatRow::held_kinds`: what every first record of a key that the host holds says of it, for a seating row whose own past holds none.
+- `window::unwithdrawn_in`: the answers that stand, each taken back by its person from any live device, as the window's own count reads them. `window::unwithdrawn` still matches
+  the signing key alone.
+- `seat::place_reading` (the one reading of a place's kind), `Seats::roster_keys` (a room's roster split into its persons and its machines).
+
+**Gone, as 0.18.0 said**: `seat::needs_middle_pass`, `seat::Links::ends_only`, `seat::is_machine_key`, `seat::is_machine_person`, `seat::machine_of_person`,
+`CutSpec::held_records`.
+
+**What a host does** (ADOPTING, "Who a key is in a room").
+- State `SeatRow::author` on every row that names one: its `iss`, and on a resignation its `member`. `None` on a counted row. Until a host does, such a row is read by its
+  signer alone, as before.
+- Fill `SeatRow::held_kinds` on a row that seats a key. The scope it states may stay as it is: the kernel reads the kind itself.
+- Take out what stood in for the call group: a key for which `seat::machine_seated_in` answers true need not be left out of a person's devices any more.
+- Ask `mls::seated_before` in place of a copy of its steps.
+- Ask `window::unwithdrawn_in` for the ballots a count is taken of, where a host shows them or names them in a landing.
+- Give `seat::Links::with` every row of a list, the removals included. It said before that a landing of a removal must not be passed.
+- The author of content stays the host's to read, with `seat::machine_seated_in`.
+
+**How it is checked.** `check_key_in_room.py`: 207 scenes in four orders, 42 planted breaks. `check_worlds.py`: nobody chooses the scenes; it makes every room of three persons
+and one agent's key with up to three events among twelve (admissions, leavings, removals, a lift, a change of the device list), each with every past it can have: 5,072 rooms.
+Ten sentences of the ruling hold in every one (the eleventh is the limit that stays), and two on what a removal from a list leaves alone. The crate reads the same rooms and
+gives the same answers (`tests/worlds.rs`: 446 of them are kept as a scene file, and all 5,072 were read for this release). `check_shapes.py` writes each scene again in every shape the wire allows.
+`check_one_reading.py` and `tests/one_reading.rs` read the source of the model and of the crate, and fail where another function maps a key to a person without a reason on
+their list. `tools/breaks_planted.py` reads the models and fails where a planted break is written down and no check plants it.
+
 ## [0.18.0]
 
 Pinned text: CIRISConstitution `v1.0-rc24` (`c44b7c16`), as 0.17.0, read with the Constitution's ruling of 2026-12-31 (UTC) on a key's kind
