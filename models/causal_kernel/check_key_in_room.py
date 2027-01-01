@@ -462,6 +462,18 @@ CASES += [
     ("m3 leaves, and beside that m2's list removes m3's key, which it never named: m3 is out, as without it", BASE + M2LIST + [OFF3, iss(resign("r", "m3"), "m3")],
      {"o3": T, "r": T}, {("m3", "member"): F}),
 ]
+# the same in a room that has no agent: who a row names is read there too
+GP3 = ST.found("g", "m1", ("m1", "m2", "m3"), {"moderate": ("m1", "m2")}, cosigners=("m2", "m3"), membership="private")
+ZI3 = dict(CR.admit("zi", "z", ("m1", "m2", "m3"), ("g",)), names=("g",))
+L3 = [SM1, dict(M1B, names=("Sm1",), head=("Sm1",), cosigners=("m1b",))]                     # m1's list: m1 and m1b
+Z3 = ST.offer("adz", "m1", "z", "self", "Sm1", "group", ("am1b",), head=("am1b",), policy="self_roster_add", counted="self", cosigners=("z", "m1b"))
+def noagent(*rows): return [GP3] + L3 + list(rows)
+CASES += [
+    ("a room with no agent: z, on no list, leaves and says so itself, and beside that m1's list adds z: z is out, and m1 stays",
+     noagent(ZI3, iss(ST.resignation("r", "z", "g", ("zi",)), "z"), Z3), {"r": T}, {("z", "member"): F, ("m1", "member"): T}),
+    ("there m1's second device leaves and names m2: nobody's", noagent(iss(ST.resignation("r", "m1b", "g", ("g",), ("am1b",)), "m2")), {}, {("m1", "member"): T, ("m2", "member"): T}),
+    ("there m1's second device leaves for m1: m1 is out", noagent(iss(ST.resignation("r", "m1b", "g", ("g",), ("am1b",)), "m1")), {"r": T}, {("m1", "member"): F}),
+]
 # n1 is in the room by their second device n1b alone, and their list has removed that device since. The room is six persons: four are needed of them
 N1LIST = [ST.offer("Sn1", "n1", ("n1",), "self", "@", "self"), on_list("an1b", "Sn1", "n1b", "n1", "Sn1")]
 NB = dict(CR.admit("nb", "n1b", M, ("ag",)), names=("ag", "an1b"))
@@ -568,7 +580,7 @@ def check(orders=4):
 PLANTS = ("seated_key_ends_person", "seated_agent_speaks", "seated_end_gives_voice", "vote_read_at_count", "both_seats_out_of_base", "seated_unlisted_votes",
           "leaving_by_signing_key", "leaving_both_kinds", "withdrawn_objection_counts", "machine_consent_by_list", "machine_uses_member_seat", "named_author_unread", "room_unsaid", "any_word_types_seat", "silent_row_person",
           "stated_scope_believed", "author_at_count", "named_key_by_list", "fold_binding_unread", "signed_over_head_rows", "own_void_by_key", "leaving_by_own_past", "named_itself_by_list",
-          "seat_goes_with_key", "leaving_of_named_key", "list_ends_all_left_out", "held_record_over_list", "own_record_takes_seat",
+          "seat_goes_with_key", "leaving_of_named_key", "list_ends_all_left_out", "held_record_over_list", "own_record_takes_seat", "author_read_beside_machines",
           "w:ballot_back_by_key")     # `w:`: a planted break of window.py
 
 

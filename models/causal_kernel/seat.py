@@ -6484,7 +6484,9 @@ def room_of_row(P, rid):
     say the room reads the key by the lists."""
     if "room_unsaid" in MUT: return None
     r = JUDGED[-1] if JUDGED[-1] is not None and JUDGED[-1]["id"] == rid else next((q for q in P if q["id"] == rid), None)
-    if r is None or not any(q.get("scope") == AGENT or word_of(q) is not None or q.get("held_kinds") for q in P): return None      # (no machine among the rows)
+    # (with no machine among the rows, and no author named on this one, its room changes nothing. MUTATION author_read_beside_machines: the author goes unread there)
+    if r is None or (r.get("author") is None or "author_read_beside_machines" in MUT) and not any(
+            q.get("scope") == AGENT or word_of(q) is not None or q.get("held_kinds") for q in P): return None
     by = {q["id"]: q for q in P}; by[r["id"]] = r
     return act_room(by, r)
 
