@@ -26,8 +26,9 @@ chosen ones (section 8), then found more of the same kind: the last part of 2b, 
      3. a first record of k's own that is only held: k's own name;
      4. a list that is only held: that person.
 
-     A first record of its own is one that k signed as itself: the founding record of a list of its own, or its word that it is an agent's or a node's. So what an agent signs under
-     its own name is the agent's, also where a person's list has its key as a device: its leaving takes nobody with it.
+     A first record of its own is one that k signed as itself: the founding record of a list of its own, or its word that it is an agent's or a node's. So an agent that leaves takes
+     nobody with it, also where a person's list has its key as a device. Only a row whose past has that list, and neither the agent's seat nor a record of the agent's, is read by
+     the list.
 
      A producer MUST NOT sign such a row with a key that a list has, and older producers did, on every row. "A reader that holds one reads it as it reads a statement of the key
      signed as the identity." And "Where the key had an identity of its own before it was bound, what it signs under that identity speaks for that identity alone. It gives no
