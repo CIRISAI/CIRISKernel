@@ -2954,7 +2954,7 @@ LAW_LOCK = ["text"]
 LAW_EARLY = ["on"]
 
 # The count reads no age row and no guardian's binding, and the lock neither; a duty seat's stated end does nothing until a landing closes
-# it, which is no part of this release (CC 4.5.13, ruled at pin rc24 53f85465): a member in a minor band is barred at their own node, which
+# it (CC 4.5.13, ruled at pin rc24 53f85465; the landing is read since SEAT_END.md, send_held, send_land, seat_end_closed): a member in a minor band is barred at their own node, which
 # signs no acceptance for them; they may decline; the members may recall. Nothing of it is read here.
 
 # THE ONE TABLE of what a locked room's rows may still do (CC 4.5.13: "nobody may post, admit or act until a moderator
