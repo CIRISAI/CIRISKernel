@@ -242,9 +242,9 @@ CASES += [
      {"aq3": T}, M4 | {"AG", "q"}, [("q", "member", T)]),
     ("private: another key's admission concurrent with q's resignation is untouched: it seats", OWN_ROW,
      PV + [WQ, rejoin("az", "z", ("ag",))], {"az": T}, M4 | {"AG", "z"}, [("z", "member", T)]),
-    ("private: q resigns its member seat beside its own admission in scope agent: the admission names a head at which q "
-     "holds a person's seat, so it concludes nothing (KEY_KIND.md 5k), and q is out", OWN_ROW,
-     PV + [WQ, rejoin("ax", "q", ("ag",), "agent")], {"ax": F}, M4 | {"AG"}, [("q", "agent", F), ("q", "member", F)]),
+    ("private: q resigns its member seat beside its own admission in scope agent: the leaving is a person's and ends the member's seat alone, and "
+     "the machine's seat stands (KEY_IN_ROOM.md 5; refused by 5k in 0.18.0)", OWN_ROW,
+     PV + [WQ, rejoin("ax", "q", ("ag",), "agent")], {"ax": T}, M4 | {"AG", "q"}, [("q", "agent", T), ("q", "member", F)]),
     ("private: the end is of one seat: the agent's resignation of its agent's seat leaves its own concurrent consent to a "
      "seat in another roster scope (a member's seat) a voice, and that seat stands", OWN_ROW,
      PV + [WAG, rejoin("am", "AG", ("ag",))], {"am": T}, M4 | {"q", "AG"}, [("AG", "member", T), ("AG", "agent", F)]),

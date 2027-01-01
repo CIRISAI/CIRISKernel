@@ -141,7 +141,8 @@ overturn it. The same status holds for its reading of points 3 (two rows that gi
   an `agent` seat there, or a member's seat that is an agent's place (5a). A removal of its member's seat is an agent's removal where that
   seat was an agent's place at the heads the removal names, read over the removal's own past. A key seated as a person is bound by no such
   rule and its removal is no agent's removal, whatever word of it is held.
-- **5k. An agent's seat is never given to a seated person** (as shipped in 0.18.0; CC 4.5.4). An offer of scope `agent`
+- **5k. An agent's seat is never given to a seated person** (as shipped in 0.18.0 and gone in the release after: no base moves by such an admission any
+  more, `KEY_IN_ROOM.md` 4; CC 4.5.4). An offer of scope `agent`
   concludes nothing where a key it seats holds, at the heads the offer names, a member's or a founder's seat in that room that is a person's
   place. An agent's key is in no count of the room whatever other seat it holds, so such an admission would take a member out of every
   count by the admission's count and that one key's signature, where the room's removal is needed. The room ends the person's seat first.
