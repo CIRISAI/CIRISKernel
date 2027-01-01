@@ -9211,7 +9211,13 @@ pub struct RosterMemo<I, K> {
     landings: RefCell<BTreeMap<ViewKey<I>, bool>>,
     // whether a list's change has its count ([`quorum_over`]), per change, the exact view and the reading state
     counts: RefCell<BTreeMap<(ViewKey<I>, StateKey<I>), Quorum>>,
+    // the members at a head as one reading read them ([`members_at_memo`]), per reading state: a count made for each change of a list
+    // starts a reading state of its own, and each asks the members at the same heads
+    members: RefCell<BTreeMap<(StateKey<I>, MembersKey<I, K>), BTreeSet<K>>>,
 }
+
+/// The heads, the rows beside them, the changes void, the object and the question of [`MembersAt`]'s `memo`.
+type MembersKey<I, K> = (Vec<I>, Vec<I>, Vec<I>, Obj<I, K>, String);
 
 /// What a reading state adds to the rows ([`MembersAt::state_key`]): the rows void for the row being read, those void for the reader, the
 /// ends behind the reader's line, the rows left untaken, a merge's tip, and the heads of a count read again.
@@ -9220,7 +9226,7 @@ type StateKey<I> = (Vec<I>, Vec<I>, Vec<I>, Vec<I>, Option<I>, Option<Vec<I>>);
 /// A question about one row in one view: the row, every row of the graph with what the reading takes of it (concluded, counting), and the
 /// ancestry the graph was given beside its rows' names. The three fix the graph, so two readings share an answer only where nothing the
 /// answer is computed from differs.
-type ViewKey<I> = (I, Vec<(I, bool, bool)>, Vec<(I, I)>);
+type ViewKey<I> = (I, Rc<crate::graph::View<I>>);
 
 impl<I, K> Default for RosterMemo<I, K> {
     fn default() -> Self {
@@ -9228,20 +9234,14 @@ impl<I, K> Default for RosterMemo<I, K> {
             read: RefCell::new(BTreeMap::new()),
             landings: RefCell::new(BTreeMap::new()),
             counts: RefCell::new(BTreeMap::new()),
+            members: RefCell::new(BTreeMap::new()),
         }
     }
 }
 
 /// The view of row `i` over `g`: `of(j)` says what the reading takes of row `j`.
 fn view_key<R: Row>(g: &Graph<'_, R>, i: usize, of: &dyn Fn(usize) -> (bool, bool)) -> ViewKey<R::Id> {
-    let mut rows: Vec<(R::Id, bool, bool)> = (0..g.rows().len())
-        .map(|j| {
-            let (a, b) = of(j);
-            (g.row(j).id().clone(), a, b)
-        })
-        .collect();
-    rows.sort_unstable();
-    (g.row(i).id().clone(), rows, g.order().to_vec())
+    (g.row(i).id().clone(), g.view(of))
 }
 
 /// [`CutSpec::landing_stands`], kept in the spec's memo. A landing is judged over the members at its heads, whose list is read with every
@@ -13956,8 +13956,11 @@ fn quorum_over<R: SeatRow, S: CutSpec<R>>(
     let (Some(state), Some(memo)) = (state, spec.roster_memo()) else {
         return quorum_counted(g, rows, law, spec, qi, cache);
     };
-    let read: BTreeSet<usize> = rows.iter().copied().collect();
-    let key = (view_key(g, qi, &|j| (read.contains(&j), false)), state);
+    let mut read = alloc::vec![false; g.len()];
+    for &j in rows {
+        read[j] = true;
+    }
+    let key = (view_key(g, qi, &|j| (read[j], false)), state);
     let known = memo.counts.borrow().get(&key).copied();
     known.unwrap_or_else(|| {
         let got = quorum_counted(g, rows, law, spec, qi, cache);
@@ -16379,6 +16382,17 @@ fn members_at_memo<R: SeatRow, S: CutSpec<R>>(
     if let Some(m) = cache.memo.borrow().get(&key) {
         return m.clone();
     }
+    // (what another reading state of this pass with the same state read at these heads: a count starts one for each change it reads)
+    let kept = spec.roster_memo().zip(cache.state_key());
+    #[cfg(test)]
+    let kept = kept.filter(|_| !crate::old_reading::on());
+    if let Some((lists, state)) = &kept {
+        let known = lists.members.borrow().get(&(state.clone(), key.clone())).cloned();
+        if let Some(m) = known {
+            cache.memo.borrow_mut().insert(key, m.clone());
+            return m;
+        }
+    }
     // what a count asks at these heads next is read from the same build: in a room that may hold a machine, who of its roster is one ([`agents_at_with`])
     let mut asked = alloc::vec![(scope, how)];
     let rows: Vec<&R> = p.rows().collect();
@@ -16396,7 +16410,11 @@ fn members_at_memo<R: SeatRow, S: CutSpec<R>>(
     let mut memo = cache.memo.borrow_mut();
     let (hs, own, void, obj, tag) = key;
     for ((sc, h), m) in asked.iter().zip(got) {
-        memo.entry((hs.clone(), own.clone(), void.clone(), obj.clone(), h.tag(sc))).or_insert(m);
+        let k = (hs.clone(), own.clone(), void.clone(), obj.clone(), h.tag(sc));
+        if let Some((lists, state)) = &kept {
+            lists.members.borrow_mut().entry((state.clone(), k.clone())).or_insert_with(|| m.clone());
+        }
+        memo.entry(k).or_insert(m);
     }
     memo.get(&(hs, own, void, obj, tag)).cloned().unwrap_or_default()
 }
