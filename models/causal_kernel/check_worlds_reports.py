@@ -231,7 +231,7 @@ def main(argv):
         print("  plant %-26s %s (%.0fs)" % (p, ("caught in the worlds of up to %d events: sentence %d, world %s" % (nn, min(f2), describe(*f2[min(f2)][:2]))) if f2 else "NOT CAUGHT in the worlds of up to %d events" % nn, time.time() - t1))
         caught += bool(f2)
         if not f2: missed.append(p)
-    print("  not caught (no sentence of this file is about what they change): %s" % (", ".join(missed) or "none"))
+    if "--no-plants" not in argv: print("  not caught (no sentence of this file is about what they change): %s" % (", ".join(missed) or "none"))
     print("RESULT: %s: %d worlds, %d of %d planted breaks caught" % ("ok" if not bad else "%d problems (%s)" % (len(bad), ", ".join(bad)), count, caught, len(plants_of(argv))))
     return 1 if bad else 0
 

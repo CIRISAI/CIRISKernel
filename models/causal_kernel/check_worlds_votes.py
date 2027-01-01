@@ -22,6 +22,8 @@ taken out with it):
        without y1b gives the same outcome
     2  two devices that disagree are no voice (R5): y1 and n1b together read as neither (no w1)
     3  an answer given before a device's removal stands (R3b): an answer of p1b that has no removal in its past, with and without the removal (rm), reads alike
+       (where the landing has not the removal in its past; where it has, it is sentence 9)
+    9  the same as 3 where the landing has the removal in its past and the answer does not: the answer is read at its own past, so it stands
     4  an answer given after the removal of that device, with the removal in its past, is no voice (R3b): with and without it reads alike
     5  a finished decision is not taken back by a later row: a row that has the landing in its past changes no outcome, with and without it. The rule names
        one withdrawal that takes a landing into account, a ballot's withdrawal concurrent with the landing (window.py: it is recounted with it). That is a row
@@ -29,8 +31,8 @@ taken out with it):
     6  the order of arrival: the outcome of the rows read in the order of the world, reversed, and in three shuffles is one
     7  the three readings of a decision (void, contest, recount) give one answer of the whole where no row is beside the landing (a landing is the last word)
        [asked only where the world has a landing and every other row has it in its past]
-    8  a person's voice is never counted twice: no answer is counted for a key that says so of the same person, whatever the devices (the same as 1 for an
-       answer against, on n1b with a withdrawn y1: with and without n1b where w1 withdraws y1 and y1b is absent)
+    8  a withdrawn answer is as if it were never given (R6): an answer of p1 and its withdrawal, the withdrawal not after the landing, taken out together,
+       give the same outcome
 
     python3 -I -B check_worlds_votes.py [N] [--part=k/m] [--no-plants] [--plant=a,b]      exit 1 on any sentence that fails. A planted break that no world catches is printed and is no failure of the file: its
 sentences are about what must not change, and a break that only changes an answer is seen by the hand-written table of the reading
@@ -108,6 +110,19 @@ def past_of(po, e):
     return set(dict(po)[e])
 
 
+def named_by_other(po, e):
+    """Whether a row other than the landing has e in its past (the landing names its voters and is rebuilt without e, so it is no obstacle to a comparison)."""
+    return any(e in p for x, p in po if x not in (e, "land"))
+
+
+def like_for_like(po, e, other):
+    """The landing names its voters and is rebuilt without e. The comparison without e is the same act of the room only where the landing does not
+    name e and leave out `other`, the answer of the same person that e joins or meets."""
+    if "land" not in dict(po): return True
+    past = past_of(po, "land")
+    return e not in past or other in past
+
+
 def without(po, e):
     """The world with e taken out, and what has e in its past taken out with it only where e's own row is named as a thing (a landing's voters are rebuilt)."""
     return W.restrict(po, [x for x, _ in po if x != e])
@@ -132,22 +147,25 @@ def sentences(po):
         if q not in cache: cache[q] = readings(q)[0]
         return cache[q]
 
-    if "y1b" in ev and "y1" in ev and "w1" not in ev and not any(e for e, p in po if "y1b" in p):
+    if "y1b" in ev and "y1" in ev and "w1" not in ev and not named_by_other(po, "y1b") and like_for_like(po, "y1b", "y1"):
         STATS["asked"] += 1
         a = read(without(po, "y1b"))
         if a != own: bad.append((1, "y1b beside y1 changes the outcome: %s with, %s without" % (own, a)))
-    if "y1" in ev and "n1b" in ev and "w1" not in ev and not any(e for e, p in po if "y1" in p or "n1b" in p):
+    if "y1" in ev and "n1b" in ev and "w1" not in ev and not named_by_other(po, "y1") and not named_by_other(po, "n1b") \
+            and like_for_like(po, "y1", "n1b") and like_for_like(po, "n1b", "y1"):
         STATS["asked"] += 1
         a = read(without(without(po, "y1"), "n1b"))
         if a != own: bad.append((2, "y1 and n1b disagree and change the outcome: %s with, %s without both" % (own, a)))
-    if "rm" in ev and not any(e for e, p in po if "rm" in p):
+    if "rm" in ev and not named_by_other(po, "rm"):
         for b in ("y1b", "n1b"):
-            if b in ev and "rm" not in past_of(po, b) and not any(b in p for e, p in po):
+            if b in ev and "rm" not in past_of(po, b) and not named_by_other(po, b):
+                inland = "land" in ev and "rm" in past_of(po, "land")
                 STATS["asked"] += 1
                 a = read(without(po, "rm"))
-                if a != own: bad.append((3, "the removal of p1b changes the outcome of an answer given before it (%s): %s with, %s without" % (b, own, a)))
+                if a != own: bad.append((9 if inland else 3, "the removal of p1b%s changes the outcome of an answer given before it, that does not know of it (%s): %s with, %s without" % (
+                    ", which the landing has in its past," if inland else "", b, own, a)))
     for b in ("y1b", "n1b"):
-        if b in ev and "rm" in past_of(po, b) and not any(b in p for e, p in po):
+        if b in ev and "rm" in past_of(po, b) and not named_by_other(po, b):
             STATS["asked"] += 1
             a = read(without(po, b))
             if a != own: bad.append((4, "an answer of p1b after its removal (%s) changes the outcome: %s with, %s without" % (b, own, a)))
@@ -162,8 +180,10 @@ def sentences(po):
             S = K.landed_state(rows_of(po))
             three = {h: str(WN.outcome(S, "pz", h)) for h in WN.RULES}
             if len(set(three.values())) > 1: bad.append((7, "the three readings of a decision that nothing is beside disagree: %s" % three))
-    if "y1" in ev and "w1" in ev and "n1b" in ev and "y1b" not in ev and "w1" not in past_of(po, "n1b") and False:
-        pass
+    if "w1" in ev and "land" not in past_of(po, "w1") and not named_by_other(po, "w1") and not named_by_other(po, "y1"):
+        STATS["asked"] += 1
+        a = read(without(without(po, "w1"), "y1"))
+        if a != own: bad.append((8, "an answer and its withdrawal, the withdrawal not after the landing, change the outcome: %s with both, %s without both" % (own, a)))
     return bad
 
 
@@ -214,7 +234,7 @@ def main(argv):
         print("  world: %s" % describe(po)); bad.append("sentence %d" % s)
     if part:
         print("PART %d/%d: %d worlds, sentences failing: %s, %.0f s" % (part[0], part[1], count, sorted(found), time.time() - t0)); return 1 if bad else 0
-    for s in range(1, 8):
+    for s in (1, 2, 3, 4, 5, 6, 7, 8, 9):
         print("  sentence %d %s" % (s, "FAILED in %d worlds" % sum(1 for b_ in baseline if b_[0] == s) if s in found else "ok"))
     print("  comparisons made: %d; %.0f s" % (STATS["asked"], time.time() - t0))
     caught = 0; missed = []
@@ -231,7 +251,7 @@ def main(argv):
         print("  plant %-28s %s (%.0fs)" % (m, ("caught in the worlds of up to %d events: sentence %d, world %s" % (nn, min(f2), describe(f2[min(f2)][0]))) if f2 else "NOT CAUGHT in the worlds of up to %d events" % nn, time.time() - t1))
         caught += bool(f2)
         if not f2: missed.append(m)
-    print("  not caught (no sentence of this file is about what they change): %s" % (", ".join(missed) or "none"))
+    if "--no-plants" not in argv: print("  not caught (no sentence of this file is about what they change): %s" % (", ".join(missed) or "none"))
     print("RESULT: %s: %d worlds, %d of %d planted breaks caught" % ("ok" if not bad else "%d problems (%s)" % (len(bad), ", ".join(bad)), count, caught, len(plants_of(argv))))
     return 1 if bad else 0
 
