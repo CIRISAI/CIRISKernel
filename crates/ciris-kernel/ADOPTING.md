@@ -3003,3 +3003,36 @@ CC 4.2.1; the rules page is `models/causal_kernel/MESH_CONFIG.md`. The host veri
 - **Ask** `Mesh::setting(key)` before reading a key's value: the most restrictive value that stands across the roots, else the owner's default, and `taken`. Report a relief as taken only where `taken` is true.
   `Mesh::states()` gives each row's state. A key outside the registry is `State::Refused`: refuse it at admission, and keep a registry key.
 - A relief ends at its `valid_until` with no further row: ask again with a later `now`. The signer cell of the family is undecided (rules page, Asked 1): the kernel reads the statements you verified.
+
+## Age bands and guardians (`age`, 0.20.0): what a node hands in and asks
+
+CC 3.2, CC 3.4.11, CC 3.4.13; the rules page is `models/causal_kernel/AGE_BANDS.md`, the model `age.py`. **A band stays with its person.** Every reading of an age entry is made on the person's own node, and no function reads the entry of another
+person: a host that asks `age::band_of` for a person whose own node it is not holds no entry and reads none. What a node reads of another person is the statements a row carries. **No count and no lock reads an age entry**, and the crate's counts, locks and windows do not call `age`.
+
+What a host states (each has a default that reads as before: no assessor, a key is its own person, no binding):
+
+- **`age::Facts::is_assessor(key)`**: the key holds the duty `assure:age` under a root the node trusts. No row says it. Default `false`: no witness entry counts, so only the person's own declarations read.
+- **`age::Facts::person_of(key)`**: whose person a key is (the one person map, `consent::person_over`). Default: the key itself. The self rung has one signer, the person, whichever device signed.
+- **`age::Facts::ward_stands(person)`**: a guardian's binding stands over the person; while one does, the person's own `adult` raises nothing. `age::binding_stands` reads it from the bindings. Default `false`.
+- **`seat::SeatRow::registrant_in_minor_band()`**: on a person's registration row (`user_registration`), whether this node places that person in a minor band (`age::placed_minor`). Answer it on the person's own node only, and `false` on every other. An owner whose registration says so
+  counts for nothing, at every scope (issue #105; the owner reading of `seat`). Default `false`: as before. The refusal's name is not in the text; `age::Refusal::OwnerInMinorBand` is provisional.
+- The rows: `age::Entry` (an age entry: id, signer, subject, level, band, `at`), `age::Withdrawal` (a withdrawal, or a recant: read as its author's), `age::Held` (both, the node's own). A level or a band a row states badly (`self` as a level of an assured entry, a word that is no band) is no entry: do not pass it.
+  The coarse token `minor` is read as `under_13` (`Band::parse`). No entry ends by its own date; do not pass an end.
+- For guardians, per ward: the `age::Binding`s (the owner-bindings over the ward: the ward's own statement that its person is placed in a minor band, the guardian's own statement that it is an adult at the provider level, the standing guardians of its past who agree, a `supersedes`, and the guardians the seat
+  reading holds live in the binding's own past); the guardians the seat reading holds live now (`Seats::holders`); the court's attestations (`age::Attest`).
+- The statements are made on the signer's own node: the ward's key states "minor" only where `age::placed_minor` of its person holds (a self-declared band is enough); the guardian's key states "adult" only where `age::guardian_states_adult` holds (the provider level; the government level for a high-impact power:
+  export of the child's data, irreversible or financial actions, consenting on the child's behalf, unlocking A3 or A4 capabilities).
+- For a court's order the table reads the child's band: on the child's own node that is `age::reading(age::band_of(..))`; **on any other node which band it is, the text does not say** (the rules page, "Asked" 1), so `guardians_of`, `order_admitted` and `contested` take it as `table`.
+- For the gate: the level the content's rating asks (`age::Level`), and the class (`age::Class`).
+- For a node that carries a person: the persons it carries (`announce_ok`, `must_withdraw`), and whether a federation-scope binding stands now.
+
+What a host asks, each on the node the doc names: `band_of`, `reading`, `placed_minor`, `assured_level` (the person's own node); `owner_qualifies_own` (the owner's own node; the kernel's reading is `Seats::owner_qualifies`, on any node); `announce_ok`, `must_withdraw` (the node that carries the person);
+`guardian_admitted`, `guardians_of`, `order_admitted`, `contested`, `power_admitted`, `protective_ok`, `public_speech_ok` (by the statements, on any node); `guardian_states_adult` (the guardian's own node); `guardianship_counts`, `guardian_required`, `may_operate` (the ward's own node);
+`cosigners`, `cosigned` (the ward's own node, before it places an act of the person at community scope); `public_seat_ok` (the asking node's own person: no seat until an `adult` entry is on record; their own declaration is enough); `gate_open` (the reader's own node); `bars_duty_seat` (the person's own node, for a duty seat it is about to accept);
+`served_row_ok` (any node). A refusal is a `Refusal` with an `as_str` token.
+
+**Not built in the crate: the statement on an acceptance of a duty seat** (the steward's decision; the Constitution session's answer of 2027-01-01 on CIRISConstitution#338). Whoever accepts a conferred or elected duty seat states that they are an adult: one member of the acceptance, and no band; an acceptance without it takes
+no seat; a founding record is no acceptance and states nothing; a count reads the member in the row and no age row. The seat rule would ask, for an acceptance of a conferred or elected duty seat, "does the row carry the member?", and conclude nothing where it does not. That changes how stored rows read, so it comes with the re-pin of the
+tables, and the name of the member and of the refusal come with the `rc26` text. `age::acceptance_takes_seat` is the question with its place held. A node whose person is barred (`bars_duty_seat`) signs no such acceptance.
+
+Three points stay open and are not decided here: which band a node other than the minor's own reads for a court order's table; the guardian's statement in a private room, where a roster seats voices; and, with several guardians, whose word a guardian needs to speak for the ward in a public room (`public_speech_ok` takes any one standing guardian).

@@ -9,6 +9,8 @@ use ciris_kernel::seat::{SeatRow, Seats};
 use std::collections::{BTreeMap, BTreeSet};
 
 type S = String;
+/// The guardians standing as a co-signature was signed: the ward, those live, and who each binding knew of.
+type AsSigned = (S, BTreeSet<S>, BTreeMap<S, Vec<S>>);
 const MAX: u64 = u64::MAX;
 
 /// What a scene's node states: the keys that hold `assure:age`, whose person a key is, and the persons a guardian's binding stands over.
@@ -38,8 +40,8 @@ struct Scene {
     bindings: Vec<Binding<S, S>>,
     live: BTreeMap<S, BTreeSet<S>>,
     attests: Vec<Attest<S>>,
-    /// Each co-signature with the view of the guardians standing as it was signed: (ward, live, knew by binding).
-    cosigns: Vec<(Cosign<S, S>, Option<(S, BTreeSet<S>, BTreeMap<S, Vec<S>>)>)>,
+    /// Each co-signature with the view of the guardians standing as it was signed.
+    cosigns: Vec<(Cosign<S, S>, Option<AsSigned>)>,
     kernel_owner: BTreeMap<S, bool>,
     node: Node,
 }
