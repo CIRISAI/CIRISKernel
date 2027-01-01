@@ -440,7 +440,7 @@ fn the_cases_of_the_fixtures_are_read_the_same_kept_or_not() {
             continue;
         };
         let mut taken = 0usize;
-        for (_, v) in fx.obj().iter() {
+        for v in fx.obj().values() {
             let J::Arr(list) = v else { continue };
             for case in list {
                 let (Some(J::Arr(js)), Some(J::Obj(_))) = (case.get("rows"), case.get("refs")) else { continue };
@@ -503,7 +503,7 @@ fn the_cases_of_the_fixtures_are_read_the_same_kept_or_not() {
                     .ok()
                 };
                 let now = battery();
-                let then = old_reading::with(&battery);
+                let then = old_reading::with(battery);
                 assert_eq!(
                     now,
                     then,
