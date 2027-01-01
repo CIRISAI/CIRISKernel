@@ -862,7 +862,12 @@ def answers_of(rows, p):
     if "lone_objection_any_proposal" in ST.MUT and p.get("kind") == "proposal":
         ids = {q["id"] for q in rows if q["kind"] == "proposal" and q.get("obj") == p.get("obj") and q.get("to") == p.get("to")}
         return [a for a in rows if a["kind"] == "answer" and a.get("of") in ids]
-    return K.sel(rows, kind="answer", of=p["id"])
+    # the opener's own withdrawal of its row is an answer that says `withdraw`, whichever way it is written: "the proposal is its own row" (CC 3.3.6.4, "The
+    # proposer's own withdrawal"); one by any other key "is no voice". MUTATIONS plain_withdrawal_unread (only an answer row that says so), plain_withdrawal_any
+    # (whoever signs it)
+    mine = [] if "plain_withdrawal_unread" in MUT else [dict(w, kind="answer", of=p["id"], says="withdraw") for w in rows if w["kind"] == "withdraw"
+            and w.get("target") == p["id"] and (w["signer"] in ST.signers(p) or "plain_withdrawal_any" in MUT)]
+    return list(K.sel(rows, kind="answer", of=p["id"])) + mine
 
 
 def lone_concluder(r, p, P, past):
@@ -912,7 +917,11 @@ def rule(r, P, past):
         # MUTATION window_opener_old_head: an opening at an older head is read there)
         if k == "open" and "window_opener_old_head" not in ST.MUT \
                 and ST.newer_head_in_past(r.get("head", ()), None, P, past, r["obj"], ST.signers(r)): return False
-        return seated_in(r, P, past, r["head"], r["obj"], ST.removing_standing({q["id"]: q for q in P}, r["obj"]) if w.get("opener") == "moderate" else w.get("opener", w["counted"]))
+        scope = ST.removing_standing({q["id"]: q for q in P}, r["obj"]) if w.get("opener") == "moderate" else w.get("opener", w["counted"])
+        # over a list of keys any counted signer of the opener that is on the list opens it: who is presented as its signer changes nothing (`proposers`). MUTATION
+        # opened_by_presented: the presented signer alone
+        if "opened_by_presented" not in MUT and ST.keys_counted(P, r["obj"]) and proposers(r) & ST.members_at(P, past, r["obj"], r["head"], scope): return True
+        return seated_in(r, P, past, r["head"], r["obj"], scope)
     p = by.get(r["of"])
     if p is None or not is_opener(p): return False
     if k == "answer": return True                              # whether its voice counts is read against the roster at p's head

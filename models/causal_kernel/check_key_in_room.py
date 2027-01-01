@@ -49,13 +49,13 @@ CASES = [
 
 
 # ---- the taking back of a person's row: a ballot in a window that counts those who voted ------------------------------------------------------
-def ballots(taker=None):
+def ballots(taker=None, beside=False):
     """m2 opens the members' decision on a moderation fallback; m1 and m2 vote for it and m3 against; `taker` has taken m1's ballot back in the
-    landing's past, and then it is one against one."""
+    landing's past, or beside it, and then it is one against one."""
     vs = [dict(WN.answer("v_" + k, k, "pz", w), names=("pz",) + LN) for k, w in (("m1", "for"), ("m2", "for"), ("m3", "against"))]
     tb = [out("tb", taker, "v_m1", ("v_m1",))] if taker else []
     return BASE + [WN.opener("pz", "m2", "moderation_fallback", "g", ("ag",))] + vs + tb + [WN.receipt("w", "m2", "pz", 0),
-        WN.landing("Ld", "m2", "pz", "w", "fallback", WN.secs("moderation_fallback"), tuple(v["id"] for v in vs) + tuple(t["id"] for t in tb))]
+        WN.landing("Ld", "m2", "pz", "w", "fallback", WN.secs("moderation_fallback"), tuple(v["id"] for v in vs) + tuple(() if beside else (t["id"] for t in tb)))]
 
 
 CASES += [
@@ -63,6 +63,8 @@ CASES += [
     ("m1 takes the ballot back under the first key: one against one, not decided", ballots("m1"), {"tb": T}, {"pz": "!fallback"}),
     ("m1 takes the ballot back under the second device: the same", ballots("m1b"), {"tb": T}, {"pz": "!fallback"}),
     ("the agent, whose key m1's list names, takes m1's ballot back: it takes nothing back, and the decision stands", ballots("AG"), {"tb": F}, {"pz": "fallback"}),
+    ("m1 takes the ballot back beside the landing: contested", ballots("m1", True), {"tb": T, "Ld": T}, {"pz": "contested"}),
+    ("m1's second device does, beside the landing: the same", ballots("m1b", True), {"tb": T, "Ld": T}, {"pz": "contested"}),
 ]
 
 
@@ -220,6 +222,101 @@ CASES += [
 ]
 
 
+def removal_asked(back=None, shape="row", beside=False, lander="m1b"):
+    """m1 asks to remove m1c from their own list of four, by the one row that is the removal and opens its day; `back` withdraws that request, by a withdrawal row or
+    (`shape` answer) an answer that says so; then `lander` lands it with that in the landing's past, or (`beside`) without."""
+    q = dict(ST.unseat("uq", "m1", "m1c", "self", "Sm1", "group", ("am1c",), head=("am1c",), policy="self_roster_evict", counted="self"), window="self_roster_evict")
+    w = [] if back is None else [ST.withdraw("w", back, "uq", ("uq",)) if shape == "row" else dict(WN.answer("w", back, "uq", "withdraw", ("uq",)), answers="uq", obj="Sm1")]
+    return BASE + [M1C, q] + w + [WN.receipt("hh", lander, "uq", 0), WN.landing("Ld", lander, "uq", "hh", "landed", WN.secs("self_roster_evict"),
+                                                                                  () if beside else tuple(x["id"] for x in w))]
+
+
+CASES += [
+    ("m1 asks to remove a device from their list, nobody objects, and another device lands it: landed", removal_asked(), {"Ld": T}, {"uq": "landed"}),
+    ("m1 withdrew the request before the landing, by an answer: the landing concludes nothing", removal_asked("m1", "answer"), {"Ld": F}, {"uq": "refused"}),
+    ("the same by a withdrawal of the row itself", removal_asked("m1"), {"w": T, "Ld": F}, {"uq": "refused"}),
+    ("the device that asked lands what it withdrew: nothing either", removal_asked("m1", lander="m1"), {"Ld": F}, {"uq": "refused"}),
+    ("m1 withdraws it beside the landing: contested", removal_asked("m1", beside=True), {"Ld": T}, {"uq": "contested"}),
+    ("another device of m1 withdraws it: no voice, and it lands", removal_asked("m1b", lander="m1"), {"Ld": T}, {"uq": "landed"}),
+    ("another device withdraws it beside the landing: the same", removal_asked("AG", beside=True), {"Ld": T}, {"uq": "landed"}),
+    ("two other devices object, and one of them also withdraws the request, which is not its own: its objection counts, and nothing lands",
+     removal_asked("m1b", lander="m1")[:-2] + [WN.answer("ra", "AG", "uq", "object", ("uq",)), WN.answer("rb", "m1b", "uq", "object", ("uq",))]
+     + removal_asked("m1b", lander="m1")[-2:-1] + [WN.landing("Ld", "m1", "uq", "hh", "landed", WN.secs("self_roster_evict"), ("w", "ra", "rb"))],
+     {"w": T, "Ld": F}, {"uq": "refused"}),
+]
+
+
+def addition_asked(back=None):
+    """m1 asks to add m1k to their own list of four; `back` withdraws that request; then m1b and AG assent, with the withdrawal in their past: three of four. Then
+    m1k votes in the room for y, as the third of five: m1's voice where the addition landed."""
+    q = ST.offer("ak", "m1", "m1k", "self", "Sm1", "group", ("am1c",), head=("am1c",), policy="self_roster_add", counted="self", cosigners=("m1k",))
+    w = [ST.withdraw("w", back, "ak", ("ak",))] if back else []
+    ys = [ST.R(i, "answer", k, ("ak",) + tuple(x["id"] for x in w), obj="Sm1", of="ak", says="assent") for i, k in (("y1", "m1b"), ("y2", "AG"))]
+    return BASE + [M1C, q] + w + ys + [dict(CR.admit("ay", "y", ("m1k", "m2", "m3"), ("ag",)), names=("ag", "ak", "y1", "y2"))]
+
+
+CASES += [
+    ("m1 asks to add a device to their list, and two others assent: it is m1's, and its vote counts", addition_asked(), {"ay": T}, {}),
+    ("m1 withdrew the request before they assented: nothing is added", addition_asked("m1"), {"w": T, "ay": F}, {}),
+    ("another device withdrew it: no voice, and the addition stands", addition_asked("m1b"), {"ay": T}, {}),
+]
+
+
+def addition_by_the_day(back=None):
+    """The same request, whose day passes: m1b lands it, with the withdrawal by `back` in the landing's past. Then m1k votes in the room, as the third of five."""
+    q = dict(ST.offer("ak", "m1", "m1k", "self", "Sm1", "group", ("am1c",), head=("am1c",), policy="self_roster_add", counted="self", cosigners=("m1k",)), window="self_roster_add")
+    w = [ST.withdraw("w", back, "ak", ("ak",))] if back else []
+    return BASE + [M1C, q] + w + [WN.receipt("hh", "m1b", "ak", 0), WN.landing("Ld", "m1b", "ak", "hh", "landed", WN.secs("self_roster_add"), tuple(x["id"] for x in w)),
+                                  dict(CR.admit("ay", "y", ("m1k", "m2", "m3"), ("ag",)), names=("ag", "Ld"))]
+
+
+CASES += [
+    ("m1 asks to add a device, the day passes, and another device lands it: it is m1's, and its vote counts", addition_by_the_day(), {"Ld": T, "ay": T}, {"ak": "landed"}),
+    ("m1 withdrew the request before the landing: the landing concludes nothing", addition_by_the_day("m1"), {"w": T, "Ld": F, "ay": F}, {"ak": "refused"}),
+    ("another device withdrew it: no voice, and it lands", addition_by_the_day("AG"), {"Ld": T, "ay": T}, {"ak": "landed"}),
+]
+
+
+# who is presented as the signer of a request that several keys signed changes nothing: m1d, which m1's list has taken off, signs along
+def asked_along(signer, cosigners):
+    """The removal of m1c asked by a row that `signer` and `cosigners` sign; m1b lands it when its day has passed."""
+    q = dict(ST.unseat("uq", signer, "m1c", "self", "Sm1", "group", ("xd",), head=("xd",), policy="self_roster_evict", counted="self", cosigners=cosigners), window="self_roster_evict")
+    xd = ST.unseat("xd", "m1", "m1d", "self", "Sm1", "group", ("am1d",), head=("am1d",), policy="self_roster_evict", counted="self", cosigners=("m1b", "AG"))
+    return BASE + [M1C, M1D, xd, q, WN.receipt("hh", "m1b", "uq", 0), WN.landing("Ld", "m1b", "uq", "hh", "landed", WN.secs("self_roster_evict"), ())]
+
+
+M1D = ST.offer("am1d", "m1", "m1d", "self", "Sm1", "group", ("am1c",), head=("am1c",), policy="self_roster_add", counted="self", cosigners=("m1d", "m1b", "AG"))
+CASES += [
+    ("m1 asks to remove a device, and a key the list has taken off signs along: landed", asked_along("m1", ("m1d",)), {"uq": T, "Ld": T}, {"uq": "landed"}),
+    ("the same row with that key presented as its signer: the same", asked_along("m1d", ("m1",)), {"uq": T, "Ld": T}, {"uq": "landed"}),
+    ("that key asks alone: nothing is opened", asked_along("m1d", ()), {"uq": F, "Ld": F}, {}),
+]
+
+
+# An addition that has LANDED is not taken back by anybody: "An approval that is met stands against a withdrawal" (CC 3.3.6.4). The added device stays on the list, and
+# signs for its person. In each world it votes in the room as the third of five, with the withdrawal in that row's past.
+def withdrawn_after(who, key="m1c", names=("am1c",), rows=(), target="am1c"):
+    w = ST.withdraw("w", who, target, (target,) + tuple(n for n in names if n != target))
+    return BASE + [M1C] + list(rows) + [w, dict(CR.admit("ay", "y", (key, "m2", "m3"), ("ag",)), names=("ag", "w", target) + tuple(r["id"] for r in rows))]
+
+
+_AK = addition_by_the_day()[len(BASE) + 1:-1]                  # the request, the held row and the landing
+_YS = addition_asked()[len(BASE) + 1:-1]                        # the request and the two that assent
+CASES += [
+    ("m1 added a device by a count that was met, and later withdraws that addition, naming it alone: the device stays m1's", withdrawn_after("m1"), {"w": T, "ay": T}, {}),
+    ("the same with the next change of the list in the withdrawal's past", withdrawn_after("m1", names=("am1d",), rows=(M1D,)), {"w": T, "ay": T}, {}),
+    ("the same with the next change beside it", withdrawn_after("m1", rows=(M1D,)), {"w": T, "ay": T}, {}),
+    ("another device withdraws the landed addition: the same", withdrawn_after("m1b"), {"ay": T}, {}),
+    ("a device that cosigned it does: the same", withdrawn_after("AG"), {"ay": T}, {}),
+    ("the added device itself does: the same, a list ends a place by its count", withdrawn_after("m1c"), {"ay": T}, {}),
+    ("an addition that landed when its day had passed, and the withdrawal names the landing: it stays",
+     withdrawn_after("m1", "m1k", ("Ld",), _AK, "ak"), {"Ld": T, "ay": T}, {"ak": "landed"}),
+    ("the withdrawal is beside that landing: contested, and the device is on no list", withdrawn_after("m1", "m1k", (), _AK, "ak"), {"Ld": T, "ay": F}, {"ak": "contested"}),
+    ("two others assented beside the withdrawal: the count is met, and it stays", withdrawn_after("m1", "m1k", (), _YS, "ak"), {"ay": T}, {}),
+    ("the withdrawal names their assents: the same", withdrawn_after("m1", "m1k", ("y1", "y2"), _YS, "ak"), {"ay": T}, {}),
+]
+
+
 # ---- what the host says of records it only holds (`held_kinds`) is read for a seat in a room and not for a place on a list of keys (2c) -----------------
 M1K = ST.offer("am1k", "m1", "m1k", "self", "Sm1", "group", ("am1b",), head=("am1b",), policy="self_roster_add", counted="self", cosigners=("m1k", "m1b", "AG"))
 VOTE_K = [dict(CR.admit("ay", "y", ("m1k", "m2", "m3"), ("ag",)), names=("ag", "am1k"))]
@@ -348,6 +445,19 @@ CASES += [
     ("z's is, a key the room has seated as an agent beside its member's seat: no voice, one to one", in_window("z"), {}, {"pz": "!fallback"}),
     ("z opens the decision: no member opens it", in_window("m4", opener="z"), {"pz": F}, {"pz": "!fallback"}),
     ("m2 opens it, and z holds and lands it: no member concludes it", in_window("m4", lander="z"), {"Ld": F}, {"pz": "!fallback"}),
+]
+
+
+def overturned(objectors):
+    """m2's act, which the members can lift: more than half of the others. q has left, so the others are m1, m3, m4 and z, whom the room has seated twice."""
+    op = dict(WN.opener("po", "m2", "moderation_overturn", "g", ("zm",)), names=("zm", "rq"))
+    return BASE + [ZG_, ZM_, resign("rq", "q", "zm"), op] + [dict(WN.answer("o_" + k, k, "po", "object", ("po",)), names=("po",) + LN) for k in objectors]
+
+
+CASES += [
+    ("two of the four others object, z's member's seat among the four: not lifted", overturned(("m1", "m3")), {}, {"po": "!lifted"}),
+    ("z objects as the third: no voice, not lifted", overturned(("m1", "m3", "z")), {}, {"po": "!lifted"}),
+    ("three of the four object: lifted", overturned(("m1", "m3", "m4")), {}, {"po": "lifted"}),
 ]
 
 
@@ -523,6 +633,12 @@ CASES += [
     ("m3 leaves, and beside that m2's list removes m3's key, which it never named: m3 is out, as without it", BASE + M2LIST + [OFF3, iss(resign("r", "m3"), "m3")],
      {"o3": T, "r": T}, {("m3", "member"): F}),
 ]
+# m2's list adds that key after its removal of it: a place it gives later is none it had then, so the removal ends nothing of what m3 did before
+ADD3 = dict(on_list("am3", "Sm2", "m3", "m2", "o3"), cosigners=("m3", "m2b"))
+CASES += [
+    ("the same, and m2's list adds m3's key after that removal: m3 is out all the same", BASE + M2LIST + [OFF3, ADD3, iss(resign("r", "m3"), "m3")],
+     {"o3": T, "am3": T, "r": T}, {("m3", "member"): F}),
+]
 # the same in a room that has no agent: who a row names is read there too
 GP3 = ST.found("g", "m1", ("m1", "m2", "m3"), {"moderate": ("m1", "m2")}, cosigners=("m2", "m3"), membership="private")
 ZI3 = dict(CR.admit("zi", "z", ("m1", "m2", "m3"), ("g",)), names=("g",))
@@ -558,9 +674,20 @@ CASES += [
 # a row written yesterday", CC 2.6.1.7); the one taken off does not
 M2C = on_list("am2c", "Sm2", "m2c", "m2", "om2b")
 M2NEW = M2LIST + [off_list("om2b", "Sm2", "m2b", ("m2", "m2b"), "am2b"), M2C]
+def decided_by(key):
+    """`key` opens the members' decision, holds it and lands it; m1 and m4 vote for it, and m3 against."""
+    vs = [dict(WN.answer("v_" + k, k, "pz", w), names=("pz",)) for k, w in (("m1", "for"), ("m4", "for"), ("m3", "against"))]
+    return [WN.opener("pz", key, "moderation_fallback", "g", ("ag",))] + vs + [WN.receipt("w", key, "pz", 0),
+        WN.landing("Ld", key, "pz", "w", "fallback", WN.secs("moderation_fallback"), tuple(v["id"] for v in vs))]
+
+
 CASES += [
     ("m2's new device, added after a removal, signs an admission that names nothing of the list: m2's voice, the third of five",
      BASE + M2NEW + [CR.admit("ay", "y", ("m1", "m3", "m2c"), ("ag",))], {"am2c": T, "ay": T}, {("y", "member"): T}),
+    ("m2's new device opens, holds and lands the members' decision, naming nothing of the list: m2's acts", BASE + M2NEW + decided_by("m2c"), {"pz": T, "Ld": T}, {"pz": "fallback"}),
+    ("it is taken off too, beside those rows: the same", BASE + M2NEW + [off_list("om2c", "Sm2", "m2c", ("m2", "m2c"), "am2c")] + decided_by("m2c"), {"pz": T, "Ld": T}, {"pz": "fallback"}),
+    ("the device taken off opens it, and its row knows of the removal: no member opens it",
+     BASE + M2NEW + [dict(r, names=tuple(r["names"]) + ("om2b",)) if r["id"] == "pz" else r for r in decided_by("m2b")], {"pz": F}, {"pz": "!fallback"}),
     ("the device taken off signs one that knows of the removal: no voice, two of five", BASE + M2NEW + [dict(CR.admit("ay", "y", ("m1", "m3", "m2b"), ("ag",)), names=("ag", "om2b"))],
      {"ay": F}, {}),
     ("the new device is taken off too, beside that admission, which does not know of it: m2's voice stands",
@@ -588,6 +715,17 @@ CASES += [
      listed_z(("adz",), signers=("m1", "m2", "m3"), more=("odz",)) + [ODZ], {"ay": T}, {}),
     ("and z does not", listed_z(("adz",), more=("odz",)) + [ODZ], {"ay": F}, {}),
 ]
+# z was m1's device, and m1's list took it back before the room's silent row seats it: that place decides nothing any more, and the record that is held does
+def once_listed(held):
+    """Three of the persons admit y: enough where z is an agent there (five persons), and not where z is a person of their own (six)."""
+    rows = seated_z(held=held, names=("adz", "odz"), more=("adz", "odz"))
+    return rows + [ADDZ, ODZ]
+
+
+CASES += [
+    ("m1's list has taken z off before the room seats it, and a record that says agent is held: an agent, so three of five admit", once_listed(("agent",)), {"odz": T, "ay": T}, {}),
+    ("and a record that is a person's: a person of their own, three of six", once_listed(()), {"odz": T, "ay": F}, {}),
+]
 # a room that knows a device by its own name, and by its person's ------------------------------------------------------------------------------------
 # n2 is a device of n3's list (n3, n2). OWN: n2's first record of its own, so a name of its own
 N3LIST = [ST.offer("Sn3", "n3", ("n3",), "self", "@", "self"), on_list("an2", "Sn3", "n2", "n3", "Sn3")]
@@ -604,6 +742,21 @@ CASES += [
      BASE + N3LIST + [OWNR, n2in("Sn2"), n2adm("n3", "an2", "Sn2")], {"ay": F}, {}),
     ("n3's list takes n2 off again: n2 votes for its own seat", BASE + N3LIST + [OWNR, n2in("Sn2"), OFFN2, n2adm("n2", "on2", "Sn2")], {"ay": T}, {}),
 ]
+# a name outlives its first key: n2's own list (n2, n2d) has taken the key n2 off before the room seats that name, by a yes from n2d; later n3's list adds the key n2
+N2D = on_list("an2d", "Sn2", "n2d", "n2", "Sn2")
+N2OFF = off_list("on2x", "Sn2", "n2", ("n2d", "n2"), "an2d")
+def name_kept(who):
+    p = ST.proposal("np", "m1", "n2", "g", ("ag",), ST.PROPOSAL_MAX_SECONDS, asserted_at=0, names=("on2x",))
+    y = dict(ST.accept("ny", "n2d", None, ("np",), scope="member", obj="g"), answers="np")
+    nb = ST.offer("nb", "m1", "n2", "member", "g", "group", ("ag", "ny"), head=("ag",), policy="community_invite", cosigners=("m2", "m3", "m4"), asserted_at=1)
+    return BASE + [N3LIST[0], OWNR, N2D, N2OFF, p, y, nb, N3LIST[1], n2adm(who, "an2")]
+
+
+CASES += [
+    ("the room seats the name n2, whose key n2 its own list has taken off, by a yes of its device n2d; n3's list adds that key later: the seat is the name's, and n2d votes",
+     name_kept("n2d"), {"on2x": T, "nb": T, "ay": T}, {}),
+    ("and n3, whose list has the key now, does not", name_kept("n3"), {"nb": T, "ay": F}, {}),
+]
 # the same device taken off the list first, and then admitted as itself: the seat is the key's own
 NB2 = dict(CR.admit("nb", "n1b", M, ("ag",)), names=("ag", "an1b", "on"))
 OWN = BASE + N1LIST + [OFFN, NB2]
@@ -611,6 +764,7 @@ CASES += [
     ("a key that the list had removed before the room admitted it: its own seat and its own vote", OWN + [admits(("m1", "m2", "m3", "n1b"), "on")], {"nb": T, "ay": T}, {}),
     ("and n1 has no vote by it", OWN + [admits(("m1", "m2", "m3", "n1"), "on")], {"ay": F}, {}),
     ("it leaves by itself", OWN + [leaves_n("n1b", "n1b", "on")], {"r": T}, {("n1b", "member"): F}),
+    ("the same by a row that states no author", OWN + [ST.resignation("r", "n1b", "g", ("nb",), ("an1b", "on"))], {"r": T}, {("n1b", "member"): F}),
 ]
 
 
@@ -642,8 +796,9 @@ PLANTS = ("seated_key_ends_person", "seated_agent_speaks", "seated_end_gives_voi
           "leaving_by_signing_key", "leaving_both_kinds", "withdrawn_objection_counts", "machine_consent_by_list", "machine_uses_member_seat", "named_author_unread", "room_unsaid", "any_word_types_seat", "silent_row_person",
           "stated_scope_believed", "author_at_count", "named_key_by_list", "fold_binding_unread", "signed_over_head_rows", "own_void_by_key", "leaving_by_own_past", "named_itself_by_list",
           "seat_goes_with_key", "leaving_of_named_key", "list_ends_all_left_out", "held_record_over_list", "own_record_takes_seat", "author_read_beside_machines",
-          "reply_back_by_key", "proposal_back_by_key", "list_answer_back_by_person", "silent_fact_on_list", "silent_fact_over_records",
-          "w:ballot_back_by_key")     # `w:`: a planted break of window.py
+          "reply_back_by_key", "proposal_back_by_key", "list_answer_back_by_person", "request_withdrawal_needs_head", "silent_fact_on_list", "silent_fact_over_records",
+          "taken_back_place_decides", "own_name_unread", "linked_voice_takes_seat", "w:opened_by_presented",
+          "w:ballot_back_by_key", "w:plain_withdrawal_unread", "w:plain_withdrawal_any")     # `w:`: a planted break of window.py
 
 
 def main():

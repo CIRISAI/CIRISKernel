@@ -1613,6 +1613,10 @@ plant "key in a room: what the host says of a held record is read beside a first
 plant "key in a room: what the host says of a held record is read for a place on a list of keys (silent_fact_on_list)" src/seat.rs '    if kind.is_none() || is_self_kind(kind) {
         return Some(said);' '    if kind.is_none() || is_self_kind(kind) {
         return Some(or(said, r.held_kinds(k).unwrap_or_default()));'
+plant "a proposer's withdrawal of its request to add a key must name the list's head (request_withdrawal_needs_head)" src/seat.rs 'if request || !community(&by, &room) {' 'if false && request || !community(&by, &room) {'
+plant "key in a room: a linked voice takes a seat that was given to a name (linked_voice_takes_seat)" src/seat.rs 'b.iter().find(|m| self.seat_of(m) == x).cloned()' 'b.iter().find(|m| self.far.as_ref().is_some_and(|f| f.member(m) == x)).cloned()'
+plant "window: the opener's withdrawal of its own row is no answer that says so (plain_withdrawal_unread)" src/window.rs '        None => q.seat_kind() == SeatKind::Withdraw && q.target() == Some(o.id()) && seat::signed_by(o, q.signer()),' '        None => false,'
+plant "window: a withdrawal of the opener by another key is heard (plain_withdrawal_any)" src/window.rs '        None => q.seat_kind() == SeatKind::Withdraw && q.target() == Some(o.id()) && seat::signed_by(o, q.signer()),' '        None => q.seat_kind() == SeatKind::Withdraw && q.target() == Some(o.id()),'
 plant "key in a room: an invitation or a reply is taken back only under the key that signed it (reply_back_by_key, proposal_back_by_key)" src/seat.rs '.filter(takes).any(|w| same_author(&near, &past, law, spec, w, q))' '.filter(takes).any(|w| { let _ = (&near, &past, law, spec); w.signer() == q.signer() })'
 plant "key in a room: an answer over a person's own list is taken back by another device (list_answer_back_by_person)" src/seat.rs '    if over.is_some_and(|o| is_self_kind(kind_of(law, &get, &o))) {
         return s == k;' '    if false && over.is_some_and(|o| is_self_kind(kind_of(law, &get, &o))) {
@@ -3151,13 +3155,11 @@ plant 'lone admit: any member holds and lands (any_member_concludes)' src/window
 ' '        && true
 '
 plant 'lone admit: an objection that has the landing in its past is counted (lone_late_objection_counts)' src/window.rs 'let conc: Vec<usize> = c.cs().iter().copied().filter(|&r| g.concurrent(r, l) && !late_but(r, &on)).collect();' 'let conc: Vec<usize> = c.cs().iter().copied().filter(|&r| (g.concurrent(r, l) || g.in_past(l, r)) && !late_but(r, &on)).collect();'
-plant "lone admit: an objection concurrent with the landing is not counted again (lone_concurrent_unread)" src/window.rs '                    && seated(*r, x.rows, x.past, law, spec, &voters, &duty_voters, &x.obj)
-' '                    && false
-'
+plant "lone admit: an objection concurrent with the landing is not counted again (lone_concurrent_unread)" src/window.rs '.filter(|r| answers_to(*r, p) && seated(*r, x.rows, x.past, law, spec, &voters, &duty_voters, &x.obj))' '.filter(|r| answers_to(*r, p) && false)'
 plant 'lone admit: a withdrawn objection no longer stops (lone_objection_withdrawal_read)' src/window.rs '        if self.assents {
 ' '        if self.assents || self.w.at_once.iter().any(|c| c.value == "raised" && c.over == Base::Others) {
 '
-plant 'lone admit: an objection stops every proposal for the person (lone_objection_any_proposal)' src/window.rs '            rows.iter().copied().filter(|q| q.win_kind() == Some(WinKind::Answer) && q.of() == Some(o.id())).collect(),
+plant 'lone admit: an objection stops every proposal for the person (lone_objection_any_proposal)' src/window.rs '            rows.iter().copied().filter(|q| answers_to(*q, o)).collect(),
             rows,
             &x.ballot_words(),' '            rows.iter().copied().filter(|q| q.win_kind() == Some(WinKind::Answer)).collect(),
             rows,

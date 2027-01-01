@@ -11804,7 +11804,8 @@ impl<'r, R: SeatRow + 'r> Persons<'r, R> {
         self.given.get(k).cloned().unwrap_or_else(|| self.near.member(k)) // (by the list, also for a key the room has seated as a machine)
     }
 
-    /// Whose the seat of `k` is for a LEAVING ([`leaves`]): [`Persons::member`], the device links beside the rows read too.
+    /// Whose the seat of `k` is, the device links beside the rows read too: for a leaving ([`leaves`]), and for a voice that only a link joins to a seat
+    /// ([`Persons::seat_voice`]). Else [`Persons::member`].
     fn seat_of(&self, k: &R::Key) -> R::Key {
         self.given.get(k).cloned().unwrap_or_else(|| self.far.as_ref().unwrap_or(&self.near).member(k))
     }
@@ -11894,12 +11895,12 @@ impl<'r, R: SeatRow + 'r> Persons<'r, R> {
         if let Some(x) = near.filter(|x| b.contains(x)) {
             return Some(x);
         }
-        let far = self.far.as_ref()?;
-        let x = self.voice_in(far, k)?;
+        let x = self.voice_in(self.far.as_ref()?, k)?;
         if b.contains(&x) {
             return Some(x);
         }
-        b.iter().find(|m| far.member(m) == x).cloned()
+        // (whose that other seat is, is read at the row that gives it, here too: a list that names a key later takes no seat that was given to a name)
+        b.iter().find(|m| self.seat_of(m) == x).cloned()
     }
 }
 
@@ -17277,7 +17278,12 @@ fn seat_rule_with<R: SeatRow, S: CutSpec<R>>(
                     return true;
                 }
                 let Some(room) = object_of(*t, &|i| by.get(i).copied()) else { return true };
-                if !community(&by, &room) {
+                // (the proposer's withdrawal of a request to add a key to a list of keys ends no seat, and names the request alone: "The proposer MAY withdraw its
+                // own open proposal, an addition or an eviction, since the proposal is its own row", CC 3.3.6.4)
+                let request = is_self_kind(kind_of(law, &|i| by.get(i).copied(), &room))
+                    && t.seat_kind() == SeatKind::Offer
+                    && !t.to().contains(r.signer());
+                if request || !community(&by, &room) {
                     return true;
                 }
                 let named: Vec<R::Id> = r

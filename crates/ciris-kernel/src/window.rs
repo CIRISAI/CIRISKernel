@@ -422,7 +422,7 @@ impl<'x, R: WindowRow, S: CutSpec<R>, D> Ctx<'x, R, S, D> {
         let yes = self.w.at_once.iter().find(|c| c.over == Base::All && c.out == "landed").map(|c| c.value.as_str());
         let cancel: BTreeSet<&str> =
             self.w.at_once.iter().filter(|c| c.over == Base::Others).map(|c| c.value.as_str()).collect();
-        let word = |a: &R| a.says().map(|s| canon(self.w, s.as_ref()));
+        let word = |a: &R| says_of(a).map(|s| canon(self.w, s));
         let said: Vec<String> = answers.iter().copied().filter(|a| a.signer() == t).filter_map(word).collect();
         let both = yes.is_some_and(|y| said.iter().any(|s| s == y)) && said.iter().any(|s| cancel.contains(s.as_str()));
         answers
@@ -795,7 +795,7 @@ fn table_outcome<R: WindowRow, S: CutSpec<R>, D>(
     // the person it was at its opener row, or the very key (it may have ended its key since: still its own)
     let is_wd = |a: &&R| {
         (opener_own.contains(&own(a.id(), a.signer())) || x.opener_signers.contains(a.signer()))
-            && a.says().is_some_and(|w| w.as_ref() == "withdraw")
+            && says_of(*a) == Some("withdraw")
     };
     let withdrawn = counted_opener.len() == 1 && answers.iter().any(is_wd);
     // a duty holder's single-signature answer (a value an at-once clause reads as one voice over a named scope,
@@ -806,7 +806,7 @@ fn table_outcome<R: WindowRow, S: CutSpec<R>, D>(
             duty.insert(cl.value.as_str(), &cl.over);
         }
     }
-    let duty_word = |a: &R| a.says().and_then(|s| duty.get(s.as_ref()).copied());
+    let duty_word = |a: &R| says_of(a).and_then(|s| duty.get(s).copied());
     let acted: BTreeSet<R::Key> = answers
         .iter()
         .copied()
@@ -824,7 +824,7 @@ fn table_outcome<R: WindowRow, S: CutSpec<R>, D>(
     let mut said: BTreeMap<R::Key, String> = BTreeMap::new();
     for (s, rs) in by {
         let heard = rs.iter().filter(|a| !moot(a));
-        if let Some(v) = ops::one(heard.filter_map(|a| a.says().map(|v| canon(w, v.as_ref())))) {
+        if let Some(v) = ops::one(heard.filter_map(|a| says_of(*a).map(|v| canon(w, v)))) {
             said.insert(s, v);
         }
     }
@@ -1010,7 +1010,21 @@ fn duties<'s, K>(scope: &str, ms: &'s BTreeSet<K>, none: &'s BTreeSet<K>) -> &'s
     }
 }
 
+/// Row `q` is an answer to opener `o`: an answer row that names it, or the opener's own withdrawal of its row, which says `withdraw` ([`says_of`]), since "the
+/// proposal is its own row" (CC 3.3.6.4, "The proposer's own withdrawal"). One by any other key "is no voice". The ONE place a window finds its answers. The
+/// reference is `window.answers_of`.
+fn answers_to<R: WindowRow>(q: &R, o: &R) -> bool {
+    match q.win_kind() {
+        Some(k) => k == WinKind::Answer && q.of() == Some(o.id()),
+        None => q.seat_kind() == SeatKind::Withdraw && q.target() == Some(o.id()) && seat::signed_by(o, q.signer()),
+    }
+}
+
+/// What answer `a` says ([`answers_to`]).
 fn says_of<R: WindowRow>(a: &R) -> Option<&str> {
+    if a.win_kind().is_none() && a.seat_kind() == SeatKind::Withdraw {
+        return Some("withdraw");
+    }
     a.says().map(|s| s.as_ref())
 }
 
@@ -1053,7 +1067,7 @@ fn voices_of<'r, R: WindowRow, T>(
     past: &dyn Fn(&R::Id, &R::Id) -> bool,
     w: &WindowSpec<T>,
 ) -> Vec<&'r R> {
-    let says = |a: &R, v: &str| a.says().is_some_and(|s| canon(w, s.as_ref()) == canon(w, v));
+    let says = |a: &R, v: &str| says_of(a).is_some_and(|s| canon(w, s) == canon(w, v));
     // a proposer's withdrawal is read only where exactly one counted voice signed the proposal
     let wd: Vec<&R::Id> = answers
         .iter()
@@ -1248,7 +1262,7 @@ fn rule_with<R: WindowRow, S: CutSpec<R>>(
     }
     let answers: Vec<&R> = voices_of(
         unwithdrawn_by(
-            rows.iter().copied().filter(|q| q.win_kind() == Some(WinKind::Answer) && q.of() == Some(o.id())).collect(),
+            rows.iter().copied().filter(|q| answers_to(*q, o)).collect(),
             &rows,
             &x.ballot_words(),
             says_of,
@@ -1725,13 +1739,8 @@ fn outcome_core<R: WindowRow, S: CutSpec<R>, D>(
     if ls.is_empty() {
         // no landing has concluded: a count that is met needs no clock and no concluder, so the table's at-once
         // outcome over the answers held is the outcome; short of it the window is open
-        let held: Vec<&R> = c
-            .cs()
-            .iter()
-            .copied()
-            .filter(|&r| g.row(r).win_kind() == Some(WinKind::Answer) && g.row(r).of() == Some(p.id()) && !late(r))
-            .map(|r| g.row(r))
-            .collect();
+        let held: Vec<&R> =
+            c.cs().iter().copied().filter(|&r| answers_to(g.row(r), p) && !late(r)).map(|r| g.row(r)).collect();
         let counted: Vec<&R> = c.cs().iter().copied().filter(|&r| !late(r)).map(|r| g.row(r)).collect();
         let held = unwithdrawn_by(held, &counted, &x.ballot_words(), says_of, &taken_by);
         let got =
@@ -1751,11 +1760,7 @@ fn outcome_core<R: WindowRow, S: CutSpec<R>, D>(
         let ans: Vec<&R> = conc
             .iter()
             .map(|&r| g.row(r))
-            .filter(|r| {
-                r.win_kind() == Some(WinKind::Answer)
-                    && r.of() == Some(p.id())
-                    && seated(*r, x.rows, x.past, law, spec, &voters, &duty_voters, &x.obj)
-            })
+            .filter(|r| answers_to(*r, p) && seated(*r, x.rows, x.past, law, spec, &voters, &duty_voters, &x.obj))
             .collect();
         let Some(rec) = lr.receipt().and_then(|x| g.idx(x)) else {
             said.push((l, None));
@@ -1781,11 +1786,7 @@ fn outcome_core<R: WindowRow, S: CutSpec<R>, D>(
             })
             .collect();
         inside.extend(tgt.iter().copied());
-        let in_past: Vec<&R> = mine
-            .iter()
-            .map(|&q| g.row(q))
-            .filter(|q| q.win_kind() == Some(WinKind::Answer) && q.of() == Some(p.id()))
-            .collect();
+        let in_past: Vec<&R> = mine.iter().map(|&q| g.row(q)).filter(|q| answers_to(*q, p)).collect();
         let mut answers = in_past.clone();
         answers.extend(ans);
         // a withdrawal of a ballot concurrent with the landing is recounted with it, as an answer is
@@ -1952,7 +1953,7 @@ fn lone_rule<R: WindowRow, S: CutSpec<R>>(
     // a withdrawn objection still stops the proposal: only a ballot is withdrawn, and this table has none
     let answers: Vec<&R> = voices_of(
         unwithdrawn_by(
-            rows.iter().copied().filter(|q| q.win_kind() == Some(WinKind::Answer) && q.of() == Some(o.id())).collect(),
+            rows.iter().copied().filter(|q| answers_to(*q, o)).collect(),
             rows,
             &x.ballot_words(),
             says_of,

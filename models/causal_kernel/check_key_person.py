@@ -1889,20 +1889,28 @@ FXMUT = [GS, GD1] + lone_evict("k1", "g1", False) + lone_evict("g1", "k1", False
 FXREF = [GS, GD1] + lone_evict("k1", "g1", True)
 FXSTR = [GS, GD1, R("lz", "note", "zz", ()), ST.unseat("ez", "g1", "zz", "self", "S", "group", ("d1",), head=("d1",), policy="self_roster_evict", counted="self",
                                                         cosigners=("k1",))]
+FXSTR2 = FXSTR + [add("az", "S", "zz", ("g1", "k1"), ("ez",))]                                     # and the list adds zz after that, the removal in the addition's past
 def _rotated_out(old):
     """k9 was rotated from `old`, and g1's list (g1, k1, k2) removes k9 by g1 and k2, citing the rotation: the old key is no voice of that row (the void of a rotation)."""
     return [GS, GD1, GD2, KE.rec("rt", "k9", 0, None, ("d2",), "user", succ_of=old), R("l9", "note", "k9", ("rt",)),
             ST.unseat("e9", "g1", "k9", "self", "S", "group", ("d2", "rt"), head=("d2",), policy="self_roster_evict", counted="self", cosigners=("k2",))]
 FXROT, FXROT2 = _rotated_out("k1"), _rotated_out("zz")
+# g1's list removes k9, which it never had; after that k1, a device of the list, is rotated into k9: the place it hands on came after the removal
+FXROT3 = [GS, GD1, GD2, R("l9", "note", "k9", ()),
+          ST.unseat("e9", "g1", "k9", "self", "S", "group", ("d2",), head=("d2",), policy="self_roster_evict", counted="self", cosigners=("k2",)),
+          KE.rec("rt", "k9", 0, None, ("e9",), "user", succ_of="k1")]
 LANDED_FX = [
     ("landed lone eviction, g1's row before it and in its past: its person", FXLAND, "person_at", "lb", "g1", None, False, "g1"),
     ("the same row's authored party: the end reaches it (it is among the end's ancestors)", FXLAND, "author", "lb", "g1", None, False, "g1"),
     # a list removes only a key it has had ("Three may revoke a key, and no other", CC 2.4.1.1): zz is on no list, and g1's list removes it, by its count
     ("a key of no list, removed by a list that never named it: its rows are its own", FXSTR, "author", "lz", "zz", None, False, "zz"),
     ("and it is not ended for that row", FXSTR, "evicted_at", "lz", "zz", None, False, False),
+    ("the same where that list adds the key after its removal: a place it gives later is none it had then", FXSTR2, "evicted_at", "lz", "zz", None, False, False),
+    ("and the key's earlier row is its own", FXSTR2, "author", "lz", "zz", None, False, "zz"),
     # a place that a rotation hands on is one the list gave: k1 was rotated into k9, and g1's list removes k9, citing the rotation (its void)
     ("the key that a listed device was rotated into, removed by that list: it is ended", FXROT, "evicted_at", "l9", "k9", None, False, True),
     ("the same where k9 was rotated from a key the list never had: it is not", FXROT2, "evicted_at", "l9", "k9", None, False, False),
+    ("the same where a listed device was rotated into k9 after that removal: it is not ended for its earlier row", FXROT3, "evicted_at", "l9", "k9", None, False, False),
     ("the same row's statement as g1: speaks for the person", FXLAND, "voice", "lb", "g1", "g1", False, ("speaks_for", "g1")),
     ("the landed eviction removes g1 from the person's live keys", FXLAND, "person_keys", None, "g1", None, False, ["k1"]),
     # a row of the target concurrent with the landing recounts the proposal: the target is no longer silent, the
@@ -2942,7 +2950,7 @@ PLANTS = ("one_head_unread", "two_records_two_rosters", "one_head_merges_rows", 
           "persons_unread", "base_by_key", "revoked_voice_kept", "seated_agent_speaks", "seated_end_gives_voice", "seated_resignation_read", "seated_key_own_seat", "kind_from_held", "lift_author_device", "genesis_unread",
           "fold_lift_by_key", "fold_author_by_key", "remover_counted_over", "opener_withdrawal_voter", "opener_withdrawal_by_key",
           "apart_by_key", "person_keys_by_offer", "nodes_by_offer", "nodes_two_owners_kept", "nodes_revocation_unread",
-          "evicted_genesis_speaks", "seated_key_founds", "stranger_evicts", "rotated_place_unread",
+          "evicted_genesis_speaks", "seated_key_founds", "stranger_evicts", "had_after_counts", "rotated_place_unread",
           "rebinding_unread", "landed_eviction_unread", "landed_add_unread", "landing_recount_unread", "landing_tt_read", "end_reach_at_landing", "answer_words_unread", "empty_head_concludes", "landing_head_stale_unread", "open_window_void_all", "gone_unstanding_unread", "voice_scope_self", "reseat_unread", "evicted_whole_key", "later_eviction_reseated", "day_always_passed",
           "self_founding_family", "line_order_unread",
           "claimed_cosigner_counted", "seat_voice_counted", "line_key_end_unread", "agent_by_seat_only", "person_key_lane_unread",

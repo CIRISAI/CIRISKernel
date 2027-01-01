@@ -6098,8 +6098,9 @@ def list_had(S, e, k):
     """The list that removal `e` is over HAD key k: k took a place on it, by a row that does not come after e. "The roster that seats it revokes it by its count"
     (CC 2.4.1.1, "Three may revoke a key, and no other"). So a list that never had a key ends nothing of it, whatever its own count says: not the key's word, not its
     leaf in a call group, and not what it owns. An addition beside the removal is one the removal ends (a merge keeps the key off the list). A place that a rotation hands on
-    is one the list gave: its void of a rotation ends the key that was rotated into. MUTATIONS stranger_evicts; rotated_place_unread."""
-    rows = [q for q in S.Cs if q["id"] != e["id"] and e["id"] not in S.anc[q["id"]]]
+    is one the list gave: its void of a rotation ends the key that was rotated into. MUTATIONS stranger_evicts; rotated_place_unread; had_after_counts (a place the
+    list gives the key after e is one it had)."""
+    rows = [q for q in S.Cs if q["id"] != e["id"] and ("had_after_counts" in MUT or e["id"] not in S.anc[q["id"]])]
     seen, todo = set(), [k]
     while todo:
         j = todo.pop()
@@ -6552,7 +6553,8 @@ def _member_rep(P, k, room=None):
     gives = [s for s in gives if not any(s is not q and past(s["id"], q["id"]) for q in gives)]
     if not gives: return x
     own = {g["id"] for g in P if g["signer"] == k and is_self_founding(g)} if "own_record_takes_seat" not in MUT else set()     # MUTATION: a record of its own, held beside, counts
-    if any(past(o, s["id"]) for o in own for s in gives): return k
+    # (MUTATION own_name_unread: clause 1 is not read, so a list that adds the key later can take a seat that was given to a name)
+    if "own_name_unread" not in MUT and any(past(o, s["id"]) for o in own for s in gives): return k
     for rows in ([[q for q in P if past(q["id"], s["id"])] for s in gives]                                            # the list, as the row that gives the seat knows it
                  + [[q for q in P if q["id"] not in own and (q["id"] not in ends or past(q["id"], s["id"]))] for s in gives]      # or as it was told later, less the key's ends
                  + [[q for q in P if q["id"] not in own]]):                                                                            # or as it stands (added after a removal)
@@ -6807,7 +6809,8 @@ def seat_voice(k, b, P, room=None, near=None, named=None):
     """The person of the base `b` (as_persons) key `k` speaks for, or None. With device links beside the past (LINKS): who it
     speaks for by the past alone, where that is in the base; else the seat its linked person holds, under that person's name
     or under another of its devices'. So a link that arrives can add a voice to a count and never takes one or merges two
-    (R3b of PERSONS_AND_DEVICES.md). MUTATION links_merge_seats: the base and the voices are read with the links.
+    (R3b of PERSONS_AND_DEVICES.md). Whose that other seat is, is read at the row that gives it (_member_rep), with the links too: a list that names a key later takes
+    no seat that was given to a name. MUTATIONS links_merge_seats: the base and the voices are read with the links; linked_voice_takes_seat: the room is not said.
     A key that a row of its vote's past has seated in the room as a machine is no voice of any count there, also where no list names it and a member's
     seat does (KEY_IN_ROOM.md 4; MUTATION seated_unlisted_votes: that key votes for the seat that names it)."""
     if room is not None and not MUT & {"agent_voice", "agent_in_roster"} and not ("seated_unlisted_votes" in MUT and rep_of(P, k) == k) and machine_here(P, near, room, k): return None
@@ -6819,7 +6822,7 @@ def seat_voice(k, b, P, room=None, near=None, named=None):
     if x is not None and x in b: return x
     x = rep_of(P, k, room=room, near=near)
     if x is None or x in b: return x
-    return min((m for m in b if m is not None and rep_of(P, m, True) == x), default=None)
+    return min((m for m in b if m is not None and rep_of(P, m, True, seat=None if "linked_voice_takes_seat" in MUT else room) == x), default=None)
 
 
 def person_for(k, base, P, by=None, obj=None, room=None, near=None, named=None):
@@ -8785,7 +8788,8 @@ def listed_as_person(P, k):
                 or not is_self_founding(g) or g["signer"] == k: continue
         if placing_kinds(a, [q for q in P if past(q["id"], a["id"])], k): continue
         over = lambda e: e["kind"] == "revoke" or (by.get(e.get("of")) or e if e["kind"] == "landing" else e).get("obj") == g["id"]
-        if not any(over(e) and not past(e["id"], a["id"]) for e in ends): return True
+        # (MUTATION taken_back_place_decides: a place that the list took back in that past decides all the same)
+        if "taken_back_place_decides" in MUT or not any(over(e) and not past(e["id"], a["id"]) for e in ends): return True
     return False
 
 
@@ -9435,6 +9439,10 @@ def seat_rule(r, P, past, table=None, other=None):
         # H4: a withdrawal of a seat over a community (a resignation, a laying down) names the newest counted changes
         # over the room in its own past among the rows it names (MUTATION resign_exempt: it need not)
         room = CP.object_of(t, by) if t["kind"] in ("offer", "accept") else None     # a seat's end, not a ballot's
+        # the proposer's withdrawal of a request to add a key to a list of keys ends no seat, and names the request alone: "The proposer MAY withdraw its own open
+        # proposal, an addition or an eviction, since the proposal is its own row" (CC 3.3.6.4). MUTATION request_withdrawal_needs_head: it must name the list's head
+        if room is not None and kind_of(by, room) in SELF_KINDS and t["kind"] == "offer" and r["signer"] not in t["to"] \
+                and "request_withdrawal_needs_head" not in MUT: return True
         if room is not None and room in by and community(by, room) and "resign_exempt" not in MUT:
             # (the rows a withdrawal names are no declared heads: the newest of them are read, as a count's heads)
             named = newest(tuple(n for n in r["names"] if n == room or (n in by and change(by[n], room, by))), past)
