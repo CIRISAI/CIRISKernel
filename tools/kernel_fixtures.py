@@ -860,8 +860,11 @@ def seat_cases():
     # a second guardian's step-down (issue 229): check_stepdown.py's cases, under the seat rule
     import check_stepdown as SDC
     cur["law"] = lawof(SDC)
+    # (the rows are check_age's, built for the age model. Its own fields are left out here: the seat rule reads none of them, and a key that no adapter
+    # of the crate's seat test reads fails `tests/adapter_keys.rs`, rightly)
+    age_own = ("band", "expires", "g_adult", "level", "subject", "supersedes", "w_says", "yes")
     for _cid, _name, rows, _sd, _gs in SDC.CASES:
-        record(rows, A.SEAT)
+        record([{k: v for k, v in r.items() if k not in age_own} for r in rows], A.SEAT)
     # a met count is final against its members (CC 2.7.5): check_counted_voice.py's cases, under the seat rule
     import check_counted_voice as CVC
     cur["law"] = lawof(CVC)
