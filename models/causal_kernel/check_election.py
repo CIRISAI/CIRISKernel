@@ -120,6 +120,13 @@ case("A10", "a ballot ranking four is void whole: B 2, C 2, a tie",
 _h = [wb("ba", "A", "B"), wb("bb", "B", "B"), wb("bc", "C", "C"), wb("bd", "D", "CAB"), wb("be", "E", "C")]
 case("A11", "a ballot ranking three counts", [G5, LM] + _h + [acc("ec", "C", ids(_h))] + WIN, MOD("C"), "R10")
 
+# two acceptances of one election by C over the same set are one seat (R23, C4): C's withdrawal of either ends C's seat, not half of it
+# (twin_withdrawal_unread, #220)
+_tw = [G5, LM] + NH5 + [acc("ec", "C", NIDS5), acc("ec2", "C", NIDS5)] + WIN
+case("A12c", "two acceptances by C over the same set seat C once", _tw, MOD("C"), "R23")
+case("A13c", "C withdraws one of the two acceptances: C holds nothing (equal sets are one seat)",
+     _tw + [ST.withdraw("wec", "C", "ec", ("ec",))], NOMOD("C"), "R23")
+
 # B. one ballot a person: D has a device key d2
 SD = ST.offer("SD", "D", ("D",), "self", "@", "self")
 D2 = ST.offer("ad2", "D", "d2", "self", "SD", "group", ("SD",), head=("SD",), policy="self_roster_add", counted="self",
@@ -600,6 +607,7 @@ case("L02", "a voice whose room keys say two things says nothing: B 2, C 2",
 # ---- the plants: (name, the break (a seat.MUT name or a tuple), the rule it breaks) --------------------------------------
 PLANTS = [
     ("floor_two", "floor_two", "R12 the floor fixed at two"),
+    ("twin_withdrawal_unread", "twin_withdrawal_unread", "R23 equal sets are one seat: a withdrawal of one ends it"),
     ("floor_named", "floor_named", "R12 the floor read over the roster, leavers in it"),
     ("decliner_no_vote", "decliner_no_vote", "R22 a decliner's ballot dropped"),
     ("leaver_votes", "leaver_votes", "R13 a leaver's ballot counted"),
