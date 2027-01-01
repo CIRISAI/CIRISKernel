@@ -2894,6 +2894,8 @@ LOCK_TABLE = {
     "decline":         (True,  "a decline of the election"),
     "acceptance":      (True,  "the election's acceptance"),
     "window_row":      (True,  "a window:held or window:landed row of the election"),
+    "fallback_window": (True,  "a window:held or window:landed row of the members' fallback on a report (CC 4.5.13: what the members' vote concludes takes effect)"),
+    "other_window":    (False, "a window:held or window:landed row of any other window of the room (an invitation's, a seat's end): stopped, and it does not land after the lock"),
     "resignation":     (True,  "a member's resignation (a lock traps nobody)"),
     "own_withdrawal":  (True,  "a person's withdrawal of their own row"),
     "admit":           (False, "an admission to the roster (member, agent)"),
@@ -2909,13 +2911,46 @@ LOCK_TABLE = {
 }
 
 
+def window_opener(r, by):
+    """The row that opens the window a `window:held` or `window:landed` row r belongs to, or None: a held row of a seat's end names the seating
+    row (`seat`); a landing of one names its held row; a window of the window table names its opener (`of`). For a reading that holds no `by`, none."""
+    if by is None: return None
+    if r["kind"] == "eland": r = by.get(r.get("held")) or by.get(r.get("of")) or r
+    if r.get("seat") is not None: return by.get(r["seat"])
+    return by.get(r.get("of"))
+
+
+def window_room(r, by):
+    """The room a `window:held` or `window:landed` row r belongs to, or None: an election's window is its election id's room (`("election", room, tips)`),
+    any other window its opener's object."""
+    h = (by.get(r.get("held")) or r) if (by is not None and r["kind"] == "eland") else r
+    if h.get("eid") is not None: return h["eid"][1]
+    return (window_opener(r, by) or {}).get("obj")
+
+
+def window_class(r, by=None):
+    """The class (LOCK_TABLE) of a `window:held` or `window:landed` row, the table's cell `window:{state}` in its three acts (CC 4.5.13, "What the lock
+    reaches"): the election's ballot window and a candidate's grace `window_row`; the members' fallback on a report `fallback_window`; any other window
+    of the room `other_window`. MUTATIONS lock_window_all_exempt (every window row of the room exempt: the crate's reading before 0.20), lock_fallback_stopped."""
+    if "lock_window_all_exempt" in MUT: return "window_row"
+    if r["kind"] in ("ewin", "eland"):
+        h = by.get(r.get("held")) if (by is not None and r["kind"] == "eland") else r
+        if h is None: return "window_row" if r.get("eid") is not None else "other_window"
+        if h.get("eid") is not None: return "other_window" if "lock_election_window_stopped" in MUT else "window_row"   # an election's window
+        return "other_window"                                                        # a seat's end's is another
+    o = window_opener(r, by)
+    if o is not None and o.get("window") == "moderation_fallback":
+        return "other_window" if "lock_fallback_stopped" in MUT else "fallback_window"
+    return "other_window"                                                            # an invitation's window, any window of the table
+
+
 def lock_class(r, by=None):
     """The class (LOCK_TABLE) of row r over a room, or None for a row that is no act of the room."""
     k = r["kind"]
     if k == "keeps": return "other_count" if "lock_keeps_stopped" in MUT else "keeps"       # MUTATION lock_keeps_stopped
     if k == "ballot": return "ballot"
     if k == "decline" and r.get("of") is not None and "answers" not in r: return "decline"
-    if k in ("ewin", "eland"): return "window_row"
+    if k in ("ewin", "eland", "receipt", "landing"): return window_class(r, by)
     if k == "withdraw": return "resignation" if resigns(r) else "own_withdrawal"
     if k == "proposal" and r.get("obj") is not None: return "admit_proposal"        # a proposal of an admission: stopped, and it does not land later
     if k == "accept" and by is not None and r.get("answers") in by and by[r["answers"]]["kind"] == "proposal":
@@ -3142,6 +3177,7 @@ def lock_blocks(r, P, past, by):
     c = lock_class(r, by)
     if c is None or LOCK_TABLE[c][0] or (c in ("admit", "admit_proposal", "admit_acceptance") and "lock_admit_exempt" in MUT): return False
     obj = r.get("obj") if r.get("obj") is not None else (by.get(r.get("of")) or by.get(r.get("answers")) or {}).get("obj")
+    if obj is None and r["kind"] in ("ewin", "eland", "receipt", "landing"): obj = window_room(r, by)      # a window row: its room
     if obj is None or obj == r["id"] or obj not in by: return False
     return room_locked(P, obj, by)
 
@@ -9535,6 +9571,7 @@ def seat_rule(r, P, past, table=None, other=None):
         return True
     if k == "cosign":
         return True
+    if k in ("ewin", "eland", "receipt", "landing") and lock_blocks(r, P, past, by): return False      # `community_locked`: a window of the room (CC 4.5.13)
     if family(r) in LONE_ACTS:
         return lone_act_rule(r, P, past)
     if family(r) == "content_class" and second_bite(r, P, past): return False      # CC 4.5.13: no second bite
@@ -10356,6 +10393,7 @@ def lists_of(Q, members):
 LOCK_FAMILY = {
     "ballot": ("ballot:moderator", None), "decline": ("ballot:moderator_decline", None),
     "acceptance": ("ballot:moderator_acceptance", None), "window_row": ("window:{state}", "the ballot window and a candidate's grace"),
+    "fallback_window": ("window:{state}", "the members' fallback on a report"), "other_window": ("window:{state}", "any other window of the room"),
     "resignation": ("membership:{stage}", "resignation"), "own_withdrawal": ("membership:{stage}", "withdrawal of one's own row"),
     "admit": ("membership:{stage}", "proposal"), "admit_proposal": ("membership:{stage}", "proposal"), "admit_acceptance": ("membership:{stage}", "acceptance of an admission"),
     "report_vote": ("ballot:moderation_action", None), "keeps": ("membership:{stage}", "keeps"), "duty_confer": ("duty_seat:end", None), "duty_end": ("duty_seat:end", None),

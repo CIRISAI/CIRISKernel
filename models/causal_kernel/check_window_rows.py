@@ -63,6 +63,7 @@ sys.path.insert(0, HERE)
 import window as WN  # noqa: E402
 
 CK, K = WN.CK, WN.K
+WN.ST.LAW_LOCK[0] = "not_read"      # law.lock: these worlds test the count of a window; the lock has its own checks (check_lock_windows.py)
 LEDGER = "CIRISConstitution#221"
 
 OPEN = (
