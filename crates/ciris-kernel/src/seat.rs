@@ -11482,7 +11482,8 @@ fn seats_given<R: SeatRow, S: CutSpec<R>>(
     let mut out = BTreeMap::new();
     // (the cheap test first: no list of keys; no row that could end a place on one, and no key that two lists name)
     let may_end = |q: &&R| q.seat_kind() == SeatKind::Unseat || q.landing().is_some() || q.key_revocation().is_some();
-    let twice: BTreeSet<&R::Key> = near.rosters.keys().filter(|k| near.named(k).len() > 1).collect();
+    let twice: BTreeSet<&R::Key> =
+        near.rosters.iter().filter(|(k, gs)| gs.len() > 1 && near.named(k).len() > 1).map(|x| x.0).collect();
     if near.founders.is_empty() || (twice.is_empty() && !rows.iter().any(may_end)) {
         return out;
     }
