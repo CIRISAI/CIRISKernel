@@ -241,7 +241,11 @@ bytes (the crate cannot see them; `key_end::bytes_retained` and `withdraws::kept
   new key record for an unchanged `holders` identity reference outside a recovery (WIRE_MAP G43); the kernel sees
   keys, not identity references, and reads a declared rotation only where the old key signs and the new key is new
   to every predecessor (a "rotation" onto a key a predecessor seats is a removal). A real removal of the holder on
-  another tip takes the rotated key out of the fold too. **Caller duty:** that the new key's record is of the same
+  another tip takes the rotated key out of the fold too. A holder that one tip RECOVERED is common to tips whose
+  charters differ too, in force under the recovered key alone (the key the recovery retired is out); nothing new is
+  passed for it, `Root::in_force` answers it (CC 3.2 T6; the holder then counts in `holder_at`). A statement under a key
+  its own holder revoked with no bound counts in no later bundle, so it makes that holder no double signer: pass every
+  revocation row, as before. **Caller duty:** that the new key's record is of the same
   identity as the old (its `iss` the holder's identity reference) is the store's to check; the kernel cannot (WIRE_MAP
   G43).
 - The old key's halt beside an unjoined rotation takes hold (the sibling still seats the holder at it). The holder's
