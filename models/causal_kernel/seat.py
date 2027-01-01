@@ -2817,7 +2817,7 @@ def lift_base(r, P, past, by):
     return mem & mr, vot & vr
 
 
-def lift_count(r, P, past, by):
+def lift_count(r, P, past, by, to=lambda ks: ks):
     """The overturn's count (window.py, moderation_overturn) over the objections a re-seating row names: a strict
     majority of the members at the head, the removal's author apart and the key seated apart (each no voice, and
     not counted over); never fewer than two."""
@@ -2827,7 +2827,7 @@ def lift_count(r, P, past, by):
     # (KP1). A lift restores: the key held its `agent` seat at the head the removal names (lone_removal), so a
     # moderator's "removal" of a key never seated, and a strict majority's objections, admit nothing past the room's
     # own protocol; the key removed is an agent's, no voice and not counted over
-    mem, vot = lift_base(r, P, past, by)
+    mem, vot = map(to, lift_base(r, P, past, by))         # (`to`: whom a reader who asks again holds it to, _count_under)
     author = lifted(r, by)["signer"]
     # the author's own keys are the author (KP1): base and objections by person, the author apart by person
     # (MUTATION lift_author_device, author_voice: the author's keys voices of it; lift_over_all: the author counted over)
@@ -4408,47 +4408,15 @@ class Seats:
                 # removal beside it takes no vote from it. MUTATION fold_seated_base_self: it is counted again
                 if "fold_seated_base_self" not in MUT and kind_of(S.by, r["obj"]) in SELF_KINDS: continue
                 P = [q for q in S.Cs if q["id"] in S.anc[off]]
-                past = lambda a, b: a in S.anc.get(b, ())
-                f = in_force(r, {q["id"]: q for q in P})
+                by = {q["id"]: q for q in P}
+                f = in_force(r, by)
                 if f is REFUSED: return False
-                if "all" in f:                                       # joined policies: a record change, no seat
-                    continue
+                if "all" in f: continue                              # joined policies: a record change, no seat
                 r = dict(r, **f)                                     # the count reads the policy in force
                 over, counted = r["obj"], r.get("counted", "member")          # H2: no `over`
                 if (over, counted) == (o, s): ok = seated if "one_step" not in MUT else (union - out_keys)
-                else: ok = self.tips_fold(counted, over)                 # another scope's own fold; None: one tip there
-                mem = counted_keys(P, past, over, r.get("head", ()), counted)[0] - count_left(P, past, over, counted)
-                if ok is not None: mem = mem & ok
-                key_mem = mem
-                # an admission that a lone removal binds is counted here as the seat rule counted it: the authors apart, two voices at least (MUTATION
-                # fold_binding_unread: the authors counted over, so the admission falls at two tips)
-                authors = () if "fold_binding_unread" in MUT else removal_binding(r, P, past, {q["id"]: q for q in P})
-                mem, yes = count_persons(P, over, key_mem, voices(r, P), acts=authors, past=past)
-                if authors and len(yes) < 2 and "binding_floor_unread" not in MUT: return False
-                if is_election(r) and "fold_ranked_counted" not in MUT:
-                    continue                    # an election's acceptance is read by its set alone (beaten, the seat rule)
-                if r.get("policy") in DUTY_POLICY:
-                    if not duty_count(r, P, yes, mem): return False
-                elif (lambda a: a[0] == "lift" if a is not None else K.rule(POLICY, r.get("policy"), ("unknown",))[0] == "lift")(
-                        act_of(r, {q["id"]: q for q in P}, r.get("obj") not in {q["id"] for q in P}) if BOUND else None):
-                    # a re-seating (its act the lift): its voices are the objections it names, over the members the fold seats
-                    v = lift_voices(r, P, past, {q["id"]: q for q in P}) or frozenset()
-                    # its objections and the members by person over the base at both heads (lift_base), the author
-                    # apart by person (KP-A; MUTATION fold_lift_by_key: the objections and the author read by key over
-                    # the persons; fold_author_by_key: the author taken out by key before the base is read by person)
-                    author = lifted(r, S.by)["signer"] if v else None
-                    if v: key_mem = key_mem & lift_base(r, P, past, {q["id"]: q for q in P})[0]
-                    if "fold_lift_by_key" in MUT:
-                        yes = v & mem
-                        if v: mem = mem - {author}
-                    elif "fold_author_by_key" in MUT:
-                        mem, yes = count_persons(P, over, key_mem - ({author} if v else set()), v)
-                    else:
-                        mem, yes = count_persons(P, over, key_mem, v, nears=objection_rows(r, P, past, v), acts=(lifted(r, S.by),) if v else (), past=past)
-                    if not room_count(yes, mem): return False
-                elif not count_of(r.get("policy"), True, r.get("to", ()), mem, yes, r.get("need"), r.get("weights"),
-                                  signed=voices(r, P)):
-                    return False
+                else: ok = self.tips_fold(counted, over)             # another scope's own fold; None: one tip there, and everybody at the heads counts
+                if not _count_under(r, P, lambda a, b: a in S.anc.get(b, ()), by, again=(ok,)): return False
             return True
 
         memo[(s, o)] = common                                   # a count over this scope asked meanwhile reads the common keys
@@ -9055,19 +9023,23 @@ def count_met(r, P, past, table=None):
     return _count_under(dict(r, **f), P, past, by, table)
 
 
-def _count_under(r, P, past, by, table=None):
-    """count_met's count, r carrying the policy in force (in_force) in place of the one it states."""
+def _count_under(r, P, past, by, table=None, again=None):
+    """count_met's count, r carrying the policy in force (in_force) in place of the one it states. `again`: a row that has concluded is asked again by a reader
+    who seats fewer (the fold at several tips), and is held to those, `again[0]` (None: to everybody at its heads). What no voice decides was settled at the
+    row's own past and is not asked a second time: an election's set, and in an infrastructure room the count of its active founders and two founders'
+    amendments beside each other (CC 3.2 T6, CC 2.7.8)."""
     k, heads = r["kind"], r.get("head", ())
+    to = lambda ks: ks if again is None or again[0] is None else ks & again[0]
     # the lift is told by its act where the object has a kind (act_of), by its policy otherwise
     a = act_of(r, by, r.get("obj") is not None and r.get("obj") not in by) if BOUND else None
     if (a[0] == "lift" if a is not None else K.rule(table or POLICY, r.get("policy"), ("unknown",))[0] == "lift"):
-        return lift_count(r, P, past, by)
+        return lift_count(r, P, past, by, to)
     # H2: a counted row is counted over its own object (MUTATION over_read: over `over`, the field before 0.5.0)
     obj = r.get("over", r["obj"]) if "over_read" in MUT else r["obj"]
-    mem, vot = count_base(P, past, obj, heads, r.get("counted", "member"))
+    mem, vot = map(to, count_base(P, past, obj, heads, r.get("counted", "member")))
     vot = vot - r.get("void_voices", frozenset())    # voices voided by a concurrent counted removal (contested_out)
     if "stranger_assent" in MUT and self_roster_change(r): vot = vot | answer_keys(r)[0]   # MUTATION: a non-key's assent counts
-    if r.get("infra_mn") is not None:
+    if r.get("infra_mn") is not None and again is None:
         m, n = r["infra_mn"]
         # CC 2.7.8's wait for founders' amendments: two concurrent ones are concurrent versions of the record. Until a
         # version names both (and restates the word for the founders it leaves), no founders' count concludes over a
@@ -9153,6 +9125,7 @@ def _count_under(r, P, past, by, table=None):
     if r.get("floor") is not None and len(yes - frozenset(r.get("to", ()))) < r["floor"]: return False
     if K.rule(table or POLICY, r.get("policy"), ("unknown",))[0] == "ranked":
         # the election's acceptance: its electorate is the roster at the head it names, its count its own set's (election_count)
+        if again is not None and "fold_ranked_counted" not in MUT: return True
         return election_count(r, P, past, by)
     if r.get("policy") in DUTY_POLICY: return duty_count(r, P, yes, mem)
     # the recall is told by its act where the binding reads one (act_of: an unseat of a duty counted over the

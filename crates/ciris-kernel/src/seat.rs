@@ -1734,7 +1734,7 @@ fn door_met<R: SeatRow, S: CutSpec<R>>(
         *local.recount_heads.borrow_mut() = Some(h.to_vec());
     }
     let cache = heads.map(|_| &local);
-    fs.iter().filter(|f| f.body == Some(door)).any(|f| count_under(p, law, spec, cache, f, void))
+    fs.iter().filter(|f| f.body == Some(door)).any(|f| count_under(p, law, spec, cache, f, void, HeldTo::Own))
 }
 
 /// The bodies (`counted` values) a row sits on for the readers of its line (rule 4, head work, the tips): its own
@@ -7365,61 +7365,14 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
                 let anc: Vec<usize> = in_past_of(g, self.c.cs().iter().copied(), i);
                 let p = Past::new(g, i, &anc);
                 let Some(obj) = r.obj() else { return false };
-                let over = obj; // H2: a counted row is counted over its own object
                 let counted = r.counted().map(|c| c.as_ref()).unwrap_or("member");
-                let ok = if over == *o && counted == s { Some(seated.clone()) } else { self.tips_fold(counted, &over) };
-                let mut mem = count_members_with(&p, self.law, self.spec, Some(&members));
-                if let Some(ok) = ok {
-                    mem.retain(|m| ok.contains(m));
-                }
+                let of_seated =
+                    if obj == *o && counted == s { Some(seated.clone()) } else { self.tips_fold(counted, &obj) };
                 let Ok(fs) = policy_in_force(self.law, self.spec, &p, r) else { return false };
                 // joined policies are a change of the record's, which seats no key
                 let [f] = fs.as_slice() else { return true };
-                let pol = f.pol;
-                // a re-seating's voices (its act the lift) are the objections it names, counted over the members
-                // the fold seats
-                let (judged, v, os): (Vec<&R>, _, _) = if is_lift(self.law, &|i| p.get(i), r, pol) {
-                    let Some((removal, os)) = lift_objections(&p, self.law, self.spec, Some(&members)) else {
-                        return false;
-                    };
-                    // the base: the persons at both the removal's head and the lift's own heads ([`lift_base`]);
-                    // the removal's author apart by person (the key removed is an agent's: in no count)
-                    let base = lift_base(&p, self.law, self.spec, &over, Some(&members));
-                    mem.retain(|m| base.contains(m));
-                    (alloc::vec![removal], BTreeSet::new(), Some(os))
-                } else {
-                    // an admission of an agent's key a lone removal of it binds (R4): the authors apart, by person
-                    (removal_binding(&p, self.law, self.spec, Some(&members)), voices_with(r, &p, self.spec), None)
-                };
-                if pol == Some(Policy::DutyConfer) && mem.len() < 2 && lone_offer_stands(self.law, &p, r, &mem) {
-                    return false;
-                }
-                match pol {
-                    Some(Policy::Ranked) => true, // an election's ballots are read by the seat rule alone
-                    _ => {
-                        // the threshold and the weights in force (the record's under the room's protocol)
-                        let wr: &R = f.weights.unwrap_or(r);
-                        let rows: Vec<&R> = p.rows().collect();
-                        // (the counted row's own past. A lift's voices are votes on rows of their own, each read there: [`lift_votes`])
-                        let pp = if is_lift(self.law, &|i| p.get(i), r, pol) {
-                            Persons::over(&rows, self.law, self.spec, Some(&over), kv_of::<R, _>(self.spec))
-                        } else {
-                            Persons::of_row(&rows, self.law, self.spec, &over, Some(r), None)
-                        };
-                        let less: Vec<R::Key> =
-                            judged.iter().flat_map(|x| act_author(&p, self.law, self.spec, &pp, x)).collect();
-                        let (mem, v) = match &os {
-                            Some(os) => lift_votes(&p, self.law, self.spec, &pp, &mem, os, &less),
-                            None => pp.count_less(&mem, &v, None, &less),
-                        };
-                        if os.is_none() && !judged.is_empty() && v.len() < 2 {
-                            return false; // a bound admission needs two voices (R4)
-                        }
-                        count_of(pol, true, r.to(), &mem, &v, f.need, |x| {
-                            wr.weights().iter().find(|(w, _)| w == x).map_or(0, |(_, n)| *n)
-                        })
-                    }
-                }
+                let held = HeldTo::Again(of_seated.as_ref());
+                count_under(&p, self.law, self.spec, Some(&members), f, &BTreeSet::new(), held)
             })
         };
         // a count over this scope asked meanwhile reads the common keys
@@ -16957,13 +16910,25 @@ fn count_met_void<R: SeatRow, S: CutSpec<R>>(
     let Ok(fs) = policy_in_force(law, spec, p, p.row()) else { return false };
     // a union row (CC 4.5.13: "either count") is met where any of its parts is; every other row's parts, all
     if fs.iter().any(|f| f.body.is_some()) {
-        fs.iter().any(|f| count_under(p, law, spec, cache, f, void))
+        fs.iter().any(|f| count_under(p, law, spec, cache, f, void, HeldTo::Own))
     } else {
-        !fs.is_empty() && fs.iter().all(|f| count_under(p, law, spec, cache, f, void))
+        !fs.is_empty() && fs.iter().all(|f| count_under(p, law, spec, cache, f, void, HeldTo::Own))
     }
 }
 
-/// [`count_met`]'s count under one policy in force `f`.
+/// Whom a count is held to ([`count_under`]).
+#[derive(Clone, Copy)]
+enum HeldTo<'a, K> {
+    /// The row is judged at its own past: everybody at the heads it names.
+    Own,
+    /// A row that has concluded is asked again by a reader who seats fewer, the fold at several tips: the keys it seats, or everybody at the heads where it gives
+    /// no set. What no voice decides was settled at the row's own past and is not asked a second time: an election's set, and in an infrastructure room the
+    /// count of its active founders and two founders' amendments beside each other (CC 3.2 T6, CC 2.7.8).
+    Again(Option<&'a BTreeSet<K>>),
+}
+
+/// [`count_met`]'s count under one policy in force `f`, held to `held`: the ONE count of a counted row, for the seat rule and for the fold. The reference is
+/// `seat._count_under`.
 fn count_under<R: SeatRow, S: CutSpec<R>>(
     p: &Past<'_, '_, R>,
     law: &SeatLaw,
@@ -16971,8 +16936,16 @@ fn count_under<R: SeatRow, S: CutSpec<R>>(
     cache: Option<&MembersAt<R>>,
     f: &InForce<'_, R>,
     void: &BTreeSet<R::Key>,
+    held: HeldTo<'_, R::Key>,
 ) -> bool {
     let r = p.row();
+    let again = matches!(held, HeldTo::Again(_));
+    let of = |mut ks: BTreeSet<R::Key>| {
+        if let HeldTo::Again(Some(seated)) = held {
+            ks.retain(|k| seated.contains(k));
+        }
+        ks
+    };
     let is_offer = r.seat_kind() == SeatKind::Offer;
     // a roster merge counted at one tip seats no key of its own there (merge_concludes)
     let merging = cache.is_some_and(|c| c.merge_tip.borrow().is_some());
@@ -16987,7 +16960,7 @@ fn count_under<R: SeatRow, S: CutSpec<R>>(
         let Some((removal, os)) = lift_objections(p, law, spec, cache) else { return false };
         // the members are persons: the key removed is an agent's, no voice and not counted over; the base is the
         // persons at both heads ([`lift_base`])
-        let mem = lift_base(p, law, spec, &obj, cache);
+        let mem = of(lift_base(p, law, spec, &obj, cache));
         // the author is not among the members the majority is taken of, and its own keys are the author: the
         // objections and the members by person, the author apart by person
         let rows: Vec<&R> = p.rows().collect();
@@ -16997,8 +16970,8 @@ fn count_under<R: SeatRow, S: CutSpec<R>>(
     }
     if pol == Some(Policy::Ranked) {
         // the election's seating (C1 to C5): its electorate read at its election's vacancy, not at a head
-        if !is_offer {
-            return false;
+        if !is_offer || again {
+            return again;
         }
         // the election's own rule, over the acceptance's concluded causal past alone (`vote`): the adopter answers it
         let sub = concluded_in(p.order(), p.rows().chain(core::iter::once(r)));
@@ -17008,8 +16981,8 @@ fn count_under<R: SeatRow, S: CutSpec<R>>(
         // a reader's line, void and seat ends decide nothing here, so nothing is left untaken
         return spec.election_counts(&sub, law, ri, &past, &BTreeSet::new());
     }
-    let mut mem = count_members_in(p, law, spec, cache, f.body);
-    if let Some((m, n)) = f.infra {
+    let mut mem = of(count_members_in(p, law, spec, cache, f.body));
+    if let Some((m, n)) = f.infra.filter(|_| !again) {
         // CC 2.7.8's wait for founders' amendments: two concurrent ones are concurrent versions of the record. Until a
         // version names both (and restates the word for the founders it leaves), no founders' count concludes over a
         // past holding both; that version is itself a founders' amendment, counted at the present M over the
