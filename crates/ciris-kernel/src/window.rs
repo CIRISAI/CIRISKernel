@@ -729,13 +729,21 @@ fn table_outcome<R: WindowRow, S: CutSpec<R>, D>(
     let machines: BTreeSet<R::Key> =
         answers.iter().filter(|a| seated_at(a.id(), a.signer())).map(|a| a.signer().clone()).collect();
     let voice_on = |rid: &R::Id, k: &R::Key| -> Option<R::Key> {
-        let v = match persons_at(rid, k).voice(k) {
-            Some(p) if p != *k && seated_at(rid, k) => Some(k.clone()),
-            v => v,
-        };
-        // a row that states an author other than who its signer signs as is nobody's ([`SeatRow::author`])
+        let at = persons_at(rid, k);
+        let v = at.voice(k);
+        // the author the row states, where `k` is its signer ([`SeatRow::author`]): whose it is then, `lists_at_row` says
         let stated = by_id.get(rid).filter(|r| !pp.keys() && r.signer() == k).and_then(|r| r.author());
-        v.filter(|v| stated.is_none_or(|a| a == v))
+        let itself = |v: R::Key| Some(v).filter(|v| stated.is_none_or(|a| a == v));
+        match (v, stated) {
+            (Some(v), _) if v == *k => itself(v),
+            (Some(_), _) if seated_at(rid, k) => itself(k.clone()),
+            (_, Some(a)) if a == k => {
+                let near: Vec<&R> = x.rows.iter().copied().filter(|q| (x.past)(q.id(), rid)).collect();
+                at.voice_naming(&seat::listed_by(&near, x.law, x.spec, k), k, a)
+            }
+            (_, Some(a)) => at.voice_naming(&seat::Listed::unasked(), k, a),
+            (v, None) => v,
+        }
     };
     // a family's lone admission: the others are the members but the PROPOSER'S PERSON, whichever of their keys signed the proposal
     // (CC 3.3.4, "any other member")

@@ -589,6 +589,10 @@ CASES += [
 ]
 
 
+def ln_(r, *more): return dict(r, names=tuple(dict.fromkeys(tuple(r["names"]) + LN + more)))
+SM2_, W12_ = SM2, W12                # m2's list, and w on m1's and on m2's
+
+
 def device_leaves(removal, signers=("m1", "m2", "m3")):
     """m1's second device signs m1's leaving, and m1 takes that device off the list: beside the leaving (`beside`), or knowing of it (`after`); or not at all.
     Then `signers` admit y by a row that has both in its past: three of five with m1, two of four without."""
@@ -609,15 +613,139 @@ CASES += [
 
 ADDZ = ST.offer("adz", "m1", "z", "self", "Sm1", "group", ("am1b",), head=("am1b",), policy="self_roster_add", counted="self", cosigners=("z", "m1b", "AG"))      # m1's list adds z
 ZIN = CR.admit("zi", "z", M, ("ag",))                                              # the room admits z, which no list names, as a member
+ZOWN = ST.offer("rz", "z", ("z",), "self", "@", "self")                              # z's own identity: the founding record of its own list
 CASES += [
-    ("z, a member on no list, leaves and says so itself; beside that m1 puts z on m1's list: z's own leaving, and m1 stays",
-     BASE + [ZIN, iss(ST.resignation("r", "z", "g", ("zi",)), "z"), ADDZ], {"r": T, "adz": T}, {("z", "member"): F, ("m1", "member"): T}),
-    ("the same where the leaving knows that z is on m1's list, and still names z: nobody's, and both stay",
-     BASE + [ZIN, ADDZ, iss(ST.resignation("r", "z", "g", ("zi",), ("adz",)), "z")], {}, {("z", "member"): T, ("m1", "member"): T}),
+    ("z, a member with an identity of its own, leaves and says so itself; beside that m1 puts z on m1's list: z's own leaving, and m1 stays",
+     BASE + [ZOWN, dict(ZIN, names=tuple(ZIN["names"]) + ("rz",)), iss(ST.resignation("r", "z", "g", ("zi",)), "z"), ADDZ], {"r": T, "adz": T}, {("z", "member"): F, ("m1", "member"): T}),
+    ("the same where no row of z's names that identity, and the reader holds it: z's own, and m1 stays",
+     BASE + [ZOWN, ZIN, iss(ST.resignation("r", "z", "g", ("zi",)), "z"), ADDZ], {"r": T}, {("m1", "member"): T}),
+    ("z has no identity of its own, so it is a device of whoever's list has it, also where the leaving does not name the list: m1's leaving, and both seats end",
+     BASE + [ZIN, iss(ST.resignation("r", "z", "g", ("zi",)), "z"), ADDZ], {"r": T, "adz": T}, {("z", "member"): F, ("m1", "member"): F}),
+    ("the same where z had an identity of its own before, and the leaving knows that z is on m1's list and still names z: z's own, from the seat of that name, and m1 stays",
+     BASE + [ZOWN, dict(ZIN, names=tuple(ZIN["names"]) + ("rz",)), ADDZ, iss(ST.resignation("r", "z", "g", ("zi",), ("adz",)), "z")], {"r": T}, {("z", "member"): F, ("m1", "member"): T}),
+    ("z has no such record, and the leaving knows the list: it is read as if it named m1, and both seats end",
+     BASE + [ZIN, ADDZ, iss(ST.resignation("r", "z", "g", ("zi",), ("adz",)), "z")], {"r": T}, {("z", "member"): F, ("m1", "member"): F}),
     ("it names m1 there: m1's leaving, and both seats end", BASE + [ZIN, ADDZ, iss(ST.resignation("r", "z", "g", ("zi",), ("adz",)), "m1")], {"r": T},
      {("z", "member"): F, ("m1", "member"): F}),
     ("m1's second device leaves for m1 and names m1, but not the list, which the reader holds: m1's", BASE + [iss(resign("r", "m1b", names=()), "m1")], {"r": T},
      {("m1", "member"): F, ("m2", "member"): T}),
+]
+
+
+# ---- a device signs a room's row under its OWN name (2a, rule 1) ------------------------------------------------------------------------------------
+# Older producers signed every row as the signing key. "A reader that holds one reads it as it reads a statement of the key signed as the identity" (CC 2.6.1.7): each act
+# of m1b, m1's second device, is m1's, whether its row names nobody, m1, or m1b itself. But a key that had an identity of its own before the list took it in signs under
+# that one: nobody's here.
+def by_name(rows, i, who): return [iss(r, who) if r["id"] == i else r for r in rows]
+N1X = [ST.offer("Sn1x", "n1", ("n1",), "self", "@", "self"),                       # n1's list, and n1x on it
+       ST.offer("an1x", "n1", "n1x", "self", "Sn1x", "group", ("Sn1x",), head=("Sn1x",), policy="self_roster_add", counted="self", cosigners=("n1x",))]
+def invited_by_name(who, known=True):
+    """n1 is invited, and n1's second device accepts, naming `who` as the author. `known`: the rows have n1's list in their past; else the reader just holds it."""
+    p = ST.proposal("np", "m1", "n1", "g", ("ag",), ST.PROPOSAL_MAX_SECONDS, asserted_at=0, names=("Sn1x", "an1x") if known else ())
+    y = dict(ST.accept("ny", "n1x", None, ("np",), scope="member", obj="g"), answers="np", author=who)
+    o = ST.offer("nb", "m1", "n1", "member", "g", "group", ("ag", "ny"), head=("ag",), policy="community_invite", cosigners=("m2", "m3", "m4"), asserted_at=1)
+    return BASE + N1X + [p, y, o]
+
+
+CASES += [(what + (", naming %s as its author" % who if who else ", naming nobody"), by_name(rows, i, who), concl, seats)
+          for who in (None, "m1", "m1b") for what, rows, i, concl, seats in (
+    ("m1b leaves: m1 is out", BASE + [resign("r", "m1b")], "r", {"r": T}, {("m1", "member"): F, ("AG", "agent"): T}),
+    ("m1b and two others admit y: m1's voice is the third of five", BASE + [ln_(CR.admit("ay", "y", ("m1b", "m2", "m3"), ("ag",)))], "ay", {"ay": T}, {("y", "member"): T}),
+    ("m1b removes the agent alone: m1's act", BASE + [ln_(CR.lone("x", "m1b", "AG", ("ag",)))], "x", {"x": T}, {("AG", "agent"): F}),
+    ("m1b's objection is m1's, and the lift is carried", [dict(r, signer="m1b") if r["id"] == "o_m1" else r for r in objected("never", "m1")], "o_m1", {"rs": T}, {("AG", "agent"): T}),
+    ("m1b's ballot is m1's: decided", [dict(r, signer="m1b") if r["id"] == "v_m1" else r for r in ballots()], "v_m1", {"Ld": T}, {"pz": "fallback"}),
+    ("m1b takes m1's ballot back: one against one", ballots("m1b"), "tb", {"tb": T}, {"pz": "!fallback"}))]
+CASES += [("n1's second device accepts the invitation, naming %s as its author: n1 is seated" % (who or "nobody"), invited_by_name(who), {"nb": T}, {("n1", "member"): T})
+          for who in (None, "n1", "n1x")]
+# n2 had an identity of its own (Sn2) before n3's list added it; n3 is a member. What n2 signs under its own name is nobody's there, and under n3's name it is n3's
+N3IN = CR.admit("n3i", "n3", M, ("ag",))
+def n2_of_n3(own, who):
+    """n3's device n2 leaves, naming `who`. `own`: n2's own founding record comes before n3's list adds it, after that (it names the addition), or not at all."""
+    sn3 = ST.offer("Sn3x", "n3", ("n3",), "self", "@", "self"); rec = ST.offer("Sn2x", "n2", ("n2",), "self", "@", "self", ("an2x",) if own == "after" else ())
+    add = ST.offer("an2x", "n3", "n2", "self", "Sn3x", "group", ("Sn3x",) + (("Sn2x",) if own == "before" else ()), head=("Sn3x",), policy="self_roster_add", counted="self", cosigners=("n2",))
+    r = ST.resignation("r", "n2", "g", ("n3i",), ("an2x",) + (("Sn2x",) if own else ()))
+    return BASE + [sn3] + ([rec] if own else []) + [add, N3IN, iss(r, who)]
+
+
+CASES += [
+    ("n3's device n2 leaves under its own name, and has no identity of its own: n3's leaving", n2_of_n3(None, "n2"), {"r": T}, {("n3", "member"): F}),
+    ("n2 had one before n3's list took it in: that one's, and n3 stays", n2_of_n3("before", "n2"), {}, {("n3", "member"): T}),
+    ("n2 had one before, and the same row names n3: n3's leaving, by n3's list", n2_of_n3("before", "n3"), {"r": T}, {("n3", "member"): F}),
+    ("n2 signed that record after n3's list had added it: it was no identity from before, so n3's leaving", n2_of_n3("after", "n2"), {"r": T}, {("n3", "member"): F}),
+    ("a key that two persons' lists hold leaves under its own name: nobody's", BASE + [SM2_, *W12_, iss(ST.resignation("r", "w", "g", ("ag",), ("am1w", "am2w")), "w")],
+     {"r": F}, {("m1", "member"): T, ("m2", "member"): T}),
+]
+# An agent is an identity of its own by its `agent` record. Where a person's list has its key by a row that does not name that record, the key has a person's place there, and
+# still what the agent signs under its own name is the agent's: its leaving takes nobody with it, also one that knows neither its seat nor its record. Only where its past has the
+# list and nothing the agent said of itself does that place decide, as it does for a seat (CC 4.5.4)
+AREC = ST.offer("rAH", "AH", "AH", "registered", "AH", "self", identity=("agent",))
+AH_ON = ST.offer("aAH", "m1", "AH", "self", "Sm1", "group", ("am1b",), head=("am1b",), policy="self_roster_add", counted="self", cosigners=("AH", "m1b", "AG"))
+def ah_leaves(*knows, seat=True, rec=AREC):
+    return BASE + [AH_ON, rec] + ([CR.admit("as", "AH", M, ("ag",), "agent")] if seat else []) + [iss(ST.resignation("r", "AH", "g", ("ag",), knows), "AH")]
+
+
+CASES += [(what + ": nothing of m1's ends", rows, {}, {("m1", "member"): T}) for what, rows in (
+    ("the agent AH, which m1's list has, leaves under its own name, and knows its seat and the list", ah_leaves("as", "aAH")),
+    ("the agent AH, which m1's list has, leaves under its own name, and knows neither", ah_leaves()),
+    ("AH has no seat in the room, and its leaving knows the list and its record", ah_leaves("aAH", "rAH", seat=False)))]
+CASES += [("AH leaves under its own name, and its leaving knows m1's list, and neither its seat nor its record: it has a person's place by what that knows, and m1 is out", ah_leaves("aAH"), {"r": T},
+           {("m1", "member"): F}),
+          ("AH says that it is an agent while m1's list has it, as that record knows, and leaves under its own name: a device of m1's that says so later, and m1 is out",
+           ah_leaves("aAH", "rAH", seat=False, rec=dict(AREC, names=("aAH",))), {"r": T}, {("m1", "member"): F})]
+
+
+def two_for_one(*persons):
+    """m3 removes the agent alone; m4 objects, and w objects once for each of `persons`, and m3 itself asks for the lift, which more than half of the four others has to carry."""
+    os = [iss(dict(WN.answer("o_w%d" % i, "w", "x", "object", ("x",)), names=("x", "am1w", "am2w")), p) for i, p in enumerate(persons)] + [dict(WN.answer("o_m4", "m4", "x", "object", ("x",)), names=("x",))]
+    return BASE + [SM2_, *W12_, ln_(CR.lone("x", "m3", "AG", ("ag",)))] + os + [ln_(CR.lift("rs", "m4", "AG", "x", ("x",), tuple(o["id"] for o in os)), "am1w", "am2w")]
+
+
+# The oldest rows were signed so and name no list either. The lists the reader holds say whose they are, and a record of the key's own that is only held goes before them
+NX_OWN = ST.offer("Snx", "n1x", ("n1x",), "self", "@", "self")                     # a founding record of n1x's own, which names nothing
+CASES += [
+    ("n1's second device accepts under its own name, and no row of it names n1's list, which the reader holds: n1 is seated", invited_by_name("n1x", False), {"nb": T}, {("n1", "member"): T}),
+    ("the same, and the reader holds a record by which n1x has an identity of its own: n1x's, so n1 is not seated", invited_by_name("n1x", False) + [NX_OWN], {"nb": F}, {("n1", "member"): F}),
+    ("m1b leaves under its own name, and names no list, which the reader holds: m1 is out", BASE + [iss(resign("r", "m1b", names=()), "m1b")], {"r": T}, {("m1", "member"): F}),
+    ("w, which m1's and m2's lists hold, leaves under its own name and names neither: nobody's", BASE + [SM2_, *W12_, iss(ST.resignation("r", "w", "g", ("ag",)), "w")],
+     {"r": F}, {("m1", "member"): T, ("m2", "member"): T}),
+]
+# AN ACT THAT NAMES ITS PERSON IS READ BY THAT PERSON'S LIST ALONE (2a, rule 1), whatever else the reader holds of the key: a list of its own, or another person's
+MB_OFF = ST.unseat("xb", "m1", "m1b", "self", "Sm1", "group", ("am1b", "r"), head=("am1b",), policy="self_roster_evict", counted="self", cosigners=("AG",))
+MB_OWN = ST.offer("Smb", "m1b", ("m1b",), "self", "@", "self")
+MB_ON2 = [SM2_, ST.offer("am2b", "m2", "m1b", "self", "Sm2", "group", ("Sm2",), head=("Sm2",), policy="self_roster_add", counted="self", cosigners=("m1b",))]
+OTHER = (("a founding record of m1b's own", [MB_OWN]), ("another person's list that has m1b too", MB_ON2))
+def as_m1b(rows, i): return [dict(r, signer="m1b", author="m1") if r["id"] == i else r for r in rows]
+CASES += [("m1b leaves for m1, and the reader holds %s: m1 is out" % what, BASE + [iss(resign("r", "m1b"), "m1")] + more, {"r": T}, {("m1", "member"): F}) for what, more in OTHER]
+CASES += [("the same where m1's list takes m1b off later, knowing of the leaving: m1 is out", BASE + [iss(resign("r", "m1b"), "m1"), MB_OFF] + more, {"xb": T, "r": T}, {("m1", "member"): F})
+          for what, more in OTHER]
+CASES += [("m1b leaves under its own name, and the leaving knows of m1's list; the reader holds %s: %s" % (what, "m1 is out" if out else "nobody's, and m1 stays"),
+           BASE + [iss(resign("r", "m1b"), "m1b")] + more, {"r": T} if out else {}, {("m1", "member"): F if out else T}) for (what, more), out in zip(OTHER, (True, False))]
+CASES += [("m1b's objection for m1 is decided by the past of the lift, and %s changes nothing: the lift is carried" % what, as_m1b(objected("never", "m1"), "o_m1") + more, {"rs": T},
+           {("AG", "agent"): T}) for what, more in OTHER]
+CASES += [
+    ("n1x accepts for n1, and the reader holds a founding record of n1x's own: n1 is seated", invited_by_name("n1") + [NX_OWN], {"nb": T}, {("n1", "member"): T}),
+    ("w, which m1's and m2's lists hold, leaves and names m1: m1's leaving alone", BASE + [SM2_, *W12_, iss(ST.resignation("r", "w", "g", ("ag",), ("am1w", "am2w")), "m1")],
+     {"r": T}, {("m1", "member"): F, ("m2", "member"): T}),
+    ("the same where m2's list takes w off beside that: a removal from m2's list ends nothing w does for m1",
+     BASE + [SM2_, *W12_, ST.unseat("ow2", "m2", "w", "self", "Sm2", "group", ("am2w",), head=("am2w",), policy="self_roster_evict", counted="self"),
+             iss(ST.resignation("r", "w", "g", ("ag",), ("am1w", "am2w")), "m1")], {"ow2": T, "r": T}, {("m1", "member"): F, ("m2", "member"): T}),
+    ("w, which those two hold, objects to a removal for m1 and for m2: one key is never two voices, and there are two of the four others", two_for_one("m1", "m2"), {"rs": F}, {("AG", "agent"): F}),
+    ("m1b leaves under its own name, knowing of m1's list, and beside that m1's list takes it off: nobody's, as if it named m1", [iss(r, "m1b") if r["id"] == "r" else r for r in device_leaves("beside")],
+     {"xb": T, "ay": T}, {("m1", "member"): T, ("y", "member"): T}),
+    ("n1x signs a record of its own while n1's list has it, as that record knows, and the room admits n1x by a row that names both: the seat is n1's, and ends as n1 leaves",
+     BASE + N1X + [dict(NX_OWN, names=("an1x",)), dict(CR.admit("nb", "n1x", M, ("ag",)), names=("ag", "an1x", "Snx")), iss(ST.resignation("r", "n1", "g", ("nb",), ("an1x",)), "n1")],
+     {"Snx": F, "nb": T, "r": T}, {("n1", "member"): F, ("n1x", "member"): F}),
+]
+# z has an identity of its own and a seat of its own in the room; then m1's list adds z. What z signs under its own name speaks for that seat, whether or not it knows the list
+def z_objects(who, *knows):
+    o = iss(dict(WN.answer("o_z", "z", "x", "object", ("x",)), names=("x", "zi") + knows), who)
+    return BASE + [ZOWN, dict(ZIN, names=tuple(ZIN["names"]) + ("rz",)), ADDZ, ln_(CR.lone("x", "m2", "AG", ("zi",))), o] + [
+        dict(WN.answer("o_" + k, k, "x", "object", ("x",)), names=("x",)) for k in ("m3", "m4")] + [CR.lift("rs", "m3", "AG", "x", ("x",), ("o_z", "o_m3", "o_m4"))]
+
+
+CASES += [
+    ("z objects under its own name, and the reader holds that m1's list added z: z's own voice, the third of the four others", z_objects("z"), {"x": T, "rs": T}, {("AG", "agent"): T}),
+    ("the same where the objection knows of the list", z_objects("z", "adz"), {"x": T, "rs": T}, {("AG", "agent"): T}),
 ]
 
 
@@ -635,9 +763,11 @@ CASES += [
 ]
 # m2's list adds that key after its removal of it: a place it gives later is none it had then, so the removal ends nothing of what m3 did before
 ADD3 = dict(on_list("am3", "Sm2", "m3", "m2", "o3"), cosigners=("m3", "m2b"))
+M3OWN = ST.offer("Sm3", "m3", ("m3",), "self", "@", "self")                        # m3's own identity, which the founding of the room knows of
 CASES += [
-    ("the same, and m2's list adds m3's key after that removal: m3 is out all the same", BASE + M2LIST + [OFF3, ADD3, iss(resign("r", "m3"), "m3")],
-     {"o3": T, "am3": T, "r": T}, {("m3", "member"): F}),
+    ("m3 has an identity of its own, and m2's list adds m3's key after that removal: m3 is out all the same",
+     [M3OWN, dict(BASE[0], names=tuple(BASE[0]["names"]) + ("Sm3",))] + BASE[1:] + M2LIST + [OFF3, ADD3, iss(resign("r", "m3"), "m3")],
+     {"o3": T, "am3": T, "r": T}, {("m3", "member"): F, ("m2", "member"): T}),
 ]
 # the same in a room that has no agent: who a row names is read there too
 GP3 = ST.found("g", "m1", ("m1", "m2", "m3"), {"moderate": ("m1", "m2")}, cosigners=("m2", "m3"), membership="private")
@@ -646,8 +776,8 @@ L3 = [SM1, dict(M1B, names=("Sm1",), head=("Sm1",), cosigners=("m1b",))]        
 Z3 = ST.offer("adz", "m1", "z", "self", "Sm1", "group", ("am1b",), head=("am1b",), policy="self_roster_add", counted="self", cosigners=("z", "m1b"))
 def noagent(*rows): return [GP3] + L3 + list(rows)
 CASES += [
-    ("a room with no agent: z, on no list, leaves and says so itself, and beside that m1's list adds z: z is out, and m1 stays",
-     noagent(ZI3, iss(ST.resignation("r", "z", "g", ("zi",)), "z"), Z3), {"r": T}, {("z", "member"): F, ("m1", "member"): T}),
+    ("a room with no agent: z, who has an identity of its own, leaves and says so itself, and beside that m1's list adds z: z is out, and m1 stays",
+     noagent(ZOWN, dict(ZI3, names=("g", "rz")), iss(ST.resignation("r", "z", "g", ("zi",)), "z"), Z3), {"r": T}, {("z", "member"): F, ("m1", "member"): T}),
     ("there m1's second device leaves and names m2: nobody's", noagent(iss(ST.resignation("r", "m1b", "g", ("g",), ("am1b",)), "m2")), {}, {("m1", "member"): T, ("m2", "member"): T}),
     ("there m1's second device leaves for m1: m1 is out", noagent(iss(ST.resignation("r", "m1b", "g", ("g",), ("am1b",)), "m1")), {"r": T}, {("m1", "member"): F}),
 ]
@@ -821,10 +951,10 @@ def check(orders=4):
 
 PLANTS = ("seated_key_ends_person", "seated_agent_speaks", "seated_end_gives_voice", "vote_read_at_count", "both_seats_out_of_base", "seated_unlisted_votes",
           "leaving_by_signing_key", "leaving_both_kinds", "withdrawn_objection_counts", "machine_consent_by_list", "machine_uses_member_seat", "named_author_unread", "room_unsaid", "any_word_types_seat", "silent_row_person",
-          "stated_scope_believed", "author_at_count", "named_key_by_list", "fold_binding_unread", "signed_over_head_rows", "own_void_by_key", "leaving_by_own_past", "named_itself_by_list",
+          "stated_scope_believed", "author_at_count", "named_key_by_list", "fold_binding_unread", "signed_over_head_rows", "own_void_by_key", "leaving_by_own_past",
           "seat_goes_with_key", "leaving_of_named_key", "list_ends_all_left_out", "held_record_over_list", "own_record_takes_seat", "author_read_beside_machines",
           "reply_back_by_key", "proposal_back_by_key", "list_answer_back_by_person", "request_withdrawal_needs_head", "silent_fact_on_list", "silent_fact_over_records",
-          "taken_back_place_decides", "own_name_unread", "linked_voice_takes_seat", "w:opened_by_presented",
+          "own_name_is_nobodys", "own_name_by_list", "own_name_held_first", "own_machine_unread", "own_word_after_counts", "act_by_every_list", "vote_as_act", "taken_back_place_decides", "own_name_unread", "linked_voice_takes_seat", "w:opened_by_presented",
           "w:ballot_back_by_key", "w:plain_withdrawal_unread", "w:plain_withdrawal_any")     # `w:`: a planted break of window.py
 
 

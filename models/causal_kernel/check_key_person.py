@@ -1711,8 +1711,13 @@ E2LATER = ST.unseat("e2l", "k1", "k2", "self", "S", "group", ("a3", "ra"), head=
 RA = authored("ra", "k2", ("a2",))                                                # k2's row, concurrent with its eviction
 RV2 = dict(KE.revoke("rv2", "k2", 3, names=("a2",)), tt=("ra",))                 # k2's revocation of its own key
 RV2N = KE.revoke("rv2", "k2", 3, names=("a2",))                                   # the same naming no row held good
+GP = ST.found("gp", "zz", ("zz",), {"moderate": ("zz",)})                                         # a room that somebody else founded
+def at_room(who): return dict(authored("gr", "k2", ("a2", "gp")), room="gp", author=who)          # a row that k2 places at it, and the author it states
 # (name, rows, row asked at, key, person expected)
 AUTHOR_CASES = [
+    ("KEY_IN_ROOM 2a a row that k2 places at a room under its own name is its person's (CC 2.6.1.7)", [S, A2, GP, at_room("k2")], "gr", "k2", "k1"),
+    ("KEY_IN_ROOM 2a the same naming its person: theirs", [S, A2, GP, at_room("k1")], "gr", "k2", "k1"),
+    ("KEY_IN_ROOM 2a the same naming somebody else: nobody's", [S, A2, GP, at_room("zz")], "gr", "k2", None),
     ("M10.3 two devices of one person sign rows: the first is the person's",
      [S, A2, A3, authored("n2", "k2", ("a2",)), authored("n3", "k3", ("a3",))], "n2", "k2", "k1"),
     ("M10.3 the second device's row is the same person's (R1: one person both sides)",

@@ -2946,7 +2946,11 @@ of the row the key signs, and nowhere else. One function of the kernel answers i
 lone act and its receipt, a window, an election, a grant placed at the room, and the call group. A host passes two facts.
 
 - **`SeatRow::author`, on every row that names one.** The identity the row is signed as: the wire's `iss`, and on a resignation its `member`. Until 0.18.0 it was read on
-  owner-bindings alone. A row whose named author is not who its signer signs as there is kept, and is nobody's: no voice, no act, no leaving. `None` says nothing, and the row is
+  owner-bindings alone. A row whose named author is not who its signer signs as there is kept, and is nobody's: no voice, no act, no leaving.
+  **State it also where it is the signing key itself** (0.19.1). Older rows are signed so by every device. The kernel reads such a row of a key that a person's list has as the
+  person's, unless the key had an identity of its own (a first record that it signed as itself: a person's, an agent's or a node's): then it is that identity's. 0.19.0 read it as nobody's, so a host on 0.19.0 states
+  `None` there; take that out with 0.19.1. What you hold decides where the row's past says nothing, so give the kernel the lists and the first records of the key as for any row.
+  An act that names a person is read by that person's list alone, so leave no other person's list out of the rows for it. `None` says nothing, and the row is
   read by its signer alone, as before. State it on a row whose bytes name an author; on a counted row (several statements over one payload) state `None`, and read a
   statement whose `iss` is not its key's with `seat::Persons::statement_voice`, as now.
 - **`SeatRow::held_kinds(key)`, on a row that seats a key in a room** (an admission, or the founding record for each key it lists). `Some((node, agent))`: what the FIRST RECORDS of

@@ -82,13 +82,14 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
     }
 
     /// The person whose vote row `x` is, one of `base`, read by `pp`: a ballot, a decline, a held row, a leaving. Read at the row's OWN past among `p`
-    /// ([`crate::seat::votes_as_person`]): no voice where that has seated its signer in the room as a machine, or the row states another author.
+    /// ([`Persons::vote`]): no voice where that has seated its signer in the room as a machine, or the row states another author.
     fn vote_of(&self, pp: &Persons<'_, R>, p: &[usize], x: usize, base: &BTreeSet<R::Key>) -> Option<R::Key> {
-        let near: Vec<&R> = p.iter().copied().filter(|&q| self.c.g.in_past(q, x)).map(|q| self.row(q)).collect();
-        if !crate::seat::votes_as_person(&near, self.law, self.spec, self.row(x)) {
-            return None;
-        }
-        Self::person_for(pp, self.row(x).signer(), base)
+        pp.vote(&self.past_of(p, x), self.law, self.spec, self.row(x), base)
+    }
+
+    /// The rows of `p` in row `x`'s own past.
+    fn past_of(&self, p: &[usize], x: usize) -> Vec<&'a R> {
+        p.iter().copied().filter(|&q| self.c.g.in_past(q, x)).map(|q| self.row(q)).collect()
     }
 
     /// The id a row states for its election is the one read in the rows `p` (R6, and R7 for each ballot and decline in its own past).
@@ -266,10 +267,14 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
             .stay_ends(p, obj)
             .into_iter()
             .filter_map(|(w, k)| {
-                let near: Vec<&R> =
-                    p.iter().copied().filter(|&q| self.c.g.in_past(q, w)).map(|q| self.row(q)).collect();
-                let person = crate::seat::votes_as_person(&near, self.law, self.spec, self.row(w));
-                Some((w, Self::person_for(&pp, &k, &roster).filter(|_| person)?))
+                // (a leaving is its signer's vote to go; the other keys it takes along are its person's)
+                let who = if k == *self.row(w).signer() {
+                    self.vote_of(&pp, p, w, &roster)
+                } else {
+                    let machine = crate::seat::signs_machine(&self.past_of(p, w), self.law, self.spec, self.row(w), &k);
+                    Self::person_for(&pp, &k, &roster).filter(|_| !machine)
+                };
+                Some((w, who?))
             })
             .collect();
         let left: BTreeSet<R::Key> = res.iter().map(|(_, k)| k.clone()).collect();

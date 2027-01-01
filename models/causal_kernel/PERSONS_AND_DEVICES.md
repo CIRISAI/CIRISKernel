@@ -95,7 +95,7 @@ signed after seeing the first. On a device list each device answers for itself, 
 **R6. Withdrawing.** Any live device of the same person withdraws that person's rows. That holds whichever of the person's
 devices signed the row, one removed since included: a row is its person's by its own past. A removed key's own withdrawal
 stands only where the removal's request has it in its past or names it as trusted, for a row it signed before the removal as
-for one signed after. A key on two persons' lists speaks for neither, and still takes back a row it signed itself (CC 2.4.1.1
+for one signed after. A key on two persons' lists, on a row that names neither, speaks for neither, and still takes back a row it signed itself (CC 2.4.1.1
 rule 1 names the key), though nothing another device signed. On a device list, a request and an
 objection are withdrawn only by the key that signed them, and a yes by nobody. A receipt, a key grant, a cosignature already
 sent, a waiting row, a landing, a key's revocation and a removal that went through are never withdrawn by anyone. A founder's
@@ -309,7 +309,7 @@ own reader has acknowledged nothing unless the row says so.
 | 10 | A, B; B removed by a removal that still stands, the act, then B added back | B | no authority |
 | 11 | B is on two persons' lists, and the act names one of them | B | is that person's |
 | 11a | the same, and the act names only the key itself | B | nobody's |
-| 11b | B had an identity of its own before it was added, and signs under that name | B | nobody's |
+| 11b | B had an identity of its own before it was added, and signs under that name | B | that name's own, and nobody's in anything the person has a seat in |
 | 11c | B is on one person's list, had no identity of its own, and signs under its own name | B | is that person's |
 | 12 | A, B | an agent the person owns, not made a deputy | the agent's own, never the person's |
 | 12a | A, B | an agent the person made a deputy, within what it was given | counts under the person's seat, signed as the agent |
