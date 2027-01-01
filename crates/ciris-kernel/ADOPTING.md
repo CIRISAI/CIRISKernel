@@ -247,9 +247,12 @@ bytes (the crate cannot see them; `key_end::bytes_retained` and `withdraws::kept
   its own holder revoked with no bound counts in no later bundle, so it makes that holder no double signer: pass every
   revocation row, as before, now with `Revocation::past`: the bundles the revocation row has in its own causal past (a
   key's statement over one of them stands against the revocation, bounded or not, CC 2.4.1.1). `Revocation` gained the
-  fields `past` and `held_first` (a struct literal adds them; `Revocation::own` gives none, and then nothing is spared, as before).
-  `held_first`: the bundles this node held before it held the revocation, or whose acknowledgement by this node has no revocation in
-  its own past (CC 2.4.1.1, "where the reader held the row before it held the end"). The settled-act half of that sentence (receipts,
+  fields `past` and `acknowledged_first` (a struct literal adds them; `Revocation::own` gives none, and then nothing is spared, as before).
+  `acknowledged_first`: the bundles whose act this node acknowledged by a row of its own that has no such revocation in its own past
+  (CC 2.4.1.1, "An act a reader acknowledged keeps all three for that reader"). **A bundle this node merely held first is NOT among
+  them**: "Holding a counted row first spares no voice on it." Do not pass what was only held before the revocation arrived. A spared
+  voice counts in its row's count and its holder is among those that count is taken over, bounded or not ("A voice that stands counts
+  in that row's count, and its holder is among those the count is taken over"); the holder is out of every count that is not spared. The settled-act half of that sentence (receipts,
   CC 2.7.5) is not read: no receipts are passed. A recovery and a signed rotation of one holder on two tips both count (CC 3.2 T6):
   count holders with `Root::holder_at`, which reads the two new keys as one voice. **Caller duty:** that the new key's record is of the same
   identity as the old (its `iss` the holder's identity reference) is the store's to check; the kernel cannot (WIRE_MAP
