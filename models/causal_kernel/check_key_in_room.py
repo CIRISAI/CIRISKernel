@@ -142,6 +142,31 @@ CASES += [
 ]
 
 
+# ---- the consent to a machine's seat is the key's own (5): a key that two persons' lists hold, in each shape of a consent ------------------------
+SM2 = ST.offer("Sm2", "m2", ("m2",), "self", "@", "self")
+W12 = [ST.offer("am%dw" % i, "m%d" % i, "w", "self", "Sm%d" % i, "group", (h,), head=(h,), policy="self_roster_add", counted="self", cosigners=("w",) + c)
+       for i, h, c in ((1, "am1b", ("m1b",)), (2, "Sm2", ()))]
+WN2 = ("am1w", "am2w")
+
+
+def consents(shape, scope):
+    """The room admits w, which m1's and m2's lists both name, in `scope`; w consents by `shape`: an acceptance that answers the proposal, or a standing
+    acceptance that the admission names."""
+    y = ST.accept("wy", "w", None, ("wp",) if shape == "answer" else ("ag",) + WN2, scope=scope, obj="g")
+    if shape == "answer": y = dict(y, answers="wp")
+    o = ST.offer("wg", "m1", "w", scope, "g", "group", ("ag", "wy") + WN2, head=("ag",), policy="community_invite", cosigners=("m2", "m3", "m4"), asserted_at=1)
+    p = ST.proposal("wp", "m1", "w", "g", ("ag",), ST.PROPOSAL_MAX_SECONDS, asserted_at=0, names=WN2)
+    return BASE + [SM2] + W12 + ([p] if shape == "answer" else []) + [y, o]
+
+
+CASES += [
+    ("a key on two persons' lists accepts an agent's seat by answering the proposal: seated", consents("answer", "agent"), {"wg": T}, {("w", "agent"): T}),
+    ("the same by a standing acceptance", consents("standing", "agent"), {"wg": T}, {("w", "agent"): T}),
+    ("the same key accepts a member's seat: it speaks for nobody, and is not seated", consents("answer", "member"), {}, {("w", "member"): F}),
+    ("the same by a standing acceptance", consents("standing", "member"), {}, {("w", "member"): F}),
+]
+
+
 def read(rows):
     ST.forget_memos()
     S = CK.concluded(CK.kept(list(rows)), CR.RULE)
@@ -167,7 +192,7 @@ def check(orders=4):
 
 
 PLANTS = ("seated_key_ends_person", "seated_agent_speaks", "seated_end_gives_voice", "vote_read_at_count", "both_seats_out_of_base", "seated_unlisted_votes",
-          "leaving_by_signing_key", "leaving_both_kinds", "withdrawn_objection_counts",
+          "leaving_by_signing_key", "leaving_both_kinds", "withdrawn_objection_counts", "machine_consent_by_list",
           "w:ballot_back_by_key")     # `w:`: a planted break of window.py
 
 

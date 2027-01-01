@@ -2237,6 +2237,9 @@ def signs_as(by, before, row, held=None):
     byx = dict(by)
     byx[row["id"]] = row
     if signs_as_machine(byx, before, row): return frozenset((row["signer"],))
+    # the consent to a machine's seat is the seated key's own, and no person's list is read for it (KEY_IN_ROOM.md 5), so a key that two persons' lists
+    # hold, which speaks for no party, takes such a seat as any other key does. MUTATION machine_consent_by_list: it is read by the lists
+    if row["kind"] == "accept" and row.get("scope") == AGENT and "machine_consent_by_list" not in MUT: return frozenset((row["signer"],))
     # a reader that holds rows (`held`) reads the link from all of them (rep_for_act); a reading inside such a read, and a
     # rule over a row's past, reads the row's own past (the seats it would need are the ones being built)
     # (the links a rule reads beside its past, LINKS, are not handed in here: this reading is part of a seat build)
@@ -6544,7 +6547,7 @@ def seat_voice(k, b, P, room=None, near=None):
     (R3b of PERSONS_AND_DEVICES.md). MUTATION links_merge_seats: the base and the voices are read with the links.
     A key that a row of its vote's past has seated in the room as a machine is no voice of any count there, also where no list names it and a member's
     seat does (KEY_IN_ROOM.md 4; MUTATION seated_unlisted_votes: that key votes for the seat that names it)."""
-    if room is not None and not ("seated_unlisted_votes" in MUT and rep_of(P, k) == k) and machine_seated(P if near is None else near, room, k): return None
+    if room is not None and "agent_voice" not in MUT and not ("seated_unlisted_votes" in MUT and rep_of(P, k) == k) and machine_seated(P if near is None else near, room, k): return None
     if not LINKS[-1] or "links_merge_seats" in MUT:
         x = rep_of(P, k, room=room, near=near)
         return x if x is not None and x in b else None
@@ -8942,18 +8945,6 @@ def end_kind(r):
         else "duty_withdraw"
 
 
-def person_seated(r, P, past):
-    """A key that offer r seats holds, at the heads r names, a member's or a founder's seat over r's object that is a PERSON's place (no agent's
-    place: KEY_KIND.md 5a). MUTATION agent_seat_over_person: never."""
-    if "agent_seat_over_person" in MUT: return False
-    obj, heads, to = r["obj"], tuple(r.get("head") or ()), frozenset(r.get("to") or ())
-    for sc in ("member", "founder"):
-        if not any(q.get("scope") == sc and q.get("obj") in (obj, q["id"]) for q in P): continue
-        hit = members_at(P, past, obj, heads, sc) & to
-        if hit and hit - placed_at(P, past, obj, heads, sc, "agent"): return True
-    return False
-
-
 def seat_rule(r, P, past, table=None, other=None):
     """The conclusion rule. P: r's concluded ancestors."""
     k, by = r["kind"], {q["id"]: q for q in P}
@@ -8976,11 +8967,7 @@ def seat_rule(r, P, past, table=None, other=None):
         if k == "offer" and founding_refusal(r, P) is not None: return False   # CC 4.5.4: refused whole, seats nobody
         if k == "offer" and _revoked_before(r, P, past): return False   # a revoked key does not re-seat itself (FINAL)
         if k == "offer" and r["obj"] != r["id"] and is_agent_voice(by, r["obj"]): return False   # an agent's voice is one key
-        # CC 4.5.4, the Constitution's reading of 2026-12-31: a seat of scope `agent` is never given to a key that holds a person's seat in
-        # that room at the heads the row names. An agent's key is in no count of the room whatever other seat it holds, so such an admission
-        # would take a member out of every count by the admission's count and that one key's signature, where the room's removal is needed:
-        # the room ends the person's seat first (person_seated; MUTATION agent_seat_over_person)
-        if k == "offer" and r.get("scope") == AGENT and r["obj"] != r["id"] and person_seated(r, P, past): return False
+        # (an admission in scope `agent` of a key that holds a person's seat seats the machine beside it: no base moves by it, KEY_IN_ROOM.md 4)
         if k == "offer" and deputy_edge(r, by): return False   # CC 4.5.5: a deputy's edge seats nobody
         # a single key's own offer of a duty (or one under its seat) concludes only where that key is the lone person
         # duty holder: "by a strict majority of the duty holders, or by the lone holder with the new holder's
@@ -9249,7 +9236,7 @@ def reply_by(P, past, q, k):
     a room is its person's, from any live device; a device evicted or revoked before it, a key of two persons and an
     agent's key speak for nobody). MUTATION reply_by_key: the key alone."""
     if "reply_by_key" in MUT: return q["signer"] == k
-    return k in person_at_row(P, past, q, q["signer"])
+    return k in signs_as({x["id"]: x for x in P}, lambda a, b: past(a["id"], b["id"]), q)
 
 
 def live_replies(P, past, k, pid, kind):
@@ -9257,9 +9244,12 @@ def live_replies(P, past, k, pid, kind):
     replies of k, from any live device of k (reply_by); a reply is withdrawn where `P` holds a withdraw row naming it as
     target, signed by the reply's own signer (CC 3.1.3.2: "K's withdrawal of one reply ends the difference"; #121); a
     stranger's withdrawal is none. MUTATION reply_withdrawal_unread: no withdrawal is read (every reply live)."""
-    return [q for q in P if q["kind"] == kind and reply_by(P, past, q, k) and q.get("answers") == pid
+    by = {x["id"]: x for x in P}; before = lambda a, b: past(a["id"], b["id"])
+    # (taken back by the party that signed it, from any live device of a person: same_author; MUTATION reply_back_by_key: by the same key alone)
+    back = lambda w, q: w["signer"] == q["signer"] if "reply_back_by_key" in MUT else same_author(by, before, w, q)
+    return [q for q in P if q["kind"] == kind and q.get("answers") == pid and reply_by(P, past, q, k)
             and ("reply_withdrawal_unread" in MUT or not any(
-                w["kind"] == "withdraw" and w.get("target") == q["id"] and w["signer"] == q["signer"] for w in P))]
+                w["kind"] == "withdraw" and w.get("target") == q["id"] and back(w, q) for w in P))]
 
 
 def admission(r, P, past, k, a):
