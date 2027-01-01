@@ -1587,6 +1587,11 @@ plant "place: the persons of an MLS group are typed by a word that is only held 
 plant "place: the lock's duty holders are typed by a word that is only held" src/seat/vote.rs '        let placed = seats.placed("duty", obj, true);' '        let placed = super::registered_agents(self.law, p.iter().map(|&q| self.c.g.row(q)));'
 plant "place: the subject of a family's lone admission is typed by a word that is only held (kind_from_held)" src/window.rs '        .any(|&q| (q == pi || g.in_past(q, pi)) && seat::word_of(law, g.row(q)).is_some_and(|w| &w.0 == k && w.2));' '        .any(|&q| seat::word_of(law, g.row(q)).is_some_and(|w| &w.0 == k && w.2));'
 plant "place: a key added to a list by its one-day path takes its place from the landing, not the request" src/seat.rs '                        kinds: kat(p, k), // the place is given by the request' '                        kinds: kat(g.row(i), k), // the place is given by the request'
+plant "acceptance_key_view_unread: an election's acceptance by a key that has ended concludes" src/seat/vote/count.rs '        if self.spec.key_view().is_some_and(|kv| !kv.counts(r.id(), r.signer())) {
+            return false;
+        }' '        if false && self.spec.key_view().is_some_and(|kv| !kv.counts(r.id(), r.signer())) {
+            return false;
+        }'
 plant "place: a family's lone admission takes its place from the landing, not the proposal" src/seat.rs '                    kinds: kat(g.row(w.opener), k), // the place is given by the proposal' '                    kinds: kat(g.row(i), k), // the place is given by the proposal'
 plant "place: the members cache does not tell a seat's holders from its machine places" src/seat.rs 'let key = (hs, own, void, obj.clone(), how.tag(scope));' 'let key = (hs, own, void, obj.clone(), String::from(scope));'
 plant "place: an agent's removal from a member's seat is read by a word that is only held (removal_by_held_word)" src/agent_consent.rs '(s.as_ref() == "member" && agent_member(qi))' '(s.as_ref() == "member" && (agent_member(qi) || seat::agent_keys(self.c, self.law, self.spec).contains(k)))'
