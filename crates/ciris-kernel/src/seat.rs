@@ -409,7 +409,8 @@ pub trait SeatRow: Row {
         None
     }
     /// A community's founding record: its `cohort_subkind`. `infrastructure` makes the object an
-    /// [`CommunityKind::Infrastructure`] community ([`kind_of`]); any other value, or none, a community.
+    /// [`CommunityKind::Infrastructure`] community ([`kind_of`]); any other value, or none, a community. Also what a LATER version of the
+    /// record (scope `record`) states, for [`public_declaration`]: a version that states another concludes nothing.
     fn cohort_subkind(&self) -> Option<&Self::Word> {
         None
     }
@@ -4893,7 +4894,7 @@ fn record_version<R: SeatRow>(r: &R, founding_record: bool) -> crate::public_roo
 /// concludes nothing ([`FoundingRefusal::SubkindAfterFounding`], answer 4). CIRISConstitution#338. `None`: the record stands as it did. The
 /// reference is `seat.public_declaration`. `get` finds a row among the record's own past.
 fn public_declaration<'r, R: SeatRow + 'r>(get: &dyn Fn(&R::Id) -> Option<&'r R>, r: &R) -> Option<FoundingRefusal> {
-    use crate::public_rooms::{declaration, Declared, DeclarationRefusal};
+    use crate::public_rooms::{declaration, DeclarationRefusal, Declared};
     let declared = if founding(r) {
         declaration(&record_version(r, true), None)
     } else {

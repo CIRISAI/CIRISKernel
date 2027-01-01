@@ -15,7 +15,7 @@ use ciris_kernel::layers::{conclude, kept};
 use ciris_kernel::public_rooms::JoinerNode;
 use ciris_kernel::seat::{founding_reading, seat_rule, widening_enabled, FoundingReading, Obj, Seats};
 use ciris_kernel::Row;
-use common::{fixture, orders, report, rows_with_refs, seat_law, sorted_ids, DictCut, JOINER_NODES, J};
+use common::{fixture, orders, report, rows_with_refs, seat_law, sorted_ids, DictCut, J, JOINER_NODES};
 use std::collections::BTreeMap;
 
 fn refs_of(c: &J) -> BTreeMap<String, String> {
@@ -65,7 +65,8 @@ fn the_seat_rule_asks_public_rooms() {
         for order in orders(&rows) {
             let cc = conclude(kept(&order, |_| true), |p| seat_rule(p, &law, &DictCut, &|_| true), None);
             cases += 1;
-            let got: BTreeMap<String, bool> = (0..order.len()).map(|i| (cc.g.row(i).id.clone(), cc.concluded(i))).collect();
+            let got: BTreeMap<String, bool> =
+                (0..order.len()).map(|i| (cc.g.row(i).id.clone(), cc.concluded(i))).collect();
             if got != want {
                 bad += 1;
                 eprintln!("{name}: concluded {got:?}, want {want:?}");
@@ -78,7 +79,8 @@ fn the_seat_rule_asks_public_rooms() {
                     eprintln!("{name}: the room holds {held:?}, want {:?}", c.at("members").strs());
                 }
                 for (acc, tok) in c.at("door").obj() {
-                    let signer = rows.iter().find(|r| r.id() == acc).map(|r| r.signer().clone()).expect("the acceptance");
+                    let signer =
+                        rows.iter().find(|r| r.id() == acc).map(|r| r.signer().clone()).expect("the acceptance");
                     let got = widening_enabled(&cc, &law, &DictCut, acc, &signer).err().map(|r| r.token().to_string());
                     cases += 1;
                     if got != tok.opt_s() {
