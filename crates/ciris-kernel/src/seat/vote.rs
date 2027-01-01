@@ -544,6 +544,16 @@ pub const LOCK_CLASSES: &[LockClass] = &[
         may_conclude: true,
         family: Some(("window:{state}", Some("the ballot window and a candidate's grace"))),
     },
+    LockClass {
+        class: "fallback_window",
+        may_conclude: true,
+        family: Some(("window:{state}", Some("the members' fallback on a report"))),
+    },
+    LockClass {
+        class: "other_window",
+        may_conclude: false,
+        family: Some(("window:{state}", Some("any other window of the room"))),
+    },
     LockClass { class: "resignation", may_conclude: true, family: Some(("membership:{stage}", Some("resignation"))) },
     LockClass {
         class: "own_withdrawal",
@@ -711,6 +721,27 @@ pub fn room_locked_in<R: SeatRow + KeyEndRow, S: CutSpec<R>>(
     ctx.room_locked(c.cs(), obj)
 }
 
+/// The class of a `window:held` or `window:landed` row presented as [`SeatKind::WindowHeld`] or [`SeatKind::WindowLanded`]: the election's ballot
+/// window and a candidate's grace (it names an election: [`SeatRow::election_id`], on a landing through its held row) are `window_row`, which
+/// the lock lets conclude; any other window of the room is `other_window`, which it stops (CC 4.5.13, the cell `window:{state}` of
+/// `data/lock_table.tsv`). The members' fallback on a report is no such row here: its receipt and landing are window rows
+/// ([`crate::window::rule`]), which ask [`LOCK_CLASSES`] `other_window` themselves unless they are the fallback's. `seat.py` `window_class`.
+fn window_class<'a, R: SeatRow + 'a>(r: &R, get: &dyn Fn(&R::Id) -> Option<&'a R>) -> &'static str {
+    let election = if r.seat_kind() == SeatKind::WindowLanded {
+        match r.window_held().and_then(get) {
+            Some(h) => h.election_id().is_some(),
+            None => r.election_id().is_some(),
+        }
+    } else {
+        r.election_id().is_some()
+    };
+    if election {
+        "window_row"
+    } else {
+        "other_window"
+    }
+}
+
 /// The class (`LOCK_CLASSES`) of row `r` over a room, or `None` for a row that is no act of the room (`seat.py` `lock_class`). `get`
 /// finds a row held by id.
 pub(super) fn lock_class<'a, R: SeatRow + 'a>(
@@ -724,7 +755,7 @@ pub(super) fn lock_class<'a, R: SeatRow + 'a>(
         SeatKind::Decline if (r.election_id().is_some() || r.of().is_some()) && r.answers().is_none() => {
             Some("decline")
         }
-        SeatKind::WindowHeld | SeatKind::WindowLanded => Some("window_row"),
+        SeatKind::WindowHeld | SeatKind::WindowLanded => Some(window_class(r, get)),
         SeatKind::Withdraw => Some(if r.target().is_none() && r.resigns() { "resignation" } else { "own_withdrawal" }),
         SeatKind::Proposal if r.obj().is_some() => Some("admit_proposal"),
         SeatKind::Accept => {

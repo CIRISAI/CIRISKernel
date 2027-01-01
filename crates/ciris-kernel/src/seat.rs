@@ -2121,6 +2121,18 @@ fn ended_in_past<R: SeatRow, S: CutSpec<R>>(
     out
 }
 
+/// Whether the lock stops row `r`, a receipt or a landing of a window of the room that is not the members' fallback on a report (CC 4.5.13: "any
+/// other window of the room" is stopped; the cell `window:{state}` of `data/lock_table.tsv`), over its concluded causal past `p`: the room is
+/// locked there (`LOCK_CLASSES` `other_window`). Asked by [`crate::window::rule`] for the window rows it judges. `seat.py` `lock_blocks`.
+pub(crate) fn lock_stops_window<'a, R: SeatRow + 'a, S: CutSpec<R>>(
+    p: &Past<'_, 'a, R>,
+    law: &SeatLaw,
+    spec: &S,
+    r: &'a R,
+) -> bool {
+    law.lock != LockLaw::NotRead && vote::lock_stops_class(p, law, spec, None, r, "other_window")
+}
+
 /// Whether the `membership:keeps` row `p.row()` counts (CC 3.1.3.2, "The tips": "A counted `membership:keeps` row names further tips
 /// for one end, which it cites in `refs.also.cites`, and it names the roster head it is counted over. It takes the count a removal of
 /// that member takes in that room (CC 4.5.13), over the members at that head less each whose end is in the row's past. Where one voice
@@ -17424,6 +17436,8 @@ fn seat_rule_with<R: SeatRow, S: CutSpec<R>>(
         // acceptance's own past
         // CC 4.5.13: the joiner's answer to an admission, and every acceptance of one, is stopped in a locked room (`community_locked`)
         SeatKind::Accept | SeatKind::Proposal if vote::lock_stops(p, law, spec, cache, r) => false,
+        // CC 4.5.13: a held row or a landing of a window of the room that is no ballot window or grace has the lock in its past: stopped
+        SeatKind::WindowHeld | SeatKind::WindowLanded if vote::lock_stops(p, law, spec, cache, r) => false,
         SeatKind::Accept => match r.of() {
             None => true,
             Some(o) => by.get(o).is_some_and(|o| {

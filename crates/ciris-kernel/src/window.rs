@@ -307,6 +307,13 @@ fn target_only_assents<'r, R: WindowRow + 'r, S: CutSpec<R>>(
         || (law.acts.is_some() && bound_family(law, get, o).is_some_and(|f| spec.target_assents(f)))
 }
 
+/// Whether opener `o` opens the members' fallback on a report (CC 4.5.13): the window `moderation_fallback`, or, where the law binds acts, the
+/// act the acts table binds it to has the policy row `moderation_action`. The one window of a community the lock lets land. `seat.py` `window_class`.
+fn fallback_window<'r, R: WindowRow + 'r>(o: &'r R, get: &dyn Fn(&R::Id) -> Option<&'r R>, law: &'r SeatLaw) -> bool {
+    o.window().is_some_and(|n| n.as_ref() == "moderation_fallback")
+        || (law.acts.is_some() && bound_family(law, get, o) == Some("moderation_action"))
+}
+
 /// An opener's table: where the law binds acts and the caller gives the families, the family the acts table binds it
 /// to ([`bound_family`]); otherwise the table its window name names.
 fn table_of<'r, R: WindowRow + 'r>(
@@ -1192,6 +1199,14 @@ fn rule_with<R: WindowRow, S: CutSpec<R>>(
         return Some(Ok(any || seated(r, &rows, &past, law, spec, &ms, duties(scope, &ms, &none), &obj)));
     }
     let Some(o) = r.of().and_then(|o| p.get(o)) else { return Some(Ok(false)) };
+    // CC 4.5.13, the lock: a receipt or a landing of any window of the room but the members' fallback on a report, with the lock in its causal
+    // past, concludes nothing (`community_locked`): what was proposed before the room locked does not land after it. `seat.py` `window_class`
+    if matches!(k, WinKind::Receipt | WinKind::Landing)
+        && !fallback_window(o, &|i: &R::Id| p.get(i), law)
+        && seat::lock_stops_window(p, law, spec, r)
+    {
+        return Some(Ok(false));
+    }
     // a family's lone admission (CC 3.3.4): the receipt and the landing of a membership proposal over a family are judged
     // with the kernel's own table, the proposer alone concluding; everything about a proposal over any other object, or where
     // the acts table has no such window, is as it was

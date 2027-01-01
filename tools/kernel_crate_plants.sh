@@ -3651,6 +3651,14 @@ plant "keeps: a family under founder_only is counted over its members" src/seat.
                 let mut founders' '            if false && by_founders {
                 let mut founders'
 plant "keeps: the lock stops a keeps row" src/seat/vote.rs 'LockClass { class: "keeps", may_conclude: true,' 'LockClass { class: "keeps", may_conclude: false,'
+# any other window of a locked room is stopped (CC 4.5.13, the cell `window:{state}`; models/causal_kernel/LOCK_WINDOWS.md): the plants of check_lock_windows.py
+plant "lock: any other window of the room concludes (lock_window_all_exempt)" src/seat/vote.rs '        class: "other_window",
+        may_conclude: false,' '        class: "other_window",
+        may_conclude: true,'
+plant "lock: the members' fallback on a report is stopped (lock_fallback_stopped)" src/window.rs '        && !fallback_window(o, &|i: &R::Id| p.get(i), law)' '        && true'
+plant "lock: the election's ballot window and grace are stopped (lock_election_window_stopped)" src/seat/vote.rs '    if election {
+        "window_row"' '    if false && election {
+        "window_row"'
 
 # what a report is after a withhold (REPORTS.md): the plants of check_reports.py; tests/moderation.rs holds the crate to its cases
 plant "reports: an unvoted second report removes an item whose other report was voted on (r10_no_inherit)" src/moderation.rs 'filter(|&o| counted(o) && !landing_past(k, o))' 'filter(|&o| counted(o) && !landing_past(k, o) && k == o)'
