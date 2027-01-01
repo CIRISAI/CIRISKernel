@@ -1982,7 +1982,9 @@ def window_person_cases():
     import check_window_person as WPC
     import window as WN
     out = {"law": key_person_cases()["law"], "cases": []}
-    out["windows"] = {n: dict(enc(WN.WINDOWS[n]), secs=WN.secs(n)) for n in ("moderation_fallback", "halt_fuse")}
+    # the table of every window an opener of these cases names (a case whose window has no table here is read by the crate as no window at all)
+    named = {r["window"] for _n, rows, _w in WPC.CASES for r in rows if r.get("window")} | {"moderation_fallback", "halt_fuse"}
+    out["windows"] = {n: dict(enc(WN.WINDOWS[n]), secs=WN.secs(n)) for n in sorted(named)}
     for name, rows, want in WPC.CASES:
         allrows = WPC.ROOT + rows
         refs = {}
