@@ -638,7 +638,13 @@ fn what_each_report_makes_of_the_item() {
                 bad += 1;
                 eprintln!("  {name}: the item {:?}, each report {each:?}", got.read.item);
             }
-            assert!(got.reports.iter().map(|r| &r.id).eq(reports.iter().map(|r| &r.id)), "{name}: in the order given");
+            // a report whose opener does not count is left out of the answer (#178); the others are in the order given
+            let counted: Vec<&String> = reports
+                .iter()
+                .map(|r| &r.id)
+                .filter(|id| ciris_kernel::moderation::report_counts(&c, id))
+                .collect();
+            assert!(got.reports.iter().map(|r| &r.id).eq(counted.into_iter()), "{name}: the counted reports, in the order given");
             if lifts.is_empty() {
                 let plain = item_state(
                     &c,

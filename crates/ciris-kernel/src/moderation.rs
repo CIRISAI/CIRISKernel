@@ -769,7 +769,7 @@ where
     S: crate::cut::CutSpec<R>,
 {
     use crate::seat::{
-        content_withhold, lifts_of, lone_act_in_force, persons_over, row_counts, same_person, seat_ends, seat_key,
+        content_withhold, lifts_of, lone_act_in_force, persons_over, row_counts, seat_ends, seat_key,
         Seats, Withhold,
     };
     let g = &c.g;
