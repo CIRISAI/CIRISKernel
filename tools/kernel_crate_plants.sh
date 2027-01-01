@@ -1811,6 +1811,39 @@ plant "takedown: a notice of another room reaches a row" src/withdraws.rs 'if n.
 plant "takedown: a notice reaches no row but the one it names" src/withdraws.rs '(Some(x), Some(s)) if n.obj()' '(Some(x), Some(s)) if false && n.obj()'
 plant "takedown: every digest of the reached row is cut" src/withdraws.rs 'x.commits_to().iter().filter(|d| s.commits_to().contains(d)).cloned().collect()' 'x.commits_to().to_vec()'
 plant "takedown: a basis requires destruction on receipt whatever it is" src/seat.rs '        Some((_, Some(secs))) => Requires::WithholdThenDelete { secs: *secs },' '        Some((_, Some(_))) => Requires::DestroyOnReceipt,'
+# a count that one person's key alone met (#226; check_single_act.py's plants)
+plant "single act: no count is read as a single act" src/seat.rs 'if !cs.iter().any(|&i| is_key_end(g, g.row(i))) {
+        return out;' 'if true || !cs.iter().any(|&i| is_key_end(g, g.row(i))) {
+        return out;'
+plant "single act: a founding record is read as such a count" src/seat.rs 'if obj == Obj::Row(q.id().clone()) || q.conf() != Some(Conf::Group) {' 'if q.conf() != Some(Conf::Group) {'
+plant "single act: two keys of one person are two voices" src/seat.rs 'if people.len() != 1 {' 'if people.values().map(|v| v.len()).sum::<usize>() != 1 {'
+plant "single act: a count of two persons is read as the act of the first" src/seat.rs 'if people.len() != 1 {' 'if people.is_empty() {'
+plant "single act: every key of the person on the row must keep it" src/seat.rs 'if !keys.iter().any(|k| single_key_keeps(c, law, spec, i, k, &kept)) {' 'if !keys.iter().all(|k| single_key_keeps(c, law, spec, i, k, &kept)) {'
+plant "single act: the keys are not asked, the row stands" src/seat.rs 'if !keys.iter().any(|k| single_key_keeps(c, law, spec, i, k, &kept)) {' 'if false && !keys.iter().any(|k| single_key_keeps(c, law, spec, i, k, &kept)) {'
+plant "single act: what is built on it counts" src/seat.rs 'stale.extend(single.iter().copied());
+            stale.extend(b);' 'stale.extend(single.iter().copied());
+            let _ = b;'
+plant "single act: the reader's own row is not read" src/seat.rs '.any(|&a| (a == i || g.in_past(i, a)) && !g.in_past(e, a));' '.any(|&a| (a == i || g.in_past(i, a)) && !g.in_past(e, a) && false);'
+plant "single act: an acknowledgement with the removal in its past keeps the row" src/seat.rs '.any(|&a| (a == i || g.in_past(i, a)) && !g.in_past(e, a));' '.any(|&a| (a == i || g.in_past(i, a)) && (true || !g.in_past(e, a)));'
+plant "single act: an admission is not read" src/seat.rs '    } else {
+        "admission"' '    } else {
+        return None'
+plant "single act: a removal is not read" src/seat.rs '    } else if sk == SeatKind::Unseat {
+        "removal"' '    } else if sk == SeatKind::Unseat {
+        return None'
+plant "single act: a change of the room's policy is not read" src/seat.rs '    } else if scope == Some("record") {
+        "record"' '    } else if scope == Some("record") {
+        return None'
+plant "single act: the end of a room is not read" src/seat.rs '    } else if is_dissolve(q) {
+        "dissolve"' '    } else if is_dissolve(q) {
+        return None'
+plant "single act: a duty holder's conferral is not read" src/seat.rs '.is_some_and(|w| w.as_ref() == "duty") {
+        "duty"' '.is_some_and(|w| w.as_ref() == "duty") {
+        return None'
+plant "single act: an officer's act is not read" src/seat.rs '    Some(if kd == CommunityKind::Affiliation {
+        "officer"' '    Some(if kd == CommunityKind::Affiliation {
+        return None'
+plant "single act: a family's admission that landed after its window is not read" src/seat.rs 'if says.as_ref() != "landed" || !family {' 'if true || says.as_ref() != "landed" || !family {'
 # what each report makes of the item, and the lift by objections (0.16.2; check_reports.py's plants)
 plant "reports: the lift by objections is not read" src/moderation.rs '            *word = ReportWord::Lifted;' '            let _ = word;'
 plant "reports: one objection of a lift in a report's past makes it a new matter" src/moderation.rs '!by.is_empty() && by.iter().all(|o| c.g.idx(o)' '!by.is_empty() && by.iter().any(|o| c.g.idx(o)'

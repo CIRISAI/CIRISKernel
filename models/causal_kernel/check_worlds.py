@@ -43,6 +43,10 @@ Two more, on what a removal from a person's list of keys (eva) leaves alone (R3a
     12 a member's seat that the room gave A while p1's list named it, or before, stays p1's: the removal moves no base, A casts no vote for it in a row that knows
        of the removal, and A's own leaving after it ends no seat
     13 a list that never had A removes nothing: the world with and without that removal reads alike
+One more, on the reading of a count that one person's key alone met (R3d of PERSONS_AND_DEVICES.md; CC 2.6.1.7; issue #226):
+    14 no row of these worlds is read as a single act: a count is the room's three persons, or a moderator's lone removal of an agent (its own end rule), so no end
+       of a key of a list (eva takes A off p1's, d1r and p1r end seats) is the one voice of a count, and `Seats.single` is empty in every world; a row that is in it is
+       a counted row of exactly one person's voices and is also in `Seats.stale`
 THE ONE EXCEPTION of sentences 2 and 3: a later admission of the same key is not counted over the author (p2) of a lone removal in force. A comparison
 where a concluded lone removal, with no lift, is in the past of an admission (ea or em) of A is read as equal apart from p2 in the base, and its probes are
 not compared; the report counts those comparisons.
@@ -259,6 +263,8 @@ def core(start, po):
     # (concluded, and standing on the room's line: a change built on one that was cut beside it is void, whatever it says)
     R.c = {e: bool(S.C.get("e_" + e)) for e, _ in po}
     R.stands = {e: R.c[e] and "e_" + e not in Q.stale for e, _ in po}
+    R.single = frozenset(Q.single)
+    R.single_stale = frozenset(x for x in Q.single if x in Q.stale)
     R.pk = {p: frozenset(ST.person_keys(S, p)) for p in PERSONS}
     R.seated_persons = frozenset(ST.as_persons(R.hold["member"], P, "g", room="g"))
     R.out = R.leaves = R.errors = None
@@ -438,6 +444,9 @@ def sentences(start, po):
                 R3 = full(start, po3)
                 if alike(R, R3, po, po3) and R.hold["member"] != R3.hold["member"]:
                     bad.append((12, "the removed key's leaving ends a seat: %s, without it %s" % (sorted(R.hold["member"]), sorted(R3.hold["member"]))))
+    # 14
+    for x in sorted(R.single):
+        bad.append((14, "%s is read as a single act (in stale: %s)" % (x, x in R.single_stale)))
     # 13
     if R.c.get("eva") and not had(start, d):
         po2 = without(po, "eva")
@@ -559,7 +568,7 @@ def main(argv):
     checked, diffs = batch_check(n)
     print("  probes read alone, against read together: %d checked, %d differ" % (checked, diffs))
     if diffs: bad.append("probes differ when read alone")
-    for s in [*range(1, 11), 12, 13]:
+    for s in [*range(1, 11), 12, 13, 14]:
         print("  sentence %-2d %s" % (s, "FAILED in %d worlds" % sum(1 for b_ in baseline if b_[0] == s) if s in found else "ok"))
     if RECURSION in found: print("  the model recurses without end in its own reading (concluded_linked) of the smallest world where a lone removal is in force, with probes after it")
     print("  sentence 11: not built in this model")

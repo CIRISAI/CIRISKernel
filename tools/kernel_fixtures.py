@@ -925,6 +925,10 @@ def seat_cases():
     import check_key_in_room as KIR
     for _name, rows, _concl, asks in KIR.CASES:
         record(rows, A.WIN, [(k[0], k[1], "g") for k in asks if isinstance(k, tuple)])
+    # a count that one person's key alone met (#226; PERSONS_AND_DEVICES.md R3d): check_single_act.py's cases, each read for every reader and the one it names
+    import check_single_act as SGA
+    for _name, rows, asks, own in SGA.CASES:
+        record(rows, A.WIN, [(a[1], a[2], a[3]) for a in asks if a[0] == "seat"], readers=(own,) if own else ())
     # the reader's line (one self roster per identity, ruled): each case's rows read for its reader (a fresh reader: none)
     for _name, rows, rd, _rid, _want in KPC.LINE_CASES:
         record(rows, A.SEAT, readers=(rd,) if rd is not None else ())
