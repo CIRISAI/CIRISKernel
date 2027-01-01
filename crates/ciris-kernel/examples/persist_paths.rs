@@ -15,6 +15,10 @@
 #![allow(deprecated)] // left_in_past: measured as persist calls it
 #[path = "../tests/common/dag.rs"]
 mod dag;
+// the tests' one row type (`TRow`), for the reads that take the fixtures' rows: a person's device list, a commit's members
+#[allow(dead_code, unused_imports, clippy::all)]
+#[path = "../tests/common/mod.rs"]
+mod common;
 
 use ciris_kernel::cut::CutSpec;
 use ciris_kernel::graph::Graph;
@@ -370,6 +374,49 @@ fn owner(n: usize) -> Vec<B> {
         rows.push(w);
     }
     rows
+}
+
+/// A person's device list that has had `pairs` changes, each a device added and taken off again, each change counted by
+/// two keys and built on the one before (the shape of `roster_change.json`'s `cycles`, and of issue 203): as the
+/// tests' rows, so that the row type is the one the tests read.
+fn device_list(pairs: usize) -> Vec<common::TRow> {
+    let fx = common::fixture("roster_change.json");
+    let c0 = &fx.at("cycles").arr()[0];
+    let refs: BTreeMap<String, String> =
+        c0.at("refs").obj().iter().map(|(k, v)| (k.clone(), v.s().to_string())).collect();
+    let (mut list_obj, mut room_obj) = (String::new(), String::new());
+    for (k, v) in &refs {
+        let (_, h) = k.split_once('|').unwrap();
+        if v == "S" {
+            list_obj = format!("[-16, \"{h}\"]");
+        } else {
+            room_obj = format!("[-16, \"{h}\"]");
+        }
+    }
+    let mut rows = vec![
+        format!(
+            r#"{{"conf":"self","family":"offer","id":"S","kind":"offer","names":[],"obj":{list_obj},"on":[["seat","g1","self","S"]],"scope":"self","signer":"g1","to":["g1"]}}"#
+        ),
+        format!(
+            r#"{{"conf":"group","cosigners":["k1"],"counted":"self","family":"offer","head":["S"],"id":"d1","kind":"offer","names":["S"],"obj":{list_obj},"on":[["seat","k1","self","S"]],"policy":"self_roster_add","scope":"self","signer":"g1","to":["k1"]}}"#
+        ),
+        format!(
+            r#"{{"conf":"self","consensus_protocol":"majority","cosigners":[],"family":"offer","id":"rm1","kind":"offer","names":[],"obj":{room_obj},"on":[["seat","g1","member","rm1"]],"scope":"member","signer":"g1","to":["g1"]}}"#
+        ),
+    ];
+    let mut prev = "d1".to_string();
+    for i in 0..pairs {
+        let names = if i == 0 { format!(r#""d1","rm1""#) } else { format!(r#""{prev}""#) };
+        rows.push(format!(
+            r#"{{"conf":"group","cosigners":["k1","c{i}"],"counted":"self","family":"offer","head":["{prev}"],"id":"a{i}","kind":"offer","names":[{names}],"obj":{list_obj},"on":[["seat","c{i}","self","S"]],"policy":"self_roster_add","scope":"self","signer":"g1","to":["c{i}"]}}"#
+        ));
+        rows.push(format!(
+            r#"{{"conf":"group","cosigners":["k1"],"counted":"self","cuts":[["seat","c{i}","self","S"]],"family":"unseat","head":["a{i}"],"id":"e{i}","kind":"unseat","names":["a{i}"],"obj":{list_obj},"policy":"self_roster_evict","says":"out","scope":"self","signer":"g1","to":["c{i}"]}}"#
+        ));
+        prev = format!("e{i}");
+    }
+    let j = common::parse(&format!("[{}]", rows.join(",")));
+    common::rows_with_refs(j.arr(), &refs)
 }
 
 /// A group's ledger: the ballot's roster, then `n` counted acts in a chain, each at the head of the one
@@ -1034,6 +1081,16 @@ fn main() {
             h.run("key_end::ended", n, || key_end::ended(&c, &k0, 60));
             h.run("key_end::retained", n, || key_end::retained(&c, 60).len());
             h.run("key_end::conclude", n, || layers::conclude(rows.iter(), key_end::conclude_rule, None).cs().len());
+        }
+        if h.wants(&["seat::person_keys", "seat::roster_changes"]) {
+            // a person's device list with `n` changes (n pairs: a device added, then taken off), every row concluded:
+            // the reading alone (issue 203: about the fourth power of the changes)
+            let fx = common::fixture("roster_change.json");
+            let law = common::seat_law(&fx);
+            let rows = device_list(n);
+            let c = Concluded::with(Graph::new(rows.iter()), Some(vec![true; rows.len()]));
+            let g1 = "g1".to_string();
+            h.run("seat::person_keys/device_list", n, || seat::person_keys(&c, &law, &common::DictCut, &g1));
         }
     }
 }
