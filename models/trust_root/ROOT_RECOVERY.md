@@ -130,14 +130,21 @@ the place the reference kernel is to follow the text.
   it: One say (`_keeps`), rule 5 (a recovery takes a holder's KEY, so the voice a sibling's own rotation asks of that holder is not one the recovery removes:
   `Root.contested`), and the grant count (`Root.majority` reads `holder_ident(recoveries=True)`: the two new keys are one voice). Case Q1; planted breaks
   `rotation_keeps_key`, `recovery_removes_rotator`, `majority_recovery_unread`.
-- **"Or a settled act was counted over it"** (follow-up 3): "one with receipts from n - t + 1 of the n members at its head" (CC 2.7.5); a grant or a join over the bundle spares a
-  statement only once it is itself settled so. "An act a reader acknowledged keeps all three for that reader, as a settled act does for everyone." Built: the reader's half,
-  as the fact `held_first` of a revocation (the bundles the reader held before it held the revocation, or whose acknowledgement by the reader has no revocation in its
-  own past): `Root.spared`, cases P5 and P6, planted break `held_first_unread`. The model reads the reader's `acks` for lines but an acknowledgement row carries no past
-  of revocations, so the store must give this fact.
+- **What spares a voice on a bundle** (third round; CC 2.4.1.1 at `origin/rc26`), bounded or not: the revocation has the bundle in its past; a settled act was counted
+  over it; or, for one reader, that reader acknowledged the act ("An act a reader acknowledged keeps all three for that reader"). **"Holding a counted row first spares
+  no voice on it."** and, with no bound, "Absent member = revoke-all, whatever the reader held first." So the store's fact is `acknowledged_first` of a revocation: the
+  bundles the reader acknowledged by a row of its own that has no such revocation in its own past (`Root.spared`; cases P5, P6; breaks `acknowledged_first_unread` and
+  `held_first_spares`). The earlier `held_first` (bundles merely held before the revocation) is gone: it spared what the text says it does not. The settled act is "Not built".
+- **What a spared voice does** (CC 2.4.1.1): "A voice that stands counts in that row's count, and its holder is among those the count is taken over." So a spared
+  statement counts in its bundle's count and its holder is in that count's base, bounded or not (`Root.ended_at`, `live_at`, and `counting_voices` for rule 6: one function
+  asked by both). The holder is out of the live holders for every count that is not spared (CC 3.2 T8 (viii)). Cases P7 (holders h1 h2 h3 at b0, c by h1 and h3, h3's
+  revocation with c in its past: base h1 h2 h3, two voices, c counts), P8 (no past: base h1 h2, one voice, c does not), P9 (the reader acknowledged c: counts). Breaks
+  `spared_voice_base_unread`, `revoked_statement_voiced`.
+- **A recovery takes only the key** (confirmed): "A recovery removes a key and keeps its holder, so it removes no holder whose voice a rotation beside it needs." (CC 3.2,
+  Contested, `origin/rc26`.) Rule 5 of `Root.contested`; case Q1; break `recovery_removes_rotator`.
 - **A revocation that names no row** (follow-up 4): "has no row in its past and spares no voice by it". Three things stand all the same (CC 2.4.1.1): a row of a key roster,
   whatever a settled act was counted over, and the first bundle of a lineage (CC 2.6.1.11, `first_bound_read`, case P4). A later revocation restores nothing: each end cuts.
-  Case P6 (no past, nothing held first): nothing spared.
+  Case P6 (nothing spared by an acknowledgement of another bundle): nothing spared.
 
 ## Not built
 
@@ -147,7 +154,4 @@ the place the reference kernel is to follow the text.
 
 ## Asked
 
-1. The reader's half (`held_first`) is a fact the store gives with each revocation. Is that the form wanted, or should the reader's acknowledgement rows carry the revocations in their
-   pasts (then the model reads the reader's `acks` and `after`)?
-2. For a bounded revocation the reader's holding and the revocation's past spare the statement on counts (`voices`); for a revocation with no bound they spare it only in rule 6's
-   double signers (`counting_voices`), since the live holders drop the key from every later base either way. Right?
+1. The bound's comparison with a bundle's instant is not asked; the model keeps T8 (viii) as before.

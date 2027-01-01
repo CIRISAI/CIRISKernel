@@ -237,17 +237,17 @@ pub struct Revocation<I, K> {
     /// revocation has that row in its past, or a settled act was counted over it"); the settled-act half is not read.
     /// Empty where the store gives none: nothing is spared. The reference is `root.revoke(..., past=)`.
     pub past: Vec<I>,
-    /// The bundles the READER held before it held this revocation, or whose acknowledgement by the reader has no
-    /// revocation in its own past (CC 2.4.1.1: "where the reader held the row before it held the end"; "A reader's own
-    /// acknowledgement spares it for that reader alone"): a fact of the store that holds the reader's rows. Empty where
-    /// it gives none. The reference is `root.revoke(..., held_first=)`.
-    pub held_first: Vec<I>,
+    /// The bundles whose act the READER acknowledged by a row of its own that has no such revocation in its own past (CC
+    /// 2.4.1.1: "An act a reader acknowledged keeps all three for that reader"). A bundle the reader merely held first is NOT
+    /// among them: "Holding a counted row first spares no voice on it." A fact of the store that holds the reader's rows;
+    /// empty where it gives none. The reference is `root.revoke(..., acknowledged_first=)`.
+    pub acknowledged_first: Vec<I>,
 }
 
 impl<I, K: Clone> Revocation<I, K> {
     /// A self-signed revocation: `by` is `key`, with no past given.
     pub fn own(key: K, bound: Option<I>) -> Self {
-        Self { by: key.clone(), key, bound, past: Vec::new(), held_first: Vec::new() }
+        Self { by: key.clone(), key, bound, past: Vec::new(), acknowledged_first: Vec::new() }
     }
 }
 
@@ -469,24 +469,34 @@ where
     /// The revocation row `r` has bundle `b` in its own past: a statement over `b` stands against that end (CC 2.4.1.1).
     /// The reference is `root.Root.spared`.
     fn spared(&self, r: &Revocation<B::Id, B::Key>, b: &B) -> bool {
-        r.past.contains(b.id()) || r.held_first.contains(b.id())
+        r.past.contains(b.id()) || r.acknowledged_first.contains(b.id())
     }
 
-    /// The keys whose statement on `b` counts as the holder's say: [`Root::voices`], less a key its own holder revoked
-    /// with no bound, on a later bundle (CC 2.6.1.11: "Every later bundle is read by the bound"; CC 3.2 T6 "One say").
-    /// The reference is `root.Root.counting_voices`.
+    /// Key `k` is out of the holders the count of `b` is taken over: revoked with no bound, and its statement on `b` (among
+    /// `voices`, those of `b`) is not a voice that stands (every such revocation spares `b`). "A voice that stands counts in that
+    /// row's count, and its holder is among those the count is taken over" (CC 2.4.1.1). The reference is `root.Root.ended_at`.
+    fn ended_in(&self, k: &B::Key, b: &B, voices: &BTreeSet<B::Key>) -> bool {
+        self.unbounded().contains(k)
+            && !(voices.contains(k)
+                && self.own_revs().filter(|r| &r.key == k && r.bound.is_none()).all(|r| self.spared(r, b)))
+    }
+
+    /// [`Root::live`], for the count of `b`: a holder whose voice on `b` stands stays among those the count is taken over.
+    /// The reference is `root.Root.live_at`.
+    fn live_at(&self, hs: impl IntoIterator<Item = B::Key>, b: &B) -> BTreeSet<B::Key> {
+        let v = self.voices(b);
+        hs.into_iter().filter(|k| !self.ended_in(k, b, &v)).collect()
+    }
+
+    /// The keys whose statement on `b` counts as the holder's say: [`Root::voices`], less a key that is out of the holders
+    /// `b`'s count is taken over. Read by rule 6's double signers as the count reads it. The reference is
+    /// `root.Root.counting_voices`.
     fn counting_voices(&self, b: &B) -> BTreeSet<B::Key> {
         let v = self.voices(b);
         if b.prev().is_empty() {
             return v;
         }
-        let un = self.unbounded();
-        v.into_iter()
-            .filter(|k| {
-                !un.contains(k)
-                    || self.own_revs().filter(|r| &r.key == k && r.bound.is_none()).all(|r| self.spared(r, b))
-            })
-            .collect()
+        v.iter().filter(|k| !self.ended_in(k, b, &v)).cloned().collect()
     }
 
     fn live(&self, hs: impl IntoIterator<Item = B::Key>) -> BTreeSet<B::Key> {
@@ -732,7 +742,7 @@ where
         prevs.iter().all(|p| {
             let Some(q) = self.b(p) else { return false };
             let base: BTreeSet<B::Key> = self
-                .live(q.holders().iter().cloned())
+                .live_at(q.holders().iter().cloned(), b)
                 .into_iter()
                 .filter(|k| !gone.contains(k) && within.is_none_or(|w| w.contains(k)))
                 .collect();
@@ -801,10 +811,10 @@ where
         let ps: Vec<&B> = b.prev().iter().filter_map(|p| self.b(p)).collect();
         match ps.len() {
             0 => BTreeSet::new(),
-            1 => self.live(ps[0].holders().iter().cloned()),
+            1 => self.live_at(ps[0].holders().iter().cloned(), b),
             _ => {
                 let gone = self.retired(b.prev());
-                self.live(ps.iter().flat_map(|p| p.holders().iter().cloned()))
+                self.live_at(ps.iter().flat_map(|p| p.holders().iter().cloned()), b)
                     .into_iter()
                     .filter(|k| !gone.contains(k))
                     .collect()
