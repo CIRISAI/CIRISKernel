@@ -32,7 +32,8 @@ taken out with it):
     7  the three readings of a decision (void, contest, recount) give one answer of the whole where no row is beside the landing (a landing is the last word)
        [asked only where the world has a landing and every other row has it in its past]
     8  a withdrawn answer is as if it were never given (R6): an answer of p1 and its withdrawal, the withdrawal not after the landing, taken out together,
-       give the same outcome
+       give the same answer to whether the decision stands (`fallback` or not: with the landing in the
+       world the word for not standing is `contested` with the answer in it and `open` without it, a difference of word and no difference of the decision)
 
     python3 -I -B check_worlds_votes.py [N] [--part=k/m] [--no-plants] [--plant=a,b]      exit 1 on any sentence that fails. A planted break that no world catches is printed and is no failure of the file: its
 sentences are about what must not change, and a break that only changes an answer is seen by the hand-written table of the reading
@@ -110,9 +111,9 @@ def past_of(po, e):
     return set(dict(po)[e])
 
 
-def named_by_other(po, e):
+def named_by_other(po, e, skip=()):
     """Whether a row other than the landing has e in its past (the landing names its voters and is rebuilt without e, so it is no obstacle to a comparison)."""
-    return any(e in p for x, p in po if x not in (e, "land"))
+    return any(e in p for x, p in po if x not in (e, "land") + tuple(skip))
 
 
 def like_for_like(po, e, other):
@@ -180,10 +181,10 @@ def sentences(po):
             S = K.landed_state(rows_of(po))
             three = {h: str(WN.outcome(S, "pz", h)) for h in WN.RULES}
             if len(set(three.values())) > 1: bad.append((7, "the three readings of a decision that nothing is beside disagree: %s" % three))
-    if "w1" in ev and "land" not in past_of(po, "w1") and not named_by_other(po, "w1") and not named_by_other(po, "y1"):
+    if "w1" in ev and "land" not in past_of(po, "w1") and not named_by_other(po, "w1") and not named_by_other(po, "y1", ("w1",)):
         STATS["asked"] += 1
         a = read(without(without(po, "w1"), "y1"))
-        if a != own: bad.append((8, "an answer and its withdrawal, the withdrawal not after the landing, change the outcome: %s with both, %s without both" % (own, a)))
+        if (a == "fallback") != (own == "fallback"): bad.append((8, "an answer and its withdrawal, the withdrawal not after the landing, change whether the decision stands: %s with both, %s without both" % (own, a)))
     return bad
 
 
