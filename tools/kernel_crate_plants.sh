@@ -6,8 +6,7 @@
 # runs with k = 1..n between them run every plant once. CI runs the shards as separate jobs (crate.yml). Without
 # PLANTS_SHARD every plant runs, as ./check.sh does locally.
 #
-# A plant is asked of the test programs that read its file first (near), and of the whole suite only where those pass. Link-time optimization is
-# off: with it the 110 test programs took 26 minutes to build on a runner (2026-12-31), for every plant.
+# A plant is asked of the tests that read its file first (near), and of the whole suite only where those pass.
 #
 # PLANTS_SINCE=<ref> runs only the plants that are new or changed since that commit or tag (tools/kernel_plants_since.py): what
 # a release has to show again. The shards are of those.
@@ -39,25 +38,31 @@ mine() {  # true when the next plant in the list belongs to this shard
   seen=$((seen + 1))
   [ $(( (seen - 1) % n )) -eq $((k - 1)) ]
 }
-near() {  # near <source file>: the test programs that read it. They catch nearly every break planted in it, and each is one program to build; the whole suite is 110
+near() {  # near <source file>: the test files that read it. They catch nearly every break planted in it, and run in seconds
   local t
   case "$1" in
     src/seat.rs) echo seat worlds key_person key_kind founding founding_refusal acts_person node_claims links mls ;;
     src/seat/vote*) echo seat worlds vote_count vote_grace election_now ;;
     src/window.rs) echo seat window_person key_person family_lone_admit private_room ;;
-    src/mls.rs) echo mls mls_commit node_claims seat ;;
+    src/mls.rs) echo mls node_claims seat ;;
     src/graph.rs|src/cut.rs|src/derived.rs|src/line.rs|src/head.rs|src/layers.rs) echo seat key_person causal closure held_view purge ;;
     src/standing.rs) echo manifest_ends manifest_rows ;;
     src/ops.rs|src/ranked.rs) echo lib_ops fast_paths ;;
     src/erasure_table.rs) echo erasure ;;
     src/suites.rs) echo root_suites ;;
-    *) for t in "$root/crates/ciris-kernel/tests/$(basename "$1" .rs)"*.rs; do [ -e "$t" ] && basename "$t" .rs; done ;;
+    *) for t in "$root/crates/ciris-kernel/tests/$(basename "$1" .rs)"*.rs; do t="$(basename "$t" .rs)"; grep -qx "mod $t;" "$root"/crates/ciris-kernel/tests/*.rs && echo "$t"; done ;;
   esac
 }
 # What a run on the copy shows: 0, everything passes; 1, a test fails, or ends in the middle; 2, nothing was tested (no build, no such program)
-suite() {  # suite [test program]...: the tests of the copy, all of them where none is named
-  local t a=()
-  for t in "$@"; do a+=(--test "$t"); done
+suite() {  # suite [test file]...: the tests of the copy, all of them where none is named. A file is a `mod` of one of the programs (Cargo.toml)
+  local t g a=() only=()
+  for t in "$@"; do
+    g="$(cd "$work/crates/ciris-kernel/tests" && grep -lx "mod $t;" ./*.rs | head -1)"
+    [ -n "$g" ] || { echo "error: tests/$t.rs is in no test program" > "$work/log"; return 2; }
+    g="$(basename "$g" .rs)"; case " ${a[*]-} " in *" $g "*) ;; *) a+=(--test "$g") ;; esac
+    only+=("$t::")
+  done
+  [ $# -eq 0 ] || a+=(-- "${only[@]}")
   (cd "$work/crates/ciris-kernel" && cargo test --offline --release -q "${a[@]}") > "$work/log" 2>&1 && return 0
   grep -q "^test result: FAILED\|process didn't exit successfully" "$work/log" && return 1
   return 2
