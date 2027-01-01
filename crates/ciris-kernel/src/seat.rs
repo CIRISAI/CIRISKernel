@@ -10107,7 +10107,13 @@ fn single_key_keeps<R: SeatRow, S: CutSpec<R>>(
         return false;
     }
     let own: BTreeSet<R::Key> = pp.far.as_ref().unwrap_or(&pp.near).named(k).into_iter().collect();
-    unreached_evictions(c, law, spec, at, k, &own).into_iter().all(kept)
+    // the key's own revocations that do not reach the row (a rotation is no end here, as in the model): a key-lane row that revokes `k` and that `k` signed, or a lone unseat of its `registered` seat
+    // (the model's `key_end.revocations`; read here from the row's own facts, as this reading asks no more of a host than the seats do)
+    let revoked_unreached = c.cs().iter().copied().any(|e| {
+        let r = c.g.row(e);
+        (r.key_revocation() == Some(k) && r.signer() == k || registered_self_unseat(r, k)) && !end_reaches(c, e, at) && !kept(e)
+    });
+    !revoked_unreached && unreached_evictions(c, law, spec, at, k, &own).into_iter().all(kept)
 }
 
 /// What sort of count row `q` is, for the single act (CC 2.6.1.7; the Constitution session's answers of 2027-01-01 on issue #226, answers 0 and 4), or `None`

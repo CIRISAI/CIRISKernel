@@ -29,6 +29,7 @@ import check_acts_by_person as AP  # noqa: E402
 import check_room_keys as CR  # noqa: E402
 import check_family_lone_admit as FL  # noqa: E402
 import check_charter as CC  # noqa: E402
+import key_end as KE  # noqa: E402
 
 CK = ST.CK
 T, F = True, False
@@ -150,6 +151,14 @@ CASES = [
      LIST + fam_lone(("p1", "q")) + [EV], [S("p1", "member", T), S("q", "member", T), S("r", "member", F), V("l", T)], None),
     ("the removal has the landing in its past: P, Q, R", LIST + fam_lone(("p1", "q")) + [reach(EV, past=("l",))], [S("r", "member", T), V("l", F)], None),
     ("the removal names the landing: P, Q, R", LIST + fam_lone(("p1", "q")) + [reach(EV, tt=("l",))], [S("r", "member", T)], None),
+    # a key's own revocation is an end too (the model's key_end.revocations; the crate reads it from the row's own facts)
+    ("P's first phone alone lets Q in, then revokes itself with nothing of the room in the revocation's past: no authority",
+     LIST + [G, AQ, AR, KE.revoke("rv", "p1", None, ("a1c",))], [S("p1", "member", T), S("q", "member", F), S("r", "member", F), V("aq", T)], None),
+    ("the revocation has the admission in its past: Q and R are in", LIST + [G, AQ, AR, KE.revoke("rv", "p1", None, ("a1c", "ar"))], [S("q", "member", T), S("r", "member", T), V("aq", F)], None),
+    ("the revocation names the admission in `trusted_through`: Q is in", LIST + [G, AQ, AR, dict(KE.revoke("rv", "p1", None, ("a1c",)), tt=("aq",))], [S("q", "member", T), V("aq", F)], None),
+    ("another phone of P signed the admission too, and the first revokes itself: Q is in", LIST + [G, AQ2, KE.revoke("rv", "p1", None, ("a1c",))], [S("q", "member", T), V("aq2", F)], None),
+    ("a rotation of P's first phone is no end of its voice here (as the model reads it): Q is in",
+     LIST + [G, AQ, KE.rec("rot", "p9", 0, 1000, ("a1c",), typ="person", succ_of="p1")], [S("q", "member", T), V("aq", F)], None),
     # on a person's own list nothing changes: each key is a voice there
     ("P's first device added the second alone, and is removed by the others: the second is on the list", LIST + [EV], [S("p1b", "self", T, "S1"), S("p1c", "self", T, "S1"), S("p1", "self", F, "S1")], None),
 ]

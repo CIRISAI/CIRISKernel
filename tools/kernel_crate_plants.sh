@@ -1844,6 +1844,8 @@ plant "single act: an officer's act is not read" src/seat.rs '    Some(if kd == 
         "officer"' '    Some(if kd == CommunityKind::Affiliation {
         return None'
 plant "single act: a family's admission that landed after its window is not read" src/seat.rs 'if says.as_ref() != "landed" || !family {' 'if true || says.as_ref() != "landed" || !family {'
+plant "single act: a key's own revocation that does not reach the row is not read" src/seat.rs '    !revoked_unreached && unreached_evictions(c, law, spec, at, k, &own).into_iter().all(kept)' '    let _ = revoked_unreached;
+    unreached_evictions(c, law, spec, at, k, &own).into_iter().all(kept)'
 # what each report makes of the item, and the lift by objections (0.16.2; check_reports.py's plants)
 plant "reports: the lift by objections is not read" src/moderation.rs '            *word = ReportWord::Lifted;' '            let _ = word;'
 plant "reports: one objection of a lift in a report's past makes it a new matter" src/moderation.rs '!by.is_empty() && by.iter().all(|o| c.g.idx(o)' '!by.is_empty() && by.iter().any(|o| c.g.idx(o)'
