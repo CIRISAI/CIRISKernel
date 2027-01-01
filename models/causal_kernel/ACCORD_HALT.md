@@ -3,7 +3,7 @@
 Text: CIRISConstitution `rc25`, CC 4.2.1 (reach), CC 4.2.1.1 (the halt, the fuse, the signatures), CC 4.2.1.3 (confirmation, resumption), CC 2.1
 (`halt_fuse_secs`), CC 2.6.1.11 (the bundle in force, the count's floor). Their model: `formal/accord_halt`. Up to 0.15.0 the crate answered one part:
 `root::Root::halt_in_force`, whether a halt's signer is a holder in force at the reader's head. This page is the rest.
-Model: `accord_halt.py`, checked by `check_accord_halt.py` (70 cases, 20,198 orders in which a node may admit the rows, 30 planted breaks; H12 and H13 are modelled, not yet in the crate).
+Model: `accord_halt.py`, checked by `check_accord_halt.py` (70 cases, 20,198 orders in which a node may admit the rows, 30 planted breaks; H12 and H13 are in the crate as `accord_halt::replayed` and `Halts::drill_less`).
 
 The kernel reads no clock. What only a node can know it records and hands in, and a fact it does not hand in is read so that the agents stay paused.
 
@@ -56,7 +56,7 @@ Q6 a holder of ANY bundle in force fires at a fork: a missed halt cannot be reco
 Q7 a halt runs the fuse in force when it latches, and a later bundle changes no running fuse; where sibling bundles state different fuses, the longer is taken.
 A confirmation held before the halt it names arrives confirms that halt when it latches (H6).
 
-## The drill and the second row (H12, H13; modelled, not yet in the crate; CIRISKernel #191)
+## The drill and the second row (H12, H13; CIRISKernel #191)
 Text: CC 4.2.1.1 as of `rc25`. (At `rc24` the second sentence below reads "A second row of one kind with an `invocation_id` or a `nonce` already held within
 `valid_until` is kept and changes nothing, reason `accord_invocation_replayed`." and the sentences after it are absent. The drill paragraph is the same.)
 

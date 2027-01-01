@@ -2848,6 +2848,10 @@ CC 4.2.1, 4.2.1.1, 4.2.1.3; the rules page is `models/causal_kernel/ACCORD_HALT.
 - **Present** each `accord:invoke:constitutional` row held as a `HeldHalt` (its signer; `edge`: whether the node held a live acceptance edge when it admitted the row; `latch`: what the node
   recorded), and each `accord:lifecycle:confirmed` or `accord:lifecycle:active` row as a `LifecycleRow` (the halt its `refs.target` names, the bundles its `refs.head` names, the keys whose
   statements are held, `counted`: what the node recorded). Present no notify and no drill: they pause nothing. Present the charter's `halt_fuse_secs` on the bundle.
+- **The drills owed (H12, H13).** Present each notify and drill row held as an `Invocation` (its kind, signer, `invocation_id`, `nonce`, `valid_until`, `seq`: the place in the order in which this node
+  admitted rows, and `at`: the instant it admitted the row, in the unit of `valid_until`; the kernel reads no clock). `accord_halt::replayed(rows)` names the second rows: kept, and they change
+  nothing (`accord_invocation_replayed`); never refuse one. `Halts::drill_less(rows)` names the holders of the bundles in force with no drill of their own key held. The 7 days from the genesis
+  bundle's publication stay with the host. Record `seq` and `at` when the row is admitted and never change them.
 - **Present every constitutional row held, each under its own row id.** Two rows that share an `invocation_id` or a nonce are two halts. Never rank them, keep one of them, join them, or clear a latch
   because another row came. The same holds for lifecycle rows: present each one held, with its own statements only.
 - **Record.** After every accord row and every bundle admitted, and once at start, call `record()` and store what it says before the next one: each latch (elapsed 0, the fuse in force) and each row counted,
@@ -2981,3 +2985,14 @@ What changes for a host:
   A host that left the removals out takes that filter away, or a device added after a removal is not linked to its person.
 - **The author of content** is the host's: a statement placed at a room that a key signs under a person's name is not that person's where `seat::machine_seated_in` answers true
   over the statement's own past. A removed device's content stays its person's ("An eviction ends authority and not authorship", CC 2.6.1.7).
+
+## Emergency relief and lasting settings (`mesh_config`): what a node hands in and asks
+
+CC 4.2.1; the rules page is `models/causal_kernel/MESH_CONFIG.md`. The host verifies each row's statements; the kernel says which rows stand.
+
+- **Present** each `mesh_config:{key}` row held as a `mesh_config::Row`: its root (an index into the lineages), form, key, integer `value`, the bundles `refs.head` names, `asserted_at`; a durable row with the keys
+  whose statements are held; an emergency row with its one signer (`author`) and its `valid_until`. Present a root as a `Lineage`: its `Root`, its reader, and `accepted`: whether an acceptance edge the node reads accepts it now.
+- **Hand in** `now` in the unit of `valid_until`, the node owner's own defaults (else the registry's, `mesh_config::REGISTRY`), and the keys this node holds a consumer processor for.
+- **Ask** `Mesh::setting(key)` before reading a key's value: the most restrictive value that stands across the roots, else the owner's default, and `taken`. Report a relief as taken only where `taken` is true.
+  `Mesh::states()` gives each row's state. A key outside the registry is `State::Refused`: refuse it at admission, and keep a registry key.
+- A relief ends at its `valid_until` with no further row: ask again with a later `now`. The signer cell of the family is undecided (rules page, Asked 1): the kernel reads the statements you verified.

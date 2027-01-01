@@ -20,7 +20,10 @@
 //! - time is read in whole seconds rounded down, from the reading at which the halt latched.
 
 use crate::common;
-use ciris_kernel::accord_halt::{Count, HaltState, Halts, HeldHalt, Latch, Lifecycle, LifecycleRow, Record};
+use ciris_kernel::accord_halt::replayed;
+use ciris_kernel::accord_halt::{
+    Count, HaltState, Halts, HeldHalt, Invocation, InvocationKind, Latch, Lifecycle, LifecycleRow, Record,
+};
 use ciris_kernel::root::{Reader, Root, RootBundle, RootGrant, HALT_FUSE_SECS};
 use common::{fixture, parse, report, J};
 use std::collections::BTreeMap;
@@ -28,7 +31,7 @@ use std::collections::BTreeMap;
 type S = String;
 
 #[derive(Clone)]
-struct B {
+pub(crate) struct B {
     id: S,
     fam: S,
     version: u64,
@@ -90,7 +93,7 @@ impl RootBundle for B {
 }
 
 // no row of the root's lane is held here
-struct NoGrant;
+pub(crate) struct NoGrant;
 impl ciris_kernel::Row for NoGrant {
     type Id = S;
     type Key = S;
@@ -150,7 +153,7 @@ fn bundle(
 }
 
 // the bundles of a case: [prev, holders, signers, rotations, id], each after the ones it extends
-fn bundles(j: &J, fuse: u64) -> Vec<B> {
+pub(crate) fn bundles(j: &J, fuse: u64) -> Vec<B> {
     let mut out: Vec<B> = Vec::new();
     for b in j.arr() {
         let a = b.arr();
@@ -163,7 +166,7 @@ fn bundles(j: &J, fuse: u64) -> Vec<B> {
     out
 }
 
-fn reader(tips: &[S]) -> Reader<S, S> {
+pub(crate) fn reader(tips: &[S]) -> Reader<S, S> {
     let acks = if tips.len() > 1 { tips.to_vec() } else { Vec::new() };
     let after = (tips.len() > 1).then(|| tips.iter().map(|_| Vec::new()).collect());
     Reader { anchor: Some("b1".into()), thumbs: None, acks, after }
@@ -349,6 +352,58 @@ fn a_count_and_a_fuse() {
     assert_eq!(Halts::new(&root, &none, &halts, &[]).state(&"h".into()), Some(HaltState::Waits));
 }
 
+fn invocations(rows: &J) -> Vec<Invocation<S, S, S>> {
+    rows.obj()
+        .iter()
+        .map(|(id, a)| {
+            let a = a.arr();
+            Invocation {
+                id: id.clone(),
+                kind: match a[0].s() {
+                    "notify" => InvocationKind::Notify,
+                    "drill" => InvocationKind::Drill,
+                    "constitutional" => InvocationKind::Constitutional,
+                    x => panic!("a kind {x}"),
+                },
+                signer: a[1].s().into(),
+                invocation_id: a[2].s().into(),
+                nonce: a[3].s().into(),
+                valid_until: a[4].i() as u64,
+                seq: a[5].i() as u64,
+                at: a[6].i() as u64,
+            }
+        })
+        .collect()
+}
+
+/// H12 and H13 (`check_accord_halt.py`): a second notify or drill row, and the holders of the bundles in force with no drill.
+#[test]
+fn the_notify_and_the_drill() {
+    let fx = fixture("accord_halt.json");
+    let (mut n, mut bad) = (0, 0);
+    for c in fx.at("replays").arr() {
+        n += 1;
+        let got: Vec<S> = replayed(&invocations(c.at("rows"))).into_iter().collect();
+        if got != c.at("want").strs() {
+            bad += 1;
+            eprintln!("{}: got {got:?}", c.at("name").s());
+        }
+    }
+    for c in fx.at("owed").arr() {
+        n += 1;
+        let bs = bundles(c.at("bundles"), 3);
+        let root: Root<'_, B, NoGrant> = Root::new(&bs, &[], &[]);
+        let rd = reader(&c.at("tips").strs());
+        let got = Halts::new(&root, &rd, &[], &[]).drill_less(&invocations(c.at("rows")));
+        if got != c.at("want").strs() {
+            bad += 1;
+            eprintln!("{}: got {got:?}", c.at("name").s());
+        }
+    }
+    report("the notify and the drill (check_accord_halt.py)", n, bad);
+    assert_eq!(bad, 0);
+}
+
 // ---- CIRISVerify's latch sequences ---------------------------------------------------------------------------------------------------------------
 // A step is `apply` (a row of the v2 file, by case id, at a reading of the node's monotonic clock in ms; Verify's outcome: paused, confirmed, resumed
 // or unchanged) or `check` (a later reading: whether the agents are paused, and in v3 which halts stand). The kernel reads no clock and no order, so
@@ -509,7 +564,12 @@ impl<'a> Node<'a> {
 
     fn life_row(&self, case: &str) -> LifecycleRow<S, S> {
         let c = vrow(self.v2, case);
-        let voices = c.at("counted").arr().iter().map(|i| vkey(c.at("statements").arr()[i.i() as usize].at("key_seed").i())).collect();
+        let voices = c
+            .at("counted")
+            .arr()
+            .iter()
+            .map(|i| vkey(c.at("statements").arr()[i.i() as usize].at("key_seed").i()))
+            .collect();
         LifecycleRow {
             id: case.to_string(),
             kind: kind(c.at("kind").s()),
@@ -585,7 +645,8 @@ fn verifys_latch_sequences() {
     for (file, seqs) in [("v2", v2.at("latch")), ("v3", v3.at("latch"))] {
         for seq in seqs.arr() {
             let sid = seq.at("id").s();
-            let fork = seq.at("steps").arr().iter().any(|s| s.get("apply").is_some_and(|a| a.s() == "halt_rotated_a1_seated"));
+            let fork =
+                seq.at("steps").arr().iter().any(|s| s.get("apply").is_some_and(|a| a.s() == "halt_rotated_a1_seated"));
             let mut node = Node::new(&v2, fork);
             if let Some(st) = seq.get("start_latch") {
                 node.start(st);

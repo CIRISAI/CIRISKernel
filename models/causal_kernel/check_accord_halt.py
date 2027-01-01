@@ -199,7 +199,10 @@ def fixture():
     ev = {"H1": H1, "H2": H2, "C": CON, "R": RES, "B": B2, "T": "tick"}
     lives = [{"order": list(o), "steps": [{h: word(s) for h, s in each.items()} for _e, _on, each in run([ev[k] for k in o])]}
              for o in itertools.permutations(ev)]
-    return {"cases": cases, "lives": lives}
+    enc = lambda w: [list(map(list, (b[1], b[2], b[3], b[4]))) + [b[0]] for b in w.bundles]
+    replays = [{"name": n, "rows": {r: list(v) for r, v in rows.items()}, "want": sorted(want)} for n, rows, want in REPLAY]
+    owed = [{"name": n, "bundles": enc(w), "tips": list(w.tips), "rows": {r: list(v) for r, v in rows.items()}, "want": want} for n, w, rows, want in OWED]
+    return {"cases": cases, "lives": lives, "replays": replays, "owed": owed}
 
 
 PLANTS = ("by_key", "one_voice", "head_unread", "one_tip", "any_target", "recount", "every_tip_fires", "resumption_held_unread", "edge_unstated_free",
