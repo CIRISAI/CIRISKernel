@@ -66,6 +66,28 @@ CASES += [
 ]
 
 
+# ---- a vote on a row of its own is read at its own row (2b): a lift's objection, signed by m1's device before or after the room seated it --------
+M1C = ST.offer("am1c", "m1", "m1c", "self", "Sm1", "group", ("am1b",), head=("am1b",), policy="self_roster_add", counted="self", cosigners=("m1c", "m1b", "AG"))
+
+
+def objected(when, by="m1c"):
+    """m2 alone removes AG; m1's device m1c, m3 and m4 object, and a lift names the three: three of the four others. The room seats m1c as an agent
+    `when`: never, before its objection and in that objection's past, or after it and in the lift's past."""
+    x = CR.lone("x", "m2", "AG", ("ag",))
+    seat = CR.admit("as", "m1c", M, ("x",), "agent")
+    o = lambda k, extra=(): dict(WN.answer("o_" + k, k, "x", "object", ("x", "am1c") + tuple(extra)))
+    os_ = [o(by, ("as",) if when == "before" else ()), o("m3"), o("m4")]
+    l = CR.lift("rs", "m3", "AG", "x", ("x",) if when == "never" else ("as",), tuple(a["id"] for a in os_))
+    return BASE + [M1C, x] + ([] if when == "never" else [seat]) + os_ + [dict(l, names=tuple(l["names"]) + ("am1c",))]
+
+
+CASES += [
+    ("a lift: m1's device objects with m3 and m4, and the room never seated it: carried", objected("never"), {"rs": T}, {("AG", "agent"): T}),
+    ("the room seated that device as an agent before it objected: its own word, two of four: not carried", objected("before"), {"rs": F}, {("AG", "agent"): F}),
+    ("the room seated it after it had objected, and before the lift: the objection was m1's and stays m1's: carried", objected("after"), {"rs": T}, {("AG", "agent"): T}),
+]
+
+
 def read(rows):
     ST.forget_memos()
     S = CK.concluded(CK.kept(list(rows)), CR.RULE)
@@ -90,7 +112,7 @@ def check(orders=4):
     return bad
 
 
-PLANTS = ("seated_key_ends_person", "seated_agent_speaks", "seated_end_gives_voice", "w:ballot_back_by_key")     # `w:`: a planted break of window.py
+PLANTS = ("seated_key_ends_person", "seated_agent_speaks", "seated_end_gives_voice", "vote_read_at_count", "w:ballot_back_by_key")     # `w:`: a planted break of window.py
 
 
 def main():
