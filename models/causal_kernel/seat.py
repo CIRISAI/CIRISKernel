@@ -4801,11 +4801,26 @@ LIFTABLE = dict(LONE_ACTS, content_class="moderate")
 # PascalCase variant name never appears on the wire). The immediate-removal bases (the bytes are destroyed on receipt,
 # no counter-notice) and the bases that withhold first, with a window. "A removal on an immediate-removal basis is not
 # objectable" (CC 4.5.13 "What no lift reaches"): the members' lift reaches only the second set.
-IMMEDIATE_BASES = ("tvec_terrorist", "ncmec_csam", "gifct_cip", "perceptual_hash_csam", "court_order")
-WITHHOLD_BASES = ("dmca512", "dsa_article16", "community_standards", "osa_illegal_content")
+# THE TABLE (CC 4.5.3, "Withhold windows and reversal"): a basis to what a holder does with the bytes. None: destroy them on receipt of the notice ("a reachable
+# holder MUST destroy the bytes on receipt of the notice"). Seconds: stop serving them and keep them withheld for the window, then delete them ("The windows are
+# `Dmca512` 10 days, `DsaArticle16` 14 days, `OsaIllegalContent` 14 days and `CommunityStandards` 30 days", "counted on each holder from the instant it executes
+# the tombstone"). The Rust twin is `seat::BASES`.
+BASES = {"tvec_terrorist": None, "ncmec_csam": None, "gifct_cip": None, "perceptual_hash_csam": None, "court_order": None,
+         "dmca512": 10 * 86400, "dsa_article16": 14 * 86400, "community_standards": 30 * 86400, "osa_illegal_content": 14 * 86400}
+IMMEDIATE_BASES = tuple(b for b, w in BASES.items() if w is None)
+WITHHOLD_BASES = tuple(b for b, w in BASES.items() if w is not None)
 # `avmsd_age_inappropriate` is in the closed set too (it only sets an age gate): it is in neither list above, so it is NOT
 # liftable, on purpose (liftable_basis: only the withholding bases are)
 OTHER_BASES = ("avmsd_age_inappropriate",)
+
+
+def basis_requires(basis):
+    """What a holder does with the bytes of a takedown notice of `basis` (a wire word), from `BASES`: ("destroy",) on receipt, ("withhold", secs) then delete,
+    or ("unknown",) for a basis outside the closed set or none (the kernel cannot say: a host keeps the bytes withheld and destroys nothing). MUTATION
+    requires_all_destroy: every basis reads destroy."""
+    if "requires_all_destroy" in MUT: return ("destroy",)
+    if basis not in BASES: return ("unknown",)
+    return ("destroy",) if BASES[basis] is None else ("withhold", BASES[basis])
 
 
 def liftable_basis(r):

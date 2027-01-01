@@ -76,6 +76,12 @@ Model: `moderation.py` (`seat_key`, `seat_ends`, `row_counts`, `withhold_reading
     Changes at the re-pin: rc26 adds "An objection that its signer's person withdrew is no voice of a lift that has the withdrawal in its past." (not built here:
     it is the objection's own withdrawal, a different row from the withhold's).
 
+19. **R19 The removal of an undefended report is held for the window before the bytes go (#188).** CC 4.5.13, "How the fallback closes" (in rc24 and rc26): "The removal
+    of an undefended report is withheld for the `CommunityStandards` window of CC 4.5.3 before the bytes are deleted, and a lift by the members within that window
+    restores the item, as for a notice of that basis." The answer `removed` says the item is held back at once and its bytes are NOT yet deleted: the host keeps them
+    withheld for `removal_withheld(state)` seconds (the `CommunityStandards` window of `seat.BASES`, 30 days), counted on each holder's own clock from the instant it
+    executes the tombstone, and then deletes them. Every other state names no window. Plant `removal_window_unread`. **The lift is not read:** CC 8.3.4 lists it open.
+
 Votes beside a moderator's keep decide nothing on that report, and still answer a later report that has the keep in its past and not the votes.
 
 A takedown under a legal basis, a contested count and a private report stay as they are.
@@ -105,6 +111,11 @@ report reads: taken down, removed, held, gated, shown. Cases and plants: `check_
   an act that was over. Pulling the other: the text counts every member's objection in the window and sets apart only the author, the non-member and (rc26) an
   objection its signer withdrew. **Is an objection that has the withhold's counting withdrawal in its own past no voice of the lift?** Built as the issue states
   it (no voice); a host that states the field false for every objection reads the text as it stands.
+
+- **The lift of an undefended report's removal (#188).** CC 4.5.13 says "a lift by the members within that window restores the item, as for a notice of that basis", and
+  CC 8.3.4 lists it as open: "No sentence says which row the objections name, nor whose voice is set apart. The reference kernel answers Removed at the close and
+  reads no lift." **Which row do the objections name (the report, the tombstone of the report, the item), and whose voice is set apart (the reporter, the item's
+  author)?** Not built: `item_answer` answers `Removed` at the close and reads no lift; the host keeps the bytes withheld for the window.
 
 ## Settled with the text's owner
 - A withhold signed after an undefended close stands and is held ("gated" meant only "never removed").

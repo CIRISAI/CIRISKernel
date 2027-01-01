@@ -15,6 +15,20 @@ Models: `seat.py` (`reconsideration_rule`, `reviewer_is_author`, `recusal_rows`,
    (`act_targets`: an unseat's `to`, a marker's key; for a takedown the content's author, already in (b)).
    Plants `recuse_signer_unread`, `recuse_reporter_unread` (`check_lone_acts.py`, `check_acts_by_person.py`).
 
+## What a notice reaches and what its basis requires (#190)
+4. **T4 The table of bases is data** (`seat.BASES`, Rust `seat::BASES`). CC 4.5.3: on an immediate-removal basis (`tvec_terrorist`, `ncmec_csam`, `gifct_cip`,
+   `perceptual_hash_csam`, `court_order`) "a reachable holder MUST destroy the bytes on receipt of the notice"; on the others "The windows are `Dmca512` 10 days,
+   `DsaArticle16` 14 days, `OsaIllegalContent` 14 days and `CommunityStandards` 30 days", "counted on each holder from the instant it executes the tombstone".
+   `seat.basis_requires(basis)`: `("destroy",)`, `("withhold", secs)` (then delete), or `("unknown",)` for a word outside the set: the host keeps the bytes withheld and
+   destroys nothing. `IMMEDIATE_BASES` and `WITHHOLD_BASES` are the table's halves. Plant `requires_all_destroy`.
+5. **T5 A notice reaches every row of its room that commits to its bytes.** CC 4.5.3, "The same bytes in two rooms": "A duty holder's notice counts for every row of the
+   room it is placed in that commits to the bytes it names, and for no row of another room." `withdraws.takedowns(S, row)` answers, for a row, the notices in force
+   that reach it, each with its `requires` and the digests it `cut`: the notice that names the row, and a notice placed in the row's room whose content row commits to a
+   digest the row commits to, later rows included. The new fact is each row's `digests` (Rust `SeatRow::commits_to`, default none): a row that states none is reached
+   only by the notice that names it. What is cut is the digests shared with the notice's content row. `taken_down(S, row)` is the ids of these. Plants `reach_any_room`,
+   `reach_only_named`, `reach_cut_all`, `takedown_unforced` (`check_takedown_reach.py`).
+   "The tombstone of an undefended report reaches the row the report names, and no other" (CC 4.5.3, same paragraph) is the host's: no row but the named one is cut.
+
 ## Asked
 - **"Reported" and a private report (#189).** CC 4.5.13, "Two acts, not one": "A **report filed privately with the duty holder** (a named moderator) opens no window and
   is not shown to the room". A private report is no row the other readers hold, so the kernel reads no recusal from it. Pulling one way: "an item they ... reported"

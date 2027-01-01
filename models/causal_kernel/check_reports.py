@@ -22,6 +22,7 @@ Planted breaks (moderation.MUT), each of which must change a case's answer:
     release_in_past_unread   a report with the release in its past is read as answered
     answered_votes_tallied   the votes of an answered window are tallied after the release
     release_order_any_withdrawal   a withdrawal that does not count puts an objection after the release (#180)
+    removal_window_unread    an item removed for an undefended report names no window (#188)
     keeps_first_only         only the first of a report's keeps is read (#179)
     landings_first_only      only the first of a count's landings is read (#179)
     report_opener_unread     a report whose opener does not count is read as held (#178)
@@ -404,9 +405,17 @@ def release_answers():
     return [M.objection_after_release(conclude(rows), "f1", "o2", own) for _n, rows, own, _w in RELEASES]
 
 
+# #188: the state of an item, and the window its bytes are kept withheld before they are deleted (the CommunityStandards window of CC 4.5.3, 30 days)
+REMOVALS = [("removed", 30 * 86400), ("held", None), ("gated", None), ("shown", None), ("taken_down", None)]
+
+
+def removal_answers():
+    return [M.removal_withheld(state) for state, _w in REMOVALS]
+
+
 CANNOT = {"the host cannot say: gated, never removed"}
 PLANTS = ("st:seated_agent_speaks", "lay_down_by_key", "seat_of_signer", "fallen_before_kept", "item_withhold_unread", "fallen_votes_unread", "out_keep_unread", "keep_as_act_in_force", "reseat_unread", "r10_no_inherit", "set_aside_answers", "keep_beats_against", "key_compare", "only_standing_read", "seat_end_gates", "late_withdrawal_keeps", "release_in_past_unread", "answered_votes_tallied",
-          "item_room_unread", "release_order_any_withdrawal", "keeps_first_only", "landings_first_only", "report_opener_unread", "withdrawn_lifted_shows", "out_shows", "cannot_say_removes", "lift_input_unread", "lift_input_withdrawn_shows", "lift_input_any_objection")
+          "item_room_unread", "release_order_any_withdrawal", "removal_window_unread", "keeps_first_only", "landings_first_only", "report_opener_unread", "withdrawn_lifted_shows", "out_shows", "cannot_say_removes", "lift_input_unread", "lift_input_withdrawn_shows", "lift_input_any_objection")
 
 
 def conclude(rows):
@@ -428,10 +437,10 @@ def read(case):
 
 
 def answers():
-    return [read(c) for c in CASES] + [M.keep_counts(conclude(rows), "k1", room, own) for _n, rows, own, _w, room in KEEPS] + [answer_of(c) for c in ANSWERS] + release_answers()
+    return [read(c) for c in CASES] + [M.keep_counts(conclude(rows), "k1", room, own) for _n, rows, own, _w, room in KEEPS] + [answer_of(c) for c in ANSWERS] + release_answers() + removal_answers()
 
 
-WANT = [(c[0], (c[5], c[6])) for c in CASES] + [(n, w) for n, _r, _o, w, _m in KEEPS] + [(c[0], (c[6], c[7])) for c in ANSWERS] + [(n, w) for n, _r, _o, w in RELEASES]
+WANT = [(c[0], (c[5], c[6])) for c in CASES] + [(n, w) for n, _r, _o, w, _m in KEEPS] + [(c[0], (c[6], c[7])) for c in ANSWERS] + [(n, w) for n, _r, _o, w in RELEASES] + [("the window of an item in state %s" % st, w) for st, w in REMOVALS]
 
 
 def main():

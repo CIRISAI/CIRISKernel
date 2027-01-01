@@ -617,6 +617,16 @@ def item_result(S, item, item_room, reports, secs, now, own=None, cannot_say=Fal
     return combine_reports(res)
 
 
+def removal_withheld(state):
+    """What a host does with the bytes of an item in `state` (#188): for `removed` (an undefended report), the seconds it keeps them withheld before it deletes
+    them, else None. CC 4.5.13, "How the fallback closes": "The removal of an undefended report is withheld for the `CommunityStandards` window of CC 4.5.3
+    before the bytes are deleted", counted on each holder's own clock from the instant it executes the tombstone (30 days, `seat.BASES`). The item itself is
+    held back at once. MUTATION removal_window_unread: no window is named (the bytes go at once)."""
+    if state != "removed" or "removal_window_unread" in MUT:
+        return None
+    return ST.BASES["community_standards"]
+
+
 def item_answer(S, item, item_room, reports, secs, now, own=None, cannot_say=False, lifted=None):
     """(item_result, [(report, its word, its state)]) with the members' lifts of the item's withholds that the host counted: `lifted`
     {withhold id: the ids of the objections the lift was counted over}. The lift by objections (lift_standing) is a count over the instants a node
