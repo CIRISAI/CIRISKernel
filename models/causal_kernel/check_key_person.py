@@ -1887,9 +1887,14 @@ FXQS = FXQ[:3] + [FXLQ] + FXQ[3:6] + [WN.landing("L", "k1", "op", "r", "landed",
 FXQP = FXQ[:3] + [FXLQ, dict(FXQ[3], names=tuple(FXQ[3]["names"]) + ("lq",))] + FXQ[4:]                  # the request has
 FXMUT = [GS, GD1] + lone_evict("k1", "g1", False) + lone_evict("g1", "k1", False, "op2", "2")
 FXREF = [GS, GD1] + lone_evict("k1", "g1", True)
+FXSTR = [GS, GD1, R("lz", "note", "zz", ()), ST.unseat("ez", "g1", "zz", "self", "S", "group", ("d1",), head=("d1",), policy="self_roster_evict", counted="self",
+                                                        cosigners=("k1",))]
 LANDED_FX = [
     ("landed lone eviction, g1's row before it and in its past: its person", FXLAND, "person_at", "lb", "g1", None, False, "g1"),
     ("the same row's authored party: the end reaches it (it is among the end's ancestors)", FXLAND, "author", "lb", "g1", None, False, "g1"),
+    # a list removes only a key it has had ("Three may revoke a key, and no other", CC 2.4.1.1): zz is on no list, and g1's list removes it, by its count
+    ("a key of no list, removed by a list that never named it: its rows are its own", FXSTR, "author", "lz", "zz", None, False, "zz"),
+    ("and it is not ended for that row", FXSTR, "evicted_at", "lz", "zz", None, False, False),
     ("the same row's statement as g1: speaks for the person", FXLAND, "voice", "lb", "g1", "g1", False, ("speaks_for", "g1")),
     ("the landed eviction removes g1 from the person's live keys", FXLAND, "person_keys", None, "g1", None, False, ["k1"]),
     # a row of the target concurrent with the landing recounts the proposal: the target is no longer silent, the

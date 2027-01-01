@@ -162,9 +162,13 @@ CASES = [
      names=("rb", "rc", "xd", "aoa2"))], "k", F),
     ("D resigns by the key D2, the link of the two keys in the resignation's past: it ends every seat of the person, and A signs alone",
      PERS2 + [keeps("k", "A", "B", "g", ("rb",), names=("rb", "rc", "rd2", "aoa2"))], "k", T),
-    ("the same with the link not in the resignation's past: every count of the room still reads D seated by the other key, and so does this one",
+    # (a leaving in a row's past is read as a reader who holds that whole past reads it: KEY_IN_ROOM.md 2b)
+    ("the same with the link not in the resignation's past and in the row's own: D has left here too",
      [ST.resignation("rd2", "D2", OBJ, "g") if r["id"] == "rd2" else r for r in PERS2] +
-     [keeps("k", "A", "B", "g", ("rb",), names=("rb", "rc", "rd2", "aoa2"))], "k", F),
+     [keeps("k", "A", "B", "g", ("rb",), names=("rb", "rc", "rd2", "aoa2"))], "k", T),
+    ("and with the link in neither past: D sits by the other key, and A alone is not enough",
+     [ST.resignation("rd2", "D2", OBJ, "g") if r["id"] == "rd2" else r for r in PERS2] +
+     [keeps("k", "A", "B", "g", ("rb",), names=("rb", "rc", "rd2"))], "k", F),
     ("two ends of the member are cited: it concludes nothing",
      [G3, RB, ST.unseat("xb", "A", "B", "member", OBJ, "group", ("g",), head=("g",), policy="community_remove", cosigners=("C",)),
       keeps("k", "A", "B", "xb", ("rb", "xb"), names=("rb", "xb"), cosigners=("C",))], "k", F),

@@ -2966,5 +2966,11 @@ What changes for a host:
   smaller past it tries.
 - **A leaving is the person's from any live device, wherever it is read.** Name the head of the leaver's own device list in the leaving (`refs.also.voice`): the kernel reads whose
   device signed it from the leaving's own past.
+- **The ballots a count is taken of** are `window::unwithdrawn_in(&c, &law, &spec, answers, &words, says)`, for a host that shows them or names them in a landing: a ballot is taken
+  back from any live device of its voter. `window::unwithdrawn` matches the signing key alone, and disagrees with the kernel's own count where a second device took a ballot back.
+- **A removal from a person's list of keys** ends that list's own keys and nobody else's, and no seat of a room: a seat that names the removed device stays the person's, who votes
+  and leaves under their other devices. So `seat::Persons::member`, given the room, answers the person for such a seat.
+- **`seat::Links::with`** takes every row of a list held outside the set, the removals included: a removal is read for no key it removes, and the next addition names it as its head.
+  A host that left the removals out takes that filter away, or a device added after a removal is not linked to its person.
 - **The author of content** is the host's: a statement placed at a room that a key signs under a person's name is not that person's where `seat::machine_seated_in` answers true
   over the statement's own past. A removed device's content stays its person's ("An eviction ends authority and not authorship", CC 2.6.1.7).

@@ -109,29 +109,10 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
             .collect()
     }
 
-    /// The keys the person's own roster SEATED, with their consent, whatever has ended since (no eviction or withdrawal read), and the
-    /// genesis key: the keys offered and never answered are not among them. `seat.py` `seated_ever`.
-    pub(super) fn seated_ever(&self, p: &[usize], person: &R::Key) -> BTreeSet<R::Key> {
-        let rows: Vec<&R> = p
-            .iter()
-            .map(|&q| self.row(q))
-            .filter(|r| !is_election(self.law, *r) && !matches!(r.seat_kind(), SeatKind::Unseat | SeatKind::Withdraw))
-            .collect();
-        let sub = crate::seat::concluded_in(self.c.g.order(), rows.iter().copied());
-        let seats = crate::seat::Seats::build(&sub, self.law, self.spec, None, None, Some(self.memo));
-        let mut out = BTreeSet::from([person.clone()]);
-        for g in &rows {
-            if g.seat_kind() == SeatKind::Offer
-                && g.obj() == Some(crate::seat::Obj::Row(g.id().clone()))
-                && g.signer() == person
-                && matches!(kind_of_row(self, p, g), Some(CommunityKind::SelfRoster | CommunityKind::Voice))
-            {
-                if let Some(sc) = g.scope() {
-                    out.extend(seats.holders(sc.as_ref(), &crate::seat::Obj::Row(g.id().clone()), None));
-                }
-            }
-        }
-        out
+    /// The person's own roster SEATED key `k`, with its consent, whatever has ended its place since, or `k` is the genesis key ([`crate::seat::seated_ever`]).
+    pub(super) fn seated_ever(&self, p: &[usize], person: &R::Key, k: &R::Key) -> bool {
+        let rows: Vec<&R> = p.iter().map(|&q| self.row(q)).collect();
+        crate::seat::seated_ever(&rows, self.law, self.spec, person, k, Some(self.memo))
     }
 
     /// The keys the rows of `p` name as person `person`'s own: the person, each key offered into a self roster the person founded, and
@@ -183,6 +164,7 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
             _ => false,
         };
         let sg = crate::seat::signs_by_past(&rows, &in_p, self.law, self.spec);
+        let lv = crate::seat::leaves_by_past(&rows, &in_p, self.law, self.spec, &sg);
         let by: BTreeMap<&R::Id, &R> = rows.iter().map(|r| (r.id(), *r)).collect();
         let mut out = Vec::new();
         for (&q, w) in p.iter().zip(&rows) {
@@ -190,7 +172,7 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
                 continue;
             }
             let before = |a: &R| in_p(a.id(), w.id());
-            for (k, o) in crate::seat::stay_end_by(self.law, &by, w, &sg(w), &before, &sg) {
+            for (k, o) in crate::seat::stay_end_by(self.law, &by, w, &lv(w), &before, &sg) {
                 if &o == obj {
                     out.push((q, k));
                 }
@@ -278,7 +260,7 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
         mem.retain(|k| !agents.contains(k)); // an agent is no voice and no candidate
         let pn: Vec<&R> = p.iter().map(|&q| self.row(q)).filter(|q| !is_election(self.law, *q)).collect();
         // (each ballot, decline and window row is a vote on a row of its own: [`Ctx::vote_of`])
-        let pp = Persons::over(&pn, self.law, self.spec, None, self.kv());
+        let pp = Persons::over(&pn, self.law, self.spec, Some(obj), self.kv());
         let roster = pp.base(&mem); // R13
         let res: Vec<(usize, R::Key)> = self
             .stay_ends(p, obj)
@@ -721,7 +703,7 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
             let ag = members_at(&past, self.law, self.spec, &obj, &hs, AGENT);
             mem.retain(|k| !ag.contains(k));
             let pnr: Vec<&R> = rn.iter().map(|&q| self.row(q)).collect();
-            let pp = Persons::over(&pnr, self.law, self.spec, None, self.kv());
+            let pp = Persons::over(&pnr, self.law, self.spec, Some(&obj), self.kv());
             let seen: BTreeSet<&R::Key> = v.folded.iter().map(|(k, _)| k).collect();
             early = pp.base(&mem).iter().filter(|k| !v.roster.contains(*k)).all(|k| seen.contains(k));
         }

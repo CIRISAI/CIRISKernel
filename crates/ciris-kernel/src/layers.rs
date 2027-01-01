@@ -67,6 +67,8 @@ pub struct Concluded<'a, R: Row> {
 pub(crate) struct Signed<K> {
     /// The keys its signer signs it as.
     pub keys: BTreeSet<K>,
+    /// Whose seats in the room a leaving ends: the leaver's own.
+    pub leaves: BTreeSet<K>,
     /// Whether it signs as a machine that the room has seated.
     pub machine: bool,
     /// Whose a seat of the signer is, by the lists of keys.

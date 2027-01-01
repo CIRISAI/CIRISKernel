@@ -2320,10 +2320,8 @@ def own_key_live(by, before, row):
     byx = dict(by)
     byx[row["id"]] = row
     P = [x for x in by.values() if x is not row and before(x, row)]
-    if LINKS[-1]:
-        have = {q["id"] for q in P}
-        P = P + [q for q in LINKS[-1] if q["id"] not in have]
-    rows = act_rows(P, lambda a, b: a in byx and b in byx and before(byx[a], byx[b]), row["id"])
+    if LINKS[-1]: P = _with_links(P, k)
+    rows = act_rows(P, lambda a, b: a in byx and b in byx and before(byx[a], byx[b]), row["id"], k)
     return not key_record_ended(rows, k) and bool(persons_named(rows, k))
 
 
@@ -2397,13 +2395,13 @@ def withdrawal_by_author(S, wid, kept=None):
     if kept is not None:
         s, at, ids = kept
         if "kept_ends_unread" in MUT: ids = ()
-        pt = rep_of(link_rows(list(S.Cs), kept=(s, at, ids)), s)
+        pt = rep_of(link_rows(list(S.Cs), s, kept=(s, at, ids)), s)
     else:
         t = S.by.get(w.get("target"))
         if t is None or not S.C.get(t["id"]): return False
         s = t["signer"]
         room = room_of_row(list(S.Cs), t["id"])
-        pt = rep_of(link_rows(list(S.Cs), past, t["id"]), s, room=room, near=own_past(S.Cs, past, t), named=t.get("author")) if "target_by_authority" not in MUT \
+        pt = rep_of(link_rows(list(S.Cs), s, past, t["id"]), s, room=room, near=own_past(S.Cs, past, t), named=t.get("author")) if "target_by_authority" not in MUT \
             else author_person_at(S, t["id"], s)
     if "same_key_always" in MUT and k == s: return True
     pr = author_person_at(S, wid, k)
@@ -2427,22 +2425,29 @@ def machine_place(by, past, o, k):
 def leavers(by, before, w, held=None):
     """(keys, machine): whose seats in its room the leaving w ends, and whether it is a machine's own (KEY_IN_ROOM.md 5). A MACHINE's leaving ends its
     machine's seats and nobody else's. A PERSON's ends every seat there that counts as theirs, one that names another of their keys included ("whichever
-    device signed", CC 4.5.13, rc25), and no machine's seat. Who signs is read as on every row (signs_as). MUTATION leaving_by_signing_key: a person's
-    ends only the seats of the key that signed it and of the person's first key."""
+    device signed", CC 4.5.13, rc25), and no machine's seat; and no seat of somebody else, one that names the very key that signs it included: a device the person
+    has taken off their list leaves their seat standing, also where it signs in its own name ("It gives no authority in anything the person has a seat in",
+    CC 2.6.1.7). Who signs is read as on every row (signs_as). MUTATIONS leaving_by_signing_key: a person's ends only the seats of the key that signed it and of the
+    person's first key; leaving_of_named_key: a leaving ends the seat that names the signing key, whosever it is."""
     if given(w) is not None: return given(w)[2], given(w)[1]
     ks = signs_as(by, before, w, held)
     byx = dict(by); byx[w["id"]] = w
     if signs_as_machine(byx, before, w): return ks, True
-    if not resigns(w) or "leaving_by_signing_key" in MUT: return ks, False
-    v = _party(ks, w["signer"])
-    if v is None: return ks, False
-    # whose seat each is, as a base reads it: by the list, the links the reader holds read beside the row's past (rep_of). A resignation changes no list of
-    # keys, so none is read here, and this reading never waits on another leaving
-    near = [x for x in by.values() if x["id"] != w["id"] and before(x, w) and not resigns(x)]
-    seats = {k for o in near if o["kind"] == "offer" and o.get("obj") == w.get("obj") for k in o.get("to", ()) if k not in ks}
-    if not seats: return ks, False
-    LINKS.append([q for q in LINKS[-1] if not resigns(q)] if LINKS[-1] and held is None else None)
-    try: return ks | {k for k in seats if rep_of(near, k, member=True) == v}, False
+    v, room = _party(ks, w["signer"]), act_room(byx, w)
+    if v is None or room is None: return ks, False
+    # the seats it can end are those its own past holds. Whose each is, is read as a base reads it (rep_of, `seat`), over the rows that say who signed: everything
+    # the reader holds (`held`), or the row's past with the links beside it. No other leaving is read for it, so this never waits on one
+    near = [x for x in by.values() if x["id"] != w["id"] and before(x, w) and x["kind"] != "withdraw"]
+    gives = lambda o: o["kind"] == "offer" and o.get("obj") == room
+    seats = {k for o in near if gives(o) for k in o.get("to", ())}
+    more = frozenset() if not resigns(w) or "leaving_by_signing_key" in MUT else seats - ks
+    had = {x["id"] for x in near}
+    rows = near if held is None else [x for x in held if x["kind"] != "withdraw" and (x["id"] in had or not gives(x))]
+    LINKS.append([q for q in LINKS[-1] if q["kind"] != "withdraw"] if LINKS[-1] and held is None else None)
+    # (a key that signs as itself leaves the seat that was its own in the leaving's own past: a list that names the key beside the leaving makes none of its rows, and no
+    # seat it has left, that list's person's)
+    mine = lambda k: k == v == w["signer"] and rep_of(near, k, member=True, seat=room) == v
+    try: return frozenset(k for k in ks | more if (k in ks and (k not in seats or "leaving_of_named_key" in MUT)) or rep_of(rows, k, member=True, seat=room) == v or mine(k)), False
     finally: LINKS.pop()
 
 
@@ -3207,20 +3212,22 @@ def holder_stands(P, k):
     persons = {g["signer"] for g in P if g["kind"] == "offer" and g.get("obj") == g["id"] and kind_of(by, g["id"]) in SELF_KINDS}
     if "named_holder_read" in MUT:                         # MUTATION: any roster that names the key, seated or not
         return any(p != k and k in keys_named_for(P, p) and keys_standing(P, p) for p in persons)
-    mine = [p for p in persons if p != k and k in seated_ever(P, p)]
+    mine = [p for p in persons if p != k and seated_ever(P, p, k)]
     if "device_two_persons" in MUT: return bool(mine) and bool(keys_standing(P, mine[0]))     # MUTATION: a key of two persons speaks for the first
     return len(mine) == 1 and bool(keys_standing(P, mine[0]))
 
 
-def seated_ever(P, person):
-    """The keys the person's own roster seated, with their consent, whatever has ended since (no eviction, withdrawal or revocation
-    read), and the genesis key: person_keys_ever less the keys that were only offered."""
-    Pe = [q for q in _np(P) if q["kind"] not in ("unseat", "withdraw")]
+def seated_ever(P, person, k):
+    """The person's own roster seated key k, with its consent, whatever has ended its place since (no end of k is read, ends_of_key, and no withdrawal), or k is the
+    genesis key: a key that was only offered is none."""
+    if k == person: return True
+    Pe = [q for q in link_rows(_np(P), k) if q["kind"] != "withdraw"]
     by = {q["id"]: q for q in Pe}
     selves = [g["id"] for g in Pe if g["kind"] == "offer" and g.get("obj") == g["id"] and g["signer"] == person
               and kind_of(by, g["id"]) in SELF_KINDS]
+    if not any(k in (q.get("to") or ()) and q.get("obj") in selves for q in Pe): return False          # (the cheap test first: some row there names the key)
     Q = seats_of(Pe)
-    return {person} | {k for g in selves for k in Q.holders(by[g]["scope"], g)}
+    return any(k in Q.holders(by[g]["scope"], g) for g in selves)
 
 
 def election_rows(P, past, obj, E, heads):
@@ -3607,6 +3614,12 @@ def ender_parts(S, RE0=frozenset(), by_arrival=False):
         if row["id"] not in _signs:
             _signs[row["id"]] = signs_as(S.by, lambda x, y: bool(S.C.get(x["id"])) and x["id"] in S.anc.get(y["id"], ()), row, S.Cs)
         return _signs[row["id"]]
+    # the keys whose seats in the room a withdrawal ends: the leaver's own, never the seat of somebody else that names the key it is signed with (leavers)
+    _leaves = {}
+    def leaves(w):
+        if w["id"] not in _leaves:
+            _leaves[w["id"]] = leavers(S.by, lambda x, y: bool(S.C.get(x["id"])) and x["id"] in S.anc.get(y["id"], ()), w, S.Cs)[0]
+        return _leaves[w["id"]]
     twins = {}
     if any(is_election(o) for o in Cs) and "twin_withdrawal_unread" not in MUT:
         el = [o for o in Cs if is_election(o)]
@@ -3623,7 +3636,7 @@ def ender_parts(S, RE0=frozenset(), by_arrival=False):
     # (MUTATION act_link_unwired: the device's link read in the withdrawal's own past alone)
     voice_ = lambda o, w: not is_binding(o) or (binding_voice(o, w, [x for x in Cs if x["id"] in S.anc[w["id"]]]) if "act_link_unwired" in MUT
                                                 else binding_voice(o, w, list(Cs), lambda a, b: a in S.anc.get(b, ())))
-    off_ended = lambda o, k, sc, ok=None: any((ok is None or ok(w)) and tgt(w, o) and not roster_seat_offer(S.by, o, w["signer"]) and voice_(o, w) and (k in signs(w) or (not signs(w) & set(o["to"]) and o["conf"] != "group"
+    off_ended = lambda o, k, sc, ok=None: any((ok is None or ok(w)) and tgt(w, o) and not roster_seat_offer(S.by, o, w["signer"]) and voice_(o, w) and (k in leaves(w) or (not signs(w) & set(o["to"]) and o["conf"] != "group"
                                                              and not eq(o) and (not founds_itself(o) or "founding_unlisted_withdraws" in MUT)))
                                      and (w.get("scope") in (None, sc) or "scope_unread" in MUT) and not late(w, o) for w in wd)
     return wd, pos, rs, ended, late, eq, past_, twins, tgt, voice_, off_ended, signs
@@ -6068,8 +6081,17 @@ def key_evictions(S, k):
         if g is None or g["kind"] != "offer" or g.get("obj") != g["id"] or kind_of(S.by, g["id"]) not in SELF_KINDS \
                 or e.get("scope") != g.get("scope"): continue
         if self_roster_change(e) and "answers_unread" not in MUT and e["id"] in S.C and not stands(S, e["id"]): continue
+        if "stranger_evicts" not in MUT and not list_had(S, e, k): continue
         out.append(e)
     return out
+
+
+def list_had(S, e, k):
+    """The list that removal `e` is over HAD key k: k took a place on it, by a row that does not come after e. "The roster that seats it revokes it by its count"
+    (CC 2.4.1.1, "Three may revoke a key, and no other"). So a list that never had a key ends nothing of it, whatever its own count says: not the key's word, not its
+    leaf in a call group, and not what it owns. An addition beside the removal is one the removal ends (a merge keeps the key off the list). MUTATION stranger_evicts."""
+    rows = [q for q in S.Cs if q["id"] != e["id"] and e["id"] not in S.anc[q["id"]]]
+    return seated_ever(rows, S.by[e["obj"]]["signer"], k)
 
 
 def key_revocations(S, k):
@@ -6161,7 +6183,7 @@ def lists_hold_two(P, past, rid, k):
     named = {by[g]["signer"] for g in selfs if by[g]["signer"] == k} | {
         by[q["obj"]]["signer"] for q in P if q["kind"] in ("offer", "open") and q.get("obj") in selfs and k in (q.get("to") or ())}
     if len(named) < 2: return False
-    ends = {e["id"] for e in _end_rows(P)}
+    ends = {e["id"] for e in ends_of_key(P, k)}
     rows = [q for q in P if q["id"] not in ends or past(q["id"], rid)]
     return len(persons_named(rows, k)) > 1
 
@@ -6285,9 +6307,9 @@ LINKS = [None]   # the device links a conclusion rule may read beside the row's 
 
 
 def links_of(S):
-    """What concluded_linked reads of the set S concluded without links: its device links, the rows with no end among them
-    (link_rows; a device list's own rows are counted by key and need no link, so S holds them all), and what concluded."""
-    return tuple(link_rows(S.Cs)), frozenset(q["id"] for q in S.Cs)
+    """What concluded_linked reads of the set S concluded without links: the rows its device links are read from (the ends among them are read by nobody for the key
+    they end: rep_of, ends_of_key; a device list's own rows are counted by key and need no link, so S holds them all), and what concluded."""
+    return tuple(S.Cs), frozenset(q["id"] for q in S.Cs)
 
 
 _CHANGES = ("offer", "unseat", "withdraw", "landing")
@@ -6389,29 +6411,37 @@ def machine_here(P, near, room, k):
     return room is not None and machine_seated(P if near is None else near, room, k)
 
 
-def rep_of(P, k, member=False, room=None, near=None, named=None):
+def _with_links(P, k):
+    """P and the device links held beside it (LINKS), with no end of key k that P does not hold: an end beside a row is the reader's to read."""
+    have = {q["id"] for q in P}
+    more = list(P) + [q for q in LINKS[-1] if q["id"] not in have]
+    gone = {e["id"] for e in ends_of_key(more, k)} - have
+    return [q for q in more if q["id"] not in gone]
+
+
+def rep_of(P, k, member=False, room=None, near=None, named=None, seat=None):
     """The one voice and one member key k counts as in a count read over P (ruled on CIRISConstitution#224: "one
     voice however many live keys sign", one member however many keys are seated): the key its person is named by
     (its self roster's genesis key, person_key) where k is a live key of exactly one self roster; k itself where k is
     a live key of none (a key that has no roster of its own is its own person). None, no voice and no member: a key
     of two persons; a key that revoked itself (KP6); an agent's key (KP5: never for its owner). A person's genesis key revoking itself ends that key only: its other keys still speak for the person. `member`: the member k counts as in a base,
-    where none of those ends a seat: a key of one self roster is its person, any other key itself. Kept per (P, k).
+    where none of those ends a seat: a key of one self roster is its person, any other key itself; `seat`: the room whose seat is asked about, read at the row that
+    gives it (_member_rep). Kept per (P, k).
     `room`: the room of the row k signs, where the caller reads a voice, an answer or an act there; `near`: that row's own past, where P holds
     more than it (the links a reader holds beside it). A key that a row of that past has seated in the room as a machine is read as ITSELF
     there, whatever list names it (machine_seated)."""
     import key_end as _KE                                         # its revocations read key_end's planted breaks too
     P_in = P
     if LINKS[-1]:                                                 # inside a rule: the device links the reader holds (R3)
-        have = {q["id"] for q in P}
-        P = list(P) + [q for q in LINKS[-1] if q["id"] not in have]
+        P = _with_links(P, k)
     # (the key records the reader holds beside P are part of the question: a machine's key is typed by them, machine_key)
-    key = (frozenset(id(q) for q in P), k, member, frozenset(MUT), frozenset(_KE.MUT), _RVOID[-1])
+    key = (frozenset(id(q) for q in P), k, member, seat, frozenset(MUT), frozenset(_KE.MUT), _RVOID[-1])
     if key not in _PERSON_IN:
         if len(_PERSON_IN) > 4096: _PERSON_IN.clear()       # a bounded memo: each act reads its own set (act_rows), so the keys never repeat
         # (what the persons are built from reads no links: a lone removal in force and two tips beside it ask who is a person again, over the same rows, and
         # with the links beside them that question asks itself without end. The crate's guard is `Links::core`. MUTATION links_read_within: none)
         if "links_read_within" not in MUT: LINKS.append(None)
-        try: _PERSON_IN[key] = (tuple(P), _rep(P, k) if not member else _member_rep(P, k))
+        try: _PERSON_IN[key] = (tuple(P), _rep(P, k) if not member else _member_rep(P, k, seat))
         finally:
             if "links_read_within" not in MUT: LINKS.pop()
     x = _PERSON_IN[key][1]
@@ -6424,7 +6454,10 @@ def rep_of(P, k, member=False, room=None, near=None, named=None):
     # (KEY_IN_ROOM.md 2a, rule 1; MUTATION named_author_unread)
     if room is not None and (not member or "seated_key_own_seat" in MUT) and x != k and (
             x is not None or (len(persons_named(P, k)) > 1 and not key_record_ended(P, k))) and machine_here(P, P_in if near is None else near, room, k): x = k
-    if room is not None and not member and named is not None and named != x and "named_author_unread" not in MUT: return None
+    if room is not None and not member and named is not None and named != x and "named_author_unread" not in MUT:
+        # a key that names ITSELF as the author, and that no list names in the row's own past, is its own there, whatever list names it beside the row (a person who
+        # adds the key afterwards makes none of its rows theirs). MUTATION named_itself_by_list: such a row is nobody's once a list that names the key is held
+        return k if named == k and x is not None and "named_itself_by_list" not in MUT and _past_rep(P_in if near is None else near, k) == k else None
     return x
 
 
@@ -6481,11 +6514,35 @@ def persons_named(P, k):
     return sorted({person_key(P, g) for g in rosters_of(P, k)})
 
 
-def _member_rep(P, k):
-    names = persons_named(P, k) if not key_record_ended(P, k) else []
-    if len(names) != 1:                                           # a revoked key, a key of two persons: still a member
-        return k
-    return names[0] if "genesis_unread" not in MUT else person_key(P, names[0])
+def _member_rep(P, k, room=None):
+    """The member that key k counts as in a base: the person whose list names it over P, or k itself (a key of no list, of two persons, one that revoked itself).
+    `room`: the room whose seat is asked about. WHOSE A SEAT IS, IS READ AT THE ROW THAT GIVES IT: where the key has lost its place on a list since, the seat stays
+    its person's ("It stands although the key that accepted it ... has ended", CC 2.6.1.7; R3a of PERSONS_AND_DEVICES.md: an end changes "the base of" no count). So
+    taking a device off one's list adds no member to a room, and leaves nobody else a vote or a leaving there; a seat the room gives the key after that is the key's
+    own. A list that names the key later still joins the two. MUTATION seat_goes_with_key: the list is read as it stands now, so the seat is the key's own."""
+    x = _listed(P, k)
+    ends = frozenset() if room is None or "seat_goes_with_key" in MUT else {e["id"] for e in ends_of_key(P, k)}
+    if not ends: return x
+    past, by = _past_in(P), {q["id"]: q for q in P}
+    # the rows that give the key a seat in a person's place (a machine's seat is the key's own, whoever lists it), the newest: an earlier stay is over
+    gives = [q for q in P if q["kind"] == "offer" and q.get("obj") == room and k in q.get("to", ()) and not machine_place(by, past, q, k)]
+    gives = [s for s in gives if not any(s is not q and past(s["id"], q["id"]) for q in gives)]
+    if not gives: return x
+    for rows in ([[q for q in P if past(q["id"], s["id"])] for s in gives]                                # the list, as the row that gives the seat knows it
+                 + [[q for q in P if q["id"] not in ends or past(q["id"], s["id"])] for s in gives]):     # or as it was told later, less the ends that row doesn't know
+        names = _names_listed(rows, k)
+        if names: return names[0] if len(names) == 1 else k
+    return x
+
+
+def _names_listed(P, k):
+    """The persons whose lists name key k over P, as a member of a base is read: none for a key that ended itself."""
+    return [] if key_record_ended(P, k) else [n if "genesis_unread" not in MUT else person_key(P, n) for n in persons_named(P, k)]
+
+
+def _listed(P, k):
+    names = _names_listed(P, k)
+    return names[0] if len(names) == 1 else k                     # a revoked key, a key of two persons: still a member
 
 
 def _rep(P, k):
@@ -6523,17 +6580,31 @@ def _end_rows(P):
             or (q["kind"] == "landing" and q.get("says") == "landed" and (by.get(q.get("of")) or {}).get("window") == "self_roster_evict")]
 
 
-def link_rows(P, past=None, rid=None, kept=None):
-    """P as the LINK from a device to its person reads it (R3b of PERSONS_AND_DEVICES.md): everything held, with no end read,
+def ends_of_key(P, k):
+    """The rows of P that end key k's place on a list of keys, or k itself: a removal that names k, the landing of a one-day removal of k, k's revocation. The ONE set that a
+    reading of k's place leaves out, where it reads no end or only those some row knows of. The ends of OTHER keys stay in every such reading: the next change of a
+    list names them as its head, and without them it does not stand, so a person who took one device off and added another would not be heard from the new one
+    ("A device added today can therefore sign a row written yesterday", CC 2.6.1.7). MUTATION list_ends_all_left_out: every end is left out, whosever it is
+    (the reading of 0.6 to 0.18)."""
+    by, out = {q["id"]: q for q in P}, []
+    for e in _end_rows(P):
+        o = by.get(e.get("of")) if e["kind"] == "landing" else e
+        if "list_ends_all_left_out" in MUT or (e.get("key", e["signer"]) == k if e["kind"] == "revoke" else
+                                                 o is not None and (k in (o.get("to") or ()) or o.get("target") == k)): out.append(e)
+    return out
+
+
+def link_rows(P, k, past=None, rid=None, kept=None):
+    """P as the LINK from device k to its person reads it (R3b of PERSONS_AND_DEVICES.md): everything held, with no end of k read (ends_of_key),
     except the ends in the past of the row `rid` the voice is on (an end is read at that row's own past, strictly: a removal
-    beside the row, or after it, takes no voice from it). rid None: no end at all (the member fold of a base).
+    beside the row, or after it, takes no voice from it). rid None: no end of k at all.
     `kept`: for a row whose own past the reader no longer holds, what it kept of it: (the row's signer, its instant or None,
     the ids of the key-end rows its past held: key_ends_before). Read in place of `rid` and `past`; the answer is the one
     the row's own past would give. MUTATIONS link_ends_all_read: every end held is read (the reading before);
     link_end_concurrent_read: an end beside the row is read too."""
     if "link_ends_all_read" in MUT:
         return P
-    ends = {e["id"] for e in _end_rows(P)}
+    ends = {e["id"] for e in ends_of_key(P, k)}
     if not ends:
         return P
     if kept is not None:
@@ -6588,7 +6659,7 @@ def rep_at(P, past, rid, k, member=False, room=None):
     # MUTATION seated_any_row_held: the seating is read from every row held, so a later seating takes an earlier answer's voice
     if room is None: room = room_of_row(P, rid)
     near = None if room is None or "seated_any_row_held" in MUT else [q for q in P if q["id"] == rid or past(q["id"], rid)]
-    return rep_of(link_rows(P, past, rid), k, member, room, near, None if room is None else named_by(P, rid, k))
+    return rep_of(link_rows(P, k, past, rid), k, member, room, near, None if room is None else named_by(P, rid, k))
 
 
 def key_row_class(r, by):
@@ -6646,9 +6717,9 @@ def revoked_after_act(e, act, past=None, by={}):
     return in_past and (t is None or t < ra)
 
 
-def act_rows(P, past, rid):
-    """P as the person behind an ACT on row `rid` is read (R3 of PERSONS_AND_DEVICES.md): the link from a device to its
-    person from everything held, whether or not the act names it, and every end held EXCEPT one that has the act in its
+def act_rows(P, past, rid, k):
+    """P as the person behind an ACT of key k on row `rid` is read (R3 of PERSONS_AND_DEVICES.md): the link from a device to its
+    person from everything held, whether or not the act names it, and every end of k held (ends_of_key) EXCEPT one that has the act in its
     request's past or names it as trusted (end_reaches_in: the removal reaches the act, so the act stands). An end beside the act or before it takes its authority. This is
     not link_rows, which reads a VOTE: there a removal beside the row takes nothing (R3b). MUTATIONS act_link_in_past_only:
     the link must be in the act's own past; act_end_unreached_unread: an end that does not reach the act takes nothing.
@@ -6656,7 +6727,7 @@ def act_rows(P, past, rid):
     by = {q["id"]: q for q in P}
     reached = {}
     seat = room_acceptance(by, by.get(rid))
-    for e in _end_rows(P):
+    for e in ends_of_key(P, k):
         own = revoked_after_act(e, by.get(rid), past, by)
         reached[e["id"]] = end_reaches_in(by, past, e, rid) if own is None else own
         if own is None and seat and e["kind"] != "revoke" and not past(e["id"], rid): reached[e["id"]] = True
@@ -6682,7 +6753,7 @@ def rep_for_act(P, past, rid, k, member=False, room=None):
     if room is None: room = room_of_row(P, rid)
     near = None if room is None else [q for q in P if q["id"] == rid or past(q["id"], rid)]
     if lists_hold_two(P, past, rid, k) and not (near is not None and not key_record_ended(near, k) and machine_here(P, near, room, k)): return None
-    return rep_of(act_rows(P, past, rid), k, member, room, near, None if room is None else named_by(P, rid, k))
+    return rep_of(act_rows(P, past, rid, k), k, member, room, near, None if room is None else named_by(P, rid, k))
 
 
 def as_persons(keys, P, obj=None, room=None, near=None):
@@ -6693,15 +6764,15 @@ def as_persons(keys, P, obj=None, room=None, near=None):
     if "persons_unread" in MUT or keys_counted(P, obj): return frozenset(keys)
     if "base_by_key" in MUT: return frozenset(keys)              # MUTATION base_by_key: the base read by key
     # seats are told apart as the row's own past does: a link from outside it merges no two seats the room gave (seat_voice)
-    if LINKS[-1] and "links_merge_seats" not in MUT: return frozenset(_past_rep(P, k, True, room, near) for k in keys)
-    return frozenset(rep_of(P, k, member=True, room=room, near=near) for k in keys)
+    if LINKS[-1] and "links_merge_seats" not in MUT: return frozenset(_past_rep(P, k, True, room, near, obj) for k in keys)
+    return frozenset(rep_of(P, k, member=True, room=room, near=near, seat=obj) for k in keys)
 
 
-def _past_rep(P, k, member=False, room=None, near=None):
+def _past_rep(P, k, member=False, room=None, near=None, seat=None):
     """rep_of over P alone, with no link from outside it (LINKS)."""
     LINKS.append(None)
     try:
-        return rep_of(P, k, member, room, near)
+        return rep_of(P, k, member, room, near, seat=seat)
     finally:
         LINKS.pop()
 
@@ -6799,14 +6870,11 @@ def roster_mates(S, key):
     with no end (no eviction, withdrawal or revocation), so an evicted key stays a mate. The one-step link (ii) of
     linked_keys. MUTATION link_roster_live_only: the live rosters (an evicted key is no mate)."""
     P = list(S.Cs)
-    if "link_roster_live_only" not in MUT:
-        P = [q for q in P if q["kind"] not in ("unseat", "withdraw")]
     by = {q["id"]: q for q in P}
-    Q = seats_of(P)
-    out = set()
-    for g in rosters_of(P, key):
-        out |= set(Q.holders(by[g]["scope"], g))
-    return frozenset(out)
+    if "link_roster_live_only" in MUT:
+        Q = seats_of(P)
+        return frozenset(k for g in rosters_of(P, key) for k in Q.holders(by[g]["scope"], g))
+    return frozenset(k for g in rosters_of([q for q in link_rows(P, key) if q["kind"] != "withdraw"], key) for k in _ever_on(P, by[g]["signer"]))
 
 
 def linked_keys(S, key):
@@ -6868,14 +6936,21 @@ def person_keys_ever(S, person):
     (person_keys)."""
     if "person_keys_ever_live_only" in MUT:
         return frozenset(person_keys(S, person))
-    P = [q for q in S.Cs if q["kind"] not in ("unseat", "withdraw")]
+    P = list(S.Cs)
+    offered = frozenset(k for q in P if q["kind"] == "offer" and q.get("obj") in _selves_of(P, person) for k in q.get("to", ()))
+    return frozenset({person}) | offered | _ever_on(P, person)
+
+
+def _selves_of(P, person):
+    """The founding records of the person's own lists of keys among P."""
     by = {q["id"]: q for q in P}
-    selves = [g["id"] for g in P if g["kind"] == "offer" and g.get("obj") == g["id"] and g["signer"] == person
-              and kind_of(by, g["id"]) in SELF_KINDS]
-    Q = seats_of(P)
-    out = {person} | {k for q in P if q["kind"] == "offer" and q.get("obj") in selves for k in q.get("to", ())}
-    out |= {k for g in selves for k in Q.holders(by[g]["scope"], g)}
-    return frozenset(out)
+    return frozenset(g["id"] for g in P if g["kind"] == "offer" and g.get("obj") == g["id"] and g["signer"] == person and kind_of(by, g["id"]) in SELF_KINDS)
+
+
+def _ever_on(P, person):
+    """The keys that the person's own list ever seated, each read with no end of its own (seated_ever)."""
+    selves = _selves_of(P, person)
+    return frozenset(k for k in {person} | {k for q in P if q.get("obj") in selves and q["kind"] != "unseat" for k in (q.get("to") or ())} if seated_ever(P, person, k))
 
 
 def nodes_ever_of(S, person):
@@ -7375,7 +7450,7 @@ def apart_persons(P, obj, apart):
     if not keys_counted(P, obj) and "apart_by_key" not in MUT:   # MUTATION apart_by_key: only the key itself apart
         # (a key the room has seated as a machine is itself, and nobody whose list names it. MUTATION named_key_by_list: its person by the list is apart too)
         mine = set() if "named_key_by_list" in MUT else {k for k in ks if machine_here(P, None, obj, k)}
-        ks = ks | {rep_of(P, k) for k in ks - mine} | {rep_of(P, k, member=True) for k in ks - mine}
+        ks = ks | {rep_of(P, k) for k in ks - mine} | {rep_of(P, k, member=True, seat=obj) for k in ks - mine}
     return ks
 
 

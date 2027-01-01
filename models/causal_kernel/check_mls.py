@@ -68,6 +68,10 @@ N3 = head("n", BN + ("v1", "v2", "v3"), ("addp",))
 INF = ST.offer("i", "a", ("a",), "founder", "@", "self", cohort_subkind="infrastructure")
 ADDIN = ST.offer("addin", "a", "nn", "node", "i", "group", ("i",), head=("i",), cosigners=("nn", "a"))
 RESIGN = ST.withdraw("wp", "p1", "addp", ("addp",))
+SB = found("Sb", "b")                                                          # b's own list of keys, with b alone
+OFFD1 = ST.unseat("offd1", "b", "d1", "self", "Sb", "group", ("Sb",), head=("Sb",), policy="self_roster_evict", counted="self")
+ADDD2 = ST.offer("addd2", "a", "d2", "member", "f", "group", ("f", "a3"), head=("f",), cosigners=("d2", "a", "b"))     # the room seats d2, p1's second device
+EV2 = ST.unseat("ev2", "p1", "d2", "self", "S", "group", ("a3",), head=("a3",), policy="self_roster_evict", counted="self", cosigners=("d1", "d2"))
 RESIGND = ST.resignation("wd", "d1", "f", ("addp",), ("a3",))                 # p1 leaves under a second device, whose place on p1's list is in the row's past
 WITHD = ST.withdraw("wa", "d1", "addp", ("addp", "a3"))                       # the same, as the withdrawal of the admission
 REMOVE = ST.unseat("x", "a", "p1", "member", "f", "group", ("addp",), head=("addp",), policy="community_remove",
@@ -180,6 +184,12 @@ MEMBERS = [
     ("a device evicted again after the return: a vouch naming only the first return is no leaf",
      BASE + [EV3, RET3, EV3B, M.vouch("vr", "d3", "p1", "f", 0, 10, ("ret3",)), head("n", BN + ("ev3", "ret3", "ev3b", "vr"), ("addp",))],
      "n", "f", []),
+    # the list of ANOTHER person removes d1, which it never named ("The roster that seats it revokes it", CC 2.4.1.1): nothing ends for d1
+    ("a list that never named d1 removes it: d1 keeps its leaf", BASE + ALL3 + [SB, OFFD1, head("n", BN + ("v1", "v2", "v3", "offd1"), ("addp",))], "n", "f",
+     ["d1", "d2", "d3"]),
+    # the room seated p1 by the device d2, and p1's list has removed d2 since: the seat is p1's as before, for the devices p1 still has
+    ("a person whose seat names a device that their list removed since: their other devices are leaves, that one is not",
+     [F, ADDD2, S, A1, A2, A3, EV2] + ALL3 + [head("n", ("addd2", "a3", "ev2", "v1", "v2", "v3"), ("addd2",))], "n", "f", ["d1", "d3"]),
     ("a head naming a head not held waits on it", BASE + ALL3 + [head("n", BN + ("v1",), ("zz",))], "n", "f", ["wait", "zz"]),
     ("a head row not held waits on it", BASE + ALL3, "nx", "f", ["wait", "nx"]),
     ("a head stating no instant reads no term: no leaf", BASE + ALL3 + [CK.row("n", "note", "a", BN + ("v1", "v2", "v3"),
@@ -324,7 +334,7 @@ def planned():
 
 PLANTS = ["ended_machine_leaf", "machine_seat_by_list", "node_leaf", "vouch_unread", "revocation_unread", "withdraw_unread", "supersede_unread", "term_unread",
           "seat_unread", "not_by_member_unread", "delta_drops_removal", "evicted_by_whole_key",
-          "seated_by_heads_alone", "s:signed_over_head_rows"]                                         # `s:`: a planted break of seat.py
+          "seated_by_heads_alone", "s:signed_over_head_rows", "s:stranger_evicts", "s:seat_goes_with_key"]                                         # `s:`: a planted break of seat.py
 
 
 def main():

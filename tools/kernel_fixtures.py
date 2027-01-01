@@ -1869,6 +1869,16 @@ def window_person_cases():
         allrows = WPC.ROOT + rows
         refs = {}
         out["cases"].append({"name": name, "rows": with_refs(allrows, refs), "refs": refs, "opener": "pz", "want": want})
+    # the ballots that stand, each taken back by its person from any live device (window.unwithdrawn; window::unwithdrawn_in)
+    import check_key_in_room as KIR
+    out["standing"] = []
+    for who in (None, "m1", "m1b", "AG", "m2"):
+        rows = KIR.ballots(who)
+        S, _ = KIR.read(rows)
+        votes = [q for q in S.Cs if q["kind"] == "answer" and q.get("of") == "pz"]
+        refs = {}
+        out["standing"].append({"name": "m1's ballot taken back by %s" % who, "rows": with_refs(rows, refs), "refs": refs, "opener": "pz",
+                                "want": sorted(a["id"] for a in WN.unwithdrawn(WN.WINDOWS["moderation_fallback"], votes, list(S.Cs)))})
     return out
 
 

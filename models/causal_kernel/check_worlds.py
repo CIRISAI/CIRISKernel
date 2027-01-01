@@ -38,6 +38,10 @@ THE SENTENCES (CIRISConstitution#335; each is a comparison of two readings, not 
     9  no add to a person's list and no eviction from one (adda, eva) gives or takes a machine's seat
     10 no end of a person's seat (p1r, d1r) ends a machine's seat
     11 (a further key of a seated agent adds no voice): NOT BUILT in this model; left out.
+Two more, on what a removal from a person's list of keys (eva) leaves alone (R3a of PERSONS_AND_DEVICES.md; CC 2.6.1.7, CC 2.4.1.1):
+    12 a member's seat that the room gave A while p1's list named it, or before, stays p1's: the removal moves no base, A casts no vote for it in a row that knows
+       of the removal, and A's own leaving after it ends no seat
+    13 a list that never had A removes nothing: the world with and without that removal reads alike
 THE ONE EXCEPTION of sentences 2 and 3: a later admission of the same key is not counted over the author (p2) of a lone removal in force. A comparison
 where a concluded lone removal, with no lift, is in the past of an admission (ea or em) of A is read as equal apart from p2 in the base, and its probes are
 not compared; the report counts those comparisons.
@@ -337,6 +341,7 @@ def fixture(with_refs, n=2, sample=150):
 
 
 # ---- the sentences ----------------------------------------------------------------------------------------------------------------------------
+RECURSION = 99          # (no sentence: the model's own reading never ends)
 STATS = {"exception": 0, "compared": 0, "alike": 0, "unlike": 0}
 
 
@@ -365,6 +370,11 @@ def describe(start, po):
     lines.append("  holders member %s agent %s; machine seats %s; base %s; leaves %s" % (
         sorted(R.hold["member"]), sorted(R.hold["agent"]), sorted(R.machines), sorted(R.base), sorted(R.leaves)))
     return "\n".join(lines)
+
+
+def had(start, d):
+    """p1's list had A before its removal in the world `d`, or beside it: a list ends nothing of a key that it never had."""
+    return start or ("adda" in d and "eva" not in d["adda"])
 
 
 def sentences(start, po):
@@ -411,6 +421,27 @@ def sentences(start, po):
         R2 = full(start, po2)
         for nm in ("rep", "base", "hold", "machines", "out", "leaves") if alike(R, R2, po, po2) else ():
             if getattr(R, nm) != getattr(R2, nm): bad.append((8, "%s: %r, without the admission: %r" % (nm, getattr(R, nm), getattr(R2, nm))))
+    # 12: the seat was given with no removal in its past, and no list names A now (a later add would make it p1's again)
+    if R.c.get("eva") and ("em" not in d or "eva" not in d["em"]) and had(start, d):
+        po2 = without(po, "eva")
+        R2 = full(start, po2)
+        # (a leaving that A signed as p1's device, beside the removal, has lost its authority: p1 stays. That is the removal's reach over the act, R3, and no base moved)
+        undone = "res" in d and "eva" not in d["res"] and "res" not in d["eva"] and any(q["id"] == "e_res" and q.get("author") == "p1" for q in R.rows)
+        if not undone and alike(R, R2, po, po2) and R.base != R2.base: bad.append((12, "the removal moves the base: %s, without it %s" % (sorted(R.base), sorted(R2.base))))
+        if R.rep["A"] == "A":
+            for X, Y in PAIRS:
+                if R.out[X] != R.out[Y]: bad.append((12, "the removed key votes: signed by %s: %s; with A: %s" % (X, R.out[X], R.out[Y])))
+            if "res" in d and "eva" in d["res"] and "ea" not in d:
+                po3 = without(po, "res")
+                R3 = full(start, po3)
+                if alike(R, R3, po, po3) and R.hold["member"] != R3.hold["member"]:
+                    bad.append((12, "the removed key's leaving ends a seat: %s, without it %s" % (sorted(R.hold["member"]), sorted(R3.hold["member"]))))
+    # 13
+    if R.c.get("eva") and not had(start, d):
+        po2 = without(po, "eva")
+        R2 = full(start, po2)
+        for nm in ("rep", "base", "hold", "machines", "out", "leaves") if alike(R, R2, po, po2) else ():
+            if getattr(R, nm) != getattr(R2, nm): bad.append((13, "%s: %r, without the removal: %r" % (nm, getattr(R, nm), getattr(R2, nm))))
     # 9, 10
     for n, ev in ((9, "adda"), (9, "eva"), (10, "p1r"), (10, "d1r")):
         # (the objections of a lift count persons: one that has left no longer objects, so a lift is carried or not by that, and is no test of a seat)
@@ -479,7 +510,7 @@ def batch_check(n, sample=40):
 
 # ---- the planted breaks -----------------------------------------------------------------------------------------------------------------------
 PLANTS = ("seated_key_ends_person", "seated_agent_speaks", "seated_end_gives_voice", "both_seats_out_of_base", "seated_unlisted_votes", "leaving_both_kinds",
-          "any_word_types_seat", "seated_key_own_seat",
+          "any_word_types_seat", "seated_key_own_seat", "seat_goes_with_key", "stranger_evicts", "leaving_of_named_key",
           "m:machine_seat_by_list", "m:ended_machine_leaf")     # `m:`: a planted break of mls.py
 # Breaks of the model's switches that these worlds have no event for. Each was run over every world of up to 3 events and changed no answer: they are about an
 # act the twelve events do not contain, so no sentence can see them. They are listed and not run again (each run is the full 4 minutes); they stay with the
@@ -510,15 +541,15 @@ def main(argv):
     bad = []
     for s in sorted(found):
         start, po, why = found[s]
-        if s == 12: continue
+        if s == RECURSION: continue
         print("  %s FAILS in the smallest world found (%d events): %s" % ("SENTENCE %d" % s if s else "THE CALL GROUP", len(po), why))
         print("  world: %s" % "; ".join("%s after %s" % (e, "+".join(p) or "-") for e, p in po))
         print(describe(start, po))
         bad.append("sentence %d" % s)
     rc = recursion_check()
     if rc:
-        found[12] = rc
-        baseline.add((12,) + rc[:2])
+        found[RECURSION] = rc
+        baseline.add((RECURSION,) + rc[:2])
         print("  THE MODEL RECURSES WITHOUT END: %s" % rc[2])
         print("  world: %s" % "; ".join("%s after %s" % (e, "+".join(p) or "-") for e, p in rc[1]))
         print(describe(rc[0], rc[1]))
@@ -526,9 +557,9 @@ def main(argv):
     checked, diffs = batch_check(n)
     print("  probes read alone, against read together: %d checked, %d differ" % (checked, diffs))
     if diffs: bad.append("probes differ when read alone")
-    for s in range(1, 11):
+    for s in [*range(1, 11), 12, 13]:
         print("  sentence %-2d %s" % (s, "FAILED in %d worlds" % sum(1 for b_ in baseline if b_[0] == s) if s in found else "ok"))
-    if 12 in found: print("  the model recurses without end in its own reading (concluded_linked) of the smallest world where a lone removal is in force, with probes after it")
+    if RECURSION in found: print("  the model recurses without end in its own reading (concluded_linked) of the smallest world where a lone removal is in force, with probes after it")
     print("  sentence 11: not built in this model")
     print("  comparisons of a world with and without an event: %d seating or end (%d read by the one exception: p2 set apart in the base, probes not compared);" % (
         STATS["compared"], STATS["exception"]))

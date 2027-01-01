@@ -6,6 +6,10 @@ Pinned text: CIRISConstitution `v1.0-rc24` (`c44b7c16`), as 0.18.0, read with th
 (CIRISConstitution#335, the comment "Two things that follow from the rule above": derived, ahead of its next edition).
 
 **What a user notices.**
+- Somebody who replaces a lost phone is heard from the new one everywhere. Until now what the new phone signed did not count for them on a row that does not name their
+  device list, and once they had replaced every device they had, they no longer owned their nodes and agents.
+- Taking a phone off one's list leaves one's rooms as they were. Until now, where a room knew somebody by that phone, the room counted one person more, and the phone kept the vote.
+- A device list ends only a key it has had. Until now one person's list could end somebody else's key.
 - An agent that leaves a room takes nobody with it. Until now it also took out the person on whose device list its key stands.
 - Somebody who leaves a room has left it from whichever device they did it: for its counts, for a decision that is open, and for its calls. Until now a leaving under
   a second device was seen by the roster and by counts, and not by the other two.
@@ -28,6 +32,22 @@ it takes the room and the named author from the row itself. It closes six of the
   records are a person's is a member's seat.
 
 The seventh stays: a further key of a seated agent, on a person's list, still speaks there as that person. It comes with the reading of an agent with several keys.
+
+**Corrected: how a list of keys is read** (each in 0.18.0 and before). Found by reading every small room with the model and with the crate (`check_worlds.py`,
+`tests/worlds.rs`):
+
+- **A list ends only a key it has had**: "The roster that seats it revokes it by its count" (CC 2.4.1.1). A removal by another list took the key's leaf from every call group, ended
+  the owner-bindings it had signed, and made its leavings nobody's. A removal counts only where the list gave the key a place, with its consent, by a row that does not
+  come after the removal.
+- **Whose a seat is, is read at the row that gives it**: "it stands although the key that accepted it, or signed the founding record, has ended" (CC 2.6.1.7). So where a person
+  takes a device off their list, a seat that names that device stays theirs: no base of a count moves, they vote and leave under their other devices, and the removed device
+  does neither. A seat given to the key after that is the key's own. Windows read it so before; counts, elections and the call group did not.
+- **A reading of a key's place on a list leaves out that key's own ends, and no others.** It left out every removal, and with it every later addition, since that one names the
+  removal as its head: a device added after a removal was not linked to its person on a row that does not name the list ("A device added today can therefore sign a row
+  written yesterday", CC 2.6.1.7), and `seat::person_keys_ever` did not have it, so the person had no live key where every earlier device was gone, and owned nothing.
+- **A key acts for itself where its person's list has let it go**, for a seat of its own. The crate read such an act as nobody's, also of a key that had never been on the list.
+- **A leaving that states the signing key itself as its author**, signed while no list named the key, stays that key's where a list adds the key beside it.
+- **A `keeps` row reads whose a resignation is by who signed it**, as every other reading does.
 
 **Corrected, found on the way** (each in 0.18.0 and before):
 
@@ -53,6 +73,8 @@ The seventh stays: a further key of a seated agent, on a person's list, still sp
 - `mls::seated_before`: who a Commit will read as seated, asked before it is a row: the room's heads, and the ids of the other rows it will name; the persons and the agents by
   name, or the least id that is missing (#217, for CIRISEdge#1301). The same two steps `mls::members_for_commit` takes its members from.
 - `SeatRow::held_kinds`: what every first record of a key that the host holds says of it, for a seating row whose own past holds none.
+- `window::unwithdrawn_in`: the answers that stand, each taken back by its person from any live device, as the window's own count reads them. `window::unwithdrawn` still matches
+  the signing key alone.
 - `seat::place_reading` (the one reading of a place's kind), `Seats::roster_keys` (a room's roster split into its persons and its machines).
 
 **Gone, as 0.18.0 said**: `seat::needs_middle_pass`, `seat::Links::ends_only`, `seat::is_machine_key`, `seat::is_machine_person`, `seat::machine_of_person`,
@@ -64,11 +86,14 @@ The seventh stays: a further key of a seated agent, on a person's list, still sp
 - Fill `SeatRow::held_kinds` on a row that seats a key. The scope it states may stay as it is: the kernel reads the kind itself.
 - Take out what stood in for the call group: a key for which `seat::machine_seated_in` answers true need not be left out of a person's devices any more.
 - Ask `mls::seated_before` in place of a copy of its steps.
+- Ask `window::unwithdrawn_in` for the ballots a count is taken of, where a host shows them or names them in a landing.
+- Give `seat::Links::with` every row of a list, the removals included. It said before that a landing of a removal must not be passed.
 - The author of content stays the host's to read, with `seat::machine_seated_in`.
 
-**How it is checked.** `check_key_in_room.py`: 109 scenes in four orders, 23 planted breaks. `check_worlds.py`: nobody chooses the scenes; it makes every room of three persons
+**How it is checked.** `check_key_in_room.py`: 130 scenes in four orders, 27 planted breaks. `check_worlds.py`: nobody chooses the scenes; it makes every room of three persons
 and one agent's key with up to three events among twelve (admissions, leavings, removals, a lift, a change of the device list), each with every past it can have: 5,072 rooms.
-Ten sentences of the ruling hold in every one (the eleventh is the limit that stays). `check_shapes.py` writes each scene again in every shape the wire allows.
+Ten sentences of the ruling hold in every one (the eleventh is the limit that stays), and two on what a removal from a list leaves alone. The crate reads the same rooms and
+gives the same answers (`tests/worlds.rs`: 446 of them are kept as a scene file, and all 5,072 were read for this release). `check_shapes.py` writes each scene again in every shape the wire allows.
 `check_one_reading.py` and `tests/one_reading.rs` read the source of the model and of the crate, and fail where another function maps a key to a person without a reason on
 their list.
 

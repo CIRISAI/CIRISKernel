@@ -65,3 +65,48 @@ fn a_removed_device_keeps_the_voice_it_had() {
     report("a finished decision over persons (check_window_person.py)", cases, bad);
     assert_eq!(bad, 0);
 }
+
+/// The ballots that stand, as the count reads them (`window::unwithdrawn_in`): a ballot is taken back from any live device of its voter, and by nobody else, a key
+/// that the room has seated as an agent among them. Matching the signing key alone (`window::unwithdrawn`) finds only the first of these.
+#[test]
+fn a_ballot_is_taken_back_from_any_device_of_its_voter() {
+    let fx = fixture("window_person.json");
+    let mut law = law_of(fx.at("law"));
+    law.lock = ciris_kernel::seat::LockLaw::NotRead; // who signs is under test, not the lock
+    let windows = windows_of(fx.at("windows"));
+    let tables = |w: &String| windows.get(w).cloned();
+    let (spec, table) = (DictCut, &windows["moderation_fallback"]);
+    let (mut cases, mut bad, mut by_person) = (0usize, 0usize, 0usize);
+    for case in fx.at("standing").arr() {
+        let refs: BTreeMap<String, String> =
+            case.at("refs").obj().iter().map(|(k, v)| (k.clone(), v.s().to_string())).collect();
+        let rows = rows_with_refs(case.at("rows").arr(), &refs);
+        let c = conclude(
+            kept(&rows, |_| true),
+            |p| window::rule(p, &tables, &law, &spec).unwrap_or_else(|| seat_rule(p, &law, &spec, &|_| true)),
+            None,
+        );
+        let all: Vec<&TRow> = c.cs().iter().map(|&i| c.g.row(i)).collect();
+        let votes: Vec<&TRow> = all
+            .iter()
+            .copied()
+            .filter(|r| r.kind == "answer" && r.of.as_deref() == Some(case.at("opener").s()))
+            .collect();
+        let words = window::ballot_words(table);
+        let ids = |v: Vec<&TRow>| -> Vec<String> {
+            let mut v: Vec<String> = v.into_iter().map(|r| r.id.clone()).collect();
+            v.sort();
+            v
+        };
+        let got = ids(window::unwithdrawn_in(&c, &law, &spec, votes.clone(), &words, |r| r.says.as_deref()));
+        by_person += (ids(window::unwithdrawn(votes, &all, &words, |r| r.says.as_deref())) != got) as usize;
+        cases += 1;
+        if got != case.at("want").strs() {
+            bad += 1;
+            eprintln!("  {}: got {got:?}, expected {:?}", case.at("name").s(), case.at("want").strs());
+        }
+    }
+    report("the ballots that stand (check_key_in_room.py)", cases, bad);
+    assert_eq!(bad, 0);
+    assert_eq!(by_person, 1, "the second device's taking back is the case that tells the two apart");
+}

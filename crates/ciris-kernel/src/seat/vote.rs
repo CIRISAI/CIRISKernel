@@ -173,11 +173,8 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
         // its own, so the person behind it is the one whose own roster SEATED it, with its consent (a roster that only names it, or
         // offers it and is never answered, is none), and exactly one such person: a key seated in two persons' rosters speaks for
         // neither
-        let mine: Vec<R::Key> = self
-            .self_founders(p)
-            .into_iter()
-            .filter(|person| person != k && self.seated_ever(p, person).contains(k))
-            .collect();
+        let mine: Vec<R::Key> =
+            self.self_founders(p).into_iter().filter(|person| person != k && self.seated_ever(p, person, k)).collect();
         matches!(mine.as_slice(), [one] if !self.keys_standing(p, one).is_empty())
     }
 

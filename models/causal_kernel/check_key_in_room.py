@@ -436,6 +436,76 @@ CASES += [
 ]
 
 
+ADDZ = ST.offer("adz", "m1", "z", "self", "Sm1", "group", ("am1b",), head=("am1b",), policy="self_roster_add", counted="self", cosigners=("z", "m1b", "AG"))      # m1's list adds z
+ZIN = CR.admit("zi", "z", M, ("ag",))                                              # the room admits z, which no list names, as a member
+CASES += [
+    ("z, a member on no list, leaves and says so itself; beside that m1 puts z on m1's list: z's own leaving, and m1 stays",
+     BASE + [ZIN, iss(ST.resignation("r", "z", "g", ("zi",)), "z"), ADDZ], {"r": T, "adz": T}, {("z", "member"): F, ("m1", "member"): T}),
+    ("the same where the leaving knows that z is on m1's list, and still names z: nobody's, and both stay",
+     BASE + [ZIN, ADDZ, iss(ST.resignation("r", "z", "g", ("zi",), ("adz",)), "z")], {}, {("z", "member"): T, ("m1", "member"): T}),
+    ("it names m1 there: m1's leaving, and both seats end", BASE + [ZIN, ADDZ, iss(ST.resignation("r", "z", "g", ("zi",), ("adz",)), "m1")], {"r": T},
+     {("z", "member"): F, ("m1", "member"): F}),
+    ("m1's second device leaves for m1 and names m1, but not the list, which the reader holds: m1's", BASE + [iss(resign("r", "m1b", names=()), "m1")], {"r": T},
+     {("m1", "member"): F, ("m2", "member"): T}),
+]
+
+
+# ---- a removal from a list of keys, and a seat in the room (4, 5) ------------------------------------------------------------------------------
+def on_list(i, on, k, by, head): return ST.offer(i, by, k, "self", on, "group", (head,), head=(head,), policy="self_roster_add", counted="self", cosigners=(k,))
+def off_list(i, on, k, signers, head, names=()):
+    return ST.unseat(i, signers[0], k, "self", on, "group", (head,) + tuple(names), head=(head,), policy="self_roster_evict", counted="self", cosigners=tuple(signers[1:]))
+
+
+M2LIST = [ST.offer("Sm2", "m2", ("m2",), "self", "@", "self"), on_list("am2b", "Sm2", "m2b", "m2", "Sm2")]
+OFF3 = off_list("o3", "Sm2", "m3", ("m2", "m2b"), "am2b")                          # m2's list removes m3's key, which it never named
+CASES += [
+    ("m3 leaves, and beside that m2's list removes m3's key, which it never named: m3 is out, as without it", BASE + M2LIST + [OFF3, iss(resign("r", "m3"), "m3")],
+     {"o3": T, "r": T}, {("m3", "member"): F}),
+]
+# n1 is in the room by their second device n1b alone, and their list has removed that device since. The room is six persons: four are needed of them
+N1LIST = [ST.offer("Sn1", "n1", ("n1",), "self", "@", "self"), on_list("an1b", "Sn1", "n1b", "n1", "Sn1")]
+NB = dict(CR.admit("nb", "n1b", M, ("ag",)), names=("ag", "an1b"))
+OFFN = off_list("on", "Sn1", "n1b", ("n1", "n1b"), "an1b")
+NIN = BASE + N1LIST + [NB]
+def admits(signers, *names): return dict(CR.admit("ay", "y", signers, ("nb",)), names=("nb", "an1b") + names)
+def leaves_n(k, who, *names): return iss(ST.resignation("r", k, "g", ("nb",), ("an1b",) + names), who)
+CASES += [
+    ("n1, seated by a second device, votes under the first key: the fourth of six", NIN + [admits(("m1", "m2", "m3", "n1"))], {"ay": T}, {}),
+    ("n1's list has removed that device: the seat is n1's as before, and n1 votes for it", NIN + [OFFN, admits(("m1", "m2", "m3", "n1"), "on")], {"ay": T}, {}),
+    ("the removed device votes, and the row knows of the removal: no voice", NIN + [OFFN, admits(("m1", "m2", "m3", "n1b"), "on")], {"on": T, "ay": F}, {}),
+    ("the room is six persons still: three are not enough", NIN + [OFFN, admits(("m1", "m2", "m3"), "on")], {"ay": F}, {}),
+    ("n1 leaves under the first key, the removal known: the seat ends", NIN + [OFFN, leaves_n("n1", "n1", "on")], {"r": T}, {("n1b", "member"): F}),
+    ("the removed device leaves in its own name: the seat is n1's, and stays", NIN + [OFFN, leaves_n("n1b", "n1b", "on")], {"r": F}, {("n1b", "member"): T}),
+    ("it withdraws the admission in its own name: the same", NIN + [OFFN, iss(ST.withdraw("r", "n1b", "nb", ("on", "an1b")), "n1b")], {}, {("n1b", "member"): T}),
+    ("m1 has two seats, by the first key and by m1b, and m1's list has removed m1b: five persons still, and three of them admit",
+     BASE + [dict(AB1, names=("ag", "am1b")), off_list("om", "Sm1", "m1b", ("m1", "m1b"), "am1b"),
+             dict(CR.admit("ay", "y", ("m2", "m3", "m4"), ("ab1",)), names=("ab1", "am1b", "om"))], {"om": T, "ay": T}, {}),
+]
+# m2 takes one device off their list and adds another after that. The new one signs for m2 on a row that names nothing of the list ("A device added today can therefore sign
+# a row written yesterday", CC 2.6.1.7); the one taken off does not
+M2C = on_list("am2c", "Sm2", "m2c", "m2", "om2b")
+M2NEW = M2LIST + [off_list("om2b", "Sm2", "m2b", ("m2", "m2b"), "am2b"), M2C]
+CASES += [
+    ("m2's new device, added after a removal, signs an admission that names nothing of the list: m2's voice, the third of five",
+     BASE + M2NEW + [CR.admit("ay", "y", ("m1", "m3", "m2c"), ("ag",))], {"am2c": T, "ay": T}, {("y", "member"): T}),
+    ("the device taken off signs one that knows of the removal: no voice, two of five", BASE + M2NEW + [dict(CR.admit("ay", "y", ("m1", "m3", "m2b"), ("ag",)), names=("ag", "om2b"))],
+     {"ay": F}, {}),
+    ("the new device is taken off too, beside that admission, which does not know of it: m2's voice stands",
+     BASE + M2NEW + [off_list("om2c", "Sm2", "m2c", ("m2", "m2c"), "am2c"), CR.admit("ay", "y", ("m1", "m3", "m2c"), ("ag",))], {"om2c": T, "ay": T}, {}),
+    ("and where the admission knows of it: no voice, two of five",
+     BASE + M2NEW + [off_list("om2c", "Sm2", "m2c", ("m2", "m2c"), "am2c"), dict(CR.admit("ay", "y", ("m1", "m3", "m2c"), ("ag",)), names=("ag", "om2c"))], {"ay": F}, {}),
+    ("m2 leaves from the new device, naming nothing of the list: m2 is out", BASE + M2NEW + [iss(resign("r", "m2c", names=()), "m2")], {"r": T}, {("m2", "member"): F}),
+]
+# the same device taken off the list first, and then admitted as itself: the seat is the key's own
+NB2 = dict(CR.admit("nb", "n1b", M, ("ag",)), names=("ag", "an1b", "on"))
+OWN = BASE + N1LIST + [OFFN, NB2]
+CASES += [
+    ("a key that the list had removed before the room admitted it: its own seat and its own vote", OWN + [admits(("m1", "m2", "m3", "n1b"), "on")], {"nb": T, "ay": T}, {}),
+    ("and n1 has no vote by it", OWN + [admits(("m1", "m2", "m3", "n1"), "on")], {"ay": F}, {}),
+    ("it leaves by itself", OWN + [leaves_n("n1b", "n1b", "on")], {"r": T}, {("n1b", "member"): F}),
+]
+
+
 def read(rows):
     ST.forget_memos()
     S = ST.concluded_linked(CK.kept(list(rows)), CR.RULE)         # (the links from a device to its person are read from everything held)
@@ -462,7 +532,8 @@ def check(orders=4):
 
 PLANTS = ("seated_key_ends_person", "seated_agent_speaks", "seated_end_gives_voice", "vote_read_at_count", "both_seats_out_of_base", "seated_unlisted_votes",
           "leaving_by_signing_key", "leaving_both_kinds", "withdrawn_objection_counts", "machine_consent_by_list", "machine_uses_member_seat", "named_author_unread", "room_unsaid", "any_word_types_seat", "silent_row_person",
-          "stated_scope_believed", "author_at_count", "named_key_by_list", "fold_binding_unread", "signed_over_head_rows", "own_void_by_key", "leaving_by_own_past",
+          "stated_scope_believed", "author_at_count", "named_key_by_list", "fold_binding_unread", "signed_over_head_rows", "own_void_by_key", "leaving_by_own_past", "named_itself_by_list",
+          "seat_goes_with_key", "leaving_of_named_key", "list_ends_all_left_out",
           "w:ballot_back_by_key")     # `w:`: a planted break of window.py
 
 

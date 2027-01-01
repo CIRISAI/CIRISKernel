@@ -296,7 +296,7 @@ fn seated_of<R: LeafVouchRow, S: CutSpec<R>>(
         .cloned()
         .collect();
     let kv = spec.key_view().unwrap_or(key_end::none());
-    Seated { persons: Persons::over(rows, law, spec, None, kv).base(&by_list), agents: machines }
+    Seated { persons: Persons::over(rows, law, spec, Some(room), kv).base(&by_list), agents: machines }
 }
 
 /// **Who a Commit will read as seated, asked before it is a row**: a row naming the roster heads `heads` of `room`, and the rows `names` besides, has those rows and

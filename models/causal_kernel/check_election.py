@@ -458,7 +458,15 @@ case("H11", "the moderator is A's device a2 and a2 is revoked: A still has a key
      [_SAd, _add, _Gd, _rva2, wb("bB", "B", "B", names=("rva2",)), acc("ec", "B", ("bB", "rva2"), names=("rva2",))], NOMOD("B"), "R26", early="on")
 case("H11b", "...and with A's other key revoked as well, A has none: the room is locked, B seated (the revocations named in the set)",
      [_SAd, _add, _Gd, _rva2, KE.revoke("rvA", "A", 0, names=("g",)), wb("bB", "B", "B", names=("rva2", "rvA")),
-      acc("ec", "B", ("bB", "rva2"), names=("rva2", "rvA"))], MOD("B"), "R26", early="on")
+      acc("ec", "B", ("bB", "rva2", "rvA"), names=("rva2", "rvA"))], MOD("B"), "R26", early="on")
+# the lock is what decides here: A and B both vote for B, and A, by the key that still stands, holds the duty, so the room is not locked
+case("H11d", "the moderator is A's device a2 and a2 is revoked, and A and B both vote for B: A still holds the duty, so the room elects nobody",
+     [_SAd, _add, _Gd, _rva2, wb("bA", "A", "B", names=("rva2",)), wb("bB", "B", "B", names=("rva2",)),
+      acc("ec", "B", ("bA", "bB"), names=("rva2",))], NOMOD("B"), "R26", early="on")
+# the seat that names a2 is A's (whose a seat is, is read at the row that gives it), so what shows that A has no key left is the end of every key of A
+case("H11c", "the same, and the set names the revocation of a2 alone: it does not show that A has no key, and seats nobody",
+     [_SAd, _add, _Gd, _rva2, KE.revoke("rvA", "A", 0, names=("g",)), wb("bB", "B", "B", names=("rva2", "rvA")),
+      acc("ec", "B", ("bB", "rva2"), names=("rva2", "rvA"))], NOMOD("B"), "R26", early="on")
 
 
 # a revoked key that held the duty is still a holder only where ONE person's own roster seated it with the key's consent: a stranger's

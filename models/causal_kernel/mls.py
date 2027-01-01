@@ -219,10 +219,10 @@ def _seated(S, room, roster):
     P = list(S.Cs)
     Q = ST.Seats(S)
     nodes = frozenset() if "node_leaf" in MUT else Q.holders(ST.NODE, room)
-    if "machine_seat_by_list" in MUT: return ST.as_persons(roster, P), frozenset(), nodes
+    if "machine_seat_by_list" in MUT: return ST.as_persons(roster, P, room), frozenset(), nodes
     machines = (Q.roster_keys(room, True) - Q.placed("member", room, "node")) & frozenset(roster)
     stay = Q.roster_keys(room, False)
-    return ST.as_persons(frozenset(k for k in roster if k in stay or not (k in machines or k in nodes)), P), machines, nodes
+    return ST.as_persons(frozenset(k for k in roster if k in stay or not (k in machines or k in nodes)), P, room), machines, nodes
 
 
 def seated_before(S, room, heads, names=()):
@@ -318,7 +318,7 @@ def members_at(S, room, row):
     if "vouch_unread" in MUT:
         P = list(sub.Cs)
         nodes = ST.Seats(sub).holders(ST.NODE, room)
-        return sorted({d for p in ST.as_persons(roster, P) for d in ST.person_keys(sub, p)} - set(nodes))
+        return sorted({d for p in ST.as_persons(roster, P, room) for d in ST.person_keys(sub, p)} - set(nodes))
     return sorted(_live(sub, room, roster, t))
 
 

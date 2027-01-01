@@ -629,7 +629,7 @@ def table_outcome(spec, p, answers, inside, base, elapsed):
         # the LINK from a device to its person is read from every row held; the END of a key is read at the past of the row its
         # voice is on (the answer's own past, the opener's own), and a base's members read no end (seat.link_rows)
         key_base, NONE, past_ = base, ("no person",), getattr(base, "past", None)
-        links = rows if "window_member_ends_read" in MUT else ST.link_rows(rows)       # MUTATION: a base's members read the ends
+        # (whose a seat is, is read at the row that gives it, as every count of the room reads it: seat._member_rep)
         # a key that a row has seated in this room as a machine signs here as itself, whatever list names it (seat.machine_seated;
         # KEY_KIND.md 5b). The seating is read like an end, at a row's own past: for a base at the past of the head the request names,
         # for a voice at the past of the row the voice is on (ST.rep_at). So an answer signed before the seating stands
@@ -641,10 +641,10 @@ def table_outcome(spec, p, answers, inside, base, elapsed):
             # a family's lone admission: the others are the members but the PROPOSER'S PERSON, whichever of their keys signed the
             # proposal (MUTATION lone_exclusion_by_key: only the signing key is left out)
             if name == "others" and spec.get("proposer_concludes") and "lone_exclusion_by_key" not in ST.MUT:
-                return ST.as_persons(key_base("all"), links, p["obj"], room_, head_near) - prop
-            return ST.as_persons(key_base(name), links, p["obj"], room_, head_near)
+                return ST.as_persons(key_base("all"), rows, p["obj"], room_, head_near) - prop
+            return ST.as_persons(key_base(name), rows, p["obj"], room_, head_near)
         base.raw = lambda name: base(name) if name == "others" and spec.get("proposer_concludes") and "lone_exclusion_by_key" not in ST.MUT \
-            else ST.as_persons(key_base.raw(name), links, p["obj"], room_, head_near)
+            else ST.as_persons(key_base.raw(name), rows, p["obj"], room_, head_near)
         rep_row = lambda x, k: ST.rep_at(rows, past_, x.get("id"), k, room=room_) or (NONE, k)
         # the answers of a key the room has seated as a machine: no voice of a count, and none of a member's (KEY_IN_ROOM.md 3, 4); a duty it holds itself speaks
         machines = frozenset(a["signer"] for a in answers if room_ is not None and "machine_uses_member_seat" not in ST.MUT and ST.machine_here(
@@ -846,7 +846,7 @@ def seated(r, P, past, ms, obj, duty=frozenset()):
     # a key the room has seated as a machine sits there by a duty it holds itself (`duty`, of the seats `ms`) and by no member's seat, also one that names it
     # (KEY_IN_ROOM.md 3; MUTATION machine_uses_member_seat)
     if "machine_uses_member_seat" not in ST.MUT and ST.machine_here(P, near, obj, r["signer"]): return me is not None and r["signer"] in duty
-    return me is not None and me in ST.as_persons(ms, ST.link_rows(P), obj, obj, near)
+    return me is not None and me in ST.as_persons(ms, P, obj, obj, near)
 
 
 def same_person(a, b, P, past, room=None):
