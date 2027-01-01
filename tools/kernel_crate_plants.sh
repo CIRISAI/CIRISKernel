@@ -1777,6 +1777,9 @@ plant "reports: only the first landing of a count is read" src/moderation.rs '!r
 plant "reports: an objection after the release counts" src/moderation.rs '        .filter(|o| !o.after_release)' '        .filter(|o| !(o.after_release && false))'
 plant "reports: a withdrawal that does not count puts an objection after the release" src/moderation.rs 'keeps.iter().any(|&w| c.g.in_past(w, oi))' 'withdrawals_of(c, law, &q, &pp, fi, &key, &obj, own).0.iter().any(|&w| c.g.in_past(w, oi))'
 plant "reports: an item removed for an undefended report names no window" src/moderation.rs 'withheld_secs: (state == Item::Removed).then(removal_withheld_secs),' 'withheld_secs: None,'
+# a notice on a hash match signed by the owner of the node of detection (#193; check_lone_acts.py's plants)
+plant "takedown: the owner of the node of detection does not sign a hash-match notice" src/seat.rs '|| detection_owner_signs(p, law, spec))' '|| false)'
+plant "takedown: any signer of a notice that names a detection row counts" src/seat.rs '    !owners.is_empty() && acts_for(p, law, spec, r.signer(), &owners, &obj)' '    true'
 # what a takedown notice reaches (#190; check_takedown_reach.py's plants)
 plant "takedown: a notice of another room reaches a row" src/withdraws.rs 'if n.obj().is_some() && n.obj() == x.room().or(x.obj())' 'if n.obj().is_some()'
 plant "takedown: a notice reaches no row but the one it names" src/withdraws.rs '(Some(x), Some(s)) if n.obj()' '(Some(_), Some(_)) if false && n.obj()'
