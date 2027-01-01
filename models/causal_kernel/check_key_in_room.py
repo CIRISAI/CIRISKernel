@@ -111,6 +111,22 @@ CASES += [
 ]
 
 
+# ---- what a leaving ends (5): a person's ends every seat there that counts as theirs, a machine's its own -----------------------------------------
+AB1 = CR.admit("ab1", "m1b", M, ("ag",))                                       # m1's second device is a member too: two seats, one person
+AC1 = CR.admit("ac1", "m1c", M, ("ab1",), "agent")                             # and the room seats m1's third device as an agent
+TWO = BASE + [M1C, dict(AB1, names=("ag", "am1b")), dict(AC1, names=("ab1", "am1c"))]
+CASES += [
+    ("m1 is seated by two keys and resigns under the first: both seats end, and the agent's seat of m1's third device stays",
+     TWO + [resign("r", "m1", "ac1", ("am1c",))], {"r": T}, {("m1", "member"): F, ("m1b", "member"): F, ("m1", "moderate"): F, ("m1c", "agent"): T, ("AG", "agent"): T}),
+    ("the same under the second", TWO + [resign("r", "m1b", "ac1", ("am1c",))], {"r": T},
+     {("m1", "member"): F, ("m1b", "member"): F, ("m1", "moderate"): F, ("m1c", "agent"): T}),
+    ("the third device, which the room has seated as an agent, resigns: its own seat ends and no other",
+     TWO + [resign("r", "m1c", "ac1", ("am1c",))], {"r": T}, {("m1", "member"): T, ("m1b", "member"): T, ("m1", "moderate"): T, ("m1c", "agent"): F}),
+    ("a key that is a member and a machine, on no list, resigns: its machine's seat ends, and the member's seat is no machine's to lay down",
+     both(("m1",))[:-1] + [resign("r", "z", "zm")], {"r": T}, {("z", "agent"): F, ("z", "member"): T}),
+]
+
+
 def read(rows):
     ST.forget_memos()
     S = CK.concluded(CK.kept(list(rows)), CR.RULE)
@@ -136,6 +152,7 @@ def check(orders=4):
 
 
 PLANTS = ("seated_key_ends_person", "seated_agent_speaks", "seated_end_gives_voice", "vote_read_at_count", "both_seats_out_of_base", "seated_unlisted_votes",
+          "leaving_by_signing_key", "leaving_both_kinds",
           "w:ballot_back_by_key")     # `w:`: a planted break of window.py
 
 

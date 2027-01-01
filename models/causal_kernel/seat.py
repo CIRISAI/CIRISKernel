@@ -2356,6 +2356,29 @@ def withdrawal_by_author(S, wid, kept=None):
     return two and not key_record_ended(rows, k) and not author_unreached(S, wid, k, own)
 
 
+def machine_place(by, past, o, k):
+    """The seat offer o gives key k is a machine's (KEY_IN_ROOM.md 2c): of scope `agent` or `node`, or given by a row that is k's own word or has it in
+    its past."""
+    if o.get("scope") in (AGENT, NODE): return True
+    return any((q["id"] == o["id"] or past(q["id"], o["id"])) for q in by.values() for w in (word_of(q),) if w is not None and w[0] == k)
+
+
+def leavers(by, before, w, held=None):
+    """(keys, machine): whose seats in its room the leaving w ends, and whether it is a machine's own (KEY_IN_ROOM.md 5). A MACHINE's leaving ends its
+    machine's seats and nobody else's. A PERSON's ends every seat there that counts as theirs, one that names another of their keys included ("whichever
+    device signed", CC 4.5.13, rc25), and no machine's seat. Who signs is read as on every row (signs_as). MUTATION leaving_by_signing_key: a person's
+    ends only the seats of the key that signed it and of the person's first key."""
+    ks = signs_as(by, before, w, held)
+    byx = dict(by); byx[w["id"]] = w
+    if signs_as_machine(byx, before, w): return ks, True
+    if not resigns(w) or "leaving_by_signing_key" in MUT: return ks, False
+    near = [x for x in by.values() if x["id"] != w["id"] and before(x, w)]
+    v = _party(ks, w["signer"])
+    if v is None: return ks, False
+    return ks | {k for o in near if o["kind"] == "offer" and o.get("obj") == w.get("obj") for k in o.get("to", ())
+                 if k not in ks and rep_of(near, k, member=True) == v}, False
+
+
 def accepted_by(by, before, a, k):
     """Acceptance `a` is key k's own, k being the person it signs as (signs_as, read in a's own past)."""
     return a["signer"] == k or k in signs_as(by, before, a)
@@ -2384,7 +2407,7 @@ def stay_ends(rows, by, before, holds=None, held=None):
     for w in rows:
         bw = (lambda a, w=w: True) if "consent_any_row" in MUT else (lambda a, w=w: before(a, w))   # MUTATION consent_any_row
         if w["kind"] != "withdraw": continue
-        for k in sorted(signs_as(by, before, w, held)):
+        for k in sorted(leavers(by, before, w, held)[0]):
             obj = _stay_end_of(w, k, by, bw, before, holds)
             if obj is not None: out.append((w, k, obj))
     return out
@@ -3673,9 +3696,13 @@ class Seats:
         self.ended = [(k, u, u["obj"]) for u in unseats if u.get("scope") in ROSTER_SEATS for k in u["to"]] + \
             [(k, w, g) for w, k, g in left]
 
-        def same_class(w, o, sc):
-            """End w (a key's own end of its stay) ends o's seat sc: the two seats are the same presence (seat_class)."""
-            if resigns(w): return seat_class(o, sc, holds) in ("member", "agent")   # it ends every member or agent seat
+        by_machine = {w["id"]: leavers(S.by, lambda a, b: bool(S.C.get(a["id"])) and a["id"] in S.anc.get(b["id"], ()), w, S.Cs)[1] for w in wd if resigns(w)}
+
+        def same_class(w, o, sc, k):
+            """End w (a key's own end of its stay) ends o's seat sc of key k: the two seats are the same presence (seat_class)."""
+            if resigns(w):       # a person's leaving ends every member's seat of theirs, a machine's its machine's seats (leavers)
+                return seat_class(o, sc, holds) in ("member", "agent") and ("leaving_both_kinds" in MUT or "resign_by_key" in MUT
+                    or machine_place(S.by, lambda a, b: a in S.anc.get(b, ()), dict(o, scope=sc), k) == by_machine[w["id"]])
             t = S.by.get(w.get("target"))
             t = S.by.get(t["of"]) if t is not None and t["kind"] == "accept" and t.get("of") is not None else t
             es = end_scope(S.by, w)
@@ -3691,7 +3718,7 @@ class Seats:
             if not duty and not stay: return False
             return any((k2 == k or ("resigned_any_key" in MUT and not duty)) and g == o["obj"]
                        and ((pos[o["id"]] < pos[w["id"]]) if by_arrival else (o["id"] in S.anc[w["id"]]))
-                       and (duty or same_class(w, o, sc)) for w, k2, g in left)
+                       and (duty or same_class(w, o, sc, k)) for w, k2, g in left)
 
         def unseated(o, k, sc):
             for u in unseats:
@@ -3715,7 +3742,7 @@ class Seats:
             # a consent that does not have the end in its past: concurrent with it, or before it (a standing acceptance
             # given earlier is a consent like any other; F4). MUTATION earlier_consent_kept: only a concurrent one is void
             before = lambda w: "earlier_consent_kept" not in MUT and row["id"] in S.anc[w["id"]]
-            return any((k2 == k or "own_void_any_key" in MUT) and g == o["obj"] and ("own_end_any_seat" in MUT or same_class(w, o, o["scope"]))
+            return any((k2 == k or "own_void_any_key" in MUT) and g == o["obj"] and ("own_end_any_seat" in MUT or same_class(w, o, o["scope"], k))
                        and (S.concurrent(w["id"], row["id"]) or before(w)) for w, k2, g in left)
 
         def offer_withdrawn_before(a, o):
@@ -7636,7 +7663,7 @@ def left_in_past(P, obj, scope="member", past=None):
     for w in P:
         if w["kind"] != "withdraw": continue
         # the keys the signer signs as (a person's own leaving is its person's, from any live device)
-        ks = sorted(signs_as(by, lambda x, y: past(x["id"], y["id"]), w))
+        ks = sorted(leavers(by, lambda x, y: past(x["id"], y["id"]), w)[0])
         if resigns(w):       # a resignation leaves the member and agent seats of the stays it ends
             if w.get("obj") == obj:
                 stays = resigned_stays(w, by, past)
@@ -9485,9 +9512,10 @@ def resigned_stays(w, by, past):
     if not resigns(w): return []
     # the seats of the keys its signer signs as (a person's resignation is its person's, from any live device)
     pp = lambda x, y: past(x["id"], y["id"])
-    ks = frozenset((w["signer"],)) if "resign_by_key" in MUT else signs_as(by, pp, w)
+    ks, machine = (frozenset((w["signer"],)), False) if "resign_by_key" in MUT else leavers(by, pp, w)
+    both = "leaving_both_kinds" in MUT or "resign_by_key" in MUT      # MUTATION leaving_both_kinds: a leaving ends the seats of both kinds
     out = [o for o in by.values() if o["kind"] == "offer" and o.get("obj") == w.get("obj")
-           and o.get("scope") in ("member", "agent") and any(k in o["to"] for k in ks)
+           and o.get("scope") in ("member", "agent") and any(k in o["to"] and (both or machine_place(by, past, o, k) == machine) for k in ks)
            and any(h == o["id"] or past(o["id"], h) for h in w.get("head", ()))
            and any(k in o["to"] and consented(by, o, k, lambda a, w=w: past(a["id"], w["id"]), pp) for k in ks)]
     # a person a family's lone landing seated is a member by the landing: it is the seat their resignation ends (CC 3.3.4;
@@ -9505,10 +9533,15 @@ def resignation_concludes(r, P, past, by):
     room = r.get("obj")
     if room is None or not community(by, room) or not r.get("head") or r.get("scope") is not None: return False
     if newer_head_in_past(r["head"], None, P, past, room, signers(r)): return False
+    # a stay of the party that leaves: one of its keys seated at the heads, in a place of the kind it leaves as (leavers)
+    ks, machine = (frozenset((r["signer"],)), None) if "resign_by_key" in MUT else leavers(by, lambda x, y: past(x["id"], y["id"]), r)
     stands = False
     for sc in ("member", "agent"):
         m = members_at(P, past, room, r["head"], sc)
-        stands = stands or (r["signer"] in m if "resign_by_key" in MUT else acts_for(r["signer"], m, P, room, past, r["id"]))
+        if machine is not None and "leaving_both_kinds" not in MUT:
+            pl = m if sc == "agent" else placed_at(P, past, room, r["head"], sc)
+            m = pl if machine else m - pl
+        stands = stands or bool(ks & m)
     return stands and bool(resigned_stays(r, by, past))
 
 
