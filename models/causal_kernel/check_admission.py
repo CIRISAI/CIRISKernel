@@ -600,7 +600,7 @@ def case_expected(name):
 
 PLANTS = ("owner_founding_unread", "owner_voice_founding_read", "contested_decider_any_obj", "contested_decider_contested", "owner_registration_any_signer",
           "owner_withdrawal_any", "owner_room_key_unread", "owner_agent_room_key", "owner_seat_ends_unread", "contested_unread", "admission_unread", "proposal_names_nobody", "decline_unread", "withdrawn_unread", "expiry_unread",
-          "vouch_unread", "spent_unread", "owner_any_key", "member_role_blocks",
+          "vouch_unread", "spent_unread", "owner_any_key", "member_role_blocks", "list_row_held",
           "expiry_beats_accept", "decline_not_terminal", "joined_unread", "withdraw_unread",
           "reply_withdrawal_unread", "expiry_required_unread", "expiry_not_after_unread", "expiry_cap_unread",
           "asserted_missing_valid", "owner_classes_together", "owner_room_other_rooms", "owner_general_in_room",
