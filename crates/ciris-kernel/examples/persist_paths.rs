@@ -97,6 +97,9 @@ struct B {
     rec: Option<(String, i64, Option<i64>)>,
     sigs: Vec<String>,
     protocol: Option<String>,
+    answers: Option<Id>,
+    expires: Option<i64>,
+    asserted: Option<i64>,
 }
 
 impl B {
@@ -125,6 +128,9 @@ impl B {
             rec: None,
             sigs: Vec::new(),
             protocol: None,
+            answers: None,
+            expires: None,
+            asserted: None,
         }
     }
 }
@@ -151,9 +157,15 @@ impl SeatRow for B {
     fn word(s: &'static str) -> String {
         s.into()
     }
-    // an owner binding names its owner in `to`: that key is its author
+    // an owner binding names its owner in `to`: that key is its author. On every other row the author is not stated
+    // (from 0.19.0 a row whose author is another key than its signer is nobody's in a room: reading `to` there made a
+    // counted row that seats a key its author)
     fn author(&self) -> Option<&String> {
-        self.to.first()
+        if self.scope.as_deref().is_some_and(|s| s == "owner") {
+            self.to.first()
+        } else {
+            None
+        }
     }
     fn seat_kind(&self) -> SeatKind {
         self.kind
@@ -196,6 +208,15 @@ impl SeatRow for B {
     }
     fn says(&self) -> Option<&String> {
         self.says.as_ref()
+    }
+    fn answers(&self) -> Option<&Id> {
+        self.answers.as_ref()
+    }
+    fn expires(&self) -> Option<i64> {
+        self.expires
+    }
+    fn asserted(&self) -> Option<i64> {
+        self.asserted
     }
 }
 
@@ -252,6 +273,8 @@ fn law() -> SeatLaw {
     SeatLaw {
         roster_seats: vec!["member".into(), "founder".into()],
         depth: 1,
+        // the benches count votes on a roster: the lock is not read (as the count's own tests state)
+        lock: seat::LockLaw::NotRead,
         policy: [
             ("founder_only", Policy::One),
             ("unanimous", Policy::Unanimous),
@@ -268,50 +291,51 @@ fn law() -> SeatLaw {
     }
 }
 
-/// The newest counted change of [`ballot`]'s roster: the admission of its other members, or the founding record
-/// where there are none.
-fn ballot_head(n: usize) -> Id {
-    if n > 1 {
-        rid(2, 0)
-    } else {
-        rid(0, 0)
-    }
+/// The newest counted change of [`ballot`]'s roster: its founding record.
+fn ballot_head(_n: usize) -> Id {
+    rid(0, 0)
 }
 
 /// A ballot as a store presents it, by its real rows (the heads ruling of 2026-11-26: no caller-synthesised
-/// heads): the founding record `G`, which seats its founder and declares the room's `consensus_protocol`; the
-/// counted admission `A` of the other `n - 1` members under that protocol, each a cosigner of it (its own yes),
-/// at head `[G]`; and the counted row `C` at head `[A]`, the newest counted change over the room, with `voices`
-/// voices.
+/// heads): the founding record `G`, which seats all `n` members, each a cosigner of it (its own yes), and declares
+/// the room's `consensus_protocol`; and the counted row `C` at head `[G]`, the newest counted change over the room,
+/// with `voices` voices. (A separate admission of the members would need a proposal and an acceptance of each.) `C` seats one more key, so it is proposed to and accepts (`P`, `Q`; CC 3.1.3.2 "Admission"), and `C`
+/// names the acceptance. (Since 0.12 a widening seats no key without them: the ballot before that concluded `C`
+/// over nothing, and `group_count=seat_rule` failed.)
 fn ballot(n: usize, voices: usize, policy: &str) -> Vec<B> {
     let gid = rid(0, 0);
     let members: Vec<String> = (0..n).map(key).collect();
     let g_signer = members[0].clone();
-    let mut rows = Vec::with_capacity(3);
+    let mut rows = Vec::with_capacity(4);
     let mut g = B::new(gid, Vec::new(), g_signer.clone());
     g.kind = SeatKind::Offer;
-    g.to = vec![g_signer.clone()];
+    g.to = members.clone();
+    g.cosigners = members[1..].to_vec();
     g.scope = Some("member".into());
     g.obj = Some(Obj::Row(gid));
     g.conf = Some(Conf::Own);
-    g.protocol = Some("founder_only".into());
+    g.protocol = Some("unanimous".into());
     rows.push(g);
-    if n > 1 {
-        let mut a = B::new(rid(2, 0), vec![gid], g_signer.clone());
-        a.kind = SeatKind::Offer;
-        a.to = members[1..].to_vec();
-        a.cosigners = members[1..].to_vec();
-        a.scope = Some("member".into());
-        a.obj = Some(Obj::Row(gid));
-        a.conf = Some(Conf::Group);
-        a.head = vec![gid];
-        a.policy = Some("cosigned_act".into());
-        rows.push(a);
-    }
     let head = ballot_head(n);
-    let mut c = B::new(rid(3, 0), vec![head], members[0].clone());
+    let newcomer = key(n + 7);
+    let mut p = B::new(rid(4, 0), vec![head], members[0].clone());
+    p.kind = SeatKind::Proposal;
+    p.to = vec![newcomer.clone()];
+    p.obj = Some(Obj::Row(gid));
+    p.head = vec![head];
+    p.expires = Some(1_000_000_000);
+    p.asserted = Some(0);
+    rows.push(p);
+    let mut q = B::new(rid(5, 0), vec![rid(4, 0)], newcomer.clone());
+    q.kind = SeatKind::Accept;
+    q.scope = Some("member".into());
+    q.obj = Some(Obj::Row(gid));
+    q.answers = Some(rid(4, 0));
+    rows.push(q);
+    let mut c = B::new(rid(3, 0), vec![head, rid(5, 0)], members[0].clone());
+    c.asserted = Some(1);
     c.kind = SeatKind::Offer;
-    c.to = vec![key(n + 7)];
+    c.to = vec![newcomer];
     c.scope = Some("member".into());
     c.obj = Some(Obj::Row(gid));
     c.conf = Some(Conf::Group);
