@@ -1808,7 +1808,7 @@ plant "in_force: the members' lift by objections is not read" src/moderation.rs 
 plant "in_force: the lift reaches an immediate-removal takedown" src/moderation.rs '    crate::seat::liftable_basis(r)' '    { let _ = crate::seat::liftable_basis(r); true }'
 # what a takedown notice reaches (#190; check_takedown_reach.py's plants)
 plant "takedown: a notice of another room reaches a row" src/withdraws.rs 'if n.obj().is_some() && n.obj() == x.room().or(x.obj())' 'if n.obj().is_some()'
-plant "takedown: a notice reaches no row but the one it names" src/withdraws.rs '(Some(x), Some(s)) if n.obj()' '(Some(_), Some(_)) if false && n.obj()'
+plant "takedown: a notice reaches no row but the one it names" src/withdraws.rs '(Some(x), Some(s)) if n.obj()' '(Some(x), Some(s)) if false && n.obj()'
 plant "takedown: every digest of the reached row is cut" src/withdraws.rs 'x.commits_to().iter().filter(|d| s.commits_to().contains(d)).cloned().collect()' 'x.commits_to().to_vec()'
 plant "takedown: a basis requires destruction on receipt whatever it is" src/seat.rs '        Some((_, Some(secs))) => Requires::WithholdThenDelete { secs: *secs },' '        Some((_, Some(_))) => Requires::DestroyOnReceipt,'
 # what each report makes of the item, and the lift by objections (0.16.2; check_reports.py's plants)
@@ -3696,7 +3696,7 @@ plant "keeps: a family under founder_only is counted over its members" src/seat.
                 let mut founders'
 plant "keeps: the lock stops a keeps row" src/seat/vote.rs 'LockClass { class: "keeps", may_conclude: true,' 'LockClass { class: "keeps", may_conclude: false,'
 # the end a duty seat's own row states closes by a held row and a landing (CC 4.5.13, models/causal_kernel/SEAT_END.md): the plants of check_seat_end.py
-plant "seat end: a landing closes nothing (seat_end_unread)" src/seat.rs '            seat_end_closed(&c.g, cs, law, spec, &by)' '            BTreeSet::new()'
+plant "seat end: a landing closes nothing (seat_end_unread)" src/seat.rs '        let closed_ends = if cs.iter().any(|&i| g.row(i).window_seat().is_some()) {' '        let closed_ends = if false && cs.iter().any(|&i| g.row(i).window_seat().is_some()) {'
 plant "seat end: a held row before the end counts (seat_end_before_unread)" src/seat.rs '        if at < end || !counts(h) {' '        if !counts(h) {'
 plant "seat end: any key signs the held row (seat_end_non_member)" src/seat.rs '        if pp.voices(&BTreeSet::from([h.signer().clone()]), &mem).is_empty() {' '        if false && pp.voices(&BTreeSet::from([h.signer().clone()]), &mem).is_empty() {'
 plant "seat end: the landing by another key than the held row's (seat_end_any_signer)" src/seat.rs '                && l.signer() == h.signer()

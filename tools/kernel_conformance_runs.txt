@@ -242,6 +242,7 @@ a key's kind, by its place (check_key_kind.py)
 the lock's shortcuts against the seats
 the life of a halt (check_accord_halt.py)
 the notify and the drill (check_accord_halt.py)
+Verify's latch sequences (verify_accord_halt_v2.json, verify_accord_halt_latch_v3.json)
 emergency relief and lasting settings (check_mesh_config.py)
 the lists read once against nothing kept (seat::RosterMemo)
 a rotation is due by who got the key (check_epoch.py)

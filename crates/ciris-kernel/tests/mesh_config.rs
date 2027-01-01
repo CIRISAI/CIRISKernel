@@ -107,9 +107,9 @@ fn the_closed_registry() {
     use ciris_kernel::mesh_config::{entry, REGISTRY};
     assert_eq!(REGISTRY.len(), 12);
     for en in REGISTRY {
-        assert!(en.min.zip(en.max).map_or(true, |(lo, hi)| lo <= hi), "{}", en.key);
+        assert!(en.min.zip(en.max).is_none_or(|(lo, hi)| lo <= hi), "{}", en.key);
         if let Some(d) = en.owner_default {
-            assert!(en.min.map_or(true, |lo| d >= lo) && en.max.map_or(true, |hi| d <= hi), "{}", en.key);
+            assert!(en.min.is_none_or(|lo| d >= lo) && en.max.is_none_or(|hi| d <= hi), "{}", en.key);
         }
     }
     assert_eq!(entry("load.ceiling").and_then(|e| e.min), Some(1));
