@@ -2,8 +2,7 @@
 
 Run on the branch `lane-scenes`, head before this file: every room of three persons and one agent's key with up to four events among twelve, in two starts:
 53,298 event sets with pasts, 106,596 worlds. The run was split over four cores with the new option `--part=k/m`
-(`python3 -I -B check_worlds.py 4 --part=k/4`, k = 0 to 3); each part read about 26,650 worlds in about 8,800 seconds (2 h 27 min), which is about 2 h 27 min
-of wall time on four cores. Nothing in `seat.py` or `window.py` was changed: a sentence that fails is a finding.
+(`python3 -I -B check_worlds.py 4 --part=k/4`, k = 0 to 3); each part read about 26,650 worlds in about 8,800 seconds (2 h 27 min) of wall time on four cores. Nothing in `seat.py` or `window.py` was changed: a sentence that fails is a finding.
 
 Up to three events all sentences hold (the run of 5,072 worlds, KEY_IN_ROOM.md section 8). With four events seven sentences fail, each in worlds of four
 events; five sentences hold in every world read (3, 8, 9, 10, 13). Each part prints the smallest world it found for each sentence; the world below is the
@@ -19,8 +18,8 @@ first one found, in the lowest part that had it, and it is of four events (no sm
 | 7 | the end of a machine's seat takes leaves from that key and from no other | `ea`; `eva` after `ea`; `res`; `xag` after `ea`+`res`. Start: A on p1's list. The leaves are p2, p3 with `xag` and A, d1, p1, p2, p3 without it. |
 | 12 | a seat the room gave A while p1's list named it stays p1's, and A's own leaving after the removal ends no seat | `adda`; `em`; `eva`; `res` after `em`+`eva`. Start: A on no list. The seats are p1, p2, p3 with `res` and A, p1, p2, p3 without it. |
 
-Common to most of them: a member's seat (`em`) and an agent's seat (`ea`, `en`, `xag`, `lone`) for the same key in one past, and a resignation of p1 (`p1r`)
-beside or after an add to p1's list (`adda`). The worlds hold two seating rows of one key, which the model lets conclude (KEY_IN_ROOM.md section 8, sentence 8's
-note); whether the text allows the second seating is for its owner. Each world, printed in full by the script, is in the part files of the run.
+What the worlds share, as read from the printed rows and not yet settled: a member's seat (`em`) and an agent's seat (`ea`, `en`, `xag`, `lone`) of one key in one
+past (sentences 1, 2, 4, 6), and a resignation of p1 (`p1r`) after an add to p1's list (`adda`) or a member's seating (sentences 2, 5). Whether the text allows a
+second seating of one key in a past is for its owner; the model lets it conclude (KEY_IN_ROOM.md section 8, the note to sentence 8). The script prints each world in full.
 
 Read again with: `python3 -I -B models/causal_kernel/check_worlds.py 4 --part=0/4` (and 1 to 3), then take for each sentence the smallest world of the four parts.
