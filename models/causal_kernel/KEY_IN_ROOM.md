@@ -52,6 +52,8 @@ holds, all of them together: a machine's seat where every one of them says so. A
 - **The silent row**: where that past holds no first record of the key, the first records of it that the reader HOLDS decide, every one of them saying so
   (CC 2.6.1.8: a statement whose signer's key record is not held waits, so no reader counts such a seat without one). A founding record is the seating
   row of each key that signs it, so the same is asked there. Nothing another later row names is read.
+  A person's list decides before a record that is only held, where that past has the list name the key in a person's place: what the key signs beside the row, or after its person
+  has taken it off the list, makes no machine's seat of theirs. Where the list adds the key beside the row or later, the record decides: no add to a list takes a machine's seat.
 - Two rows that give one key a seat are two seats, each read at its own row.
 - **The scope `agent` is this reading, and nobody states it.** The signed bytes of a seating row, and of a removal, state no scope. What a host states for a
   key whose first records are a person's is a member's seat, and what it states for a key whose every first record says `agent` is an agent's. Where nothing says
@@ -61,7 +63,8 @@ holds, all of them together: a machine's seat where every one of them says so. A
 
 **2e. A list of keys.** Three rules hold wherever a key's place on a person's list is read, and each was broken somewhere until this release:
 - **A list ends only a key it has had**: "The roster that seats it revokes it by its count, and that ends the seat" (CC 2.4.1.1). A removal counts against a key only where that
-  list gave it a place, with its consent, by a row that does not come after the removal. An addition beside the removal is one the removal ends.
+  list gave it a place, with its consent, by a row that does not come after the removal. An addition beside the removal is one the removal ends. A place that a rotation hands on is
+  one the list gave, so its void of a rotation ends the key that was rotated into.
 - **A reading that leaves a key's ends out leaves out that key's alone.** The next change of a list names the last removal as its head, so a reading without any removal loses every
   device added after one: "A device added today can therefore sign a row written yesterday" (CC 2.6.1.7).
 - **Whose a seat is, is read at the row that gives it** (section 4).
@@ -81,9 +84,12 @@ Of a key that 2a reads as the machine, itself:
 - The machine's seat: nothing ("is in no count and in no base of any count, whatever scope the count reads", CC 4.5.4).
 - A member's seat in a person's place that names the key: the person's seat, once, with any seat of their own. Where no list names the key the person is the
   key's own name. Either way the key casts no vote for it, before and after the machine's seat ends.
-- **Whose a seat is, is read at the row that gives it**, by the list as that row's past has it, or as it was told later. An end of the key after that changes nothing: "it stands
-  although the key that accepted it, or signed the founding record, has ended" (CC 2.6.1.7; R3a of `PERSONS_AND_DEVICES.md`). So a person who takes a device off their list keeps
-  the seat that names it. They vote and leave under their other devices, and the removed device does neither. A seat given to the key after that is the key's own.
+- **Whose a seat is, is read at the row that gives it**: the key's own where that row's past holds a first record the key signed as itself (the seat is that name's, and another
+  person's list takes nothing from it); else the person's whose list gave the key its place, as that past has it, or as it was told later; else the key's own. Nothing after that
+  changes it: no end of the key ("it stands although the key that accepted it, or signed the founding record, has ended", CC 2.6.1.7; R3a of `PERSONS_AND_DEVICES.md`), no record
+  the key signs beside or after it, and no second list. So a person who takes a device off their list keeps the seat that names it. They vote and leave under their other devices,
+  and the removed device does neither. A seat given to the key after that is the key's own. Where a seat names the person's first key, that is the person's name, whatever becomes
+  of the key.
 - So no seating and no end of a machine's seat moves a base, with the one exception of section 8. `KEY_KIND.md` 5k (an admission in scope `agent` refused
   to a key that holds a person's seat) goes in the same release, and not before.
 

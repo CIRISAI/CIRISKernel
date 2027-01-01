@@ -8963,7 +8963,9 @@ fn first_record_of<R: SeatRow>(law: &SeatLaw, q: &R) -> Option<R::Key> {
 ///
 /// In a ROOM a seat is a name's (CIRISConstitution#335): the first records of the key that `own` holds decide, all of them together, a machine's place only
 /// where every one says so. A later record or a binding gives no seat its kind. Where `own` holds none (a silent row) the first records the reader holds
-/// decide, as the host states them ([`SeatRow::held_kinds`]); without that fact the key's other words in `own` are read, and else nothing says it. On a list
+/// decide, as the host states them ([`SeatRow::held_kinds`]); without that fact the key's other words in `own` are read, and else nothing says it. But a person's list
+/// decides before a record that is only held, where `own` has it name the key in a person's place ([`listed_as_person`]): what the key signs beside the row, or after
+/// its person has taken it off the list, makes no machine's seat of theirs. On a list
 /// of keys, and in any other place: a word of the key ([`word_of`]) that is `r` or is in its past. The reference is `seat.place_reading`.
 pub fn place_reading<R: SeatRow>(law: &SeatLaw, own: &[&R], r: &R, k: &R::Key) -> Option<(bool, bool)> {
     let or = |a: (bool, bool), b: (bool, bool)| (a.0 || b.0, a.1 || b.1);
@@ -8980,7 +8982,45 @@ pub fn place_reading<R: SeatRow>(law: &SeatLaw, own: &[&R], r: &R, k: &R::Key) -
         let all = firsts.iter().all(Option::is_some);
         return Some(if all { firsts.into_iter().flatten().fold((false, false), or) } else { (false, false) });
     }
-    r.held_kinds(k).or((said != (false, false)).then_some(said))
+    let held = r.held_kinds(k);
+    if held.is_some_and(|(n, a)| n || a) && listed_as_person(law, own, r, k) {
+        return Some((false, false));
+    }
+    held.or((said != (false, false)).then_some(said))
+}
+
+/// A person's list names key `k` in a PERSON's place in the past of row `r` (`own`: that past, and `r`): an addition the key signed, to a list that another key began,
+/// with no machine's word of the key in the addition's own past, and no end of that place there that does not come before the addition. The reference is
+/// `seat.listed_as_person`.
+fn listed_as_person<R: SeatRow>(law: &SeatLaw, own: &[&R], r: &R, k: &R::Key) -> bool {
+    let get = |i: &R::Id| own.iter().copied().find(|q| q.id() == i);
+    let list = |a: &R| match a.obj() {
+        Some(Obj::Row(g)) if g != *a.id() => get(&g).filter(|g| self_founding(law, *g) && g.signer() != k),
+        _ => None,
+    };
+    let adds = |a: &R| {
+        let names = a.to().contains(k) && a.seat_kind() == SeatKind::Offer || a.adds().is_some_and(|x| x.contains(k));
+        names && signed_by(a, k)
+    };
+    let added: Vec<(&R, &R)> =
+        own.iter().copied().filter(|a| a.id() != r.id() && adds(a)).filter_map(|a| Some((a, list(a)?))).collect();
+    if added.is_empty() {
+        return false;
+    }
+    let g = Graph::new(own.iter().copied());
+    let past = |a: &R, b: &R| match (g.idx(a.id()), g.idx(b.id())) {
+        (Some(a), Some(b)) => g.in_past(a, b),
+        _ => false,
+    };
+    added.into_iter().any(|(a, f)| {
+        let before: Vec<&R> = own.iter().copied().filter(|q| q.id() == a.id() || past(q, a)).collect();
+        let over = |e: &R| {
+            let op = e.landing().and_then(|(op, _)| get(op)).unwrap_or(e);
+            e.key_revocation().is_some() || op.obj() == Some(Obj::Row(f.id().clone()))
+        };
+        place_reading(law, &before, a, k).unwrap_or_default() == (false, false)
+            && !own.iter().any(|e| ends_of_key(&get, *e, k) && over(e) && !past(e, a))
+    })
 }
 
 /// [`place_reading`] for every key a room's record lists, signs it or names for a duty: what each is there.
@@ -10176,7 +10216,8 @@ pub(crate) fn key_evictions_of<R: SeatRow, S: CutSpec<R>>(
 
 /// The list `obj`, which removal `e` is over, HAD key `k`: `k` took a place on it by a row that does not come after `e`. "The roster that seats it revokes it by its
 /// count" (CC 2.4.1.1, "Three may revoke a key, and no other"). So a list that never had a key ends nothing of it, whatever that list's own count says: not its
-/// word, not its leaf in a call group, and not what it owns. An addition beside the removal is one the removal ends. The reference is `seat.list_had`.
+/// word, not its leaf in a call group, and not what it owns. An addition beside the removal is one the removal ends, and a place that a rotation hands on is one the
+/// list gave (its void of a rotation ends the key that was rotated into). The reference is `seat.list_had`.
 fn list_had<R: SeatRow, S: CutSpec<R>>(
     c: &Concluded<'_, R>,
     law: &SeatLaw,
@@ -10192,9 +10233,21 @@ fn list_had<R: SeatRow, S: CutSpec<R>>(
     if first == k {
         return true;
     }
-    let before = c.cs().iter().copied().filter(|&q| q != e && !g.in_past(e, q)).map(|q| g.row(q));
-    let rows: Vec<&R> = before.filter(|q| of_list(law, &get, *q)).collect();
-    seated_ever(&rows, law, spec, first, k, None)
+    let before = || c.cs().iter().copied().filter(|&q| q != e && !g.in_past(e, q)).map(|q| g.row(q));
+    let rows: Vec<&R> = before().filter(|q| of_list(law, &get, *q)).collect();
+    // (the key itself, and each key it was rotated from)
+    let mut seen: BTreeSet<&R::Key> = BTreeSet::new();
+    let mut todo = alloc::vec![k];
+    while let Some(j) = todo.pop() {
+        if seated_ever(&rows, law, spec, first, j, None) {
+            return true;
+        }
+        seen.insert(j);
+        todo.extend(
+            before().filter_map(|q| q.rotates()).filter(|(old, new)| *new == j && !seen.contains(old)).map(|x| x.0),
+        );
+    }
+    false
 }
 
 /// The person `person`'s own list SEATED key `k` among `rows`, with its consent, whatever has ended its place since (no end of `k` is read, [`ends_of_key`], and no
@@ -11408,11 +11461,16 @@ pub struct Persons<'r, R: SeatRow> {
     _rows: core::marker::PhantomData<&'r R>,
 }
 
-/// **WHOSE A SEAT IS, IS READ AT THE ROW THAT GIVES IT**: for each key that `room` seats and that has lost its place on a list of keys among `rows` (or has ended
-/// itself), the person its seat is of, or the key itself. Where the list named the key as the seat was given, or was told to the room later, the seat stays its
-/// person's: "It stands although the key that accepted it ... has ended" (CC 2.6.1.7; R3a of `PERSONS_AND_DEVICES.md`, an end changes "the base of" no count). So taking a
-/// device off one's list adds no member to a room, and leaves nobody else a vote or a leaving there. A seat the room gives the key after that is the key's own.
-/// `near`: what the lists say over `rows`. Empty where no list and no end is held, the common case. The reference is `seat._member_rep`.
+/// **WHOSE A SEAT IS, IS READ AT THE ROW THAT GIVES IT**, for each key that `room` seats and to which something has happened since a list named it (it came off the list,
+/// ended itself, or is named by a second list, its own first record among them):
+/// 1. the key's own, where that row's past holds a first record the key signed as itself: the seat is that name's, and another person's list takes nothing from it;
+/// 2. else the person's whose list gave the key its place, as that past has it, or as it was told later. No end of the key after that changes it ("it stands although the
+///    key that accepted it, or signed the founding record, has ended", CC 2.6.1.7; R3a of `PERSONS_AND_DEVICES.md`), no first record the key signs beside or after
+///    that, and no second list;
+/// 3. else the key's own.
+///
+/// So taking a device off one's list adds no member to a room, and leaves nobody else a vote or a leaving there. A seat the room gives the key after the removal is the
+/// key's own. `near`: what the lists say over `rows`. Empty in the common case. The reference is `seat._member_rep`.
 fn seats_given<R: SeatRow, S: CutSpec<R>>(
     rows: &[&R],
     law: &SeatLaw,
@@ -11422,19 +11480,18 @@ fn seats_given<R: SeatRow, S: CutSpec<R>>(
     kv: &dyn crate::key_end::KeyView<R::Id, R::Key>,
 ) -> BTreeMap<R::Key, R::Key> {
     let mut out = BTreeMap::new();
-    if near.founders.is_empty() {
+    // (the cheap test first: no list of keys; no row that could end a place on one, and no key that two lists name)
+    let may_end = |q: &&R| q.seat_kind() == SeatKind::Unseat || q.landing().is_some() || q.key_revocation().is_some();
+    let twice: BTreeSet<&R::Key> = near.rosters.keys().filter(|k| near.named(k).len() > 1).collect();
+    if near.founders.is_empty() || (twice.is_empty() && !rows.iter().any(may_end)) {
         return out;
     }
     let by: BTreeMap<&R::Id, &R> = rows.iter().map(|q| (q.id(), *q)).collect();
     let get = |i: &R::Id| by.get(i).copied();
-    let ends: Vec<&R> = rows.iter().copied().filter(|q| ends_key(&get, *q)).collect();
-    if ends.is_empty() {
-        return out;
-    }
-    let mut ended: BTreeSet<&R::Key> = BTreeSet::new();
-    for e in &ends {
-        let op = e.landing().and_then(|(op, _)| get(op)).unwrap_or(*e);
-        ended.extend(op.to().iter().chain(op.evicts()).chain(e.key_revocation()));
+    let mut changed = twice;
+    for e in rows.iter().copied().filter(|q| ends_key(&get, *q)) {
+        let op = e.landing().and_then(|(op, _)| get(op)).unwrap_or(e);
+        changed.extend(op.to().iter().chain(op.evicts()).chain(e.key_revocation()));
     }
     let gives: Vec<&R> = rows
         .iter()
@@ -11442,14 +11499,13 @@ fn seats_given<R: SeatRow, S: CutSpec<R>>(
         .filter(|q| {
             q.seat_kind() == SeatKind::Offer
                 && q.obj().as_ref() == Some(room)
-                && q.to().iter().any(|k| ended.contains(k))
+                && q.to().iter().any(|k| changed.contains(k))
         })
         .collect();
-    let keys: BTreeSet<&R::Key> = gives.iter().flat_map(|q| q.to().iter()).filter(|k| ended.contains(*k)).collect();
+    let keys: BTreeSet<&R::Key> = gives.iter().flat_map(|q| q.to().iter()).filter(|k| changed.contains(*k)).collect();
     if keys.is_empty() {
         return out;
     }
-    // (a machine's seat is the key's own, whoever lists it: the rows that give the key a seat in a person's place are asked)
     let set = concluded_in(spec.order(), rows.iter().copied());
     let g = &set.g;
     let in_past = |a: &R::Id, b: &R::Id| match (g.idx(a), g.idx(b)) {
@@ -11457,13 +11513,14 @@ fn seats_given<R: SeatRow, S: CutSpec<R>>(
         _ => false,
     };
     let past = |a: &R, b: &R| in_past(a.id(), b.id());
-    // who the list says a member's key is of, or `None` where no list names it
+    // who the lists say a member's key is of, or `None` where none names it
     let listed = |rows: Vec<&R>, k: &R::Key| -> Option<R::Key> {
         let core = Persons::core_of(&rows, &[], law, spec, false, kv);
         let named = if core.revoked.contains(k) || core.machines.contains(k) { Vec::new() } else { core.named(k) };
         (!named.is_empty()).then(|| core.member(k))
     };
     for k in keys {
+        // (a machine's seat is the key's own, whoever lists it: the rows that give the key a seat in a person's place are asked)
         let mine: Vec<&R> =
             gives.iter().copied().filter(|q| q.to().contains(k) && !machine_place(law, &by, &in_past, *q, k)).collect();
         if mine.is_empty() {
@@ -11471,15 +11528,21 @@ fn seats_given<R: SeatRow, S: CutSpec<R>>(
         }
         // the newest row that seats it: an earlier stay is over
         let last: Vec<&R> = mine.iter().copied().filter(|s| !mine.iter().any(|q| past(s, q))).collect();
-        // the list as the row that gives the seat knows it; or as it was told later, less the ends of the key that that row does not know
-        let known = last.iter().map(|s| listed(rows.iter().copied().filter(|q| past(q, s)).collect(), k));
-        let told = last
-            .iter()
-            .map(|s| listed(rows.iter().copied().filter(|q| !ends_of_key(&get, *q, k) || past(q, s)).collect(), k));
-        // (where no list names it so, the list as it stands says it)
-        if let Some(p) = known.chain(told).flatten().next() {
-            out.insert(k.clone(), p);
-        }
+        let own = |q: &R| q.signer() == k && self_founding(law, q);
+        let whose = if rows.iter().any(|q| own(q) && last.iter().any(|s| past(q, s))) {
+            None
+        } else {
+            // the list as the row that gives the seat knows it; as it was told later, less the ends of the key that that row does not know; as it stands (a list
+            // that adds the key after a removal)
+            let known = last.iter().map(|s| listed(rows.iter().copied().filter(|q| past(q, s)).collect(), k));
+            let told = last.iter().map(|s| {
+                let read = |q: &&R| !own(q) && (!ends_of_key(&get, *q, k) || past(q, s));
+                listed(rows.iter().copied().filter(read).collect(), k)
+            });
+            let stands = core::iter::once_with(|| listed(rows.iter().copied().filter(|q| !own(q)).collect(), k));
+            known.chain(told).chain(stands).flatten().next()
+        };
+        out.insert(k.clone(), whose.unwrap_or_else(|| k.clone()));
     }
     out
 }
@@ -12004,24 +12067,16 @@ fn leaves<R: SeatRow, S: CutSpec<R>>(
         .collect();
     // (a key that no list has added is its own, also where it begins a list, whose name it is: the common room, where nobody is seated by a further key. So the
     // lists are read only where a seat names a key that some list added)
-    let by: BTreeMap<&R::Id, &R> = rows.iter().map(|q| (q.id(), *q)).collect();
-    let list_of = |q: &R| of_list(law, &|i: &R::Id| by.get(i).copied(), q);
     let links: &[&R] = spec.links().filter(|_| held.is_none()).map_or(&[], |l| &l.rows);
-    let added = |q: &R| !founding(q) && (q.seat_kind() == SeatKind::Offer || q.adds().is_some()) && list_of(q);
-    let further = rows
-        .iter()
-        .chain(links)
-        .copied()
-        .filter(|q| added(q))
-        .any(|q| q.to().iter().chain(q.adds().into_iter().flatten()).any(|k| seats.contains(k)));
-    // (each built once, where a seat asks for it)
-    let over = |rows: &[&R]| {
-        let mut pers = Persons::over(rows, law, spec, Some(&room), kv_of::<R, _>(spec));
-        if held.is_some() {
-            pers.far = None; // (the rows given are all the reader holds)
-        }
-        pers
-    };
+    let by: core::cell::OnceCell<BTreeMap<&R::Id, &R>> = core::cell::OnceCell::new();
+    let get = |i: &R::Id| by.get_or_init(|| rows.iter().map(|q| (q.id(), *q)).collect()).get(i).copied();
+    let further = rows.iter().chain(links).copied().any(|q| {
+        !founding(q)
+            && (q.seat_kind() == SeatKind::Offer || q.adds().is_some())
+            && q.to().iter().chain(q.adds().into_iter().flatten()).any(|k| seats.contains(k))
+            && of_list(law, &get, q)
+    });
+    // (each of the two readings is built once, where a seat asks for it; the rows given are all a reader holds, and a rule reads the links beside its past)
     let past: Vec<&R> = near.iter().copied().filter(|q| q.seat_kind() != SeatKind::Withdraw).collect();
     let (read, known) = (core::cell::OnceCell::new(), core::cell::OnceCell::new());
     // (a key that signs as itself leaves the seat that was its own in the leaving's own past: a list that names the key beside the leaving makes none of its rows,
@@ -12030,8 +12085,10 @@ fn leaves<R: SeatRow, S: CutSpec<R>>(
         if !further {
             return *k == v;
         }
-        read.get_or_init(|| over(&rows)).seat_of(k) == v
-            || (*k == v && k == w.signer() && known.get_or_init(|| over(&past)).seat_of(k) == v)
+        read.get_or_init(|| seats_read(&rows, law, spec, &room, held.is_none())).seat_of(k) == v
+            || (*k == v
+                && k == w.signer()
+                && known.get_or_init(|| seats_read(&past, law, spec, &room, held.is_none())).seat_of(k) == v)
     };
     let mut out: BTreeSet<R::Key> = signs.iter().filter(|k| !seats.contains(*k) || theirs(k)).cloned().collect();
     if w.target().is_none() && w.resigns() {
@@ -12041,6 +12098,21 @@ fn leaves<R: SeatRow, S: CutSpec<R>>(
         return signs.clone();
     }
     out
+}
+
+/// The persons by whom [`leaves`] reads whose the seats of `room` are over `rows`, with the links beside them (`links`) or without.
+fn seats_read<'r, R: SeatRow, S: CutSpec<R>>(
+    rows: &[&'r R],
+    law: &SeatLaw,
+    spec: &S,
+    room: &ObjOf<R>,
+    links: bool,
+) -> Persons<'r, R> {
+    let mut pers = Persons::over(rows, law, spec, Some(room), kv_of::<R, _>(spec));
+    if !links {
+        pers.far = None;
+    }
+    pers
 }
 
 /// [`leaves`] for row `at` of the set `c`, over the concluded rows in its past; who signed a row whose own past the set does not hold whole is given with it.

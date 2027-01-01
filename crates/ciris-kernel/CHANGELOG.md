@@ -41,7 +41,9 @@ The seventh stays: a further key of a seated agent, on a person's list, still sp
   come after the removal.
 - **Whose a seat is, is read at the row that gives it**: "it stands although the key that accepted it, or signed the founding record, has ended" (CC 2.6.1.7). So where a person
   takes a device off their list, a seat that names that device stays theirs: no base of a count moves, they vote and leave under their other devices, and the removed device
-  does neither. A seat given to the key after that is the key's own. Windows read it so before; counts, elections and the call group did not.
+  does neither. A seat given to the key after that is the key's own, and so is one given to a key that had a name of its own by then (its first record, in that row's past). No
+  record the key signs later takes the seat, and no second list. Windows read the first part so before; counts, elections and the call group did not.
+- **A person's list decides before a record that is only held** what the seat of a silent row is, where that row's past has the list name the key as a person's (`held_kinds`).
 - **A reading of a key's place on a list leaves out that key's own ends, and no others.** It left out every removal, and with it every later addition, since that one names the
   removal as its head: a device added after a removal was not linked to its person on a row that does not name the list ("A device added today can therefore sign a row
   written yesterday", CC 2.6.1.7), and `seat::person_keys_ever` did not have it, so the person had no live key where every earlier device was gone, and owned nothing.

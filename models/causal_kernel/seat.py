@@ -6089,9 +6089,17 @@ def key_evictions(S, k):
 def list_had(S, e, k):
     """The list that removal `e` is over HAD key k: k took a place on it, by a row that does not come after e. "The roster that seats it revokes it by its count"
     (CC 2.4.1.1, "Three may revoke a key, and no other"). So a list that never had a key ends nothing of it, whatever its own count says: not the key's word, not its
-    leaf in a call group, and not what it owns. An addition beside the removal is one the removal ends (a merge keeps the key off the list). MUTATION stranger_evicts."""
+    leaf in a call group, and not what it owns. An addition beside the removal is one the removal ends (a merge keeps the key off the list). A place that a rotation hands on
+    is one the list gave: its void of a rotation ends the key that was rotated into. MUTATIONS stranger_evicts; rotated_place_unread."""
     rows = [q for q in S.Cs if q["id"] != e["id"] and e["id"] not in S.anc[q["id"]]]
-    return seated_ever(rows, S.by[e["obj"]]["signer"], k)
+    seen, todo = set(), [k]
+    while todo:
+        j = todo.pop()
+        if seated_ever(rows, S.by[e["obj"]]["signer"], j): return True
+        seen.add(j)
+        if "rotated_place_unread" not in MUT:
+            todo += [q["succ_of"] for q in rows if q["kind"] == "rec" and q.get("key") == j and q.get("succ_of") and q["succ_of"] not in seen]
+    return False
 
 
 def key_revocations(S, k):
@@ -6516,23 +6524,31 @@ def persons_named(P, k):
 
 def _member_rep(P, k, room=None):
     """The member that key k counts as in a base: the person whose list names it over P, or k itself (a key of no list, of two persons, one that revoked itself).
-    `room`: the room whose seat is asked about. WHOSE A SEAT IS, IS READ AT THE ROW THAT GIVES IT: where the key has lost its place on a list since, the seat stays
-    its person's ("It stands although the key that accepted it ... has ended", CC 2.6.1.7; R3a of PERSONS_AND_DEVICES.md: an end changes "the base of" no count). So
-    taking a device off one's list adds no member to a room, and leaves nobody else a vote or a leaving there; a seat the room gives the key after that is the key's
-    own. A list that names the key later still joins the two. MUTATION seat_goes_with_key: the list is read as it stands now, so the seat is the key's own."""
-    x = _listed(P, k)
-    ends = frozenset() if room is None or "seat_goes_with_key" in MUT else {e["id"] for e in ends_of_key(P, k)}
-    if not ends: return x
+    `room`: the room whose seat is asked about. WHOSE A SEAT IS, IS READ AT THE ROW THAT GIVES IT:
+      1. the key's own, where that row's past holds a first record the key signed as itself: the seat is that name's, and another person's list takes nothing from it;
+      2. else the person's whose list gave the key its place, as that past has it, or as it was told later. No end of the key after that changes it ("it stands
+         although the key that accepted it, or signed the founding record, has ended", CC 2.6.1.7; R3a of PERSONS_AND_DEVICES.md: an end changes "the base of" no
+         count), no first record the key signs beside or after that, and no second list;
+      3. else the key's own.
+    So taking a device off one's list adds no member to a room, and leaves nobody else a vote or a leaving there. A seat the room gives the key after the removal is the
+    key's own. MUTATION seat_goes_with_key: the list is read as it stands now."""
+    names, x = _names_listed(P, k), _listed(P, k)
+    if room is None or "seat_goes_with_key" in MUT: return x
+    ends = {e["id"] for e in ends_of_key(P, k)}
+    if not ends and len(names) < 2: return x                     # (nothing has happened to the key since a list named it)
     past, by = _past_in(P), {q["id"]: q for q in P}
     # the rows that give the key a seat in a person's place (a machine's seat is the key's own, whoever lists it), the newest: an earlier stay is over
     gives = [q for q in P if q["kind"] == "offer" and q.get("obj") == room and k in q.get("to", ()) and not machine_place(by, past, q, k)]
     gives = [s for s in gives if not any(s is not q and past(s["id"], q["id"]) for q in gives)]
     if not gives: return x
-    for rows in ([[q for q in P if past(q["id"], s["id"])] for s in gives]                                # the list, as the row that gives the seat knows it
-                 + [[q for q in P if q["id"] not in ends or past(q["id"], s["id"])] for s in gives]):     # or as it was told later, less the ends that row doesn't know
+    own = {g["id"] for g in P if g["signer"] == k and is_self_founding(g)} if "own_record_takes_seat" not in MUT else set()     # MUTATION: a record of its own, held beside, counts
+    if any(past(o, s["id"]) for o in own for s in gives): return k
+    for rows in ([[q for q in P if past(q["id"], s["id"])] for s in gives]                                            # the list, as the row that gives the seat knows it
+                 + [[q for q in P if q["id"] not in own and (q["id"] not in ends or past(q["id"], s["id"]))] for s in gives]      # or as it was told later, less the key's ends
+                 + [[q for q in P if q["id"] not in own]]):                                                                            # or as it stands (added after a removal)
         names = _names_listed(rows, k)
         if names: return names[0] if len(names) == 1 else k
-    return x
+    return k
 
 
 def _names_listed(P, k):
@@ -8731,7 +8747,9 @@ def place_reading(r, P, k):
     machine's by there (`node`, `agent`), empty for a person's place, None where nothing says it.
     In a ROOM a seat is a NAME's (CIRISConstitution#335): the first records of the key that r's own past holds decide, all of them together, a machine's place
     only where every one says so; a later record, or a binding, gives no seat its kind. Where that past holds none (a SILENT row) the first records the reader
-    holds decide, as the host hands them in (`held_kinds`); without that fact the key's other words in r's past are read, and else nothing says it.
+    holds decide, as the host hands them in (`held_kinds`); without that fact the key's other words in r's past are read, and else nothing says it. But a person's
+    list decides before a record that is only held, where that past has it name the key in a person's place: what the key signs beside the row, or after its person
+    has taken it off the list, makes no machine's seat of theirs (MUTATION held_record_over_list).
     On a list of keys, and in any other place: a word of the key that is r or is in its past. MUTATION any_word_types_seat: so in a room too (0.18.0)."""
     own = tuple(P) + (r,)
     said = frozenset().union(*(w[1] for w in map(word_of, own) if w is not None and w[0] == k))
@@ -8742,8 +8760,24 @@ def place_reading(r, P, k):
     if firsts and "silent_fact_over_records" not in MUT:
         return said & frozenset().union(*(word_of(q)[1] for q in firsts)) if all(word_of(q) is not None for q in firsts) else frozenset()
     held = dict(r.get("held_kinds") or ())
+    if held.get(k) and not MUT & {"silent_row_person", "held_record_over_list"} and listed_as_person(P, k): return frozenset()
     if k in held and "silent_row_person" not in MUT: return frozenset(held[k]) & NOT_PERSON
     return said or None
+
+
+def listed_as_person(P, k):
+    """A person's list names key k in a PERSON's place among P, the rows of one row's past: an addition the key signed, to a list that another key began, with no machine's
+    word of the key in the addition's own past, and no end of that place in P that does not come before the addition."""
+    by, past = {q["id"]: q for q in P}, _past_in(P)
+    ends = ends_of_key(P, k)
+    for a in P:
+        g = by.get(a.get("obj"))
+        if a["kind"] not in ("offer", "open") or k not in (a.get("to") or ()) or k not in signers(a) or g is None or a["id"] == g["id"] \
+                or not is_self_founding(g) or g["signer"] == k: continue
+        if placing_kinds(a, [q for q in P if past(q["id"], a["id"])], k): continue
+        over = lambda e: e["kind"] == "revoke" or (by.get(e.get("of")) or e if e["kind"] == "landing" else e).get("obj") == g["id"]
+        if not any(over(e) and not past(e["id"], a["id"]) for e in ends): return True
+    return False
 
 
 def placing_kinds(r, P, k):

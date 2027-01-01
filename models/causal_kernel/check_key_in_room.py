@@ -496,6 +496,41 @@ CASES += [
      BASE + M2NEW + [off_list("om2c", "Sm2", "m2c", ("m2", "m2c"), "am2c"), dict(CR.admit("ay", "y", ("m1", "m3", "m2c"), ("ag",)), names=("ag", "om2c"))], {"ay": F}, {}),
     ("m2 leaves from the new device, naming nothing of the list: m2 is out", BASE + M2NEW + [iss(resign("r", "m2c", names=()), "m2")], {"r": T}, {("m2", "member"): F}),
 ]
+# z is m1's device, on m1's list by a row that names no record of z. A room's row seats z and names no record of it either, and the reader holds one that says agent: the
+# list decides where the seating row's past has it, and the record where it has not (an agent's key that its owner's list names beside the room's row stays the agent's)
+def listed_z(names, signers=("m2", "m3", "z"), more=(), add=None):
+    """Three of the five persons admit y, one of them by z: m1's voice where z's seat is m1's, and none where z is an agent there."""
+    rows = seated_z(held=("agent",), names=names, signers=signers, more=("adz",) + tuple(more))
+    return rows + [add or ADDZ]
+
+
+ODZ = off_list("odz", "Sm1", "z", ("m1", "m1b", "AG"), "adz")
+CASES += [
+    ("a silent row whose past has z on m1's list, and a record that says agent is held: m1's seat, and z votes as m1's device", listed_z(("adz",)), {"zs": T, "ay": T}, {}),
+    ("the same where the list adds z beside the row: the record decides, an agent, and no voice", listed_z(()), {"zs": T, "ay": F}, {}),
+    ("the same where the row's past has z off the list again: the record decides", listed_z(("adz", "odz")) + [ODZ], {"odz": T, "ay": F}, {}),
+    ("the same where the list's own row has z's agent record in its past: no person's place there, so the record decides",
+     listed_z(("adz",), add=dict(ADDZ, names=tuple(ADDZ["names"]) + ("rza",))), {"ay": F}, {}),
+    ("z comes off the list after that, and says it is an agent's: the seat is m1's as before, and m1 votes for it under the first key",
+     listed_z(("adz",), signers=("m1", "m2", "m3"), more=("odz",)) + [ODZ], {"ay": T}, {}),
+    ("and z does not", listed_z(("adz",), more=("odz",)) + [ODZ], {"ay": F}, {}),
+]
+# a room that knows a device by its own name, and by its person's ------------------------------------------------------------------------------------
+# n2 is a device of n3's list (n3, n2). OWN: n2's first record of its own, so a name of its own
+N3LIST = [ST.offer("Sn3", "n3", ("n3",), "self", "@", "self"), on_list("an2", "Sn3", "n2", "n3", "Sn3")]
+OWNR = ST.offer("Sn2", "n2", ("n2",), "self", "@", "self")
+OFFN2 = off_list("on2", "Sn3", "n2", ("n3", "n2"), "an2")
+def n2in(*names): return dict(CR.admit("nb", "n2", M, ("ag",)), names=("ag",) + names)
+def n2adm(who, *names): return dict(CR.admit("ay", "y", ("m1", "m2", "m3", who), ("nb",)), names=("nb",) + names)
+CASES += [
+    ("the seat names n3's device, the list beside the room's row; n2 comes off the list and signs a record of its own: the seat is n3's, who votes",
+     BASE + N3LIST + [n2in(), OFFN2, OWNR, n2adm("n3", "on2", "Sn2")], {"ay": T}, {}),
+    ("and n2 does not", BASE + N3LIST + [n2in(), OFFN2, OWNR, n2adm("n2", "on2", "Sn2")], {"ay": F}, {}),
+    ("n2 signs that record while it is on the list: the seat is n3's as before", BASE + N3LIST + [n2in("an2"), OWNR, n2adm("n3", "an2", "Sn2")], {"ay": T}, {}),
+    ("n2 had that name when the room took it in, and came on n3's list later: the seat is n2's own, and n3 has no vote by it",
+     BASE + N3LIST + [OWNR, n2in("Sn2"), n2adm("n3", "an2", "Sn2")], {"ay": F}, {}),
+    ("n3's list takes n2 off again: n2 votes for its own seat", BASE + N3LIST + [OWNR, n2in("Sn2"), OFFN2, n2adm("n2", "on2", "Sn2")], {"ay": T}, {}),
+]
 # the same device taken off the list first, and then admitted as itself: the seat is the key's own
 NB2 = dict(CR.admit("nb", "n1b", M, ("ag",)), names=("ag", "an1b", "on"))
 OWN = BASE + N1LIST + [OFFN, NB2]
@@ -533,7 +568,7 @@ def check(orders=4):
 PLANTS = ("seated_key_ends_person", "seated_agent_speaks", "seated_end_gives_voice", "vote_read_at_count", "both_seats_out_of_base", "seated_unlisted_votes",
           "leaving_by_signing_key", "leaving_both_kinds", "withdrawn_objection_counts", "machine_consent_by_list", "machine_uses_member_seat", "named_author_unread", "room_unsaid", "any_word_types_seat", "silent_row_person",
           "stated_scope_believed", "author_at_count", "named_key_by_list", "fold_binding_unread", "signed_over_head_rows", "own_void_by_key", "leaving_by_own_past", "named_itself_by_list",
-          "seat_goes_with_key", "leaving_of_named_key", "list_ends_all_left_out",
+          "seat_goes_with_key", "leaving_of_named_key", "list_ends_all_left_out", "held_record_over_list", "own_record_takes_seat",
           "w:ballot_back_by_key")     # `w:`: a planted break of window.py
 
 

@@ -28,7 +28,11 @@ const LISTED: &[(&str, &str, &str)] = &[
     ("seat.rs", "machine_seated_in", "THE answer to whether a room has seated a key as a machine"),
     ("seat.rs", "seen", "THE constructor of a reading in a room"),
     ("seat.rs", "person_by_list", "whose a seat is: a base is read by the list"),
-    ("seat.rs", "leaves", "THE answer to whose seats a leaving ends: whose a seat is, as a base reads it"),
+    (
+        "seat.rs",
+        "seats_read",
+        "whose seats a leaving ends (`leaves`, THE answer to it): whose a seat is, as a base reads it",
+    ),
     ("seat.rs", "act_target_persons", "whom an act is against: the keys it names, not its signer"),
     ("seat.rs", "countersigners_held", "the links a reader holds: `seen` holds them to the act's own past"),
     ("seat.rs", "withdrawal_signs", "a row about a list of keys, read by that list alone"),

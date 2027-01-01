@@ -365,6 +365,7 @@ predecessor). A node or agent `key:record` states `valid_until` unless it carrie
 | `keyview` | 33 | NOT EMITTED: P3b is a property over generated worlds (compaction keeps a dead key's row a live row names), with no single case to restate; it waits for a chosen instance |
 | `keyview` | 34 | NOT EMITTED, STOPPED: T2 ("live when first held") is a candidate reading in `check_key_end.py`'s time section, not the model's rule; the crate's `key_end::live` reads `now` |
 | `persons` | 26, 27, 30, 75 to 78 (75 with the revoke-all twin) | emitted; notes below |
+| `persons` | 83, 84 (0.19.0) | emitted; notes below |
 | `persons` | 28 | NOT EMITTED: a key seated in two self rosters has two persons, so persons(`kid`) is none and its statements have no `iss` the door accepts (G1); no faithful wire form |
 | `persons` | 78, the one-row re-binding | WAITS ON CC: an owner binding's refs admit no `target`; restated in the two-row form above |
 | `persons` | 29 | moved to the voices set |
@@ -430,6 +431,10 @@ presents only the founding Offer (no `<label>#rec` row), and no answer names a s
   list. Its key is minted kind `genesis` with itself as identity, and `agrec` is signed under its own `iss`. On the add (`aag`) its statement is the occurrence
   key's possession statement, admitted by role. `agrec` is PRESENTED as a `registered` Offer naming `agent` (an agent key's first record founds no self roster),
   and the add presents it among the rows it names.
+- 83 (`persons.removed_by_a_list_that_never_had_it`): o1 owns the node n1, and beside that the list of another person, p3 with p3b, removes o1's key by its own count. "The
+  roster that seats it revokes it by its count" (CC 2.4.1.1), and this list never had it, so n1 is o1's as before. Up to 0.18.0 the crate answered nobody.
+- 84 (`persons.every_device_replaced`): p1 bound the node n1; then p1's list removes p1's first key, adds p1e, and removes p1b. p1e is the one key left, and n1 is p1's. Up to
+  0.18.0 the crate answered nobody, since a key added after a removal was not among the keys the person ever had.
 - 78: the owner binding of two statements (the node's and the owner's over one payload). Each asks `nodes_of` and
   `Seats::owner` of every bound node. A re-binding is not one row in 0.5.x (ruled): a node changes owner by a
   `withdraws` of the old binding by its owner, then a new first binding cosigned by the node's key, naming nothing.

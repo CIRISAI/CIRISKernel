@@ -1699,6 +1699,11 @@ PS_CASES = [
     (78, "persons.nodes_rebound_new_owner", "BUILT", "rebound_o2"),
     (78, "persons.nodes_rebound_old_owner", "BUILT", "rebound_o1"),
     (78, "persons.nodes_two_owners", "NODES_CASES", "a node bound to two live owners is neither's"),
+    # 0.19.0 (KEY_IN_ROOM.md 2e): what a removal from a list of keys ends, and what it leaves alone
+    (83, "persons.removed_by_a_list_that_never_had_it", "BUILT", "strangers_removal"),
+    (84, "persons.every_device_replaced", "BUILT", "every_device_replaced"),
+    # (whose a seat is that names a device removed since has no wire form here: a seat names an identity, so the device must have had one of its own when the room
+    # took it in. Its scenes are in check_key_in_room.py and the crate's seat.json)
     # persons.room_record_bind / room_record_alone ("a record with a room beside a plain record") are STOPPED: a record with a
     # `room` is a room key's record, and its wire form needs the room's own material (the room community, the key's
     # kem_xwing_pubkey and seat_commitment: the voices set writes them), which this persons forward does not write; the
@@ -1761,6 +1766,15 @@ def ps_world(M, lst, name):
         # presented as Other: it seats nothing new
         occ = CK.row("occ", "note", "k1", ("S",))
         return [M.S, occ, M.at(("occ",))], "person_at", "k1", None
+    if lst == "BUILT" and name == "strangers_removal":
+        # p3's list (p3 and p3b) removes o1's key, which it never had, beside o1's binding of the node n1: "The roster that seats it revokes it by its count"
+        # (CC 2.4.1.1), so nothing of o1's ends and n1 is o1's as before
+        return [M.NB1, M.SP[3], M.add("a3b", "S3", "p3b", ("p3",), ("S3",)), M.evict("e3", "S3", "o1", ("p3", "p3b"), ("a3b",))], "nodes_of", "o1", None
+    if lst == "BUILT" and name == "every_device_replaced":
+        # p1 bound the node n1; p1's list removes the first key, adds p1e on top of that, and then removes p1b: p1e is the one key left, and the node is p1's
+        gone = M.evict("f1", "S1", "p1", ("p1b", "p1"), ("a1b",))
+        return [M.SP[1], M.P1B, M.bind("nb", "n1", "p1"), dict(gone, names=tuple(gone["names"]) + ("nb",)),
+                M.add("f2", "S1", "p1e", ("p1b",), ("f1",)), M.evict("f3", "S1", "p1b", ("p1b", "p1e"), ("f2",))], "nodes_of", "p1", None
     if lst == "BUILT" and name in ("rebound_o2", "rebound_o1"):
         # a node changes owner in 0.5.x by two rows (ruled): its owner's withdraws of the old binding, then a new first
         # binding cosigned by the node's key; the same answers as the model's one-row re-binding
