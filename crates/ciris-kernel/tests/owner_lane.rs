@@ -3,7 +3,7 @@
 //! `models/causal_kernel/check_owner_lane.py` (fixture `owner_lane.json`). Every case's rows are concluded by the
 //! accept-all rule: the seats read what the rows say, the door is not under test.
 
-mod common;
+use crate::common;
 use ciris_kernel::key_end::{
     conclude_rule, greatest_end, record_in_force, revocation_in_force, revoked_at, well_formed, EndRule,
 };

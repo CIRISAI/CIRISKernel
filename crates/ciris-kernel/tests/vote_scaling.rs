@@ -8,7 +8,7 @@
 //! - with the lock read, no more than one and a half times the reads with the lock off, at every size;
 //!   (what the room's own rows cost grows as it does without the lock: 4.1 times from 8 to 16 persons, the cost of the count, not the lock's).
 
-mod common;
+use crate::common;
 use ciris_kernel::layers::Past;
 use ciris_kernel::seat::{conclude, EarlyClose, LockLaw, Obj, Seats};
 use common::*;

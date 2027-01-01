@@ -3,7 +3,7 @@
 //! its holders and seats, the grants as rows and as they resolve for the reader; and stalled recoveries judged by
 //! the seat rule against the root (`seat::recovery_verdict`).
 
-mod common;
+use crate::common;
 use ciris_kernel::cut::CutSpec;
 use ciris_kernel::layers::{conclude, kept, Past};
 use ciris_kernel::root::{Identity, Reader, Revocation, Root, RootBundle, RootGrant, RootReading, RootView};

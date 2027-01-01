@@ -2,7 +2,7 @@
 //! (fixture `revoke_all.json`): `KeyEndRow::revocation` returns `(key, None)`, and `key_end::{live, ended, counts_by,
 //! counts_for, revoked_at, record_in_force, bytes_retained}` read it, with the minimum across several revocations.
 
-mod common;
+use crate::common;
 use ciris_kernel::key_end::{
     bytes_retained, conclude_rule, counts_by, counts_for, ended, live, own_row, record_in_force, revoked_at,
     well_formed, EndRule,

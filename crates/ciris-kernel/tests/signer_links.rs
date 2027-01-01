@@ -2,7 +2,7 @@
 //! seat rule for the rest, with the device links of a first pass (`seat::Links`). Against `kernel_fixtures.py`'s
 //! `signer_links_cases` (fixture `signer_links.json`).
 
-mod common;
+use crate::common;
 use ciris_kernel::cut::CutSpec;
 use ciris_kernel::layers::{conclude, kept, Concluded};
 use ciris_kernel::seat::{author_person_at, seat_rule, Links, SeatLaw};

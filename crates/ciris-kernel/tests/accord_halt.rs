@@ -1,7 +1,7 @@
 //! The life of a halt (`ciris_kernel::accord_halt`), held to `models/causal_kernel/check_accord_halt.py` (fixture `accord_halt.json`): its cases, and a
 //! node that admits six events in every order and records what the kernel tells it after each.
 
-mod common;
+use crate::common;
 use ciris_kernel::accord_halt::{Count, HaltState, Halts, HeldHalt, Latch, Lifecycle, LifecycleRow};
 use ciris_kernel::root::{Reader, Root, RootBundle, RootGrant, HALT_FUSE_SECS};
 use common::{fixture, report, J};

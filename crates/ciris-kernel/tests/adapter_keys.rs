@@ -3,7 +3,7 @@
 //! crate's rule unreachable while the Python reads the field, so the replay passes silently (`regime` was so,
 //! until the binding's step 5). A key no adapter names fails here, and is then read, or listed in `IGNORED`.
 
-mod common;
+use crate::common;
 use common::{fixture, J};
 use std::collections::BTreeSet;
 

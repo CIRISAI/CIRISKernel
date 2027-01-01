@@ -5,7 +5,7 @@
 //! `models/causal_kernel/check_duty_seats.py` (FOUNDING_CASES and HELD_CASES; fixture `founding_refusal.json`): the record's
 //! past is the rows it names. A key record that the reader holds beside them is not handed in, and changes nothing.
 
-mod common;
+use crate::common;
 use ciris_kernel::seat::{founding_reading, FoundingReading};
 use ciris_kernel::Row;
 use common::*;

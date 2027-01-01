@@ -2,7 +2,7 @@
 //! cases, each with the acceptances it holds and with each of them taken out. The model builds an acceptance from every answer and finds that it
 //! seats the winner; here each answer is the model's, with the rows as listed and in reverse.
 
-mod common;
+use crate::common;
 use ciris_kernel::graph::Graph;
 use ciris_kernel::layers::Concluded;
 use ciris_kernel::seat::{election_now, NoElection, Obj};

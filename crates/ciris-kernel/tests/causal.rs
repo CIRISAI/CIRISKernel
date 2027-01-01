@@ -1,7 +1,7 @@
 //! Differential: the three layers, the derived answers and the cut, against `models/causal_kernel/check.py`
 //! and `check_cut.py` over every world of their pools (fixtures `causal.json`, `cut.json`).
 
-mod common;
+use crate::common;
 use ciris_kernel::cut::{Cut, Holder, Status};
 use ciris_kernel::derived;
 use ciris_kernel::layers::{arrive, conclude, kept, Concluded, Past};

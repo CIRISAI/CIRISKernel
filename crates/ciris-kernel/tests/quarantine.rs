@@ -6,7 +6,7 @@
 //! recorded): a withheld row is still read by custody and serves nothing, so a quarantine never makes a file travel wider.
 #![allow(clippy::type_complexity)]
 
-mod common;
+use crate::common;
 use ciris_kernel::audience::{self, AudienceRow, Joins, PersonsOf};
 use ciris_kernel::blob::{may_offer_unwithheld, CustodyRow, DigestKind, FileRow, HeldUnder, Offer, Pending, Verdict};
 use ciris_kernel::copy::{Gone, LinkFacts, Readings, Sending};

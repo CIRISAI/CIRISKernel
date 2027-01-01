@@ -4,7 +4,7 @@
 //! gives; then a pinned seat and an ended key over every history, an eviction presented as it was before 0.5.6 (a
 //! withdrawal of each binding it reaches), and what a past that cannot tell does.
 
-mod common;
+use crate::common;
 use ciris_kernel::route::{ever_bound, in_force, linked_bound, Answer, KeyState, Kind, Pin, RouteRow};
 use common::*;
 use std::collections::{BTreeMap, BTreeSet};

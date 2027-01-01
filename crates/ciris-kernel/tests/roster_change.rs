@@ -5,7 +5,7 @@
 //! every row, the removals (`seat::roster_removals`, and `seat::room_removals` with its members' evicted devices) and
 //! the roster the changes fold to.
 
-mod common;
+use crate::common;
 use ciris_kernel::graph::Graph;
 use ciris_kernel::layers::Concluded;
 use ciris_kernel::seat::{

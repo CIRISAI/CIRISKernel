@@ -1,8 +1,6 @@
 //! `held`: the layers held across admissions equal the whole fold after every admission, in every order
 //! tried (`held::differential`), and a refused admission changes nothing.
-mod common;
-#[path = "common/dag.rs"]
-mod dag;
+use crate::dag;
 
 use ciris_kernel::held::{differential, differential_foreign, Held, HeldSpec, Refused, Rules};
 use ciris_kernel::layers::{self, Past};

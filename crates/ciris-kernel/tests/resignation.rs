@@ -5,7 +5,7 @@
 //! roster (`Seats::roster`) and its dissolution (`Seats::dissolved`), in two rooms: `member`, a community whose
 //! roster is the wrap set (what a store reads), and `holder`, an accord's holders, a seat that is no roster seat.
 
-mod common;
+use crate::common;
 use ciris_kernel::layers::{conclude, kept};
 use ciris_kernel::seat::{seat_rule, Obj, Seats};
 use common::{fixture, report, rows_with_refs, seat_law, sorted_ids, DictCut};

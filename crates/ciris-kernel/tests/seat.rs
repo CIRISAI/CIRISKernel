@@ -2,7 +2,7 @@
 //! `models/causal_kernel/attacks.py` concludes under the seat, window and route rules, and the window
 //! adversary table of `window.py` (fixture `seat.json`).
 
-mod common;
+use crate::common;
 use ciris_kernel::cut::{Cut, Status};
 use ciris_kernel::layers::{conclude, kept, Past};
 use ciris_kernel::seat::{self, members_at, seat_rule, Obj, Policy, Root, SeatKind, SeatLaw, SeatRow, Seats};

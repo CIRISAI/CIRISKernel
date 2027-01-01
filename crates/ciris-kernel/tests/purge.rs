@@ -2,7 +2,7 @@
 //! at now, and checkpoint and purge, against every replay `models/causal_kernel/check_purge.py` runs over
 //! `purge.py`'s nine histories under both readings (fixture `purge.json`).
 
-mod common;
+use crate::common;
 use ciris_kernel::head::{purge, Answers, Entry, Kind, Reading, View, WindowState};
 use common::*;
 use std::collections::BTreeMap;

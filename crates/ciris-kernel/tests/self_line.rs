@@ -2,7 +2,7 @@
 //! `check_self_line.py`'s cases (0.16.2): the reader's line, a change counted less each key whose own revocation it has in its
 //! past, in either lane, and an act that is not in force, which puts nothing behind it.
 
-mod common;
+use crate::common;
 use ciris_kernel::cut::{Cut, CutSpec};
 use ciris_kernel::graph::Graph;
 use ciris_kernel::key_end::KeyView;

@@ -3,7 +3,7 @@
 //! lock. The generator (`tools/kernel_fixtures.py`, `GROUP_CHECKS`) takes both from each check module's own statement, never from what the
 //! process held after importing the checks; the adapter (`common::law_of`, `common::seat_law`) refuses a fixture that states neither.
 
-mod common;
+use crate::common;
 use common::{parse, J};
 use std::collections::BTreeSet;
 

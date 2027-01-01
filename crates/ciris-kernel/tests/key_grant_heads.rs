@@ -3,7 +3,7 @@
 //! tip not held, a forward, a device of the minter's person, and the seat lane's read of a removal left out. Every case in six arrival
 //! orders; the answer is the same in all. A tip's rows carry `head` (the adapter's `SeatRow::head()`: `refs.head` and `refs.further_heads`).
 
-mod common;
+use crate::common;
 use ciris_kernel::key_grant::{concludes, in_force_at, By, KeyGrant, WaitOn};
 use ciris_kernel::layers::{conclude, kept};
 use ciris_kernel::seat::Obj;

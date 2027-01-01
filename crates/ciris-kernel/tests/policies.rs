@@ -2,7 +2,7 @@
 //! reading), `weighted`, `founder_only` (as a count over the founder scope), and "no key
 //! admits itself" (CC 2.7.5). These rules are not in the Python models; the cases are the text's.
 
-mod common;
+use crate::common;
 use ciris_kernel::cut::CutSpec;
 use ciris_kernel::layers::{conclude, kept};
 use ciris_kernel::seat::{seat_rule, Conf, Obj, Policy, SeatKind, SeatLaw, SeatRow};

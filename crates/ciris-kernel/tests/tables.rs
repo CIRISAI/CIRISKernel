@@ -8,7 +8,7 @@
 //! compared too, computed from the model's conclusions. The roster worlds use roster.py's settled ones.
 //! Also: `line::versions` over every set of `roster_fork`'s worlds (fixture `versions.json`).
 
-mod common;
+use crate::common;
 use ciris_kernel::cut::{Cut, Status};
 use ciris_kernel::graph::Graph;
 use ciris_kernel::layers::{arrive, conclude, kept, Concluded, Past};

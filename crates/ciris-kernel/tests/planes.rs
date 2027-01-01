@@ -2,7 +2,7 @@
 //! stating the sentence of the text it reads, and the differential against `models/causal_kernel/planes.py` (fixture
 //! `planes.json`, written by `check_planes.py`). Edge's frame limit is an input of the link, not a crate constant.
 
-mod common;
+use crate::common;
 use ciris_kernel::planes::{
     bulk_family, file_family, plane, plane_bytes, LinkShaping, Plane, Refusal, LARGE_ROW_BYTES, SHAPED_FILE_MAX_BYTES,
     SHAPED_FRAME_BYTES, SHAPED_LINK_BOUND,

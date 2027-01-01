@@ -2,7 +2,7 @@
 //! `models/causal_kernel/check_roster_merge.py` (fixture `roster_merge.json`): each merge's conclusion, and the
 //! reader's roster after it (members and `moderate`), for a reader with no row and for R1 and R2.
 
-mod common;
+use crate::common;
 use ciris_kernel::layers::{conclude, kept};
 use ciris_kernel::seat::{for_reader, seat_rule, Obj, Seats};
 use common::{fixture, report, rows_with_refs, seat_law, DictCut};

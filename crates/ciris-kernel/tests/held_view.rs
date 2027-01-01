@@ -2,9 +2,8 @@
 //! admission, in order, reversed and shuffled (`held_view::differential`), over `purge.json`'s histories and over
 //! stores generated on `tests/common/dag.rs`; a refusal changes nothing; the checkpoint resumes to the view it
 //! came from, canonically; and the work of one admission is counted, not proportional to the store.
-mod common;
-#[path = "common/dag.rs"]
-mod dag;
+use crate::common;
+use crate::dag;
 
 use ciris_kernel::head::{purge, Entry, Kind, Reading, Store, View};
 use ciris_kernel::held::Refused;

@@ -2,7 +2,7 @@
 //! (fixture `blind.json`, written by `check_blind.py`). The crate reads no payload: each row states how it carries
 //! the member.
 
-mod common;
+use crate::common;
 use ciris_kernel::blind::{admits, blinds, read, Answer, Blind, BlindRow, Carried, Refusal, BLIND, GAP_READ};
 use common::{fixture, report, J};
 

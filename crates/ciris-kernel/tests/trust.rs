@@ -2,7 +2,7 @@
 //! `decide` theorems, and the Lean `walk` transcribed literally, compared over every small graph.
 //! There is no Python model of this walk, so the reference here is the Lean definition itself.
 
-mod common;
+use crate::common;
 use ciris_kernel::trust::{reaches, Accepts, Charters, HOP_CAP};
 use common::report;
 
