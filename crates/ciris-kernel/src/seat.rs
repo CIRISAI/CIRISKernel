@@ -723,6 +723,12 @@ pub trait SeatRow: Row {
     fn room(&self) -> Option<Obj<Self::Id, Self::Key>> {
         None
     }
+    /// The digests of the bytes the row commits to (its blob, its in-row bytes and its disclosures), as the host names them: the kernel compares them for
+    /// equality only. A takedown notice counts for every row of its room that commits to a digest the notice's content row commits to (CC 4.5.3, "The
+    /// same bytes in two rooms"; [`crate::withdraws::takedowns`]). Default none: the row is reached only by a notice that names it.
+    fn commits_to(&self) -> &[String] {
+        &[]
+    }
     /// A community's record: the licence classes its charter declares (CC 3.4.7, CC 4.4.3.12: "the charter enumerates
     /// the licence classes the affiliation issues"; any community may be an authority), each with its `legal_weight`,
     /// read by [`crate::charter`]. A version is the whole record: `None` (or none listed) declares none. Default
@@ -1268,6 +1274,47 @@ pub const IMMEDIATE_BASES: [&str; 5] =
 /// The wire words of the legal bases that withhold first, with a window (CC 4.5.3): the only takedown notices the members'
 /// lift reaches. The closed list: a word outside both sets is read as not liftable, never as liftable.
 pub const WITHHOLD_BASES: [&str; 4] = ["dmca512", "dsa_article16", "community_standards", "osa_illegal_content"];
+
+/// What the legal basis of a takedown notice requires of a holder (CC 4.5.3, "Withhold windows and reversal"), the table as data. `None`: the bytes are
+/// destroyed on receipt of the notice (an immediate-removal basis: "a reachable holder MUST destroy the bytes on receipt of the notice"). `Some(secs)`:
+/// the holder stops serving the bytes and keeps them withheld for the window, then deletes them: "The windows are `Dmca512` 10 days, `DsaArticle16` 14 days,
+/// `OsaIllegalContent` 14 days and `CommunityStandards` 30 days", "counted on each holder from the instant it executes the tombstone". The Python twin is
+/// `seat.BASES`; [`IMMEDIATE_BASES`] and [`WITHHOLD_BASES`] are its two halves (a test holds them to it).
+pub const BASES: [(&str, Option<i64>); 9] = [
+    ("tvec_terrorist", None),
+    ("ncmec_csam", None),
+    ("gifct_cip", None),
+    ("perceptual_hash_csam", None),
+    ("court_order", None),
+    ("dmca512", Some(864_000)),
+    ("dsa_article16", Some(1_209_600)),
+    ("community_standards", Some(2_592_000)),
+    ("osa_illegal_content", Some(1_209_600)),
+];
+
+/// What a holder does with the bytes a takedown notice names, by the notice's basis ([`BASES`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum Requires {
+    /// Destroy the bytes on receipt of the notice (an immediate-removal basis).
+    DestroyOnReceipt,
+    /// Stop serving the bytes, keep them withheld for `secs` on the holder's own clock from the instant it executes the tombstone, then delete them.
+    WithholdThenDelete {
+        /// The window, in seconds.
+        secs: i64,
+    },
+    /// A basis outside the closed set (or none): the kernel cannot say. A host keeps the bytes withheld and destroys nothing.
+    Unknown,
+}
+
+/// What the basis `basis` (a wire word) requires ([`BASES`]). The Python twin is `seat.basis_requires`.
+pub fn basis_requires(basis: Option<&str>) -> Requires {
+    match basis.and_then(|b| BASES.iter().find(|(w, _)| *w == b)) {
+        Some((_, None)) => Requires::DestroyOnReceipt,
+        Some((_, Some(secs))) => Requires::WithholdThenDelete { secs: *secs },
+        None => Requires::Unknown,
+    }
+}
 
 /// Whether the members' lift reaches lone act `r` by its basis (CC 4.5.13 "What no lift reaches"): a takedown notice only
 /// on a basis of [`WITHHOLD_BASES`] (its [`SeatRow::family_param`]); an immediate-removal basis, a word of neither set and

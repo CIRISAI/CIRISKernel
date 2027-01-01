@@ -601,7 +601,11 @@ fn what_each_report_makes_of_the_item() {
             let each: Vec<String> = got.reports.iter().map(|r| word(r.item).to_string()).collect();
             let name = case.at("name").s();
             n += 1;
-            if word(got.read.item) != case.at("want_item").s() || each != case.at("want_each").strs() {
+            let withheld = if case.at("want_withheld").is_null() { None } else { Some(case.at("want_withheld").i()) };
+            if word(got.read.item) != case.at("want_item").s()
+                || each != case.at("want_each").strs()
+                || got.read.withheld_secs != withheld
+            {
                 bad += 1;
                 eprintln!("  {name}: the item {:?}, each report {each:?}", got.read.item);
             }

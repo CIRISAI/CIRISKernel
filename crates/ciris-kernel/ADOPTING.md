@@ -1462,6 +1462,13 @@ id, signer, class, ascending by id; "the flag" of a single display is the first)
   (`item_held_for`): the item is shown to them only where their consents answer the class of EVERY entry of `needs`.
 `seat::act_in_force` is unchanged; `seat::lone_act_in_force(.., duty)` reads any lone act under a duty.
 
+**Takedowns: what they reach and what the basis requires (0.19.2, `TAKEDOWN.md`, #190).** `withdraws::takedowns(&concluded, &law, &spec, &row, own)` answers, for a row, the notices in
+force that reach it: the one that names it, and a notice placed in the row's room whose content row commits to a digest the row commits to, later rows included. Each is a `TakenDown {
+id, requires, cut }`: `requires` is `seat::Requires::DestroyOnReceipt` (an immediate-removal basis: destroy the bytes on receipt), `WithholdThenDelete { secs }` (stop serving them, keep
+them withheld `secs` on your own clock from the instant you execute the tombstone, then delete), or `Unknown` (a basis outside the closed set: keep them withheld, destroy nothing), and
+`cut` the digests to cut. **State each row's digests: `SeatRow::commits_to()`** (the blob, the in-row bytes and the disclosures the row commits to, as your store names them; the kernel
+compares them for equality only); a row that states none is reached only by the notice that names it. `withdraws::taken_down` is the ids. The table is `seat::BASES`.
+
 **What a report is after a withhold (0.15.0; `models/causal_kernel/REPORTS.md`).** One reading, `moderation::report_word(&concluded, &law, &spec, &item, &item_room, Some(&report), own,
 cannot_say) -> ReportWord`, that `report_state` and `item_state` both read; set `Readings::word` from it (`Readings::new(opened, vote)` is the constructor; the struct is
 non-exhaustive). Present every report of the item as an `ItemReport` (`id`, `readings`, and `landings` / `keep_rows` (lists, 0.19.2) where you hold the rows where its ballots landed or the
@@ -2664,6 +2671,9 @@ reading CC 4.5.13 states over it. `models/causal_kernel/moderation.py` is the re
   `voices_needed(members less author)` less the voices counted (`0` once lifted); `unheard` the members with no counted
   objection while the window is open (a late or after-release objection leaves its signer unheard), none after it closed; where
   `needed` exceeds `unheard.len()` no lift is possible ("Where the author is one of two members no lift is possible").
+- **An undefended report's removal is held for a window first (0.19.2, `REPORTS.md` R19, #188).** `ItemRead::item == Item::Removed` means hold the item back now and keep its bytes
+  withheld for `ItemRead::withheld_secs` (`moderation::removal_withheld_secs()`, the `CommunityStandards` window, 30 days) on your own clock from the instant you execute the
+  tombstone; delete them after. The members' lift of such a removal is not read (CC 8.3.4 lists it open).
 - **A contested count (0.12).** `Vote::read` gives `Vote::Contested` where either count is contested (two landings that stand state different outcomes), and `report_state` keeps such a report `Open` in plain view at any time, past the close too: no tombstone, no gate (CC 4.5.13, "How the fallback closes"). A moderator's keep, a withhold, a lift and a takedown still come first. Match `Vote` with a `Contested` arm.
 - **Whether the act's window closes (0.12).** `lift_standing` and `objections_missing` take a last argument, `moderation::WindowCloses`. Its default, `WindowCloses::Yes`, is the close as before: pass `WindowCloses::default()` for every act but one. Pass `WindowCloses::No` for the lift of a lone removal of an agent's key (CC 4.5.13, "The lift of an agent's removal"): that act reads no window, so no objection is late and `Stands` stays `open: true`.
 - **What the lift does not reach**: an immediate-removal basis and a ruling on a privately filed report are not objectable

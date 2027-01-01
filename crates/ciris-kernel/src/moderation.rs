@@ -77,7 +77,8 @@ pub enum ReportState {
     Keep,
     /// Retained, behind the consent gate: a vote against, a withhold, a restoration by a lift. Never deleted.
     Gated,
-    /// The window closed undefended: removed, and the tombstone names the proposal. Content does not survive.
+    /// The window closed undefended: removed, and the tombstone names the proposal. The item is held back at once; its bytes are kept withheld for
+    /// [`removal_withheld_secs`] on the host's own clock, then deleted (#188).
     Removed,
     /// A duty holder's takedown notice stands, executed without a window.
     TakenDown,
@@ -500,7 +501,9 @@ pub enum Item {
     Gated,
     /// Held by a withhold that stands.
     Held,
-    /// A report of it was undefended: no decision answered that report, no ballot was counted on it, and its window closed (R10).
+    /// A report of it was undefended: no decision answered that report, no ballot was counted on it, and its window closed (R10). The item is held back at
+    /// once and its bytes are NOT yet deleted: a host keeps them withheld for [`removal_withheld_secs`], on its own clock from the instant it executes the
+    /// tombstone, and deletes them after (CC 4.5.13, "How the fallback closes"; `REPORTS.md` R19, #188). [`ItemRead::withheld_secs`] says it.
     Removed,
     /// A duty holder's takedown notice under a legal basis stands.
     TakenDown,
@@ -1009,6 +1012,7 @@ where
             .map(|&i| Flag { id: c.g.row(i).id().clone(), signer: c.g.row(i).signer().clone(), class: class(i) })
             .collect(),
         needs: needs.into_iter().collect(),
+        withheld_secs: (state == Item::Removed).then(removal_withheld_secs),
     };
     ItemAnswer { read, reports: each }
 }
