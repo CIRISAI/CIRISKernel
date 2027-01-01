@@ -1700,6 +1700,7 @@ plant "key in a room: one key is two voices of one count, in a lift and on a cou
     }' '    if true {
         return keys_of.into_keys().collect();
     }'
+plant "key in a room: and in an election (one_key_many_voices)" src/seat/vote/count.rs '            .filter(|(k, _)| placed.contains(k))' '            .filter(|(k, _)| placed.contains(k) || true)'
 plant "key in a room: and in a window (one_key_many_voices)" src/window.rs '        placed.len() + mine.iter().filter(|s| !gave.iter().any(|(q, v, _)| q == **s && v == value)).count()' '        let _ = placed;
         mine.len()'
 plant "key in a room: whom a cosigner names is not read" src/seat.rs '                let others = r.cosigners().iter().filter_map(|k| Some((k, r.cosigner_author(k)?)));' '                let others = r.cosigners().iter().filter_map(|k| Some((k, r.cosigner_author(k)?))).filter(|_| false);'

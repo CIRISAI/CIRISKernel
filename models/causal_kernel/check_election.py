@@ -579,6 +579,25 @@ KINDS = [
      dict(ST.offer("g", "A", ("A", "B"), "member", "@", "self", cosigners=("B",)), declared_cohort="affiliations"), False),
 ]
 
+# K2. a key that the lists of two persons hold casts a ballot for each: each ballot is its named person's (KEY_IN_ROOM.md 2a), and each voice of a count needs a key
+# of its own, so that key casts one ballot and no more. A and B rank B, C ranks C, and w casts for D and for E
+_W2 = [ST.offer("SDw", "D", ("D",), "self", "@", "self"), ST.offer("SEw", "E", ("E",), "self", "@", "self")] + [
+    ST.offer("aw" + k, k, "w", "self", "S%sw" % k, "group", ("S%sw" % k,), head=("S%sw" % k,), policy="self_roster_add", counted="self", cosigners=("w",)) for k in "DE"]
+def _wbal(i, who, k="w"): return dict(wb(i, k, "C", names=("lm", "awD", "awE")), author=who)
+_abc = [wb("ba", "A", "B"), wb("bb", "B", "B"), wb("bc", "C", "C")]
+_h = _abc + [_wbal("bw1", "D")]
+case("K21", "a key on the lists of D and E casts D's ballot: C has two, B has two, a tie", [G5, LM] + _W2 + _h + [acc("ec", "C", ids(_h)), acc("eb", "B", ids(_h))] + WIN,
+     NOMOD("C", "B"), "R9")
+_h = _abc + [_wbal("bw1", "D"), wb("be", "E", "C")]
+case("K22", "the same, and E casts its own ballot under its own key: C three of five", [G5, LM] + _W2 + _h + [acc("ec", "C", ids(_h))] + WIN, MOD("C"), "R9")
+_h = _abc + [_wbal("bw1", "D"), _wbal("bw2", "E")]
+case("K23", "that key casts D's ballot and E's: one key is one ballot, so C has two and B two, a tie",
+     [G5, LM] + _W2 + _h + [acc("ec", "C", ids(_h)), acc("eb", "B", ids(_h))] + WIN, NOMOD("C", "B"), "R9")
+_h = _abc + [_wbal("bw1", "D"), _wbal("bw2", "E"), wb("be", "E", "C")]
+case("K24", "the same, and E also casts under its own key: D by that key and E by its own, C three of five", [G5, LM] + _W2 + _h + [acc("ec", "C", ids(_h))] + WIN, MOD("C"), "R9")
+_h = _abc + [dict(wb("bw1", "w", "C", names=("lm", "awD", "awE")))]
+case("K25", "that key casts a ballot that names nobody: two lists hold it, so nobody's; B two, C one", [G5, LM] + _W2 + _h + [acc("eb", "B", ids(_h))] + WIN, MOD("B"), "R9")
+
 # L. a private room: its members are voices, the room key signing in the voice's name
 V5 = tuple("v" + k for k in "ABCDE")
 VOICES = [ST.offer(v, "rk" + v[1], ("rk" + v[1],), "key", "@", "self") for v in V5]
@@ -628,6 +647,8 @@ PLANTS = [
     ("named_holder_read", "named_holder_read", "R26 a revoked device key is its person's where a roster only names it"),
     ("seating_any_signer", "seating_any_signer", "R11 a seating signed by another than the winner concludes"),
     ("device_two_persons", "device_two_persons", "R26 a key seated in two persons' rosters speaks for the first"),
+    ("one_key_many_voices", "one_key_many_voices", "R9 one key that two persons' lists hold casts a ballot for each of them"),
+    ("vote_by_every_list", "vote_by_every_list", "R9 a ballot that names its person is nobody's where another list holds the key"),
     ("device_holder_unread", "device_holder_unread", "R26 a revoked device key holds nothing, whatever its person has"),
     ("holder_keys_unread", "holder_keys_unread", "R26 a holder with no key that stands still holds"),
     ("early_past_unread", "early_past_unread", "R19 the early close not read in a later row's past"),

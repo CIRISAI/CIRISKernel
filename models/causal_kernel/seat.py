@@ -3332,7 +3332,7 @@ def election_folded(b_, have, P, past, obj, E):
         dead = {w["target"] for w in P if w["kind"] == "withdraw" and w.get("target") in {x["id"] for x in wds}}
         gone = {w["target"] for w in wds if w["id"] not in dead and w["target"] in by and by[w["target"]]["kind"] == "ballot"
                 and w["signer"] == by[w["target"]]["signer"]}
-    per = {}
+    per, cast = {}, set()
     for b in bals:
         if b["id"] not in have or b["id"] in gone or not b.get("ranking"): continue
         if kv is not None and not kv(b["id"], b["signer"]): continue
@@ -3342,8 +3342,11 @@ def election_folded(b_, have, P, past, obj, E):
             b["signer"] if b["signer"] in electorate else None)
         if who is None: continue                                                                # R13: any other person
         per.setdefault(who, set()).add(tuple(b["ranking"]))
+        cast.add((who, b["signer"]))
+    # each voice of a count needs a key of its own (own_key_each): a key that two persons' lists hold casts one person's ballot, whichever persons its ballots name
+    placed = own_key_each(cast)
     # R9: agreeing ballots one; disagreeing ballots, neither withdrawn, none until a withdrawal leaves one
-    folded = [(p, sorted(s)[0]) for p, s in sorted(per.items()) if len(s) == 1 or "disagree_first" in MUT and s]
+    folded = [(p, sorted(s)[0]) for p, s in sorted(per.items()) if p in placed and (len(s) == 1 or "disagree_first" in MUT and s)]
     declined = set()
     dgone = {w["target"] for w in wds if w.get("target") in {x["id"] for x in decs}} if "decline_withdrawn_counts" in MUT else set()
     for d in decs:
