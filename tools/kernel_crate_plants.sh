@@ -996,6 +996,7 @@ plant "an undecided record change is in force in a later row's past" src/seat.rs
 plant "edge_countersign_unread: a one-officer affiliation's edge needs no countersign" src/trust_rows.rs '        if !countersigned(seats, i) {' '        if false {'
 plant "an edge's countersign is no countersign" src/seat.rs '        return kind_of(law, get, &b) == Some(CommunityKind::Affiliation);' '        return false;'
 plant "lone_regrowth_unread: a lone conferral concurrent with the grown body's act stands (r81 B2)" src/seat.rs '        if !regrown.is_empty() {' '        if false {'
+plant "recount_one_pass: the re-counts of lone regrowth read in one pass, not to a fixed point (M3b)" src/seat.rs '            let done = next == regrown;' '            let done = true;'
 plant "a reconsideration citing the takedown is not read (G23)" src/seat.rs '                    && the_cite(x) == Some(act)' '                    && false'
 plant "a lift's cited act is not read (G24)" src/seat.rs '    cited(r, get, &|q: &R| liftable(q) || q.seat_kind() == SeatKind::Unseat)' '    cited(r, get, &|_q: &R| false)'
 plant "an outside voice on a one-officer act that is no countersigner is taken (G15)" src/seat.rs '        return vs.iter().all(|k| officer_key(&pp, &seats, k) || cs.contains(k));' '        return true;'
