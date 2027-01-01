@@ -2935,7 +2935,7 @@ def lock_class(r, by=None):
 def _how():
     """How a reading reads who signed a row, as part of a memo's key: made inside a reading of held rows, which reads each act by its own past alone (_DEEP), or
     with links held beside the rows (LINKS: the memo's value keeps them, so that no id is used again)."""
-    return bool(_DEEP[0]), id(LINKS[-1]) if LINKS[-1] else None
+    return bool(_DEEP[0]), id(LINKS[-1]) if LINKS[-1] else None, _SEAT_END_BUSY[0]       # (a reading made while a seat end's landing is read has no duty end in it)
 
 
 def _pm(tag, P, f, extra=()):
@@ -3067,7 +3067,7 @@ def _holder_untouched(P, g, ag):
             cands.setdefault(k, set()).update([c["id"]] + acc)
     if not cands: return False
     ends = [q for q in P if q["kind"] in ("withdraw", "unseat", "revoke", "landing") or q.get("merge")
-            or (q["kind"] == "rec" and q.get("succ_of"))]
+            or (q["kind"] == "rec" and q.get("succ_of")) or (is_seat_end_landing(q, by) and "seat_end_shortcut_unread" not in MUT)]
     if "touched_unread" in MUT or not ends: return True
     persons = {x["signer"] for x in P if x["kind"] == "offer" and x.get("obj") == x["id"] and kind_of(by, x["id"]) in SELF_KINDS}
     named_by = {p: keys_named_for(P, p) for p in persons}
@@ -3102,7 +3102,7 @@ def no_duty_holder(P, obj, by=None):
         seats_nonagent = any(k not in ag for _, k, _ in id_seats(g))
         if "shortcut_agent_unread" in MUT: seats_nonagent = bool(id_seats(g))        # MUTATION: an agent-only founding takes the shortcut
         if seats_nonagent and not any(
-                q["kind"] in ("withdraw", "unseat", "revoke") or (q["kind"] == "rec" and q.get("succ_of")) for q in P):
+                q["kind"] in ("withdraw", "unseat", "revoke") or (q["kind"] == "rec" and q.get("succ_of")) or (is_seat_end_landing(q, b) and "seat_end_shortcut_unread" not in MUT) for q in P):
             return False
         # a sharper sufficient condition, with no seats built: a duty holder of the founding, no agent, whose seat no row of the past can have
         # ended, still holds, whoever else has left (MUTATION shortcut_off: the full reading only, to compare the two on every world)
@@ -3130,7 +3130,7 @@ def lock_since(P, past, obj, by=None):
     They are the rows to look at, not each a proof that it was the last holder's."""
     b = by or {q["id"]: q for q in P}
     if not room_locked(P, obj, b): return None
-    ends = [q["id"] for q in P if q["kind"] in ("withdraw", "unseat", "revoke") or (q["kind"] == "rec" and q.get("succ_of"))]
+    ends = [q["id"] for q in P if q["kind"] in ("withdraw", "unseat", "revoke") or (q["kind"] == "rec" and q.get("succ_of")) or (is_seat_end_landing(q, b) and "seat_end_lock_since_unread" not in MUT)]
     if not ends: return ("founding",)
     return ("ends", tuple(sorted(e for e in ends if not any(f != e and past(e, f) for f in ends))))
 
@@ -3157,6 +3157,70 @@ def ewin_land(id, signer, held, at, names=(), eid=None):
     """`window:landed`: a landing that names the held row `held`, at the signer's own instant `at`. `eid`: the election its held row
     is of (a fixture's convenience for naming it; no rule reads it)."""
     return R(id, "eland", signer, tuple(names) + ((held,) if held not in names else ()), held=held, at=at, eid=eid)
+
+
+# ---- the end a duty seat's own row states: two rows of one member's own, as the election's windows are (CC 4.5.13) --------
+# "The end a seat's own row states closes by the same two rows, the held row naming the seating row. That end has run when the held
+# row's `asserted_at` is not before it, and no node's clock is read. Until that landing the seat stands for every row, and the landing is
+# an end read at the head it names." The seating row states the end as `expires_at`; the held row is an `ewin` that names the seating row
+# (`seat`, and no election), the landing an `eland` that names the held row.
+def send_held(id, signer, seat, at, names=()):
+    """`window:held` of the end the seating row `seat` states, at the signer's own instant `at` (None: it states none)."""
+    return R(id, "ewin", signer, tuple(names) + ((seat,) if seat not in names else ()), eid=None, cand=None, seat=seat, at=at)
+
+
+def send_land(id, signer, held, at=None, names=()):
+    """`window:landed` that names the held row `held` of a seat's end."""
+    return R(id, "eland", signer, tuple(names) + ((held,) if held not in names else ()), held=held, at=at, eid=None)
+
+
+def is_seat_end_landing(q, by):
+    """Landing q closes the end of a seat: it names a held row that names a seating row. The one question "is this landing of a seat's end"."""
+    return q["kind"] == "eland" and (by.get(q.get("held")) or {}).get("seat") is not None
+
+
+def seat_end_landings(rows, past, by):
+    """The landings among `rows` that close the end a seating row states, [(landing, held, seating row)]: a held row that names a
+    seating row (an offer, a founding record too) whose own `expires_at` the held row's `at` is not before, signed by a member of the room
+    read at the heads of the held row's own past; a landing that names the held row, signed by the SAME key. An instant missing: not run.
+    MUTATIONS seat_end_any_signer (held row and landing by different keys), seat_end_non_member (any signer), seat_end_instant_unread
+    (the end read as run), seat_end_before_unread (a held row before the end counts)."""
+    def f():
+        out = []
+        kv = KEY_VIEW[-1]
+        for H in rows:
+            if H["kind"] != "ewin" or H.get("seat") is None: continue
+            s = by.get(H["seat"])
+            if s is None or s["kind"] != "offer": continue
+            e, a = s.get("expires_at"), H.get("at")
+            if "seat_end_instant_unread" not in MUT and (e is None or a is None): continue
+            if "seat_end_instant_unread" not in MUT and a < e and "seat_end_before_unread" not in MUT: continue
+            if kv is not None and not kv(H["id"], H["signer"]): continue
+            obj = s["obj"]
+            if "seat_end_non_member" not in MUT:
+                sub = [q for q in rows if past(q["id"], H["id"])]
+                heads = newest_changes(sub, past, obj, {q["id"]: q for q in sub})
+                roster = as_persons(members_at(sub, past, obj, heads, "member"), _np(sub), obj, room=obj)
+                if person_for(H["signer"], roster, _np(rows), by, obj, room=obj, near=own_past(rows, past, H), named=H.get("author")) is None: continue
+            for L in rows:
+                if L["kind"] != "eland" or L.get("held") != H["id"]: continue
+                if L["signer"] != H["signer"] and "seat_end_any_signer" not in MUT: continue
+                if kv is not None and not kv(L["id"], L["signer"]): continue
+                out.append((L, H, s))
+        return out
+    return f()
+
+
+def seat_end_closed(rows, past, by):
+    """The ids of the seating rows whose stated end a landing among `rows` closes: the one reading of which duty seats the end has reached
+    (Seats reads it for the seats; the lock and the election read the seats). MUTATION seat_end_unread: no landing closes one."""
+    if "seat_end_unread" in MUT or _SEAT_END_BUSY[0] or not any(q["kind"] == "ewin" and q.get("seat") is not None for q in rows): return frozenset()
+    _SEAT_END_BUSY[0] = True          # who is a member of the room is read without any duty seat's end: a duty end moves no roster
+    try: return frozenset(s["id"] for _, _, s in seat_end_landings(rows, past, by))
+    finally: _SEAT_END_BUSY[0] = False
+
+
+_SEAT_END_BUSY = [False]
 
 
 def own_past(rows, past, q):
@@ -3606,6 +3670,7 @@ def _seat_end_rows(P, past, obj, by):
         elif q["kind"] == "unseat" and set(q.get("to", ())) & keys: out.append(q["id"])
         elif q["kind"] == "revoke" and q.get("key", q["signer"]) in keys: out.append(q["id"])
         elif q["kind"] == "rec" and q.get("succ_of") in keys: out.append(q["id"])
+        elif is_seat_end_landing(q, by) and (by.get(by[q["held"]]["seat"]) or {}).get("obj") == obj and "seat_end_unnamed" not in MUT: out.append(q["id"])     # the landing of a stated end (CC 4.5.13)
     return out
 
 
@@ -4041,13 +4106,16 @@ class Seats:
                 return (NODE,)                    # a node that signed the founding is still seated as a node, never a founder
             return sc_
 
+        # the duty seats whose own row states an end that a landing has closed (CC 4.5.13; seat_end_closed): they end as a withdrawal ends them
+        closed_ends = seat_end_closed(list(Cs), past_, S.by)
         base = [(o, k, sc) for o in K.sel(Cs, kind="offer") if C.counts(o) and o["id"] not in V and o["obj"] not in gone
                 and o["id"] not in self.dropped
                 and o["id"] not in beaten and (o.get("conf") != "root" or "root_seat_stored" in MUT
                                               or root_seat_rule(o, Cs, lambda i: S.anc[i]))
                 for k in o["to"] if (accepted(o, k) or founded_node(o, k)) for sc in scopes_of(o, k)
                 if not off_ended(o, k, sc) and not unseated(o, k, sc) and not resigned(o, k, sc) and not merged_out(o, k, sc)
-                and not first_back(o["id"], o["obj"], k) and not node_barred(o, k, sc)]
+                and not first_back(o["id"], o["obj"], k) and not node_barred(o, k, sc)
+                and not (o["id"] in closed_ends and is_duty(sc, declared(S.by, o["obj"])))]
 
         def step(live):
             at = {(oid, k, sc): (d, root, roots) for oid, k, sc, d, root, roots in live}
