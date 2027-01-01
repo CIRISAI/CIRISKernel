@@ -292,15 +292,14 @@ where
     // (`KEY_KIND.md` 5a), is owed its leaf under its own name, whoever lists it, and no person is read in by that seat. A node's seat
     // gives nobody a leaf (CC 3.1.4: "a node key never vouches"), so it reads no person in either. A key that also holds a member's
     // seat in a person's place is read by the list for that seat, as every member's seat is.
-    let mut machines = seats.holders(seat::AGENT, room, None);
-    machines.extend(seats.placed("member", room, true));
-    machines.retain(|k| roster.contains(k));
-    let in_person_place = {
-        let machine_place = seats.placed("member", room, false);
-        let mut m = seats.holders("member", room, None);
-        m.retain(|k| !machine_place.contains(k));
-        m
-    };
+    // (the one split of a room's roster; a seat in a node's place gives no leaf, as a node's seat)
+    let (agents, both) = (seats.placed("member", room, true), seats.placed("member", room, false));
+    let mut machines = seats.roster_keys(room, true);
+    machines.retain(|k| roster.contains(k) && (agents.contains(k) || !both.contains(k)));
+    let in_person_place = seats.roster_keys(room, false);
+    // a key the room HAS seated as a machine is owed the room's keys by that seat alone and as itself: no device of a person there while the seat stands, and
+    // owed nothing new once it has ended, also where the key itself holds a member's seat (`KEY_IN_ROOM.md` 6; CC 4.4.3.16)
+    let mut was: BTreeMap<R::Key, bool> = BTreeMap::new();
     let by_list: BTreeSet<R::Key> = roster
         .iter()
         .filter(|k| in_person_place.contains(*k) || !(machines.contains(*k) || nodes.contains(*k)))
@@ -333,6 +332,9 @@ where
         // the leaf of a machine's seat, vouched by that key under its own name: no person's list is read for it, neither a link nor
         // an eviction (a further key of an agent, vouched under the agent's name, is read by the agent's own list below, as before)
         let own = machines.contains(m) && d == m;
+        if !own && *was.entry(d.clone()).or_insert_with(|| seat::machine_seated_in(&rows, law, spec, room, d)) {
+            continue;
+        }
         if own {
         } else if vouch_link {
             // M10: a Commit reads each vouch's member-to-device link in the VOUCH's own causal past (the device's self-roster

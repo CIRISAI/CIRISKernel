@@ -2439,7 +2439,7 @@ fn person_at_row<'a, R: SeatRow, S: CutSpec<R>>(
     k: &R::Key,
 ) -> BTreeSet<R::Key> {
     let rows: Vec<&'a R> = p.rows().filter(|x| x.id() != row.id() && p.past(x.id(), row.id())).collect();
-    signs_row(&rows, law, spec, row, k, person_set_over(&rows, law, spec, k))
+    signs_on(&rows, law, spec, row, k)
 }
 
 /// An act in a room is its PERSON's, from any live device: key `k` is one of `base` (a roster's persons, each named by
@@ -2495,7 +2495,12 @@ fn act_target_persons<'a, R: SeatRow, S: CutSpec<R>>(
         };
     }
     let rows: Vec<&'a R> = p.rows().collect();
-    act_targets(t, &get).iter().flat_map(|k| person_set_over(&rows, law, spec, k)).collect()
+    // (an act against a key the room has seated as a machine is against that key, and not against the person whose list names it)
+    let itself = |k: &R::Key| t.obj().is_some_and(|o| machine_seated_in(&rows, law, spec, &o, k));
+    act_targets(t, &get)
+        .iter()
+        .flat_map(|k| if itself(k) { BTreeSet::from([k.clone()]) } else { person_set_over(&rows, law, spec, k) })
+        .collect()
 }
 
 /// The keys an act is against: a quarantine marker's or a slashing verdict's key; a takedown notice's content row's
@@ -2541,12 +2546,7 @@ fn lone_act_rule<R: SeatRow, S: CutSpec<R>>(p: &Past<'_, '_, R>, law: &SeatLaw, 
                 // only the holder that withheld releases it, from any live device of it (the withhold's signer read at
                 // the withhold, the release's at the release): another holder's release does nothing
                 let rows: Vec<&R> = p.rows().collect();
-                if person_at_row(p, law, spec, w, w.signer()).is_disjoint(&person_set_over(
-                    &rows,
-                    law,
-                    spec,
-                    r.signer(),
-                )) {
+                if person_at_row(p, law, spec, w, w.signer()).is_disjoint(&signs_on(&rows, law, spec, r, r.signer())) {
                     return false;
                 }
             }
@@ -2700,7 +2700,7 @@ fn reconsideration_rule<R: SeatRow, S: CutSpec<R>>(p: &Past<'_, '_, R>, law: &Se
     // no act is reversed by its own target: the content's author never reconsiders its takedown
     // (by person: the content's author read at the content row, the reviewer read here, from any device of either)
     let mine: Vec<&R> = p.rows().collect();
-    if !person_set_over(&mine, law, spec, r.signer()).is_disjoint(&act_target_persons(p, law, spec, t)) {
+    if !signs_on(&mine, law, spec, r, r.signer()).is_disjoint(&act_target_persons(p, law, spec, t)) {
         return false;
     }
     let heads = r.head();
@@ -5171,9 +5171,8 @@ fn resignation_concludes<R: SeatRow, S: CutSpec<R>>(
     }
     // a person resigns from any live device: the signer signs as itself and the person it speaks for
     let rows: Vec<&R> = p.rows().collect();
-    let pers = Persons::over(&rows, law, spec, None, kv_of::<R, _>(spec));
     let machine = signs_machine(&rows, law, spec, r, r.signer());
-    let sgw = signs_row(&rows, law, spec, r, r.signer(), signs_over(&pers, r.signer()));
+    let sgw = signs_on(&rows, law, spec, r, r.signer());
     let in_p = |a: &R::Id, b: &R::Id| p.past(a, b);
     let sg = signs_by_past(&rows, &in_p, law, spec);
     // a stay of the party that leaves: one of its keys seated at the heads, in a place of the kind it leaves as
@@ -7261,8 +7260,7 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
                     let who: R::Key = if lone {
                         let anc: Vec<usize> = in_past_of(g, self.c.cs().iter().copied(), i);
                         let rows: Vec<&R> = anc.iter().map(|&q| g.row(q)).collect();
-                        Persons::over(&rows, self.law, self.spec, Some(o), kv_of::<R, _>(self.spec))
-                            .voice(r.signer())
+                        party_of(&signs_on(&rows, self.law, self.spec, r, r.signer()), r.signer())
                             .unwrap_or_else(|| r.signer().clone())
                     } else {
                         r.signer().clone()
@@ -7746,7 +7744,7 @@ fn withdrawn_by_author<R: SeatRow, S: CutSpec<R>>(c: &Concluded<'_, R>, law: &Se
     // the person a signer was at row `at`: the keys it signs as over the rows in `at`'s own past
     let person_at = |at: usize, k: &R::Key| -> BTreeSet<R::Key> {
         let rows: Vec<&R> = in_past_of(g, c.cs().iter().copied(), at).into_iter().map(|q| g.row(q)).collect();
-        person_set_over(&rows, law, spec, k)
+        signs_on(&rows, law, spec, g.row(at), k)
     };
     c.cs().iter().copied().any(|w| {
         let wr = g.row(w);
@@ -7906,16 +7904,8 @@ fn removal_in_force<R: SeatRow, S: CutSpec<R>>(
             if qr.conf() == Some(Conf::Group) {
                 return count_receipt(c, q, x, law, spec, cache).then_some((q, true));
             }
-            // a duty holder's receipt is its person's, from any live device; a key that a row in the receipt's own past has seated in the
-            // room as a machine receipts as itself ([`machine_seated_in`], `KEY_KIND.md` 5b), so as no duty holder whose list names it
-            let mut qs = sgs(qr);
-            if qs.iter().any(|k| k != qr.signer()) {
-                let near: Vec<&R> =
-                    c.cs().iter().copied().filter(|&i| i == q || g.in_past(i, q)).map(|i| g.row(i)).collect();
-                if machine_seated_in(&near, law, spec, &obj, qr.signer()) {
-                    qs.retain(|k| k == qr.signer());
-                }
-            }
+            // a duty holder's receipt is its person's, from any live device; a key the room has seated as a machine receipts as itself ([`act_signs_held`])
+            let qs = sgs(qr);
             if !qs.iter().any(|k| duty.contains(k)) {
                 return None;
             }
@@ -9726,7 +9716,14 @@ fn author_party_at<R: SeatRow + crate::key_end::KeyEndRow, S: CutSpec<R>>(
     }
     let rows: Vec<&R> = c.cs().iter().copied().filter(|&q| q == at || c.g.in_past(q, at)).map(|q| c.g.row(q)).collect();
     let pp = Persons::over(&rows, law, spec, None, kv_of::<R, _>(spec));
-    let v = pp.voice(k)?;
+    // (a row in a room is read there: a key the room has seated as a machine is its own author, and the author a row states holds: [`signs_row`])
+    let listed: BTreeSet<R::Key> = pp.voice(k).into_iter().chain(pp.voice(k).map(|_| k.clone())).collect();
+    let near: Vec<&R> = rows.iter().copied().filter(|q| q.id() != c.g.row(at).id()).collect();
+    let machine = signs_machine(&near, law, spec, c.g.row(at), k);
+    let v = party_of(&signs_row(&near, law, spec, c.g.row(at), k, listed), k)?;
+    if machine {
+        return Some(v);
+    }
     if revoking {
         return Some(v);
     }
@@ -9858,7 +9855,12 @@ fn withdrawal_by_parts<R: SeatRow + crate::key_end::KeyEndRow, S: CutSpec<R>>(
         c.cs().iter().copied().filter(|&q| !is_key_end(g, g.row(q)) || end_before(q)).map(|q| g.row(q)).collect();
     let mut at_target = Persons::over(&held, law, spec, None, kv_of::<R, _>(spec));
     at_target.far = None;
-    if pr.is_some() && pr == at_target.voice(s) {
+    // (a target that a machine signed in its room is that key's own, whatever list names it: read at the target, where it is held)
+    let itself = g.row(wi).target().and_then(|t| g.idx(t)).is_some_and(|ti| {
+        let near: Vec<&R> = c.cs().iter().copied().filter(|&q| g.in_past(q, ti)).map(|q| g.row(q)).collect();
+        signs_machine(&near, law, spec, g.row(ti), s)
+    });
+    if pr.is_some() && pr == (if itself { Some(s.clone()) } else { at_target.voice(s) }) {
         return true;
     }
     if pr.is_some() || k != s {
@@ -11650,9 +11652,7 @@ fn signs_row<R: SeatRow, S: CutSpec<R>>(
 /// machine, and none where the row states another author. The reference is `seat.own_past` with `rep_of`'s `near` and `named`.
 pub(crate) fn votes_as_person<R: SeatRow, S: CutSpec<R>>(near: &[&R], law: &SeatLaw, spec: &S, row: &R) -> bool {
     let k = row.signer();
-    !signs_machine(near, law, spec, row, k)
-        && (row.author().is_none()
-            || !signs_row(near, law, spec, row, k, person_set_over(near, law, spec, k)).is_empty())
+    !signs_machine(near, law, spec, row, k) && (row.author().is_none() || !signs_on(near, law, spec, row, k).is_empty())
 }
 
 /// Row `r` is signed by the party that signed row `t`, each read at its own row ([`person_at_row`]): any live device of a person for a row of that person, a key
@@ -11669,10 +11669,7 @@ pub(crate) fn same_author<R: SeatRow, S: CutSpec<R>>(
     let get = |i: &R::Id| rows.iter().copied().find(|q| q.id() == i);
     let near =
         |w: &R| -> Vec<&R> { rows.iter().copied().filter(|q| q.id() != w.id() && past(q.id(), w.id())).collect() };
-    let signs = |w: &R| {
-        let own = near(w);
-        signs_row(&own, law, spec, w, w.signer(), person_set_over(&own, law, spec, w.signer()))
-    };
+    let signs = |w: &R| signs_on(&near(w), law, spec, w, w.signer());
     let over = t.obj().or_else(|| t.target().or(t.of()).and_then(get).and_then(|x| x.obj()));
     let (s, k) = (t.signer(), r.signer());
     if over.is_some_and(|o| is_self_kind(kind_of(law, &get, &o))) {
@@ -11683,6 +11680,18 @@ pub(crate) fn same_author<R: SeatRow, S: CutSpec<R>>(
         return true;
     }
     pr.is_none() && s == k && own_key_live(&near(r), law, spec, k)
+}
+
+/// The keys `k` signs row `row` as, over `near`, the row's own past: what the lists of keys say there, held to the room the row is in and the author it states
+/// ([`signs_row`]). The ONE answer to "who signed this row" for a caller that has the row and its past. The reference is `seat.signs_as`.
+pub(crate) fn signs_on<R: SeatRow, S: CutSpec<R>>(
+    near: &[&R],
+    law: &SeatLaw,
+    spec: &S,
+    row: &R,
+    k: &R::Key,
+) -> BTreeSet<R::Key> {
+    signs_row(near, law, spec, row, k, person_set_over(near, law, spec, k))
 }
 
 /// A PERSON's leaving ends every seat in the room that counts as theirs, one that names another of their keys included ("whichever device signed", CC 4.5.13):
@@ -14400,7 +14409,7 @@ fn signs_as_at<R: SeatRow, S: CutSpec<R>>(
     k: &R::Key,
 ) -> BTreeSet<R::Key> {
     let past: Vec<&R> = rows.iter().copied().filter(|&q| q != at && g.in_past(q, at)).map(|q| g.row(q)).collect();
-    signs_row(&past, law, spec, g.row(at), k, person_set_over(&past, law, spec, k))
+    signs_on(&past, law, spec, g.row(at), k)
 }
 
 /// Reply `q` is the invited person `k`'s: signed by `k`, or by another live device of `k`, read in `q`'s own past (an
@@ -15061,7 +15070,7 @@ fn withdraws_as_author<'a, R: SeatRow, S: CutSpec<R>>(
     r: &R,
 ) -> bool {
     let mine: Vec<&R> = p.rows().collect();
-    let signs = signs_row(&mine, law, spec, r, r.signer(), person_set_over(&mine, law, spec, r.signer()));
+    let signs = signs_on(&mine, law, spec, r, r.signer());
     let top = t.target().or(t.of());
     let over = t.obj().or_else(|| top.and_then(get).and_then(|x| x.obj()));
     if founds_itself(t) || over.is_some_and(|o| is_self_kind(kind_of(law, get, &o))) {
@@ -16714,7 +16723,7 @@ fn seat_rule_with<R: SeatRow, S: CutSpec<R>>(
             Some(o) => by.get(o).is_some_and(|o| {
                 o.to().contains(r.signer()) || {
                     let mine: Vec<&R> = p.rows().collect();
-                    let ps = person_set_over(&mine, law, spec, r.signer());
+                    let ps = signs_on(&mine, law, spec, r, r.signer());
                     o.to().iter().any(|k| ps.contains(k))
                 }
             }),
