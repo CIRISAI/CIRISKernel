@@ -552,7 +552,7 @@ def keep_counts(S, keep, own=None):
     if r is None or not S.C.get(keep) or not r.get("head") or not isinstance(r.get("obj"), str):
         return False
     P = [q for q in S.Cs if q["id"] in S.anc[keep]]
-    if not ST.lone_holder(r["signer"], P, lambda a, b: a in S.anc.get(b, ()), r["obj"], r["head"], "moderate", keep):
+    if not ST.holder_or_deputy(r, P, lambda a, b: a in S.anc.get(b, ()), r["obj"], r["head"], "moderate"):
         return False
     if "keep_as_act_in_force" in MUT:
         return ST.act_in_force(S, keep, own, duty="moderate")

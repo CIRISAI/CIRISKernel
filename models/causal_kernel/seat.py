@@ -2619,6 +2619,77 @@ def deputy_edge(r, by):
     return "deputy_edge_root_too" in MUT or not under_root(by, r)
 
 
+def deputy_edge_stands(r, P, by):
+    """A deputy's edge r (deputy_edge) concludes where the row it hangs from (`under`) is held: a seat's offer over the room or its founding
+    row, or another deputy's edge of the room. It seats nobody (Seats reads no edge as a seat); who may act under it is asked of the act
+    (deputy_act_reason)."""
+    u = by.get(r.get("under"))
+    if u is None: return False
+    return u["kind"] == "offer" and (u.get("obj") == r.get("obj") or u["id"] == r.get("obj"))
+
+
+def deputy_chain(r, by):
+    """The edges the act r hangs from, the act's own edge first (the `acts_under` fact of the row), and the seat edge the last hangs from: (seat,
+    chain, None), or (None, None, reason). `deputy_depth_exceeded`: more edges than the chain's depth (CC 4.5.5, five by default); `no_edge`: the
+    row names no deputy's edge held, or the edges reach no seat row. MUTATION deputy_depth_unread: no depth is read."""
+    chain, e, seen = [], by.get(r.get("acts_under")), set()
+    while e is not None and deputy_edge(e, by) and e["id"] not in seen:
+        seen.add(e["id"]); chain.append(e)
+        if len(chain) > DEPTH and "deputy_depth_unread" not in MUT: return None, None, "deputy_depth_exceeded"
+        e = by.get(e.get("under"))
+    if not chain or e is None: return None, None, "no_edge"
+    return e, chain, None
+
+
+def deputy_act_reason(r, P, past, obj, heads, duty):
+    """CC 4.5.4 and CC 4.5.5: "A deputy's act counts under the seat it hangs from, where that seat is live at the head the act names. Where the
+    seat its edge names is held and is not live at that head, the act concludes nothing, `deputy_under_not_held`." None where act r (it states
+    the edge it acts under, `acts_under`) counts as an act of `duty`; else the reason it counts for nothing:
+      no_edge                            the row names no deputy's edge it may act under
+      deputy_not_the_signer              the edge's delegate is not the act's signer (its person, from any live device)
+      deputy_edge_not_accepted           the delegation is two consents: the deputy never accepted it (a hop: the hop's delegate)
+      deputy_scope_not_covered           an edge's scope does not cover the duty, or a hop's scope is wider than the edge it hangs from (attenuation)
+      deputy_sub_delegation_not_granted  a further delegation of an edge that grants none (`sub`)
+      deputy_depth_exceeded              more than five edges
+      deputy_edge_withdrawn              the delegator's or the delegate's withdrawal of an edge of the chain is in the act's past
+      deputy_under_not_held              the seat the top edge hangs from is not held, or is not live at the head the act names
+    MUTATIONS deputy_act_unread (no deputy's act counts), deputy_signer_unread, deputy_accept_unread, deputy_scope_unread, deputy_sub_unread,
+    deputy_withdrawal_unread, deputy_seat_live_unread."""
+    by = {q["id"]: q for q in P}
+    seat, chain, why = deputy_chain(r, by)
+    if why is not None: return why
+    rid = r["id"]
+    who = lambda k, base: acts_for(k, frozenset(base), P, obj, past, rid)
+    if "deputy_signer_unread" not in MUT and not who(r["signer"], chain[0].get("to", ())): return "deputy_not_the_signer"
+    for i, e in enumerate(chain):
+        if "deputy_accept_unread" not in MUT and not any(a["kind"] == "accept" and a.get("of") == e["id"] and a["signer"] in e.get("to", ()) for a in P) \
+                and not (set(e.get("to", ())) & set(signers(e)) - {e["signer"]}): return "deputy_edge_not_accepted"
+        if "deputy_scope_unread" not in MUT and not covers(e.get("scope"), duty): return "deputy_scope_not_covered"
+        if i + 1 < len(chain):                     # a hop: the edge above it is its signer's, and it grants the onward delegation
+            up = chain[i + 1]
+            if "deputy_sub_unread" not in MUT and not up.get("sub"): return "deputy_sub_delegation_not_granted"
+            if "deputy_scope_unread" not in MUT and not covers(up.get("scope"), e.get("scope")): return "deputy_scope_not_covered"
+            if "deputy_signer_unread" not in MUT and not who(e["signer"], up.get("to", ())): return "deputy_not_the_signer"
+    if "deputy_withdrawal_unread" not in MUT:
+        for w in P:
+            if w["kind"] == "withdraw" and w.get("target") in {e["id"] for e in chain} and past(w["id"], rid):
+                e = by[w["target"]]
+                if person_set(P, w["signer"], past, w["id"]) & (set(e.get("to", ())) | {e["signer"]}): return "deputy_edge_withdrawn"
+    if "deputy_seat_live_unread" in MUT: return None
+    top = chain[-1]
+    Q = seats_at(P, past, obj, tuple(heads))
+    live = Q is not None and any(rec["offer"] == seat["id"] and Q._has(rec, top.get("scope")) and who(top["signer"], (rec["k"],))
+                                 for rec in Q.recs)
+    return None if live else "deputy_under_not_held"
+
+
+def holder_or_deputy(r, P, past, obj, heads, duty, by_key=False):
+    """Row r is an act of `duty` over the room: its signer holds the duty (lone_holder, THE reading of a lone act), or it is a deputy's act that
+    counts under the seat it hangs from (deputy_act_reason). MUTATION deputy_act_unread: no deputy's act counts."""
+    if lone_holder(r["signer"], P, past, obj, heads, duty, r["id"], by_key): return True
+    return "deputy_act_unread" not in MUT and r.get("acts_under") is not None and deputy_act_reason(r, P, past, obj, heads, duty) is None
+
+
 def _lone(r, P, by):
     """CC 4.5.4 (iv): a duty conferred by one key stands only if that key is then the one duty holder over the object
     (a person: an agent holding a duty is no holder this count reads)."""
@@ -2735,7 +2806,7 @@ def lone_removal(r, P, past):
     if kv is not None and not kv(r["id"], r["signer"]): return False
     # the signer holds `moderate` at the newest heads it names, read with the withdrawals in the row's own past (its
     # laying down of the seat there: members_at, MUTATION ends_at_heads_unread)
-    return lone_holder(r["signer"], P, past, r["obj"], heads, removing_standing({q["id"]: q for q in P}, r["obj"]), r["id"], "lone_removal_by_key" in MUT)
+    return holder_or_deputy(r, P, past, r["obj"], heads, removing_standing({q["id"]: q for q in P}, r["obj"]), "lone_removal_by_key" in MUT)
 
 
 def reseats(r, by):
@@ -3040,7 +3111,7 @@ def seating_rows(P, past, obj, by=None):
             if q["id"] in stand or "lost_seats" in MUT: out.append(q["id"])
             continue
         sc = q.get("scope")
-        if sc is None or sc in ROSTER_SEATS or not is_duty(sc, declared(by, obj)): continue
+        if sc is None or sc in ROSTER_SEATS or not is_duty(sc, declared(by, obj)) or deputy_edge(q, by): continue      # (a deputy's edge seats nobody)
         if "conferral_not_seating" in MUT: continue                                                   # MUTATION: a conferral is no seating row
         if any(k in signers(q) or k in said.get(q["id"], ()) for k in q.get("to", ())): out.append(q["id"])
     return out
@@ -3088,7 +3159,7 @@ def _holder_untouched(P, g, ag):
         members = {k for k in g.get("to", ())} | {k for q in P if q["kind"] == "offer" and q.get("obj") == room and q.get("scope") in ROSTER_SEATS
                                                    and q.get("conf") == "group" for k in q.get("to", ())}
         for c in P:
-            if c["kind"] != "offer" or c.get("obj") != room or c["id"] == room or c.get("conf") not in ("self", "group"): continue
+            if c["kind"] != "offer" or c.get("obj") != room or c["id"] == room or c.get("conf") not in ("self", "group") or deputy_edge(c, by): continue
             if not (c.get("scope") and c["scope"] not in ROSTER_SEATS and is_duty(c["scope"], decl)) or len(c.get("to", ())) != 1: continue
             k = c["to"][0]
             # a conferral counted beside a newer counted change of the room (neither in the other's past) is void on the line, and of two
@@ -4153,7 +4224,8 @@ class Seats:
                 for k in o["to"] if (accepted(o, k) or founded_node(o, k)) for sc in scopes_of(o, k)
                 if not off_ended(o, k, sc) and not unseated(o, k, sc) and not resigned(o, k, sc) and not merged_out(o, k, sc)
                 and not first_back(o["id"], o["obj"], k) and not node_barred(o, k, sc)
-                and not (o["id"] in closed_ends and is_duty(sc, declared(S.by, o["obj"])))]
+                and not (o["id"] in closed_ends and is_duty(sc, declared(S.by, o["obj"])))
+                and not deputy_edge(o, S.by)]               # CC 4.5.5: a deputy's edge seats nobody
 
         def step(live):
             at = {(oid, k, sc): (d, root, roots) for oid, k, sc, d, root, roots in live}
@@ -5137,7 +5209,7 @@ def lone_act_rule(r, P, past):
     if not community(by, obj): return False
     if "lone_act_counted" in MUT: return count_met(dict(r, counted="duty", policy="duty_confer"), P, past)
     # one duty holder's signature, from any live device of the holder (acts_for: the person, read in the act's past)
-    return lone_holder(r["signer"], P, past, obj, heads, LONE_ACTS[k], r["id"], "lone_act_by_key" in MUT) \
+    return holder_or_deputy(r, P, past, obj, heads, LONE_ACTS[k], "lone_act_by_key" in MUT) \
         and (len(signers(r)) == 1 or "lone_act_cosigned" in MUT) and not second_bite(r, P, past)   # CC 4.5.13: no second bite
 
 
@@ -5264,7 +5336,7 @@ def content_withhold(S, flag, own=None):
     P = [q for q in S.Cs if q["id"] in S.anc[flag]]
     past = lambda a, b: a in S.anc.get(b, ())
     if "withhold_duty_unread" not in MUT and not (not heads and "withhold_head_unread" in MUT):
-        if not lone_holder(r["signer"], P, past, obj, heads, "moderate", r["id"]): return "no"
+        if not holder_or_deputy(r, P, past, obj, heads, "moderate"): return "no"
     Q = Seats(S, own=own)
     lifted = [q for q in S.Cs if q["kind"] == "offer" and q.get("scope") == "act" and the_cite(q) == flag
               and q.get("conf") == "group" and Q.cut.counts(q) and q["id"] not in Q.stale]
@@ -8674,7 +8746,8 @@ def own_conferral(q, obj, by):
     `self` or `seat` over obj, not its founding row, of a duty scope (an own offer of any other scope is no counted
     change)."""
     return q["kind"] == "offer" and q.get("conf") in ("self", "seat") and q.get("obj") == obj and q["id"] != obj \
-        and q.get("scope") not in ROSTER_SEATS and community(by, obj) and is_duty(q.get("scope"), declared(by, obj))
+        and q.get("scope") not in ROSTER_SEATS and community(by, obj) and is_duty(q.get("scope"), declared(by, obj)) \
+        and not deputy_edge(q, by)                         # a deputy's edge changes nothing of the room: it seats nobody (CC 4.5.5)
 
 
 def honest(rows, ids=None):
@@ -9430,7 +9503,7 @@ def seat_rule(r, P, past, table=None, other=None):
         if k == "offer" and _revoked_before(r, P, past): return False   # a revoked key does not re-seat itself (FINAL)
         if k == "offer" and r["obj"] != r["id"] and is_agent_voice(by, r["obj"]): return False   # an agent's voice is one key
         # (an admission in scope `agent` of a key that holds a person's seat seats the machine beside it: no base moves by it, KEY_IN_ROOM.md 4)
-        if k == "offer" and deputy_edge(r, by): return False   # CC 4.5.5: a deputy's edge seats nobody
+        if k == "offer" and deputy_edge(r, by): return deputy_edge_stands(r, P, by)   # CC 4.5.5: a deputy's edge seats nobody (and an act may hang from it)
         # a single key's own offer of a duty (or one under its seat) concludes only where that key is the lone person
         # duty holder: "by a strict majority of the duty holders, or by the lone holder with the new holder's
         # acceptance" (CC 4.5.4), in every community (CIRISConstitution#241; MUTATION own_duty_ungated: duty rooms only)
