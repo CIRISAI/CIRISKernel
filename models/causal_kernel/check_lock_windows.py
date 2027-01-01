@@ -81,6 +81,10 @@ case("W08", "a ballot window of an election: its rows conclude in the locked roo
      [G, LM, LS, ST.ewin_held("eh", "p2", ("election", "g", ("g",)), 0, None, ("g", "lm", "ls")),
       ST.ewin_land("el", "p2", "eh", W, ("g", "lm", "ls"), eid=("election", "g", ("g",)))],
      [("eh", "concludes", T), ("el", "concludes", T)], "R3")
+case("W13", "a candidate's grace of an election: its rows conclude in the locked room",
+     [G, LM, LS, ST.ewin_held("eh", "p2", ("election", "g", ("g",)), 0, "p3", ("g", "lm", "ls")),
+      ST.ewin_land("el", "p2", "eh", W, ("g", "lm", "ls"), eid=("election", "g", ("g",)))],
+     [("eh", "concludes", T), ("el", "concludes", T)], "R3")
 # 4. the window of a seat's end is another window
 case("W09", "the held row of a seat's end, signed after the lock, concludes (a room with a standing seat is not locked)",
      [G, LM, LS, ST.send_held("sh", "p2", "g", 1, names=("g", "lm", "ls"))], [("sh", "concludes", T)], "R3")
