@@ -81,6 +81,16 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
         pp.voices(&BTreeSet::from([k.clone()]), base).into_iter().next()
     }
 
+    /// The person whose vote row `x` is, one of `base`, read by `pp`: a ballot, a decline, a held row, a leaving. Read at the row's OWN past among `p`
+    /// ([`crate::seat::votes_as_person`]): no voice where that has seated its signer in the room as a machine, or the row states another author.
+    fn vote_of(&self, pp: &Persons<'_, R>, p: &[usize], x: usize, base: &BTreeSet<R::Key>) -> Option<R::Key> {
+        let near: Vec<&R> = p.iter().copied().filter(|&q| self.c.g.in_past(q, x)).map(|q| self.row(q)).collect();
+        if !crate::seat::votes_as_person(&near, self.law, self.spec, self.row(x)) {
+            return None;
+        }
+        Self::person_for(pp, self.row(x).signer(), base)
+    }
+
     /// The id a row states for its election is the one read in the rows `p` (R6, and R7 for each ballot and decline in its own past).
     fn id_read(&self, p: &[usize], obj: &crate::seat::ObjOf<R>, e: &ElectionId<R::Id, R::Key>) -> bool {
         self.election_id(p, obj).as_ref() == Some(e)
@@ -99,29 +109,10 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
             .collect()
     }
 
-    /// The keys the person's own roster SEATED, with their consent, whatever has ended since (no eviction or withdrawal read), and the
-    /// genesis key: the keys offered and never answered are not among them. `seat.py` `seated_ever`.
-    pub(super) fn seated_ever(&self, p: &[usize], person: &R::Key) -> BTreeSet<R::Key> {
-        let rows: Vec<&R> = p
-            .iter()
-            .map(|&q| self.row(q))
-            .filter(|r| !is_election(self.law, *r) && !matches!(r.seat_kind(), SeatKind::Unseat | SeatKind::Withdraw))
-            .collect();
-        let sub = crate::seat::concluded_in(self.c.g.order(), rows.iter().copied());
-        let seats = crate::seat::Seats::build(&sub, self.law, self.spec, None, None, Some(self.memo));
-        let mut out = BTreeSet::from([person.clone()]);
-        for g in &rows {
-            if g.seat_kind() == SeatKind::Offer
-                && g.obj() == Some(crate::seat::Obj::Row(g.id().clone()))
-                && g.signer() == person
-                && matches!(kind_of_row(self, p, g), Some(CommunityKind::SelfRoster | CommunityKind::Voice))
-            {
-                if let Some(sc) = g.scope() {
-                    out.extend(seats.holders(sc.as_ref(), &crate::seat::Obj::Row(g.id().clone()), None));
-                }
-            }
-        }
-        out
+    /// The person's own roster SEATED key `k`, with its consent, whatever has ended its place since, or `k` is the genesis key ([`crate::seat::seated_ever`]).
+    pub(super) fn seated_ever(&self, p: &[usize], person: &R::Key, k: &R::Key) -> bool {
+        let rows: Vec<&R> = p.iter().map(|&q| self.row(q)).collect();
+        crate::seat::seated_ever(&rows, self.law, self.spec, person, k, Some(self.memo))
     }
 
     /// The keys the rows of `p` name as person `person`'s own: the person, each key offered into a self roster the person founded, and
@@ -173,6 +164,7 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
             _ => false,
         };
         let sg = crate::seat::signs_by_past(&rows, &in_p, self.law, self.spec);
+        let lv = crate::seat::leaves_by_past(&rows, &in_p, self.law, self.spec, &sg);
         let by: BTreeMap<&R::Id, &R> = rows.iter().map(|r| (r.id(), *r)).collect();
         let mut out = Vec::new();
         for (&q, w) in p.iter().zip(&rows) {
@@ -180,7 +172,7 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
                 continue;
             }
             let before = |a: &R| in_p(a.id(), w.id());
-            for (k, o) in crate::seat::stay_end_by(self.law, &by, w, &sg(w), &before, &sg) {
+            for (k, o) in crate::seat::stay_end_by(self.law, &by, w, &lv(w), &before, &sg) {
                 if &o == obj {
                     out.push((q, k));
                 }
@@ -215,7 +207,7 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
         let kv = self.spec.key_view();
         let counts = |q: &R| kv.is_none_or(|kv| kv.counts(q.id(), q.signer()));
         let pn: Vec<&R> = p.iter().map(|&q| self.row(q)).filter(|q| !is_election(self.law, *q)).collect();
-        let pp = Persons::over(&pn, self.law, self.spec, None, self.kv()).with_seats(&pn, self.law, self.spec, &e.room);
+        let pp = Persons::over(&pn, self.law, self.spec, None, self.kv());
         let window = self.ticks(secs);
         let mut out = Vec::new();
         for &hi in p {
@@ -227,7 +219,7 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
             {
                 continue;
             }
-            if Self::person_for(&pp, h.signer(), roster).is_none() {
+            if self.vote_of(&pp, p, hi, roster).is_none() {
                 continue;
             }
             for &li in p {
@@ -267,14 +259,18 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
         let agents = members_at(&past, self.law, self.spec, obj, heads, AGENT);
         mem.retain(|k| !agents.contains(k)); // an agent is no voice and no candidate
         let pn: Vec<&R> = p.iter().map(|&q| self.row(q)).filter(|q| !is_election(self.law, *q)).collect();
-        // (a key the room has seated as a machine signs there as itself, [`Persons::with_seats`]: its ballot, its decline and its
-        // window row are no person's, CC 4.5.4 "in no count and in no base of any count"; read over the rows the election reads)
-        let pp = Persons::over(&pn, self.law, self.spec, None, self.kv()).with_seats(&pn, self.law, self.spec, obj);
+        // (each ballot, decline and window row is a vote on a row of its own: [`Ctx::vote_of`])
+        let pp = Persons::over(&pn, self.law, self.spec, Some(obj), self.kv());
         let roster = pp.base(&mem); // R13
         let res: Vec<(usize, R::Key)> = self
             .stay_ends(p, obj)
             .into_iter()
-            .filter_map(|(w, k)| Some((w, Self::person_for(&pp, &k, &roster)?)))
+            .filter_map(|(w, k)| {
+                let near: Vec<&R> =
+                    p.iter().copied().filter(|&q| self.c.g.in_past(q, w)).map(|q| self.row(q)).collect();
+                let person = crate::seat::votes_as_person(&near, self.law, self.spec, self.row(w));
+                Some((w, Self::person_for(&pp, &k, &roster).filter(|_| person)?))
+            })
             .collect();
         let left: BTreeSet<R::Key> = res.iter().map(|(_, k)| k.clone()).collect();
         let named = |q: &R| q.election_id().as_ref() == Some(e);
@@ -357,7 +353,13 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
             .filter_map(|w| {
                 let t = w.target()?;
                 let tr = self.row(*by.get(t)?);
-                (tr.seat_kind() == SeatKind::Ballot && w.signer() == tr.signer() && counts(w)).then_some(t)
+                // (from any live device of its voter: [`crate::seat::same_author`])
+                let rows: Vec<&R> = p.iter().map(|&q| self.row(q)).collect();
+                let past = |a: &R::Id, b: &R::Id| by.get(a).zip(by.get(b)).is_some_and(|(&a, &b)| g.in_past(a, b));
+                (tr.seat_kind() == SeatKind::Ballot
+                    && counts(w)
+                    && crate::seat::same_author(&rows, &past, self.law, self.spec, w, tr))
+                .then_some(t)
             })
             .collect();
         let mut per: BTreeMap<R::Key, BTreeSet<Vec<R::Key>>> = BTreeMap::new();
@@ -369,7 +371,7 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
             if b.ranking().len() > ELECTION_RANKS {
                 continue; // R10
             }
-            let Some(who) = Self::person_for(pp, b.signer(), &electorate) else { continue }; // R13: any other person
+            let Some(who) = self.vote_of(pp, p, bi, &electorate) else { continue }; // R13: any other person
             per.entry(who).or_default().insert(b.ranking().to_vec());
         }
         // R9: agreeing ballots one; disagreeing ballots, neither withdrawn, none until a withdrawal leaves one
@@ -383,7 +385,7 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
             if !have.contains(d.id()) || !idok(di) || !counts(d) {
                 continue;
             }
-            if let Some(who) = Self::person_for(pp, d.signer(), roster) {
+            if let Some(who) = self.vote_of(pp, p, di, roster) {
                 declined.insert(who);
             }
         }
@@ -561,7 +563,7 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
             let h = self.row(hi);
             if h.seat_kind() != SeatKind::WindowHeld
                 || h.election_id().as_ref() != Some(&v.election)
-                || Self::person_for(&er.pp, h.signer(), &v.roster).is_none()
+                || self.vote_of(&er.pp, p, hi, &v.roster).is_none()
             {
                 continue;
             }
@@ -701,7 +703,7 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
             let ag = members_at(&past, self.law, self.spec, &obj, &hs, AGENT);
             mem.retain(|k| !ag.contains(k));
             let pnr: Vec<&R> = rn.iter().map(|&q| self.row(q)).collect();
-            let pp = Persons::over(&pnr, self.law, self.spec, None, self.kv());
+            let pp = Persons::over(&pnr, self.law, self.spec, Some(&obj), self.kv());
             let seen: BTreeSet<&R::Key> = v.folded.iter().map(|(k, _)| k).collect();
             early = pp.base(&mem).iter().filter(|k| !v.roster.contains(*k)).all(|k| seen.contains(k));
         }
@@ -720,13 +722,13 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
             return false; // R11, R22
         }
         let rnp: Vec<&R> = rows.iter().map(|&q| self.row(q)).filter(|q| !is_election(self.law, *q)).collect();
-        let pp = Persons::over(&rnp, self.law, self.spec, None, self.kv()).with_seats(&rnp, self.law, self.spec, &obj);
+        let pp = Persons::over(&rnp, self.law, self.spec, None, self.kv());
         for &di in rows {
             let d = self.row(di);
             if d.seat_kind() != SeatKind::Decline || d.election_id().as_ref() != Some(&e) || g.in_past(ai, di) {
                 continue;
             }
-            if Self::person_for(&pp, d.signer(), &v.roster).as_ref() == Some(me) && !g.in_past(di, ai) {
+            if self.vote_of(&pp, rows, di, &v.roster).as_ref() == Some(me) && !g.in_past(di, ai) {
                 return false; // a decline concurrent with it seats nobody
             }
         }

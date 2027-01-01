@@ -94,6 +94,9 @@ owner_nodes = Reader("owner_nodes")
 R = [S1, P1B]                       # p1 and its second device p1b
 R3 = [S1, P1B, P1C, EV1B]           # three keys, p1b evicted at head a1c
 B = bind("p1", ("a1b",))
+ONE = K.evict("f1", "S1", "p1", ("p1b", "p1"), ("a1b",)); ONE = dict(ONE, names=tuple(ONE["names"]) + ("nb",))      # p1's first key removed, the binding in its past
+TWO = K.add("f2", "S1", "p1e", ("p1b",), ("f1",))                                                                     # a new device, added on top of that
+THREE = K.evict("f3", "S1", "p1b", ("p1b", "p1e"), ("f2",))                                                           # and the other old one removed
 B0 = bind("p1", ("S1",))
 # (name, rows, reading, present, want)
 PERSONS = [
@@ -166,6 +169,13 @@ PERSONS = [
      R + [dict(bind("p1b", ("a1b",)), at=35), K.KE.revoke("rvD", "p1b", None, ("a1b",))], owner, True, None),
     ("N4.12 the same, the binding naming only the founding row (the link from everything held): it stands",
      R3[:-1] + [bind("p1b", ("S1",)), dict(EV1B, tt=("nb",))], owner, True, "p1"),
+    # a list removes only a key it has had ("Three may revoke a key, and no other", CC 2.4.1.1)
+    ("N4.13 beside the binding another person's list removes p1's first key, which it never named: p1 owns the node as before",
+     R + [B, K.SP[2], ST.unseat("e2", "p2", "p1", "self", "S2", "group", ("S2",), head=("S2",), policy="self_roster_evict", counted="self")],
+     owner_nodes, True, ("p1", ("nd",))),
+    # a person who has replaced every device they had: the first key went, a new one came, and then the second went too
+    ("N4.14 the one device left was added after a removal: the person is there, and owns the node",
+     R + [B, ONE, TWO, THREE], owner_nodes, True, ("p1", ("nd",))),
     ("N4.11 the removal names the binding as trusted, beside it: it stands",
      R3[:-1] + [bind("p1b", ("a1b", "a1c")), dict(EV1B, tt=("nb",))], owner, True, "p1"),
 ]
@@ -317,7 +327,7 @@ def problems():
     return ["%s: got %s, want %s" % (n, sorted(map(str, g)), sorted(map(str, w))) for n, g, w in run() if g != w]
 
 
-PLANTS = ["binding_key_end_by_now", "binding_end_past_only", "act_link_in_past_only", "act_end_unreached_unread", "binding_link_in_past_only", "owner_revoked_link_in_past_only",
+PLANTS = ["stranger_evicts", "binding_key_end_by_now", "binding_end_past_only", "act_link_in_past_only", "act_end_unreached_unread", "binding_link_in_past_only", "owner_revoked_link_in_past_only",
           "binding_withdraw_ungated_in_rule", "links_unread", "act_link_unwired", "owner_voice_first_key_only", "person_live_first_key_only", "owner_agent_room_key"]
 
 

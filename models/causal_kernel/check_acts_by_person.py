@@ -398,6 +398,16 @@ case("a countersign by the officer's own other device decides nothing: concluded
      first=T, live=F)
 
 
+def countersigned_then_seated(kind):
+    """The same, and the affiliation then admits that device by a row with its own `agent` record in its past: an agent's place, from there on."""
+    rows, q = countersigned_by_officer(kind)
+    if kind == "first": return rows, q
+    ra = ST.offer("rA2", "A2", "A2", "registered", "A2", "self", identity=("agent",))
+    return rows + [ra, ST.offer("a1o", "A", ("A2",), "member", "a1x", "group", ("atd", "a1xb", "rA2"), head=("a1xb",), cosigners=("A2",), counted=ST.OFFICER)], q
+case("and the affiliation's later seating of that device as an agent changes nothing in it: an act is read at its own past", countersigned_then_seated, "force",
+     first=T, live=F)
+
+
 # ---- a device the room has seated as an agent: no act of its person there (KEY_KIND.md 5b) ------------------------------------
 # The cases above, the person's device seated by the room's count as an agent before the acts. The seating is the head every act names. The add
 # to the person's list names no record of the key, so the key is the person's device everywhere but in this room
@@ -862,7 +872,7 @@ for _name, _rows, _kept, _want in (
 
 PLANTS = ("target_by_key", "own_key_refused", "removed_key_takes_back", "same_key_always", "two_lists_own_refused", "target_by_authority",
           "kept_ends_unread", "bound_alone", "held_first_any_date", "held_first_unread", "held_first_revoke_all",
-          "offer_accept_by_key", "removal_takes_seat", "acceptance_ended_by_any", "founding_key_view_unread", "lone_conferral_kept", "key_row_any_window", "key_row_class_unread", "revoked_list_by_reach", "election_held_unread", "revoked_after_unread", "revoked_seat_unspared", "end_reach_at_landing", "trusted_through_ignored", "offer_withdrawn_by_key", "countersign_held_unread", "links_take", "reconsider_reader_unread", "links_unread", "act_link_in_past_only", "act_end_unreached_unread", "lone_act_by_key", "lone_removal_by_key", "reconsider_target_by_key", "review_by_key", "release_by_key",
+          "offer_accept_by_key", "removal_takes_seat", "acceptance_ended_by_any", "founding_key_view_unread", "lone_conferral_kept", "key_row_any_window", "key_row_class_unread", "revoked_list_by_reach", "election_held_unread", "revoked_after_unread", "revoked_seat_unspared", "end_reach_at_landing", "trusted_through_ignored", "offer_withdrawn_by_key", "countersign_seat_held", "countersign_held_unread", "links_take", "reconsider_reader_unread", "links_unread", "act_link_in_past_only", "act_end_unreached_unread", "lone_act_by_key", "lone_removal_by_key", "reconsider_target_by_key", "review_by_key", "release_by_key",
           "reply_by_key", "stay_by_key", "resign_by_key", "remover_by_key", "receipt_by_key", "countersign_by_key", "second_bite_by_key",
           "node_speaks")
 

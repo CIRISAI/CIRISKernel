@@ -3,9 +3,14 @@
 # differential tests catch each. Exits 1 if a plant is not caught or the unbroken copy fails.
 #
 # PLANTS_SHARD=k/n runs only the plants whose place in the list below is k modulo n (k from 1 to n), so that n
-# runs with k = 1..n between them run every plant once. CI runs the shards as separate jobs (crate.yml): each
-# plant is a release rebuild and the whole test suite, about 41 s on a runner, and 54 of them one after another
-# took the check job past its time limit. Without PLANTS_SHARD every plant runs, as ./check.sh does locally.
+# runs with k = 1..n between them run every plant once. CI runs the shards as separate jobs (crate.yml). Without
+# PLANTS_SHARD every plant runs, as ./check.sh does locally.
+#
+# A plant is asked of the test programs that read its file first (near), and of the whole suite only where those pass. Link-time optimization is
+# off: with it the 110 test programs took 26 minutes to build on a runner (2026-12-31), for every plant.
+#
+# PLANTS_SINCE=<ref> runs only the plants that are new or changed since that commit or tag (tools/kernel_plants_since.py): what
+# a release has to show again. The shards are of those.
 set -u
 root="$(cd "$(dirname "$0")/.." && pwd)"
 work="$(mktemp -d)"
@@ -17,43 +22,80 @@ cp -a "$root/data" "$work/data"
 export CARGO_TARGET_DIR="$work/target"
 # no wall-clock bound in this run (tests/seat.rs's chain test): shards run side by side on a loaded machine, and a
 # plant counts as caught only by a wrong answer
-export KERNEL_NO_TIME_BOUND=1
+export KERNEL_NO_TIME_BOUND=1 CARGO_PROFILE_RELEASE_LTO=off CARGO_INCREMENTAL=0
 caught=0; total=0; seen=0
 shard="${PLANTS_SHARD:-1/1}"
 k="${shard%/*}"; n="${shard#*/}"
 case "$k$n" in *[!0-9]*|"") echo "PLANTS_SHARD=$shard: want k/n"; exit 1 ;; esac
 [ "$n" -ge 1 ] && [ "$k" -ge 1 ] && [ "$k" -le "$n" ] || { echo "PLANTS_SHARD=$shard: want 1 <= k <= n"; exit 1; }
+only=""
+if [ -n "${PLANTS_SINCE:-}" ]; then
+  only="$work/only"
+  python3 -I "$root/tools/kernel_plants_since.py" "$PLANTS_SINCE" > "$only" || exit 1
+  echo "plants new or changed since $PLANTS_SINCE: $(wc -l < "$only")"
+fi
+listed() { [ -z "$only" ] || grep -Fxq -- "$1" "$only"; }  # true for a plant this run is asked for
 mine() {  # true when the next plant in the list belongs to this shard
   seen=$((seen + 1))
   [ $(( (seen - 1) % n )) -eq $((k - 1)) ]
 }
-plant() {  # plant <name> <file> <old> <new>
-  mine || return 0
-  local name="$1" f="$work/crates/ciris-kernel/$2"
+near() {  # near <source file>: the test programs that read it. They catch nearly every break planted in it, and each is one program to build; the whole suite is 110
+  local t
+  case "$1" in
+    src/seat.rs) echo seat worlds key_person key_kind founding founding_refusal acts_person node_claims links mls ;;
+    src/seat/vote*) echo seat worlds vote_count vote_grace election_now ;;
+    src/window.rs) echo seat window_person key_person family_lone_admit private_room ;;
+    src/mls.rs) echo mls mls_commit node_claims seat ;;
+    src/graph.rs|src/cut.rs|src/derived.rs|src/line.rs|src/head.rs|src/layers.rs) echo seat key_person causal closure held_view purge ;;
+    src/standing.rs) echo manifest_ends manifest_rows ;;
+    src/ops.rs|src/ranked.rs) echo lib_ops fast_paths ;;
+    src/erasure_table.rs) echo erasure ;;
+    src/suites.rs) echo root_suites ;;
+    *) for t in "$root/crates/ciris-kernel/tests/$(basename "$1" .rs)"*.rs; do [ -e "$t" ] && basename "$t" .rs; done ;;
+  esac
+}
+# What a run on the copy shows: 0, everything passes; 1, a test fails, or ends in the middle; 2, nothing was tested (no build, no such program)
+suite() {  # suite [test program]...: the tests of the copy, all of them where none is named
+  local t a=()
+  for t in "$@"; do a+=(--test "$t"); done
+  (cd "$work/crates/ciris-kernel" && cargo test --offline --release -q "${a[@]}") > "$work/log" 2>&1 && return 0
+  grep -q "^test result: FAILED\|process didn't exit successfully" "$work/log" && return 1
+  return 2
+}
+passes() {  # passes <source file>: the near tests are asked first, and the whole suite only where they pass
+  local t; t="$(near "$1")"
+  if [ -n "$t" ]; then suite $t || return; fi
+  suite
+}
+conforms() {
+  KERNEL_CRATE_DIR="$work/crates/ciris-kernel" bash "$root/tools/kernel_conformance.sh" > "$work/log" 2>&1 && return 0
+  grep -q '^error: could not compile' "$work/log" && return 2
+  return 1
+}
+broken() {  # broken <how it is asked> <name> <file> <old> <new>: one break in the copy, asked, and taken out again
+  local how="$1" name="$2" f="$work/crates/ciris-kernel/$3"
   cp "$f" "$f.orig"
-  python3 -I -c 'import sys; p,a,b=sys.argv[1:4]; s=open(p).read(); assert a in s, a; open(p,"w").write(s.replace(a,b,1))' "$f" "$3" "$4" || { echo "plant $name: text not found"; exit 1; }
+  python3 -I -c 'import sys; p,a,b=sys.argv[1:4]; s=open(p).read(); assert a in s, a; open(p,"w").write(s.replace(a,b,1))' "$f" "$4" "$5" || { echo "plant $name: text not found"; exit 1; }
   total=$((total + 1))
-  if (cd "$work/crates/ciris-kernel" && cargo test --offline --release -q > "$work/log" 2>&1); then
-    echo "NOT CAUGHT  $name"
-  else
-    caught=$((caught + 1)); echo "caught      $name"
-  fi
+  "$how" "$3"
+  case $? in
+    0) echo "NOT CAUGHT  $name" ;;
+    1) caught=$((caught + 1)); echo "caught      $name" ;;
+    *) echo "NOT TESTED  $name: $(grep -m 1 '^error' "$work/log")" ;;
+  esac
   mv "$f.orig" "$f"
+  touch "$f"                      # a new time: or cargo takes the library built with this break for the restored one
+}
+plant() {  # plant <name> <file> <old> <new>: a test of the suite must fail on the copy
+  listed "$1" && mine && broken passes "$@"
+  return 0
 }
 plant_run() {  # plant_run <name> <file> <old> <new>: the conformance step must fail on the copy
-  mine || return 0
-  local name="$1" f="$work/crates/ciris-kernel/$2"
-  cp "$f" "$f.orig"
-  python3 -I -c 'import sys; p,a,b=sys.argv[1:4]; s=open(p).read(); assert a in s, a; open(p,"w").write(s.replace(a,b,1))' "$f" "$3" "$4" || { echo "plant $name: text not found"; exit 1; }
-  total=$((total + 1))
-  if KERNEL_CRATE_DIR="$work/crates/ciris-kernel" bash "$root/tools/kernel_conformance.sh" > "$work/log" 2>&1; then
-    echo "NOT CAUGHT  $name"
-  else
-    caught=$((caught + 1)); echo "caught      $name"
-  fi
-  mv "$f.orig" "$f"
+  listed "$1" && mine && broken conforms "$@"
+  return 0
 }
-(cd "$work/crates/ciris-kernel" && cargo test --offline --release -q > "$work/log" 2>&1) || { echo "the unbroken copy fails"; exit 1; }
+# the unbroken copy passes, or nothing below means anything. PLANTS_TREE_TESTED=1 where another job of the same run shows it (crate.yml's tests)
+[ -n "${PLANTS_TREE_TESTED:-}" ] || suite || { echo "the unbroken copy fails"; exit 1; }
 plant "a removal voids rows in its own past"          src/derived.rs '|| c.g.in_past(i, x))' ')'
 plant "two cuts saying the same thing contest"         src/cut.rs 'if as_cut && self.spec.says(xr) == self.spec.says(rr) {' 'if false {'
 plant "a counted offer's proposer ends it alone"      src/seat.rs '&& o.conf() != Some(Conf::Group) && !eq && !founds_itself(o)))' '&& !eq && !founds_itself(o)))'
@@ -174,7 +216,7 @@ plant "only the protocol splits regimes" src/seat.rs '                let own = 
 plant "a lone holder's standing duty offer unread" src/seat.rs '    if pol == Some(Policy::DutyConfer) && mem.len() < 2 && lone_offer_stands(law, p, r, &mem) {' '    if false {'
 plant "a lone holder's standing duty offer read for its own scope only" src/seat.rs '            && o.scope().is_some_and(|s| law.is_duty(s.as_ref(), &declared))' '            && o.scope() == r.scope()'
 plant "a duty holder's own conferral is no counted change" src/seat.rs '    room.is_some_and(|declared| own_conferral(law, q, obj, declared))' '    room.is_some_and(|declared| false && own_conferral(law, q, obj, declared))'
-plant "the fold at tips reads no later acceptance" src/seat.rs '        ids.extend(completing(&rows, self.law, &by, o, &at, &in_past, &sg).iter().filter_map(|q| g.idx(q.id())));' ''
+plant "the fold at tips reads no later acceptance" src/seat.rs '        ids.extend(completing(&rows, self.law, &by, o, &at, &in_past, &sg, &lv).iter().filter_map(|q| g.idx(q.id())));' '        let _ = (&lv, &at);'
 plant "a count read at every head it names, not the newest (H1)" src/seat.rs '    if !heads.iter().any(behind_another) {' '    if true {'
 plant "a named head may be any row (H1, H3, H8)" src/seat.rs '            && !p.get(h).is_some_and(|q| {
                 (change_h(law, q, obj, room.as_deref(), &hm) && stands(q))
@@ -194,8 +236,7 @@ plant "a holder's own acceptance in a row's past not read (acceptances, (a))" sr
 plant "an ended offer completed by an acceptance (acceptances, bound 2)" src/seat.rs '        if stands {
             out.push(a);' '        if true {
             out.push(a);'
-plant "members_in reads no answer that lands a device list's change" src/seat.rs '                    || acc.contains(q.id())
-                    || ans.contains(q.id())' '                    || acc.contains(q.id())'
+plant "members_in reads no answer that lands a device list's change" src/seat.rs '|| q.seat_kind() == SeatKind::Withdraw || acc.contains(q.id()) || ans.contains(q.id())' '|| q.seat_kind() == SeatKind::Withdraw || acc.contains(q.id())'
 plant "window: an answer to a plain change is read as a window's and concludes nothing" src/window.rs '        if k == WinKind::Answer {
             return None;
         }' '        if k == WinKind::Answer {
@@ -232,7 +273,6 @@ plant "a reader's line read from explicit acks only (H6)" src/line.rs '        i
 plant "the cut read before the reader's line"          src/seat.rs 'let cut = Cut::new_without(c, host, &behind);' 'let cut = Cut::new(c, spec);'
 plant "a met count is read only by a landing" src/window.rs 'return (if got == "open" { Outcome::Open } else { Outcome::Landed(got) }, Vec::new());' 'return (Outcome::Open, Vec::new());'
 plant "a withdrawal takes back the proposer's approval" src/window.rs 'let by = ops::group_by(answers.iter().copied().filter(|a| person(a).is_some() && !is_wd(a)), |a| {' 'let by = ops::group_by(answers.iter().copied().filter(|a| person(a).is_some()), |a| {'
-plant "an approval that names the withdrawal still approves" src/window.rs '        .filter(|a| !says(*a).is_some_and(|v| words.contains(v)) || !wd.contains(&(a.id(), a.signer())))' '        .filter(|_| { let _ = &wd; true })'
 plant "concurrent answers not recounted"               src/window.rs 'answers.extend(ans);' ''
 plant "policy row: a policy cell read unstated is no refusal" src/window.rs 'if cell.value == "unstated" {' 'if false {'
 plant "policy row: a window_secs its class does not give" src/window.rs 'Some(&s) if s != row.window_secs => no(' 'Some(&s) if false && s != row.window_secs => no('
@@ -334,7 +374,8 @@ plant "a vote beside a moderator's answer unsays it"    src/window.rs 'let moot 
 plant "an act that opens its own window skips the seat" src/window.rs '        if matches!(r.seat_kind(), SeatKind::Offer | SeatKind::Unseat) {
             match seat::seat_rule_why(' '        if false {
             match seat::seat_rule_why('
-plant "a withdrawn ballot is still a ballot"           src/window.rs '.filter(|a| !says(*a).is_some_and(|v| words.contains(v)) || !wd.contains(&(a.id(), a.signer())))' '.filter(|_| true)'
+plant "a withdrawn ballot is still a ballot" src/window.rs '            !says(*a).is_some_and(|v| words.contains(v)) || !rows.iter().any(back)' '            let _ = back;
+            true'
 plant "a ballot's withdrawal concurrent with a landing not recounted" src/window.rs 'let wrows: Vec<&R> = mine.iter().chain(&conc).map(|&q| g.row(q)).collect();' 'let wrows: Vec<&R> = mine.iter().map(|&q| g.row(q)).collect();'
 plant "a vote against is no ballot to withdraw"         src/window.rs 'out.insert(against.as_str());' ''
 plant "the overturn's author concludes its landing"   src/window.rs '    if author_apart(&w)
@@ -342,17 +383,18 @@ plant "the overturn's author concludes its landing"   src/window.rs '    if auth
         && x.opener_signers'
 plant "a stated base shrinks below the members seated" src/window.rs 'Base::Stated(s) => m.max(*s as u128),' 'Base::Stated(s) => *s as u128,'
 plant "a stated base read through a 32-bit cast"       src/window.rs 'Base::Stated(s) => m.max(*s as u128),' 'Base::Stated(s) => m.max(*s as u32 as u128),'
-plant "a withdrawal matched to a ballot by its id alone" src/window.rs '!wd.contains(&(a.id(), a.signer()))' '!wd.iter().any(|(t, _)| *t == a.id())'
+plant "a withdrawal matched to a ballot by its id alone" src/window.rs 'w.target() == Some(a.id()) && mine(w, a);' 'w.target() == Some(a.id());'
 plant "every answer read as withdrawn, not only a ballot" src/window.rs '!says(*a).is_some_and(|v| words.contains(v)) || ' ''
 plant "a ballot's withdrawal not read with no landing" src/window.rs 'let counted: Vec<&R> = c.cs().iter().copied().filter(|&r| !late(r)).map(|r| g.row(r)).collect();' 'let counted: Vec<&R> = Vec::new();'
 plant "a stated base's voices read without the opener" src/window.rs 'Base::All | Base::Stated(_) => ("all", self.w.counted.as_str()),' 'Base::All => ("all", self.w.counted.as_str()), Base::Stated(_) => ("others", self.w.counted.as_str()),'
-plant "a withdrawal of a withdrawal revives the ballot" src/window.rs 'let wd: BTreeSet<(&R::Id, &R::Key)> = own_withdrawals(rows.iter().copied());' 'let all = own_withdrawals(rows.iter().copied()); let wd: BTreeSet<(&R::Id, &R::Key)> = own_withdrawals(rows.iter().copied().filter(|w| !all.contains(&(w.id(), w.signer()))));'
+plant "a withdrawal of a withdrawal revives the ballot" src/window.rs '            !says(*a).is_some_and(|v| words.contains(v)) || !rows.iter().any(back)' '            let live = |w: &&R| !rows.iter().any(|x| x.seat_kind() == SeatKind::Withdraw && x.target() == Some(w.id()) && x.signer() == w.signer());
+            !says(*a).is_some_and(|v| words.contains(v)) || !rows.iter().any(|w| back(w) && live(w))'
 plant "a moderator's lone removal reaches a person's seat" src/seat.rs 'let agent = scope.as_ref() == AGENT;' 'let agent = law.roster_seats.iter().any(|s| s == scope.as_ref());'
 plant "any key removes an agent's key alone"            src/seat.rs '    lone_holder(p, law, spec, r.signer(), r.id(), &obj, r.head(), duty, cache)
 }' '    true
 }'
-plant "the re-seating counts the author over"           src/seat.rs '        let (mem, v) = pp.count(&mem, &v, None, &[author]);' '        let (mut mem, v) = pp.count(&mem, &v, None, &[author.clone()]);
-        mem.insert(pp.member(&author));'
+plant "the re-seating counts the author over" src/seat.rs '        let (mem, v) = pp.count_less(&mem, &v, None, &act_author(p, law, spec, &pp, removal));' '        let (mut mem, v) = pp.count_less(&mem, &v, None, &act_author(p, law, spec, &pp, removal));
+        mem.insert(pp.member(removal.signer()));'
 plant "an agent's key is counted over in a count" src/seat.rs '    persons(m, &agents_at_with(p, law, spec, obj, heads, scope, cache))
 }' '    let mut m = m;
     m.extend(agents_at_with(p, law, spec, obj, heads, scope, cache));
@@ -384,7 +426,7 @@ plant "a lone removal lifts" src/seat.rs 'SeatKind::Unseat => er.conf() == Some(
 plant "the holder's own end lifts" src/seat.rs '.is_some_and(|t| t.seat_kind() == SeatKind::Offer && !t.to().contains(er.signer())),' '.is_some_and(|t| t.seat_kind() == SeatKind::Offer),'
 plant "an ordered pair read as mutual" src/seat.rs '(0..n).map(|i| (0..n).filter(|&j| dep(i, j) && !after[i].contains(&j)).collect()).collect();' '(0..n).map(|i| (0..n).filter(|&j| dep(i, j)).collect()).collect();'
 plant "an act decided before an earlier act in its past (cascade through an ordered pair)" src/seat.rs '(0..n).map(|i| (0..n).filter(|&j| dep(i, j) && !after[i].contains(&j)).collect()).collect();' '(0..n).map(|i| (0..n).filter(|&j| dep(i, j) && !g.in_past(acts[j], acts[i])).collect()).collect();'
-plant "the remover left in the count's receipt's base" src/seat.rs '    let (mem, v) = pp.count(&mem, &voices_with(qr, &p, spec), None, &[xr.signer().clone()]);' '    let (mut mem, v) = pp.count(&mem, &voices_with(qr, &p, spec), None, &[xr.signer().clone()]);
+plant "the remover left in the count's receipt's base" src/seat.rs '    let (mem, v) = pp.count_less(&mem, &voices_with(qr, &p, spec), None, &act_author(&p, law, spec, &pp, xr));' '    let (mut mem, v) = pp.count_less(&mem, &voices_with(qr, &p, spec), None, &act_author(&p, law, spec, &pp, xr));
     mem.insert(pp.member(xr.signer()));'
 plant "a mutual pair decided one then the other" src/seat.rs '                let v = removal_in_force(c, acts[j], law, spec, by, unseats, now, cache, &ex, &lone, "moderate");' '                let ex: BTreeSet<usize> =
                     ex.iter().copied().chain(got.iter().filter(|(_, v)| !*v).map(|(j, _)| acts[*j])).collect();
@@ -465,18 +507,15 @@ plant "room-key finality unread (a removed room key seated again)" src/seat.rs '
 plant "room-key finality reaches a public room" src/seat.rs '|g| community(by, &obj) && g.private_room())' '|_| community(by, &obj))'
 plant "a moderator's lone removal of a room key is final" src/seat.rs '        count_met(&Past::new(g, u, &anc), law, spec, cache)' '        { let _ = (spec, cache, Past::new(g, u, &anc)); true }'
 plant "a resignation is no end of a room key's seat" src/seat.rs '            w.seat_kind() == SeatKind::Withdraw
-                && (w.signer() == k' '            false
-                && (w.signer() == k'
+                && lv(w).contains(k)' '            false
+                && lv(w).contains(k)'
 plant "a key's own end voids none of its concurrent voices" src/seat.rs '&& (g.concurrent(row, *w) || g.in_past(row, *w))' '&& false'
-plant "a key's own end of one seat voids its voices on another" src/seat.rs '&& same_class(*w, o, os.as_ref())' '&& true'
+plant "a key's own end of one seat voids its voices on another" src/seat.rs '                        && same_class(*w, o, os.as_ref(), k)' '                        && true'
 plant "a key's consent before its own end survives it" src/seat.rs '(g.concurrent(row, *w) || g.in_past(row, *w))' 'g.concurrent(row, *w)'
-plant "a key's own end voids another key's voices" src/seat.rs '                k2 == k
-                    && oo.as_ref() == Some(room)
-                    && same_class(*w, o, os.as_ref())' '                true
-                    && oo.as_ref() == Some(room)
-                    && same_class(*w, o, os.as_ref())'
+plant "a key's own end voids another key's voices" src/seat.rs '            beside.contains(&k) || (!beside.is_empty() && beside.contains(&&whose(row, k)))' '            let _ = &whose;
+            !beside.is_empty()'
 plant "a key's resignation ends another key's seats in its past" src/seat.rs 'k2 == k && oo.as_ref() == Some(room) && g.in_past(oi, *w) && (duty ||' '(k2 == k || !duty) && oo.as_ref() == Some(room) && g.in_past(oi, *w) && (duty ||'
-plant "a resignation ends the row it names only" src/seat.rs '&& (duty || same_class(*w, o, sc.s()))' '&& duty'
+plant "a resignation ends the row it names only" src/seat.rs '&& (duty || same_class(*w, o, sc.s(), k))' '&& duty'
 plant "the wrap set reads no held withdrawal: a resigner is wrapped until a count cites it (wrap_by_roster)" src/seat.rs '                SeatKind::Withdraw => {
                     if let Some(t) = r.target() {
                         wd.entry(t).or_default().push(r);' '                SeatKind::Withdraw if false => {
@@ -509,11 +548,11 @@ plant "a key's person: the key's own end is not read" src/seat.rs '            i
 plant "a key's person: an admission in the past is enough (evictions unread)" src/seat.rs '        for k in seats.holders(s.as_ref(), &o, None) {' '        let seated: BTreeSet<R::Key> = rows.iter().filter(|q| q.seat_kind() == SeatKind::Offer && q.obj().as_ref() == Some(&o)).flat_map(|q| q.to().iter().cloned()).collect();
         for k in seated.into_iter().chain(seats.holders(s.as_ref(), &o, None)) {'
 plant "a key's person: an eviction concurrent with the row is not read (rule 4)" src/seat.rs '&|g, s| !evicted_from(c, law, spec, at, g, s, k))' '&|_, _| true)'
-plant "the remover a voice of the count's receipt" src/seat.rs '    let (mem, v) = pp.count(&mem, &voices_with(qr, &p, spec), None, &[xr.signer().clone()]);
+plant "the remover a voice of the count's receipt" src/seat.rs '    let (mem, v) = pp.count_less(&mem, &voices_with(qr, &p, spec), None, &act_author(&p, law, spec, &pp, xr));
     let yes = v.iter().filter(|k| mem.contains(*k)).count();' '    let v = pp.voices(&voices(qr, &p), &mem);
-    let (mem, _) = pp.count(&mem, &voices_with(qr, &p, spec), None, &[xr.signer().clone()]);
+    let (mem, _) = pp.count_less(&mem, &voices_with(qr, &p, spec), None, &act_author(&p, law, spec, &pp, xr));
     let yes = v.len();'
-plant "the count's receipt takes the remover out by key before the base is read by person (KP-C)" src/seat.rs '    let (mem, v) = pp.count(&mem, &voices_with(qr, &p, spec), None, &[xr.signer().clone()]);' '    mem.remove(xr.signer());
+plant "the count's receipt takes the remover out by key before the base is read by person (KP-C)" src/seat.rs '    let (mem, v) = pp.count_less(&mem, &voices_with(qr, &p, spec), None, &act_author(&p, law, spec, &pp, xr));' '    mem.remove(xr.signer());
     let (mem, v) = pp.count(&mem, &voices(qr, &p), None, &[]);'
 plant "a person's keys read without its persons (a key of two persons, a revoked genesis key's devices kept)" src/seat.rs '    cand.into_iter()
         .filter(|k| pp.voice(k).as_ref() == Some(person) && !crate::key_end::revoked_at(c, k, None))' '    cand.into_iter()
@@ -626,7 +665,7 @@ plant "a forged cosigner on a concluded seat row seeds the reader's line (review
 plant "a revoked genesis key's devices keep the person's voice (the name outlives the key)" src/seat.rs '            [g] => Some(g.clone()),
             _ => None,' '            [g] if !self.revoked.contains(g) => Some(g.clone()),
             _ => None,'
-plant "an agent's key of a person's roster speaks for that person" src/seat.rs '        if self.own.contains(k) {
+plant "an agent's key of a person's roster speaks for that person" src/seat.rs '        if self.machines.contains(k) {
             return Some(k.clone());
         }' ''
 # retired in 0.7.15: "two rosters of one genesis key read as two persons" took the de-duplication out of
@@ -638,7 +677,8 @@ plant "a count of keys, not persons" src/seat.rs '        let b = self.base(base
 plant "the base read by key: a person seated by two keys is two members" src/seat.rs '        keys.iter().map(|k| self.member(k)).collect()' '        keys.clone()'
 # retired: "the lift reads the author's devices as other voices" (count_of counts a lift's voices among the members alone, and the author is
 # none of them, so the break changed no answer; "the re-seating counts the author over" holds the rule)
-plant "the fold's lift takes the author out by key before the base is read by person (KP-B)" src/seat.rs '                        let (mem, v) = pp.count(&mem, &v, None, &apart);' '                        let mem: BTreeSet<R::Key> = mem.iter().filter(|k| !apart.contains(*k)).cloned().collect();
+plant "the fold's lift takes the author out by key before the base is read by person (KP-B)" src/seat.rs '                        let (mem, v) = pp.count_less(&mem, &v, None, &less);' '                        let _ = &less;
+                        let mem: BTreeSet<R::Key> = mem.iter().filter(|k| !judged.iter().any(|x| x.signer() == *k)).cloned().collect();
                         let (mem, v) = pp.count(&mem, &v, None, &[]);'
 plant "a named key set apart by key only, not by person" src/seat.rs '                ks.push(self.member(k));
                 ks.extend(self.near.voice(k));
@@ -917,19 +957,15 @@ plant "the lift's base read at the removal's head alone" src/seat.rs '        me
 }'
 plant "rule 5 reads removals only"                   src/seat.rs 'acts.iter().copied().filter(|&a| g.row(a).conf() == Some(Conf::Group) && !own_list(a)).collect();' 'acts.iter().copied().filter(|_| false).collect();'
 plant "a contested removal takes a voice"              src/seat.rs '    let live = &d;' '    let live = &pos;'
-plant "release_by_any_holder: another holder's release lifts a withhold (G21)" src/seat.rs '                if person_at_row(p, law, spec, w, w.signer()).is_disjoint(&person_set_over(
-                    &rows,
-                    law,
-                    spec,
-                    r.signer(),
-                )) {' '                if false {'
-plant "self_release: a content's author reverses its takedown" src/seat.rs '    if !person_set_over(&mine, law, spec, r.signer()).is_disjoint(&act_target_persons(p, law, spec, t)) {' '    if false && !person_set_over(&mine, law, spec, r.signer()).is_disjoint(&act_target_persons(p, law, spec, t)) {'
+plant "release_by_any_holder: another holder's release lifts a withhold (G21)" src/seat.rs '                if person_at_row(p, law, spec, w, w.signer()).is_disjoint(&signs_on(&rows, law, spec, r, r.signer())) {' '                let _ = &rows;
+                if false {'
+plant "self_release: a content's author reverses its takedown" src/seat.rs '    if !signs_on(&mine, law, spec, r, r.signer()).is_disjoint(&act_target_persons(p, law, spec, t)) {' '    if false && !signs_on(&mine, law, spec, r, r.signer()).is_disjoint(&act_target_persons(p, law, spec, t)) {'
 plant "target_any_room: a takedown of another room's content" src/seat.rs '            if r.family_param().is_none() || cr.room().or(cr.obj()).as_ref() != Some(&obj) {' '            if r.family_param().is_none() {'
 plant "target_any_room: a marker of a key not seated in the room" src/seat.rs '    if let Some(t) = key.as_ref().filter(|_| matches!(k, SeatKind::Quarantine | SeatKind::Slashing)) {' '    if let Some(t) = key.as_ref().filter(|_| false) {'
 plant "binding_on_carrier: a new binding revives an old conferral" src/seat.rs '                        g.idx(b).is_some_and(|bi| g.in_past(bi, oi))' '                        g.idx(b).is_some_and(|bi| carriers.iter().any(|&ci| g.in_past(bi, ci)))'
 plant "agent_by_seat_only: an agent admitted as a member needs no owner" src/seat.rs '    let mut out = registered_agents(law, rows);' '    let _ = rows;
     let mut out = BTreeSet::new();'
-plant "an agent seated as a member is counted in a count's base" src/seat.rs '        out.extend(placed_at_with(p, law, spec, obj, heads, "member", true, cache));' ''
+plant "an agent seated as a member is counted in a count's base" src/seat.rs '        out.extend(roster(true));' ''
 plant "the person map recognises an agent by its seat only (a registered agent admitted as a member speaks)" src/seat.rs '    let mut out = registered_agents(law, rows);' '    let _ = rows;
     let mut out = BTreeSet::new();'
 plant "overseer_end_unread: an ex-overseer countersigns" src/seat.rs '|| !body.as_ref().is_some_and(|b| overseer_cut(g, rows.iter().copied(), ui, b, k))' '|| true'
@@ -1504,18 +1540,19 @@ plant "key kind: a voice is an agent's by the one record a row names" src/seat.r
 plant "key kind: a voice whose first room key says agent in a record that is only held owns nothing" src/seat.rs '            && !is_agent_voice(law, &by, &obj)' '            && !(is_agent_voice(law, &by, &obj) || registered_agents(law, rows.iter().copied()).contains(owner))'
 # a key's kind, by its place (0.18.0; KEY_KIND.md; check_key_kind.py PLACE_CASES, check_family_lone_admit.py 41c to 41e, check_commit.py DN.3,
 # check_agent_consent.py): a key is a machine's in a place where the row that gives it the place is its own word or has it in its past
-plant "place: a word that is only held types a seat (kind_from_held)" src/seat.rs '            list.iter()
-                .filter(|w| w.0 == oi || g.in_past(w.0, oi))
-                .fold((false, false), |(n, a), w| (n || w.1, a || w.2))' '            let _ = oi;
-            list.iter().fold((false, false), |(n, a), w| (n || w.1, a || w.2))'
-plant "place: a word in the placing row's past is not read" src/seat.rs '.filter(|w| w.0 == oi || g.in_past(w.0, oi))' '.filter(|w| w.0 == oi)'
-plant "place: the placing row's own word is not read" src/seat.rs '.filter(|w| w.0 == oi || g.in_past(w.0, oi))' '.filter(|w| g.in_past(w.0, oi))'
+plant "place: a word that is only held types a seat (kind_from_held)" src/seat.rs '            let own: Vec<&R> = cs.iter().copied().filter(|&i| i == oi || g.in_past(i, oi)).map(|i| g.row(i)).collect();' '            let own: Vec<&R> = cs.iter().map(|&i| g.row(i)).collect();'
+plant "place: a word in the placing row's past is not read" src/seat.rs '            let own: Vec<&R> = cs.iter().copied().filter(|&i| i == oi || g.in_past(i, oi)).map(|i| g.row(i)).collect();' '            let own: Vec<&R> = alloc::vec![g.row(oi)];'
+plant "place: the placing row's own word is not read" src/seat.rs '            let own: Vec<&R> = cs.iter().copied().filter(|&i| i == oi || g.in_past(i, oi)).map(|i| g.row(i)).collect();' '            let own: Vec<&R> = cs.iter().copied().filter(|&i| g.in_past(i, oi)).map(|i| g.row(i)).collect();'
 plant "place: a seat two rows give is a machine's where one of them gives one" src/seat.rs '            out = Some(out.map_or(r.kinds, |(n, a)| (n && r.kinds.0, a && r.kinds.1)));' '            out = Some(out.map_or(r.kinds, |(n, a)| (n || r.kinds.0, a || r.kinds.1)));'
-plant "place: a founding's signers are typed by a word that is only held" src/seat.rs '    let recs = key_records(law, p.rows().chain(core::iter::once(r)));
-    signers(r).iter().all(|k| not_a_person::<R>(&recs, k))' '    let recs = key_records(law, p.graph().rows().iter().copied());
-    signers(r).iter().all(|k| not_a_person::<R>(&recs, k))'
-plant "place: an infrastructure founding's listed keys are typed by a word that is only held" src/seat.rs '    let recs = key_records(law, p.rows().chain(core::iter::once(r)));
-    r.to().iter().any(' '    let recs = key_records(law, p.graph().rows().iter().copied());
+plant "place: a founding's signers are typed by a word that is only held" src/seat.rs '    let own: Vec<&R> = p.rows().chain(core::iter::once(r)).collect();
+    let recs = placed_records(law, &own, r);
+    signers(r).iter().all(' '    let own: Vec<&R> = p.graph().rows().to_vec();
+    let recs = placed_records(law, &own, r);
+    signers(r).iter().all('
+plant "place: an infrastructure founding's listed keys are typed by a word that is only held" src/seat.rs '    let own: Vec<&R> = p.rows().chain(core::iter::once(r)).collect();
+    let recs = placed_records(law, &own, r);
+    r.to().iter().any(' '    let own: Vec<&R> = p.graph().rows().to_vec();
+    let recs = placed_records(law, &own, r);
     r.to().iter().any('
 plant "place: the holder of a deferral seat is typed by a word that is only held" src/seat.rs '            let agent_key = self.kinds_of(DEFERRAL_SCOPE, &o, k).1' '            let agent_key = registered_agents(self.law, self.c.cs().iter().map(|&q| self.c.g.row(q))).contains(k)'
 plant "place: the holder of a deferral seat is never an agent's by its place" src/seat.rs '            let agent_key = self.kinds_of(DEFERRAL_SCOPE, &o, k).1' '            let agent_key = false'
@@ -1526,41 +1563,132 @@ plant "place: a key added to a list by its one-day path takes its place from the
 plant "place: a family's lone admission takes its place from the landing, not the proposal" src/seat.rs '                    kinds: kat(g.row(w.opener), k), // the place is given by the proposal' '                    kinds: kat(g.row(i), k), // the place is given by the proposal'
 plant "place: the members cache does not tell a seat's holders from its machine places" src/seat.rs 'let key = (hs, own, void, obj.clone(), how.tag(scope));' 'let key = (hs, own, void, obj.clone(), String::from(scope));'
 plant "place: an agent's removal from a member's seat is read by a word that is only held (removal_by_held_word)" src/agent_consent.rs '(s.as_ref() == "member" && agent_member(qi))' '(s.as_ref() == "member" && (agent_member(qi) || seat::agent_keys(self.c, self.law, self.spec).contains(k)))'
-plant "place: a key the room has seated as a machine speaks for the person whose list names it (seated_agent_speaks)" src/seat.rs '        if !devices.is_empty() {' '        if false {'
+# who a key is in a room, one reading (0.19.0; KEY_IN_ROOM.md; check_key_in_room.py, check_worlds.py). The breaks of 0.18.0 that named one place each (a count, a lift, a
+# receipt, a lone act, an election, a window, the moderation readings) are these now: every place asks the same function
+plant "key in a room: a key the room has seated signs every row as the person whose list names it (seated_agent_speaks)" src/seat.rs '        && room_of_row(law, &get, row).is_some_and(|o| machine_seated_in(near, law, spec, &o, k))
+}' '        && room_of_row(law, &get, row).is_some_and(|o| machine_seated_in(near, law, spec, &o, k))
+        && false
+}'
+plant "key in a room: a key the room has seated is its person's voice in every count (seated_agent_speaks)" src/seat.rs '            self.seated = machine_seated_keys(near, law, spec, room, None);' '            let _ = machine_seated_keys(near, law, spec, room, None);'
+plant "key in a room: a row that names somebody else than its signer signs as stands (named_author_unread)" src/seat.rs '        k == row.signer() && party_of(signs, k).as_ref() != Some(a) && room_of_row(law, get, row).is_some()' '        false && k == row.signer() && party_of(signs, k).as_ref() != Some(a) && room_of_row(law, get, row).is_some()'
+plant "key in a room: a counted row's author is not read by its count (named_author_unread)" src/seat.rs '                .filter(|r| r.author().is_some_and(|a| self.voice(r.signer()).as_ref() != Some(a)))' '                .filter(|_| false)'
+plant "key in a room: an answer's author is not read by its window (named_author_unread)" src/window.rs '        v.filter(|v| stated.is_none_or(|a| a == v))' '        let _ = stated;
+        v'
+plant "key in a room: a seated key votes for the member's seat that names it (seated_unlisted_votes)" src/seat.rs '        if self.seated.contains(k) {
+            return None;
+        }' ''
+plant "key in a room: a member's seat of a key the room has also seated as a machine is in no base of a count (both_seats_out_of_base)" src/seat.rs '        for k in roster(false) {
+            out.remove(&k);
+        }' '        let _ = roster(false);'
+plant "key in a room: nor in the base of a window (both_seats_out_of_base)" src/seat.rs '        for k in seats.roster_keys(obj, false) {
+            machines.remove(&k);
+        }' ''
+plant "key in a room: an objection is read at the lift that names it, not at its own row (vote_read_at_count)" src/seat.rs '            let near: Vec<&R> = p.rows().filter(|q| p.past(q.id(), c.id())).collect();
+            let back' '            let near: Vec<&R> = p.rows().collect();
+            let back'
+plant "key in a room: a ballot is read at the acceptance, not at its own row (vote_read_at_count)" src/seat/vote/count.rs '        let near: Vec<&R> = p.iter().copied().filter(|&q| self.c.g.in_past(q, x)).map(|q| self.row(q)).collect();
+        if !crate::seat::votes_as_person(' '        let near: Vec<&R> = p.iter().map(|&q| self.row(q)).collect();
+        if !crate::seat::votes_as_person('
+plant "key in a room: an objection its person took back is a voice of the lift (withdrawn_objection_counts)" src/seat.rs '            if votes_as_person(&near, law, spec, c) && !p.rows().any(|w| back(&w)) {' '            let _ = back;
+            if votes_as_person(&near, law, spec, c) {'
+plant "key in a room: an answer is taken back only under the key that signed it (ballot_back_by_key)" src/window.rs '    let taken_by = |w: &R, a: &R| seat::same_author(x.rows, x.past, law, spec, w, a);' '    let taken_by = |w: &R, a: &R| w.signer() == a.signer();'
+plant "key in a room: a person's leaving ends only the seats of the key that signed it (leaving_by_signing_key)" src/seat.rs '        out.extend(seats.into_iter().filter(|k| !signs.contains(*k) && theirs(k)).cloned());' '        let _ = &seats;'
+plant "key in a room: a person's leaving ends their listed agent's seat too (leaving_both_kinds)" src/seat.rs '                    && machine_place(law, &by, &in_past, o, k) == machine_left.contains(&w);' '                    || machine_place(law, &by, &in_past, o, k) == machine_left.contains(&w);'
+plant "key in a room: the consent to a machine's seat is read by the lists (machine_consent_by_list)" src/seat.rs '    if row.seat_kind() == SeatKind::Accept && k == row.signer() && row.scope().is_some_and(|s| s.as_ref() == AGENT) {
+        return true;
+    }' ''
+plant "key in a room: a key the family has seated as an agent acts by the member's seat that names it (machine_uses_member_seat)" src/seat.rs '    if person && pers.seated.contains(k) {' '    if false && person && pers.seated.contains(k) {'
+plant "key in a room: a seated key puts an admission forward (machine_uses_member_seat)" src/seat.rs '        !pers.seated.contains(pr.signer())
+            && ' '        true
+            && '
+plant "key in a room: any word of a key in the seating row's past types its seat (any_word_types_seat)" src/seat.rs '    if kind.is_none() || is_self_kind(kind) {
+        return Some(said);
+    }' '    if kind.is_some() || kind.is_none() {
+        return Some(said);
+    }'
+plant "key in a room: a silent row seats a person whatever the held records say (silent_row_person)" src/seat.rs '    held.or((said != (false, false)).then_some(said))' '    (said != (false, false)).then_some(said)'
+plant "key in a room: what the host says of a held record is read beside a first record in the row's past (silent_fact_over_records)" src/seat.rs '    if !firsts.is_empty() {
+        let all = firsts' '    if !firsts.is_empty() && r.held_kinds(k).is_none() {
+        let all = firsts'
+plant "key in a room: what the host says of a held record is read for a place on a list of keys (silent_fact_on_list)" src/seat.rs '    if kind.is_none() || is_self_kind(kind) {
+        return Some(said);' '    if kind.is_none() || is_self_kind(kind) {
+        return Some(or(said, r.held_kinds(k).unwrap_or_default()));'
+plant "a proposer's withdrawal of its request to add a key must name the list's head (request_withdrawal_needs_head)" src/seat.rs 'if request || !community(&by, &room) {' 'if false && request || !community(&by, &room) {'
+plant "key in a room: a linked voice takes a seat that was given to a name (linked_voice_takes_seat)" src/seat.rs 'b.iter().find(|m| self.seat_of(m) == x).cloned()' 'b.iter().find(|m| self.far.as_ref().is_some_and(|f| f.member(m) == x)).cloned()'
+plant "window: the opener's withdrawal of its own row is no answer that says so (plain_withdrawal_unread)" src/window.rs '        None => q.seat_kind() == SeatKind::Withdraw && q.target() == Some(o.id()) && seat::signed_by(o, q.signer()),' '        None => false,'
+plant "window: a withdrawal of the opener by another key is heard (plain_withdrawal_any)" src/window.rs '        None => q.seat_kind() == SeatKind::Withdraw && q.target() == Some(o.id()) && seat::signed_by(o, q.signer()),' '        None => q.seat_kind() == SeatKind::Withdraw && q.target() == Some(o.id()),'
+plant "key in a room: an invitation or a reply is taken back only under the key that signed it (reply_back_by_key, proposal_back_by_key)" src/seat.rs '.filter(takes).any(|w| same_author(&near, &past, law, spec, w, q))' '.filter(takes).any(|w| { let _ = (&near, &past, law, spec); w.signer() == q.signer() })'
+plant "key in a room: an answer over a person's own list is taken back by another device (list_answer_back_by_person)" src/seat.rs '    if over.is_some_and(|o| is_self_kind(kind_of(law, &get, &o))) {
+        return s == k;' '    if false && over.is_some_and(|o| is_self_kind(kind_of(law, &get, &o))) {
+        return s == k;'
+plant "key in a room: a stated agent's scope is believed over a person's clean records (stated_scope_believed)" src/seat.rs 'if w.as_ref() == AGENT && g.idx(oid).and_then(|i| said_of(i, k)) == Some((false, false)) =>' 'if false && w.as_ref() == AGENT && g.idx(oid).and_then(|i| said_of(i, k)) == Some((false, false)) =>'
+plant "key in a room: the author of a judged act is who the key is at the count, not at the act (author_at_count)" src/seat.rs '        for k in person_at_row(p, law, spec, x, x.signer()) {' '        for k in pers.apart_keys(core::slice::from_ref(x.signer())) {'
+plant "key in a room: the person whose list names a machine is set apart with it (named_key_by_list)" src/seat.rs '            if !self.keys && !self.seated.contains(k) {' '            if !self.keys {'
+plant "key in a room: the fold counts over the author of a removal that binds an admission (fold_binding_unread)" src/seat.rs '                    (removal_binding(&p, self.law, self.spec, Some(&members)), voices_with(r, &p, self.spec))' '                    (Vec::new(), voices_with(r, &p, self.spec))'
+plant "key in a room: who signed a leaving is read over the heads' rows alone (signed_over_head_rows)" src/seat.rs '    if todo.is_empty() {
+        return sc;
+    }
+    let list' '    if todo.len() < usize::MAX {
+        return sc;
+    }
+    let list'
+plant "key in a room: a leaving in a row's past is read by its own past alone, a removal of its device beside it unread (leaving_by_own_past)" src/seat.rs '        if beside {
+            let set = held' '        if false && beside {
+            let set = held'
+plant "key in a room: a yes beside its giver's own leaving is void by key alone (own_void_by_key)" src/seat.rs '            beside.contains(&k) || (!beside.is_empty() && beside.contains(&&whose(row, k)))' '            let _ = &whose;
+            beside.contains(&k)'
+plant "key in a room: an affiliation's later seating of its officer's device makes an earlier countersign an outside one (countersign_seat_held)" src/seat.rs '            over.seen(&near, law, spec, &obj, Some(u))' '            over.seen(h, law, spec, &obj, Some(u))'
+# 0.19.0: a list of keys ends only a key it has had; whose a seat is, is read at the row that gives it; a reading of a key's place leaves out that key's ends and no others
+plant "key in a room: a list removes a key it never had (stranger_evicts)" src/seat.rs '        .filter(|(e, obj, _)| list_had(c, law, spec, *e, obj, k))' '        .filter(|(e, obj, _)| list_had(c, law, spec, *e, obj, k) || true)'
+plant "key in a room: a key that was only offered a place counts as one the list had" src/seat.rs '    if !rows.iter().any(|q| q.to().contains(k) || q.adds().is_some_and(|a| a.contains(k))) {
+        return false;
+    }' '    return rows.iter().any(|q| q.to().contains(k) || q.adds().is_some_and(|a| a.contains(k)));
+    #[allow(unreachable_code)]'
+plant "key in a room: an addition after the removal counts as one before it" src/seat.rs '    let before = || c.cs().iter().copied().filter(|&q| q != e && !g.in_past(e, q)).map(|q| g.row(q));' '    let before = || c.cs().iter().copied().filter(|&q| q != e).map(|q| g.row(q));'
+plant "key in a room: a seat goes with the key that the list removed (seat_goes_with_key)" src/seat.rs '            Some(o @ Obj::Row(_)) if !keys => seats_given(rows, law, spec, o, &near, kv),' '            Some(o @ Obj::Row(_)) if !keys && false => seats_given(rows, law, spec, o, &near, kv),'
+plant "key in a room: a machine's seat says whose the key's member's seat is" src/seat.rs 'filter(|q| q.to().contains(k) && !machine_place(law, &by, &in_past, *q, k)).collect();' 'filter(|q| { let _ = machine_place(law, &by, &in_past, *q, k); q.to().contains(k) }).collect();'
+plant "key in a room: an earlier stay says whose a later seat is" src/seat.rs '.filter(|s| !mine.iter().any(|q| past(s, q))).collect();' '.filter(|s| !mine.iter().any(|q| past(q, s))).collect();'
+plant "key in a room: whose a seat is reads the key's ends too" src/seat.rs '                let read = |q: &&R| !own(q) && (!ends_of_key(&get, *q, k) || past(q, s));' '                let read = |q: &&R| !own(q) && (!ends_of_key(&get, *q, k) || past(q, s) || true);'
+plant "key in a room: the call group reads whose a seat is by the list as it stands" src/mls.rs 'Persons::over(rows, law, spec, Some(room), kv).base(&by_list)' 'Persons::over(rows, law, spec, None, kv).base(&by_list)'
+plant "key in a room: an election reads whose a seat is by the list as it stands" src/seat/vote/count.rs '        let pp = Persons::over(&pn, self.law, self.spec, Some(obj), self.kv());' '        let pp = Persons::over(&pn, self.law, self.spec, None, self.kv());'
+plant "key in a room: a leaving ends the seat that names the signing key, whosever it is (leaving_of_named_key)" src/seat.rs 'signs.iter().filter(|k| !seats.contains(*k) || theirs(k)).cloned().collect();' 'signs.iter().filter(|k| !seats.contains(*k) || theirs(k) || true).cloned().collect();'
+plant "key in a room: whose seat a leaving ends is read over the leaving's own past alone" src/seat.rs '        read.get_or_init(|| seats_read(&rows, law, spec, &room, held.is_none())).seat_of(k) == v' '        read.get_or_init(|| seats_read(&past, law, spec, &room, held.is_none())).seat_of(k) == v'
+plant "key in a room: a list that names a key beside its own leaving takes the leaving (named_itself_by_list)" src/seat.rs '        return if own { near } else { BTreeSet::new() };' '        return if false && own { near } else { BTreeSet::new() };'
+plant "key in a room: and the seat it leaves" src/seat.rs '                && k == w.signer()
+' '                && false && k == w.signer()
+'
+plant "key in a room: a row that names its person, the list not in its past, is nobody's for a reader who holds the list" src/seat.rs '    let bare = near.len() <= 1;' '    if near.is_empty() { return near; }
+    let bare = near.len() <= 1;'
+plant "key in a room: a key that its list removed signs as nobody, also for a seat of its own" src/seat.rs '        out = if first { BTreeSet::new() } else { core::iter::once(k.clone()).collect() };' '        out = if first || true { BTreeSet::new() } else { core::iter::once(k.clone()).collect() };'
+plant "key in a room: a resignation that a keeps row cites is its signing key's (keeps)" src/seat.rs 'pp.base(&who()).intersection(&mine)' 'pp.base(&{ let _ = &who; own_signs(q) }).intersection(&mine)'
+plant "key in a room: a seat is another person's although the key had a name of its own when it was given" src/seat.rs '        let whose = if rows.iter().any(|q| own(q) && last.iter().any(|s| past(q, s))) {' '        let whose = if false && rows.iter().any(|q| own(q) && last.iter().any(|s| past(q, s))) {'
+plant "key in a room: a first record the key signs beside its seat takes the seat (own_record_takes_seat)" src/seat.rs '        let own = |q: &R| q.signer() == k && self_founding(law, q);' '        let own = |q: &R| q.signer() == k && self_founding(law, q) && last.iter().any(|s| past(q, s));'
+plant "key in a room: a seat is read again only where the key came off a list, not where a second list names it" src/seat.rs 'gs.len() > 1 && near.named(k).len() > 1)' 'gs.len() > 1 && near.named(k).len() > 99)'
+plant "key in a room: a record that is only held decides before the person's list (held_record_over_list)" src/seat.rs '    if held.is_some_and(|(n, a)| n || a) && listed_as_person(law, own, r, k) {' '    if false && held.is_some_and(|(n, a)| n || a) && listed_as_person(law, own, r, k) {'
+plant "key in a room: a place the list took back in that past still decides" src/seat.rs '            && !own.iter().any(|e| ends_of_key(&get, *e, k) && over(e) && !past(e, a))' '            && !own.iter().any(|e| ends_of_key(&get, *e, k) && over(e) && !past(e, a) && false)'
+plant "key in a room: a place the list gave with the key's agent record in view decides too" src/seat.rs '        place_reading(law, &before, a, k).unwrap_or_default() == (false, false)' '        place_reading(law, &before, a, k).is_some()'
+plant "key in a room: a place that a rotation hands on is none the list gave (rotated_place_unread)" src/seat.rs 'filter(|(old, new)| *new == j && !seen.contains(old)).map(|x| x.0)' 'filter(|(old, new)| *new == j && !seen.contains(old) && false).map(|x| x.0)'
+plant "list of keys: a rule's links leave every removal out, and what the list built on one (list_ends_all_left_out)" src/seat.rs '        for q in rows {
+            if self.ids' '        for q in rows.into_iter().filter(|q| q.seat_kind() != SeatKind::Unseat) {
+            if self.ids'
+plant "list of keys: a rule's links read a removal beside the row for the key it removes" src/seat.rs '            rosters_less_ends(rows, law, spec, &|q| held.contains(q.id()))' '            rosters_less_ends(rows, law, spec, &|q| held.contains(q.id()) || true)'
+plant "list of keys: what a past holds of the links' removals is no part of the kept answer" src/seat.rs '        let part = |q: &&&R| !self.ids.contains(q.id()) || ends_key(&get, **q);' '        let part = |q: &&&R| !self.ids.contains(q.id()) || ends_key(&get, **q) && false;'
+plant "list of keys: a window's answer is read with every removal left out (list_ends_all_left_out)" src/window.rs '        let unseen = ends.iter().filter(|e| seat::ends_of_key(&get, **e, k) && !(x.past)(e.id(), rid));' '        let unseen = ends.iter().filter(|e| { let _ = (&get, k); !(x.past)(e.id(), rid) });'
+plant "list of keys: an opener and a held row are read with every removal left out (list_ends_all_left_out)" src/window.rs '(!seat::ends_of_key(&get, *q, k) || past(q.id(), r.id()))' '(!is_end_row(*q, &by) || past(q.id(), r.id()))'
+plant "list of keys: whose key it ever was is read with every removal left out (list_ends_all_left_out)" src/seat.rs 'filter(|q| known(q) || !ends_of_key(&get, *q, k)).collect();' 'filter(|q| known(q) || !ends_key(&get, *q)).collect();'
+plant "call group: a key whose machine's seat has ended is a device of the person whose list names it (ended_machine_leaf)" src/mls.rs '        if !own && *was.entry(d.clone())' '        if false && !own && *was.entry(d.clone())'
+plant "call group: who is seated before the Commit is read at the heads alone (seated_by_heads_alone)" src/mls.rs '    let named: Vec<usize> = heads.iter().chain(names).filter_map(|i| c.g.idx(i)).collect();' '    let named: Vec<usize> = heads.iter().filter_map(|i| c.g.idx(i)).collect();'
 plant "place: a key's own laying down of its machine's seat gives it the person's voice there (seated_end_gives_voice)" src/seat.rs '                near.iter().copied().filter(|x| x.seat_kind() != SeatKind::Withdraw || past(x.id(), q.id())).collect();' '                near.iter().copied().collect();'
 plant "place: a seated key's resignation, which names no target, gives it the person's voice there (seated_resignation_read)" src/seat.rs '                near.iter().copied().filter(|x| x.seat_kind() != SeatKind::Withdraw || past(x.id(), q.id())).collect();' '                near.iter().copied().filter(|x| !(x.seat_kind() == SeatKind::Withdraw && x.target() == Some(q.id()))).collect();'
 plant "place: a removal of a machine's seat gives the removed key the person's voice there (seated_end_gives_voice)" src/seat.rs '            let heads = [q.id().clone()];' '            let heads: Vec<R::Id> = kept.iter().filter(|x| seating(x) || (x.seat_kind() == SeatKind::Unseat && x.obj().as_ref() == Some(room))).map(|x| x.id().clone()).collect();'
-plant "place: a key the room has seated as a machine is a member beside its person, with a vote for that seat (seated_key_own_seat)" src/seat.rs '        self.near.member(k) // (by the list, also for a key the room has seated as a machine)' '        if self.seated.contains(k) { k.clone() } else { self.near.member(k) }'
-plant "place: the host's answer finds no key that a room has seated as a machine" src/seat.rs '    machine_seated_keys(rows, law, spec, room, &only).contains(key)' '    machine_seated_keys(rows, law, spec, room, &only).contains(key) && false'
-plant "place: a seated key is its person's voice in the seat rule's count (seated_agent_speaks)" src/seat.rs '        Persons::over_in(&rows, law, spec, Some(&obj), kv_of::<R, _>(spec), cache).with_seats(&rows, law, spec, &obj);' '        Persons::over_in(&rows, law, spec, Some(&obj), kv_of::<R, _>(spec), cache);'
-plant "place: a seated key is its person's voice in a lift's count (seated_agent_speaks)" src/seat.rs '        let (mem, v) = pp.count(&mem, &v, None, &[author]);' '        let (mem, v) = Persons::over_in(&rows, law, spec, Some(&obj), kv_of::<R, _>(spec), cache).count(&mem, &v, None, &[author]);'
-# NOT CAUGHT at 0.18.0, held out of the list until a case tells it apart: the count that amends a record over two concurrent seating rows
-# reads a seated key as itself like every count (the same call as the seat rule's count, which is caught), and no case has such a key among
-# that count's voices. It goes back in with the one reading of a key in a room (the release after).
-# plant "place: a seated key is its person's voice in the count that amends a record over two seating rows (seated_agent_speaks)" src/seat.rs '            return pp.count(&common, &v, Some(&vot), &[]).1.len() >= m;' '            return Persons::over_in(&rows, law, spec, Some(&obj), kv_of::<R, _>(spec), cache).count(&common, &v, Some(&vot), &[]).1.len() >= m;'
-plant "place: a seated key is its person's voice in a count's receipt (seated_agent_speaks)" src/seat.rs '    let (mem, v) = pp.count(&mem, &voices_with(qr, &p, spec), None, &[xr.signer().clone()]);' '    let (mem, v) = Persons::over_in(&rows, law, spec, Some(&obj), kv_of::<R, _>(spec), Some(cache)).count(&mem, &voices_with(qr, &p, spec), None, &[xr.signer().clone()]);'
-# Held out at 0.18.0: no scene reaches the merge's own count with this. Where a member who voted is removed beside the row, the seats' recount of
-# that row (which reads a seated key as itself, and is caught) drops the row before the merge counts it; seven things standing beside an admission
-# were tried on the model and on the crate, and they agree on all of them (check_room_keys.py "the fold: ..." keeps the one that tells the readings apart).
-# plant "place: a seated key is its person's voice in the fold's count (seated_agent_speaks)" src/seat.rs '                            Some(room) => pp.with_seats(&rows, self.law, self.spec, &room),' '                            Some(_) => pp,'
-plant "place: a seated key keeps a row as its person (seated_agent_speaks)" src/seat.rs '        Persons::over_in(&rows, law, spec, Some(&obj), kv_of::<R, _>(spec), None).with_seats(&rows, law, spec, &obj);' '        Persons::over_in(&rows, law, spec, Some(&obj), kv_of::<R, _>(spec), None);'
-plant "place: a seated key acts for its person (seated_agent_speaks)" src/seat.rs '    acts_by(&Persons::over(&rows, law, spec, Some(obj), kv_of::<R, _>(spec)).with_seats(&rows, law, spec, obj), k, base)' '    acts_by(&Persons::over(&rows, law, spec, Some(obj), kv_of::<R, _>(spec)), k, base)'
-plant "place: a seated key signs a duty holder's lone act as its person (seated_agent_speaks)" src/seat.rs '        &Persons::over_in(&rows, law, spec, Some(obj), kv_of::<R, _>(spec), cache).with_seats(&rows, law, spec, obj),' '        &Persons::over_in(&rows, law, spec, Some(obj), kv_of::<R, _>(spec), cache),'
-plant "place: a seated key receipts a lone act as the duty holder whose list names it (seated_agent_speaks)" src/seat.rs '                if machine_seated_in(&near, law, spec, &obj, qr.signer()) {' '                if false {'
-# Held out at 0.18.0, no case can catch it: an act that a key the room has seated as a machine signs concludes nothing (an outside voice on the act
-# that is no eligible countersigner), so a later reader never asks this reading of an act that concluded. The rule's own reading of a countersign has
-# a case and is caught ("a seated key acts for its person").
-# plant "place: a seated key countersigns an act as its person (seated_agent_speaks)" src/seat.rs '        held.map(|h| Persons::over(h, law, spec, Some(o), kv_of::<R, _>(spec)).with_seats(&near, law, spec, o))' '        held.map(|h| Persons::over(h, law, spec, Some(o), kv_of::<R, _>(spec)))'
-plant "place: a seated key is its person in the moderation readings (seated_agent_speaks)" src/seat.rs '    Persons::over(&rows, law, spec, Some(obj), kv_of::<R, _>(spec)).with_seats(&rows, law, spec, obj)' '    Persons::over(&rows, law, spec, Some(obj), kv_of::<R, _>(spec))'
+plant "place: a key the room has seated as a machine is a member beside its person, with a vote for that seat (seated_key_own_seat)" src/seat.rs '        self.given.get(k).cloned().unwrap_or_else(|| self.near.member(k)) // (by the list, also for a key the room has seated as a machine)' '        if self.seated.contains(k) { k.clone() } else { self.given.get(k).cloned().unwrap_or_else(|| self.near.member(k)) }'
+plant "place: the host's answer finds no key that a room has seated as a machine" src/seat.rs '    machine_seated_keys(rows, law, spec, room, Some(&only)).contains(key)' '    machine_seated_keys(rows, law, spec, room, Some(&only)).contains(key) && false'
 plant "place: a seated key acts as its person where two keys are asked whether they are one person (seated_agent_speaks)" src/seat.rs '        let seated = self.seated.contains(k); // (a key the room has seated as a machine acts as itself)' '        let seated = false;'
-plant "call group: a machine's seat is read by the list, its lister a person of the roster and its own vouch not live (machine_seat_by_list)" src/mls.rs '    machines.retain(|k| roster.contains(k));' '    machines.clear();'
+plant "call group: a machine's seat is read by the list, its lister a person of the roster and its own vouch not live (machine_seat_by_list)" src/mls.rs '    machines.retain(|k| roster.contains(k) && (agents.contains(k) || !both.contains(k)));' '    let _ = (&agents, &both);
+    machines.clear();'
 plant "call group: the leaf of a machine's seat is ended by a list's eviction of the key" src/mls.rs '        let own = machines.contains(m) && d == m;' '        let own = false && machines.contains(m) && d == m;'
-plant "place: a seated key casts its person's ballot in a moderator election (seated_agent_speaks)" src/seat/vote/count.rs '        let pp = Persons::over(&pn, self.law, self.spec, None, self.kv()).with_seats(&pn, self.law, self.spec, obj);' '        let pp = Persons::over(&pn, self.law, self.spec, None, self.kv());'
-plant "place: a seated key signs the rows of an election's window as its person (seated_agent_speaks)" src/seat/vote/count.rs '        let pp = Persons::over(&pn, self.law, self.spec, None, self.kv()).with_seats(&pn, self.law, self.spec, &e.room);' '        let pp = Persons::over(&pn, self.law, self.spec, None, self.kv());'
-plant "place: a seated key declines an election for its person, beside the acceptance (seated_agent_speaks)" src/seat/vote/count.rs '        let pp = Persons::over(&rnp, self.law, self.spec, None, self.kv()).with_seats(&rnp, self.law, self.spec, &obj);' '        let pp = Persons::over(&rnp, self.law, self.spec, None, self.kv());'
 plant "place: a seating that arrives later takes an earlier answer's voice in a window (seated_any_row_held)" src/window.rs '        let near: Vec<&R> = x.rows.iter().copied().filter(|q| q.id() == rid || (x.past)(q.id(), rid)).collect();' '        let near: Vec<&R> = x.rows.to_vec();'
 plant "place: a seated key answers a window as its person (seated_agent_speaks)" src/window.rs '            Some(p) if p != *k && seated_at(rid, k) => Some(k.clone()),' '            Some(p) if p != *k && seated_at(rid, k) => Some(p),'
-plant "place: a seated key is its person where a window reads one row's voice (seated_agent_speaks)" src/window.rs '    let at_r = seat::Persons::over(&rs, law, spec, Some(obj), kv).with_seats(&near, law, spec, obj);' '    let at_r = seat::Persons::over(&rs, law, spec, Some(obj), kv);'
 plant "place: an owner's kind is read wherever its word is held, not at the binding" src/seat.rs '            Some(a) => read(&mut rows.iter().chain(gate.iter()).copied()).contains(a),' '            Some(_) => true,'
 plant "place: a user record with the key's own machine word in its past is a registration (user_record_after_word_counts)" src/seat.rs '            && !late.contains(q.id())' ''
 plant "place: a user record of a key gives no term wherever a machine's record of it is held (machine_user_record_held)" src/key_end.rs 'machine.iter().any(|&m| c.g.in_past(m, *i))' '{
@@ -1573,7 +1701,7 @@ plant "place: a list with several first records takes its kind from the one with
 plant "place: the seats at a row's heads read only the first record a row names (first_records_by_name)" src/seat.rs '            || first_record(q)
             || g.row(q).seat_kind() == SeatKind::Withdraw' '            || g.row(q).seat_kind() == SeatKind::Withdraw'
 plant "place: a list change's standing reads only the first record it names (first_records_by_name)" src/seat.rs 'rows.iter().copied().filter(|&x| anc.contains(&x) || first_record(x)).collect()' 'rows.iter().copied().filter(|&x| anc.contains(&x)).collect()'
-plant "place: a member whose seat is an agent's place is counted in a window's base" src/seat.rs '    let member_places = if list { BTreeSet::new() } else { seats.placed("member", obj, true) };' '    let member_places: BTreeSet<R::Key> = BTreeSet::new();'
+plant "place: a member whose seat is an agent's place is counted in a window's base" src/seat.rs '        machines.extend(seats.roster_keys(obj, true));' ''
 plant "place: a key whose place on a list is a machine's is counted in a window over the list" src/seat.rs '                out.extend(seats.placed(own.as_ref().map_or(*scope, |w| w.as_ref()), obj, false));' ''
 # NOT CAUGHT at 0.18.0, and so held out of the list (an issue of its own is filed at the 0.18.0 tag): the break below. The window lane
 # reads the seats at a window's heads with every first record of a list among the rows it is given (`rows_at_heads`), as the two other
@@ -1581,24 +1709,20 @@ plant "place: a key whose place on a list is a machine's is counted in a window 
 # where the heads' own past holds none but a first record that says `node` or `agent` while another first record is among the rows, and
 # in the worlds tried a one-day request over such a list concludes nothing for another reason. To cover in the release that reworks first
 # records, where the three copies become one function.
-# plant "place: the seats at a window's heads read only the first record a row names (first_records_by_name)" src/seat.rs '                    || first_record(q)
-#                     || q.seat_kind() == SeatKind::Withdraw' '                    || q.seat_kind() == SeatKind::Withdraw'
+# plant "place: the seats at a window's heads read only the first record a row names (first_records_by_name)" src/seat.rs 'at(q) || first_record(q) ||' 'at(q) ||'
 plant "place: a node's seat is counted in a window's base" src/seat.rs '    for sc in [AGENT, NODE] {
         if has(sc) {
             machines.extend(seats.holders(sc, obj, None));' '    for sc in [AGENT] {
         if has(sc) {
             machines.extend(seats.holders(sc, obj, None));'
-plant "place: an agent's seat is given to a key that holds a person's seat in the room (agent_seat_over_person)" src/seat.rs '                && person_seated(p, law, spec, r, cache)' '                && false
-                && person_seated(p, law, spec, r, cache)'
 plant "next names: the list's other first records are not named (next_names_first_records_left_out)" src/seat.rs '                if !in_past(i) && founding_family(law, g.row(i)).as_ref() == Some(&family) {' '                if false && !in_past(i) && founding_family(law, g.row(i)).as_ref() == Some(&family) {'
 plant "next names: a list named by a first record that is not its head has no tips" src/seat.rs '    let obj = &seats.al(obj);
     let over_list =' '    let obj = &obj.clone();
     let over_list ='
-plant "place: the rows-only reading takes a word from any row given, in the placing row's past or not" src/seat.rs '        .filter(|q| g.idx(q.id()).is_some_and(|i| i == at || g.in_past(i, at)))
-        .filter_map(|q| word_of(law, *q))' '        .filter(|q| g.idx(q.id()).is_some_and(|i| i == at || g.in_past(i, at) || true))
-        .filter_map(|q| word_of(law, *q))'
-# (no plant for the pass a host of 0.17.0 made between its two: `Links::ends_only` reads nothing, and tests/key_kind.rs holds a pass made with
-# it equal to the pass before; none for a key whose place is a machine's on one list and a person's on another, which no case has)
+plant "place: the rows-only reading takes a word from any row given, in the placing row's past or not" src/seat.rs '        uniq.iter().copied().filter(|q| g.idx(q.id()).is_some_and(|i| i == at || g.in_past(i, at))).collect();
+    place_reading(' '        uniq.iter().copied().filter(|q| g.idx(q.id()).is_some_and(|i| i == at || g.in_past(i, at) || true)).collect();
+    place_reading('
+# (none for a key whose place is a machine's on one list and a person's on another, which no case has)
 # whom a room's key reached, and who may mint (0.16.2; check_epoch.py's and check_key_grant.py's plants)
 plant "who got a key: the minter itself is not asked" src/epoch.rs '    !entitled(&mint.minter) || read.peek()' '    read.peek()'
 plant "who got a key: a forward is not read" src/epoch.rs '.filter(|g| by_minter(**g) || g.signer().is_some_and(entitled)).peekable();' '.filter(|g| by_minter(**g)).peekable();'
@@ -1660,7 +1784,7 @@ plant "an owner's delegation to its own key confers" src/seat.rs '    if owner =
         return None;
     }'
 plant "members at a row read at the row, not its head" src/seat.rs 'let heads: Vec<R::Id> = g.row(i).head().to_vec();' 'let heads: Vec<R::Id> = alloc::vec![row.clone()];'
-plant "members at a row take the member seats only" src/seat.rs '    out.extend(members_at(&past, law, spec, room, &heads, AGENT));' '    let _ = AGENT;'
+plant "members at a row take the member seats only" src/seat.rs '    out.extend(members_at(&past, law, spec, room, heads, AGENT));' '    let _ = AGENT;'
 plant "members at a row take node seats in any community" src/seat.rs '    if kind_of(law, &|x: &R::Id| g.idx(x).map(|j| g.row(j)), room) == Some(CommunityKind::Infrastructure) {' '    if true {'
 plant "a conferral naming no under stands on nothing" src/seat.rs '} else if let Some(hit) = authored_under(law, spec, &by, &held, o) {' '} else if let Some(hit) = authored_under(law, spec, &by, &held, o).filter(|_| false) {'
 plant "live holders read no revocation" src/seat.rs '    let mut hs = Seats::new(c, law, spec, None).holders(s, o, None);
@@ -1706,8 +1830,10 @@ plant "a spent acceptance admits again" src/seat.rs '&& q.names().contains(a.id(
 plant "a proposal's emitter is not asked to be a member" src/seat.rs '    if !vouched {' '    if false {'
 plant "a proposal naming nobody admits" src/seat.rs 'if pr.to() != core::slice::from_ref(k) {' 'if pr.to().iter().any(|x| x != k) {'
 plant "a decline of the proposal is unread" src/seat.rs 'let declined = reply_held(g, rows, law, spec, k, pid, SeatKind::Decline);' 'let declined = false;'
-plant "a reply's withdrawal by its key is unread" src/seat.rs 'w.seat_kind() == SeatKind::Withdraw && w.target() == Some(q.id()) && w.signer() == q.signer()' 'false'
-plant "a withdrawn proposal still admits" src/seat.rs 'q.seat_kind() == SeatKind::Withdraw && q.target() == Some(pid) && q.signer() == pr.signer()' 'false'
+plant "a reply's withdrawal is unread" src/seat.rs '    let takes = |w: &&R| w.seat_kind() == SeatKind::Withdraw && w.target() == Some(q.id());' '    let takes = |w: &&R| false && w.target() == Some(q.id());'
+plant "a withdrawn proposal still admits" src/seat.rs '    if taken_back(g, rows, law, spec, pr) {
+        return Err(Refusal::ProposalExpired);' '    if false {
+        return Err(Refusal::ProposalExpired);'
 plant "the owner reading ignores person-ness" src/seat.rs '.or_insert_with(|| self.owner_qualifies(&owner, &r.offer));' '.or_insert_with(|| true);'
 plant "the owner reading is not gated by the registration held in the set" src/seat.rs '    owner_is_person(law, rows, gate.unwrap_or(rows), owner, at)
         || owner_voice_in(' '    owner_is_person(law, rows, gate.unwrap_or(rows), owner, at) || true
@@ -1766,7 +1892,9 @@ plant "role member on a member admission read as a role" src/seat.rs 'r.role().f
 plant "proposal_state: a decline is not terminal" src/seat.rs '    if declined {
         return ProposalState::Declined;' '    if false {
         return ProposalState::Declined;'
-plant "proposal_state: a withdrawal of the proposal unread" src/seat.rs '    if proposal_withdrawn(g, rows, proposal, pr) {' '    if false {'
+plant "proposal_state: a withdrawal of the proposal unread" src/seat.rs '    if taken_back(g, rows, law, spec, pr) {
+        return ProposalState::Withdrawn;' '    if false {
+        return ProposalState::Withdrawn;'
 plant "proposal_state: a proposal past its end is not expired" src/seat.rs '    if pr.expires().is_none_or(|e| now >= e) {' '    if pr.expires().is_none_or(|e| now > e) {'
 # 0.7.5 R1 to R3: a person's nodes across their devices (check_node_claims.py)
 plant "node claims: a device's claim is read in the binding's own past only" src/seat.rs '        let person = if own.as_ref() == Some(a) {' '        let person = if true {'
@@ -1781,19 +1909,19 @@ plant "a room key owns by no voice seat (the room-key reading dropped)" src/seat
 plant "the agent duty seat's owner need not be a person" src/seat.rs '                        && owner_qualifies_in(law, &all_rows, None, &get_row, &voice_holds, k2, Some(oid))' '                        && (true || owner_qualifies_in(law, &all_rows, None, &get_row, &voice_holds, k2, Some(oid)))'
 plant "two concurrent widenings spending one acceptance both seat" src/seat.rs '        stale.extend(pairs.iter().flat_map(|&(i, j)| [i, j]));' '        let _ = &pairs;'
 plant "an owner may itself be steward-bound" src/seat.rs '    registered && !bound' '    registered'
-plant "a resignation concludes where no stay stands at its head" src/seat.rs '    stands && !resigned_stays_by(by, &|a, b| p.past(a, b), r, &sgw, &sg).is_empty()' '    !resigned_stays_by(by, &|a, b| p.past(a, b), r, &sgw, &sg).is_empty()'
+plant "a resignation concludes where no stay stands at its head" src/seat.rs '    stands && !resigned_stays_by(by,' '    let _ = stands;
+    !resigned_stays_by(by,'
 # (until 0.7.15 this break turned off one of the two routes by which a resignation ends its stays, the withdrawals it
 # stands for; the other, the stay's own end, gave every answer by itself, and the break failed no test. It turns both off.)
-plant "a resignation ends no stay" src/seat.rs '                    for t in resigned_stays_by(&by, &in_past, r, &sg(r), &sg) {
-                        wd.entry(t.id()).or_default().push(r);
+plant "a resignation ends no stay" src/seat.rs '                        for t in resigned_stays_by(&by, &in_past, r, &lv(r), &sg, Some((law, machine))) {
+                            wd.entry(t.id()).or_default().push(r);
+                        }
                     }
                     let held_to = |a: &R| c.concluded_id(a.id()) && g.id_in_past(a.id(), i);
-                    for (k, room) in stay_end_by(law, &by, r, &sg(r), &held_to, &sg) {' '                    let _ = &in_past;
+                    for (k, room) in stay_end_by(law, &by, r, &lv(r), &held_to, &sg) {' '                        let _ = &in_past;
+                    }
                     let held_to = |a: &R| c.concluded_id(a.id()) && g.id_in_past(a.id(), i);
-                    for (k, room) in stay_end_by(law, &by, r, &sg(r), &held_to, &sg)
-                        .into_iter()
-                        .filter(|_| !(r.target().is_none() && r.resigns()))
-                    {'
+                    for (k, room) in stay_end_by(law, &by, r, &lv(r), &held_to, &sg).into_iter().filter(|_| !(r.target().is_none() && r.resigns())) {'
 plant "a family under founder_only counts its members" src/seat.rs '            if founder_only {' '            if false {'
 plant_run "a conformance run that never reports"          tests/trust.rs 'report("trust walk, TrustSet.lean worked world", n, 0);' 'let _ = ("trust walk, TrustSet.lean worked world", n, 0);'
 # a seat's pinned binding and a revocation's bound (0.6, lane E; check_route_row.py's rebind_must_bind, check_root.py's
@@ -1833,11 +1961,13 @@ plant "seat: a key two lists hold takes back nothing" src/seat.rs '    pr.is_non
 plant "seat: the key that signed a row always takes it back" src/seat.rs '    let pr = party_of(&signs, k);' '    if s == k && !signs.is_empty() { return true; } let pr = party_of(&signs, k);'
 plant "seat: the same key is always its row author over the rows held" src/seat.rs '    let pr = author_person_at(c, wi, law, spec, k);' '    if k == s { return true; } let pr = author_person_at(c, wi, law, spec, k);'
 plant "seat: a key two lists hold takes back nothing over the rows held" src/seat.rs '    two && !pp.near.revoked.contains(k) && !voice_unreached(c, law, spec, wi, k, &own)' '    two && !pp.near.revoked.contains(k) && !voice_unreached(c, law, spec, wi, k, &own) && false'
-plant "seat: the target author is read as an act author" src/seat.rs '    if pr.is_some() && pr == at_target.voice(s) {' '    if pr.is_some() && pr == author_person_at(c, ti, law, spec, s) {'
+plant "seat: the target author is read as an act author" src/seat.rs '    if pr.is_some() && pr == (if itself { Some(s.clone()) } else { at_target.voice(s) }) {' '    let _ = (itself, &at_target);
+    let at_t = g.row(wi).target().and_then(|t| g.idx(t)).unwrap_or(wi);
+    if pr.is_some() && pr == author_person_at(c, at_t, law, spec, s) {'
 # caught by: tests/owner_lane.rs (the keys one step from a key; the links followed to their end)
 plant "seat: a key is not linked to the keys it owns" src/seat.rs '    out.extend(owned_ever(c, law, spec, key));' '    let _ = owned_ever::<R, S>;'
 plant "seat: a key is linked only to the keys it owns now" src/seat.rs '    out.extend(owned_ever(c, law, spec, key));' '    out.extend(nodes_of(c, law, spec, key));'
-plant "seat: an evicted key of a roster is no mate" src/seat.rs '        .filter(|r| !matches!(r.seat_kind(), SeatKind::Unseat | SeatKind::Withdraw))' '        .filter(|_| true)'
+plant "seat: an evicted key of a roster is no mate" src/seat.rs '    rosters_less_ends(&rows, law, spec, &|_| false).0' '    rosters_by_key(&rows, law, spec, &|_, _, _| true).0'
 plant "seat: a statement signed under two keys links them" src/seat.rs '    out.remove(key);' '    out.extend(c.cs().iter().map(|&q| c.g.row(q)).filter(|r| signed_by(*r, key)).flat_map(|r| signers(r))); out.remove(key);'
 plant "root: a re-bind counted at a bundle off the reader's line" src/root.rs 'if !hs.iter().all(|h| h == rebind_head || self.past(h).contains(rebind_head)) {' 'if false {'
 plant "root: a re-bind counted with no majority of its head's holders" src/root.rs 'if !self.counted_over(signers, core::slice::from_ref(rebind_head)) {' 'if false {'
@@ -2226,18 +2356,18 @@ plant "erasure: a withdrawn MLS commit is dropped whole (mls_commit_descends_row
 plant "erasure: a withdrawn mesh_config row is dropped whole" src/erasure_table.rs '("mesh_config:{key}", Descent::BytesAndWords),' '("mesh_config:{key}", Descent::Row),'
 plant "erasure: a withdrawn ledger head is dropped whole" src/erasure_table.rs '("ledger:head:{unit}:{version}", Descent::BytesAndWords),' '("ledger:head:{unit}:{version}", Descent::Row),'
 plant "CC 2.4.1.1: the owner's revocation ends every binding of the owner, not the one it names (owner_revocation_any_binding)" src/seat.rs 'if !qr.head().contains(offer) {' 'if false && !qr.head().contains(offer) {'
-plant "acts by person: a reconsideration's reviewer is compared with the content's author by key" src/seat.rs '    if !person_set_over(&mine, law, spec, r.signer()).is_disjoint(&act_target_persons(p, law, spec, t)) {' '    if act_targets(t, &|i: &R::Id| p.get(i)).contains(r.signer()) {'
+plant "acts by person: a reconsideration's reviewer is compared with the content's author by key" src/seat.rs '    if !signs_on(&mine, law, spec, r, r.signer()).is_disjoint(&act_target_persons(p, law, spec, t)) {' '    let _ = &mine;
+    if act_targets(t, &|i: &R::Id| p.get(i)).contains(r.signer()) {'
 plant "acts by person: a reconsideration's reviewer must itself be the review holder" src/seat.rs '        && acts_for(p, law, spec, r.signer(), &members_at_with(p, law, spec, &obj, heads, "review", None), &obj)' '        && members_at_with(p, law, spec, &obj, heads, "review", None).contains(r.signer())'
 plant "acts by person: a lone act's signer must itself be the duty holder" src/seat.rs '        && lone_holder(p, law, spec, r.signer(), r.id(), &obj, heads, duty, None)' '        && members_at_with(p, law, spec, &obj, heads, duty, None).contains(r.signer())'
-plant "acts by person: a release must be signed by the key that withheld" src/seat.rs '                if person_at_row(p, law, spec, w, w.signer()).is_disjoint(&person_set_over(' '                if w.signer() != r.signer() || person_at_row(p, law, spec, w, w.signer()).is_disjoint(&person_set_over('
+plant "acts by person: a release must be signed by the key that withheld" src/seat.rs '                if person_at_row(p, law, spec, w, w.signer()).is_disjoint(&signs_on(&rows, law, spec, r, r.signer())) {' '                if w.signer() != r.signer() || person_at_row(p, law, spec, w, w.signer()).is_disjoint(&signs_on(&rows, law, spec, r, r.signer())) {'
 plant "acts by person: an agent's lone removal's signer must itself be the moderator" src/seat.rs '    lone_holder(p, law, spec, r.signer(), r.id(), &obj, r.head(), duty, cache)
 }' '    members_at_with(p, law, spec, &obj, r.head(), duty, cache).contains(r.signer())
 }'
 plant "acts by person: an invitation's reply must be signed by the invited key itself" src/seat.rs '    g.idx(q.id()).is_some_and(|qi| signs_as_at(g, rows, law, spec, qi, q.signer()).contains(k))' '    q.signer() == k'
-plant "acts by person: a person's own end of its stay is read by the signing key alone" src/seat.rs '    sgw.iter().filter_map(|k| stay_end_as(law, by, w, k, before, signs).map(|o| (k.clone(), o))).collect()' '    stay_end_as(law, by, w, w.signer(), before, signs).map(|o| (w.signer().clone(), o)).into_iter().collect()'
-plant "acts by person: a resignation concludes only for a signer that is itself a member" src/seat.rs '        sgw.iter().any(|k| m.contains(k))
-    });' '        m.contains(r.signer())
-    });'
+plant "acts by person: a person's own end of its stay is read by the signing key alone" src/seat.rs '    lvw.iter().filter_map(|k| stay_end_as(law, by, w, k, before, signs).map(|o| (k.clone(), o))).collect()' '    stay_end_as(law, by, w, w.signer(), before, signs).map(|o| (w.signer().clone(), o)).into_iter().collect()'
+plant "acts by person: a resignation concludes only for a signer that is itself a member" src/seat.rs '        lvw.iter().any(|k| m.contains(k) && (sc == AGENT || pl.contains(k)) == machine)' '        let _ = (&pl, machine);
+        m.contains(r.signer())'
 plant "acts by person: an acceptance counts only when signed by the invited key itself" src/seat.rs '                if ar.seat_kind() != SeatKind::Accept || !sg(ar).contains(k) {' '                if ar.seat_kind() != SeatKind::Accept || ar.signer() != k {'
 plant "acts by person: a receipt counts only when signed by the duty holder's own key" src/seat.rs '            if !qs.iter().any(|k| duty.contains(k)) {' '            if !duty.contains(qr.signer()) {'
 plant "acts by person: a lone removal stands under its signer own seat alone" src/seat.rs '    let m_own: R::Key = sgs(xr).into_iter().find(|k| k != xr.signer()).unwrap_or_else(|| xr.signer().clone());' '    let m_own: R::Key = xr.signer().clone();'
@@ -2247,8 +2377,8 @@ plant "acts by person: a lone conferrer's withdrawal before the acceptance ends 
                 && !binding_row(o)' '            false && !voices.is_empty()
                 && !binding_row(o)'
 plant "acts by person: the countersign reads the link to its person from the act's past alone" src/seat.rs '    countersigners_held(pu, law, spec, rows_held.as_deref(), reach).iter().any(|k| {' '    countersigners_held(pu, law, spec, None, reach).iter().any(|k| {'
-plant "acts by person: a key's own revocation voids no act" src/seat.rs '        || own_revocation_voids(c, at, k)
-    {' '    {'
+plant "acts by person: a key's own revocation voids no act" src/seat.rs '    // a revoked key signs as nobody
+    if !c.concluded(at) || own_revocation_voids(c, at, k) {' '    if !c.concluded(at) {'
 plant "acts by person: a revocation spares no act by its moment" src/seat.rs '                !((past || er.revocation_bounded() && act.held_first(er)) && er.revocation_spares(act, past))' '                let _ = past; true'
 plant "acts by person: an instant before the moment holds an act up by itself" src/seat.rs '                !((past || er.revocation_bounded() && act.held_first(er)) && er.revocation_spares(act, past))' '                !er.revocation_spares(act, past)'
 plant "acts by person: an act the reader held first falls" src/seat.rs 'er.revocation_bounded() && act.held_first(er)) &&' 'false && act.held_first(er)) &&'
@@ -2399,13 +2529,13 @@ plant "window: the opener's counted signers are its presented signer alone" src/
 plant "window: the recount reads the opener's presented signer alone" src/window.rs '        opener_signers: proposers(p),' '        opener_signers: core::iter::once(p.signer().clone()).collect(),'
 plant "window: one signer's withdrawal of a proposal several counted voices signed works" src/window.rs 'let withdrawn = counted_opener.len() == 1 && answers.iter().any(is_wd);' 'let withdrawn = answers.iter().any(is_wd);'
 plant "window: a proposer's withdrawal is read whoever signed with it" src/window.rs '.filter(|a| opener.len() == 1 && opener.contains(a.signer()) && says(a, "withdraw"))' '.filter(|a| opener.contains(a.signer()) && says(a, "withdraw"))'
-plant "seat: any signer's withdrawal before the joiner accepts ends the offer" src/seat.rs 'withdrawal_ends(c, law, spec, &by, o, ar.signer(), sc, w, &sg(w), eq(o))' 'signed_by(o, w.signer())'
-plant "window: a withdrawal makes every key of the offer gone in a recount" src/window.rs 'seat::withdrawal_ends(c, law, spec, by, o, k, sc, wr, &sg, eq)' 'true'
-plant "seat: a counted offer's signer's withdrawal ends its seat" src/seat.rs '        && (sg.contains(k)
-            || (!sg.iter().any(|x| o.to().contains(x)) && o.conf() != Some(Conf::Group) && !eq && !founds_itself(o)))' '        && (sg.contains(k) || (!sg.iter().any(|x| o.to().contains(x)) && !eq && !founds_itself(o)))'
+plant "seat: any signer's withdrawal before the joiner accepts ends the offer" src/seat.rs 'withdrawal_ends(c, law, spec, &by, o, ar.signer(), sc, w, &sg(w), &lv(w), eq(o))' 'signed_by(o, w.signer())'
+plant "window: a withdrawal makes every key of the offer gone in a recount" src/window.rs 'seat::withdrawal_ends(c, law, spec, by, o, k, sc, wr, &sg, &lv, eq)' '{ let _ = (sc, eq, &lv); true }'
+plant "seat: a counted offer's signer's withdrawal ends its seat" src/seat.rs '        && (lv.contains(k)
+            || (!sg.iter().any(|x| o.to().contains(x)) && o.conf() != Some(Conf::Group) && !eq && !founds_itself(o)))' '        && (lv.contains(k) || (!sg.iter().any(|x| o.to().contains(x)) && !eq && !founds_itself(o)))'
 # a finished decision's voices: the end of a key is read at the past of the row its voice is on (window_person.rs)
-plant "window: every removal held ends a voter's key" src/window.rs 'filter(|e| (x.past)(e.id(), rid)).collect();' 'collect();'
-plant "window: a removal beside the row takes its voice" src/window.rs 'filter(|e| (x.past)(e.id(), rid)).collect();' 'filter(|e| (x.past)(e.id(), rid) || !(x.past)(rid, e.id())).collect();'
+plant "window: every removal held ends a voter's key" src/window.rs 'seat::ends_of_key(&get, **e, k) && !(x.past)(e.id(), rid));' 'seat::ends_of_key(&get, **e, k) && !(x.past)(e.id(), rid) && false);'
+plant "window: a removal beside the row takes its voice" src/window.rs 'seat::ends_of_key(&get, **e, k) && !(x.past)(e.id(), rid));' 'seat::ends_of_key(&get, **e, k) && !(x.past)(e.id(), rid) && (x.past)(rid, e.id()));'
 plant "window: a room's seats are compared by key, not by person" src/window.rs '        Ok(me) => pl.base(ms).contains(&me),' '        Ok(_) => ms.contains(r.signer()),'
 plant "window: a revocation stating no moment, or a vote with no instant, voids nothing" src/window.rs '            (Some(b), Some(t)) => t >= b,
             _ => true,' '            (Some(b), Some(t)) => t >= b,
@@ -2469,16 +2599,14 @@ plant "device list: a change is built on every row in its past" src/seat.rs 'g.r
 plant "device list: a change beside the head named bars one that has seen it" src/seat.rs '(!list || heads.iter().any(|&h| p.past(h, q.id())))' '(!list || true)'
 plant "window: a removal in force only through a landing silences the answer to it" src/window.rs '!on.contains(x) && ks.contains' 'ks.contains'
 plant "acts by person: any withdrawal of an acceptance ends it" src/seat.rs 'wd_of(row.id()).iter().any(|w| sg(w).contains(k))' '{ let _ = k; !wd_of(row.id()).is_empty() }'
-plant "R3a: a removal that does not name an acceptance takes the seat (by the key)" src/seat.rs '            eviction_seen(c, law, spec, at, k)
-        } else {' '            eviction_unreached(c, law, spec, at, k)
-        } else {'
+plant "R3a: a removal that does not name an acceptance takes the seat (by the key)" src/seat.rs '    let removed = if room_acceptance(c, law, at) { eviction_seen } else { eviction_unreached };' '    let removed = if false && room_acceptance(c, law, at) { eviction_seen } else { eviction_unreached };'
 plant "R3a: an acceptance that has the removal in its past seats" src/seat.rs '    key_evictions_of(c, law, spec, k).iter().any(|e| c.g.in_past(e.0, at) && !reseated_before(c, law, spec, e, at, k))' '    let _ = (law, spec, at, k, &c.g);
     false'
 plant "R3a: a removal that does not name an acceptance takes the seat (by the link)" src/seat.rs '    let taken = room_acceptance(c, law, at);' '    let taken = false;'
 plant "node claims: a removal that names a binding as trusted takes it all the same" src/seat.rs '.any(|e| !end_reaches(c, e, oi));' '.any(|e| !c.g.in_past(oi, e));'
 # caught by: tests/signer_links.rs
-plant "window: an opener is opened by its presented signer alone" src/window.rs '        return Some(Ok(any || seated(r, &rows, &past, law, spec, &ms, &obj)));' '        let _ = any;
-        return Some(Ok(seated(r, &rows, &past, law, spec, &ms, &obj)));'
+plant "window: an opener is opened by its presented signer alone" src/window.rs '        return Some(Ok(any || seated(r, &rows, &past, law, spec, &ms, duties(scope, &ms, &none), &obj)));' '        let _ = any;
+        return Some(Ok(seated(r, &rows, &past, law, spec, &ms, duties(scope, &ms, &none), &obj)));'
 # caught by: tests/node_claims.rs (N7: a binding stated before its key's revoked_after stands)
 plant "node claims: any own revocation of the statement key ends the binding" src/seat.rs '|| !c.g.idx(&x.1).is_some_and(|oi| own_revocation_voids(c, oi, &x.2))' '|| false'
 # caught by: tests/acts_person.rs (R1: the duty offered to the person is accepted from any live device)
@@ -2517,7 +2645,9 @@ plant "an infrastructure founding stands though a listed person did not sign it 
     }'
 plant "an infrastructure founding seats a listed node only where the node signed it (CC 3.1.3.2 A node at founding)" src/seat.rs '                && !signed_by(o, k) // a node never signs the founding' '                && false'
 plant "a node that signed an infrastructure founding is seated as a founder (CC 3.2 Infrastructure does not vote)" src/seat.rs '            if infra_founding(o) && kat(o, k).0 && !scopes.is_empty() {' '            if false {'
-plant "a key own roster of keys is read as a room: a node or an agent own founding concludes nothing (CC 3.3.6.4)" src/seat.rs '    if kind.is_none() || is_self_kind(kind) {' '    if false {'
+plant "a key own roster of keys is read as a room: a node or an agent own founding concludes nothing (CC 3.3.6.4)" src/seat.rs '    if kind.is_none() || is_self_kind(kind) {
+        return false; // a roster of keys, not a room
+    }' ''
 # CC 3.3.6.4 "A device added back": a key's rows stand only where every eviction is behind a standing return in the row's own past
 # caught by: tests/mls_commit.rs (R4.a, R5.a: a KeyPackage naming the return is served, counts), tests/mls.rs
 plant "added back: a KeyPackage is not served once any eviction of its key is held" src/mls.rs '    if seat::key_evicted_at(c, law, spec, pr.id(), pr.signer()) || key_end::revoked_at(c, pr.signer(), None) {' '    if seat::key_evicted(c, law, spec, pr.signer()) || key_end::revoked_at(c, pr.signer(), None) {'
@@ -2887,16 +3017,19 @@ plant "agent removal: a family's receipts are the duty holders' alone (family_re
 plant "agent removal: the author's withdrawal of its lone removal ends nothing (withdraw_unread)" src/seat.rs '    let wd: BTreeSet<usize> = acts.iter().copied().filter(|&u| withdrawn_by_author(c, law, spec, u)).collect();' '    let wd: BTreeSet<usize> = BTreeSet::new();'
 plant "agent removal: the withdrawal is read by the author's own key, not its person (withdraw_by_key)" src/seat.rs '            && (wr.signer() == ur.signer() || !person_at(w, wr.signer()).is_disjoint(&person_at(u, ur.signer())))' '            && wr.signer() == ur.signer()'
 plant "agent removal: a lone removal in force binds no admission (binding_unread)" src/seat.rs '    if rems.is_empty() {' '    if true {'
-plant "agent removal: a bound admission has no floor of two voices (binding_floor_unread)" src/seat.rs '    if !authors.is_empty() && v.len() < 2 {' '    if false {'
-plant "agent removal: a removal binds though its author holds no seat (binding_seat_unread)" src/seat.rs '        if lone_holder(p, law, spec, u.signer(), r.id(), &obj, r.head(), "member", cache) {' '        if true {'
+plant "agent removal: a bound admission has no floor of two voices (binding_floor_unread)" src/seat.rs '    if !bound.is_empty() && v.len() < 2 {' '    if false {'
+plant "agent removal: a removal binds though its author holds no seat (binding_seat_unread)" src/seat.rs '        if lone_holder(p, law, spec, u.signer(), u.id(), &obj, r.head(), "member", cache) {' '        if true {'
 plant "agent removal: a removal withdrawn, lifted or out of force binds (binding_any_removal)" src/seat.rs '        if q.dropped().contains(u.id()) {' '        if false {'
-plant "agent removal: of two members who each removed the key, one alone is apart (binding_one_author)" src/seat.rs '            out.insert(u.signer().clone());
+plant "agent removal: of two members who each removed the key, one alone is apart (binding_one_author)" src/seat.rs '            out.push(u);
         }
     }
-    out.into_iter().collect()' '            out.insert(u.signer().clone());
+    out
+}' '            out.push(u);
         }
     }
-    out.into_iter().take(1).collect()'
+    out.truncate(1);
+    out
+}'
 # six seat rules (0.12; CC 3.1.3.2 "Decline, withdrawal, expiry", CC 4.5.4 "What the five lines give", CC 4.5.13 "What no lift reaches",
 # "No second bite", the owner's decision of 2026-12-24 on a family's removal floor). Caught by tests/admission.rs (invitation expiry: the
 # door and the invitation's state), tests/founding_refusal.rs and tests/seat.rs (founding records: the reading and the seats), and
@@ -3001,8 +3134,8 @@ plant 'lone admit: a missing instant reads as elapsed (lone_missing_instant_pass
 plant 'lone admit: no acceptance is asked (acceptance_unread)' src/window.rs '    if accs.is_empty() {
 ' '    if false {
 '
-plant 'lone admit: the proposer'\''s seat ended in the landing'\''s past is not read (proposer_end_unread)' src/window.rs 'if !seated(o, &refs, &past, law, spec, &mem, &obj) {' 'if false {'
-plant 'lone admit: the proposer'\''s seat is read by key, not person (lone_proposer_by_key)' src/window.rs 'if !seated(o, &refs, &past, law, spec, &mem, &obj) {' 'if !mem.contains(o.signer()) {'
+plant "lone admit: the proposer's seat ended in the landing's past is not read (proposer_end_unread)" src/window.rs 'if !seated(o, &refs, &past, law, spec, &mem, &BTreeSet::new(), &obj) {' 'if false {'
+plant "lone admit: the proposer's seat is read by key, not person (lone_proposer_by_key)" src/window.rs 'if !seated(o, &refs, &past, law, spec, &mem, &BTreeSet::new(), &obj) {' 'if !mem.contains(o.signer()) {'
 plant 'lone admit: the proposal is not vouched (any_member_opens)' src/window.rs 'if !seat::proposal_vouched(g, &rows, law, spec, pi, o, &obj, Some(memo)) {' 'if false {'
 plant "lone admit: an agent subject seats (agent_subject_seats)" src/window.rs '    if placed_agent {' '    if false && placed_agent {'
 plant 'lone admit: the founder role seats (role_unread)' src/window.rs 'if seat::role_of(o).is_some_and(|w| w.as_ref() != "member") {' 'if false {'
@@ -3022,13 +3155,11 @@ plant 'lone admit: any member holds and lands (any_member_concludes)' src/window
 ' '        && true
 '
 plant 'lone admit: an objection that has the landing in its past is counted (lone_late_objection_counts)' src/window.rs 'let conc: Vec<usize> = c.cs().iter().copied().filter(|&r| g.concurrent(r, l) && !late_but(r, &on)).collect();' 'let conc: Vec<usize> = c.cs().iter().copied().filter(|&r| (g.concurrent(r, l) || g.in_past(l, r)) && !late_but(r, &on)).collect();'
-plant 'lone admit: an objection concurrent with the landing is not counted again (lone_concurrent_unread)' src/window.rs '                    && seated(*r, x.rows, x.past, law, spec, &voters, &x.obj)
-' '                    && false
-'
+plant "lone admit: an objection concurrent with the landing is not counted again (lone_concurrent_unread)" src/window.rs '.filter(|r| answers_to(*r, p) && seated(*r, x.rows, x.past, law, spec, &voters, &duty_voters, &x.obj))' '.filter(|r| answers_to(*r, p) && false)'
 plant 'lone admit: a withdrawn objection no longer stops (lone_objection_withdrawal_read)' src/window.rs '        if self.assents {
 ' '        if self.assents || self.w.at_once.iter().any(|c| c.value == "raised" && c.over == Base::Others) {
 '
-plant 'lone admit: an objection stops every proposal for the person (lone_objection_any_proposal)' src/window.rs '            rows.iter().copied().filter(|q| q.win_kind() == Some(WinKind::Answer) && q.of() == Some(o.id())).collect(),
+plant 'lone admit: an objection stops every proposal for the person (lone_objection_any_proposal)' src/window.rs '            rows.iter().copied().filter(|q| answers_to(*q, o)).collect(),
             rows,
             &x.ballot_words(),' '            rows.iter().copied().filter(|q| q.win_kind() == Some(WinKind::Answer)).collect(),
             rows,
@@ -3122,7 +3253,7 @@ plant 'election R16: a tie of two sets stands (tie_picks)' src/seat/vote/count.r
 plant 'election R16: every valid acceptance stands (larger_set_unread)' src/seat/vote/count.rs 'let best: Vec<usize> = xs.iter().copied().filter(|q| size(q) == top).collect();' 'let best: Vec<usize> = xs.clone();'
 plant 'election windows: a held row and its landing by different signers (window_any_signer)' src/seat/vote/count.rs '                    || l.signer() != h.signer()
                     || !counts(l)' '                    || !counts(l)'
-plant 'election windows: a signer outside the roster closes a window (window_non_member)' src/seat/vote/count.rs 'if Self::person_for(&pp, h.signer(), roster).is_none() {' 'if false {'
+plant "election windows: a signer outside the roster closes a window (window_non_member)" src/seat/vote/count.rs 'if self.vote_of(&pp, p, hi, roster).is_none() {' 'if false {'
 plant 'election windows: a window read as run whatever the instants (window_instant_unread)' src/seat/vote/count.rs '                if lone_elapsed(h, l, window) {' '                if true {'
 plant 'election windows: a held row of another election closes it (window_wrong_election)' src/seat/vote/count.rs '                || h.election_id().as_ref() != Some(e)
                 || !counts(h)' '                || !counts(h)'
@@ -3363,7 +3494,7 @@ plant 'entrenched: the heads a version names are unread (the record in force dec
         let Some(hi) = g.idx(h).filter(|hi| p.ancestors().binary_search(hi).is_ok()) else { continue };'
 plant 'election R6, R7: an id a row states is read nowhere (id_unread)' src/seat/vote/count.rs '        self.election_id(p, obj).as_ref() == Some(e)' '        true'
 plant 'lock: a revoked device key holds nothing whatever its person has (device_holder_unread)' src/seat/vote.rs '        matches!(mine.as_slice(), [one] if !self.keys_standing(p, one).is_empty())' '        matches!(mine.as_slice(), [one] if false && !self.keys_standing(p, one).is_empty())'
-plant 'lock: a roster that only names a revoked key is its person'"'"'s (named_holder_read)' src/seat/vote.rs '            .filter(|person| person != k && self.seated_ever(p, person).contains(k))' '            .filter(|person| person != k && self.keys_named_for(p, person).contains(k))'
+plant 'lock: a roster that only names a revoked key is its person'"'"'s (named_holder_read)' src/seat/vote.rs 'person != k && self.seated_ever(p, person, k)' 'person != k && self.keys_named_for(p, person).contains(k)'
 plant 'lock: a key seated in two persons'"'"' rosters speaks for the first (device_two_persons)' src/seat/vote.rs '        matches!(mine.as_slice(), [one] if !self.keys_standing(p, one).is_empty())' '        matches!(mine.as_slice(), [one, ..] if !self.keys_standing(p, one).is_empty())'
 plant 'election R19: a landing reached only through another row counts as named (landing_any_in_past)' src/seat/vote/count.rs '!self.closing_landings(p, &v.election, None, &v.roster, BALLOT_WINDOW_SECS).iter().any(named) {' '!self.closing_landings(p, &v.election, None, &v.roster, BALLOT_WINDOW_SECS).iter().any(|_| true) {'
 plant 'election R22: a grace that overflows in ticks passes a candidate over (overflow_elapsed)' src/seat/vote/count.rs '        secs.checked_mul(ticks_per_second(self.law))' '        Some(secs.saturating_mul(ticks_per_second(self.law)).min(0))'

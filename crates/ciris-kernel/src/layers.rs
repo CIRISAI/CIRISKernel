@@ -58,11 +58,26 @@ pub struct Concluded<'a, R: Row> {
     pub g: Graph<'a, R>,
     c: Vec<bool>,
     cs: Vec<usize>,
+    // who signed the rows whose own past this set does not hold whole ([`Concluded::with_signed`])
+    signed: BTreeMap<usize, Signed<R::Key>>,
+}
+
+/// Who signed a row, read over the row's own past.
+#[derive(Clone)]
+pub(crate) struct Signed<K> {
+    /// The keys its signer signs it as.
+    pub keys: BTreeSet<K>,
+    /// Whose seats in the room a leaving ends: the leaver's own.
+    pub leaves: BTreeSet<K>,
+    /// Whether it signs as a machine that the room has seated.
+    pub machine: bool,
+    /// Whose a seat of the signer is, by the lists of keys.
+    pub person: K,
 }
 
 impl<R: Row> Clone for Concluded<'_, R> {
     fn clone(&self) -> Self {
-        Concluded { g: self.g.clone(), c: self.c.clone(), cs: self.cs.clone() }
+        Concluded { g: self.g.clone(), c: self.c.clone(), cs: self.cs.clone(), signed: self.signed.clone() }
     }
 }
 
@@ -75,7 +90,18 @@ impl<'a, R: Row> Concluded<'a, R> {
             *ci &= !g.waiting(i); // on a cycle of names, or naming one: no kept set holds it
         }
         let cs = (0..g.len()).filter(|&i| c[i]).collect();
-        Concluded { g, c, cs }
+        Concluded { g, c, cs, signed: BTreeMap::new() }
+    }
+    /// These rows, with who signed some of them given, by index. A roster read at its heads takes in rows that stand beside them (a leaving, an acceptance),
+    /// so the set holds such a row without all of its own past. Who signed a row is a fact of that past, so whoever holds it says it here, and every reading
+    /// of the set takes it from here. The reference is `seat.whole_past`.
+    pub(crate) fn with_signed(mut self, signed: BTreeMap<usize, Signed<R::Key>>) -> Self {
+        self.signed = signed;
+        self
+    }
+    /// Who signed row `i`, where the set does not hold its own past whole ([`Concluded::with_signed`]).
+    pub(crate) fn signed(&self, i: usize) -> Option<&Signed<R::Key>> {
+        self.signed.get(&i)
     }
     /// Room for `rows` more rows naming `names` ids in all.
     pub(crate) fn reserve(&mut self, rows: usize, names: usize) {

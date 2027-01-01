@@ -52,8 +52,9 @@ impl SeatRow for K {
         s.into()
     }
     // an owner binding names its owner in `to`: that key is its author
+    // an owner-binding's author; no other row here states one
     fn author(&self) -> Option<&String> {
-        self.to.first()
+        SeatRow::scope(self).filter(|s| AsRef::<str>::as_ref(*s) == "owner").and_then(|_| self.to.first())
     }
     fn seat_kind(&self) -> SeatKind {
         self.kind.unwrap_or(SeatKind::Other)

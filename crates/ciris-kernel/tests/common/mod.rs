@@ -379,6 +379,8 @@ pub struct TRow {
     pub peers: Vec<String>,
     /// The ids the row names as `refs.prev` and `refs.further_prev` and in no other role (the model's `series_prev`; the gather's `prev_names`); empty where it states none.
     pub series_prev: Vec<String>,
+    /// What the first records held of a key the row seats say (`held_kinds`: key, kinds).
+    pub held_kinds: BTreeMap<String, (bool, bool)>,
     /// An owner-binding's `target_kind` (`node`, `agent`; anything else types nobody).
     pub target_kind: Option<String>,
     pub commits: Vec<String>,
@@ -584,6 +586,15 @@ impl TRow {
                 _ => strs(&m, "refused_peers"),
             },
             series_prev: strs(&m, "series_prev"),
+            held_kinds: m.get("held_kinds").filter(|x| matches!(x, J::Arr(_))).map_or_else(BTreeMap::new, |x| {
+                x.arr()
+                    .iter()
+                    .map(|e| {
+                        let ks = e.arr()[1].strs();
+                        (e.arr()[0].s().to_string(), (ks.iter().any(|k| k == "node"), ks.iter().any(|k| k == "agent")))
+                    })
+                    .collect()
+            }),
             target_kind: opt(&m, "target_kind"),
             commits: strs(&m, "commits"),
             for_key: opt(&m, "for_key"),
@@ -794,6 +805,9 @@ impl SeatRow for TRow {
     }
     fn node_registration(&self) -> bool {
         self.identity.iter().any(|i| i == "node")
+    }
+    fn held_kinds(&self, key: &String) -> Option<(bool, bool)> {
+        self.held_kinds.get(key).copied()
     }
     fn target_kind(&self) -> Option<ciris_kernel::seat::MachineKind> {
         match self.target_kind.as_deref() {

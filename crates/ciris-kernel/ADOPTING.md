@@ -928,7 +928,7 @@ signs it, and it stands only where every listed person signed. What an adopter s
 on a `registered` offer whose identity type includes `node` (beside `agent_registration`; the default `false` reads a node's
 key as a person's, so an adopter that holds node keys MUST implement it). The
 answers are the same calls as before: `seat::seat_rule` concludes the founding (or not), `Seats::holders` reads the seats.
-**Since 0.18.0 `CutSpec::held_records` is read no more** (`KEY_KIND.md` 6): stop filling it. A key is a node's or an agent's in a place
+(`CutSpec::held_records` is gone in 0.19.0; nothing read it since 0.18.0, `KEY_KIND.md` 6.) A key is a node's or an agent's in a place
 where the row that gives it that place is the key's own word or has it in its past, so a record that is held and that the placing row
 does not have in its past changes nothing there. What a PRODUCER owes instead: a row that seats or lists a machine names the machine's
 word (its `node` or `agent` record, or the owner-binding it cosigned). A founding record of an `infrastructure` community that lists a
@@ -2067,11 +2067,9 @@ The rules: `models/causal_kernel/PERSONS_AND_DEVICES.md`. The trait methods to p
 6. `c2`: concluded with the key view and NO links.
 7. `c3`: concluded with the key view and `Links::of(&c2)`. Every answer is asked of `c3`.
 
-**The middle pass of 0.17.0 is gone (0.18.0): take it out.** No reading asks for a pass between the pass with no links and the pass that
-reads them. A key's kind is asked of the row that gives the key its place (`KEY_KIND.md` 4), which every pass reads alike, and no end of
-a key is read for its kind. `seat::needs_middle_pass` answers `false` always and `Links::ends_only` gives links that hold nothing, so a
-pass made with it concludes what the pass before concluded (`tests/key_kind.rs` holds that); both stay for this one release so that a
-host that wired the pass still compiles, and go in the next.
+**The middle pass of 0.17.0 is gone: take it out.** No reading asks for a pass between the pass with no links and the pass that reads them. A
+key's kind is asked of the row that gives the key its place (`KEY_KIND.md` 4), which every pass reads alike. `seat::needs_middle_pass` and
+`seat::Links::ends_only`, which 0.18.0 kept so that a host that wired the pass still compiled, are gone in 0.19.0.
 
 - **A name that a host adds to a row** (a row it presents as named though the signed bytes do not name it): never a row that came later
   than the row itself. A later record of an owner's key put among the names of an earlier binding makes a removal that holds the binding
@@ -2360,7 +2358,8 @@ the room the vouch names.
   over the room is never a leaf, as member or as device. **A machine's seat is the key's own (0.18.0).** The key that
   holds an `agent` seat, or a member's seat that is an agent's place, is a leaf by its own vouch under its own name,
   whoever lists it, and no person's list is read for that leaf (a further key of an agent is read by the agent's own
-  list, as before). No person is read in by a machine's seat, an agent's or a node's:
+  list, as before). Once that seat has ended the key is owed nothing new there, and while it stands or after, the key is no device of the person
+  whose list names it (0.19.0). No person is read in by a machine's seat, an agent's or a node's:
   a person whose list names such a key and who holds no seat in the room has no leaf there (CC 4.5.4, "in a scope of
   its own"; CC 3.1.4, "the signer is the member whose leaf it is" and "a node key never vouches"). The keys returned are
   the DEVICE keys (the vouch's signer), not the vouched MLS leaf keys; map a device to its leaf key through its live vouch.
@@ -2906,44 +2905,19 @@ signed over the key is no word of it. Only a row that concluded is a word.
     kind. A roster for a reader is the persons and, beside them, those keys.
   - **`seat::persons_over` and `seat::same_person` change with it**: over a room, a key the room has seated as a machine is no key of
     the person whose list names it.
-  - Not read so in this release: the taking back of a person's row by another key of that person, an acceptance of a seat in that room
-    by the key as the person's device, a grant placed at the room, an affiliation's officers. A vote on a row of its own (an objection, a
-    ballot) is read at the past of the row that counts it.
+  - Since 0.19.0 the kernel reads it on every row of a room that it reads at all ("Who a key is in a room", below). The author of content stays the host's.
   - **Put no agent's or node's key on a person's device list**, its further keys included. A machine is its own identity, held by an owner-binding. Listed as a
     device by a row that names no record of it, it is a device of that person everywhere but in a room that has seated it as a machine.
-    Of what an honest agent signs, one thing still follows the list there in 0.18.0: the key's own resignation from that room is read
-    as that person's resignation too, and ends that person's seat. The release after reads it as the key's own.
-    A key that two persons' lists hold speaks for no party, also where it accepts a machine's seat on a row of its own: the admission
-    then concludes and seats nobody (`KEY_KIND.md` 5b, limit vi). Its signature on the admission itself seats it.
-  - **The room's key.** The call group reads a machine's seat as the key's own (`mls::members_at`, above). What it does not read yet:
-    once that seat has ended, the key is still read as a device of the person whose list names it, where that person holds a seat. The
-    Constitution's reading is that it is owed nothing new there. Until the call group reads that, leave out of a person's devices every
-    key for which `seat::machine_seated_in` answers true.
 - **A founding by a machine's key names the machine's word.** A host that founds a room with a node's or an agent's key names that
   key's first records in the founding row. A founding that leaves them out gives the key a person's place, so a room that a node's key
   founds alone concludes; with the record named it concludes nothing, as before (`KEY_KIND.md` 5f).
 - `seat::agent_keys` is unchanged and is NOT a seat's kind: the keys with an `agent` word or an `agent` seat anywhere, which
   `withdraws::WithdrawRow::agent()` is filled from (CC 2.4.1.1 rule 5 needs the owner-binding in the target's own past besides).
-- `seat::is_machine_key`, `seat::is_machine_person` and `seat::machine_of_person` stay for this one release and answer only "has the key
-  a word among these rows"; no reading uses them, and a host should not either.
 
-**A host that states a seating row's scope itself.** Where the signed bytes of an admission state no scope and the host gives the row its
-scope (`member` or `agent`), it states `agent` for the key the row seats exactly where `seat::kinds_at_in(&law, rows, row, key)` answers
-`agent`, `rows` being that row with its own past. It never takes the scope from a record of the key that is merely held, or that is held
-later: such a record changes nothing in a seat that is already given.
-
-**With one exception, the silent row**: an admission whose own past holds no first record of the key it seats, neither a word nor a record free
-of one. Producers wrote such rows before 0.18.0. There a host states `agent` where every first record of the key that it holds calls the key an
-agent's or a node's, and at least one an agent's; else `member`. Without this an agent seated by such a row would have a vote from the day the host
-takes 0.18.0. Once a record free of the word is held the seat is a person's and stays one, and nothing a later row names is read. The kernel reads
-a silent row itself in the release after. A founding record that lists an agent and names no record of it cannot be stated so, and 0.18.0 seats that
-key as a person: found the room without the agent, then admit the agent by a row that names its record.
-
-A removal states the scope of the seat it ends, read the same
-way at the row that gave that seat. The kernel reads a lone removal against the seat the key holds at the head the removal names,
-whatever scope the removal states; with the seating row's scope stated as above, no word a key signs later lets one key remove a
-person. (A release after this one takes the scope of a seating row and of a removal into the kernel, so that a host states only what
-the bytes state.)
+**The scope of a seating row.** The signed bytes of an admission state no scope, so a host gives the row one (`member` or `agent`). Since 0.19.0 the kernel reads
+the kind of a room's seat itself, whatever the host states ("Who a key is in a room", below). A removal states the scope of the seat it ends. The kernel
+reads a lone removal against the seat the key holds at the head the removal names, whatever scope it states, so no word a key signs later lets one key
+remove a person.
 
 **The names of a list's next change.** `seat::next_change_names` gives, beside the tips and the answers, every first record of the list
 that is held and is not in the tips' past. Name them all: a list with several first records is read from every one that a row's past
@@ -2963,3 +2937,43 @@ the binding or of the owner's `user` record (a `user` record that has the key's 
 `refused_peer_gather::touched_by(Seats(owner_key), row)` still says yes to every record of the owner's key, which is more than is needed
 and is safe. Drop a kept reading of a person's keys or of a count when a row that PLACES a key arrives (an addition to the list, an
 admission), as before.
+
+## Who a key is in a room (0.19.0)
+
+The rule (`models/causal_kernel/KEY_IN_ROOM.md`; CIRISConstitution#335): in a room, on a row of it, a key signs as nobody (it ended itself, or the row names an author that the
+key may not say), else as the machine it is where a row in that row's past has seated it there as one, else as the person whose list names it, else as itself. It is read at the past
+of the row the key signs, and nowhere else. One function of the kernel answers it for a count, a vote on a row of its own, a leaving, an acceptance, the taking back of a row, a
+lone act and its receipt, a window, an election, a grant placed at the room, and the call group. A host passes two facts.
+
+- **`SeatRow::author`, on every row that names one.** The identity the row is signed as: the wire's `iss`, and on a resignation its `member`. Until 0.18.0 it was read on
+  owner-bindings alone. A row whose named author is not who its signer signs as there is kept, and is nobody's: no voice, no act, no leaving. `None` says nothing, and the row is
+  read by its signer alone, as before. State it on a row whose bytes name an author; on a counted row (several statements over one payload) state `None`, and read a
+  statement whose `iss` is not its key's with `seat::Persons::statement_voice`, as now.
+- **`SeatRow::held_kinds(key)`, on a row that seats a key in a room** (an admission, or the founding record for each key it lists). `Some((node, agent))`: what the FIRST RECORDS of
+  that key that you hold say, all together: `node` and `agent` are true only where EVERY one of them says node or agent, and say which was said. `Some((false, false))` where one of
+  them says neither: the key is a person's. `None` where you hold no first record of it. The kernel reads it only where the row's own past holds no first record of the key (a
+  silent row: producers wrote admissions of agents so before 0.18.0); otherwise the row's own past decides. So fill it for every seating row, and take out what you wrote for the
+  silent row in 0.18.0.
+
+What changes for a host:
+
+- **The scope you state for a seating row may stay as it is.** `agent` stated for a key whose records are a person's is read as a member's seat, and `member` stated for a key whose
+  every first record says `agent` as an agent's. Where nothing says what the key is, the stated scope stands.
+- **A device that the room has seated as a machine** need not be left out of a person's devices any more: the call group reads it.
+- **Who a Commit will read as seated** is `mls::seated_before(&c, &law, &spec, &room, &heads, &names)`, before the Commit is a row: `heads` the roster heads it will name, `names` the
+  ids of every other row it will name. Its past is those rows and what lies under them. It gives the persons and the agents by name, or `Wait` with the least id that is not
+  held. It reads no instant and no suite: which device of a person has a live vouch is `mls::members_for_commit`'s, once the Commit is placed. A plan asks it again for each
+  smaller past it tries.
+- **A leaving is the person's from any live device, wherever it is read.** Name the head of the leaver's own device list in the leaving (`refs.also.voice`): the kernel reads whose
+  device signed it from the leaving's own past.
+- **The ballots a count is taken of** are `window::unwithdrawn_in(&c, &law, &spec, answers, &words, says)`, for a host that shows them or names them in a landing: a ballot is taken
+  back from any live device of its voter. `window::unwithdrawn` matches the signing key alone, and disagrees with the kernel's own count where a second device took a ballot back.
+- **A removal from a person's list of keys** ends that list's own keys and nobody else's, and no seat of a room: a seat that names the removed device stays the person's, who votes
+  and leaves under their other devices. Seats are still named by the key their row names: `Seats::holders`, `Seats::roster` and `seat::members_at` answer the removed device's key.
+  Whose it is, is `seat::Persons::over(&rows, law, spec, Some(&room), kv).member(&key)`, the person's first key. Give it the room: with `None` it answers by the list as it
+  stands now, the key itself. So a host that looks for a person's seat among the keys of a roster compares `member(key)` with the person, and not the key with
+  `seat::person_keys`, which holds live keys alone.
+- **`seat::Links::with`** takes every row of a list held outside the set, the removals included: a removal is read for no key it removes, and the next addition names it as its head.
+  A host that left the removals out takes that filter away, or a device added after a removal is not linked to its person.
+- **The author of content** is the host's: a statement placed at a room that a key signs under a person's name is not that person's where `seat::machine_seated_in` answers true
+  over the statement's own past. A removed device's content stays its person's ("An eviction ends authority and not authorship", CC 2.6.1.7).

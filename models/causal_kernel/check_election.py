@@ -170,9 +170,19 @@ case("B10", "a device the room has seated as an agent casts no ballot of its per
 case("B11", "that person still votes under their own key: C has C, D, E",
      d2world([wb("bd", "D", "C", names=_ND2)]), MOD("C"), "R9")
 _bdD = wb("bd", "D", "C", names=_ND2)
-case("B12", "the ballot window's rows signed by that device are no member's: the window is not run, C is not seated",
-     [SD, D2, GD, AGD2, LMD2] + B5D2 + [_bdD, acc("ec", "C", ids(B5D2) + ("bd",), names=_ND2, head=("agd",))] + window(signer="d2"),
+# a ballot is taken back from any live device of its voter (CC 4.5.13), here D's ballot for C from D's second device d2, which the room has not seated
+_b5 = [wb("ba", "A", "B"), wb("bb", "B", "B"), wb("bc", "C", "C"), wb("be", "E", "C")]
+_bdn = wb("bd", "D", "C", names=("lm", "ad2"))
+case("B14", "D's ballot is the third for C", [SD, D2, GD, LM] + _b5 + [_bdn, acc("ec", "C", ids(_b5) + ("bd",), names=("lm", "ad2"))] + WIN, MOD("C"), "R9")
+case("B15", "D's other device takes it back: B 2, C 2", [SD, D2, GD, LM] + _b5 + [_bdn, ST.withdraw("wbd", "d2", "bd", ("bd", "ad2")),
+     acc("ec", "C", ids(_b5) + ("bd", "wbd"), names=("lm", "ad2"))] + WIN, NOMOD("C"), "R9")
+_w2 = lambda ns: [dict(r, names=tuple(r["names"]) + tuple(ns)) if r["kind"] == "ewin" else r for r in window(signer="d2")]
+case("B12", "the ballot window's rows signed by that device are no member's, its seating as an agent in their past: the window is not run, C is not seated",
+     [SD, D2, GD, AGD2, LMD2] + B5D2 + [_bdD, acc("ec", "C", ids(B5D2) + ("bd",), names=_ND2, head=("agd",))] + _w2(_ND2),
      NOMOD("C"), "R19")
+case("B12b", "the same rows, and the one that holds the window does not have that seating in its past: it is read by the list, as D's: the window is run",
+     [SD, D2, GD, AGD2, LMD2] + B5D2 + [_bdD, acc("ec", "C", ids(B5D2) + ("bd",), names=_ND2, head=("agd",))] + window(signer="d2"),
+     MOD("C"), "R19, KEY_IN_ROOM.md 2b")
 _b3D = [wb("ba", "A", "D", names=_ND2), wb("bb", "B", "D", names=_ND2), wb("bc", "C", "D", names=_ND2)]
 case("B13", "a decline signed by that device beside D's acceptance is no decline of D: D is seated",
      [SD, D2, GD, AGD2, LMD2] + _b3D + [acc("ed", "D", ids(_b3D), names=_ND2, head=("agd",)), FX.decline("dd", "d2", names=_ND2)] + WIN,
@@ -448,7 +458,15 @@ case("H11", "the moderator is A's device a2 and a2 is revoked: A still has a key
      [_SAd, _add, _Gd, _rva2, wb("bB", "B", "B", names=("rva2",)), acc("ec", "B", ("bB", "rva2"), names=("rva2",))], NOMOD("B"), "R26", early="on")
 case("H11b", "...and with A's other key revoked as well, A has none: the room is locked, B seated (the revocations named in the set)",
      [_SAd, _add, _Gd, _rva2, KE.revoke("rvA", "A", 0, names=("g",)), wb("bB", "B", "B", names=("rva2", "rvA")),
-      acc("ec", "B", ("bB", "rva2"), names=("rva2", "rvA"))], MOD("B"), "R26", early="on")
+      acc("ec", "B", ("bB", "rva2", "rvA"), names=("rva2", "rvA"))], MOD("B"), "R26", early="on")
+# the lock is what decides here: A and B both vote for B, and A, by the key that still stands, holds the duty, so the room is not locked
+case("H11d", "the moderator is A's device a2 and a2 is revoked, and A and B both vote for B: A still holds the duty, so the room elects nobody",
+     [_SAd, _add, _Gd, _rva2, wb("bA", "A", "B", names=("rva2",)), wb("bB", "B", "B", names=("rva2",)),
+      acc("ec", "B", ("bA", "bB"), names=("rva2",))], NOMOD("B"), "R26", early="on")
+# the seat that names a2 is A's (whose a seat is, is read at the row that gives it), so what shows that A has no key left is the end of every key of A
+case("H11c", "the same, and the set names the revocation of a2 alone: it does not show that A has no key, and seats nobody",
+     [_SAd, _add, _Gd, _rva2, KE.revoke("rvA", "A", 0, names=("g",)), wb("bB", "B", "B", names=("rva2", "rvA")),
+      acc("ec", "B", ("bB", "rva2"), names=("rva2", "rvA"))], NOMOD("B"), "R26", early="on")
 
 
 # a revoked key that held the duty is still a holder only where ONE person's own roster seated it with the key's consent: a stranger's
@@ -616,6 +634,7 @@ PLANTS = [
     ("lock_any_kind", "lock_any_kind", "R28 every kind of room locked"),
     ("agent_holder_counted", "agent_holder_counted", "R26 a registered agent's duty seat holds the duty"),
     ("seated_agent_speaks", "seated_agent_speaks", "R9 a device the room has seated as an agent casts its person's ballot"),
+    ("election_ballot_back_by_key", "election_ballot_back_by_key", "R9 a ballot is taken back only under the key that cast it"),
     ("shortcut_agent_unread", "shortcut_agent_unread", "R26 an agent-only founding takes the shortcut (not locked)"),
     ("late_decline_unseats", "late_decline_unseats", "R22 a decline that has the acceptance in its past unseats it"),
     ("concurrent_decline_unread", "concurrent_decline_unread", "R22 a decline concurrent with the acceptance seats"),

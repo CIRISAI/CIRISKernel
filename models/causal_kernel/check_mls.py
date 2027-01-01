@@ -68,6 +68,12 @@ N3 = head("n", BN + ("v1", "v2", "v3"), ("addp",))
 INF = ST.offer("i", "a", ("a",), "founder", "@", "self", cohort_subkind="infrastructure")
 ADDIN = ST.offer("addin", "a", "nn", "node", "i", "group", ("i",), head=("i",), cosigners=("nn", "a"))
 RESIGN = ST.withdraw("wp", "p1", "addp", ("addp",))
+SB = found("Sb", "b")                                                          # b's own list of keys, with b alone
+OFFD1 = ST.unseat("offd1", "b", "d1", "self", "Sb", "group", ("Sb",), head=("Sb",), policy="self_roster_evict", counted="self")
+ADDD2 = ST.offer("addd2", "a", "d2", "member", "f", "group", ("f", "a3"), head=("f",), cosigners=("d2", "a", "b"))     # the room seats d2, p1's second device
+EV2 = ST.unseat("ev2", "p1", "d2", "self", "S", "group", ("a3",), head=("a3",), policy="self_roster_evict", counted="self", cosigners=("d1", "d2"))
+RESIGND = ST.resignation("wd", "d1", "f", ("addp",), ("a3",))                 # p1 leaves under a second device, whose place on p1's list is in the row's past
+WITHD = ST.withdraw("wa", "d1", "addp", ("addp", "a3"))                       # the same, as the withdrawal of the admission
 REMOVE = ST.unseat("x", "a", "p1", "member", "f", "group", ("addp",), head=("addp",), policy="community_remove",
                    cosigners=("b",))
 # d3's revocation names the rows it holds good, `trusted_through` (M10.6): the vouch v3, which the revocation does not have in its past
@@ -92,6 +98,12 @@ XW = [F, ADDAG, SX, AX, ADX]
 VAG = M.vouch("vag", "AG", "AG", "f", 0, 10, ("addag",))          # the agent's own vouch, under its own name
 VDX = M.vouch("vdx", "dx", "x", "f", 0, 10, ("adx",))             # x's device, under x's name
 VAGX = M.vouch("vagx", "AG", "x", "f", 0, 10, ("adx",))           # the agent's key, as x's device
+XE = ST.unseat("xe", "a", "AG", "agent", "f", "group", ("addx",), head=("addx",), cosigners=("b", "x"))      # the room removes the agent; x stays a member
+VAGE = M.vouch("vage", "AG", "AG", "f", 0, 10, ("addag",))        # its own vouch, from before its removal
+ADDZA = ST.offer("addza", "a", "zz", "agent", "f", "group", ("addag",), head=("addag",), cosigners=("b", "zz"))          # a key on no list: an agent's seat ...
+ADDZM = ST.offer("addzm", "a", "zz", "member", "f", "group", ("addza",), head=("addza",), cosigners=("b", "zz"))         # ... and a member's seat
+ZE = ST.unseat("ze", "a", "zz", "agent", "f", "group", ("addzm",), head=("addzm",), cosigners=("b",))                    # the agent's seat ended
+VZ = M.vouch("vz", "zz", "zz", "f", 0, 10, ("addza",))
 # a node's key nn on a person's list, in an infrastructure community where that person holds no seat
 SY = found("SY", "y")
 AY, ADY = add("ay", "SY", "nn", ("y",), ("SY",)), add("ady", "SY", "dy", ("y", "nn"), ("ay",))
@@ -104,6 +116,14 @@ MEMBERS = [
     ("nor is the agent's key a leaf as that person's device", XW + [VAGX, head("n", ("addag", "adx", "vagx"), ("addag",))], "n", "f", []),
     ("where that person is a member too: their device is a leaf by their own seat, the agent's key by its own",
      XW + [ADDX, VAG, VDX, head("n", ("addx", "adx", "vag", "vdx"), ("addx",))], "n", "f", ["AG", "dx"]),
+    ("the agent's key is no device of that member there: vouched as theirs, no leaf",
+     XW + [ADDX, VAGX, VDX, head("n", ("addx", "adx", "vagx", "vdx"), ("addx",))], "n", "f", ["dx"]),
+    ("the room has removed the agent, and the member whose list names it stays: the key gets no leaf as their device",
+     XW + [ADDX, XE, VAGX, VDX, head("n", ("xe", "adx", "vagx", "vdx"), ("xe",))], "n", "f", ["dx"]),
+    ("nor by its own earlier vouch", XW + [ADDX, XE, VAGE, VDX, head("n", ("xe", "adx", "vage", "vdx"), ("xe",))], "n", "f", ["dx"]),
+    ("a key with an agent's and a member's seat has one leaf, its own", [F, ADDAG, ADDZA, ADDZM, VZ, head("n", ("addzm", "vz"), ("addzm",))], "n", "f", ["zz"]),
+    ("once the agent's seat has ended it is owed nothing new there, though the member's seat names it",
+     [F, ADDAG, ADDZA, ADDZM, ZE, VZ, head("n", ("ze", "vz"), ("ze",))], "n", "f", []),
     ("no person is read in by a node's seat: a node's key on a person's list gives that person's device no leaf",
      [INF, ADDIN, SY, AY, ADY, M.vouch("vdy", "dy", "y", "i", 0, 10, ("ady",)), head("n7", ("addin", "ady", "vdy"), ("addin",))], "n7", "i", []),
     ("a node key is never a leaf, though it vouches for itself", [INF, ADDIN, M.vouch("vn", "nn", "nn", "i", 0, 10),
@@ -143,6 +163,8 @@ MEMBERS = [
                                                           head("n", BN + ("v1", "v2"), ("addp",))], "n", "f", ["d1"]),
     ("a member who resigned, the resignation in the head's past, has no leaves",
      BASE + ALL3 + [RESIGN, head("n", BN + ("v1", "v2", "v3", "wp"), ("addp",))], "n", "f", []),
+    ("a member who resigned under a second device has none either", BASE + ALL3 + [RESIGND, head("n", BN + ("v1", "v2", "v3", "wd"), ("addp",))], "n", "f", []),
+    ("nor one who withdrew the admission under a second device", BASE + ALL3 + [WITHD, head("n", BN + ("v1", "v2", "v3", "wa"), ("addp",))], "n", "f", []),
     ("a member removed, the removal the head: its devices leave",
      BASE + ALL3 + [REMOVE, head("n", BN + ("v1", "v2", "v3", "x"), ("x",))], "n", "f", []),
     ("a head the member is not yet seated at has none of its devices", BASE + ALL3 + [head("n", BN + ("v1", "v2", "v3"),
@@ -162,6 +184,12 @@ MEMBERS = [
     ("a device evicted again after the return: a vouch naming only the first return is no leaf",
      BASE + [EV3, RET3, EV3B, M.vouch("vr", "d3", "p1", "f", 0, 10, ("ret3",)), head("n", BN + ("ev3", "ret3", "ev3b", "vr"), ("addp",))],
      "n", "f", []),
+    # the list of ANOTHER person removes d1, which it never named ("The roster that seats it revokes it", CC 2.4.1.1): nothing ends for d1
+    ("a list that never named d1 removes it: d1 keeps its leaf", BASE + ALL3 + [SB, OFFD1, head("n", BN + ("v1", "v2", "v3", "offd1"), ("addp",))], "n", "f",
+     ["d1", "d2", "d3"]),
+    # the room seated p1 by the device d2, and p1's list has removed d2 since: the seat is p1's as before, for the devices p1 still has
+    ("a person whose seat names a device that their list removed since: their other devices are leaves, that one is not",
+     [F, ADDD2, S, A1, A2, A3, EV2] + ALL3 + [head("n", ("addd2", "a3", "ev2", "v1", "v2", "v3"), ("addd2",))], "n", "f", ["d1", "d3"]),
     ("a head naming a head not held waits on it", BASE + ALL3 + [head("n", BN + ("v1",), ("zz",))], "n", "f", ["wait", "zz"]),
     ("a head row not held waits on it", BASE + ALL3, "nx", "f", ["wait", "nx"]),
     ("a head stating no instant reads no term: no leaf", BASE + ALL3 + [CK.row("n", "note", "a", BN + ("v1", "v2", "v3"),
@@ -227,12 +255,14 @@ def answers():
     for _, rows, room, a, b, _ in DELTA:
         r = M.delta(conclude(rows), room, a, b)
         out.append(r)
+    for p in planned():
+        out.append(p[5])
     return out
 
 
 def wants():
     return [list(w) if not isinstance(w, tuple) or w[0] == "wait" else w for w in
-            [c[-1] for c in MEMBERS] + [c[-1] for c in LIVE] + [c[-1] for c in DELTA]]
+            [c[-1] for c in MEMBERS] + [c[-1] for c in LIVE] + [c[-1] for c in DELTA] + [p[6] for p in planned()]]
 
 
 def norm(x):
@@ -253,15 +283,58 @@ def problems():
             out.append("ORDER: an answer differs with the rows in reverse")
     finally:
         REV[0] = False
-    names = [c[0] for c in MEMBERS] + [c[0] for c in LIVE] + [c[0] for c in DELTA]
+    names = [c[0] for c in MEMBERS] + [c[0] for c in LIVE] + [c[0] for c in DELTA] + ["planned: " + p[0] for p in planned()]
     for n, g, w in zip(names, fwd, [norm(w) for w in wants()]):
         if g != w:
             out.append("%s: got %r, want %r" % (n, g, w))
     return out
 
 
-PLANTS = ["machine_seat_by_list", "node_leaf", "vouch_unread", "revocation_unread", "withdraw_unread", "supersede_unread", "term_unread",
-          "seat_unread", "not_by_member_unread", "delta_drops_removal", "evicted_by_whole_key"]
+# a room whose roster has two or three newest changes beside each other: what a Commit that settles them will read (CIRISKernel#217)
+ADDQ = ST.offer("addq", "a", "q1", "member", "f", "group", ("f",), head=("f",), cosigners=("q1", "a", "b"))             # q1 is admitted beside p1
+ADDA2 = ST.offer("adda2", "a", "AG2", "agent", "f", "group", ("f",), head=("f",), cosigners=("AG2", "a", "b"))           # and an agent beside them
+OUTP = ST.unseat("outp", "a", "p1", "member", "f", "group", ("addp",), head=("addp",), policy="community_remove", cosigners=("b",))    # p1 is removed again
+RESB = ST.resignation("rb", "b", "f", ("addp",))                                                                        # b leaves
+def settles(names, h):
+    """A row that names `h` as its heads, and `names` besides."""
+    return head("n", tuple(h) + tuple(names), h)
+
+
+SEVERAL = [
+    ("two admissions beside each other: both are seated", BASE + [ADDQ, settles(("a3",), ("addp", "addq"))], "n", "f", None),
+    ("and an agent's beside them: its own name", BASE + [ADDQ, ADDA2, settles(("a3",), ("addp", "addq", "adda2"))], "n", "f", None),
+    ("a leaving is named besides the two heads", BASE + [ADDQ, RESB, settles(("a3", "rb"), ("addp", "addq"))], "n", "f", None),
+    ("the same leaving, held and not named", BASE + [ADDQ, RESB, settles(("a3",), ("addp", "addq"))], "n", "f", None),
+    ("a leaving under a second device is named", BASE + [ADDQ, RESIGND, settles(("wd",), ("addp", "addq"))], "n", "f", None),
+    ("a removal beside an admission", BASE + [ADDQ, OUTP, settles(("a3",), ("outp", "addq"))], "n", "f", None),
+    ("the same, and the earlier head is named too", BASE + [ADDQ, OUTP, settles(("a3",), ("outp", "addq", "addp"))], "n", "f", None),
+    ("an agent that a person's list names, and the person, beside each other",
+     XW[:1] + XW[2:] + [ADDAG, dict(ADDX, head=("f",), names=("f",)), settles(("adx",), ("addag", "addx"))], "n", "f", None),
+    ("one of the heads is not held", BASE + [ADDQ, settles(("a3",), ("addq", "zz"))], "n", "f", None),
+]
+
+
+def planned():
+    """Who is seated, asked before the row is there (mls.seated_before), for every case of MEMBERS: the same rows less the one that asks, its heads, and the other
+    rows it names. Each with what the placed row gives: the keys of the roster it reads, as persons and agents."""
+    out = []
+    for (name, rows, row, room, _) in MEMBERS + SEVERAL:
+        r = next((q for q in rows if q["id"] == row), None)
+        if r is None: continue                                      # (a case of a row that is not held: nothing asks)
+        heads, names = tuple(r["head"]), tuple(n for n in r["names"] if n not in r["head"])
+        S1, S0 = conclude(rows), conclude([q for q in rows if q["id"] != row])
+        roster = ST.members_at_row(S1, row, room) if row in S1.by else ("wait", min(i for i in heads + names if i not in S1.by))
+        if isinstance(roster, tuple): want = roster
+        else:
+            p, a, _ = M._seated(M._sub(S1, row), room, roster)
+            want = (sorted(p), sorted(a))
+        out.append((name, [q for q in rows if q["id"] != row], room, heads, names, M.seated_before(S0, room, heads, names), want))
+    return out
+
+
+PLANTS = ["ended_machine_leaf", "machine_seat_by_list", "node_leaf", "vouch_unread", "revocation_unread", "withdraw_unread", "supersede_unread", "term_unread",
+          "seat_unread", "not_by_member_unread", "delta_drops_removal", "evicted_by_whole_key",
+          "seated_by_heads_alone", "s:signed_over_head_rows", "s:stranger_evicts", "s:seat_goes_with_key"]                                         # `s:`: a planted break of seat.py
 
 
 def main():
@@ -271,14 +344,15 @@ def main():
     base = [norm(a) for a in answers()]
     missed = 0
     for name in PLANTS:
-        M.MUT.add(name)
+        mut, m = (ST.MUT, name[2:]) if name.startswith("s:") else (M.MUT, name)
+        mut.add(m)
         try:
             caught = [norm(a) for a in answers()] != base
         finally:
-            M.MUT.discard(name)
-        print("  plant %-22s %s" % (name, "caught" if caught else "NOT CAUGHT"))
+            mut.discard(m)
+        print("  plant %-26s %s" % (name, "caught" if caught else "NOT CAUGHT"))
         missed += not caught
-    n = len(MEMBERS) + len(LIVE) + len(DELTA)
+    n = len(MEMBERS) + len(LIVE) + len(DELTA) + len(planned())
     print("RESULT: %s: %d cases, %d of %d planted breaks caught"
           % ("ok" if not bad and not missed else "%d problems" % (len(bad) + missed), n, len(PLANTS) - missed, len(PLANTS)))
     return 1 if bad or missed else 0
@@ -301,6 +375,12 @@ def fixture(with_refs):
         w = ["wait", want[1]] if want[0] == "wait" else [want[0], want[1]]
         out["delta"].append({"name": name, "rows": r, "refs": refs, "room": room, "from": a, "to": b,
                              "wait": want[0] == "wait", "want": w})
+    out["planned"] = []
+    for (name, rows, room, heads, names, _, want) in planned():
+        r, refs = enc(rows)
+        wait = bool(want) and want[0] == "wait"
+        out["planned"].append({"name": name, "rows": r, "refs": refs, "room": room, "heads": list(heads), "names": list(names), "wait": wait,
+                               "want": ["wait", want[1]] if wait else [want[0], want[1]]})
     return out
 
 

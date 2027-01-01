@@ -57,6 +57,8 @@ revocation, stated for an earlier moment, doesn't reach into it. A revocation wi
 So the removal need not name an acceptance, and an acceptance beside it reads the same, since no row tells which came first; one that
 has the removal in its past takes nothing.
 The cost: a seat a thief accepted in the person's name stands, and counts in that room, until the person leaves it.
+Whose a seat is, is read at the row that gives it: one that names a device stays the person's after that device is removed. The person votes and leaves for it under any
+live device, and the removed one does neither (`KEY_IN_ROOM.md` 4). And a list removes only a key it has had: a removal by any other list ends nothing (CC 2.4.1.1).
 
 **R3c. What a removal names and a reader can't hold.** A removal may name good rows of many rooms. For a change of a device list, a
 row named as trusted, and one a waiting row cites, are not waited for. An act named directly stands. An act in the past of a

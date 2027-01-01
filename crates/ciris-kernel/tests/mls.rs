@@ -4,7 +4,7 @@
 
 mod common;
 use ciris_kernel::layers::{conclude, kept};
-use ciris_kernel::mls::{delta, leaf_vouch_live, members_at};
+use ciris_kernel::mls::{delta, leaf_vouch_live, members_at, seated_before};
 use ciris_kernel::seat::Obj;
 use ciris_kernel::withdraws::Parties;
 use common::*;
@@ -64,6 +64,45 @@ fn the_leaves_at_a_roster_head() {
     }
     report("the leaves at a roster head (check_mls.py)", cases, bad);
     assert_eq!(bad, 0);
+}
+
+/// Who is seated, asked before the row that asks is there: the case's rows without it, its heads and what else it names (`seated_before`). The answer is the one
+/// the placed row reads its members from.
+#[test]
+fn who_is_seated_before_the_commit_is_a_row() {
+    let fx = fixture("mls.json");
+    let law = law_of(fx.at("law"));
+    let (mut cases, mut bad, mut several) = (0usize, 0usize, 0usize);
+    for case in fx.at("planned").arr() {
+        for reversed in [false, true] {
+            let mut rows = rows_with_refs(case.at("rows").arr(), &refs_of(case));
+            if reversed {
+                rows.reverse();
+            }
+            let c = conclude(kept(&rows, |_| true), |_| true, None);
+            let room = Obj::Row(case.at("room").s().to_string());
+            let (heads, names) = (case.at("heads").strs(), case.at("names").strs());
+            several += (heads.len() > 1) as usize;
+            let got = seated_before(&c, &law, &DictCut, &room, &heads, &names);
+            let want = case.at("want").arr();
+            let ok = match &got {
+                Ok(s) => {
+                    !case.at("wait").b()
+                        && s.persons.iter().cloned().collect::<Vec<_>>() == want[0].strs()
+                        && s.agents.iter().cloned().collect::<Vec<_>>() == want[1].strs()
+                }
+                Err(w) => case.at("wait").b() && want[1].s() == w.0,
+            };
+            cases += 1;
+            if !ok {
+                bad += 1;
+                eprintln!("  {}: got {got:?}, want {want:?}", case.at("name").s());
+            }
+        }
+    }
+    report("who is seated, before the Commit is a row (check_mls.py)", cases, bad);
+    assert_eq!(bad, 0);
+    assert!(several >= 18, "only {several} cases name several heads");
 }
 
 #[test]
