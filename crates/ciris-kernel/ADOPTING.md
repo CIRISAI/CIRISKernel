@@ -1458,7 +1458,7 @@ its `head` the roster head it names) and a `moderation::ModerationRow` (`flag_cl
 then call `moderation::item_state(&concluded, &law, &spec, &item, &item_room, own, &reports, &window, now, cannot_say, "reported")` (0.15.0: read the next section first). Answer: `Item::Held`
 (a withhold stands), `Item::Gated` (after a lift of a withhold, or where the members' vote went against), `Item::Shown`, `Item::Removed`, `Item::TakenDown`, with every withhold that stands (`flags`: row
 id, signer, class, ascending by id; "the flag" of a single display is the first) and the classes a reader's consent must answer (`needs`).
-- **The item's room (0.19.2, `REPORTS.md` R15).** Every reading that takes an item also takes `item_room`, the row id of the room the item is placed in: you hand it in, and
+- **The item's room (0.20.0, `REPORTS.md` R15).** Every reading that takes an item also takes `item_room`, the row id of the room the item is placed in: you hand it in, and
   the kernel does not default it to the flag's room. A withhold and an approve-to-keep count for the item only where they are placed in that room; one placed in another
   room is as if not held, whoever signed it.
 - **A report counts only where its opener counts (`REPORTS.md` R16).** `item_state` and `item_answer` leave out a report whose row is not held or did not conclude
@@ -1478,22 +1478,25 @@ id, signer, class, ascending by id; "the flag" of a single display is the first)
   (`item_held_for`): the item is shown to them only where their consents answer the class of EVERY entry of `needs`.
 `seat::act_in_force` is unchanged; `seat::lone_act_in_force(.., duty)` reads any lone act under a duty.
 
-**Whether a duty holder's act is in force, the members' lift included (0.19.2, `TAKEDOWN.md` T7, T8, #208).** Ask ONE function: `moderation::in_force(&concluded, &law, &spec, &act, own, &lifts)`.
+**Whether a duty holder's act is in force, the members' lift included (0.20.0, `TAKEDOWN.md` T7, T8, #208).** Ask ONE function: `moderation::in_force(&concluded, &law, &spec, &act, own, &lifts)`.
 It is `seat::act_in_force` (the end rule, a counted lift row, a takedown not reversed) and not lifted by the members' objections, which are no row: `lifts(act)` gives `Some(LiftFacts {
 members, author, objections, act_held, window, now, closes })` (the arguments of `lift_standing`) for an act you hold objections to, `None` for any other. A lift that the text does not
 reach (a takedown on an immediate-removal basis, or on a basis outside the closed set: `moderation::lift_reaches`) reads nothing. `withdraws::takedowns` and `withdraws::taken_down` take the
 same `lifts` and read this answer. Do not compose `act_in_force` and `lift_standing` yourself.
 
-**Takedowns: what they reach and what the basis requires (0.19.2, `TAKEDOWN.md`, #190).** `withdraws::takedowns(&concluded, &law, &spec, &row, own, &lifts)` answers, for a row, the notices in
+**Takedowns: what they reach and what the basis requires (0.20.0, `TAKEDOWN.md`, #190).** `withdraws::takedowns(&concluded, &law, &spec, &row, own, &lifts)` answers, for a row, the notices in
 force that reach it: the one that names it, and a notice placed in the row's room whose content row commits to a digest the row commits to, later rows included. Each is a `TakenDown {
 id, requires, cut }`: `requires` is `seat::Requires::DestroyOnReceipt` (an immediate-removal basis: destroy the bytes on receipt), `WithholdThenDelete { secs }` (stop serving them, keep
 them withheld `secs` on your own clock from the instant you execute the tombstone, then delete), or `Unknown` (a basis outside the closed set: keep them withheld, destroy nothing), and
 `cut` the digests to cut. **State each row's digests: `SeatRow::commits_to()`** (the blob, the in-row bytes and the disclosures the row commits to, as your store names them; the kernel
 compares them for equality only); a row that states none is reached only by the notice that names it. `withdraws::taken_down` is the ids. The table is `seat::BASES`.
+**State which rows are a node's claim of a match: `SeatRow::detection()`** (a `detection:*` row; default `false`). A notice on the basis `perceptual_hash_csam` that names exactly one such
+row counts where its signer owns the node that signed the detection, with no duty seat needed, and no end of a seat ends it (CC 4.5.3, CC 4.5.7; #193). With the fact left at its
+default the owner's notice counts only where the owner holds the duty.
 
 **What a report is after a withhold (0.15.0; `models/causal_kernel/REPORTS.md`).** One reading, `moderation::report_word(&concluded, &law, &spec, &item, &item_room, Some(&report), own,
 cannot_say) -> ReportWord`, that `report_state` and `item_state` both read; set `Readings::word` from it (`Readings::new(opened, vote)` is the constructor; the struct is
-non-exhaustive). Present every report of the item as an `ItemReport` (`id`, `readings`, and `landings` / `keep_rows` (lists, 0.19.2) where you hold the rows where its ballots landed or the
+non-exhaustive). Present every report of the item as an `ItemReport` (`id`, `readings`, and `landings` / `keep_rows` (lists, 0.20.0) where you hold the rows where its ballots landed or the
 moderator's keep). Present the row where a report's ballots landed with `ModerationRow::landing_of` (the report it landed) and a withdrawal of a withhold with `flag_withdraws`.
 - A withhold counts at the reader unless the end of its signer's seat is in its past, or an end is held that it is not in the past of and no row the READER (any device of
   their person) signed has it in its past and not the end; then it is as if not held. A withdrawal by the signer (any device) ends it and is a keep only on the same terms.
@@ -2686,14 +2689,14 @@ reading CC 4.5.13 states over it. `models/causal_kernel/moderation.py` is the re
   Lifted}`** and **`moderation::objections_missing(...) -> Missing { needed, unheard }`**: the members' check on a duty holder's
   lone act (`moderation_overturn`). `members` are the persons seated at the head the act names (`seat::members_at` less
   the agents), `author` the act's author (apart: no voice and not counted over), `objections` the `objection:raised` rows
-  naming the act, each as `Objection { by, first_held, after_release }` (the instant your node first held it, and whether it has the counting withdrawal of the act in its own past: fill it from `moderation::objection_after_release(&concluded, &law, &spec, &withhold, &objection, own)`, 0.19.2, `REPORTS.md` R18; `false` for an act that is no withhold), `act_held` the instant your node first held the act (the window opens there: "the clock of a window ... nodes may
-  differ while it is open"), `window_spec` the `moderation_overturn` table (0.19.2: there is no freshness argument: `v1.0-rc26` has no such sentence). An
+  naming the act, each as `Objection { by, first_held, after_release }` (the instant your node first held it, and whether it has the counting withdrawal of the act in its own past: fill it from `moderation::objection_after_release(&concluded, &law, &spec, &withhold, &objection, own)`, 0.20.0, `REPORTS.md` R18; `false` for an act that is no withhold), `act_held` the instant your node first held the act (the window opens there: "the clock of a window ... nodes may
+  differ while it is open"), `window_spec` the `moderation_overturn` table (0.20.0: there is no freshness argument: `v1.0-rc26` has no such sentence). An
   objection counts only if its signer is a member other than the author, it is not after the act's release, and it was first held before `act_held + secs`. The count is `seat::group_count` under `Policy::Lift` (more than a half of the
   members, the author apart, never fewer than two voices), never a second count; `Lifted` stays lifted. `needed` is
   `voices_needed(members less author)` less the voices counted (`0` once lifted); `unheard` the members with no counted
   objection while the window is open (a late or after-release objection leaves its signer unheard), none after it closed; where
   `needed` exceeds `unheard.len()` no lift is possible ("Where the author is one of two members no lift is possible").
-- **An undefended report's removal is held for a window first (0.19.2, `REPORTS.md` R19, #188).** `ItemRead::item == Item::Removed` means hold the item back now and keep its bytes
+- **An undefended report's removal is held for a window first (0.20.0, `REPORTS.md` R19, #188).** `ItemRead::item == Item::Removed` means hold the item back now and keep its bytes
   withheld for `ItemRead::withheld_secs` (`moderation::removal_withheld_secs()`, the `CommunityStandards` window, 30 days) on your own clock from the instant you execute the
   tombstone; delete them after. The members' lift of such a removal is not read (CC 8.3.4 lists it open).
 - **A contested count (0.12).** `Vote::read` gives `Vote::Contested` where either count is contested (two landings that stand state different outcomes), and `report_state` keeps such a report `Open` in plain view at any time, past the close too: no tombstone, no gate (CC 4.5.13, "How the fallback closes"). A moderator's keep, a withhold, a lift and a takedown still come first. Match `Vote` with a `Contested` arm.
