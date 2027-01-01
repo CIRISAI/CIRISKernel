@@ -6942,7 +6942,7 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
         } else {
             // R3: a device claims a node for its person; the link comes from everything held, whether or not the binding
             // names it, and a removal that does not have the binding in its past takes the device's authority
-            act_person(c, self.law, self.spec, oi, kid, crate::key_end::none(), &|_| false, true)
+            act_person(c, self.law, self.spec, oi, kid, None, &|_| false, true)
         };
         if person.as_ref() != Some(a) {
             return None;
@@ -6965,7 +6965,7 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
             // R3: any live device of the owner's person ends the binding by revoking the node key; the link from everything
             // held, a removed device's revocation counted only where the removal has it in its past (`owner` is the
             // person, the binding's author)
-            act_person(c, self.law, self.spec, q, qr.signer(), kv_of::<R, _>(self.spec), &|_| false, false).as_ref()
+            act_person(c, self.law, self.spec, q, qr.signer(), self.spec.key_view(), &|_| false, false).as_ref()
                 == Some(owner)
         })
     }
@@ -15876,6 +15876,19 @@ fn binding_voice<'r, R: SeatRow + 'r, S: CutSpec<R>>(
     v.is_some() && v == pp.voice(a)
 }
 
+/// Whether no row the set holds founds a list of keys (a founding offer: a self roster's, or any other object's) and none is a registered key's own
+/// unseat (its end of its record). Then the persons over any rows of the set are none but keys by themselves: `core_of` finds no list and no end in
+/// its rows, and no row is named as a list's founding record by another. Read once for a set ([`Concluded`] keeps it).
+fn no_lists<R: SeatRow>(c: &Concluded<'_, R>) -> bool {
+    *c.no_lists.get_or_init(|| {
+        c.g.rows().iter().all(|r| match r.seat_kind() {
+            SeatKind::Offer => !founding(*r),
+            SeatKind::Unseat => r.scope().is_none_or(|s| s.as_ref() != "registered"),
+            _ => true,
+        })
+    })
+}
+
 /// The person key `k` speaks for as the ACT on row `at` reads it (R3 of PERSONS_AND_DEVICES.md): the link from a device to
 /// its person from every row held (and any the spec's links give), whether or not the act names it, and every end held
 /// EXCEPT one that has the act in its past (the removal reaches the act, so the act stands); an end beside the act or
@@ -15889,10 +15902,19 @@ fn act_person<R: SeatRow, S: CutSpec<R>>(
     spec: &S,
     at: usize,
     k: &R::Key,
-    kv: &dyn crate::key_end::KeyView<R::Id, R::Key>,
+    kv: Option<&dyn crate::key_end::KeyView<R::Id, R::Key>>,
     skip: &dyn Fn(usize) -> bool,
     drop_registered: bool,
 ) -> Option<R::Key> {
+    // where the set holds no list of keys, no key's record of its end, and the reader has no key lane and no links beside the rows, every key is its own
+    // person whatever rows are left out: the reading over them would find that again for each act (each withdrawal of a binding read the whole set)
+    let alone = kv.is_none() && no_lists(c) && spec.links().is_none_or(|l| l.rows.is_empty());
+    #[cfg(test)]
+    let alone = alone && !crate::old_reading::on();
+    if alone {
+        return Some(k.clone());
+    }
+    let kv = kv.unwrap_or(crate::key_end::none());
     // a key that two persons' lists hold for the act acts for nobody ([`lists_hold_two`])
     if lists_hold_two(c, law, spec, at, k, skip) {
         return None;
@@ -15926,7 +15948,7 @@ fn binding_voice_read<R: SeatRow, S: CutSpec<R>>(c: &Concluded<'_, R>, law: &Sea
     }
     let (Some(a), Some(wi)) = (t.author(), c.g.idx(w.id())) else { return false };
     let skip = |q: usize| q == wi || c.g.in_past(wi, q);
-    act_person(c, law, spec, wi, s, kv_of::<R, _>(spec), &skip, false).as_ref() == Some(a)
+    act_person(c, law, spec, wi, s, spec.key_view(), &skip, false).as_ref() == Some(a)
 }
 
 /// The owner `o` (a person, named by its first key, or a voice by its first room key) still has a live key at `at`: one key

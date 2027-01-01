@@ -482,6 +482,9 @@ fn the_cases_of_the_fixtures_are_read_the_same_kept_or_not() {
                             out.push(format!("ever {k}: {:?}", seat::person_keys_ever(&c, &law, &DictCut, k)));
                         }
                         let s = Seats::new(&c, &law, &DictCut, None);
+                        for k in &keys {
+                            out.push(format!("owner {k}: {:?}", s.owner(k)));
+                        }
                         for r in &rows {
                             if let (Some(o), Some(sc)) = (SeatRow::obj(r), SeatRow::scope(r)) {
                                 out.push(format!("holders {}: {:?}", r.id, s.holders(sc, &o, None)));
