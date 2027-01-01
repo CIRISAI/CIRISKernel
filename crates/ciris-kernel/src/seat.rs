@@ -10153,7 +10153,11 @@ fn single_kind<R: SeatRow>(law: &SeatLaw, by: &BTreeMap<&R::Id, &R>, q: &R) -> O
 
 /// {person: the keys of it that voice on the counted row `p.row()`}: the persons of the row's counted base whose keys sign it ([`Persons::voices`], one voice
 /// each), with the keys of each that do. The signature of whoever is admitted is no voice (CC 2.6.1.7). The Python twin is `seat.count_person_keys`.
-fn count_person_keys<R: SeatRow, S: CutSpec<R>>(p: &Past<'_, '_, R>, law: &SeatLaw, spec: &S) -> BTreeMap<R::Key, BTreeSet<R::Key>> {
+fn count_person_keys<R: SeatRow, S: CutSpec<R>>(
+    p: &Past<'_, '_, R>,
+    law: &SeatLaw,
+    spec: &S,
+) -> BTreeMap<R::Key, BTreeSet<R::Key>> {
     let r = p.row();
     let mut out: BTreeMap<R::Key, BTreeSet<R::Key>> = BTreeMap::new();
     let (Some(obj), Some(body)) = (r.obj(), counted_body(p, law, spec, r)) else { return out };
@@ -10218,7 +10222,8 @@ fn single_acts_void<R: SeatRow, S: CutSpec<R>>(
         let people: BTreeMap<R::Key, BTreeSet<R::Key>> = match q.landing() {
             Some((op, says)) => {
                 // a family's proposal that landed after its window: the proposer's voice alone
-                let Some(pi) = g.idx(op).filter(|&pi| c.concluded(pi) && g.row(pi).seat_kind() == SeatKind::Proposal) else {
+                let Some(pi) = g.idx(op).filter(|&pi| c.concluded(pi) && g.row(pi).seat_kind() == SeatKind::Proposal)
+                else {
                     continue;
                 };
                 let pr = g.row(pi);
@@ -10230,7 +10235,8 @@ fn single_acts_void<R: SeatRow, S: CutSpec<R>>(
                 }
                 let mut m: BTreeMap<R::Key, BTreeSet<R::Key>> = BTreeMap::new();
                 for k in [pr.signer().clone(), q.signer().clone()] {
-                    let who = person_at_row(&p, law, spec, q, &k).into_iter().find(|x| *x != k).unwrap_or_else(|| k.clone());
+                    let who =
+                        person_at_row(&p, law, spec, q, &k).into_iter().find(|x| *x != k).unwrap_or_else(|| k.clone());
                     m.entry(who).or_default().insert(k);
                 }
                 m

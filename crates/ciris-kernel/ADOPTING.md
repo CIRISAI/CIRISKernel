@@ -3079,3 +3079,26 @@ no seat; a founding record is no acceptance and states nothing; a count reads th
 tables, and the name of the member and of the refusal come with the `rc26` text. `age::acceptance_takes_seat` is the question with its place held. A node whose person is barred (`bars_duty_seat`) signs no such acceptance.
 
 Three points stay open and are not decided here: which band a node other than the minor's own reads for a court order's table; the guardian's statement in a private room, where a roster seats voices; and, with several guardians, whose word a guardian needs to speak for the ward in a public room (`public_speech_ok` takes any one standing guardian).
+
+## A count that one person's key alone met (`seat::Seats::single`, issue #226): what a host passes
+
+CC 2.6.1.7 ("An eviction ends authority and not authorship"): "One count is read as a single act and needs the eviction to reach it. It is the count in which no
+voice but the ended key's is counted, whether it was met at once or landed after a window." `PERSONS_AND_DEVICES.md` R3d has the rule, the Constitution session's
+answers of 2027-01-01 and the scenes; `check_single_act.py` is the model.
+
+Where a person's key came off their list, and that key alone (no other person's voice) met a count, and the removal neither has the count's row in its past nor
+names it in `trusted_through` (or names a row that has it in its past), the row has no authority, and the rows built on it (it in their past) are read as without
+it. A second key of the same person on the row keeps it. The counts are an admission, a removal, a change of a room's policy, its end, a duty's conferral or
+withdrawal, an act of an affiliation's officers, and a family's admission that landed after its window (the proposer's voice alone). Never a founding record, and
+never a change of a person's own list of keys.
+
+What the reading asks of a host:
+- **Nothing new on a row.** It reads the facts the seats already read: the person's list, the removals that landed, `trusted_through`, the row's past.
+- **The reader.** The answer is per reader. `Seats::new(c, law, spec, Some(&own))` reads the reader's own rows as an acknowledgement: a row of the reader's key that is the
+  row, or has it in its past and not the removal, keeps it (answer 3). A host that reads for no reader passes `None` and keeps nothing by it. Only the reader's concluded
+  rows are read here.
+- **The answer.** `Seats::single()` is the set of the rows (indices into the concluded set) read as single acts without authority; they are in `Seats::stale()` too,
+  with the rows built on them. A host that hides a row a reader's `stale` holds already hides these. This changes who is seated in a room only where a removed device alone had
+  met a count: a lone founder who let somebody in, the one officer of an affiliation, a family's lone admission. A host that presents the removal with the rows
+  it keeps in `trusted_through` (the producer's duty, R3c) sees no change for them.
+- **Not read:** a key's own revocation (the key view reads it on the count's voices).
