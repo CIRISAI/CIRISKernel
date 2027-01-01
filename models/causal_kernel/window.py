@@ -871,6 +871,7 @@ def rule_why(r, P, past):
     return bool(rule(r, P, past))
 
 
+@ST.judging
 def rule(r, P, past):
     """The conclusion rule: window rows here, every other row by seat.seat_rule."""
     k = r["kind"]

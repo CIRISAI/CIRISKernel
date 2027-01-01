@@ -17,7 +17,8 @@ reading, and section 7 the one function that every lane calls.
 1. **Nobody**, where k ended itself in r's past (as now), or where r names an author that is not who rules 2 to 4 give. Such a row is kept and never
    refused, and it is nobody's: not the named person's, and not the key's own.
 2. **The machine, itself**, where a row in r's past has seated in that room, as a machine, k or the agent whose own set names k. Whether or not that
-   seat, or k's place in the set, still stands. No person's list is read for such a key.
+   seat, or k's place in the set, still stands. No person's list is read for such a key. (AS BUILT in this release: k itself. The agent's own set, the keys an
+   owner adds to it, comes with the reading of an agent with several keys; until then such a key reads by the person's list, limit vii of 0.18.0.)
 3. **The person** whose list gives k a person's place, where no end of k on that list is in r's past. A key two persons' lists hold is nobody's (as now).
 4. **Itself**, where no list names it.
 

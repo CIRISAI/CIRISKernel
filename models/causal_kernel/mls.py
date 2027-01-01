@@ -250,7 +250,7 @@ def _live(S, room, roster, t, V=None, commit=False):
         # stands, and owed nothing new once it has ended, also where the key itself holds a member's seat (KEY_IN_ROOM.md 6; CC 4.4.3.16 "a removed member
         # receives nothing new"). MUTATION ended_machine_leaf: once its seat has ended the key is read as a device of the person whose list names it
         if not own and "ended_machine_leaf" not in MUT:
-            if d not in was: was[d] = ST.machine_seated(P, room, d)
+            if d not in was: was[d] = ST.machine_here(P, P, room, d)
             if was[d]: continue
         if own:
             pass

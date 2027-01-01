@@ -180,6 +180,33 @@ CASES += [
 ]
 
 
+# ---- the author a row states (2a, rule 1): a row that names somebody else than its signer signs as there is kept, and nobody's ----------------------
+iss = lambda r, who: dict(r, iss=who)
+AY = lambda who: [iss(dict(CR.admit("ay", "y", ("m2", "m1", "m4"), ("ag",)), names=("ag",) + LN), who)]
+LX = lambda who: [iss(CR.lone("x", "m2", "AG", ("ag",)), who)]
+def named_objection(who):
+    return [iss(r, who) if r["id"] == "o_m3" else r for r in objected("never", "m1")]
+def named_ballot(who):
+    return [iss(r, who) if r["id"] == "v_m1" else r for r in ballots()]
+
+
+CASES += [
+    ("the agent signs a resignation that says m1 leaves: nobody's, and nobody leaves", BASE + [iss(resign("r", "AG"), "m1")], {"r": F},
+     {("AG", "agent"): T, ("m1", "member"): T}),
+    ("the agent signs its own", BASE + [iss(resign("r", "AG"), "AG")], {"r": T}, {("AG", "agent"): F, ("m1", "member"): T}),
+    ("m1's second device signs m1's", BASE + [iss(resign("r", "m1b"), "m1")], {"r": T}, {("AG", "agent"): T, ("m1", "member"): F}),
+    ("m2 signs a resignation that says m1 leaves: nobody's", BASE + [iss(resign("r", "m2"), "m1")], {"r": F}, {("m1", "member"): T, ("m2", "member"): T}),
+    ("three of five admit y, the row stated as its signer's", BASE + AY("m2"), {"ay": T}, {("y", "member"): T}),
+    ("the same row stated as m3's: its signer's name is another's, two of five", BASE + AY("m3"), {"ay": F}, {("y", "member"): F}),
+    ("m2 removes the agent alone", BASE + LX("m2"), {"x": T}, {("AG", "agent"): F}),
+    ("m2 signs a lone removal stated as m3's: nobody's act", BASE + LX("m3"), {"x": F}, {("AG", "agent"): T}),
+    ("an objection m3 signs as m3: the lift is carried", named_objection("m3"), {"rs": T}, {("AG", "agent"): T}),
+    ("the same stated as q's: no voice, two of four", named_objection("q"), {"rs": F}, {("AG", "agent"): F}),
+    ("m1's ballot, stated as m1's: decided", named_ballot("m1"), {}, {"pz": "fallback"}),
+    ("m1's ballot, stated as q's: nobody's, one against one", named_ballot("q"), {}, {"pz": "!fallback"}),
+]
+
+
 def read(rows):
     ST.forget_memos()
     S = ST.concluded_linked(CK.kept(list(rows)), CR.RULE)         # (the links from a device to its person are read from everything held)
@@ -205,7 +232,7 @@ def check(orders=4):
 
 
 PLANTS = ("seated_key_ends_person", "seated_agent_speaks", "seated_end_gives_voice", "vote_read_at_count", "both_seats_out_of_base", "seated_unlisted_votes",
-          "leaving_by_signing_key", "leaving_both_kinds", "withdrawn_objection_counts", "machine_consent_by_list", "machine_uses_member_seat",
+          "leaving_by_signing_key", "leaving_both_kinds", "withdrawn_objection_counts", "machine_consent_by_list", "machine_uses_member_seat", "named_author_unread",
           "w:ballot_back_by_key")     # `w:`: a planted break of window.py
 
 
