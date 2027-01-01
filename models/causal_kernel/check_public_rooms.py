@@ -190,7 +190,7 @@ case("rotation: a viewer who leaves forces none", lambda: PR.leave_forces_rotati
 case("rotation: a member removed forces one", lambda: PR.leave_forces_rotation(PUB, (), "member"), True)
 case("rotation: in a gated room a leaving forces one", lambda: PR.leave_forces_rotation(PRIV, (), "viewer"), True)
 # declarations
-D = PR.declaration_refused
+D = lambda *a: PR.declaration_refused(*a)   # looked up at each call, so the fixture records it
 INF = {"kind": "infrastructure", "membership": "private"}
 case("declare: an infrastructure community that declares private is refused", lambda: D(INF), ("refused", PR.PRIVATE_REFUSED))
 case("declare: a designated body too", lambda: D({"kind": "designated", "membership": "private"}), ("refused", PR.PRIVATE_REFUSED))
