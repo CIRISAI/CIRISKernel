@@ -181,7 +181,7 @@ CASES += [
 
 
 # ---- the author a row states (2a, rule 1): a row that names somebody else than its signer signs as there is kept, and nobody's ----------------------
-iss = lambda r, who: dict(r, iss=who)
+iss = lambda r, who: dict(r, author=who)          # (the wire's `iss`, a resignation's `member`)
 AY = lambda who: [iss(dict(CR.admit("ay", "y", ("m2", "m1", "m4"), ("ag",)), names=("ag",) + LN), who)]
 LX = lambda who: [iss(CR.lone("x", "m2", "AG", ("ag",)), who)]
 def named_objection(who):

@@ -301,12 +301,16 @@ pub trait SeatRow: Row {
     /// `fn word(s: &'static str) -> &'a str { s }`.
     fn word(s: &'static str) -> Self::Word;
     /// On an owner-binding (an offer of scope `owner`): the `author` of its payload, the `iss` of the one who authors the
-    /// row (CC 2.6.1.3: "An authored family's payload carries `author`"); `None` on any other row, and on a binding
+    /// row (CC 2.6.1.3: "An authored family's payload carries `author`"); `None` on a binding
     /// whose payload states none. **Required**, so an adapter cannot leave it unsaid (with a default a binding naming no
     /// author would read as one). The owner a binding names is its author, and the binding seats only where its owner
     /// statement ([`SeatRow::to`]) is the author's key or a key of the author's person read in the binding's own past
     /// (CC 2.6.1.7: "A statement's key MUST be a key of its `iss`"); with no author the binding concludes nothing
     /// ([`Seats::owner`]).
+    ///
+    /// **On every other row** (from 0.19.0): the identity the row is signed as, the wire's `iss`, and on a resignation its `member` (CC 2.6.1.4 "The
+    /// leaving member, equal to the CWT sub"). In a room a row that states somebody else than its signer signs as there is kept and is nobody's: no voice, no
+    /// act, no leaving (`KEY_IN_ROOM.md` 2a). `None` says nothing, and the row is read by its signer alone, as before 0.19.0.
     fn author(&self) -> Option<&Self::Key>;
     /// The keys an offer or unseat names.
     fn to(&self) -> &[Self::Key] {
@@ -685,6 +689,12 @@ pub trait SeatRow: Row {
     /// ([`SeatRow::agent_registration`] is the agent's twin). Default `false`.
     fn user_registration(&self) -> bool {
         false
+    }
+    /// On a row that seats `key` in a room: what the first records of that key that the reader HOLDS say of it, all together, as
+    /// `(node, agent)`; `(false, false)` where one of them says neither, so that the key is a person's. Read only where the row's own past holds no first
+    /// record of the key (a silent row, `KEY_IN_ROOM.md` 2c). Default `None`: no record of the key is held, or the host does not say.
+    fn held_kinds(&self, _key: &Self::Key) -> Option<(bool, bool)> {
+        None
     }
     /// On an owner-binding (an offer of scope `owner` over a key): what the binding says its OWN key is, the wire's `{target_kind}` as a
     /// [`MachineKind`]: `node` or `agent` types that key a machine's, live or ended, whatever other record of the key says (CC 8.3.4). Only a

@@ -810,6 +810,10 @@ def seat_cases():
     # the review r78k's rows: the fold's lift and the count's receipt by person (seat.count_persons), the roster pinned
     for _name, rows, _want in KPC.R78K_CASES:
         record(EW.opened(rows), A.WIN)
+    # who a key is in a room (KEY_IN_ROOM.md): check_key_in_room.py's cases, each with the seats it asks for; a window's outcome is among every scenario's answers
+    import check_key_in_room as KIR
+    for _name, rows, _concl, asks in KIR.CASES:
+        record(rows, A.WIN, [(k[0], k[1], "g") for k in asks if isinstance(k, tuple)])
     # the reader's line (one self roster per identity, ruled): each case's rows read for its reader (a fresh reader: none)
     for _name, rows, rd, _rid, _want in KPC.LINE_CASES:
         record(rows, A.SEAT, readers=(rd,) if rd is not None else ())
