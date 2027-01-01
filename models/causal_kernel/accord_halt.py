@@ -105,3 +105,46 @@ def record(w, f):
 def tick(f, n=1):
     f.latch = {h: (e + n, fuse) for h, (e, fuse) in f.latch.items()}
     return f
+
+
+# --- the notify and the drill (ACCORD_HALT.md H12, H13) -------------------------------------------------------------------------------------------
+# invocation rows: {row id: (kind, signer key, invocation_id, nonce, valid_until, seq, at)}; `seq` is the order in which this node admitted the rows,
+# `at` the instant it admitted this one: both are facts the node records (the kernel reads no clock). Only the first one is read before the second.
+KIND, KEY, INV, NONCE, UNTIL, SEQ, AT = range(7)
+
+
+def replayed(rows):
+    """H12: the ids of the notify and drill rows that are a second row: a row of the same kind with the same invocation_id or the same nonce,
+    admitted while the earlier row's `valid_until` had not passed. Read in the order of admission; a row that is itself a second row opens no window."""
+    out, kept = set(), []
+    for r in sorted(rows, key=(lambda r: r) if "order_by_id" in MUT else (lambda r: rows[r][SEQ])):
+        row = rows[r]
+        if row[KIND] in ("notify", "drill") or "replay_halts" in MUT:
+            def same(e):
+                if "replay_any_kind" not in MUT and e[KIND] != row[KIND]: return False
+                if "replay_same_key_only" in MUT and e[KEY] != row[KEY]: return False
+                if "replay_id_only" in MUT: return e[INV] == row[INV]
+                if "replay_nonce_only" in MUT: return e[NONCE] == row[NONCE]
+                return e[INV] == row[INV] or e[NONCE] == row[NONCE]
+            until = lambda e: (row if "second_window" in MUT else e)[UNTIL]
+            if any(same(e) and (row[AT] <= until(e) or "replay_forever" in MUT) for e in kept):
+                out.add(r)
+                if "replay_chain" not in MUT: continue
+        kept.append(row)
+    return out
+
+
+def drill_less(w, rows):
+    """H13: the holders of the bundles in force that have no drill of their own key held, sorted. A drill counts for the holder whose key some bundle in
+    force seats and signed it; a second row (H12), a notify and a key no bundle in force seats count for nobody."""
+    gone = set() if "replayed_counts" in MUT else replayed(rows)
+    bs = list(w.rosters) if "removed_holder_owes" in MUT else (w.tips[:1] if "one_tip_drill" in MUT else w.tips)
+    ident = (lambda k: k) if "by_key_drill" in MUT else w.ident
+    owed = {ident(k) for b in bs for k in w.rosters[b]}
+    done = set()
+    for r, row in rows.items():
+        if r in gone or not (row[KIND] == "drill" or ("notify_counts" in MUT and row[KIND] == "notify")): continue
+        if "left_key_counts" in MUT or any(row[KEY] in w.rosters[b] for b in bs):
+            done.add(ident(row[KEY]))
+    if "any_drill_clears" in MUT and done: return []
+    return sorted(owed - done)

@@ -204,8 +204,9 @@ CASES = [
      [B0, REC, AMD], (), (), RD(anchor="b0", acks=("rc", "am")),
      {"concluded": {"rc": T, "am": T}, "heads": ("am", "rc"), "holders": {"h1", "h2", "h3b", "h4"}}),
     ("recovery", "concurrent with an amend that changes the charter: the tips do not fold, and the holders are those "
-                 "common to them: h1 and h2 (h3b and h4 wait for a bundle that names both)",
-     [B0, REC, AMDC], (), (), RD(anchor="b0", acks=("rc", "am")), {"heads": ("am", "rc"), "holders": {"h1", "h2"}}),
+                 "common to them: h1, h2 and h3b, the holder one tip recovered, in force under the recovered key (CC 3.2 T6, "
+                 "rc25; CIRISKernel#183: before, h1 and h2 only); h4 waits for a bundle that names both",
+     [B0, REC, AMDC], (), (), RD(anchor="b0", acks=("rc", "am")), {"heads": ("am", "rc"), "holders": {"h1", "h2", "h3b"}}),
     ("recovery", "two recoveries of one seat, neither in the other's past (h3 forks its own recovery to h3b and h3c): "
                  "contested, neither replaces the seat, and h3's seat stays as it was",
      [B0, REC, nxt("rc2", "b0", ("h1", "h2", "h3c"), ("r:h3",), recovers=("h3", "h3c"),
@@ -1323,6 +1324,67 @@ CASES += [
      RD(anchor="b0", acks=("b2",)), {"heads": ("b2",)}),
 ]
 
+# ---- a recovery beside another successor (CIRISKernel#183; ROOT_RECOVERY.md sections 1 and 2) ----------------------
+# rc is REC (h3 -> h3b by r:h3). am is the sibling: it adds h4 and keeps h3. AMDC changes the charter (the regimes
+# differ); AMS keeps the charter (the tips fold); the "3" forms have h3 sign am too.
+RDR = RD(anchor="b0", acks=("rc", "am"))
+AMDC2 = nxt("am2", "b0", H3 + ("h5",), ("h1", "h2"), charter=C3)                  # a second regime, no recovery
+AMDC3 = nxt("am", "b0", H3 + ("h4",), ("h1", "h2", "h3"), charter=C1)            # h3 signs the other successor
+AMS3 = nxt("am", "b0", H3 + ("h4",), ("h1", "h2", "h3"))                          # the same under one charter
+RMV = nxt("rm", "b0", ("h1", "h2"), ("h1", "h2"), charter=C1)                     # removes h3, under another charter
+GRH3 = GR("gA", "b0", "uA", "room", ("h1", "h3"))                                 # exists on b0 (two of three)
+CASES += [
+    # -- section 1: the holder one tip recovered, regimes differ ------------------------------------------------------
+    ("recovery2", "S1: the regimes differ, h3 recovered on one tip and kept on the other: h3 is common, in force under the "
+                  "recovered key (CC 3.2 T6: 'A holder that one tip recovered is common too, and its voice is the recovered "
+                  "key'). h3 is out (retired), h4 waits for a join. A grant by h1 and h3 (two of b0's three) cosigned by h3b "
+                  "resolves: two of three in force",
+     [B0, REC, AMDC], (), (GRH3, CS("c2", "gA", "h3b")), RDR,
+     {"heads": ("am", "rc"), "holders": {"h1", "h2", "h3b"}, "grant": {"gA": (True, None)}}),
+    ("recovery2", "S1 edge, no recovery: the same amend beside a second regime that does not touch h3: the common holders "
+                  "are h1 h2 h3 (CC 3.2 T6: the holders and seats common to them)",
+     [B0, AMDC, AMDC2], (), (), RD(anchor="b0", acks=("am", "am2")),
+     {"heads": ("am", "am2"), "holders": set(H3)}),
+    ("recovery2", "S1 edge, the recovery in the other tip: the other tip REMOVES h3, so h3 is no holder it seats and is not "
+                  "common (the sentence says 'common too', and common is seated by both): h1 h2 only",
+     [B0, REC, RMV], (), (), RD(anchor="b0", acks=("rc", "rm")),
+     {"heads": ("rc", "rm"), "holders": {"h1", "h2"}}),
+    ("recovery2", "S1 edge, a bundle naming both tips: j (h1 h2 h4 h3b sign: three of am's four, two of rc's three) seats "
+                  "h1 h2 h3b h4, and the reader is at j (CC 3.2 T6: 'until a join names the tips')",
+     [B0, REC, AMDC, nxt("j", ("am", "rc"), ("h1", "h2", "h3b", "h4"), ("h1", "h2", "h4", "h3b"), version=2, charter=C1)],
+     (), (), RD(anchor="b0", acks=("j",)),
+     {"concluded": {"j": T}, "heads": ("j",), "holders": {"h1", "h2", "h3b", "h4"}}),
+    # -- section 2: a statement under a key its own holder revoked with no bound --------------------------------------
+    ("recovery2", "S2: h3 signed am and revoked its own key with no bound: its statement counts in no later bundle (CC 2.6.1.11 "
+                  "'a statement over it that a holder's bound voids does not count'; CC 2.4.1.1 'Absent member = revoke-all'), "
+                  "so it voiced no other successor, has no 'no say', and its recovery rc counts beside am (CC 3.2 T6 One say: "
+                  "'where a holder's own statement counts in another successor that keeps that key'). One charter: the tips "
+                  "fold, h3 is out, h3b and h4 are in",
+     [B0, REC, AMS3], (RV("h3"),), (), RDR,
+     {"concluded": {"rc": T, "am": T}, "heads": ("am", "rc"), "holders": {"h1", "h2", "h3b", "h4"}}),
+    ("recovery2", "S2 edge, no revocation: h3's statement on am counts, h3 voiced both successors, one removing the key the other "
+                  "keeps: it has no say at b0 and its recovery does not count (CC 3.2 T6 One say). The reader is at am alone",
+     [B0, REC, AMS3], (), (), RDR,
+     {"concluded": {"rc": T, "am": T}, "heads": ("am",), "holders": {"h1", "h2", "h3", "h4"}}),
+    ("recovery2", "S2 edge, a revocation with a bound that leaves the statement standing (bound am: am is at the bound): the "
+                  "statement counts, as without a revocation: the reader is at am alone",
+     [B0, REC, AMS3], (RV("h3", bound="am"),), (), RDR,
+     {"heads": ("am",), "holders": {"h1", "h2", "h3", "h4"}}),
+    ("recovery2", "S2 edge, a revocation with a bound that voids it (bound b0: am is not at or before it): the statement does not "
+                  "count in am, and the recovery counts beside it. The model reads this already",
+     [B0, REC, AMS3], (RV("h3", bound="b0"),), (), RDR,
+     {"heads": ("am", "rc"), "holders": {"h1", "h2", "h3b", "h4"}}),
+    ("recovery2", "S2 edge, a revocation signed by another key sets no bound and revokes nothing (CC 2.6.1.11 'A revocation of it "
+                  "signed by any other key takes nobody out of the live holders and sets no bound'): the statement counts, and "
+                  "the recovery does not",
+     [B0, REC, AMS3], (RV("h3", by="h1"),), (), RDR,
+     {"heads": ("am",), "holders": {"h1", "h2", "h3", "h4"}}),
+    ("recovery2", "S1 and S2 together: the regimes differ, h3 signed am and revoked its key with no bound: its recovery counts, h3 "
+                  "is common in force under h3b (h3 itself is out: it is retired, and revoked)",
+     [B0, REC, AMDC3], (RV("h3"),), (), RDR,
+     {"concluded": {"rc": T, "am": T}, "heads": ("am", "rc"), "holders": {"h1", "h2", "h3b"}}),
+]
+
 CASES = [(r, n, resign(bs), rv, gs, rd, w) for r, n, bs, rv, gs, rd, w in CASES]
 RECOVERY = [(n, rows, resign(bs), gs, rd, c, why, f4) for n, rows, bs, gs, rd, c, why, f4 in RECOVERY]
 
@@ -1473,7 +1535,8 @@ PLANTS = ("rule5_unread", "rotation_first_only", "rotation_all_or_none", "bound_
           "settler_closed_by_line", "settler_overturns_settled", "join_signers_unread", "recovery_behind_sibling", "thumbs_pick_first", "detail_as_name", "retired_reseat_allowed", "spent_on_branch_unread", "added_signers_join_only", "owner_any_row", "settler_signs_for_added", "rotation_unsigned_leaves",
           "rotation_is_removal", "fold_by_key", "rotation_outlives_removal", "rotation_shape_unread", "grant_count_by_key",
           "double_rotation_say", "double_signer_tips_unread", "double_signer_halt_by_key", "halt_at_fold",
-          "double_rotation_consent_dropped", "subscope_unread", "subscope_widens")
+          "double_rotation_consent_dropped", "subscope_unread", "subscope_widens",
+          "recovered_holder_unread", "revoked_statement_voiced")
 
 
 def answer(bs, rv, gs, rd, want):
