@@ -232,12 +232,17 @@ pub struct Revocation<I, K> {
     /// The bound: the last bundle of the lineage the key's statements are good on, chosen by the store from
     /// `revoked_after` (a bundle whose payload `iat` is not after it); `None` where the revocation states none.
     pub bound: Option<I>,
+    /// The bundles the revocation row has in its own causal past. A key's statement over a bundle in it stands against
+    /// this revocation, bounded or not (CC 2.4.1.1: "Its voice on any other counted row stands only where the
+    /// revocation has that row in its past, or a settled act was counted over it"); the settled-act half is not read.
+    /// Empty where the store gives none: nothing is spared. The reference is `root.revoke(..., past=)`.
+    pub past: Vec<I>,
 }
 
 impl<I, K: Clone> Revocation<I, K> {
-    /// A self-signed revocation: `by` is `key`.
+    /// A self-signed revocation: `by` is `key`, with no past given.
     pub fn own(key: K, bound: Option<I>) -> Self {
-        Self { by: key.clone(), key, bound }
+        Self { by: key.clone(), key, bound, past: Vec::new() }
     }
 }
 
@@ -456,6 +461,12 @@ where
         self.own_revs().filter(|r| r.bound.is_none()).map(|r| r.key.clone()).collect()
     }
 
+    /// The revocation row `r` has bundle `b` in its own past: a statement over `b` stands against that end (CC 2.4.1.1).
+    /// The reference is `root.Root.spared`.
+    fn spared(&self, r: &Revocation<B::Id, B::Key>, b: &B) -> bool {
+        r.past.contains(b.id())
+    }
+
     /// The keys whose statement on `b` counts as the holder's say: [`Root::voices`], less a key its own holder revoked
     /// with no bound, on a later bundle (CC 2.6.1.11: "Every later bundle is read by the bound"; CC 3.2 T6 "One say").
     /// The reference is `root.Root.counting_voices`.
@@ -465,7 +476,12 @@ where
             return v;
         }
         let un = self.unbounded();
-        v.into_iter().filter(|k| !un.contains(k)).collect()
+        v.into_iter()
+            .filter(|k| {
+                !un.contains(k)
+                    || self.own_revs().filter(|r| &r.key == k && r.bound.is_none()).all(|r| self.spared(r, b))
+            })
+            .collect()
     }
 
     fn live(&self, hs: impl IntoIterator<Item = B::Key>) -> BTreeSet<B::Key> {
@@ -483,10 +499,14 @@ where
             // the effective bound is the minimum across a key's revocations (CC 2.4.1.1, `revoked_after`): the
             // statement counts only on a bundle at or before every bound. The first bundle's count stands against
             // any bound (CC 2.6.1.11)
-            let bounds: Vec<&B::Id> =
-                self.own_revs().filter(|r| &r.key == k).filter_map(|r| r.bound.as_ref()).collect();
+            // a revocation that has b in its own past spares the statement, bounded or not (CC 2.4.1.1)
             let first = b.prev().is_empty();
-            if !first && !bounds.iter().all(|x| self.by.contains_key(*x) && self.line(x).contains(b.id())) {
+            let stands = self
+                .own_revs()
+                .filter(|r| &r.key == k)
+                .filter_map(|r| r.bound.as_ref().map(|x| (r, x)))
+                .all(|(r, x)| (self.by.contains_key(x) && self.line(x).contains(b.id())) || self.spared(r, b));
+            if !first && !stands {
                 continue; // after the bound
             }
             out.insert(k.clone());
