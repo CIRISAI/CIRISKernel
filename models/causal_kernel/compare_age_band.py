@@ -172,6 +172,9 @@ def written():
     for n, rs, want in CB.GUARDIANS:
         g = mine_guardians(rs)
         if g != want: out.append(("GUARDIANS " + n, want, g))
+    for n, rs, by, widens, want in CB.ACTS:
+        r = cosign_job((rs, set(by), widens))
+        if r: out.append(("ACTS " + n, want, r[1][0][2]))
     return out
 
 

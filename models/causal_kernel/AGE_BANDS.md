@@ -348,9 +348,9 @@ A function takes a state `S` (the concluded rows), and where it matters `at_row`
 
 ## 4. What the check holds
 
-`check_age.py`: CASES cases. Each is read in every arrival order (all orders where the case has five rows or fewer; else 32 orders, including the two ends). A row that names a row not yet
+`check_age.py`: 217 cases. Each is read in every arrival order (all orders where the case has five rows or fewer; else 32 orders, including the two ends). A row that names a row not yet
 held waits for it, as the kernel's `kept` says, so a retraction that comes first has no effect until its entry comes.
-PLANTS planted breaks (names in `age.MUT`), each run over a sample of the arrival orders (12 orders where a case has five rows or fewer, else 7, the two ends among them); each fails some case.
+86 planted breaks (names in `age.MUT`), each run over a sample of the arrival orders (12 orders where a case has five rows or fewer, else 7, the two ends among them); each fails some case.
 Every answer of section 7 has a case and a planted break. 2 cases carry a point of section 6 (they show what the model takes while the text is silent).
 Two source checks: (1) `age.py`'s syntax tree is read, and a function that reads an age entry of a person other than the one whose node asks it (`age.NODE`) fails the check, as does a function with no
 entry in `age.NODE` or with a doc that does not begin "Asked on"; (2) the model's `seat.py`, `window.py`, `consent.py` and `key_end.py` are read, and the check fails if any reads an age entry (R41).
@@ -437,3 +437,47 @@ Each answer is cited as "the Constitution session's answer of 2027-01-01 on CIRI
 
 **17. `recants`.** Answer: "It is read as its author's withdrawal, so the entry no longer stands. It also says that the entry was false (CC 2.4.1.1, 'Only the signer recants')." In `rc26`: "A `recants` row says `T` was false, and only `T`'s signer may say so." (CC 2.4.1.1). Built: `recant`, read in `_retracted` as the author's withdrawal. Plants `recant_unread`, `recant_any_signer`. (That the entry was false changes no band, and no function reads it.)
 
+
+## 8. Against the Constitution's own model
+
+The Constitution's model of the answers is `formal/age_assurance/age_band.py` on `rc26` (commit `4783cfd`): 28 written band answers, 13 written readings, 14 guardian sets and 6 acts, every set of up to four entries, every set of up to three
+bindings, and 23 planted readings. `compare_age_band.py` runs both models on the same sets and prints every difference with the smallest set that shows it
+(`python3 -I compare_age_band.py [PATH]`; the path defaults to the Constitution checked out beside this repository). It decides nothing.
+
+**What was read.** (1) Their written answers through this model: 61 of them (28 bands, 13 readings, 14 guardian sets, 6 acts), 0 differences. (2) Every set of up to four entries, as their `run_all` builds them (ten entries: four of the person's own, six of three witnesses at the provider and government levels, each taken back by
+nobody, its author, or its subject): 20,686 sets, each read with and without a standing guardian's binding, on the band and its level, the reading, whether the person is placed in a minor band, whether they act alone at community scope (a co-signature needed at 16 or over), whether the verified gate
+opens, whether the person's own node bars a duty seat, and whether a guardianship counts: **0 differences in 41,372 readings.** (3) Every set of up to three bindings with any step-downs, as their `run_guardians` builds them (three guardians, with and without the ward's statement, the statements of the others, and
+what each binding has in its past): 30,624 sets, asked who the guardians are. (4) The same sets of up to two bindings with every way of co-signing, for an ordinary act and for a widening: 23,808 readings.
+
+**Every difference.** One kind, in (3) and (4): 3,696 sets of (3) and 336 of (4), and in every one of them a guardian whose binding has another guardian's binding in its own past has stepped down.
+
+1. **A step-down of a binding that names an earlier binding concludes nothing in the seat model, so the guardian stays.** The smallest set (3 rows): a first binding by `a` that carries the ward's statement; a second binding by `b` that carries `a`'s statement and has the first in its past; a step-down by `b`.
+   The Constitution's model: the guardian is `a`. This model: `a` and `b`. (Co-signature, the same three rows: `b`'s co-signature of an ordinary act counts here and not there, since `b` stays a guardian here; `a`'s co-signature of a widening is enough there, where `a` is the only guardian,
+   and short of `b`'s here.) The same step-down of a binding that names no other binding ends it, in both models.
+   *Which answer decides it:* none. Answers 14 and 15 say who is added and who is replaced, and not how a guardian's own step-down ends their own binding. The text does: "a `withdraws` (CC 2.4.1.1) by the current steward (or by a subject with revocation authority over the binding) ends it." (CC 3.2) and "Revocation by one of N: when a guardian
+   withdraws their own binding (`withdraws`), that withdrawal is also their tightening under rule 1, and it lowers no count already met (CC 2.7.5)." (CC 3.4.13, Q7 rule 3). By that wording the Constitution's model is right and this one is not.
+   *Where it comes from:* `seat.py`, the model of the kernel's seat, which `guardians_of` reads for the live owner-bindings (`seat.Seats.holders("owner", ward)`); it concludes no `unseat` of an owner-binding whose row names another owner-binding. It is not traced further here, and `seat.py` is not changed in this lane. It is not mended by guessing in `age.py`
+   either: a guardian's step-down that the seat reading does not conclude stays a guardian, and the crate's `age.rs` reads the live guardians the host's seat reading gives it. **It is for the lane that owns the seat model, and the crate's seat reading has to be asked the same question.**
+
+Nothing else differs. In particular the two models agree on every reading of the band of a person (the newest entry of each signer, at one instant the younger band, the highest level, the later date, withdrawals by the subject and by the author, the coarse token, the person's own `adult`, a ward's own `adult`), on the bar on a duty seat, on the gate and on who counts as placed in a minor band.
+This model goes further than theirs in five places, none a difference of answer: the co-signature is read as it was signed (a later step-down does not void it); a contest; a court's order with the band as the table's argument; the statement of the guardian's own node (provider level, government level for a high-impact power); and the acceptance's statement.
+
+## 9. The crate
+
+`crates/ciris-kernel/src/age.rs`: one function for each question of the model, each doc naming the model function ("The reference is `age.function`") and the rule, and saying on whose node it is asked. The refusals are typed (`Refusal`, with `as_str`).
+The host passes what no row states as `age::Facts` (the keys that hold `assure:age`, whose person a key is, whether a guardian's binding stands over a person), each with a default that reads as before, and the rows as `Entry`, `Withdrawal`, `Binding` and `Attest`; `ADOPTING.md`, "Age bands and guardians", lists them.
+Issue #105 (`owner_qualifies`): the crate's `seat` reads an owner as a registered, un-steward-bound person; it now also asks a new fact of the registration row, `SeatRow::registrant_in_minor_band` (default `false`): a host states it on the person's own node only, and an owner whose registration says so counts for nothing (R15).
+The crate's counts, locks and windows do not call the module, and `tests/age.rs` reads the source to hold it.
+
+**What the seat rule has to ask for answer 1** (not built in the crate: it changes how stored rows read, and the coordinator does it with the re-pin of the tables): for an acceptance of a conferred or elected duty seat, does the row carry the member that states its signer is an adult? If not, the acceptance concludes nothing and takes no seat. A founding record is not asked. No age row is read by it or by any count. The name of the member and the name of the refusal come with the `rc26` text; `age::acceptance_takes_seat` and `Refusal::AcceptanceAdultUnstated` hold the place (the names are provisional). The model has it as `acceptance_takes_seat(row, how)` with cases and two planted breaks.
+
+**Facts a host has to pass:**
+- The keys that hold `assure:age` under a root the reader trusts (no row says it): `Facts::is_assessor`.
+- Whose person a key is: `Facts::person_of` (the one person map).
+- Whether a guardian's binding stands over a person: `Facts::ward_stands`, or `age::binding_stands` over the bindings it holds.
+- The persons whose occurrences a node carries (for `announce_ok`), and whether a federation-scope binding stands now.
+- The bindings over a ward with what each carries (the ward's statement, the guardian's, the guardians' who agree, a `supersedes`) and the guardians the seat reading holds live in each one's own past and now.
+- The court's attestations, and for a co-signature the guardians standing as it was signed.
+- For a node that is not the minor's own: the band the court order's table is read at (open: section 6).
+- For the gate: the level a content rating asks.
+- `SeatRow::registrant_in_minor_band` on a person's registration row, on the person's own node.
