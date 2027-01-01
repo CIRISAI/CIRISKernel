@@ -93,7 +93,7 @@ Each rule has its words, its quotation, its CC number, and the model function wi
 
 ## 3. The two invariants, checked
 
-`../tla/PublicRooms.tla`: two rooms, two persons who may join and one outsider, three row kinds (`content`, `roster`, `vote`), every order of founding, invitation, announcement, acceptance, removal, posting, push, ask, and a later record. `PublicRooms_large.cfg` has three persons and one outsider.
+`../tla/PublicRooms.tla`: two rooms, two persons who may join and one outsider, three row kinds (`content`, `roster`, `vote`), every order of founding, invitation, announcement, acceptance, removal, posting, push, ask, and a later record. The small run (`PublicRooms.cfg`) has 596,708 distinct states, diameter 25. The large run (`PublicRooms_large.cfg`) has three persons and one outsider and two row kinds (`content`, `vote`; the roster row is in the small run): 14,245,048 distinct states, diameter 30, a few minutes on this machine. Both end `No error has been found`.
 - `Inv_NoServeToNonMember`: nothing of a room founded private is ever served to a person who was never on its roster; in a public room only the content and the roster are served on ask, and nothing is pushed. The tally of any serving that breaks it is read from the history of the roster and the founding record, never from the guard of the ask.
 - `Inv_NeverPublic`: a room founded private is read as private after any later record, and a room founded public as public.
 - `Inv_JoinerAnnounced`: in a public room every joiner's acceptance came from an announced key (P5).
