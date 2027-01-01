@@ -3786,7 +3786,9 @@ def ender_parts(S, RE0=frozenset(), by_arrival=False):
     # (MUTATION act_link_unwired: the device's link read in the withdrawal's own past alone)
     voice_ = lambda o, w: not is_binding(o) or (binding_voice(o, w, [x for x in Cs if x["id"] in S.anc[w["id"]]]) if "act_link_unwired" in MUT
                                                 else binding_voice(o, w, list(Cs), lambda a, b: a in S.anc.get(b, ())))
-    off_ended = lambda o, k, sc, ok=None: any((ok is None or ok(w)) and tgt(w, o) and not roster_seat_offer(S.by, o, w["signer"]) and voice_(o, w) and (k in leaves(w) or (not signs(w) & set(o["to"]) and o["conf"] != "group"
+    off_ended = lambda o, k, sc, ok=None: any((ok is None or ok(w)) and tgt(w, o) and not roster_seat_offer(S.by, o, w["signer"]) and voice_(o, w) and (k in leaves(w)
+                                                             or ("counted_voice_withdraws" in MUT and o["conf"] == "group" and bool(signs(w) & signers(o)) and duty_seat(S.by, o))       # MUTATION: a member's later row lowers a met count
+                                                             or (not signs(w) & set(o["to"]) and o["conf"] != "group"
                                                              and not eq(o) and (not founds_itself(o) or "founding_unlisted_withdraws" in MUT)))
                                      and (w.get("scope") in (None, sc) or "scope_unread" in MUT) and not late(w, o) for w in wd)
     return wd, pos, rs, ended, late, eq, past_, twins, tgt, voice_, off_ended, signs

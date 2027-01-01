@@ -212,6 +212,7 @@ step "check_lock_table (a family's lock)"  locktab   python3 -I models/causal_ke
 step "check_lock_classes (the seat model's classes)" lockcls python3 -I models/causal_kernel/check_lock_classes.py
 step "check_seat_end (the end a duty seat's own row states)" seatend python3 -I models/causal_kernel/check_seat_end.py
 step "check_lock_windows (any other window of a locked room)" lockwin python3 -I models/causal_kernel/check_lock_windows.py
+step "check_counted_voice (a met count is final against its members)" countvoice python3 -I models/causal_kernel/check_counted_voice.py
 step "check_lock_worlds (ordinary rosters, locked)" lockwld python3 -I models/causal_kernel/check_lock_worlds.py
 step "poll_count (the count of a choice)"  pollcount python3 -I models/causal_kernel/poll_count.py
 step "check_acts (act to policy)"        acts      python3 -I models/causal_kernel/check_acts.py
