@@ -237,12 +237,17 @@ pub struct Revocation<I, K> {
     /// revocation has that row in its past, or a settled act was counted over it"); the settled-act half is not read.
     /// Empty where the store gives none: nothing is spared. The reference is `root.revoke(..., past=)`.
     pub past: Vec<I>,
+    /// The bundles the READER held before it held this revocation, or whose acknowledgement by the reader has no
+    /// revocation in its own past (CC 2.4.1.1: "where the reader held the row before it held the end"; "A reader's own
+    /// acknowledgement spares it for that reader alone"): a fact of the store that holds the reader's rows. Empty where
+    /// it gives none. The reference is `root.revoke(..., held_first=)`.
+    pub held_first: Vec<I>,
 }
 
 impl<I, K: Clone> Revocation<I, K> {
     /// A self-signed revocation: `by` is `key`, with no past given.
     pub fn own(key: K, bound: Option<I>) -> Self {
-        Self { by: key.clone(), key, bound, past: Vec::new() }
+        Self { by: key.clone(), key, bound, past: Vec::new(), held_first: Vec::new() }
     }
 }
 
@@ -464,7 +469,7 @@ where
     /// The revocation row `r` has bundle `b` in its own past: a statement over `b` stands against that end (CC 2.4.1.1).
     /// The reference is `root.Root.spared`.
     fn spared(&self, r: &Revocation<B::Id, B::Key>, b: &B) -> bool {
-        r.past.contains(b.id())
+        r.past.contains(b.id()) || r.held_first.contains(b.id())
     }
 
     /// The keys whose statement on `b` counts as the holder's say: [`Root::voices`], less a key its own holder revoked
@@ -673,7 +678,7 @@ where
     where
         B::Key: 'k,
     {
-        let idn = self.holder_ident(tips);
+        let idn = self.holder_ident_with(tips, true);
         let hs: BTreeSet<B::Key> = held.iter().map(|k| Self::find_in(&idn, k)).collect();
         let vs: BTreeSet<B::Key> =
             voices.into_iter().filter(|k| held.contains(*k)).map(|k| Self::find_in(&idn, k)).collect();
@@ -685,7 +690,7 @@ where
     /// signed rotations of the concluded bundles on the tips' lines (0.5.2). Beside an open sibling bundle a holder
     /// one tip rotated is in force under two keys ([`Root::in_force`]); a caller counting holders counts these.
     pub fn holder_at(&self, k: &B::Key, tips: &[B::Id]) -> B::Key {
-        Self::find_in(&self.holder_ident(tips), k)
+        Self::find_in(&self.holder_ident_with(tips, true), k)
     }
 
     /// The keys a routine rotation left across the branches of `prevs`: each key a bundle in their lines rotated a
@@ -1544,12 +1549,16 @@ where
     }
 
     /// c keeps holder k: under k, or under the key c's own signed rotation moves it to.
-    fn keeps(&self, c: &B, k: &B::Key) -> bool {
-        c.holders().contains(k) || self.rotates_holder(c, k)
+    /// With `key_only` the KEY `k` alone, which a rotation does not keep: read where the bundle that removes `k` is a
+    /// recovery of it (CC 3.2 T6 One say, "another successor that keeps that key"). The reference is `root.Root._keeps`.
+    fn keeps(&self, c: &B, k: &B::Key, key_only: bool) -> bool {
+        c.holders().contains(k) || (!key_only && self.rotates_holder(c, k))
     }
 
     fn cuts_kept(&self, b: &B, c: &B) -> bool {
-        self.b(&b.prev()[0]).is_some_and(|p| p.holders().iter().any(|k| self.removes(b, k) && self.keeps(c, k)))
+        let recovers = |k: &B::Key| b.recovers().is_some_and(|(h, _)| h == k);
+        self.b(&b.prev()[0])
+            .is_some_and(|p| p.holders().iter().any(|k| self.removes(b, k) && self.keeps(c, k, recovers(k))))
     }
 
     /// Of the bundles `ids`, the ones that do not count. RULE 6: on one slot at one head, a voice that acknowledged
@@ -1604,9 +1613,15 @@ where
         for x in &live {
             for y in &live {
                 if self.siblings(x, y)
-                    && self
-                        .b(&x.prev()[0])
-                        .is_some_and(|p| p.holders().iter().any(|k| self.removes(x, k) && needs(y, k)))
+                    && self.b(&x.prev()[0]).is_some_and(|p| {
+                        p.holders().iter().any(|k| {
+                            // a recovery takes the KEY of a holder, and the holder stays: the voice a sibling's own
+                            // rotation of that holder asks of it is no voice the recovery removes (the reference is
+                            // `root.Root.contested`, rule 5)
+                            let recovers = x.recovers().is_some_and(|(h, _)| h == k);
+                            self.removes(x, k) && needs(y, k) && !(recovers && self.rotates_holder(y, k))
+                        })
+                    })
                 {
                     dep.push(y.id().clone());
                 }

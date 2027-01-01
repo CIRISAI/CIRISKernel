@@ -109,25 +109,45 @@ the place the reference kernel is to follow the text.
 ## Answered (the Constitution session's answers of 2027-01-01 on CIRISConstitution#338)
 
 - **A holder one tip recovered, the other rotated** (answer 10): "Where the other tip rotated that holder, it is one voice under either new key until a join names
-  the tips, and the replaced key is no voice." (CC 3.2 T6, rc26; the same sentence is in the list above). See "Asked" 1: the model does not reach that state.
+  the tips, and the replaced key is no voice." (CC 3.2 T6, rc26; the same sentence is in the list above). Read as answered in the second round below.
 - **A halt under a key a recovery retired** (answer "halt"): the halt TAKES HOLD. "A halt is no count, and 'a key that a recovery retired is no voice' is a rule of
   counts." (CC 4.2.1.1, ruled 2026-12-27.) Case H1. The sentence of issue #65 to change: "after a recovery the old key is **retired**: no voice anywhere the recovery
   is held, so a halt under it does not take hold there" (its second clause).
 - **A statement under a revoked key, and the revocation's past** (answer 11): "Its voice on any other counted row stands only where the revocation has that row in its
   past, or a settled act was counted over it" (CC 2.4.1.1), whether or not the revocation states `revoked_after`; a bundle is a counted row. So a revocation row has a
   past (`revoke(..., past=)`; `Root.spared`): a statement under its key on a bundle in that past stands against it, bounded or not. Also: "A bound on a holder's key never
-  unmakes the first bundle" (CC 2.6.1.11): already read (`first_bound_read`), case P4. Cases P1 to P3. The settled-act half is not read (see "Asked" 2).
+  unmakes the first bundle" (CC 2.6.1.11): already read (`first_bound_read`), case P4. Cases P1 to P3. The settled-act half: see "Not built".
 - **The bounded settler** (answer 12): leave it as it is. The text has no settler: CC 8.3.4 lists that no sentence names which contested sibling stands. A join that names
   both is a counted row, and the voice rule above reads it as any other. `settler_double_signers` keeps `voices`.
 
+## Answered, second round (the Constitution session's answers of 2027-01-01 on CIRISConstitution#338, follow-ups 2 to 4)
+
+- **A rotation does not keep the key, so a recovery counts beside it** (follow-up 2). CC 2.6.1.11: "A key that a routine rotation left". CC 3.2 T6 One say speaks of
+  "another successor that keeps that key" (rc26 text read here; the session says one sentence is added to One say so that nobody has to infer this, not yet on rc26 when
+  I read it). So a recovery and a signed rotation of the same holder are no cut (`Root._keeps(c, k, key_only)`, asked only where the bundle that removes k is a recovery
+  of it); h3 is no double signer and both tips count. The holder is one voice under either new key until a join names the tips, the replaced key is no voice, and the
+  cost is stated in CC 3.2 T6: "a key that a rotation seated for a thief speaks beside the recovered key, one voice between them, until that join." Three places read
+  it: One say (`_keeps`), rule 5 (a recovery takes a holder's KEY, so the voice a sibling's own rotation asks of that holder is not one the recovery removes:
+  `Root.contested`), and the grant count (`Root.majority` reads `holder_ident(recoveries=True)`: the two new keys are one voice). Case Q1; planted breaks
+  `rotation_keeps_key`, `recovery_removes_rotator`, `majority_recovery_unread`.
+- **"Or a settled act was counted over it"** (follow-up 3): "one with receipts from n - t + 1 of the n members at its head" (CC 2.7.5); a grant or a join over the bundle spares a
+  statement only once it is itself settled so. "An act a reader acknowledged keeps all three for that reader, as a settled act does for everyone." Built: the reader's half,
+  as the fact `held_first` of a revocation (the bundles the reader held before it held the revocation, or whose acknowledgement by the reader has no revocation in its
+  own past): `Root.spared`, cases P5 and P6, planted break `held_first_unread`. The model reads the reader's `acks` for lines but an acknowledgement row carries no past
+  of revocations, so the store must give this fact.
+- **A revocation that names no row** (follow-up 4): "has no row in its past and spares no voice by it". Three things stand all the same (CC 2.4.1.1): a row of a key roster,
+  whatever a settled act was counted over, and the first bundle of a lineage (CC 2.6.1.11, `first_bound_read`, case P4). A later revocation restores nothing: each end cuts.
+  Case P6 (no past, nothing held first): nothing spared.
+
+## Not built
+
+- **The settled act.** The model has no receipts (`act:ack` rows, CC 2.7.5), so "n - t + 1 of the n members at the act's head" cannot be read. Missing input: the receipts held
+  for a grant or a join, counted over the members at the head the act names. A grant or a join over the bundle therefore spares nothing yet.
+- **A key roster's row** is not a bundle and is not read here.
+
 ## Asked
 
-1. Answer 10 describes a holder in force under both new keys where one tip recovered it and the other rotated it. In the model the holder's old key signs the rotation (a
-   signed rotation needs it), the recovery is signed by the holder's recovery key (the same holder), so the holder voiced two successors, one of which removes the key the
-   other keeps: CC 3.2 T6 One say: "A recovery removes the key it replaces. So where a holder's own statement counts in another successor that keeps that key, its recovery
-   beside it does not count", with "A successor that rotates a holder's key keeps that holder." The recovery then does not count and the state of answer 10 is not reached
-   (case Q1). Does a rotation "keep that key" for One say, so that the recovery falls? Or does answer 10 mean the recovery counts beside a rotation (then One say does not
-   read a rotation's statement of the holder)?
-2. The settled-act half of CC 2.4.1.1 ("or a settled act was counted over it"): which act, over a bundle, spares a statement: a reader's acknowledgement that settled it
-   (CC 2.7.8), or any counted row over it (a grant, a join)? The model reads only the revocation's own past.
-3. (from section 2) The same for a statement over a revoked key's bound when the revocation's past is not given: the model reads no past (nothing spared), as before.
+1. The reader's half (`held_first`) is a fact the store gives with each revocation. Is that the form wanted, or should the reader's acknowledgement rows carry the revocations in their
+   pasts (then the model reads the reader's `acks` and `after`)?
+2. For a bounded revocation the reader's holding and the revocation's past spare the statement on counts (`voices`); for a revocation with no bound they spare it only in rule 6's
+   double signers (`counting_voices`), since the live holders drop the key from every later base either way. Right?
