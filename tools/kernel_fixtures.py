@@ -4,7 +4,8 @@ kernel_fixtures.py: write the Python models' own cases, with every answer the mo
 the Rust crate's differential tests (crates/ciris-kernel/tests/).
 
     python3 -I tools/kernel_fixtures.py           write crates/ciris-kernel/tests/fixtures/*.json
-    python3 -I tools/kernel_fixtures.py --check   regenerate in memory and exit 1 if any committed fixture differs
+    python3 -I tools/kernel_fixtures.py --check   regenerate in memory and exit 1 if any committed fixture differs; where KERNEL_FIXTURES_KEEP names a
+                                                  directory, each file that differs is written there (GitHub's run hands them back: .github/workflows/ci.yml)
 
 Each fixture holds rows as the models build them and the answers the models compute over them. The Rust tests
 rebuild the same rows, run the crate, and compare answer by answer. Nothing here changes a model; it imports them.
@@ -2374,13 +2375,18 @@ def main():
                                        "onward gate read from the charter in force", "cases": chains,
                               "reread": reread, "lock": "text", "early_close": "on"}, out)
     if "--check" in sys.argv:
-        bad = 0
+        bad, keep = 0, os.environ.get("KERNEL_FIXTURES_KEEP")
         for name, text in out.items():
             path = os.path.join(OUT, name)
             have = open(path, encoding="utf-8").read() if os.path.exists(path) else None
             if have != text:
                 print("fixture out of date: %s" % name)
                 bad += 1
+                if keep:
+                    to = os.path.join(keep, os.path.relpath(os.path.normpath(path), os.path.normpath(os.path.join(OUT, ".."))))
+                    os.makedirs(os.path.dirname(to), exist_ok=True)
+                    with open(to, "w", encoding="utf-8", newline="\n") as f:
+                        f.write(text)
         print("kernel_fixtures: %d fixtures, %d out of date" % (len(out), bad))
         return 1 if bad else 0
     os.makedirs(OUT, exist_ok=True)
