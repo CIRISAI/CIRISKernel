@@ -783,6 +783,13 @@ where
     word_of(c, &flag_readings(c, law, spec, item, item_room, own), report, cannot_say)
 }
 
+/// Whether the report row `report` counts (CC 4.5.13, "How the fallback closes"; `REPORTS.md` R16): it is held and it concluded, which the window lane
+/// (`window::rule`) decides by its opener being a member seated at the head it names. A report that does not count is as if not held. `moderation.py`
+/// `report_counts`.
+pub fn report_counts<R: Row>(c: &Concluded<'_, R>, report: &R::Id) -> bool {
+    c.g.idx(report).is_some_and(|i| c.concluded(i))
+}
+
 /// What an item is over ALL its reports (CC 4.5.13, `REPORTS.md` R1 to R10), from the concluded rows. Each report is read by [`report_word`] and, where no
 /// withhold answers it, with the decisions of the item's other reports: a decision on one report (a moderator's keep, or a count of ballots,
 /// whatever it carried) answers every other report that does not have it in its past; the ballots of a window a withhold answered were set aside
@@ -845,6 +852,9 @@ where
     S: crate::cut::CutSpec<R>,
     T: Ord + Copy + Sub<Output = T>,
 {
+    // a report whose opener does not count is as if not held (#178; `moderation.py` `counted_reports`): left out here, so out of every reading below
+    let kept: Vec<ItemReport<R::Id, T>> = reports.iter().filter(|r| report_counts(c, &r.id)).cloned().collect();
+    let reports = &kept[..];
     let mut read = flag_readings(c, law, spec, item, item_room, own);
     let mut lifts: Vec<(usize, Vec<R::Id>)> = Vec::new();
     for (fi, word, ends) in &mut read.flags {

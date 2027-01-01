@@ -1445,6 +1445,9 @@ id, signer, class, ascending by id; "the flag" of a single display is the first)
 - **The item's room (0.19.2, `REPORTS.md` R15).** Every reading that takes an item also takes `item_room`, the row id of the room the item is placed in: you hand it in, and
   the kernel does not default it to the flag's room. A withhold and an approve-to-keep count for the item only where they are placed in that room; one placed in another
   room is as if not held, whoever signed it.
+- **A report counts only where its opener counts (`REPORTS.md` R16).** `item_state` and `item_answer` leave out a report whose row is not held or did not conclude
+  (`moderation::report_counts`): only a member seated at the head the report names opens its window. Hand in every report row you hold; the answer lists only those
+  that count, so look a report up by its id, not by its place in your list.
 - A WITHHOLD is a flag against the item whose signer holds `moderate` at the head the flag names. A flag that names no head, or whose signer
   holds no `moderate` there (even if they gain it later), is the member's proposal that opens the window, or nothing. Where
   you want one answer for the item, read `item_state`.
