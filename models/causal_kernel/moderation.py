@@ -583,8 +583,9 @@ def counted_reports(S, reports):
 
 
 def item_result(S, item, item_room, reports, secs, now, own=None, cannot_say=False):
-    """The item over all its reports (one matter, R2, R10). `reports`: [(report id, r)], r as report_state reads it, with optionally `landing` (the
-    id of the row where the report's ballots landed) and `keep_row` (the id of a moderator's keep). An item with no report is read by its
+    """The item over all its reports (one matter, R2, R10). `reports`: [(report id, r)], r as report_state reads it, with optionally `landings` (the ids of
+    the rows where the report's ballots landed: several members may sign the landing of one count) and `keep_rows` (the ids of the moderators' keeps:
+    two moderators may each keep one report). An item with no report is read by its
     withholds alone (R6: 'this gates only through a report the withhold answered'). A report whose opener does not count is as if not held (#178)."""
     reports = counted_reports(S, reports)
     if not reports:
@@ -623,15 +624,18 @@ def _effective(S, item, item_room, rid, r, reports, secs, now, own, cannot_say):
     if word not in ("not_answered", "out_of_force") or state == "taken_down" or "r10_no_inherit" in MUT or "out_shows" in MUT:
         return word, state
     opened = r.get("opened")
-    mine = lambda d: d is None or d not in S.anc[rid]          # the decision is not in this report's past
+    # (#179) a keep is a decision of its own, so it answers this report where ITS row is not in the report's past: `keeps_answer`. A count of ballots is
+    # one decision whoever signed its landing: it answers this report only where NONE of its landings is in the report's past: `count_answers`.
+    keeps_answer = lambda ks: not ks or any(k not in S.anc[rid] for k in (ks[:1] if "keeps_first_only" in MUT else ks))
+    count_answers = lambda ls: not any(l in S.anc[rid] for l in (ls[:1] if "landings_first_only" in MUT else ls))
     keeps, votes = [], []
     for oid, o in reports:
-        if o.get("keep") and (oid == rid or mine(o.get("keep_row"))) and not (word == "out_of_force" and "out_keep_unread" in MUT):
+        if o.get("keep") and (oid == rid or keeps_answer(o.get("keep_rows") or [])) and not (word == "out_of_force" and "out_keep_unread" in MUT):
             keeps.append(oid)                                   # a moderator's keep, whatever became of a withhold on its report
         read = ("not_answered",) if "fallen_votes_unread" in MUT and oid != rid else ("not_answered", "out_of_force")
         if report_word(S, item, item_room, oid, own, cannot_say) not in read and "set_aside_answers" not in MUT:
             continue                                            # a withhold answered it and did not fall: its ballots were set aside
-        if o.get("vote", "none") != "none" and (oid == rid or mine(o.get("landing"))):
+        if o.get("vote", "none") != "none" and (oid == rid or count_answers(o.get("landings") or [])):
             votes.append(o["vote"])
     if keeps:
         return word, "shown"

@@ -21,6 +21,8 @@ Planted breaks (moderation.MUT), each of which must change a case's answer:
     late_withdrawal_keeps    a withdrawal signed after the seat's end is a keep
     release_in_past_unread   a report with the release in its past is read as answered
     answered_votes_tallied   the votes of an answered window are tallied after the release
+    keeps_first_only         only the first of a report's keeps is read (#179)
+    landings_first_only      only the first of a count's landings is read (#179)
     report_opener_unread     a report whose opener does not count is read as held (#178)
     item_room_unread         a withhold or a keep placed in another room than the item's counts (#177)
     withdrawn_lifted_shows   a withdrawal of a lifted withhold shows the item whatever the order
@@ -140,7 +142,7 @@ CASES = [
      [("rp", {"opened": OPENED, "vote": "for"}), ("rp2", {"opened": OPENED, "vote": "for"})], "closed", None, "shown", "not_answered"),
     ("R10: the second report has the first's landing in its past, nobody acts: removed",
      IW + [RP, CK.row("rl", "rlanding", "p3", ("rp",), of="rp"), report("rp2", ("rl",))],
-     [("rp", {"opened": OPENED, "vote": "for", "landing": "rl"}), ("rp2", {"opened": OPENED, "vote": "none"})], "closed", None, "removed",
+     [("rp", {"opened": OPENED, "vote": "for", "landings": ["rl"]}), ("rp2", {"opened": OPENED, "vote": "none"})], "closed", None, "removed",
      "not_answered"),
     ("R10: report, ballots, a withhold inside the window, released, then a second report naming the release, nobody acts: removed",
      IW + [flag("f1", "p1"), fw("w1", "p1"), RP, report("rp2", ("w1",))],
@@ -150,16 +152,16 @@ CASES = [
      "not_answered"),
     # R12: a withhold signed after a report's votes landed answers no report of that window, and still holds the item
     ("votes to keep landed, then a moderator withholds, naming the landing: held while it stands", IW + [RP, RL, flag("f1", "p1", names=("rl",))],
-     [("rp", {"opened": OPENED, "vote": "for", "landing": "rl"})], "closed", None, "held", "not_answered"),
+     [("rp", {"opened": OPENED, "vote": "for", "landings": ["rl"]})], "closed", None, "held", "not_answered"),
     ("votes against landed, then a withhold that names the landing: held", IW + [RP, RL, flag("f1", "p1", names=("rl",))],
-     [("rp", {"opened": OPENED, "vote": "against", "landing": "rl"})], "closed", None, "held", "not_answered"),
+     [("rp", {"opened": OPENED, "vote": "against", "landings": ["rl"]})], "closed", None, "held", "not_answered"),
     ("the same withhold lifted by the members: gated, never plain again", IW + [RP, RL, flag("f1", "p1", names=("rl",))] + OBJ_ROWS + [lift_after()],
-     [("rp", {"opened": OPENED, "vote": "for", "landing": "rl"})], "closed", None, "gated", "not_answered"),
+     [("rp", {"opened": OPENED, "vote": "for", "landings": ["rl"]})], "closed", None, "gated", "not_answered"),
     ("the same withhold taken back: the members' count before it decides, kept: shown",
-     IW + [RP, RL, flag("f1", "p1", names=("rl",)), fw("w1", "p1")], [("rp", {"opened": OPENED, "vote": "for", "landing": "rl"})], "closed", None,
+     IW + [RP, RL, flag("f1", "p1", names=("rl",)), fw("w1", "p1")], [("rp", {"opened": OPENED, "vote": "for", "landings": ["rl"]})], "closed", None,
      "shown", "not_answered"),
     ("the same, the count went against: the withdrawal keeps only what the withhold answered: gated",
-     IW + [RP, RL, flag("f1", "p1", names=("rl",)), fw("w1", "p1")], [("rp", {"opened": OPENED, "vote": "against", "landing": "rl"})], "closed", None,
+     IW + [RP, RL, flag("f1", "p1", names=("rl",)), fw("w1", "p1")], [("rp", {"opened": OPENED, "vote": "against", "landings": ["rl"]})], "closed", None,
      "gated", "not_answered"),
     ("two withholds, one taken back and one fallen with its signer's seat: the withdrawal is a moderator's keep, shown",
      IW + [flag("f1", "p1"), ILAY("f1"), flag("f2", "p2"), CK.row("w2", "flag_withdraw", "p2", ("f2",), target="f2"), RP],
@@ -282,7 +284,7 @@ SEATS += [
      None, "removed", "not_answered"),
     ("a keep beside votes against, and a report that has the keep and not the votes in its past: the votes answer it, gated",
      IW + [RP, RL, dict(flag("k1", "p2", names=("rp",)), kind="approve_keep"), report("rp2", ("k1",))],
-     [("rp2", {"opened": OPENED, "vote": "none"}), ("rp", {"opened": OPENED, "vote": "against", "keep": True, "keep_row": "k1", "landing": "rl"})],
+     [("rp2", {"opened": OPENED, "vote": "none"}), ("rp", {"opened": OPENED, "vote": "against", "keep": True, "keep_rows": ["k1"], "landings": ["rl"]})],
      "closed", None, "gated", "not_answered"),
 ]
 CASES += SEATS
@@ -344,13 +346,31 @@ ANSWERS = [
     ("lift: one that names a single objection has no lift in its past: gated", _F1 + OBJ_ROWS + [report("rp2", ("o2",))], [_R("rp2")], "closed", None,
      {"f1": OBS}, "gated", ["gated"]),
     ("each report: a keep answers the first, and a later one that names the keep is undefended", IW + [RP, _K("k1", ("rp",)), report("rp2", ("k1",))],
-     [_R("rp", keep=True, keep_row="k1"), _R("rp2")], "closed", None, {}, "removed", ["shown", "removed"]),
+     [_R("rp", keep=True, keep_rows=["k1"]), _R("rp2")], "closed", None, {}, "removed", ["shown", "removed"]),
     ("each report: votes against on the first gate the second, concurrent with it", IW + [RP, RP2], [_R("rp", vote="against"), _R("rp2")], "closed",
      None, {}, "gated", ["gated", "gated"]),
     ("each report: the second is undefended, and a later withhold that answers neither holds the item: removed goes first",
      IW + [RP, RL, dict(_K("k1", ("rl",))), report("rp2", ("k1", "rl")), CK.row("rl2", "rlanding", "p3", ("rp2",), of="rp2"),
            flag("f1", "p1", names=("rl", "rl2"))],
-     [_R("rp", vote="for", landing="rl", keep=True, keep_row="k1"), _R("rp2", landing="rl2")], "closed", None, {}, "removed", ["shown", "removed"]),
+     [_R("rp", vote="for", landings=["rl"], keep=True, keep_rows=["k1"]), _R("rp2", landings=["rl2"])], "closed", None, {}, "removed", ["shown", "removed"]),
+    # #179: two keeps on one report, and two landings of one count; a later report names one of each and not the other
+    ("#179: two moderators keep one report; a later report names the first keep only: the second keep answers it, shown",
+     IW + [RP, _K("k1", ("rp",)), dict(flag("k2", "p1", names=("rp",)), kind="approve_keep"), report("rp2", ("k1",))],
+     [_R("rp", keep=True, keep_rows=["k1", "k2"]), _R("rp2")], "closed", None, {}, "shown", ["shown", "shown"]),
+    ("#179: the same, the later report names the second keep only: shown", 
+     IW + [RP, _K("k1", ("rp",)), dict(flag("k2", "p1", names=("rp",)), kind="approve_keep"), report("rp2", ("k2",))],
+     [_R("rp", keep=True, keep_rows=["k2", "k1"]), _R("rp2")], "closed", None, {}, "shown", ["shown", "shown"]),
+    ("#179: the later report names both keeps: a new matter, nobody answers it, removed",
+     IW + [RP, _K("k1", ("rp",)), dict(flag("k2", "p1", names=("rp",)), kind="approve_keep"), report("rp2", ("k1", "k2"))],
+     [_R("rp", keep=True, keep_rows=["k1", "k2"]), _R("rp2")], "closed", None, {}, "removed", ["shown", "removed"]),
+    ("#179: the second report names one landing of the count, not the other: the count is decided, a new matter as to it, removed",
+     IW + [RP, RL, CK.row("rl2", "rlanding", "p4", ("rp",), of="rp"), report("rp2", ("rl",))],
+     [_R("rp", vote="for", landings=["rl2", "rl"]), _R("rp2")], "closed", None, {}, "removed", ["shown", "removed"]),
+    ("#179: the same, it names the other landing: removed", IW + [RP, RL, CK.row("rl2", "rlanding", "p4", ("rp",), of="rp"), report("rp2", ("rl2",))],
+     [_R("rp", vote="for", landings=["rl", "rl2"]), _R("rp2")], "closed", None, {}, "removed", ["shown", "removed"]),
+    ("#179: the second report names neither landing: the count answers it, shown",
+     IW + [RP, RL, CK.row("rl2", "rlanding", "p4", ("rp",), of="rp"), RP2],
+     [_R("rp", vote="for", landings=["rl", "rl2"]), _R("rp2")], "closed", None, {}, "shown", ["shown", "shown"]),
     ("#178: each report: a non-member's report is left out of the answer", IW + [RO("rq", "p5"), RP], [_R("rq"), _R("rp")], "closed", None, {},
      "removed", ["removed"]),
     ("#177: each report, a withhold of another room: removed", IW + [IH, FH(), RP, RP2], [_R("rp"), _R("rp2")], "closed", None, {}, "removed",
@@ -368,7 +388,7 @@ def answer_of(case):
 
 CANNOT = {"the host cannot say: gated, never removed"}
 PLANTS = ("st:seated_agent_speaks", "lay_down_by_key", "seat_of_signer", "fallen_before_kept", "item_withhold_unread", "fallen_votes_unread", "out_keep_unread", "keep_as_act_in_force", "reseat_unread", "r10_no_inherit", "set_aside_answers", "keep_beats_against", "key_compare", "only_standing_read", "seat_end_gates", "late_withdrawal_keeps", "release_in_past_unread", "answered_votes_tallied",
-          "item_room_unread", "report_opener_unread", "withdrawn_lifted_shows", "out_shows", "cannot_say_removes", "lift_input_unread", "lift_input_withdrawn_shows", "lift_input_any_objection")
+          "item_room_unread", "keeps_first_only", "landings_first_only", "report_opener_unread", "withdrawn_lifted_shows", "out_shows", "cannot_say_removes", "lift_input_unread", "lift_input_withdrawn_shows", "lift_input_any_objection")
 
 
 def conclude(rows):

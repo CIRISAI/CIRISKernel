@@ -59,6 +59,14 @@ Model: `moderation.py` (`seat_key`, `seat_ends`, `row_counts`, `withhold_reading
     fallback closes"). A report the host hands in that is not held, or did not conclude under that rule, is as if not held: it opens no window, it is left out of
     `item_result` and of the list of `item_answer`, and nothing is removed for it (`report_counts`, `counted_reports`; plant `report_opener_unread`).
 
+17. **R17 Several keeps, several landings (#179).** A report can have several keeps (two moderators each keep it), and one count can be landed by several members'
+    rows. CC 4.5.13: "An approve-to-keep, and a count of votes, answer every other report of the item that does not have them in its past, a concurrent one
+    included. A report that has a decision in its past is a new matter as to that decision." Each keep is a decision: it answers another report unless ITS row is
+    in that report's past, so a report is answered by the keeps of another report unless it has every one of them in its past (`keeps_answer`). A count of ballots
+    is one decision whoever signed its landing: it answers another report only where none of its landings is in that report's past (`count_answers`). The host
+    states every keep row (`keep_rows`) and every landing (`landings`) it holds; none stated answers every other report. Plants `keeps_first_only`,
+    `landings_first_only`. The second sentence, read for a count landed by several rows, is this page's reading: see "Asked".
+
 Votes beside a moderator's keep decide nothing on that report, and still answer a later report that has the keep in its past and not the votes.
 
 A takedown under a legal basis, a contested count and a private report stay as they are.
@@ -76,6 +84,11 @@ report reads: taken down, removed, held, gated, shown. Cases and plants: `check_
   Pulling one way: a report is a member's proposal, and the test of the ends is stated for a moderator's act. Pulling the other: the same sentence's reason (a row
   signed by someone who had already lost the seat should not count). **Does a report by a removed member, concurrent with the removal, count by the reader's own row
   only?** Not built: the model reads the concurrent case as a report that counts.
+
+- **One count, several landings (#179).** The text says a report "that has a decision in its past is a new matter as to that decision" and that a count of votes
+  is a decision. It does not say whether a count landed by two rows is one decision or two. Read as one (this page): a report with either landing in its past is a
+  new matter as to the count. Read as two: the count answers a report unless every landing is in its past, as a keep does. **Is a count landed by two members' rows
+  one decision, new as soon as a report has either landing in its past?** Built as one decision; the other reading is one line (`count_answers`).
 
 ## Settled with the text's owner
 - A withhold signed after an undefended close stands and is held ("gated" meant only "never removed").
