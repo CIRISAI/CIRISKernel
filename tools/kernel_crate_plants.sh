@@ -682,10 +682,7 @@ plant "a count of keys, not persons" src/seat.rs '        let b = self.base(base
 plant "the base read by key: a person seated by two keys is two members" src/seat.rs '        keys.iter().map(|k| self.member(k)).collect()' '        keys.clone()'
 # retired: "the lift reads the author's devices as other voices" (count_of counts a lift's voices among the members alone, and the author is
 # none of them, so the break changed no answer; "the re-seating counts the author over" holds the rule)
-plant "the fold's lift takes the author out by key before the base is read by person (KP-B)" src/seat.rs '                            Some(os) => lift_votes(&p, self.law, self.spec, &pp, &mem, os, &less),' '                            Some(os) => {
-                                let mem: BTreeSet<R::Key> = mem.iter().filter(|k| !judged.iter().any(|x| x.signer() == *k)).cloned().collect();
-                                lift_votes(&p, self.law, self.spec, &pp, &mem, os, &[])
-                            }'
+# retired with the fold's own copy of the count (#223): "the fold's lift takes the author out by key before the base is read by person": the lift is counted by the one count ("the re-seating counts the author over")
 plant "a named key set apart by key only, not by person" src/seat.rs '                ks.push(self.member(k));
                 ks.extend(self.near.voice(k));
                 ks.extend(self.far.iter().flat_map(|f| f.voice(k).into_iter().chain([f.member(k)])));' ''
@@ -697,7 +694,8 @@ plant "a window's base read when asked keeps the agents" src/window.rs '        
 plant "two bindings one in the other's past read as one stint" src/standing.rs 'if rebinds(*c, b, rows) || rebinds(b, *c, rows) {' 'if past.in_past(c.id(), b.id())? || past.in_past(b.id(), c.id())? {'
 plant "a One clause over a duty leaves out an agent's act" src/window.rs '        let keys = if cl.how == How::One { held(&cl.over) } else { base(&cl.over) };' '        let keys = base(&cl.over);'
 plant "the tips read as their common members" src/seat.rs 'let t = self.fold_of(s, o, &at);' 'let t = self.tips_common(s, o);'
-plant "the fold counts a voice it does not seat" src/seat.rs 'let ok = if over == *o && counted == s { Some(seated.clone()) } else { self.tips_fold(counted, &over) };' 'let ok: Option<BTreeSet<R::Key>> = None;'
+plant "the fold counts a voice it does not seat" src/seat.rs '                let held = HeldTo::Again(of_seated.as_ref());' '                let _ = &of_seated;
+                let held = HeldTo::Again(None);'
 plant "a member another tip removed stays in the fold" src/seat.rs 'union.iter().filter(|k| !common.contains(*k) && survives(k)).cloned().collect();' 'union.iter().filter(|k| !common.contains(*k)).cloned().collect();'
 plant "tips that differ in policy are folded" src/seat.rs 'if regimes.len() > 1 {' 'if false {'
 plant "a key admits itself"                           src/seat.rs 'let yes = || v.intersection(mem).filter(move |k| !(is_offer || unanimous) || !to.contains(k));' 'let yes = || v.intersection(mem).filter(move |k| unanimous && !to.contains(k));'
@@ -776,7 +774,11 @@ plant "act_of: a ranked offer of any duty the election"  src/seat.rs 'if sc == "
 # counted_end_forks_signer; electorate_at_seating moved to the opening's electorate) and with the legacy election ids
 # (E3's closed-or-stood seating as an id); N2 with check_election.py's leaving_before_vacancy_read
 plant "C4: a twin's withdrawal ends nothing" src/seat.rs 'wd_of(o.id()).iter().any(own) || twin_ids.get(o.id()).unwrap_or(&none_ids).iter().any(twin)' 'wd_of(o.id()).iter().any(own)'
-plant "the fold counts an election's seating as a plain count" src/seat.rs 'Some(Policy::Ranked) => true, // an election' 'Some(Policy::Ranked) => false, // an election'
+plant "the fold counts an election's seating as a plain count" src/seat.rs '        if !is_offer || again {
+            return again;
+        }' '        if !is_offer || again {
+            return false;
+        }'
 plant "(4): a device label the row body states read as the signing key" tests/common/mod.rs '        match self.m.get("dev") {' '        match self.m.get("device_label").or(self.m.get("dev")) {'
 plant "(2): an end of an ended seat concludes" src/seat.rs '    let seats = ends_of(Some(law), by, r);
     if seats.is_empty() {' '    let seats = ends_of(Some(law), by, r);
@@ -864,7 +866,7 @@ plant 'an own offer of an infrastructure founder seat'   src/seat.rs '          
                         && kind_of(' '                    if false
                         && kind_of('
 plant 'a conferred founder role outlives the stay'       src/seat.rs '            (sc == "founder" && g.group_kind().is_some_and(|k| k.as_ref() == "family"))' '            (false && g.group_kind().is_some_and(|k| k.as_ref() == "family"))'
-plant "a change of the record meets either joined policy" src/seat.rs '!fs.is_empty() && fs.iter().all(|f| count_under(p, law, spec, cache, f, void))' '!fs.is_empty() && fs.iter().any(|f| count_under(p, law, spec, cache, f, void))'
+plant "a change of the record meets either joined policy" src/seat.rs '        !fs.is_empty() && fs.iter().all(|f| count_under(p, law, spec, cache, f, void, HeldTo::Own))' '        !fs.is_empty() && fs.iter().any(|f| count_under(p, law, spec, cache, f, void, HeldTo::Own))'
 # retired with the open:self_admit cut (Eric, for 1.0; the sheet at a304b485): 'the cosigned_act half blocks where the protocol states no rule' (the code it broke is gone)
 plant 'a policy governing alone takes no floor'          src/seat.rs '    if !removal_floor_met(&floored, f.floor) {' '    if false {'
 plant "a community removal's floor unread"              src/seat.rs '            SeatKind::Unseat if !family => community_floor(law),' '            SeatKind::Unseat if !family => 0,'
@@ -1635,11 +1637,7 @@ plant "key in a room: an answer over a person's own list is taken back by anothe
 plant "key in a room: a stated agent's scope is believed over a person's clean records (stated_scope_believed)" src/seat.rs 'if w.as_ref() == AGENT && g.idx(oid).and_then(|i| said_of(i, k)) == Some((false, false)) =>' 'if false && w.as_ref() == AGENT && g.idx(oid).and_then(|i| said_of(i, k)) == Some((false, false)) =>'
 plant "key in a room: the author of a judged act is who the key is at the count, not at the act (author_at_count)" src/seat.rs '        for k in person_at_row(p, law, spec, x, x.signer()) {' '        for k in pers.apart_keys(core::slice::from_ref(x.signer())) {'
 plant "key in a room: the person whose list names a machine is set apart with it (named_key_by_list)" src/seat.rs '            if !self.keys && !self.seated.contains(k) {' '            if !self.keys {'
-plant "key in a room: the fold counts over the author of a removal that binds an admission (fold_binding_unread)" src/seat.rs '                    (removal_binding(&p, self.law, self.spec, Some(&members)), voices_with(r, &p, self.spec), None)' '                    (
-                        removal_binding(&p, self.law, self.spec, Some(&members)).into_iter().filter(|_| false).collect(),
-                        voices_with(r, &p, self.spec),
-                        None,
-                    )'
+# retired with the fold's own copy of the count (#223): "the fold counts over the author of a removal that binds an admission": the one count does it for both
 plant "key in a room: who signed a leaving is read over the heads' rows alone (signed_over_head_rows)" src/seat.rs '    if todo.is_empty() {
         return sc;
     }
