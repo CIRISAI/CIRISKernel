@@ -92,8 +92,8 @@ shard_set key_person \
 # seat_table: one step, check_attacks (the seat rule's table of cases): 56 minutes on the runner (3376 s).
 shard_set seat_table \
   attacks
-# heads: check_count_heads 29 min + kernel_fixtures 33 min on the runner = 62 minutes. crate, conform and plants are
-# skipped in CI (CHECK_SKIP_CRATE, CHECK_SKIP_PLANTS) and run here only on a local run of this shard.
+# heads: check_count_heads, 29 min on the runner. fixtures, crate, conform and plants are skipped in CI (CHECK_SKIP_CRATE,
+# CHECK_SKIP_PLANTS) and run here only on a local run of this shard.
 shard_set heads \
   cheads fixtures crate conform plants
 # models_a: the old steps took 2637 s on the runner (44 min); the 9 m_* steps are new: on the build box they took 40 s
@@ -269,7 +269,6 @@ step "check_quarantine (what a quarantine withholds)" quarantine python3 -I mode
 step "check_one_chat (the one chat of two persons)" onechat python3 -I models/causal_kernel/check_one_chat.py
 step "key_plane_model (writer's keys)"    keyplane  python3 -I models/key_plane/key_plane_model.py --check
 step "divergence list (counts)"           diverge   python3 -I tools/divergence_counts.py
-step "kernel_fixtures (fixtures current)"   fixtures  python3 -I tools/kernel_fixtures.py --check
 step "plants name text that is there"   targets   python3 -I tools/kernel_plants_targets.py
 # the three tables about this repository (data/README.md): each is held to the pages and the code it was read from
 step "claims table (data/claims.tsv)"     claims    python3 -I tools/claims_table.py --check
@@ -302,12 +301,14 @@ step "check_revoke_all (not run before)"  m_revoke_all python3 -I models/causal_
 step "check_signers (not run before)"   m_signers python3 -I models/causal_kernel/check_signers.py
 step "check_study (not run before)"     m_study python3 -I models/causal_kernel/check_study.py
 step "check_withdraws (not run before)"  m_withdraws python3 -I models/causal_kernel/check_withdraws.py
-# CI sets CHECK_SKIP_CRATE=1: there crate.yml's own jobs build the crate (host, no_std, wasm, the docs) and run its
-# tests and this conformance step, on runners of their own; here they would be built and run a second time.
+# CI sets CHECK_SKIP_CRATE=1: there crate.yml's own jobs make the scene files, build the crate (host, no_std, wasm, the docs) and run its
+# tests and this conformance step, on runners of their own; here all that would be done a second time.
 if [ "${CHECK_SKIP_CRATE:-}" = 1 ] && [ "$mode" != list ]; then
+  step_env_skip "kernel_fixtures (fixtures current)" fixtures "CHECK_SKIP_CRATE=1: run elsewhere (in CI, crate.yml's fixtures job)"
   step_env_skip "ciris-kernel build (no_std)" crate "CHECK_SKIP_CRATE=1: run elsewhere (in CI, crate.yml's test and nostd jobs)"
   step_env_skip "ciris-kernel conformance" conform "CHECK_SKIP_CRATE=1: run elsewhere (in CI, crate.yml's test and nostd jobs)"
 else
+  step "kernel_fixtures (fixtures current)"  fixtures  python3 -I tools/kernel_fixtures.py --check
   step "ciris-kernel build (no_std)"         crate     bash tools/kernel_crate_build.sh
   step "ciris-kernel conformance"            conform   bash tools/kernel_conformance.sh
 fi

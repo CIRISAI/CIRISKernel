@@ -139,30 +139,18 @@ jobs:
     needs: gate
     if: needs.gate.outputs.run == 'true'
     runs-on: ubuntu-latest
-    # 2026-12-17: 1.5 minutes at 0.7.3; from 0.7.4 the generator runs the persons checks it writes from and every run on main
-    # ran past 15 and was cancelled, with no step failed. Raised to 45 from the clock: a budget, not a fix.
-    # 34 minutes with 0.17.0; 0.18.0's added worlds ran past the 45 this was set to, and the job was cancelled while it was still
-    # regenerating, before it compared anything. A budget until the generator's builders run apart from each other
-    timeout-minutes: 150
+    # 65 minutes in one process with 0.18.0. The runner has four processors, so four files are made at once (the log's last lines say what each took).
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Cache pip
-        uses: actions/cache@v4
-        with:
-          path: ~/.cache/pip
-          key: pip-${{ runner.os }}-py312-${{ hashFiles('tools/kernel_fixtures.py') }}
-      - run: python3 -I tools/kernel_fixtures.py
-      - run: git diff --exit-code -- crates/ciris-kernel/tests/fixtures
-      # The files as this run made them (33 minutes here, 65 on the build box). Take them from the run at the root of the repository
-      # (gh run download <id> -n scenes), look at what changed, and commit them.
-      - name: Gather the scene files that are out of date
-        if: failure()
-        run: |
-          mkdir -p "$RUNNER_TEMP/scenes"
-          git diff --name-only -- crates/ciris-kernel/tests | xargs -r cp --parents -t "$RUNNER_TEMP/scenes"
+      - run: python3 -I tools/kernel_fixtures.py --check --jobs=4
+        env:
+          KERNEL_FIXTURES_KEEP: ${{ runner.temp }}/scenes
+      # The files that are out of date, as this run made them: the full generator need not run on the build box. Take them from the run
+      # (gh run download <id> -n scenes -D crates/ciris-kernel/tests), look at what changed, and commit them.
       - name: Hand back the scene files that are out of date
         if: failure()
         uses: actions/upload-artifact@v4

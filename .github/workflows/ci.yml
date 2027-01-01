@@ -76,7 +76,7 @@ jobs:
           # 56 minutes on 2026-12-31
           - shard: seat_table
             minutes: 120
-          # 62 minutes: check_count_heads and kernel_fixtures
+          # 29 minutes: check_count_heads (the scene files are made by crate.yml)
           - shard: heads
             minutes: 210
           # 44 minutes each of steps known, plus the 25 model checks added (time not known yet)
@@ -133,20 +133,9 @@ jobs:
         run: ./check.sh
         env:
           CHECK_SHARD: ${{ matrix.shard }}
-          KERNEL_FIXTURES_KEEP: ${{ runner.temp }}/scenes
           CHECK_SKIP_PLANTS: 1
-          # crate.yml builds and tests the crate on its own runners (test, nostd): not a second time here
+          # crate.yml makes the scene files and builds and tests the crate on its own runners (fixtures, test, nostd): not a second time here
           CHECK_SKIP_CRATE: 1
-      # The scene files that are out of date, as this run made them: 33 minutes here against 65 on the build box. Take them from the run
-      # (gh run download <id> -n scenes -D crates/ciris-kernel/tests), look at what changed, and commit them.
-      - name: Hand back the scene files that are out of date
-        if: failure() && matrix.shard == 'heads'
-        uses: actions/upload-artifact@v4
-        with:
-          name: scenes
-          path: ${{ runner.temp }}/scenes
-          if-no-files-found: ignore
-          retention-days: 3
       - name: The working tree is unchanged by the run
         run: git diff --exit-code
 

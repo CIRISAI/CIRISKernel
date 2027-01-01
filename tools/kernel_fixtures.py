@@ -5,7 +5,9 @@ the Rust crate's differential tests (crates/ciris-kernel/tests/).
 
     python3 -I tools/kernel_fixtures.py           write crates/ciris-kernel/tests/fixtures/*.json
     python3 -I tools/kernel_fixtures.py --check   regenerate in memory and exit 1 if any committed fixture differs; where KERNEL_FIXTURES_KEEP names a
-                                                  directory, each file that differs is written there (GitHub's run hands them back: .github/workflows/ci.yml)
+                                                  directory, each file that differs is written there (GitHub's run hands them back: .github/workflows/crate.yml)
+    ... --jobs=4                                  make up to four files at once, each in a process of its own; the log says what each file took
+    ... --only=seat.json,mls.json                 make only these
 
 Each fixture holds rows as the models build them and the answers the models compute over them. The Rust tests
 rebuild the same rows, run the crate, and compare answer by answer. Nothing here changes a model; it imports them.
@@ -169,6 +171,9 @@ import json
 import os
 import random
 import sys
+import tempfile
+import time
+import traceback
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CK_DIR = os.path.join(ROOT, "models", "causal_kernel")
@@ -298,7 +303,7 @@ GROUP_CHECKS = {
     "epoch.json": ['check_epoch'],
     "room_keys.json": ['check_room_keys'],
 }
-ONLY = {a.split("=", 1)[1] for a in sys.argv if a.startswith("--only=")}
+ONLY = {n for a in sys.argv if a.startswith("--only=") for n in a.split("=", 1)[1].split(",")}
 
 
 def stated_lock(module):
@@ -312,10 +317,62 @@ def group_lock(name):
     return "not_read" if any(stated_lock(m) == "not_read" for m in GROUP_CHECKS.get(name, ())) else "text"
 
 
+JOBS = max([int(a.split("=", 1)[1]) for a in sys.argv if a.startswith("--jobs=")] or [1])
+RUNNING, TOOK, FAILED = {}, {}, []          # the files being made apart, by process; what each took; the ones whose maker failed
+
+
+class Apart(str):
+    """Where a file made in a process of its own (`--jobs=n`) leaves its text."""
+
+
+def reap():
+    """Wait for one of the processes that make a file."""
+    pid, status = os.wait()
+    name, path, since = RUNNING.pop(pid)
+    TOOK[name] = os.path.getmtime(path) - since
+    if status:
+        FAILED.append(name)
+
+
+def apart(name, make):
+    """The file `name` made in a process forked here, where main() comes to it: it starts from what the one-process run holds at this point (the modules imported
+    so far, in that order), less what the makers before it left behind."""
+    while len(RUNNING) >= JOBS:
+        reap()
+    fd, path = tempfile.mkstemp(prefix="fixture.")
+    sys.stdout.flush()
+    sys.stderr.flush()
+    pid = os.fork()
+    if pid:
+        os.close(fd)
+        RUNNING[pid] = (name, path, time.time())
+        return Apart(path)
+    failed = 1
+    try:
+        with open(fd, "w", encoding="utf-8", newline="\n") as f:
+            f.write(text_of(made(name, make)))
+        failed = 0
+    except BaseException:      # the child never returns into main(): whatever stops it is printed, and the parent reads the status
+        traceback.print_exc()
+    finally:
+        sys.stdout.flush()
+        sys.stderr.flush()
+        os._exit(failed)
+
+
 def under(name, make):
     """The fixture group `name`, made under the lock its checks state; `--only=a.json,b.json` makes only those (the others are None)."""
     if ONLY and name not in ONLY:
         return None
+    if JOBS > 1:
+        return apart(name, make)
+    since = time.time()
+    obj = made(name, make)
+    TOOK[name] = time.time() - since
+    return obj
+
+
+def made(name, make):
     import seat as _ST
     lock = group_lock(name)
     _ST.LAW_LOCK.append(lock)
@@ -330,11 +387,28 @@ def under(name, make):
     return obj
 
 
+def text_of(obj):
+    return json.dumps(obj, sort_keys=True, separators=(",", ":")) + "\n"
+
+
 def dump(name, obj, out):
     if obj is None or (ONLY and name not in ONLY):
         return
-    text = json.dumps(obj, sort_keys=True, separators=(",", ":")) + "\n"
-    out[name] = text
+    out[name] = obj if isinstance(obj, Apart) else text_of(obj)
+
+
+def gathered(out):
+    """`out` with the text of every file, once the ones made apart are done; says what the longest ones took."""
+    while RUNNING:
+        reap()
+    for name, text in out.items():
+        if isinstance(text, Apart):
+            with open(text, encoding="utf-8") as f:
+                out[name] = f.read()
+            os.remove(text)
+    for name in sorted(TOOK, key=TOOK.get, reverse=True)[:12]:
+        print("%7.1f s  %s" % (TOOK[name], name))
+    return out
 
 
 # ---- lib: the reducers ---------------------------------------------------------------------------------------
@@ -894,6 +968,7 @@ def seat_cases():
     refs = {}
     chain = {"n": CHAIN, "rows": with_refs(rows, refs), "refs": refs, "c": [S.C[r["id"]] for r in S.rows],
              "roster": sorted(ST.Seats(S).roster(AS.OBJ))}
+    assert not problems, problems
     return {"law": law, "windows": windows, "scenarios": out, "adversary": adversary, "chain": chain,
             "skipped_other_rules": skipped["rules"], "problems": problems}
 
@@ -2142,18 +2217,88 @@ def poll_cases():
     return {"cases": out}
 
 
+def admission_cases():
+    """Admission of a member, the owner a person, a resignation's target, two first key records (kernel 0.6, lane C)."""
+    import check_admission as ADM
+    ADM.ST.PRESENT.append(False)       # its cases state their own proposals, or their absence
+    ADM.ST.LAW_LOCK.append("text")     # its rooms have a moderator and are read with the lock (the check reads it so, alone)
+    try:
+        adm = ADM.fixture(with_refs)
+        adm["lock"], adm["early_close"] = "text", "on"      # the lock the cases were made under: the replay reads the same
+        # a proposal's stated end (CC 3.1.3.2: "`expires_at` is REQUIRED on a proposal, after its `asserted_at` and at most 30
+        # days later"): check_admission.py's expiry cases, in the same shapes (the model's instants are seconds: the replay's
+        # law states one tick per second), and its states
+        for name, rows, ok, _door, _reason in ADM.expiry_cases():
+            refs = {}
+            ans = ADM.case_answer(rows)
+            S = ADM.state(rows)
+            adm["cases"].append({"kind": "admission", "name": name, "rows": with_refs(rows, refs), "refs": refs, "c": ans["c"],
+                                 "members": ans["members"], "want": ok, "ids": [r["id"] for r in S.rows]})
+            P = list(S.Cs)
+            for r in S.rows:
+                if r["kind"] == "accept" and r.get("answers") is not None:
+                    adm["door"].append({"case": name, "acceptance": r["id"], "signer": r["signer"],
+                                        "refusal": ADM.ST.widening_enabled(P, lambda a, b, S=S: a in S.anc.get(b, ()), r["id"], r["signer"])})
+        for name, rows, pid, now, tok in ADM.expiry_state_cases():
+            refs = {}
+            got, who = ADM.state_answer(rows, pid, now)
+            assert got == tok, name
+            adm["states"].append({"name": name, "rows": with_refs(rows, refs), "refs": refs, "proposal": pid, "now": now,
+                                  "state": tok, "id": who})
+        # one key, several owner bindings: a person's and a room key's (OWNERS.md; the Constitution's answer of 2026-12-24): the
+        # general owner of node N, the owner in each room (`room` null: the voices stating no room), and which owners N is among the
+        # nodes of. The rooms are written as the rows write them (a key object, no room row being held)
+        adm["owner_classes"] = []
+        for name, rows, gen, rm in ADM.OWNER_CLASS_CASES:
+            refs = {}
+            S = ADM.state(rows)
+            adm["owner_classes"].append({
+                "name": name, "rows": with_refs(rows, refs), "refs": refs, "general": gen,
+                "rooms": [{"room": r, "owner": o} for r, o in sorted(rm.items(), key=lambda kv: str(kv[0]))],
+                "nodes": {k: ("N" in ADM.ST.nodes_of(S, k)) for k in ("o1", "p1r", "p1s", "p2r", "p3r", "pu", "pv")}})
+        return adm
+    finally:
+        ADM.ST.LAW_LOCK.pop()
+        ADM.ST.PRESENT.pop()
+
+
+def root_chain_cases():
+    """A delegation chain from a root grant (check_delegation.py's ROOT_CASES): the seats under a root view."""
+    import check_delegation as CD
+    import check_root as CR
+    chains = []
+    for case in CD.ROOT_CASES:
+        name, bs, rd, rows, asks = case[:5]
+        grants = case[5] if len(case) > 5 else (CD.GA,)
+        refs = {}
+        got = CD.root_answers(case)
+        chains.append({"name": name, "rows": with_refs(rows, refs), "refs": refs,
+                       # the bundles as the model reads them: every later bundle signed by the holders it adds
+                       "bundles": [CR.benc(b) for b in CR.resign(bs)] if bs is not None else None,
+                       "grants": [CR.genc(g) for g in grants],
+                       "reader": CR.renc(rd), "stands": [[k, sc, w] for (k, sc, _), w in zip(asks, got)],
+                       # the registered outcome of each root seat the case names (None: it seats)
+                       "why": CD.root_why(case) if len(case) > 6 else None})
+    reread = []
+    for case in CD.REREAD:
+        name, at, now, asks = case
+        refs = {}
+        got = CD.reread_answers(case)
+        reread.append({"name": name, "rows": with_refs(CD.REREAD_ROWS, refs), "refs": refs,
+                       "at": {"bundles": [CR.benc(b) for b in CR.resign(at[0])], "reader": CR.renc(at[1])},
+                       "now": {"bundles": [CR.benc(b) for b in CR.resign(now[0])], "reader": CR.renc(now[1])},
+                       "grants": [CR.genc(CD.GA)], "stands": [[k, sc, w] for (k, sc, _), w in zip(asks, got)]})
+    return {"about": "check_delegation.py's root chains: the seat a root grant gives, and the onward gate read from the charter in force",
+            "cases": chains, "reread": reread, "lock": "text", "early_close": "on"}
+
+
 def main():
     out = {}
     dump("lib.json", under("lib.json", lambda: lib_cases()), out)
     dump("reexpress.json", under("reexpress.json", lambda: reexpress_cases()), out)
     dump("causal.json", under("causal.json", lambda: causal_cases()), out)
     dump("cut.json", under("cut.json", lambda: cut_cases()), out)
-    seat = under("seat.json", seat_cases)
-    if seat is not None and seat["problems"]:
-        for p in seat["problems"]:
-            print("problem:", p)
-        return 1
-    dump("seat.json", seat, out)
+    dump("seat.json", under("seat.json", lambda: seat_cases()), out)
     dump("poll_count.json", under("poll_count.json", lambda: poll_cases()), out)
     dump("purge.json", under("purge.json", lambda: purge_cases()), out)
     dump("retain.json", under("retain.json", lambda: retain_cases()), out)
@@ -2222,55 +2367,16 @@ def main():
     dump("root_placement.json", under("root_placement.json", lambda: root_placement_cases()), out)
     import conferral_end as CE
     dump("conferral_end.json", under("conferral_end.json", lambda: CE.fixture()), out)
-    out["conferral_end.tsv"] = CE.table()          # the same cases as a plain table, for the Constitution
+    if not ONLY or ONLY & {"conferral_end.json", "conferral_end.tsv"}:
+        out["conferral_end.tsv"] = CE.table()      # the same cases as a plain table, for the Constitution
     import conferral_content as CN
     dump("conferral_content.json", under("conferral_content.json", lambda: CN.fixture()), out)
     import check_conferral_content as CK
     dump("conferral_content_worlds.json", under("conferral_content_worlds.json", lambda: CK.worlds_fixture()), out)
     import check_conferral_two as C2
     dump("conferral_two.json", under("conferral_two.json", lambda: C2.fixture()), out)
-    # admission of a member, the owner a person, a resignation's target, two first key records (kernel 0.6, lane C)
-    import check_admission as ADM
-    ADM.ST.PRESENT.append(False)       # its cases state their own proposals, or their absence
-    ADM.ST.LAW_LOCK.append("text")     # its rooms have a moderator and are read with the lock (the check reads it so, alone)
-    try:
-        adm = ADM.fixture(with_refs)
-        adm["lock"], adm["early_close"] = "text", "on"      # the lock the cases were made under: the replay reads the same
-        # a proposal's stated end (CC 3.1.3.2: "`expires_at` is REQUIRED on a proposal, after its `asserted_at` and at most 30
-        # days later"): check_admission.py's expiry cases, in the same shapes (the model's instants are seconds: the replay's
-        # law states one tick per second), and its states
-        for name, rows, ok, _door, _reason in ADM.expiry_cases():
-            refs = {}
-            ans = ADM.case_answer(rows)
-            S = ADM.state(rows)
-            adm["cases"].append({"kind": "admission", "name": name, "rows": with_refs(rows, refs), "refs": refs, "c": ans["c"],
-                                 "members": ans["members"], "want": ok, "ids": [r["id"] for r in S.rows]})
-            P = list(S.Cs)
-            for r in S.rows:
-                if r["kind"] == "accept" and r.get("answers") is not None:
-                    adm["door"].append({"case": name, "acceptance": r["id"], "signer": r["signer"],
-                                        "refusal": ADM.ST.widening_enabled(P, lambda a, b, S=S: a in S.anc.get(b, ()), r["id"], r["signer"])})
-        for name, rows, pid, now, tok in ADM.expiry_state_cases():
-            refs = {}
-            got, who = ADM.state_answer(rows, pid, now)
-            assert got == tok, name
-            adm["states"].append({"name": name, "rows": with_refs(rows, refs), "refs": refs, "proposal": pid, "now": now,
-                                  "state": tok, "id": who})
-        # one key, several owner bindings: a person's and a room key's (OWNERS.md; the Constitution's answer of 2026-12-24): the
-        # general owner of node N, the owner in each room (`room` null: the voices stating no room), and which owners N is among the
-        # nodes of. The rooms are written as the rows write them (a key object, no room row being held)
-        adm["owner_classes"] = []
-        for name, rows, gen, rm in ADM.OWNER_CLASS_CASES:
-            refs = {}
-            S = ADM.state(rows)
-            adm["owner_classes"].append({
-                "name": name, "rows": with_refs(rows, refs), "refs": refs, "general": gen,
-                "rooms": [{"room": r, "owner": o} for r, o in sorted(rm.items(), key=lambda kv: str(kv[0]))],
-                "nodes": {k: ("N" in ADM.ST.nodes_of(S, k)) for k in ("o1", "p1r", "p1s", "p2r", "p3r", "pu", "pv")}})
-        dump("admission.json", adm, out)
-    finally:
-        ADM.ST.LAW_LOCK.pop()
-        ADM.ST.PRESENT.pop()
+    import check_admission  # noqa: F401  (here, in its place among the imports)
+    dump("admission.json", under("admission.json", lambda: admission_cases()), out)
     dump("consent.json", under("consent.json", lambda: consent_cases()), out)
     import check_withdraws as WDC
     dump("withdraws.json", under("withdraws.json", lambda: WDC.fixture()), out)
@@ -2347,33 +2453,12 @@ def main():
     # row, the key records, the voice's roster view the kernel folds and the verdict
     import room_key_vectors as RKV
     dump("room_keys.json", under("room_keys.json", lambda: enc(RKV.fixture())), out)
-    # a delegation chain from a root grant (check_delegation.py's ROOT_CASES): the seats under a root view
-    import check_delegation as CD
-    chains = []
-    for case in CD.ROOT_CASES:
-        name, bs, rd, rows, asks = case[:5]
-        grants = case[5] if len(case) > 5 else (CD.GA,)
-        refs = {}
-        got = CD.root_answers(case)
-        chains.append({"name": name, "rows": with_refs(rows, refs), "refs": refs,
-                       # the bundles as the model reads them: every later bundle signed by the holders it adds
-                       "bundles": [CR.benc(b) for b in CR.resign(bs)] if bs is not None else None,
-                       "grants": [CR.genc(g) for g in grants],
-                       "reader": CR.renc(rd), "stands": [[k, sc, w] for (k, sc, _), w in zip(asks, got)],
-                       # the registered outcome of each root seat the case names (None: it seats)
-                       "why": CD.root_why(case) if len(case) > 6 else None})
-    reread = []
-    for case in CD.REREAD:
-        name, at, now, asks = case
-        refs = {}
-        got = CD.reread_answers(case)
-        reread.append({"name": name, "rows": with_refs(CD.REREAD_ROWS, refs), "refs": refs,
-                       "at": {"bundles": [CR.benc(b) for b in CR.resign(at[0])], "reader": CR.renc(at[1])},
-                       "now": {"bundles": [CR.benc(b) for b in CR.resign(now[0])], "reader": CR.renc(now[1])},
-                       "grants": [CR.genc(CD.GA)], "stands": [[k, sc, w] for (k, sc, _), w in zip(asks, got)]})
-    dump("root_chains.json", {"about": "check_delegation.py's root chains: the seat a root grant gives, and the "
-                                       "onward gate read from the charter in force", "cases": chains,
-                              "reread": reread, "lock": "text", "early_close": "on"}, out)
+    import check_delegation  # noqa: F401  (here, in its place among the imports)
+    dump("root_chains.json", under("root_chains.json", lambda: root_chain_cases()), out)
+    out = gathered(out)
+    if FAILED or ONLY - set(out):
+        print("kernel_fixtures: not made: %s" % ", ".join(sorted(set(FAILED) | (ONLY - set(out)))))
+        return 1
     if "--check" in sys.argv:
         bad, keep = 0, os.environ.get("KERNEL_FIXTURES_KEEP")
         for name, text in out.items():
