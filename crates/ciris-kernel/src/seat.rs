@@ -5012,9 +5012,18 @@ fn signs_over<R: SeatRow>(pers: &Persons<'_, R>, k: &R::Key) -> BTreeSet<R::Key>
     out
 }
 
-/// The keys a row's signer signs as, each row read over its OWN past among `rows` (`past(a, b)`: a is in b's past), the row
-/// itself apart: a person's acceptance or withdrawal is its person's, and no row beside it or after it takes that back (R3b).
-/// Kept per row. Over a strict past, so a reading inside a reading ends. The Python twin is `seat.signs_as`.
+/// Row `r` is about a list of keys: a change of it, or a row that answers, accepts, withdraws or lands one.
+fn of_list<'r, R: SeatRow + 'r>(law: &SeatLaw, get: &dyn Fn(&R::Id) -> Option<&'r R>, r: &R) -> bool {
+    let top = r.target().or(r.of()).or(r.answers()).or(r.landing().map(|(op, _)| op));
+    r.obj()
+        .or_else(|| top.and_then(get).and_then(|t| t.obj()))
+        .is_some_and(|o| is_self_kind(kind_of(law, &|i: &R::Id| get(i), &o)))
+}
+
+/// The keys a row's signer signs as, for a row among `rows`, a past (`past(a, b)`: a is in b's past), or what a reader holds. An ACCEPTANCE is read over its
+/// own past, and no row beside it or after it takes it back (R3a). A LEAVING is an act, read as a reader who holds `rows` reads it (R3; [`act_signs_held`]):
+/// its person's, from any live device, and nobody's where the person takes that device off the list beside it. Both are read over the leaving's own past alone
+/// where no row of a list stands beside it, which is the same. Kept per row. The Python twin is `seat.signs_as` (`held`: the rows).
 fn signs_by_past<'s, 'r: 's, R: SeatRow, S: CutSpec<R>>(
     rows: &'s [&'r R],
     past: &'s dyn Fn(&R::Id, &R::Id) -> bool,
@@ -5022,9 +5031,29 @@ fn signs_by_past<'s, 'r: 's, R: SeatRow, S: CutSpec<R>>(
     spec: &'s S,
 ) -> impl Fn(&R) -> BTreeSet<R::Key> + 's {
     let memo: core::cell::RefCell<BTreeMap<R::Id, BTreeSet<R::Key>>> = core::cell::RefCell::new(BTreeMap::new());
+    // the rows of lists of keys, and the rows as a set of their own: each made once, where a leaving asks for it
+    let lists: core::cell::OnceCell<Vec<&'s R>> = core::cell::OnceCell::new();
+    let held: core::cell::OnceCell<Concluded<'s, R>> = core::cell::OnceCell::new();
     move |w: &R| {
         if let Some(v) = memo.borrow().get(w.id()) {
             return v.clone();
+        }
+        let beside = w.seat_kind() == SeatKind::Withdraw
+            && lists
+                .get_or_init(|| {
+                    let by: BTreeMap<&R::Id, &'s R> = rows.iter().map(|q| (q.id(), *q)).collect();
+                    let all = rows.iter().map(|q| -> &'s R { q });
+                    all.filter(|q| of_list(law, &|i: &R::Id| by.get(i).copied(), *q)).collect()
+                })
+                .iter()
+                .any(|q| q.id() != w.id() && !past(q.id(), w.id()));
+        if beside {
+            let set = held.get_or_init(|| concluded_in(spec.order(), rows.iter().map(|q| -> &'s R { q })));
+            if let Some(at) = set.g.idx(w.id()) {
+                let v = act_signs_held(set, law, spec, at, w.signer());
+                memo.borrow_mut().insert(w.id().clone(), v.clone());
+                return v;
+            }
         }
         let own: Vec<&R> = rows.iter().copied().filter(|q| q.id() != w.id() && past(q.id(), w.id())).collect();
         // the links a rule reads beside its past ([`CutSpec::links`]) are not read here: whose stay a row ends is fixed by the
@@ -7878,7 +7907,11 @@ fn removal_in_force<R: SeatRow, S: CutSpec<R>>(
         let mut acc_ids: Vec<R::Id> = acc
             .iter()
             .copied()
-            .chain(px.iter().copied().filter(|&q| g.row(q).seat_kind() == SeatKind::Withdraw))
+            .chain(
+                px.iter()
+                    .copied()
+                    .filter(|&q| g.row(q).seat_kind() != SeatKind::Accept && beside_heads(g.row(q), &obj)),
+            )
             .map(|a| g.row(a).id().clone())
             .collect();
         acc_ids.sort();
@@ -9644,12 +9677,7 @@ fn act_signs_held<R: SeatRow, S: CutSpec<R>>(
         return near;
     }
     let get = |i: &R::Id| g.idx(i).map(|j| g.row(j));
-    let of_list = |r: &R| {
-        let top = r.target().or(r.of()).or(r.answers()).or(r.landing().map(|(op, _)| op));
-        r.obj()
-            .or_else(|| top.and_then(&get).and_then(|t| t.obj()))
-            .is_some_and(|o| is_self_kind(kind_of(law, &get, &o)))
-    };
+    let of_list = |r: &R| of_list(law, &get, r);
     // a link to read: an addition of `k` to a list, beside the act
     let beside = |&q: &usize| {
         q != at
@@ -9698,7 +9726,13 @@ fn act_signs_held<R: SeatRow, S: CutSpec<R>>(
         .collect();
     let mut pers = Persons::over(&rows, law, spec, None, crate::key_end::none());
     pers.far = None;
-    signs_over(&pers, k)
+    let mut out = signs_over(&pers, k);
+    // (a person's leaving ends every seat there that counts as theirs, read over its own past: [`leaves_with`])
+    let r = g.row(at);
+    if r.signer() == k && r.seat_kind() == SeatKind::Withdraw && r.target().is_none() && r.resigns() {
+        out.extend(leaves_with(&past, law, spec, r, &out));
+    }
+    out
 }
 
 /// The party of a consent REVOCATION an ended key authored (M10.6', the Constitution's ruling): the voice `k` speaks as in
@@ -9928,12 +9962,7 @@ fn lists_hold_two<R: SeatRow, S: CutSpec<R>>(
     let is_end = |r: &R| is_key_end(g, r);
     // (a key whose place on a list is a machine's is named by no person there: the persons below leave such a place out)
     // the rows of the lists alone (a list is read from its own rows, and a reading of them asks for no act's person again)
-    let of_list = |r: &R| {
-        let top = r.target().or(r.of()).or(r.answers()).or(r.landing().map(|(op, _)| op));
-        r.obj()
-            .or_else(|| top.and_then(&get).and_then(|t| t.obj()))
-            .is_some_and(|o| is_self_kind(kind_of(law, &get, &o)))
-    };
+    let of_list = |r: &R| of_list(law, &get, r);
     let rows: Vec<&R> = c
         .cs()
         .iter()
@@ -12755,8 +12784,8 @@ pub(crate) fn seats_in_scopes_with<R: SeatRow, S: CutSpec<R>>(
 }
 
 /// `sc`, the rows read at a roster's heads (`at`) and those read beside them, with who signed the ones beside them given ([`Concluded::with_signed`]): each
-/// leaving of room `obj` (a resignation, a withdrawal of a seat, of an acceptance or of a removal there) and each acceptance, read over its own whole past
-/// among `rows`, the past the heads are named in. The heads' rows need not hold the list that says whose device signed, or the seat that made the key a
+/// leaving of room `obj` (a resignation, a withdrawal of a seat, of an acceptance or of a removal there) and each acceptance, read by `sg` ([`signs_by_past`]) over
+/// `rows`, the whole past the heads are named in. The heads' rows need not hold the list that says whose device signed, or the seat that made the key a
 /// machine's. Nothing is given where `rows` hold no list of keys and no machine: every key is then its own, whatever the set holds. The one place the seats at
 /// a head learn it, for every reading of them. The reference is `seat.seats_at_heads`.
 #[allow(clippy::too_many_arguments)]
@@ -15651,16 +15680,11 @@ fn members_at_memo<R: SeatRow, S: CutSpec<R>>(
     let mut hs = heads.to_vec();
     hs.sort();
     hs.dedup();
-    // the heads' seats are read with the acceptances and withdrawals of the row's own past (members_at_c): those
-    // rows are part of the key
+    // the heads' seats are read with the acceptances and withdrawals of the row's own past (members_at_c), and with who signed them as that past reads it:
+    // those rows are part of the key
     let g = p.graph();
-    let mut own: Vec<R::Id> = p
-        .ancestors()
-        .iter()
-        .map(|&q| g.row(q))
-        .filter(|q| matches!(q.seat_kind(), SeatKind::Accept | SeatKind::Withdraw))
-        .map(|q| q.id().clone())
-        .collect();
+    let mut own: Vec<R::Id> =
+        p.ancestors().iter().map(|&q| g.row(q)).filter(|q| beside_heads(*q, obj)).map(|q| q.id().clone()).collect();
     own.sort();
     let void: Vec<R::Id> = cache.current_void().into_iter().collect();
     let key = (hs, own, void, obj.clone(), how.tag(scope));
@@ -15670,6 +15694,13 @@ fn members_at_memo<R: SeatRow, S: CutSpec<R>>(
     let m = members_at_how(p, law, spec, obj, heads, scope, how, Some(cache));
     cache.memo.borrow_mut().insert(key, m.clone());
     m
+}
+
+/// Row `q` is read beside the heads of a roster over `obj` (an acceptance, a withdrawal), or can say who signed such a row: a change of another list or room.
+fn beside_heads<R: SeatRow>(q: &R, obj: &ObjOf<R>) -> bool {
+    matches!(q.seat_kind(), SeatKind::Accept | SeatKind::Withdraw)
+        || q.landing().is_some()
+        || (matches!(q.seat_kind(), SeatKind::Offer | SeatKind::Unseat) && q.obj().as_ref() != Some(obj))
 }
 
 /// The members a group-conferred offer or unseat `p.row()` is counted over, exactly as [`seat_rule`] reads

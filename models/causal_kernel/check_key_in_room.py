@@ -418,6 +418,24 @@ CASES += [
 ]
 
 
+def device_leaves(removal, signers=("m1", "m2", "m3")):
+    """m1's second device signs m1's leaving, and m1 takes that device off the list: beside the leaving (`beside`), or knowing of it (`after`); or not at all.
+    Then `signers` admit y by a row that has both in its past: three of five with m1, two of four without."""
+    r = resign("r", "m1b")
+    x = ST.unseat("xb", "m1", "m1b", "self", "Sm1", "group", ("am1b",) + (("r",) if removal == "after" else ()), head=("am1b",), policy="self_roster_evict", counted="self", cosigners=("AG",))
+    a = CR.admit("ay", "y", signers, ("ag",))
+    return BASE + [r] + ([x] if removal else []) + [dict(a, names=tuple(a["names"]) + LN + ("r",) + (("xb",) if removal else ()))]
+
+
+CASES += [
+    ("m1's second device signs m1's leaving: m1 is out, and has no vote in what follows", device_leaves(None), {"r": T, "ay": F}, {("m1", "member"): F}),
+    ("m1 takes that device off the list beside it: the leaving is nobody's, and m1 keeps the seat and the vote", device_leaves("beside"), {"xb": T, "ay": T},
+     {("m1", "member"): T, ("y", "member"): T}),
+    ("without m1 it is two of five there", device_leaves("beside", ("m2", "m3")), {"ay": F}, {("m1", "member"): T}),
+    ("the removal of the device knows of the leaving: it takes nothing back, and m1 is out", device_leaves("after"), {"xb": T, "ay": F}, {("m1", "member"): F}),
+]
+
+
 def read(rows):
     ST.forget_memos()
     S = ST.concluded_linked(CK.kept(list(rows)), CR.RULE)         # (the links from a device to its person are read from everything held)
@@ -444,7 +462,7 @@ def check(orders=4):
 
 PLANTS = ("seated_key_ends_person", "seated_agent_speaks", "seated_end_gives_voice", "vote_read_at_count", "both_seats_out_of_base", "seated_unlisted_votes",
           "leaving_by_signing_key", "leaving_both_kinds", "withdrawn_objection_counts", "machine_consent_by_list", "machine_uses_member_seat", "named_author_unread", "room_unsaid", "any_word_types_seat", "silent_row_person",
-          "stated_scope_believed", "author_at_count", "named_key_by_list", "fold_binding_unread", "signed_over_head_rows", "own_void_by_key",
+          "stated_scope_believed", "author_at_count", "named_key_by_list", "fold_binding_unread", "signed_over_head_rows", "own_void_by_key", "leaving_by_own_past",
           "w:ballot_back_by_key")     # `w:`: a planted break of window.py
 
 

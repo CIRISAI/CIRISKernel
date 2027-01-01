@@ -38,6 +38,8 @@ The seventh stays: a further key of a seated agent, on a person's list, still sp
   says whose device signed. Counts took such a leaver out by a step of their own. The call group did not (a Commit that kept or brought back their devices stood), nor did an
   open decision (their ballot still counted), nor a lone act (somebody who had laid `moderate` down under a second device concluded a removal at the same head; no reader
   took it as in force).
+- **A leaving that a device signs beside its own removal from the person's list takes nobody out.** A reader who holds both reads it as nobody's. A later counted row that has both
+  in its past read the leaving by its own past alone, so the person was on the roster and left out of every count. Both read it alike now.
 - **A yes given beside one's own leaving is void by person**, as every end is: a person who leaves under one device is not kept in the room by another of their devices,
   admitted beside that.
 - **A person seated by two keys** who leaves under the first leaves with both.
@@ -64,7 +66,7 @@ The seventh stays: a further key of a seated agent, on a person's list, still sp
 - Ask `mls::seated_before` in place of a copy of its steps.
 - The author of content stays the host's to read, with `seat::machine_seated_in`.
 
-**How it is checked.** `check_key_in_room.py`: 105 scenes in four orders, 22 planted breaks. `check_worlds.py`: nobody chooses the scenes; it makes every room of three persons
+**How it is checked.** `check_key_in_room.py`: 109 scenes in four orders, 23 planted breaks. `check_worlds.py`: nobody chooses the scenes; it makes every room of three persons
 and one agent's key with up to three events among twelve (admissions, leavings, removals, a lift, a change of the device list), each with every past it can have: 5,072 rooms.
 Ten sentences of the ruling hold in every one (the eleventh is the limit that stays). `check_shapes.py` writes each scene again in every shape the wire allows.
 `check_one_reading.py` and `tests/one_reading.rs` read the source of the model and of the crate, and fail where another function maps a key to a person without a reason on

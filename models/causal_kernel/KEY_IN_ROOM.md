@@ -34,9 +34,10 @@ The same holds of a row that another row judges or takes in, and it is where a r
 - **An act that a count judges** (a removal, in the lift of it, in the room's receipt of it, and in an admission of the key it removed) is its author's as
   they were AT THE ACT. The author is no voice of that count and not counted over, whatever has become of the key since: taken off their list, or seated by the
   room as an agent.
-- **A leaving, in the past of a row that reads a roster at the heads it names**, is signed by whoever signed it in its OWN past. The rows at those heads need not
-  hold the list that says whose device that was. So a person who left under a second device is on no roster that has the leaving in its past: not for a count,
-  not for an open decision, not for a lone act, not for the room's keys.
+- **A leaving, in the past of a row that reads a roster at the heads it names**, is read as a reader who holds that whole past reads it. The rows at those heads need not
+  hold the list that says whose device signed. So a person who left under a second device is on no roster that has the leaving in its past: not for a count, not for
+  an open decision, not for a lone act, not for the room's keys. And where the person has taken that device off the list BESIDE the leaving, the leaving is nobody's there
+  (a removal beside an act takes its authority, R3 of `PERSONS_AND_DEVICES.md`): the person keeps the seat, and the vote.
 - **A key that the counted row names** (the holder whose duty is ended, the officer's target) is read at that row, and where the room has seated it as a machine
   it is that key and nobody whose list names it.
 

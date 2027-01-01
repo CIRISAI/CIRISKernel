@@ -1576,6 +1576,9 @@ plant "key in a room: who signed a leaving is read over the heads' rows alone (s
         return sc;
     }
     let list'
+plant "key in a room: a leaving in a row's past is read by its own past alone, a removal of its device beside it unread (leaving_by_own_past)" src/seat.rs '        if beside {
+            let set = held' '        if false && beside {
+            let set = held'
 plant "key in a room: a yes beside its giver's own leaving is void by key alone (own_void_by_key)" src/seat.rs '            beside.contains(&k) || (!beside.is_empty() && beside.contains(&&whose(row, k)))' '            let _ = &whose;
             beside.contains(&k)'
 plant "key in a room: an affiliation's later seating of its officer's device makes an earlier countersign an outside one (countersign_seat_held)" src/seat.rs '            over.seen(&near, law, spec, &obj, Some(u))' '            over.seen(h, law, spec, &obj, Some(u))'
