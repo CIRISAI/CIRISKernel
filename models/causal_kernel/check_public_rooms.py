@@ -245,6 +245,58 @@ def problems():
     return bad
 
 
+# ---- what the crate's test replays: each case above, and each world of the sweep, as the model answers it. The function called, its
+# arguments and its answer are recorded as the case runs. `stream_grant` (which is `key_grant.concludes`) and `pushed_to` (which is
+# `copy_row.route`) are the private answers, held by the crate's own tests of those functions, and are not recorded.
+RECORDED = ("reads", "membership_of", "declaration_refused", "serves", "may_read", "acceptance_counts", "live_listings",
+            "listing_shown", "is_item", "reply_shown", "viewer_link", "holding", "public_seat", "publisher_allowed",
+            "leave_forces_rotation")
+
+
+def _enc(v):
+    if isinstance(v, (tuple, list)):
+        return [_enc(x) for x in v]
+    if isinstance(v, (set, frozenset)):
+        return sorted((_enc(x) for x in v), key=repr)
+    if isinstance(v, dict):
+        return {str(k): _enc(x) for k, x in sorted(v.items(), key=lambda kv: str(kv[0]))}
+    return v
+
+
+def fixture():
+    PR.MUT.clear()
+    log, name, depth = [], [""], [0]
+    orig = {n: getattr(PR, n) for n in RECORDED}
+
+    def wrap(n):
+        def f(*a, **k):
+            top = depth[0] == 0
+            depth[0] += 1
+            try:
+                got = orig[n](*a, **k)
+            finally:
+                depth[0] -= 1
+            if top:
+                one = {"name": name[0], "fn": n, "args": _enc(a), "want": _enc(got)}
+                if not any(x["fn"] == n and x["args"] == one["args"] for x in log):
+                    log.append(one)
+            return got
+        return f
+    for n in RECORDED:
+        setattr(PR, n, wrap(n))
+    try:
+        for n, fn, _want in CASES:
+            name[0] = n
+            fn()
+        name[0] = "sweep"
+        for _ in sweep():
+            pass
+    finally:
+        for n in RECORDED:
+            setattr(PR, n, orig[n])
+    return {"source": "models/causal_kernel/check_public_rooms.py", "cases": log}
+
+
 PLANTS = ["membership_latest", "reads_pair_defaulted", "reads_later_subkind", "reads_subkind_unread",
           "read_ask_any_node", "serve_any_holder", "read_public_no_ask", "read_every_row", "read_content_only", "push_public_to_all",
           "joiner_rule_private", "joiner_any_node", "joiner_self_binding", "joiner_revoked", "joiner_rule_unread",

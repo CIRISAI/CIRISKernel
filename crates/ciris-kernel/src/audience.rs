@@ -417,6 +417,17 @@ pub trait AudienceRow {
     }
     /// The rows it names.
     fn names(&self) -> &[Self::Id];
+    /// A version of a community's record: the `membership` it states (CC 3.1.3.2), `None` where it states none. Read by
+    /// [`crate::public_rooms::version_of`] only; no placement reads it. Default: none stated, which reads as before.
+    fn declared_membership(&self) -> Option<crate::public_rooms::Seating> {
+        None
+    }
+    /// A version of a community's record: the `cohort_subkind` it states, `None` where it states none. Read by
+    /// [`crate::public_rooms::version_of`] only. Default: none stated, so a room reads as its roster's, as before. (Not named
+    /// `cohort_subkind`: [`crate::seat::SeatRow`] has a method of that name, and a row type that is both would be ambiguous.)
+    fn declared_subkind(&self) -> Option<&str> {
+        None
+    }
     /// On a seat row: whether it is an offer or an unseat. `None` on every other row.
     fn seat_act(&self) -> Option<SeatAct> {
         None
