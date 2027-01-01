@@ -2442,6 +2442,29 @@ fn person_at_row<'a, R: SeatRow, S: CutSpec<R>>(
     signs_on(&rows, law, spec, row, k)
 }
 
+/// The keys the author of act `x` counts as where row `p.row()` judges that act (a lift of a removal, the room's receipt of it, an admission of the key it
+/// removed), counted by `pers`: the party whose act it was, read AT THE ACT ([`person_at_row`]), as the standing it was made by is. Nothing that happens to the
+/// key afterwards makes the act somebody else's, or lets its author judge it: not its removal from the person's list, and not a machine's seat the room gives it
+/// (`KEY_IN_ROOM.md` 2b). The reference is `seat.act_author`.
+fn act_author<'a, R: SeatRow, S: CutSpec<R>>(
+    p: &Past<'_, 'a, R>,
+    law: &SeatLaw,
+    spec: &S,
+    pers: &Persons<'_, R>,
+    x: &R,
+) -> Vec<R::Key> {
+    let mut ks = alloc::vec![x.signer().clone()];
+    if !pers.keys() {
+        for k in person_at_row(p, law, spec, x, x.signer()) {
+            if k != *x.signer() {
+                ks.push(pers.member(&k));
+                ks.push(k);
+            }
+        }
+    }
+    ks
+}
+
 /// An act in a room is its PERSON's, from any live device: key `k` is one of `base` (a roster's persons, each named by
 /// its first key) or speaks for one over `p`, the act's own past ([`Persons::voices`], one voice per person). A key
 /// that speaks for nobody there and an agent's key are no one of `base` but themselves. Over a self roster's own keys
@@ -7290,15 +7313,15 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
                 let pol = f.pol;
                 // a re-seating's voices (its act the lift) are the objections it names, counted over the members
                 // the fold seats
-                let (apart, v) = if is_lift(self.law, &|i| p.get(i), r, pol) {
-                    let Some((author, v)) = lift_voices_with(&p, self.law, self.spec, Some(&members)) else {
+                let (judged, v): (Vec<&R>, _) = if is_lift(self.law, &|i| p.get(i), r, pol) {
+                    let Some((removal, v)) = lift_voices_with(&p, self.law, self.spec, Some(&members)) else {
                         return false;
                     };
                     // the base: the persons at both the removal's head and the lift's own heads ([`lift_base`]);
                     // the removal's author apart by person (the key removed is an agent's: in no count)
                     let base = lift_base(&p, self.law, self.spec, &over, Some(&members));
                     mem.retain(|m| base.contains(m));
-                    (alloc::vec![author], v)
+                    (alloc::vec![removal], v)
                 } else {
                     // an admission of an agent's key a lone removal of it binds (R4): the authors apart, by person
                     (removal_binding(&p, self.law, self.spec, Some(&members)), voices_with(r, &p, self.spec))
@@ -7318,8 +7341,10 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
                         } else {
                             Persons::of_row(&rows, self.law, self.spec, &over, Some(r), None)
                         };
-                        let (mem, v) = pp.count(&mem, &v, None, &apart);
-                        if !is_lift(self.law, &|i| p.get(i), r, pol) && !apart.is_empty() && v.len() < 2 {
+                        let less: Vec<R::Key> =
+                            judged.iter().flat_map(|x| act_author(&p, self.law, self.spec, &pp, x)).collect();
+                        let (mem, v) = pp.count_less(&mem, &v, None, &less);
+                        if !is_lift(self.law, &|i| p.get(i), r, pol) && !judged.is_empty() && v.len() < 2 {
                             return false; // a bound admission needs two voices (R4)
                         }
                         count_of(pol, true, r.to(), &mem, &v, f.need, |x| {
@@ -7567,7 +7592,7 @@ fn count_receipt<R: SeatRow, S: CutSpec<R>>(
     // member's act, as the overturn and the lift)
     let rows: Vec<&R> = p.rows().collect();
     let pp = Persons::of_row(&rows, law, spec, &obj, Some(qr), Some(cache));
-    let (mem, v) = pp.count(&mem, &voices_with(qr, &p, spec), None, &[xr.signer().clone()]);
+    let (mem, v) = pp.count_less(&mem, &voices_with(qr, &p, spec), None, &act_author(&p, law, spec, &pp, xr));
     let yes = v.iter().filter(|k| mem.contains(*k)).count();
     // the members' check of one member's act, whatever policy or need the row states
     room_count(yes, mem.len())
@@ -11499,9 +11524,9 @@ impl<'r, R: SeatRow + 'r> Persons<'r, R> {
 
     /// The one reading of a count by person (ruled on CIRISConstitution#224): `(the base, the voices)`, the base
     /// counted by member ([`Persons::base`]), the voices mapped to persons and held to the voting base (`voters`,
-    /// else the base), and the named keys `apart` (a lift's author, a receipt's remover, a recall's holder) set
-    /// apart BY PERSON from both, so their own devices are them. Every count reads it: the seat rule's count and
-    /// lift, the fold and its lift, the count's receipt.
+    /// else the base), and the keys `apart` that the counted row names (a recall's holder) set apart BY PERSON from both, so their own
+    /// devices are them. Every count reads it: the seat rule's count, the fold; a count that judges an act (a lift, the room's receipt of a
+    /// removal, an admission that a removal binds) leaves the act's author out as they were at the act ([`act_author`]).
     pub fn count(
         &self,
         base: &BTreeSet<R::Key>,
@@ -11509,11 +11534,22 @@ impl<'r, R: SeatRow + 'r> Persons<'r, R> {
         voters: Option<&BTreeSet<R::Key>>,
         apart: &[R::Key],
     ) -> (BTreeSet<R::Key>, BTreeSet<R::Key>) {
+        self.count_less(base, voices, voters, &self.apart_keys(apart))
+    }
+
+    /// [`Persons::count`] with the keys to leave out given as they stand: who the author of a judged act counts as ([`act_author`]).
+    fn count_less(
+        &self,
+        base: &BTreeSet<R::Key>,
+        voices: &BTreeSet<R::Key>,
+        voters: Option<&BTreeSet<R::Key>>,
+        less: &[R::Key],
+    ) -> (BTreeSet<R::Key>, BTreeSet<R::Key>) {
         let mut b = self.base(base);
         let mut v = self.voices(voices, voters.unwrap_or(base));
-        for x in self.apart_keys(apart) {
-            b.remove(&x);
-            v.remove(&x);
+        for x in less {
+            b.remove(x);
+            v.remove(x);
         }
         (b, v)
     }
@@ -11521,12 +11557,13 @@ impl<'r, R: SeatRow + 'r> Persons<'r, R> {
     /// The keys a count sets apart BY PERSON for the named keys: each key, its member and its voice, so the person's
     /// other devices are it (a count over keys, a self roster's, sets the key alone apart). The one reading of "the
     /// holder concerned is its person" (CC 4.5.4: "no key of that person is a voice of the withdrawal, and that
-    /// person is not in its base"), for the recall's [`Persons::count`] and the duty withdrawal's `to`.
+    /// person is not in its base"), for the recall's [`Persons::count`] and the duty withdrawal's `to`. A key the room has seated as a machine is
+    /// itself, and nobody whose list names it.
     pub fn apart_keys(&self, apart: &[R::Key]) -> Vec<R::Key> {
         let mut ks = Vec::new();
         for k in apart {
             ks.push(k.clone());
-            if !self.keys {
+            if !self.keys && !self.seated.contains(k) {
                 ks.push(self.member(k));
                 ks.extend(self.near.voice(k));
                 ks.extend(self.far.iter().flat_map(|f| f.voice(k).into_iter().chain([f.member(k)])));
@@ -13615,15 +13652,16 @@ pub fn lift_voices<R: SeatRow, S: CutSpec<R>>(
     law: &SeatLaw,
     spec: &S,
 ) -> Option<(R::Key, BTreeSet<R::Key>)> {
-    lift_voices_with(p, law, spec, None)
+    lift_voices_with(p, law, spec, None).map(|(x, v)| (x.signer().clone(), v))
 }
 
-fn lift_voices_with<R: SeatRow, S: CutSpec<R>>(
-    p: &Past<'_, '_, R>,
+/// [`lift_voices`], with the removal itself: who its author counts as is read there ([`act_author`]).
+fn lift_voices_with<'a, R: SeatRow, S: CutSpec<R>>(
+    p: &Past<'_, 'a, R>,
     law: &SeatLaw,
     spec: &S,
     cache: Option<&MembersAt<R>>,
-) -> Option<(R::Key, BTreeSet<R::Key>)> {
+) -> Option<(&'a R, BTreeSet<R::Key>)> {
     let r = p.row();
     let rem = lifted(r, &|i: &R::Id| p.get(i))?;
     // the lift of a duty holder's lone act (quarantine, slash, takedown): an offer of scope `act` naming it
@@ -13668,7 +13706,7 @@ fn lift_voices_with<R: SeatRow, S: CutSpec<R>>(
     // the seat rule also takes the author out of the members counted over, which alone would leave it no
     // voice there; it is taken out here too for a caller that counts these voices over members of its own
     v.remove(rem.signer());
-    Some((rem.signer().clone(), v))
+    Some((rem, v))
 }
 
 /// The base of a lift (`p.row()`, a re-seating citing a lone removal): the persons seated at BOTH the removal's
@@ -16126,17 +16164,17 @@ fn lone_offer_stands<R: SeatRow>(law: &SeatLaw, p: &Past<'_, '_, R>, r: &R, mem:
 /// over its room still in force (not out of force by the end rule or the author's withdrawal: [`Seats::dropped`]; not
 /// lifted by a concluded re-seating citing it), and the removal's author, a person from any device, holds a member's seat
 /// over the room at the heads the row names. Families and communities alike. A lift is no such admission (it cites the
-/// removal). Each author is then no voice and not counted over (the caller's `apart`, by person), and the count needs two
+/// removal). Each author ([`act_author`]) is then no voice and not counted over, and the count needs two
 /// voices at least. Two members who each removed the key are both apart, whatever the order the rows arrived in: the
 /// answer is a set, never the first removal found. Where the author holds no seat, nothing binds: an ordinary
 /// admission. The ONE reading, for the seat rule's count ([`count_under`]) and the fold at tips. The Python twin is
 /// `seat.removal_binding`.
-fn removal_binding<R: SeatRow, S: CutSpec<R>>(
-    p: &Past<'_, '_, R>,
+fn removal_binding<'a, R: SeatRow, S: CutSpec<R>>(
+    p: &Past<'_, 'a, R>,
     law: &SeatLaw,
     spec: &S,
     cache: Option<&MembersAt<R>>,
-) -> Vec<R::Key> {
+) -> Vec<&'a R> {
     let r = p.row();
     if r.seat_kind() != SeatKind::Offer
         || r.conf() != Some(Conf::Group)
@@ -16149,7 +16187,7 @@ fn removal_binding<R: SeatRow, S: CutSpec<R>>(
     if obj == Obj::Row(r.id().clone()) || lifted(r, &get).is_some() {
         return Vec::new();
     }
-    let rems: Vec<&R> = p
+    let rems: Vec<&'a R> = p
         .rows()
         .filter(|q| {
             q.seat_kind() == SeatKind::Unseat
@@ -16167,7 +16205,7 @@ fn removal_binding<R: SeatRow, S: CutSpec<R>>(
     let q = Seats::build(&sc, law, spec, None, None, None);
     let local = MembersAt::<R>::default();
     let cache_in = cache.unwrap_or(&local);
-    let mut out: BTreeSet<R::Key> = BTreeSet::new();
+    let mut out: Vec<&'a R> = Vec::new();
     for u in rems {
         if q.dropped().contains(u.id()) {
             continue;
@@ -16180,12 +16218,12 @@ fn removal_binding<R: SeatRow, S: CutSpec<R>>(
         if !lone_act(&sc, ui, law, spec, cache_in) {
             continue;
         }
-        // the author holds a member's seat over the room at the heads the admission names
-        if lone_holder(p, law, spec, u.signer(), r.id(), &obj, r.head(), "member", cache) {
-            out.insert(u.signer().clone());
+        // the author, as they were at the removal, holds a member's seat over the room at the heads the admission names
+        if lone_holder(p, law, spec, u.signer(), u.id(), &obj, r.head(), "member", cache) {
+            out.push(u);
         }
     }
-    out.into_iter().collect()
+    out
 }
 
 /// A counted row's count ([`Conf::Group`]), met over `p`: the lift, the ranked tally, the duty count, or the
@@ -16252,7 +16290,7 @@ fn count_under<R: SeatRow, S: CutSpec<R>>(
         // the overturn's count over the objections the row names, at the head the removal names
         // a lift restores and does not admit: the removal it cites is a lone removal, so the key held its
         // agent's seat at that head (lone_removal)
-        let Some((author, v)) = lift_voices_with(p, law, spec, cache) else { return false };
+        let Some((removal, v)) = lift_voices_with(p, law, spec, cache) else { return false };
         // the members are persons: the key removed is an agent's, no voice and not counted over; the base is the
         // persons at both heads ([`lift_base`])
         let mem = lift_base(p, law, spec, &obj, cache);
@@ -16260,7 +16298,7 @@ fn count_under<R: SeatRow, S: CutSpec<R>>(
         // objections and the members by person, the author apart by person
         let rows: Vec<&R> = p.rows().collect();
         let pp = Persons::over_in(&rows, law, spec, Some(&obj), kv_of::<R, _>(spec), cache);
-        let (mem, v) = pp.count(&mem, &v, None, &[author]);
+        let (mem, v) = pp.count_less(&mem, &v, None, &act_author(p, law, spec, &pp, removal));
         return count_of(pol, is_offer, to, &mem, &v, None, |_| 0);
     }
     if pol == Some(Policy::Ranked) {
@@ -16424,9 +16462,10 @@ fn count_under<R: SeatRow, S: CutSpec<R>>(
     let key_mem = mem;
     // a lone removal in force binds an admission of its key (CC 4.5.13, R4): each author is no voice and not in the
     // base, by person, and the count needs two voices at least
-    let authors = removal_binding(p, law, spec, cache);
-    let (mem, v) = pp.count(&key_mem, &voices_with(r, p, spec), Some(&vot), &authors);
-    if !authors.is_empty() && v.len() < 2 {
+    let bound = removal_binding(p, law, spec, cache);
+    let authors: Vec<R::Key> = bound.iter().flat_map(|x| act_author(p, law, spec, &pp, x)).collect();
+    let (mem, v) = pp.count_less(&key_mem, &voices_with(r, p, spec), Some(&vot), &authors);
+    if !bound.is_empty() && v.len() < 2 {
         return false;
     }
     // CC 4.5.4: "The holder concerned is its person: no key of that person is a voice of the withdrawal, and that
