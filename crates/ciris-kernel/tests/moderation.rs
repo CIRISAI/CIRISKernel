@@ -166,7 +166,7 @@ fn objections(case: &J) -> Vec<Objection<String, i64>> {
         .iter()
         .map(|o| {
             let o = o.arr();
-            Objection { by: o[0].s().to_string(), signed: o[1].i(), first_held: o[2].i() }
+            Objection { by: o[0].s().to_string(), first_held: o[1].i(), after_release: o[2].b() }
         })
         .collect()
 }
@@ -265,7 +265,6 @@ fn the_members_lift_standing() {
             &objections(case),
             case.at("act_held").i(),
             &spec(case.at("secs").i()),
-            case.at("fresh").i(),
             case.at("now").i(),
             closes_of(case),
         );
@@ -296,7 +295,6 @@ fn the_objections_missing() {
             &objections(case),
             case.at("act_held").i(),
             &spec(case.at("secs").i()),
-            case.at("fresh").i(),
             case.at("now").i(),
             closes_of(case),
         );
@@ -500,6 +498,34 @@ fn what_a_report_is_after_a_withhold() {
             let c = Concluded::with(g, Some(flags));
             let own = if case.at("own").is_null() { None } else { Some(case.at("own").s().to_string()) };
             let got = ciris_kernel::moderation::keep_counts(&c, &law, &DictCut, &"k1".to_string(), &case.at("item_room").s().to_string(), own.as_ref());
+            n += 1;
+            if got != case.at("want").b() {
+                bad += 1;
+                eprintln!("  {} (reversed {reversed}): crate {got}", case.at("name").s());
+            }
+        }
+    }
+    // #180: an objection that has the withhold's counting withdrawal in its own past is after the release of the act
+    for case in fx.at("releases").arr() {
+        for reversed in [false, true] {
+            let refs = case.at("refs").obj().iter().map(|(k, v)| (k.clone(), v.s().to_string())).collect();
+            let mut rows = rows_with_refs(case.at("rows").arr(), &refs);
+            if reversed {
+                rows.reverse();
+            }
+            let done = case.at("concluded").str_set();
+            let g = Graph::new(rows.iter());
+            let flags: Vec<bool> = (0..g.len()).map(|i| done.contains(Row::id(g.row(i)))).collect();
+            let c = Concluded::with(g, Some(flags));
+            let own = if case.at("own").is_null() { None } else { Some(case.at("own").s().to_string()) };
+            let got = ciris_kernel::moderation::objection_after_release(
+                &c,
+                &law,
+                &DictCut,
+                &"f1".to_string(),
+                &"o2".to_string(),
+                own.as_ref(),
+            );
             n += 1;
             if got != case.at("want").b() {
                 bad += 1;

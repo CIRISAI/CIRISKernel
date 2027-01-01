@@ -45,13 +45,13 @@
 //!
 //! **[`lift_standing`]** and **[`objections_missing`]**, the members' check (the policy row `moderation_overturn`): "The
 //! act is lifted when a strict majority of the members seated at the head the act names, the act's author apart, has
-//! objected within the 48-hour window ... An objection counts at a node only where the node first held it within the
-//! freshness window `W` of its signed instant. Only a member seated at the head the act names counts ... The floor is two
+//! objected within the 48-hour window ... Only a member seated at the head the act names counts ... The floor is two
 //! voices. The author's own objection is no voice, and the author is not among the members the majority is taken of.
 //! Short of that count when the window closes, the act stands." The count is [`crate::seat::group_count`] under
 //! [`Policy::Lift`] (the one the seat lane reads), never a second count. The window is measured from the instant the
 //! caller's node first held the act ("the clock of a window ... nodes may differ while it is open"): an objection first
-//! held at or after `act_held + window.secs` is no voice.
+//! held at or after `act_held + window.secs` is no voice, and so is one that has the act's counting withdrawal in its own past
+//! ([`objection_after_release`]). There is no freshness window (`v1.0-rc26` has no such sentence).
 //!
 //! A pure function of the rows and instants presented; no arrival order is read.
 
@@ -354,10 +354,11 @@ pub fn held_for<R: ModerationRow>(
 pub struct Objection<K, T> {
     /// The signer.
     pub by: K,
-    /// The instant it states for itself.
-    pub signed: T,
     /// The instant the caller's node first held it.
     pub first_held: T,
+    /// It has, in its own past, a counting withdrawal of the withhold it objects to: it was signed knowing the act was over, and is no voice of the
+    /// lift (#180). Fill it from [`objection_after_release`]; `false` where the act is no withhold, or where neither row has the other in its past.
+    pub after_release: bool,
 }
 
 /// Where the members' lift of an act stands.
@@ -377,8 +378,7 @@ pub enum LiftStanding {
 ///
 /// The caller states it. **The default is [`WindowCloses::Yes`]**: a caller that states nothing keeps the close, as every act but one
 /// reads it. Only the lift of a lone removal of an agent's key reads no window ("The re-seating row reads no window ... It concludes
-/// whenever its objections meet the count"): there no objection is late, and the act stands open for ever. The freshness rule is not
-/// touched by it: an objection first held more than `fresh` after it was signed still counts for nothing.
+/// whenever its objections meet the count"): there no objection is late, and the act stands open for ever.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum WindowCloses {
@@ -397,7 +397,7 @@ pub struct Missing<K> {
     /// is possible (the author one of two members; or the window closed).
     pub needed: usize,
     /// The members seated at the act's head, the author apart, whose objection does not count (they have not objected, or
-    /// their objection was stale or late). Empty once the window closed.
+    /// their objection was late or after the release). Empty once the window closed.
     pub unheard: BTreeSet<K>,
 }
 
@@ -416,20 +416,19 @@ fn base_of<K: Ord + Clone>(members: &BTreeSet<K>, author: &K) -> BTreeSet<K> {
     members.iter().filter(|k| *k != author).cloned().collect()
 }
 
-// the voices: each member (the author apart) with an objection first held within `fresh` of its signed instant and
-// before the window closed at the caller's node
+// the voices: each member (the author apart) with an objection that is not after the release of the act and was first held before the window closed at
+// the caller's node
 fn voices_of<K: Ord + Clone, T: Ord + Copy + Sub<Output = T>>(
     base: &BTreeSet<K>,
     objections: &[Objection<K, T>],
     act_held: T,
     secs: T,
-    fresh: T,
     closes: WindowCloses,
 ) -> BTreeSet<K> {
     objections
         .iter()
         .filter(|o| base.contains(&o.by))
-        .filter(|o| o.first_held <= o.signed || o.first_held - o.signed <= fresh)
+        .filter(|o| !o.after_release)
         .filter(|o| closes == WindowCloses::No || o.first_held < act_held || o.first_held - act_held < secs)
         .map(|o| o.by.clone())
         .collect()
@@ -439,8 +438,8 @@ fn voices_of<K: Ord + Clone, T: Ord + Copy + Sub<Output = T>>(
 /// names ([`crate::seat::members_at`], less the agents); `author`: the act's author (apart: no voice, not counted over);
 /// `objections`: every `objection:raised` row naming the act the node holds; `act_held`: the instant the node first held
 /// the act (its window opens there); `window`: the table of `moderation_overturn` ([`crate::window::spec_from_policy`],
-/// its `secs`); `fresh`: the freshness window `W`, in the same units. An objection by a non-member, the author, or one
-/// first held later than `W` after it was signed counts for nothing; one signer counts once. `closes`: whether the act's window closes
+/// its `secs`). An objection by a non-member, the author, or one that is after the release of the act ([`Objection::after_release`]) counts for
+/// nothing; one signer counts once. There is no freshness window argument (0.19.2, #180): the Constitution no longer has the sentence. `closes`: whether the act's window closes
 /// ([`WindowCloses`]; pass [`WindowCloses::default`] to keep the close, and [`WindowCloses::No`] for the lift of a lone removal of an
 /// agent's key, which reads no window).
 #[allow(clippy::too_many_arguments)]
@@ -450,12 +449,11 @@ pub fn lift_standing<K: Ord + Clone, T: Ord + Copy + Sub<Output = T>>(
     objections: &[Objection<K, T>],
     act_held: T,
     window: &WindowSpec<T>,
-    fresh: T,
     now: T,
     closes: WindowCloses,
 ) -> LiftStanding {
     let base = base_of(members, author);
-    let voices = voices_of(&base, objections, act_held, window.secs, fresh, closes);
+    let voices = voices_of(&base, objections, act_held, window.secs, closes);
     let met = group_count(
         &GroupCount { policy: Some(Policy::Lift), offer: true, to: &[], members: &base, voices: &voices, need: None },
         |_| 1,
@@ -478,12 +476,11 @@ pub fn objections_missing<K: Ord + Clone, T: Ord + Copy + Sub<Output = T>>(
     objections: &[Objection<K, T>],
     act_held: T,
     window: &WindowSpec<T>,
-    fresh: T,
     now: T,
     closes: WindowCloses,
 ) -> Missing<K> {
     let base = base_of(members, author);
-    let voices = voices_of(&base, objections, act_held, window.secs, fresh, closes);
+    let voices = voices_of(&base, objections, act_held, window.secs, closes);
     let needed = voices_needed(base.len()).saturating_sub(voices.len());
     let unheard = if window_open(act_held, window.secs, now, closes) {
         base.iter().filter(|k| !voices.contains(*k)).cloned().collect()
@@ -630,6 +627,63 @@ where
     FlagReadings { flags, _row: core::marker::PhantomData }
 }
 
+// The withdrawals of the withhold `fi` (its signer's person's, from any live device), and of those the ones that count (R4: by cases (a) and (c) of R1, read
+// for the seat the withhold stood on). The one list `withhold_reading` reads for a keep and `objection_after_release` reads for the order.
+// `moderation.py` `counting_withdrawals`.
+#[allow(clippy::too_many_arguments)]
+fn withdrawals_of<R, S>(
+    c: &Concluded<'_, R>,
+    law: &crate::seat::SeatLaw,
+    q: &crate::seat::Seats<'_, '_, R, S>,
+    pp: &crate::seat::Persons<'_, R>,
+    fi: usize,
+    key: &R::Key,
+    obj: &crate::seat::Obj<R::Id, R::Key>,
+    own: Option<&R::Key>,
+) -> (Vec<usize>, Vec<usize>)
+where
+    R: ModerationRow + crate::seat::SeatRow,
+    S: crate::cut::CutSpec<R>,
+{
+    use crate::seat::{row_counts, same_person};
+    let f = c.g.row(fi);
+    let ws: Vec<usize> = c
+        .cs()
+        .iter()
+        .copied()
+        .filter(|&w| {
+            let x = c.g.row(w);
+            x.flag_withdraws() == Some(f.id()) && same_person(pp, x.signer(), f.signer())
+        })
+        .collect();
+    let keeps: Vec<usize> = ws.iter().copied().filter(|&w| row_counts(c, law, q, pp, w, key, obj, own)).collect();
+    (ws, keeps)
+}
+
+/// Whether the objection row `objection` has, in its own past, a counting withdrawal of the withhold `withhold` (#180; `REPORTS.md` R18): it was signed
+/// knowing the withhold was over, and is no voice of its lift. Where neither has the other in its past there is no order, and the objection counts. What a
+/// host fills [`Objection::after_release`] from. `moderation.py` `objection_after_release`.
+pub fn objection_after_release<R, S>(
+    c: &Concluded<'_, R>,
+    law: &crate::seat::SeatLaw,
+    spec: &S,
+    withhold: &R::Id,
+    objection: &R::Id,
+    own: Option<&R::Key>,
+) -> bool
+where
+    R: ModerationRow + crate::seat::SeatRow,
+    S: crate::cut::CutSpec<R>,
+{
+    let (Some(fi), Some(oi)) = (c.g.idx(withhold), c.g.idx(objection)) else { return false };
+    let Some(obj) = c.g.row(fi).obj() else { return false };
+    let q = crate::seat::Seats::new(c, law, spec, own);
+    let pp = crate::seat::persons_over(c, law, spec, &obj);
+    let key = crate::seat::seat_key(c, law, spec, fi, &obj);
+    let (_, keeps) = withdrawals_of(c, law, &q, &pp, fi, &key, &obj, own);
+    keeps.iter().any(|&w| c.g.in_past(w, oi))
+}
+
 /// What the content flag `fi` (an index) is, when it counts at this reader (`REPORTS.md` R1 to R6): `None` where it is no withhold or does not
 /// count (as if not held), else its word and the rows (indices) that ended it (a withdrawal or a lift; the seat's end where it fell out of
 /// force). A signer may always withdraw their own row: a withdrawal that is no keep still ends the withhold and reads as out of force. The
@@ -663,16 +717,7 @@ where
         return None;
     }
     let lifts = lifts_of(c, &q, f.id());
-    let ws: Vec<usize> = c
-        .cs()
-        .iter()
-        .copied()
-        .filter(|&w| {
-            let x = g.row(w);
-            x.flag_withdraws() == Some(f.id()) && same_person(&pp, x.signer(), f.signer())
-        })
-        .collect();
-    let keeps: Vec<usize> = ws.iter().copied().filter(|&w| row_counts(c, law, &q, &pp, w, &key, &obj, own)).collect();
+    let (ws, keeps) = withdrawals_of(c, law, &q, &pp, fi, &key, &obj, own);
     let late: Vec<usize> = ws.iter().copied().filter(|w| !keeps.contains(w)).collect();
     if !lifts.is_empty() {
         if keeps.iter().any(|&k| lifts.iter().any(|&l| g.in_past(k, l))) {

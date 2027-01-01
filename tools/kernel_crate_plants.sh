@@ -1772,6 +1772,8 @@ plant "reports: a keep placed in another room than the item's counts" src/modera
 plant "reports: a report whose opener does not count is read" src/moderation.rs 'c.g.idx(report).is_some_and(|i| c.concluded(i))' 'c.g.idx(report).is_some()'
 plant "reports: only the first keep row of a report is read" src/moderation.rs '!reports[o].keep_rows.iter().all(|d| in_past(k, o, d))' '!reports[o].keep_rows.iter().take(1).all(|d| in_past(k, o, d))'
 plant "reports: only the first landing of a count is read" src/moderation.rs '!reports[o].landings.iter().any(|d| in_past(k, o, d))' '!reports[o].landings.iter().take(1).any(|d| in_past(k, o, d))'
+plant "reports: an objection after the release counts" src/moderation.rs '        .filter(|o| !o.after_release)' '        .filter(|o| !(o.after_release && false))'
+plant "reports: a withdrawal that does not count puts an objection after the release" src/moderation.rs 'keeps.iter().any(|&w| c.g.in_past(w, oi))' 'withdrawals_of(c, law, &q, &pp, fi, &key, &obj, own).0.iter().any(|&w| c.g.in_past(w, oi))'
 # what each report makes of the item, and the lift by objections (0.16.2; check_reports.py's plants)
 plant "reports: the lift by objections is not read" src/moderation.rs '            *word = ReportWord::Lifted;' '            let _ = word;'
 plant "reports: one objection of a lift in a report's past makes it a new matter" src/moderation.rs '!by.is_empty() && by.iter().all(|o| c.g.idx(o)' '!by.is_empty() && by.iter().any(|o| c.g.idx(o)'

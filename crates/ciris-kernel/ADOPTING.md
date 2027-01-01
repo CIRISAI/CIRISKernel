@@ -2653,21 +2653,19 @@ reading CC 4.5.13 states over it. `models/causal_kernel/moderation.py` is the re
   `same_author` is your reading of the signer's keys). "Gates only that viewer's own reading and is no input to any fold": it
   enters no count, and another person's consent never counts. `Open` and `Keep` are `Shown`; `Removed` and `TakenDown` are
   `Held` whatever the consent (nothing is left to show). `moderation::consented` is the same reading as a bool.
-- **`moderation::lift_standing(&members, &author, &objections, act_held, &window_spec, fresh, now) -> LiftStanding::{Stands { open },
+- **`moderation::lift_standing(&members, &author, &objections, act_held, &window_spec, now, closes) -> LiftStanding::{Stands { open },
   Lifted}`** and **`moderation::objections_missing(...) -> Missing { needed, unheard }`**: the members' check on a duty holder's
   lone act (`moderation_overturn`). `members` are the persons seated at the head the act names (`seat::members_at` less
   the agents), `author` the act's author (apart: no voice and not counted over), `objections` the `objection:raised` rows
-  naming the act, each as `Objection { by, signed, first_held }` (its signed instant and the instant your node first held
-  it), `act_held` the instant your node first held the act (the window opens there: "the clock of a window ... nodes may
-  differ while it is open"), `window_spec` the `moderation_overturn` table, `fresh` the freshness window `W` (CC 2.6.7). An
-  objection counts only if its signer is a member other than the author, it was first held within `W` of its signed
-  instant, and before `act_held + secs`. The count is `seat::group_count` under `Policy::Lift` (more than a half of the
+  naming the act, each as `Objection { by, first_held, after_release }` (the instant your node first held it, and whether it has the counting withdrawal of the act in its own past: fill it from `moderation::objection_after_release(&concluded, &law, &spec, &withhold, &objection, own)`, 0.19.2, `REPORTS.md` R18; `false` for an act that is no withhold), `act_held` the instant your node first held the act (the window opens there: "the clock of a window ... nodes may
+  differ while it is open"), `window_spec` the `moderation_overturn` table (0.19.2: there is no freshness argument: `v1.0-rc26` has no such sentence). An
+  objection counts only if its signer is a member other than the author, it is not after the act's release, and it was first held before `act_held + secs`. The count is `seat::group_count` under `Policy::Lift` (more than a half of the
   members, the author apart, never fewer than two voices), never a second count; `Lifted` stays lifted. `needed` is
   `voices_needed(members less author)` less the voices counted (`0` once lifted); `unheard` the members with no counted
-  objection while the window is open (a stale or late objection leaves its signer unheard), none after it closed; where
+  objection while the window is open (a late or after-release objection leaves its signer unheard), none after it closed; where
   `needed` exceeds `unheard.len()` no lift is possible ("Where the author is one of two members no lift is possible").
 - **A contested count (0.12).** `Vote::read` gives `Vote::Contested` where either count is contested (two landings that stand state different outcomes), and `report_state` keeps such a report `Open` in plain view at any time, past the close too: no tombstone, no gate (CC 4.5.13, "How the fallback closes"). A moderator's keep, a withhold, a lift and a takedown still come first. Match `Vote` with a `Contested` arm.
-- **Whether the act's window closes (0.12).** `lift_standing` and `objections_missing` take a last argument, `moderation::WindowCloses`. Its default, `WindowCloses::Yes`, is the close as before: pass `WindowCloses::default()` for every act but one. Pass `WindowCloses::No` for the lift of a lone removal of an agent's key (CC 4.5.13, "The lift of an agent's removal"): that act reads no window, so no objection is late and `Stands` stays `open: true`. The freshness rule still applies to it.
+- **Whether the act's window closes (0.12).** `lift_standing` and `objections_missing` take a last argument, `moderation::WindowCloses`. Its default, `WindowCloses::Yes`, is the close as before: pass `WindowCloses::default()` for every act but one. Pass `WindowCloses::No` for the lift of a lone removal of an agent's key (CC 4.5.13, "The lift of an agent's removal"): that act reads no window, so no objection is late and `Stands` stays `open: true`.
 - **What the lift does not reach**: an immediate-removal basis and a ruling on a privately filed report are not objectable
   (CC 4.5.13); the caller does not present them.
 - **What persist gathers**: the proposal, its ballots and the moderator acts for the window lane and the seat lane; the
