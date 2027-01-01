@@ -654,6 +654,13 @@ pub trait SeatRow: Row {
     fn window_held(&self) -> Option<&Self::Id> {
         None
     }
+    /// A held row of the end a seat's own row states (CC 4.5.13, "One result on every node"): the seating row it names (an offer, a founding
+    /// record too; its [`SeatRow::expires`] is the end it states). The row is a [`SeatKind::WindowHeld`] that names no election, and its landing
+    /// ([`SeatRow::window_held`]) is signed by its signer. Default `None`: a held row names no seat, and a stated end closes nothing. The model
+    /// is `seat.py` `send_held`.
+    fn window_seat(&self) -> Option<&Self::Id> {
+        None
+    }
     /// A membership acceptance (or decline): the proposal it answers, under `refs.answers`, its whole binding to it.
     /// A widening seats a key not active in the group only through an acceptance that answers a proposal
     /// ([`SeatKind::Proposal`]) for that group ([`widening_enabled`]). Default `None`: an acceptance that answers none
@@ -5298,6 +5305,74 @@ fn own_keys<R: SeatRow>(by: &BTreeMap<&R::Id, &R>, obj: &ObjOf<R>) -> BTreeSet<R
     }
 }
 
+/// The seating rows whose stated end a landing has closed (CC 4.5.13: "The end a seat's own row states closes by the same two rows, the held row
+/// naming the seating row. That end has run when the held row's `asserted_at` is not before it, and no node's clock is read. Until that landing
+/// the seat stands for every row, and the landing is an end read at the head it names."). A held row ([`SeatRow::window_seat`]) of a seating
+/// offer whose [`SeatRow::expires`] the held row's [`SeatRow::asserted`] is not before (an instant missing: not run), signed by a member of the
+/// room at the newest counted changes of the held row's own past; a landing ([`SeatKind::WindowLanded`], [`SeatRow::window_held`]) signed by the
+/// same key. Each roster is read over the rows in the held row's own past alone, so a reading below this one holds fewer rows and ends. The
+/// Python twin is `seat.seat_end_closed`.
+fn seat_end_closed<'a, R: SeatRow, S: CutSpec<R>>(
+    c: &Concluded<'a, R>,
+    law: &SeatLaw,
+    spec: &S,
+    by: &BTreeMap<&'a R::Id, &'a R>,
+) -> BTreeSet<R::Id> {
+    let g = &c.g;
+    let cs = c.cs();
+    let mut out = BTreeSet::new();
+    let kv = spec.key_view();
+    let counts = |q: &R| kv.is_none_or(|kv| kv.counts(q.id(), q.signer()));
+    for &hi in cs {
+        let h = g.row(hi);
+        if h.seat_kind() != SeatKind::WindowHeld {
+            continue;
+        }
+        let Some(seat) = h.window_seat() else { continue };
+        let Some(s) = by.get(seat).copied().filter(|s| s.seat_kind() == SeatKind::Offer && c.concluded_id(s.id()))
+        else {
+            continue;
+        };
+        let (Some(end), Some(at)) = (s.expires(), h.asserted()) else { continue };
+        if at < end || !counts(h) {
+            continue;
+        }
+        let Some(room) = s.obj() else { continue };
+        let Obj::Row(room_id) = &room else { continue };
+        // the member who signs: a member of the room at the newest counted changes in the held row's own past
+        let before: Vec<usize> = cs.iter().copied().filter(|&q| g.in_past(q, hi)).collect();
+        let decl = declared(by, &room);
+        let chs: Vec<usize> =
+            before.iter().copied().filter(|&q| change(law, g.row(q), &room, Some(decl.as_slice()))).collect();
+        let mut heads: Vec<R::Id> = chs
+            .iter()
+            .filter(|&&q| !chs.iter().any(|&q2| q2 != q && g.in_past(q, q2)))
+            .map(|&q| g.row(q).id().clone())
+            .collect();
+        if heads.is_empty() {
+            heads.push(room_id.clone());
+        }
+        let past = Past::new(g, hi, &before);
+        let mem = members_at(&past, law, spec, &room, &heads, "member");
+        let rows: Vec<&R> = before.iter().map(|&q| g.row(q)).filter(|q| !is_election(law, *q)).collect();
+        let pp = Persons::over(&rows, law, spec, Some(&room), crate::key_end::none());
+        if pp.voices(&BTreeSet::from([h.signer().clone()]), &mem).is_empty() {
+            continue;
+        }
+        let landed = cs.iter().any(|&li| {
+            let l = g.row(li);
+            l.seat_kind() == SeatKind::WindowLanded
+                && l.window_held() == Some(h.id())
+                && l.signer() == h.signer()
+                && counts(l)
+        });
+        if landed {
+            out.insert(s.id().clone());
+        }
+    }
+    out
+}
+
 fn declared<'a, R: SeatRow>(by: &BTreeMap<&R::Id, &'a R>, obj: &ObjOf<R>) -> Vec<&'a str> {
     let Some(g) = row_of(by, obj) else { return Vec::new() };
     // `moderate` is "a duty every community's record declares" (CC 4.5.4), whatever the law's own list names: the
@@ -5500,6 +5575,12 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
         let g = &c.g;
         let by: BTreeMap<&'a R::Id, &'a R> = g.rows().iter().map(|r| (r.id(), *r)).collect();
         let cs = c.cs();
+        // the duty seats whose own row states an end that a landing has closed (CC 4.5.13; `seat.py` `seat_end_closed`): they end as a withdrawal ends them
+        let closed_ends = if cs.iter().any(|&i| g.row(i).window_seat().is_some()) {
+            seat_end_closed(c, law, spec, &by)
+        } else {
+            BTreeSet::new()
+        };
         // the concluded withdrawals by the row they withdraw, and the concluded acceptances by their signer
         let mut wd: BTreeMap<&R::Id, Vec<&R>> = BTreeMap::new();
         let mut acc: Vec<usize> = Vec::new();
@@ -6221,6 +6302,8 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
                 }
                 for sc in scopes_of(o, k, signed) {
                     if !off_ended(o, k, sc)
+                        && !(closed_ends.contains(o.id())
+                            && o.obj().is_some_and(|ob| law.is_duty(sc.s(), &declared(&by, &ob))))
                         && !unseated(oi, k, sc)
                         && !resigned(oi, k, sc)
                         && !merged_out(oi, k, sc)

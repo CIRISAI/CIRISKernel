@@ -3670,6 +3670,21 @@ plant "keeps: a family under founder_only is counted over its members" src/seat.
                 let mut founders' '            if false && by_founders {
                 let mut founders'
 plant "keeps: the lock stops a keeps row" src/seat/vote.rs 'LockClass { class: "keeps", may_conclude: true,' 'LockClass { class: "keeps", may_conclude: false,'
+# the end a duty seat's own row states closes by a held row and a landing (CC 4.5.13, models/causal_kernel/SEAT_END.md): the plants of check_seat_end.py
+plant "seat end: a landing closes nothing (seat_end_unread)" src/seat.rs '            seat_end_closed(c, law, spec, &by)' '            BTreeSet::new()'
+plant "seat end: a held row before the end counts (seat_end_before_unread)" src/seat.rs '        if at < end || !counts(h) {' '        if !counts(h) {'
+plant "seat end: any key signs the held row (seat_end_non_member)" src/seat.rs '        if pp.voices(&BTreeSet::from([h.signer().clone()]), &mem).is_empty() {' '        if false && pp.voices(&BTreeSet::from([h.signer().clone()]), &mem).is_empty() {'
+plant "seat end: the landing by another key than the held row's (seat_end_any_signer)" src/seat.rs '                && l.signer() == h.signer()
+                && counts(l)' '                && counts(l)'
+plant "seat end: the lock's shortcut ignores the landing (seat_end_shortcut_unread)" src/seat/vote.rs '                || r.rotates().is_some()
+                || self.seat_end_landing(r, None)
+        };' '                || r.rotates().is_some()
+        };'
+plant "seat end: the acceptance need not name the landing (seat_end_unnamed)" src/seat/vote/count.rs '                            || self.seat_end_landing(r, Some(obj))' ''
+plant "seat end: lock_since ignores the landing (seat_end_lock_since_unread)" src/seat/vote.rs '                    || r.rotates().is_some()
+                    || self.seat_end_landing(r, None)
+            })' '                    || r.rotates().is_some()
+            })'
 # any other window of a locked room is stopped (CC 4.5.13, the cell `window:{state}`; models/causal_kernel/LOCK_WINDOWS.md): the plants of check_lock_windows.py
 plant "lock: any other window of the room concludes (lock_window_all_exempt)" src/seat/vote.rs '        class: "other_window",
         may_conclude: false,' '        class: "other_window",
@@ -3791,7 +3806,6 @@ plant "mesh: a replacement ends nothing (replace_unread)" src/mesh_config.rs '.f
 plant "mesh: a withdrawal ends a row of any root and key (target_any_key)" src/mesh_config.rs ' && t.root == r.root && t.key == r.key' ''
 plant "mesh: a withdrawal ends a row of any form (target_any_form)" src/mesh_config.rs 't.form == Form::Durable && ' 'true && '
 plant "mesh: a withdrawal needs one voice (withdraw_one_voice)" src/mesh_config.rs 'match count_over(l.root, l.rd, &tips, &r.heads, &r.voices) {' 'match (if r.form == Form::Withdrawal && !r.voices.is_empty() { Count::Counted } else { count_over(l.root, l.rd, &tips, &r.heads, &r.voices) }) {'
-            _ => Setting { value: default, taken: false },'
 
 # a key's kind across its records (0.15.1), caught by tests/key_kind.rs (fixture key_kind.json, check_key_kind.py)
 plant "kind: the owner reading ignores a machine's word" src/seat.rs '    registered && !bound && !machine

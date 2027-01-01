@@ -193,6 +193,7 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
             matches!(r.seat_kind(), SeatKind::Withdraw | SeatKind::Unseat)
                 || r.key_revocation().is_some()
                 || r.rotates().is_some()
+                || self.seat_end_landing(r, None)
         };
         // (every key with an `agent` word among the rows: more than the agents by their seats, so the shortcut says "not locked" less
         // often, never wrongly)
@@ -206,6 +207,19 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
             return false;
         }
         self.no_duty_holder_full(p, obj)
+    }
+
+    /// Whether `r` is the landing of a held row of a seat's end ([`SeatRow::window_seat`]), over room `obj` where one is given: an end of a duty
+    /// seat the lock reads. `seat.py` `is_seat_end_landing`.
+    pub(super) fn seat_end_landing(&self, r: &R, obj: Option<&ObjOf<R>>) -> bool {
+        let g = &self.c.g;
+        r.seat_kind() == SeatKind::WindowLanded
+            && r.window_held().and_then(|h| g.idx(h)).is_some_and(|hi| {
+                g.row(hi)
+                    .window_seat()
+                    .and_then(|s| g.idx(s))
+                    .is_some_and(|si| obj.is_none_or(|o| g.row(si).obj().as_ref() == Some(o)))
+            })
     }
 
     /// [`Ctx::no_duty_holder`] without any shortcut: the seats are read. For the test that holds the two readings equal.
@@ -292,6 +306,7 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
                 matches!(r.seat_kind(), SeatKind::Withdraw | SeatKind::Unseat)
                     || r.key_revocation().is_some()
                     || r.landing().is_some()
+                    || self.seat_end_landing(r, None)
                     || r.merge()
                     || r.rotates().is_some()
                     || r.record().is_some_and(|x| x.succ_of.is_some())
@@ -422,6 +437,7 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
                 matches!(r.seat_kind(), SeatKind::Withdraw | SeatKind::Unseat)
                     || r.key_revocation().is_some()
                     || r.rotates().is_some()
+                    || self.seat_end_landing(r, None)
             })
             .collect();
         if ends.is_empty() {

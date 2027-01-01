@@ -525,6 +525,7 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
                     _ => {
                         r.key_revocation().is_some_and(|k| keys.contains(k))
                             || r.rotates().is_some_and(|(old, _)| keys.contains(old))
+                            || self.seat_end_landing(r, Some(obj))
                     }
                 }
             })

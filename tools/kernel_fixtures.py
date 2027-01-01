@@ -839,6 +839,11 @@ def seat_cases():
     cur["law"] = lawof(AS)
     for _name, rows, _concl, _mem, _roster, asks, _wins in AS.CASES:
         record(rows, A.WIN, [(k, sc, AS.OBJ) for k, sc, _ in asks])
+    # the end a duty seat's own row states closes by a held row and a landing (CC 4.5.13): check_seat_end.py's cases, under the seat rule
+    import check_seat_end as SEC
+    for _cid, _name, rows, asks, _rule, fl in SEC.CASES:
+        record(FX.name_landings(rows), A.SEAT, [(k, sc, FX.OBJ) for k, sc, _ in asks if sc not in ("stands", "concludes")],
+               law={"lock": "text", "early_close": fl.get("early", "off")}, facts={"election": True})
     # a met count is final against its members (CC 2.7.5): check_counted_voice.py's cases, under the seat rule
     import check_counted_voice as CVC
     cur["law"] = lawof(CVC)
