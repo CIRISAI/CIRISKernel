@@ -357,6 +357,8 @@ pub struct TRow {
     pub target: Option<String>,
     pub content: Option<String>,
     pub cites: Vec<String>,
+    /// The digests of the bytes the row commits to (`SeatRow::commits_to`), where the scene states them.
+    pub digests: Vec<String>,
     /// A Commit's `prev`, `further` (`refs.further_prev`) and the `leaves` of its tree (mls).
     pub prev: Option<String>,
     pub further: Vec<String>,
@@ -549,6 +551,7 @@ impl TRow {
             target: if m.get("target").is_some_and(|t| matches!(t, J::Str(_))) { opt(&m, "target") } else { None },
             content: opt(&m, "content"),
             cites: strs(&m, "cites"),
+            digests: strs(&m, "digests"),
             prev: opt(&m, "prev"),
             further: strs(&m, "further"),
             trusted: strs(&m, "tt"),
@@ -923,6 +926,12 @@ impl SeatRow for TRow {
     }
     fn cites(&self) -> &[String] {
         &self.cites
+    }
+    fn commits_to(&self) -> &[String] {
+        &self.digests
+    }
+    fn detection(&self) -> bool {
+        self.kind.starts_with("detection")
     }
     fn target(&self) -> Option<&String> {
         self.target.as_ref()

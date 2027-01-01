@@ -41,16 +41,16 @@ held_for(S, state, viewer, item, flag)   "shown" | "held" | "shown_by_choice". `
                   Gated item is held unless the viewer's own live view-consent naming the item is held: signer and sub both the
                   viewer, the flag the gate answers, the item under cites, placed where the item is, no admitted withdrawal
                   (withdraws.admits, rule 1: the signer's). open/keep: shown. removed/taken_down: held (nothing to show).
-lift_standing(members, author, objections, act_held, secs, fresh, now, closes=None)   ("lifted",) or ("stands", open). members: the
-                  persons seated at the head the act names; author apart. objections: [(by, signed, first_held)]. An objection counts
-                  where its signer is a member (author apart), it was first held within `fresh` of its signed instant, and
-                  before the window closed (first_held - act_held < secs, the window opening where the node first held the act).
+lift_standing(members, author, objections, act_held, secs, now, closes=None)   ("lifted",) or ("stands", open). members: the
+                  persons seated at the head the act names; author apart. objections: [(by, first_held) or (by, first_held, after_release)].
+                  An objection counts where its signer is a member (author apart), it is not `after_release` (it has, in its own past, the
+                  counting withdrawal of the act by its signer: it was signed knowing the act was over, `objection_after_release`, #180) and
+                  it was first held before the window closed (first_held - act_held < secs, the window opening where the node first held the act).
                   `closes` (the caller states it; None = unstated = True): False for the lift of a lone removal of an agent's key (CC 4.5.13, "The lift of an
                   agent's removal": "The re-seating row reads no window ... It concludes whenever its objections meet the count"):
                   no objection is late then, and the act stands open for ever (("stands", True)). True for every other act; a caller
-                  that states nothing keeps the close. The freshness rule is not touched: the sentence "An objection counts at a node
-                  only where the node first held it within the freshness window `W` of its signed instant" is in "The members' check"
-                  and the agent paragraph neither repeats nor excepts it, so it still applies (not decided by the text; flagged).
+                  that states nothing keeps the close. There is no freshness window argument (#180): the Constitution has no sentence that
+                  an objection counts only where first held within `W` of its signed instant, and the host states no signed instant.
                   Lifted: more than 1/2 of the members (author apart), never fewer than two voices (policy Lift, seat.group_count).
 objections_missing(...)      (needed, unheard): needed = voices_needed(n) less the voices counted; unheard = the members (author
                   apart) with no counted objection while the window is open, none after it closed (`closes` False: never closed).
@@ -73,7 +73,7 @@ Planted breaks (MUT), each must change a case of check_moderation.py:
     class_unread             a view-consent of another flag shows the item
     removed_viewable         a removed or taken-down item is shown to a viewer who consented
     author_objection_counts  the author's own objection is a voice, and the author is counted over
-    stale_objection_counts   an objection first held later than W after its signed instant counts
+    after_release_counts     an objection that has the act's counting withdrawal in its past counts
     late_objection_counts    an objection first held after the window closed counts
     floor_unread             the floor of two voices is not read
     nonmember_objection_counts   an objection by one not seated at the head counts
@@ -242,12 +242,12 @@ def _closes(closes):
     return bool(closes) or "agent_lift_closes" in MUT
 
 
-def _voices(base, objections, act_held, secs, fresh, closes=None):
+def _voices(base, objections, act_held, secs, closes=None):
     out = []
-    for (by, signed, held) in objections:
+    for (by, held, *after) in objections:
         if by not in base and "nonmember_objection_counts" not in MUT:
             continue
-        if not (held <= signed or held - signed <= fresh) and "stale_objection_counts" not in MUT:
+        if after and after[0] and "after_release_counts" not in MUT:      # signed knowing the act was over (#180)
             continue
         if _closes(closes) and not (held < act_held or held - act_held < secs) and "late_objection_counts" not in MUT:
             continue
@@ -261,9 +261,9 @@ def _opened(act_held, secs, now, closes=None):
     return not closed(act_held, secs, now)
 
 
-def lift_standing(members, author, objections, act_held, secs, fresh, now, closes=None):
+def lift_standing(members, author, objections, act_held, secs, now, closes=None):
     base = _base(members, author)
-    voices = _voices(base, objections, act_held, secs, fresh, closes)
+    voices = _voices(base, objections, act_held, secs, closes)
     yes = len(voices)
     if "half_is_majority" in MUT:
         met = 2 * yes >= len(base) and yes >= (1 if "floor_unread" in MUT else 2)
@@ -274,9 +274,9 @@ def lift_standing(members, author, objections, act_held, secs, fresh, now, close
     return ("stands", _opened(act_held, secs, now, closes))
 
 
-def objections_missing(members, author, objections, act_held, secs, fresh, now, closes=None):
+def objections_missing(members, author, objections, act_held, secs, now, closes=None):
     base = _base(members, author)
-    voices = set(_voices(base, objections, act_held, secs, fresh, closes))
+    voices = set(_voices(base, objections, act_held, secs, closes))
     needed = max(voices_needed(len(base)) - len(voices), 0)
     unheard = sorted(k for k in base if k not in voices) if _opened(act_held, secs, now, closes) else []
     if "unheard_author" in MUT and author not in unheard and _opened(act_held, secs, now, closes):
@@ -301,7 +301,16 @@ def flag_class(f):
     return f["kind"].split(":", 1)[1]
 
 
-def item_state(S, item, own=None, vote="none", report_class="reported", window_closed=False):
+def withholds_of(S, item, item_room):
+    """The content flags against `item` that are over the item's own room, ascending by id (CC 4.5.13: a withhold is signed "by a holder of `moderate`
+    over that room"; #177). A duty holder acts for the room the duty is in, so a flag placed in another room than the item's is no withhold of it. The
+    host hands in the item's room; it is never read as "the same". Every reading of an item's withholds takes its list from here. MUTATION
+    item_room_unread: a flag of another room is read."""
+    return sorted((f for f in S.Cs if f["kind"].startswith("content_class:") and f.get("of") == item
+                   and (f.get("obj") == item_room or "item_room_unread" in MUT)), key=lambda f: f["id"])
+
+
+def item_state(S, item, item_room, own=None, vote="none", report_class="reported", window_closed=False):
     """What an item is, from the concluded rows (CC 4.5.13): {"item": "held" | "gated" | "shown", "flags": [(id, signer, class)] (every
     withhold that stands, ascending by id), "needs": [classes] a reader's own consent must answer}.
     A WITHHOLD is a `content_class:{class}` row against the item (`of`), at the room's scope, signed by a holder of `moderate` at the head it
@@ -314,7 +323,7 @@ def item_state(S, item, own=None, vote="none", report_class="reported", window_c
     carried ("consent-gated as where `against` carries"). MUTATIONS item_uncarried_unread, item_uncarried_open (gated while the window is open), item_second_flag_ends (a later flag ends the earlier ones), item_lift_plain (a lifted item is shown), item_withdrawn_unread,
     flag_stranger_withdraws, item_vote_against_unread, item_class_merged (one class's consent serves every withhold) and the seat model's
     withhold_head_unread, withhold_duty_unread, withhold_end_unread, withhold_lift_unread."""
-    flags = sorted((f for f in S.Cs if f["kind"].startswith("content_class:") and f.get("of") == item), key=lambda f: f["id"])
+    flags = withholds_of(S, item, item_room)
     stands, lifted = [], []
     for f in flags:
         w = ST.content_withhold(S, f["id"], own)
@@ -443,6 +452,22 @@ def _withdrawals(S, f):
             and same_person(S, w["signer"], f["signer"], f.get("obj"))]
 
 
+def counting_withdrawals(S, f, own=None):
+    """The ids of the withdrawals of the withhold `f` that count (R4): its signer's person's, and not ended by the seat's end by cases (a) and (c) of R1. The one
+    list `withhold_row_reading` reads for a keep and `objection_after_release` reads for the order."""
+    room = f.get("obj")
+    return [w["id"] for w in _withdrawals(S, f) if row_counts(S, w["id"], f, room, own, True)]
+
+
+def objection_after_release(S, withhold, objection, own=None):
+    """Whether the objection row `objection` has, in its own past, a counting withdrawal of the withhold row `withhold` (#180): it was signed knowing the withhold was
+    over, and is no voice of its lift. Where neither has the other in its past there is no order, and the objection counts as it did (R5, R14). What a host
+    fills the third field of each objection of `lift_standing` from. MUTATION release_order_any_withdrawal: a withdrawal that does not count reads too."""
+    f = S.by[withhold]
+    ws = [w["id"] for w in _withdrawals(S, f)] if "release_order_any_withdrawal" in MUT else counting_withdrawals(S, f, own)
+    return any(w in S.anc[objection] for w in ws)
+
+
 _LIFTED = [{}]      # the members' lifts that are no row, of the question in hand (item_answer): {withhold id: the objections it was counted over}
 
 
@@ -472,7 +497,7 @@ def withhold_row_reading(S, f, own=None):
     lifts = [q["id"] for q in S.Cs if q["kind"] == "offer" and q.get("scope") == "act" and ST.the_cite(q) == f["id"]
              and q.get("conf") == "group" and Q.cut.counts(q) and q["id"] not in Q.stale]
     ws = _withdrawals(S, f)
-    keeps = [w["id"] for w in ws if row_counts(S, w["id"], f, room, own, True)]
+    keeps = counting_withdrawals(S, f, own)
     # a signer may always withdraw their own row: a withdrawal that is no keep (it fails (a) or (c)) still ends the withhold, read as R6
     late = [w["id"] for w in ws if w["id"] not in keeps]
     if lifts:
@@ -490,12 +515,12 @@ def withhold_row_reading(S, f, own=None):
     return ("out_of_force", tuple(seat_ends(S, seat_key(S, f, room), room, own)))
 
 
-def report_word(S, item, report, own=None, cannot_say=False):
+def report_word(S, item, item_room, report, own=None, cannot_say=False):
     """R2: the one word a report is, from the withholds of its item that count. A withhold answers every report of its item except one
     that has the withhold's END in its past (R9: a new matter) or whose window's landing is in the withhold's past."""
     if cannot_say:
         return "cannot_say"
-    flags = sorted((f for f in S.Cs if f["kind"].startswith("content_class:") and f.get("of") == item), key=lambda f: f["id"])
+    flags = withholds_of(S, item, item_room)
     words = []
     for f in flags:
         rd = withhold_reading(S, f, own)
@@ -519,9 +544,9 @@ def report_word(S, item, report, own=None, cannot_say=False):
     return "not_answered"
 
 
-def report_result(S, item, report, r, secs, now, own=None, cannot_say=False):
+def report_result(S, item, item_room, report, r, secs, now, own=None, cannot_say=False):
     """(the word, the state of the item this report gives): 'shown' | 'held' | 'gated' | 'removed' | 'taken_down'."""
-    word = report_word(S, item, report, own, cannot_say)
+    word = report_word(S, item, item_room, report, own, cannot_say)
     if word == "not_answered":
         st = report_state(secs, r, now)
         return word, {"open": "shown", "keep": "shown"}.get(st, st)
@@ -544,12 +569,14 @@ def report_result(S, item, report, r, secs, now, own=None, cannot_say=False):
     return word, "shown" if r.get("vote") == "for" or (r.get("keep") and "out_keep_unread" not in MUT) else "gated"
 
 
-def keep_counts(S, keep, own=None):
+def keep_counts(S, keep, item_room, own=None):
     """Whether a moderator's approve-to-keep, the row `keep`, counts at this reader (R11): its signer held `moderate` at the head it names, and it
     counts by the cases of R1 (`row_counts`). It is NOT read as an act in force: a keep signed before its signer's seat ended goes on counting,
     receipt or none, so an item a moderator kept is never removed because that moderator left. MUTATION keep_as_act_in_force."""
     r = S.by.get(keep)
     if r is None or not S.C.get(keep) or not r.get("head") or not isinstance(r.get("obj"), str):
+        return False
+    if r["obj"] != item_room and "item_room_unread" not in MUT:      # an approve-to-keep is the duty of the item's own room (#177)
         return False
     P = [q for q in S.Cs if q["id"] in S.anc[keep]]
     if not ST.lone_holder(r["signer"], P, lambda a, b: a in S.anc.get(b, ()), r["obj"], r["head"], "moderate", keep):
@@ -559,54 +586,101 @@ def keep_counts(S, keep, own=None):
     return row_counts(S, keep, r, r["obj"], own)
 
 
-def item_result(S, item, reports, secs, now, own=None, cannot_say=False):
-    """The item over all its reports (one matter, R2, R10). `reports`: [(report id, r)], r as report_state reads it, with optionally `landing` (the
-    id of the row where the report's ballots landed) and `keep_row` (the id of a moderator's keep). An item with no report is read by its
-    withholds alone (R6: 'this gates only through a report the withhold answered')."""
+def report_counts(S, report):
+    """Whether the report row `report` counts (#178): it is held and it concluded under `window.rule`, whose opener is a member seated at the head it
+    names (CC 4.5.13: "its opener is the `content_class:reported` proposal. Any member ..."). A report that does not count is as if not held: it opens
+    no window, and nothing is removed for it. MUTATION report_opener_unread: every report the host hands in counts."""
+    return "report_opener_unread" in MUT or bool(S.C.get(report))
+
+
+def counted_reports(S, reports):
+    """`reports` ([(id, readings)]) less those that do not count (`report_counts`). The one place the list is cut."""
+    return [(rid, r) for rid, r in reports if report_counts(S, rid)]
+
+
+def item_result(S, item, item_room, reports, secs, now, own=None, cannot_say=False):
+    """The item over all its reports (one matter, R2, R10). `reports`: [(report id, r)], r as report_state reads it, with optionally `landings` (the ids of
+    the rows where the report's ballots landed: several members may sign the landing of one count) and `keep_rows` (the ids of the moderators' keeps:
+    two moderators may each keep one report). An item with no report is read by its
+    withholds alone (R6: 'this gates only through a report the withhold answered'). A report whose opener does not count is as if not held (#178)."""
+    reports = counted_reports(S, reports)
     if not reports:
-        word = report_word(S, item, None, own, cannot_say)
+        word = report_word(S, item, item_room, None, own, cannot_say)
         return word, {"standing": "held", "lifted": "gated", "cannot_say": "gated"}.get(word, "shown")
-    res = [_effective(S, item, rid, r, reports, secs, now, own, cannot_say) for rid, r in reports]
+    res = [_effective(S, item, item_room, rid, r, reports, secs, now, own, cannot_say) for rid, r in reports]
     # R12: a withhold that counts holds the item while it stands, and gates it once lifted, also where it answers none of the reports (their votes had
     # landed before it, or they are new matters). MUTATION item_withhold_unread
     if not cannot_say and "item_withhold_unread" not in MUT:
-        whole = report_word(S, item, None, own)
+        whole = report_word(S, item, item_room, None, own)
         if whole in ("standing", "lifted"):
             res.append((whole, {"standing": "held", "lifted": "gated"}[whole]))
     return combine_reports(res)
 
 
-def item_answer(S, item, reports, secs, now, own=None, cannot_say=False, lifted=None):
+def lift_reaches(r):
+    """Whether the members' lift reaches act `r` at all (CC 4.5.13, "What no lift reaches": "A removal on an immediate-removal basis is not objectable"): every lone act
+    but a takedown notice outside the bases that withhold first (`seat.liftable_basis`). MUTATION lift_reaches_all: the immediate-removal basis is reached too."""
+    return "lift_reaches_all" in MUT or ST.liftable_basis(r)
+
+
+def in_force(S, act, own=None, lift=None, duty=None):
+    """THE ONE ANSWER (#208): whether a duty holder's act is in force: `seat.act_in_force` (concluded, in force by the end rule, not lifted by a counted lift row, a
+    takedown not reversed) AND not lifted by the members' objections, which are no row. `lift`: the facts of the count for this act, `lift_standing`'s arguments
+    (members, author, objections, act_held, secs, now[, closes]), or None where the host holds no objection to it. A lift that does not reach the act
+    (`lift_reaches`) reads nothing. MUTATION in_force_lift_unread: the objections are not read."""
+    if not ST.act_in_force(S, act, own, duty):
+        return False
+    r = S.by.get(act)
+    if lift is None or r is None or "in_force_lift_unread" in MUT or not lift_reaches(r):
+        return True
+    return lift_standing(*lift) != ("lifted",)
+
+
+def removal_withheld(state):
+    """What a host does with the bytes of an item in `state` (#188): for `removed` (an undefended report), the seconds it keeps them withheld before it deletes
+    them, else None. CC 4.5.13, "How the fallback closes": "The removal of an undefended report is withheld for the `CommunityStandards` window of CC 4.5.3
+    before the bytes are deleted", counted on each holder's own clock from the instant it executes the tombstone (30 days, `seat.BASES`). The item itself is
+    held back at once. MUTATION removal_window_unread: no window is named (the bytes go at once)."""
+    if state != "removed" or "removal_window_unread" in MUT:
+        return None
+    return ST.BASES["community_standards"]
+
+
+def item_answer(S, item, item_room, reports, secs, now, own=None, cannot_say=False, lifted=None):
     """(item_result, [(report, its word, its state)]) with the members' lifts of the item's withholds that the host counted: `lifted`
     {withhold id: the ids of the objections the lift was counted over}. The lift by objections (lift_standing) is a count over the instants a node
     first held them and is no row, so the rows alone do not show it. Each report's state is read with the decisions of the others (R10): the one a
     host deletes in the name of is `removed`, and it deletes only where the item is removed as well (R12, and R10's order)."""
+    reports = counted_reports(S, reports)
     _LIFTED.append(dict(lifted or {}))
     try:
-        whole = item_result(S, item, reports, secs, now, own, cannot_say)
-        return whole, [(rid,) + _effective(S, item, rid, r, reports, secs, now, own, cannot_say) for rid, r in reports]
+        whole = item_result(S, item, item_room, reports, secs, now, own, cannot_say)
+        return whole, [(rid,) + _effective(S, item, item_room, rid, r, reports, secs, now, own, cannot_say) for rid, r in reports]
     finally:
         _LIFTED.pop()
 
 
-def _effective(S, item, rid, r, reports, secs, now, own, cannot_say):
+def _effective(S, item, item_room, rid, r, reports, secs, now, own, cannot_say):
     """(word, state) of report `rid` with the decisions of the item's other reports (R10): a decision on one report answers every other report
     that does not have it in its past. A decision is a moderator's act that counts (a withhold: report_word; a keep) or a count of ballots,
     whatever it carried; the ballots of a window a withhold answered were set aside and answer nothing, except where the withhold fell out of force
     (R6): then they are read, and answer as any count does."""
-    word, state = report_result(S, item, rid, r, secs, now, own, cannot_say)
+    word, state = report_result(S, item, item_room, rid, r, secs, now, own, cannot_say)
     if word not in ("not_answered", "out_of_force") or state == "taken_down" or "r10_no_inherit" in MUT or "out_shows" in MUT:
         return word, state
     opened = r.get("opened")
-    mine = lambda d: d is None or d not in S.anc[rid]          # the decision is not in this report's past
+    # (#179) a keep is a decision of its own, so it answers this report where ITS row is not in the report's past: `keeps_answer`. A count of ballots is
+    # one decision whoever signed its landing: it answers this report only where NONE of its landings is in the report's past: `count_answers`.
+    keeps_answer = lambda ks: not ks or any(k not in S.anc[rid] for k in (ks[:1] if "keeps_first_only" in MUT else ks))
+    count_answers = lambda ls: not any(l in S.anc[rid] for l in (ls[:1] if "landings_first_only" in MUT else ls))
     keeps, votes = [], []
     for oid, o in reports:
-        if o.get("keep") and (oid == rid or mine(o.get("keep_row"))) and not (word == "out_of_force" and "out_keep_unread" in MUT):
+        if o.get("keep") and (oid == rid or keeps_answer(o.get("keep_rows") or [])) and not (word == "out_of_force" and "out_keep_unread" in MUT):
             keeps.append(oid)                                   # a moderator's keep, whatever became of a withhold on its report
         read = ("not_answered",) if "fallen_votes_unread" in MUT and oid != rid else ("not_answered", "out_of_force")
-        if report_word(S, item, oid, own, cannot_say) not in read and "set_aside_answers" not in MUT:
+        if report_word(S, item, item_room, oid, own, cannot_say) not in read and "set_aside_answers" not in MUT:
             continue                                            # a withhold answered it and did not fall: its ballots were set aside
-        if o.get("vote", "none") != "none" and (oid == rid or mine(o.get("landing"))):
+        if o.get("vote", "none") != "none" and (oid == rid or count_answers(o.get("landings") or [])):
             votes.append(o["vote"])
     if keeps:
         return word, "shown"

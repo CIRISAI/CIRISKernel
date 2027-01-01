@@ -729,6 +729,17 @@ pub trait SeatRow: Row {
     fn room(&self) -> Option<Obj<Self::Id, Self::Key>> {
         None
     }
+    /// A `detection:*` row (CC 3.4.8, CC 4.5.7): a node's claim that a match was made. A takedown notice on the basis `perceptual_hash_csam` that names one is
+    /// signed by the owner of the node that signed it ([`detection_owner_signs`]). Default false.
+    fn detection(&self) -> bool {
+        false
+    }
+    /// The digests of the bytes the row commits to (its blob, its in-row bytes and its disclosures), as the host names them: the kernel compares them for
+    /// equality only. A takedown notice counts for every row of its room that commits to a digest the notice's content row commits to (CC 4.5.3, "The
+    /// same bytes in two rooms"; [`crate::withdraws::takedowns`]). Default none: the row is reached only by a notice that names it.
+    fn commits_to(&self) -> &[String] {
+        &[]
+    }
     /// A community's record: the licence classes its charter declares (CC 3.4.7, CC 4.4.3.12: "the charter enumerates
     /// the licence classes the affiliation issues"; any community may be an authority), each with its `legal_weight`,
     /// read by [`crate::charter`]. A version is the whole record: `None` (or none listed) declares none. Default
@@ -1274,6 +1285,47 @@ pub const IMMEDIATE_BASES: [&str; 5] =
 /// The wire words of the legal bases that withhold first, with a window (CC 4.5.3): the only takedown notices the members'
 /// lift reaches. The closed list: a word outside both sets is read as not liftable, never as liftable.
 pub const WITHHOLD_BASES: [&str; 4] = ["dmca512", "dsa_article16", "community_standards", "osa_illegal_content"];
+
+/// What the legal basis of a takedown notice requires of a holder (CC 4.5.3, "Withhold windows and reversal"), the table as data. `None`: the bytes are
+/// destroyed on receipt of the notice (an immediate-removal basis: "a reachable holder MUST destroy the bytes on receipt of the notice"). `Some(secs)`:
+/// the holder stops serving the bytes and keeps them withheld for the window, then deletes them: "The windows are `Dmca512` 10 days, `DsaArticle16` 14 days,
+/// `OsaIllegalContent` 14 days and `CommunityStandards` 30 days", "counted on each holder from the instant it executes the tombstone". The Python twin is
+/// `seat.BASES`; [`IMMEDIATE_BASES`] and [`WITHHOLD_BASES`] are its two halves (a test holds them to it).
+pub const BASES: [(&str, Option<i64>); 9] = [
+    ("tvec_terrorist", None),
+    ("ncmec_csam", None),
+    ("gifct_cip", None),
+    ("perceptual_hash_csam", None),
+    ("court_order", None),
+    ("dmca512", Some(864_000)),
+    ("dsa_article16", Some(1_209_600)),
+    ("community_standards", Some(2_592_000)),
+    ("osa_illegal_content", Some(1_209_600)),
+];
+
+/// What a holder does with the bytes a takedown notice names, by the notice's basis ([`BASES`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum Requires {
+    /// Destroy the bytes on receipt of the notice (an immediate-removal basis).
+    DestroyOnReceipt,
+    /// Stop serving the bytes, keep them withheld for `secs` on the holder's own clock from the instant it executes the tombstone, then delete them.
+    WithholdThenDelete {
+        /// The window, in seconds.
+        secs: i64,
+    },
+    /// A basis outside the closed set (or none): the kernel cannot say. A host keeps the bytes withheld and destroys nothing.
+    Unknown,
+}
+
+/// What the basis `basis` (a wire word) requires ([`BASES`]). The Python twin is `seat.basis_requires`.
+pub fn basis_requires(basis: Option<&str>) -> Requires {
+    match basis.and_then(|b| BASES.iter().find(|(w, _)| *w == b)) {
+        Some((_, None)) => Requires::DestroyOnReceipt,
+        Some((_, Some(secs))) => Requires::WithholdThenDelete { secs: *secs },
+        None => Requires::Unknown,
+    }
+}
 
 /// Whether the members' lift reaches lone act `r` by its basis (CC 4.5.13 "What no lift reaches"): a takedown notice only
 /// on a basis of [`WITHHOLD_BASES`] (its [`SeatRow::family_param`]); an immediate-removal basis, a word of neither set and
@@ -2610,7 +2662,8 @@ fn lone_act_rule<R: SeatRow, S: CutSpec<R>>(p: &Past<'_, '_, R>, law: &SeatLaw, 
     // one duty holder's signature, from any live device of the holder (read in the act's own past)
     community(&by, &obj)
         && signers(r).len() == 1
-        && lone_holder(p, law, spec, r.signer(), r.id(), &obj, heads, duty, None)
+        && (lone_holder(p, law, spec, r.signer(), r.id(), &obj, heads, duty, None)
+            || detection_owner_signs(p, law, spec))
         && !second_bite(p, law, spec) // CC 4.5.13: no second bite
 }
 
@@ -2715,6 +2768,41 @@ fn confirmation_rule<R: SeatRow, S: CutSpec<R>>(p: &Past<'_, '_, R>, law: &SeatL
     2 * v > holders.len()
 }
 
+/// The one exception to the duty-holder gate of a takedown notice (CC 4.5.3, "Notice admission": "The one exception is `PerceptualHashCsam` on a hash match: the
+/// owner of the node where the detection occurred signs it"; CC 4.5.7: "The owner's notice names that row, and a node admits the notice when its signer owns the
+/// node that signed the detection"; #193): a notice (`p.row()`) on the basis `perceptual_hash_csam` that cites exactly one `detection:*` row in its past
+/// ([`SeatRow::detection`]), signed by a key that is, or speaks as the person of, a live owner of the key that signed that row (an owner-binding of the node
+/// not withdrawn). A notice that names no detection row has no node of detection: the fact is not given, and it reads as no. The Python twin is
+/// `seat.detection_owner_signs`.
+fn detection_owner_signs<R: SeatRow, S: CutSpec<R>>(p: &Past<'_, '_, R>, law: &SeatLaw, spec: &S) -> bool {
+    let r = p.row();
+    if r.seat_kind() != SeatKind::TakedownNotice
+        || !r.family_param().is_some_and(|w| w.as_ref() == "perceptual_hash_csam")
+    {
+        return false;
+    }
+    let Some(det) = the_cite(r).and_then(|i| p.get(i)).filter(|q| q.detection()) else { return false };
+    let Some(obj) = r.obj() else { return false };
+    let rows: Vec<&R> = p.rows().collect();
+    let owners = agent_owners(&rows, det.signer());
+    !owners.is_empty() && acts_for(p, law, spec, r.signer(), &owners, &obj)
+}
+
+/// The rows whose signers a reviewer of the takedown `t` is recused as (CC 4.5.4: "A reviewer is recused from a reconsideration of an act they took, of an item
+/// they authored or reported, and of an act that names them"; #189): the act itself (its signer took it) and every `content_class:reported` row of the
+/// item `t` takes down (its signer reported it). The item's author is read by [`act_target_persons`]. A report filed privately is no row held here. The
+/// Python twin is `seat.recusal_rows`.
+fn recusal_rows<'a, R: SeatRow>(t: &'a R, rows: impl IntoIterator<Item = &'a R>) -> Vec<&'a R> {
+    let mut out = alloc::vec![t];
+    out.extend(rows.into_iter().filter(|q| {
+        q.content_flag()
+            && q.family_param().is_some_and(|w| w.as_ref() == "reported")
+            && t.of().is_some()
+            && q.of() == t.of()
+    }));
+    out
+}
+
 /// Whether a `reconsideration` row (`p.row()`) concludes: one `review` holder's signature at the newest counted
 /// changes in its past, naming a takedown notice in its past (CC 4.5.5).
 fn reconsideration_rule<R: SeatRow, S: CutSpec<R>>(p: &Past<'_, '_, R>, law: &SeatLaw, spec: &S) -> bool {
@@ -2725,7 +2813,12 @@ fn reconsideration_rule<R: SeatRow, S: CutSpec<R>>(p: &Past<'_, '_, R>, law: &Se
     // no act is reversed by its own target: the content's author never reconsiders its takedown
     // (by person: the content's author read at the content row, the reviewer read here, from any device of either)
     let mine: Vec<&R> = p.rows().collect();
-    if !signs_on(&mine, law, spec, r, r.signer()).is_disjoint(&act_target_persons(p, law, spec, t)) {
+    // and a reviewer is recused from an act they took and an item they reported (#189: the act's signer and the reporters of the item, each read at its row)
+    let mut against = act_target_persons(p, law, spec, t);
+    for q in recusal_rows(t, mine.iter().copied()) {
+        against.extend(person_at_row(p, law, spec, q, q.signer()));
+    }
+    if !signs_on(&mine, law, spec, r, r.signer()).is_disjoint(&against) {
         return false;
     }
     let heads = r.head();
@@ -2738,14 +2831,20 @@ fn reconsideration_rule<R: SeatRow, S: CutSpec<R>>(p: &Past<'_, '_, R>, law: &Se
         && acts_for(p, law, spec, r.signer(), &members_at_with(p, law, spec, &obj, heads, "review", None), &obj)
 }
 
-/// The reconsideration `q` is signed by the person who wrote the content the takedown `td` is about, read over every row held
-/// ([`act_signs_held`]): one that concluded before the link arrived stays concluded and has no effect. The Python twin is
+/// The reconsideration `q` is signed by a person a reviewer is recused as ([`recusal_rows`]: the content's author, the act's signer, a reporter of the item),
+/// read over every row held ([`act_signs_held`]): one that concluded before the link arrived stays concluded and has no effect. The Python twin is
 /// `seat.reviewer_is_author`.
 fn reviewer_is_author<R: SeatRow, S: CutSpec<R>>(c: &Concluded<'_, R>, law: &SeatLaw, spec: &S, q: &R, td: &R) -> bool {
     let Some(t) = td.of().and_then(|i| c.g.idx(i)) else { return false };
     let Some(qi) = c.g.idx(q.id()) else { return false };
     let who = act_signs_held(c, law, spec, qi, q.signer());
-    !who.is_disjoint(&act_signs_held(c, law, spec, t, c.g.row(t).signer()))
+    let mut named = act_signs_held(c, law, spec, t, c.g.row(t).signer());
+    for x in recusal_rows(td, c.cs().iter().map(|&i| c.g.row(i))) {
+        if let Some(xi) = c.g.idx(x.id()) {
+            named.extend(act_signs_held(c, law, spec, xi, x.signer()));
+        }
+    }
+    !who.is_disjoint(&named)
 }
 
 /// Whether act `act` (a quarantine marker, a slashing verdict or a takedown notice; any other row: whether it
@@ -2824,19 +2923,10 @@ pub fn lone_act_in_force<R: SeatRow, S: CutSpec<R>>(
             if end_never_revived(c, law, &by, i, duty, &counts) {
                 return false;
             }
-        } else if !removal_in_force(
-            c,
-            i,
-            law,
-            spec,
-            &by,
-            &unseats,
-            &now,
-            &cache,
-            &BTreeSet::new(),
-            &BTreeSet::new(),
-            duty,
-        ) {
+        } else if !detection_owner_signs(&p, law, spec)
+            && !removal_in_force(c, i, law, spec, &by, &unseats, &now, &cache, &BTreeSet::new(), &BTreeSet::new(), duty)
+        {
+            // (an owner's notice on a hash match rests on no duty seat, so no end of a seat ends it)
             return false;
         }
         let lifted: Vec<usize> = held(&|x: &R| {
