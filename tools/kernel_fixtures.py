@@ -838,6 +838,11 @@ def seat_cases():
     cur["law"] = lawof(AS)
     for _name, rows, _concl, _mem, _roster, asks, _wins in AS.CASES:
         record(rows, A.WIN, [(k, sc, AS.OBJ) for k, sc, _ in asks])
+    # a met count is final against its members (CC 2.7.5): check_counted_voice.py's cases, under the seat rule
+    import check_counted_voice as CVC
+    cur["law"] = lawof(CVC)
+    for _cid, _name, rows, asks in CVC.CASES:
+        record(rows, A.SEAT, [(k, sc, CVC.C.OBJ) for k, sc, _ in asks])
     # a window of the room that is no ballot window, grace or report fallback is stopped in a locked room (CC 4.5.13, the cell `window:{state}`):
     # check_lock_windows.py's cases, under the window rule
     import check_lock_windows as LWN

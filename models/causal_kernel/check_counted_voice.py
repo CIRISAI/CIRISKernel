@@ -23,6 +23,7 @@ sys.path.insert(0, HERE)
 import check_duty_seats as C  # noqa: E402
 
 ST, T, F = C.ST, C.T, C.F
+ST.LAW_LOCK[0] = "not_read"      # law.lock: these worlds test a count's end; the lock has its own checks (check_election.py)
 G = C.G
 MD = C.admit("md", "D", ("A", "B"), ("g",))
 CD = C.confer("cd", "D", "moderate", ("A", "B"), ("md",), accepted=False)       # a counted conferral: A and B, two of three
