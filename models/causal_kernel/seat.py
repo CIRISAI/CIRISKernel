@@ -4805,11 +4805,26 @@ LIFTABLE = dict(LONE_ACTS, content_class="moderate")
 # PascalCase variant name never appears on the wire). The immediate-removal bases (the bytes are destroyed on receipt,
 # no counter-notice) and the bases that withhold first, with a window. "A removal on an immediate-removal basis is not
 # objectable" (CC 4.5.13 "What no lift reaches"): the members' lift reaches only the second set.
-IMMEDIATE_BASES = ("tvec_terrorist", "ncmec_csam", "gifct_cip", "perceptual_hash_csam", "court_order")
-WITHHOLD_BASES = ("dmca512", "dsa_article16", "community_standards", "osa_illegal_content")
+# THE TABLE (CC 4.5.3, "Withhold windows and reversal"): a basis to what a holder does with the bytes. None: destroy them on receipt of the notice ("a reachable
+# holder MUST destroy the bytes on receipt of the notice"). Seconds: stop serving them and keep them withheld for the window, then delete them ("The windows are
+# `Dmca512` 10 days, `DsaArticle16` 14 days, `OsaIllegalContent` 14 days and `CommunityStandards` 30 days", "counted on each holder from the instant it executes
+# the tombstone"). The Rust twin is `seat::BASES`.
+BASES = {"tvec_terrorist": None, "ncmec_csam": None, "gifct_cip": None, "perceptual_hash_csam": None, "court_order": None,
+         "dmca512": 10 * 86400, "dsa_article16": 14 * 86400, "community_standards": 30 * 86400, "osa_illegal_content": 14 * 86400}
+IMMEDIATE_BASES = tuple(b for b, w in BASES.items() if w is None)
+WITHHOLD_BASES = tuple(b for b, w in BASES.items() if w is not None)
 # `avmsd_age_inappropriate` is in the closed set too (it only sets an age gate): it is in neither list above, so it is NOT
 # liftable, on purpose (liftable_basis: only the withholding bases are)
 OTHER_BASES = ("avmsd_age_inappropriate",)
+
+
+def basis_requires(basis):
+    """What a holder does with the bytes of a takedown notice of `basis` (a wire word), from `BASES`: ("destroy",) on receipt, ("withhold", secs) then delete,
+    or ("unknown",) for a basis outside the closed set or none (the kernel cannot say: a host keeps the bytes withheld and destroys nothing). MUTATION
+    requires_all_destroy: every basis reads destroy."""
+    if "requires_all_destroy" in MUT: return ("destroy",)
+    if basis not in BASES: return ("unknown",)
+    return ("destroy",) if BASES[basis] is None else ("withhold", BASES[basis])
 
 
 def liftable_basis(r):
@@ -5035,13 +5050,39 @@ def lone_act_rule(r, P, past):
     if not community(by, obj): return False
     if "lone_act_counted" in MUT: return count_met(dict(r, counted="duty", policy="duty_confer"), P, past)
     # one duty holder's signature, from any live device of the holder (acts_for: the person, read in the act's past)
-    return lone_holder(r["signer"], P, past, obj, heads, LONE_ACTS[k], r["id"], "lone_act_by_key" in MUT) \
+    return (lone_holder(r["signer"], P, past, obj, heads, LONE_ACTS[k], r["id"], "lone_act_by_key" in MUT) or detection_owner_signs(r, P, past)) \
         and (len(signers(r)) == 1 or "lone_act_cosigned" in MUT) and not second_bite(r, P, past)   # CC 4.5.13: no second bite
+
+
+def detection_owner_signs(r, P, past):
+    """The one exception to the duty-holder gate of a takedown notice (CC 4.5.3, "Notice admission": "The one exception is `PerceptualHashCsam` on a hash match:
+    the owner of the node where the detection occurred signs it"; CC 4.5.7: "The person who owns the node where the detection occurred signs that notice",
+    "The owner's notice names that row, and a node admits the notice when its signer owns the node that signed the detection"; #193): a notice on the basis
+    `perceptual_hash_csam` that cites exactly one `detection:*` row in its past, signed by a key that is, or speaks as the person of, a live owner of the key
+    that signed that row (an owner-binding of the node not withdrawn). A notice that names no detection row, or names a row that is no detection, has no such
+    node: the fact is not given, and it reads as no. MUTATIONS hash_owner_unread (the exception is not read: the notice needs the duty), hash_owner_any_signer (a notice that cites a detection row counts, whoever signs it)."""
+    if "hash_owner_unread" in MUT or family(r) != "takedown_notice" or family_param(r) != "perceptual_hash_csam": return False
+    det = cited(r, {q["id"]: q for q in P}, lambda q: family(q) == "detection")
+    if det is None: return False
+    owners = agent_owners(P, det["signer"])
+    if "hash_owner_any_signer" in MUT: return True
+    return bool(owners) and acts_for(r["signer"], owners, P, r.get("obj"), past, r["id"])
 
 
 def reconsidered(r):
     """A reconsideration's shape: grounds (its family parameter) of the closed set, an outcome of the three."""
     return family_param(r) in RECONSIDERATION_GROUNDS and r.get("outcome") in RECONSIDERATION_OUTCOMES
+
+
+def recusal_rows(t, rows):
+    """The rows whose signers a reviewer of the takedown `t` is recused as (CC 4.5.4, "A reviewer is recused from a reconsideration of an act they took, of
+    an item they authored or reported, and of an act that names them"; #189): the act itself (its signer took it) and every `content_class:reported`
+    row of the item `t` takes down (its signer reported it). The item's author is read by `act_target_persons`, the act's named parties by it too. A
+    report filed privately is no row held here. MUTATIONS recuse_signer_unread, recuse_reporter_unread."""
+    out = [] if "recuse_signer_unread" in MUT else [t]
+    if "recuse_reporter_unread" not in MUT:
+        out += [q for q in rows if family(q) == "content_class" and family_param(q) == "reported" and t.get("of") is not None and q.get("of") == t.get("of")]
+    return out
 
 
 def reconsideration_rule(r, P, past):
@@ -5055,7 +5096,8 @@ def reconsideration_rule(r, P, past):
     # by person: the content's author, read at the content row, and the reviewer, read here, from any device of either
     if "self_release" not in MUT and (
             {r["signer"]} & act_targets(t, by) if "reconsider_target_by_key" in MUT
-            else person_set(P, r["signer"], past, r["id"]) & act_target_persons(t, P, past, by)): return False
+            else person_set(P, r["signer"], past, r["id"]) & (act_target_persons(t, P, past, by).union(
+                *(person_at_row(P, past, q, q["signer"]) for q in recusal_rows(t, P))))): return False
     obj, heads = t.get("obj"), r.get("head", ())
     if not heads or newer_head_in_past(heads, None, P, past, obj, signers(r)): return False
     review = members_at(P, past, obj, heads, "review")
@@ -5082,14 +5124,16 @@ def end_never_revived(S, r, scope, counts):
 
 
 def reviewer_is_author(S, q, td):
-    """The reconsideration `q` is signed by the person who wrote the content the takedown `td` is about, read over every
-    row held (rep_for_act): a reconsideration that concluded before the link arrived stays concluded and has no effect.
+    """The reconsideration `q` is signed by a person a reviewer is recused as (`recusal_rows`: the content's author, the act's signer, a reporter of the
+    item), read over every row held (rep_for_act): a reconsideration that concluded before the link arrived stays concluded and has no effect.
     MUTATION reconsider_reader_unread: it takes effect."""
     c = S.by.get(td.get("of"))
     if c is None: return False
     anc = lambda a, b: a in S.anc.get(b, ())
     who = person_set(rows_for_act(S, q["id"]), q["signer"], anc, q["id"])
-    return bool(who & person_set(rows_for_act(S, c["id"]), c["signer"], anc, c["id"]))
+    named = person_set(rows_for_act(S, c["id"]), c["signer"], anc, c["id"]).union(
+        *(person_set(rows_for_act(S, x["id"]), x["signer"], anc, x["id"]) for x in recusal_rows(td, S.Cs)))
+    return bool(who & named)
 
 
 def act_in_force(S, act, own=None, duty=None):
@@ -5127,7 +5171,9 @@ def act_in_force(S, act, own=None, duty=None):
         # stands where its author's end has it in its past, and an end concurrent with it cuts it (rule 4). MUTATION
         # release_end_read: the E rules read the release too (review-58's n1: the withhold comes back)
         standing = r["kind"] != "quarantine:release" or "release_end_read" in MUT
-        if standing and "lone_act_end_unread" not in MUT and not removal_in_force(
+        # an owner's notice on a hash match rests on no duty seat, so no end of a seat ends it (#193: its reversal and its lift read as for any notice)
+        owner_notice = detection_owner_signs(r, P, past)
+        if standing and not owner_notice and "lone_act_end_unread" not in MUT and not removal_in_force(
                 S, r, unseats, Seats(S, own=own, roster=False), scope=duty):
             return False
         counts = lambda e: Q.cut.counts(e) and e["id"] not in Q.stale

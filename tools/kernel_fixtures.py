@@ -234,6 +234,7 @@ GROUP_CHECKS = {
     "worlds.json": ['check_worlds'],
     "node_claims.json": ['check_node_claims'],
     "acts_person.json": ['check_acts_by_person'],
+    "takedown_reach.json": ['check_takedown_reach'],
     "key_kind.json": ['check_key_kind'],
     "founding.json": ['check_key_person'],
     "founding_refusal.json": ['check_duty_seats'],
@@ -2076,6 +2077,15 @@ def key_kind_cases():
     return out
 
 
+def takedown_reach_cases():
+    """check_takedown_reach.py's cases (CC 4.5.3, #190): which rows a takedown notice reaches, and what its basis requires."""
+    import check_takedown_reach as TR
+    assert not TR.misses()
+    out = TR.fixture(with_refs)
+    out["law"] = key_person_cases()["law"]
+    return out
+
+
 def acts_person_cases():
     """check_acts_by_person.py's cases (R1, R3, R3a): any live device acts for its person; a removed one does not."""
     import check_acts_by_person as AP
@@ -2099,7 +2109,11 @@ def moderation_cases():
     out = MDC.fixture(with_refs)
     out["reports"] = reports_cases()
     out["keeps"] = keeps_cases()
+    out["releases"] = releases_cases()
     out["item_answers"] = item_answers_cases()
+    import check_act_in_force as AIF
+    assert not AIF.misses()
+    out["in_force"] = AIF.fixture(with_refs)["cases"]
     return out
 
 
@@ -2113,7 +2127,7 @@ def reports_cases():
         S = CR.conclude(rows)
         out.append({"name": name, "rows": with_refs(rows, refs), "refs": refs, "concluded": sorted(r["id"] for r in rows if S.C.get(r["id"])),
                     "reports": [{"id": rid, "opened": r.get("opened"), "vote": r.get("vote", "none"), "keep": bool(r.get("keep")),
-                                 "landing": r.get("landing"), "keep_row": r.get("keep_row")} for rid, r in reports],
+                                 "landings": list(r.get("landings") or []), "keep_rows": list(r.get("keep_rows") or [])} for rid, r in reports],
                     "secs": CR.SECS, "now": CR.NOW[now], "own": own, "cannot_say": name in CR.CANNOT, "want_item": item, "want_word": word,
                     # what each flag on the item is by itself (seat.content_withhold): no | stands | lifted | out
                     "withholds": {r["id"]: CR.ST.content_withhold(S, r["id"], own) for r in S.Cs if r["kind"].startswith("content_class:")}})
@@ -2131,9 +2145,22 @@ def item_answers_cases():
         S = CR.conclude(rows)
         out.append({"name": name, "rows": with_refs(rows, refs), "refs": refs, "concluded": sorted(r["id"] for r in rows if S.C.get(r["id"])),
                     "reports": [{"id": rid, "opened": r.get("opened"), "vote": r.get("vote", "none"), "keep": bool(r.get("keep")),
-                                 "taken_down": bool(r.get("taken_down")), "landing": r.get("landing"), "keep_row": r.get("keep_row")} for rid, r in reports],
-                    "secs": CR.SECS, "now": CR.NOW[now], "own": own, "lifted": {f: list(by) for f, by in lifted.items()},
-                    "want_item": item, "want_each": each})
+                                 "taken_down": bool(r.get("taken_down")), "landings": list(r.get("landings") or []), "keep_rows": list(r.get("keep_rows") or [])} for rid, r in reports],
+                    "secs": CR.SECS, "now": CR.NOW[now], "own": own, "item_room": CR.ROOM, "lifted": {f: list(by) for f, by in lifted.items()},
+                    "want_item": item, "want_each": each, "want_withheld": CR.M.removal_withheld(item)})
+    return out
+
+
+def releases_cases():
+    """check_reports.py's RELEASES (#180): does the objection `o2` have a counting withdrawal of the withhold `f1` in its own past."""
+    import check_reports as CR
+    out = []
+    for name, rows, own, want in CR.RELEASES:
+        refs = {}
+        S = CR.conclude(rows)
+        assert CR.M.objection_after_release(S, "f1", "o2", own) == want, name
+        out.append({"name": name, "rows": with_refs(rows, refs), "refs": refs, "concluded": sorted(r["id"] for r in rows if S.C.get(r["id"])),
+                    "own": own, "want": want})
     return out
 
 
@@ -2141,12 +2168,12 @@ def keeps_cases():
     """check_reports.py's keep cases (REPORTS.md R11): does a moderator's approve-to-keep `k1` count at the reader."""
     import check_reports as CR
     out = []
-    for name, rows, own, want in CR.KEEPS:
+    for name, rows, own, want, room in CR.KEEPS:
         refs = {}
         S = CR.conclude(rows)
-        assert CR.M.keep_counts(S, "k1", own) == want, name
+        assert CR.M.keep_counts(S, "k1", room, own) == want, name
         out.append({"name": name, "rows": with_refs(rows, refs), "refs": refs, "concluded": sorted(r["id"] for r in rows if S.C.get(r["id"])),
-                    "own": own, "want": want})
+                    "own": own, "want": want, "item_room": room})
     return out
 
 
@@ -2320,6 +2347,7 @@ def main():
     dump("worlds.json", under("worlds.json", lambda: WLC.fixture(with_refs)), out)
     dump("node_claims.json", under("node_claims.json", lambda: node_claims_cases()), out)
     dump("acts_person.json", under("acts_person.json", lambda: acts_person_cases()), out)
+    dump("takedown_reach.json", under("takedown_reach.json", lambda: takedown_reach_cases()), out)
     dump("key_kind.json", under("key_kind.json", lambda: key_kind_cases()), out)
     dump("founding.json", under("founding.json", lambda: founding_cases()), out)
     dump("founding_refusal.json", under("founding_refusal.json", lambda: founding_refusal_cases()), out)

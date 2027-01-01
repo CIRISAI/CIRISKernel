@@ -20,5 +20,6 @@ mod quarantine;
 mod refused_peer;
 mod refused_peer_gather;
 mod root;
+mod takedown_reach;
 mod trust_rows;
 mod withdraws;

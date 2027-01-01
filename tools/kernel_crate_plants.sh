@@ -969,7 +969,9 @@ plant "rule 5 reads removals only"                   src/seat.rs 'acts.iter().co
 plant "a contested removal takes a voice"              src/seat.rs '    let live = &d;' '    let live = &pos;'
 plant "release_by_any_holder: another holder's release lifts a withhold (G21)" src/seat.rs '                if person_at_row(p, law, spec, w, w.signer()).is_disjoint(&signs_on(&rows, law, spec, r, r.signer())) {' '                let _ = &rows;
                 if false {'
-plant "self_release: a content's author reverses its takedown" src/seat.rs '    if !signs_on(&mine, law, spec, r, r.signer()).is_disjoint(&act_target_persons(p, law, spec, t)) {' '    if false && !signs_on(&mine, law, spec, r, r.signer()).is_disjoint(&act_target_persons(p, law, spec, t)) {'
+plant "self_release: a content's author reverses its takedown" src/seat.rs '    if !signs_on(&mine, law, spec, r, r.signer()).is_disjoint(&against) {' '    if false && !signs_on(&mine, law, spec, r, r.signer()).is_disjoint(&against) {'
+plant "recusal: a reviewer may reconsider an act they took" src/seat.rs '    let mut out = alloc::vec![t];' '    let mut out = alloc::vec![];'
+plant "recusal: a reviewer may reconsider an item they reported" src/seat.rs 'q.content_flag() && q.family_param().is_some_and(|w| w.as_ref() == "reported")' 'false && q.content_flag() && q.family_param().is_some_and(|w| w.as_ref() == "reported")'
 plant "target_any_room: a takedown of another room's content" src/seat.rs '            if r.family_param().is_none() || cr.room().or(cr.obj()).as_ref() != Some(&obj) {' '            if r.family_param().is_none() {'
 plant "target_any_room: a marker of a key not seated in the room" src/seat.rs '    if let Some(t) = key.as_ref().filter(|_| matches!(k, SeatKind::Quarantine | SeatKind::Slashing)) {' '    if let Some(t) = key.as_ref().filter(|_| false) {'
 plant "binding_on_carrier: a new binding revives an old conferral" src/seat.rs '                        g.idx(b).is_some_and(|bi| g.in_past(bi, oi))' '                        g.idx(b).is_some_and(|bi| carriers.iter().any(|&ci| g.in_past(bi, ci)))'
@@ -1783,6 +1785,26 @@ plant "who got a key: a mint nobody entitled signed is the current one" src/epoc
 plant "key grant: only a key the roster holds may mint" src/key_grant.rs 'Some(Obj::Key(p)) => seated.contains(&p),' 'Some(Obj::Key(p)) => seated.contains(&p) && false,'
 plant "key grant: a device of a person who is not seated may mint" src/key_grant.rs 'Some(Obj::Key(p)) => seated.contains(&p),' 'Some(Obj::Key(p)) => seated.contains(&p) || true,'
 plant "key grant: another device signs in a device's name" src/key_grant.rs 'if own { pk.into_iter().filter(|k| k == m).collect() }' 'if own { pk.into_iter().filter(|k| self.same(at, k, m)).collect() }'
+# the item's own room (#177; check_reports.py's item_room_unread)
+plant "reports: a withhold placed in another room than the item's counts" src/moderation.rs 'r.content_flag() && r.flag_item() == Some(item) && over_room(r, item_room)' 'r.content_flag() && r.flag_item() == Some(item)'
+plant "reports: a keep placed in another room than the item's counts" src/moderation.rs 'if !over_room(r, item_room) || !c.concluded(i)' 'if !c.concluded(i)'
+plant "reports: a report whose opener does not count is read" src/moderation.rs 'c.g.idx(report).is_some_and(|i| c.concluded(i))' 'c.g.idx(report).is_some()'
+plant "reports: only the first keep row of a report is read" src/moderation.rs '!reports[o].keep_rows.iter().all(|d| in_past(k, o, d))' '!reports[o].keep_rows.iter().take(1).all(|d| in_past(k, o, d))'
+plant "reports: only the first landing of a count is read" src/moderation.rs '!reports[o].landings.iter().any(|d| in_past(k, o, d))' '!reports[o].landings.iter().take(1).any(|d| in_past(k, o, d))'
+plant "reports: an objection after the release counts" src/moderation.rs '        .filter(|o| !o.after_release)' '        .filter(|o| !(o.after_release && false))'
+plant "reports: a withdrawal that does not count puts an objection after the release" src/moderation.rs 'keeps.iter().any(|&w| c.g.in_past(w, oi))' 'withdrawals_of(c, law, &q, &pp, fi, &key, &obj, own).0.iter().any(|&w| c.g.in_past(w, oi))'
+plant "reports: an item removed for an undefended report names no window" src/moderation.rs 'withheld_secs: (state == Item::Removed).then(removal_withheld_secs),' 'withheld_secs: None,'
+# a notice on a hash match signed by the owner of the node of detection (#193; check_lone_acts.py's plants)
+plant "takedown: the owner of the node of detection does not sign a hash-match notice" src/seat.rs '|| detection_owner_signs(p, law, spec))' '|| false)'
+plant "takedown: any signer of a notice that names a detection row counts" src/seat.rs '    !owners.is_empty() && acts_for(p, law, spec, r.signer(), &owners, &obj)' '    true'
+# one answer for whether an act is in force (#208; check_act_in_force.py's plants)
+plant "in_force: the members' lift by objections is not read" src/moderation.rs '    !(lift_reaches(c.g.row(i)) && lifts(act).is_some_and(|f| f.lifted()))' '    true'
+plant "in_force: the lift reaches an immediate-removal takedown" src/moderation.rs '    crate::seat::liftable_basis(r)' '    { let _ = crate::seat::liftable_basis(r); true }'
+# what a takedown notice reaches (#190; check_takedown_reach.py's plants)
+plant "takedown: a notice of another room reaches a row" src/withdraws.rs 'if n.obj().is_some() && n.obj() == x.room().or(x.obj())' 'if n.obj().is_some()'
+plant "takedown: a notice reaches no row but the one it names" src/withdraws.rs '(Some(x), Some(s)) if n.obj()' '(Some(_), Some(_)) if false && n.obj()'
+plant "takedown: every digest of the reached row is cut" src/withdraws.rs 'x.commits_to().iter().filter(|d| s.commits_to().contains(d)).cloned().collect()' 'x.commits_to().to_vec()'
+plant "takedown: a basis requires destruction on receipt whatever it is" src/seat.rs '        Some((_, Some(secs))) => Requires::WithholdThenDelete { secs: *secs },' '        Some((_, Some(_))) => Requires::DestroyOnReceipt,'
 # what each report makes of the item, and the lift by objections (0.16.2; check_reports.py's plants)
 plant "reports: the lift by objections is not read" src/moderation.rs '            *word = ReportWord::Lifted;' '            let _ = word;'
 plant "reports: one objection of a lift in a report's past makes it a new matter" src/moderation.rs '!by.is_empty() && by.iter().all(|o| c.g.idx(o)' '!by.is_empty() && by.iter().any(|o| c.g.idx(o)'
