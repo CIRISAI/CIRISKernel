@@ -908,6 +908,12 @@ impl H {
                 return;
             }
         }
+        // one call and no timing, for a profiler that counts what the call does (`BENCH_ONCE=1`)
+        if std::env::var_os("BENCH_ONCE").is_some() {
+            black_box(f());
+            println!("{name}\t{n}\tonce");
+            return;
+        }
         let want = f();
         let a0 = allocs();
         let t = Instant::now();
@@ -1523,8 +1529,8 @@ fn main() {
                 a.read.item
             });
         }
-        // past 32 devices the reading takes minutes (it grows about as the cube of them, COSTS.md), so it is not run there
-        if h.wants(&["mls::members_for_commit"]) && n <= 32 {
+        // past 128 devices the reading takes minutes (it grows about as the 2.3th power of them, COSTS.md), so it is not run there
+        if h.wants(&["mls::members_for_commit"]) && n <= 128 {
             let fx = common::fixture("mls_commit.json");
             let mlaw = common::law_of(fx.at("law"));
             let rows = commit_rows(n);
