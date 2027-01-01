@@ -7,7 +7,9 @@
 //!   13 latch sequences (`latch`) and the rows they name (`invocations`, `lifecycles`);
 //! - `verify_accord_halt_latch_v3.json` is `accord_halt_latch_v3.json`, SHA-256 fcd23f838b40e65bf43c0fdc5873730d2a83fe2eda11b06cf74b435df7666607:
 //!   17 latch sequences, whose steps name rows of the v2 file by case id.
+//!
 //! Re-vendor by copying the files again; never edit them here (`VECTORS.md`).
+//!
 //! What the replay does not express, and what it bends to express:
 //! - the two steps of `notify_and_drill_never_latch` (v2) apply a notify and a drill. The kernel is handed no such row (H11: they pause nothing), so
 //!   these steps are not asked of it; the sequence's checks (not paused) are;

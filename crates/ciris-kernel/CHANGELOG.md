@@ -2,6 +2,8 @@
 
 ## [0.20.0] (not released)
 
+**New: `age`** (the age band and what reads it; the rules page `AGE_BANDS.md`, the model `age.py`): one function for each question, each asked on the node it names, refusals typed; `SeatRow::registrant_in_minor_band` (default `false`) gives the owner reading of issue #105 the person's band. Adopting: "Age bands and guardians".
+
 **Changed: a vote is read by the person it names, and each voice of a count needs a key of its own** (`KEY_IN_ROOM.md` 2a rule 1 and 2f). 0.19.1 read an act so; now an objection,
 a ballot, an answer in a window and a signature on a counted row are read so too. One key is at most one voice of one answer, whichever persons its rows name. Only a key that
 two persons' lists hold is read differently.

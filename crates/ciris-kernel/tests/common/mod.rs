@@ -835,6 +835,10 @@ impl SeatRow for TRow {
     fn user_registration(&self) -> bool {
         self.identity.iter().any(|i| i == "user")
     }
+    // the registration row a scene marks `minor_band`: the person's own node places them in a minor band (`age::placed_minor`; issue #105)
+    fn registrant_in_minor_band(&self) -> bool {
+        self.m.get("minor_band").is_some_and(|j| j.b())
+    }
     fn answers(&self) -> Option<&String> {
         self.answers.as_ref()
     }

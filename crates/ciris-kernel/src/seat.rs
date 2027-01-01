@@ -712,6 +712,12 @@ pub trait SeatRow: Row {
     fn user_registration(&self) -> bool {
         false
     }
+    /// On a person's registration row ([`SeatRow::user_registration`]): whether the node reading places that person in a minor band (`age::placed_minor`).
+    /// A band stays with its person, so a host answers it on the person's own node only, and `false` on every other node. An owner whose registration says so
+    /// counts for nothing (CC 3.2 "Who may be an owner"; issue #105). Default `false`: no band is read, as before.
+    fn registrant_in_minor_band(&self) -> bool {
+        false
+    }
     /// On a row that seats `key` in a room: what the first records of that key that the reader HOLDS say of it, all together, as
     /// `(node, agent)`; `(false, false)` where one of them says neither, so that the key is a person's. Read only where the row's own past holds no first
     /// record of the key (a silent row, `KEY_IN_ROOM.md` 2c). Default `None`: no record of the key is held, or the host does not say.
@@ -15995,9 +16001,9 @@ fn owner_voice_in<'r, R: SeatRow + 'r>(
 /// registration another key signed over it states nothing the key said, so it is no `user` registration of the
 /// key), and is not itself steward-bound, which here is: a concluded owner offer of its own over itself naming
 /// another key as owner, with no ADMITTED withdrawal of it ([`withdrawal_admitted`]: a concluded withdrawal its
-/// signer may make; a withdrawal that is no end of the binding frees nothing). A minor band on record (the text
-/// counts a binding whose owner a row places in a minor band for nothing) is not read; an owner with no band counts
-/// (a limit).
+/// signer may make; a withdrawal that is no end of the binding frees nothing). A registration that states the person is placed in a minor band
+/// ([`SeatRow::registrant_in_minor_band`], the host's answer on the person's own node) is no registration here: the binding counts for nothing; an owner
+/// with no band counts.
 ///
 /// The registration takes either of two shapes, one row one seat kind: the `registered` offer over the key (a node's,
 /// an agent's, a later record's), or, for a person's own genesis `key:record`, the FOUNDING of their self roster
@@ -16037,6 +16043,7 @@ fn owner_is_person<R: SeatRow>(law: &SeatLaw, rows: &[&R], gate: &[&R], owner: &
     // withdrawal stay in `rows`
     let registered = gate.iter().any(|&q| {
         q.user_registration()
+            && !q.registrant_in_minor_band()
             && !late.contains(q.id())
             && q.signer() == owner
             && ((q.seat_kind() == SeatKind::Offer
