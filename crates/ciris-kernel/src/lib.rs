@@ -11,6 +11,7 @@
 //!
 //! | Module | KERNEL.md | What |
 //! |---|---|---|
+//! | [`age`] | CC 3.2, CC 3.4.11, CC 3.4.13 | the age band of a person on their own node, and what reads it: the owner, the node, the guardians, the co-signature, a public seat, the gate, the bar on a duty seat, an acceptance's statement |
 //! | [`agent_consent`] | CC 4.5.4, CC 3.3.1 | does an agent act in a room under its owner's trace consent: a row, or a key now; the exemptions, the revocations and their answers |
 //! | [`amendment`] | CC 3.1.5, CC 2.7.11, CC 4.3 | an agent's identity amendments: which count, why not, the profile chain |
 //! | [`ops`] | 4 | select, group and reduce, interval, table cell, bounded repeat |
@@ -62,6 +63,7 @@
 extern crate alloc;
 
 pub mod accord_halt;
+pub mod age;
 pub mod agent_consent;
 pub mod amendment;
 pub mod audience;
