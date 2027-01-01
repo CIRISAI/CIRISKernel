@@ -267,6 +267,27 @@ CASES += [
 ]
 
 
+# ---- a window reads it as every count does (7): an answer, and who opens and lands, by a key that is a member and a machine, on no list -----------
+ZG_, ZM_ = CR.admit("zg", "z", M, ("ag",), "agent"), CR.admit("zm", "z", M, ("zg",))
+
+
+def in_window(second, opener="m2", lander=None):
+    """The room of five has seated z as an agent and as a member. `opener` opens the members' decision, m1 and `second` vote for it and m3 against: two to one,
+    or one to one where the second vote is nobody's. `lander` (else the opener) holds and lands it."""
+    lander = lander or opener
+    vs = [dict(WN.answer("v_" + k, k, "pz", w), names=("pz",) + LN) for k, w in (("m1", "for"), (second, "for"), ("m3", "against"))]
+    return BASE + [ZG_, ZM_, WN.opener("pz", opener, "moderation_fallback", "g", ("zm",))] + vs + [WN.receipt("w", lander, "pz", 0),
+        WN.landing("Ld", lander, "pz", "w", "fallback", WN.secs("moderation_fallback"), tuple(v["id"] for v in vs))]
+
+
+CASES += [
+    ("m4's vote is the second for it: decided", in_window("m4"), {"Ld": T}, {"pz": "fallback"}),
+    ("z's is, a key the room has seated as an agent beside its member's seat: no voice, one to one", in_window("z"), {}, {"pz": "!fallback"}),
+    ("z opens the decision: no member opens it", in_window("m4", opener="z"), {"pz": F}, {"pz": "!fallback"}),
+    ("m2 opens it, and z holds and lands it: no member concludes it", in_window("m4", lander="z"), {"Ld": F}, {"pz": "!fallback"}),
+]
+
+
 def read(rows):
     ST.forget_memos()
     S = ST.concluded_linked(CK.kept(list(rows)), CR.RULE)         # (the links from a device to its person are read from everything held)

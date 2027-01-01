@@ -622,6 +622,7 @@ def table_outcome(spec, p, answers, inside, base, elapsed):
     # no member answers for the member it is a live key of (seat.person_for); a key with no person stays as it signed,
     # and is no voice of any base. Two answers of one person that differ say two things, and so nothing.
     rows = getattr(base, "rows", None)
+    machines = frozenset()
     if rows is not None and "persons_unread" not in ST.MUT and not ST.keys_counted(rows, p["obj"]):
         # one member and one voice per person: the bases by person, each answer its signer's person (rep_of; a key that
         # counts as none answers for nobody), the opener its own person
@@ -645,6 +646,9 @@ def table_outcome(spec, p, answers, inside, base, elapsed):
         base.raw = lambda name: base(name) if name == "others" and spec.get("proposer_concludes") and "lone_exclusion_by_key" not in ST.MUT \
             else ST.as_persons(key_base.raw(name), links, p["obj"], room_, head_near)
         rep_row = lambda x, k: ST.rep_at(rows, past_, x.get("id"), k, room=room_) or (NONE, k)
+        # the answers of a key the room has seated as a machine: no voice of a count, and none of a member's (KEY_IN_ROOM.md 3, 4); a duty it holds itself speaks
+        machines = frozenset(a["signer"] for a in answers if room_ is not None and "machine_uses_member_seat" not in ST.MUT and ST.machine_here(
+            rows, [q for q in rows if past_(q["id"], a["id"])], room_, a["signer"]))
         answers = [dict(a, signer=rep_row(a, a["signer"]), key=a["signer"]) for a in answers]
         tv = {rep_row(p, t) for t in tv}
         prop = frozenset(rep_row(p, k) for k in prop_keys)
@@ -680,6 +684,7 @@ def table_outcome(spec, p, answers, inside, base, elapsed):
         if stated is not None: over = "others" if "stated_voices_others" in MUT else "all"
         # a count (a fraction, a floor) leaves the agents out; a clause one holder's act resolves reads them
         keys = voice = base.raw(over) if how == "one" else base(over)
+        if (how != "one" or over in BASES) and "scope_keeps_agents" not in MUT: voice = voice - machines
         # MUTATION overturn_whole_roster: the opener's signer is no voice and is still counted over
         if over == "others" and "overturn_whole_roster" in MUT: keys = base("all")
         # the size counted over: the stated count, never fewer than the members at the head
@@ -824,7 +829,13 @@ def voices_of(answers, p, past):
     return [a for a in answers if not (a["says"] == word and any(past(w, a["id"]) for w in wd))]
 
 
-def seated(r, P, past, ms, obj):
+def seated_in(r, P, past, heads, obj, scope):
+    """seated, for the holders of `scope` over obj at the heads: a member's seat is a person's, any other (a duty) the very key's that holds it."""
+    ms = ST.members_at(P, past, obj, heads, scope)
+    return seated(r, P, past, ms, obj, frozenset() if scope in ("member", "founder") else ms)
+
+
+def seated(r, P, past, ms, obj, duty=frozenset()):
     """Whether the signer of row `r` is one of the seated `ms` for a count over `obj`: by KEY over a device list or a voice's key
     list (a count of keys); by PERSON over a room (the seats there are persons): any live device of a seated person, the link read
     from every row held and the end at `r`'s own past (seat.link_rows; R3b). A key that counts as no person is no one.
@@ -832,6 +843,9 @@ def seated(r, P, past, ms, obj):
     if "window_room_by_key" in MUT or ST.keys_counted(P, obj): return r["signer"] in ms
     me = ST.rep_at(P, past, r["id"], r["signer"], room=obj)
     near = [q for q in P if q["id"] == r["id"] or past(q["id"], r["id"])]
+    # a key the room has seated as a machine sits there by a duty it holds itself (`duty`, of the seats `ms`) and by no member's seat, also one that names it
+    # (KEY_IN_ROOM.md 3; MUTATION machine_uses_member_seat)
+    if "machine_uses_member_seat" not in ST.MUT and ST.machine_here(P, near, obj, r["signer"]): return me is not None and r["signer"] in duty
     return me is not None and me in ST.as_persons(ms, ST.link_rows(P), obj, obj, near)
 
 
@@ -854,7 +868,7 @@ def answers_of(rows, p):
 def lone_concluder(r, p, P, past):
     """Row `r` (a held row or a landing) is a family's PROPOSER's: signed by a member at the head the proposal names, as the
     person (any live device) that signed the proposal (MUTATION any_member_concludes: any member there)."""
-    return seated(r, P, past, ST.members_at(P, past, p["obj"], p["head"], "member"), p["obj"]) and (
+    return seated_in(r, P, past, p["head"], p["obj"], "member") and (
         "any_member_concludes" in ST.MUT or same_person(r, p, P, past, p.get("obj")))
 
 
@@ -898,7 +912,7 @@ def rule(r, P, past):
         # MUTATION window_opener_old_head: an opening at an older head is read there)
         if k == "open" and "window_opener_old_head" not in ST.MUT \
                 and ST.newer_head_in_past(r.get("head", ()), None, P, past, r["obj"], ST.signers(r)): return False
-        return seated(r, P, past, ST.members_at(P, past, r["obj"], r["head"], ST.removing_standing({q["id"]: q for q in P}, r["obj"]) if w.get("opener") == "moderate" else w.get("opener", w["counted"])), r["obj"])
+        return seated_in(r, P, past, r["head"], r["obj"], ST.removing_standing({q["id"]: q for q in P}, r["obj"]) if w.get("opener") == "moderate" else w.get("opener", w["counted"]))
     p = by.get(r["of"])
     if p is None or not is_opener(p): return False
     if k == "answer": return True                              # whether its voice counts is read against the roster at p's head
@@ -910,7 +924,7 @@ def rule(r, P, past):
         if "local_lands" not in MUT: return False
         spec = dict(spec, concluder=spec["counted"])        # the planted break: a holder of the count lands it
     base = _base(P, past, p, spec)
-    if not seated(r, P, past, ST.members_at(P, past, p["obj"], p["head"], spec["concluder"]), p["obj"]): return False
+    if not seated_in(r, P, past, p["head"], p["obj"], spec["concluder"]): return False
     # a family's lone admission is held and landed by its PROPOSER alone, from any live device of theirs (the ruling of
     # 2026-12-25; MUTATION any_member_concludes: any member at the head)
     if spec.get("proposer_concludes") and not lone_concluder(r, p, P, past): return False
@@ -1081,7 +1095,8 @@ def outcome(S, pid, how, by_arrival=False, checkpoint=False, landings=False):
         if p.get("kind") == "proposal" and "lone_late_objection_counts" in ST.MUT:
             conc = conc + [r for r in S.Cs if L["id"] in S.anc[r["id"]]]
         ans = [r for r in answers_of(conc, p)
-               if seated(r, S.Cs, past, base("all") | base.raw("moderate") | ({target_of(p)} if spec.get("target_votes") else set()), p["obj"])]
+               if seated(r, S.Cs, past, base("all") | base.raw("moderate") | ({target_of(p)} if spec.get("target_votes") else set()), p["obj"],
+                         duty=base.raw("moderate") | ({target_of(p)} if spec.get("target_votes") else set()))]
         # a key's later first record is a row of its own (D18 of PERSONS_AND_DEVICES.md: "each key record is admitted alone ... and concludes
         # as its own row"), though a roster reads every first record of the key as the list's one head. Beside the landing it is a sign of
         # life like any other row of the target, whichever record has the lesser id (MUTATION silence_later_record_unread: it is not read,
