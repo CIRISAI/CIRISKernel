@@ -292,11 +292,20 @@ case("a release by the holder's device of the withhold that device made conclude
 
 def chain_reconsider(kind):
     r, nm, d = world(kind)
-    td = act("td", TDK, d, ("g",), ("c3",), of="c3")
+    td = act("td", TDK, "p2", ("g",), ("c3",), of="c3")             # (p2's: a reviewer is recused from an act they took, #189)
     rc = act("rc", "reconsideration:new_evidence", d, ("g",), ("td",), cites=("td",), outcome="reversed")
     return r + [room(nm), post("c3", "p3"), td, rc], "rc"
-case("a reconsideration by the holder's device of the takedown that device made concludes", chain_reconsider, "concl",
+case("a reconsideration by the review holder's device of another holder's takedown concludes", chain_reconsider, "concl",
      first=T, live=T, evicted=F, two=F, agent=F)
+
+
+def chain_recused(kind):
+    r, nm, d = world(kind)
+    td = act("td", TDK, d, ("g",), ("c3",), of="c3")
+    rc = act("rc", "reconsideration:new_evidence", "p1", ("g",), ("td",), cites=("td",), outcome="reversed")
+    return r + [room(nm), post("c3", "p3"), td, rc], "rc"
+case("#189: a reconsideration by the person who took the act (the act by their device, the reversal by the first device) concludes nothing: the "
+     "reviewer is recused by person", chain_recused, "concl", first=F, live=F, evicted=F, two=F, agent=F)
 
 
 # ---- a reconsideration: not the person the act is against; a review holder ------------------------------------------------
@@ -872,7 +881,7 @@ for _name, _rows, _kept, _want in (
 
 PLANTS = ("target_by_key", "own_key_refused", "removed_key_takes_back", "same_key_always", "two_lists_own_refused", "target_by_authority",
           "kept_ends_unread", "bound_alone", "held_first_any_date", "held_first_unread", "held_first_revoke_all",
-          "offer_accept_by_key", "removal_takes_seat", "acceptance_ended_by_any", "founding_key_view_unread", "lone_conferral_kept", "key_row_any_window", "key_row_class_unread", "revoked_list_by_reach", "election_held_unread", "revoked_after_unread", "revoked_seat_unspared", "end_reach_at_landing", "trusted_through_ignored", "offer_withdrawn_by_key", "countersign_seat_held", "countersign_held_unread", "links_take", "reconsider_reader_unread", "links_unread", "act_link_in_past_only", "act_end_unreached_unread", "lone_act_by_key", "lone_removal_by_key", "reconsider_target_by_key", "review_by_key", "release_by_key",
+          "offer_accept_by_key", "removal_takes_seat", "acceptance_ended_by_any", "founding_key_view_unread", "lone_conferral_kept", "key_row_any_window", "key_row_class_unread", "revoked_list_by_reach", "election_held_unread", "revoked_after_unread", "revoked_seat_unspared", "end_reach_at_landing", "trusted_through_ignored", "offer_withdrawn_by_key", "countersign_seat_held", "countersign_held_unread", "links_take", "reconsider_reader_unread", "links_unread", "act_link_in_past_only", "act_end_unreached_unread", "lone_act_by_key", "lone_removal_by_key", "reconsider_target_by_key", "recuse_signer_unread", "review_by_key", "release_by_key",
           "reply_by_key", "stay_by_key", "resign_by_key", "remover_by_key", "receipt_by_key", "countersign_by_key", "second_bite_by_key",
           "node_speaks")
 

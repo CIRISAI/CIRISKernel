@@ -5040,6 +5040,17 @@ def reconsidered(r):
     return family_param(r) in RECONSIDERATION_GROUNDS and r.get("outcome") in RECONSIDERATION_OUTCOMES
 
 
+def recusal_rows(t, rows):
+    """The rows whose signers a reviewer of the takedown `t` is recused as (CC 4.5.4, "A reviewer is recused from a reconsideration of an act they took, of
+    an item they authored or reported, and of an act that names them"; #189): the act itself (its signer took it) and every `content_class:reported`
+    row of the item `t` takes down (its signer reported it). The item's author is read by `act_target_persons`, the act's named parties by it too. A
+    report filed privately is no row held here. MUTATIONS recuse_signer_unread, recuse_reporter_unread."""
+    out = [] if "recuse_signer_unread" in MUT else [t]
+    if "recuse_reporter_unread" not in MUT:
+        out += [q for q in rows if family(q) == "content_class" and family_param(q) == "reported" and t.get("of") is not None and q.get("of") == t.get("of")]
+    return out
+
+
 def reconsideration_rule(r, P, past):
     """A `reconsideration:{grounds}` row (the review duty's act, CC 4.5.5): one review holder's signature, at the newest
     counted changes in its past, citing (`cites`, G23) a takedown notice in its past, with outcome `reversed` or not. A
@@ -5051,7 +5062,8 @@ def reconsideration_rule(r, P, past):
     # by person: the content's author, read at the content row, and the reviewer, read here, from any device of either
     if "self_release" not in MUT and (
             {r["signer"]} & act_targets(t, by) if "reconsider_target_by_key" in MUT
-            else person_set(P, r["signer"], past, r["id"]) & act_target_persons(t, P, past, by)): return False
+            else person_set(P, r["signer"], past, r["id"]) & (act_target_persons(t, P, past, by).union(
+                *(person_at_row(P, past, q, q["signer"]) for q in recusal_rows(t, P))))): return False
     obj, heads = t.get("obj"), r.get("head", ())
     if not heads or newer_head_in_past(heads, None, P, past, obj, signers(r)): return False
     review = members_at(P, past, obj, heads, "review")
@@ -5078,14 +5090,16 @@ def end_never_revived(S, r, scope, counts):
 
 
 def reviewer_is_author(S, q, td):
-    """The reconsideration `q` is signed by the person who wrote the content the takedown `td` is about, read over every
-    row held (rep_for_act): a reconsideration that concluded before the link arrived stays concluded and has no effect.
+    """The reconsideration `q` is signed by a person a reviewer is recused as (`recusal_rows`: the content's author, the act's signer, a reporter of the
+    item), read over every row held (rep_for_act): a reconsideration that concluded before the link arrived stays concluded and has no effect.
     MUTATION reconsider_reader_unread: it takes effect."""
     c = S.by.get(td.get("of"))
     if c is None: return False
     anc = lambda a, b: a in S.anc.get(b, ())
     who = person_set(rows_for_act(S, q["id"]), q["signer"], anc, q["id"])
-    return bool(who & person_set(rows_for_act(S, c["id"]), c["signer"], anc, c["id"]))
+    named = person_set(rows_for_act(S, c["id"]), c["signer"], anc, c["id"]).union(
+        *(person_set(rows_for_act(S, x["id"]), x["signer"], anc, x["id"]) for x in recusal_rows(td, S.Cs)))
+    return bool(who & named)
 
 
 def act_in_force(S, act, own=None, duty=None):

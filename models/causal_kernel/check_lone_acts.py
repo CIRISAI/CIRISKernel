@@ -335,7 +335,24 @@ CASES += [
     ("content withhold: another moderator's flag of the same class on c1 concludes", W + LIFTED_F1 + [FLAG("f2", "p2")],
      {"f2": T}, {"f2": T}),
 ]
-PLANTS = ("lone_act_counted", "lone_act_cosigned", "lone_act_end_unread", "lone_act_lift_unread",
+# #189: a reviewer is recused from a reconsideration of an act they took, of an item they authored or reported. Room g3 as g, with p4 also holding `takedown`
+G3 = ST.found("g", "p1", ("p1", "p2", "p3", "p4"), {"moderate": ("p1",), "takedown": ("p1", "p2", "p4"), "slash": ("p1", "p2"), "review": ("p4",)},
+              cosigners=("p2", "p3", "p4"))
+RPT = lambda i, k, **kw: ST.R(i, "content_class:reported", k, ("g", "c1"), obj="g", head=("g",), of="c1", **kw)
+RCR = lambda k: act("rc", "reconsideration:new_evidence", k, names=("td",), cites=("td",), outcome="reversed")
+CASES += [
+    ("#189: the reviewer took the act: p4 (takedown and review) takes c1 down and never reconsiders it; the takedown stays in force",
+     [G3, C1, act("td", TDK, "p4", names=("c1",), of="c1"), RCR("p4")], {"td": T, "rc": F}, {"td": T}),
+    ("#189: the reviewer reported the item and the report is in the reversal's past: it concludes nothing, the takedown stays in force",
+     W + [RPT("rp", "p4"), TD, dict(RCR("p4"), names=("td", "rp"))], {"rc": F}, {"td": T}),
+    ("#189: the same where the report is concurrent with the reversal: the reversal concluded before the report arrived stays concluded and has "
+     "no effect (as where a link arrives late)", W + [RPT("rp", "p4"), TD, RCR("p4")], {"rc": T}, {"td": T}),
+    ("#189: a report by another member is no recusal: p3 reported c1, p4's reversal concludes and the takedown is down",
+     W + [RPT("rp", "p2"), TD, RCR("p4")], {"rc": T}, {"td": F}),
+    ("#189: a report of another item is no recusal: p4 reported c4, p4's reversal of the takedown of c1 concludes",
+     W + [C4, ST.R("rp", "content_class:reported", "p4", ("g", "c4"), obj="g", head=("g",), of="c4"), TD, RCR("p4")], {"rc": T}, {"td": F}),
+]
+PLANTS = ("recuse_signer_unread", "recuse_reporter_unread", "lone_act_counted", "lone_act_cosigned", "lone_act_end_unread", "lone_act_lift_unread",
           "reconsideration_unread", "release_unread", "unproven_fires", "countersign_unread", "self_release", "release_by_any_holder", "first_cite", "release_end_read", "release_concurrent_kept",
           "target_any_room", "lift_base_lift_head", "lift_immediate_unread", "lift_unknown_basis_liftable",
           "second_bite_unread", "second_bite_any_holder", "second_bite_item_unread", "second_bite_act_unread",
