@@ -3048,6 +3048,7 @@ CC 3.2, CC 4.4.3.4, CC 4.4.3.6, CC 5.1; the rules page is `models/causal_kernel/
 - **Holding claims.** `holding(reading, holder_owner_on_roster)`: a public room's claim is placed at federation scope (`Placement::Commons`), any other room's at the room's scope; it counts only from a node whose owner is on the roster. Place the claim row at the scope the answer names, and count it only where `counts` is true.
 - **The seat.** `public_seat(reading, &own_entries)`: in a public room no seat until an `adult` entry of the person is on record (`AgeEntry { adult, own_declaration }`), their own declaration being enough. It is answered on the asking node for its own person, from the entries that node holds. The refusal's token, `public_seat_no_adult_entry`, is this crate's. An adult entry and a minor entry both on record, and how a guardian speaks for a ward with several guardians, are not read here (the minors step).
 - **No other answer changes.** `audience::place`, `audience::receives`, `copy::route`, `key_grant::concludes` and `content::answers` are unchanged. In `seat`, only a public room's admission and founding answer differently (above); every room that is not public answers as before.
+
 ## Age bands and guardians (`age`, 0.20.0): what a node hands in and asks
 
 CC 3.2, CC 3.4.11, CC 3.4.13; the rules page is `models/causal_kernel/AGE_BANDS.md`, the model `age.py`. **A band stays with its person.** Every reading of an age entry is made on the person's own node, and no function reads the entry of another
