@@ -924,6 +924,9 @@ impl SeatRow for TRow {
     fn commits_to(&self) -> &[String] {
         &self.digests
     }
+    fn detection(&self) -> bool {
+        self.kind.starts_with("detection")
+    }
     fn target(&self) -> Option<&String> {
         self.target.as_ref()
     }

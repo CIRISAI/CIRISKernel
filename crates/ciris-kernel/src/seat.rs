@@ -723,6 +723,11 @@ pub trait SeatRow: Row {
     fn room(&self) -> Option<Obj<Self::Id, Self::Key>> {
         None
     }
+    /// A `detection:*` row (CC 3.4.8, CC 4.5.7): a node's claim that a match was made. A takedown notice on the basis `perceptual_hash_csam` that names one is
+    /// signed by the owner of the node that signed it ([`detection_owner_signs`]). Default false.
+    fn detection(&self) -> bool {
+        false
+    }
     /// The digests of the bytes the row commits to (its blob, its in-row bytes and its disclosures), as the host names them: the kernel compares them for
     /// equality only. A takedown notice counts for every row of its room that commits to a digest the notice's content row commits to (CC 4.5.3, "The
     /// same bytes in two rooms"; [`crate::withdraws::takedowns`]). Default none: the row is reached only by a notice that names it.
@@ -2651,7 +2656,7 @@ fn lone_act_rule<R: SeatRow, S: CutSpec<R>>(p: &Past<'_, '_, R>, law: &SeatLaw, 
     // one duty holder's signature, from any live device of the holder (read in the act's own past)
     community(&by, &obj)
         && signers(r).len() == 1
-        && lone_holder(p, law, spec, r.signer(), r.id(), &obj, heads, duty, None)
+        && (lone_holder(p, law, spec, r.signer(), r.id(), &obj, heads, duty, None) || detection_owner_signs(p, law, spec))
         && !second_bite(p, law, spec) // CC 4.5.13: no second bite
 }
 
@@ -2754,6 +2759,24 @@ fn confirmation_rule<R: SeatRow, S: CutSpec<R>>(p: &Past<'_, '_, R>, law: &SeatL
     let holders = members_at_with(p, law, spec, &obj, heads, "holder", None);
     let v = signers(r).into_iter().filter(|k| holders.contains(k)).count();
     2 * v > holders.len()
+}
+
+/// The one exception to the duty-holder gate of a takedown notice (CC 4.5.3, "Notice admission": "The one exception is `PerceptualHashCsam` on a hash match: the
+/// owner of the node where the detection occurred signs it"; CC 4.5.7: "The owner's notice names that row, and a node admits the notice when its signer owns the
+/// node that signed the detection"; #193): a notice (`p.row()`) on the basis `perceptual_hash_csam` that cites exactly one `detection:*` row in its past
+/// ([`SeatRow::detection`]), signed by a key that is, or speaks as the person of, a live owner of the key that signed that row (an owner-binding of the node
+/// not withdrawn). A notice that names no detection row has no node of detection: the fact is not given, and it reads as no. The Python twin is
+/// `seat.detection_owner_signs`.
+fn detection_owner_signs<R: SeatRow, S: CutSpec<R>>(p: &Past<'_, '_, R>, law: &SeatLaw, spec: &S) -> bool {
+    let r = p.row();
+    if r.seat_kind() != SeatKind::TakedownNotice || !r.family_param().is_some_and(|w| w.as_ref() == "perceptual_hash_csam") {
+        return false;
+    }
+    let Some(det) = the_cite(r).and_then(|i| p.get(i)).filter(|q| q.detection()) else { return false };
+    let Some(obj) = r.obj() else { return false };
+    let rows: Vec<&R> = p.rows().collect();
+    let owners = agent_owners(&rows, det.signer());
+    !owners.is_empty() && acts_for(p, law, spec, r.signer(), &owners, &obj)
 }
 
 /// The rows whose signers a reviewer of the takedown `t` is recused as (CC 4.5.4: "A reviewer is recused from a reconsideration of an act they took, of an item
@@ -2888,19 +2911,22 @@ pub fn lone_act_in_force<R: SeatRow, S: CutSpec<R>>(
             if end_never_revived(c, law, &by, i, duty, &counts) {
                 return false;
             }
-        } else if !removal_in_force(
-            c,
-            i,
-            law,
-            spec,
-            &by,
-            &unseats,
-            &now,
-            &cache,
-            &BTreeSet::new(),
-            &BTreeSet::new(),
-            duty,
-        ) {
+        } else if !detection_owner_signs(&p, law, spec)
+            && !removal_in_force(
+                c,
+                i,
+                law,
+                spec,
+                &by,
+                &unseats,
+                &now,
+                &cache,
+                &BTreeSet::new(),
+                &BTreeSet::new(),
+                duty,
+            )
+        {
+            // (an owner's notice on a hash match rests on no duty seat, so no end of a seat ends it)
             return false;
         }
         let lifted: Vec<usize> = held(&|x: &R| {
