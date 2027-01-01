@@ -9480,10 +9480,22 @@ def keeps_end(r, P, past=None):
         q = by.get(c)
         if q is None or q.get("obj") != obj or not community(by, obj): continue
         if q["kind"] == "unseat" and q.get("scope") == "member" and persons(q["to"]) & mine: ends.append(q)
-        elif resigns(q) and persons(signs_as(by, lambda x, y: past(x["id"], y["id"]), q)) & mine: ends.append(q)
+        elif resigns(q) and leaving_is_of(by, past, q, member, persons, mine): ends.append(q)
     if len(ends) == 1 or ("keeps_end_any" in MUT and ends):
         return sorted(ends, key=lambda q: q["id"])[0]
     return None
+
+
+def leaving_is_of(by, past, q, member, persons, mine):
+    """Whether the leaving q ended a seat of `member`, the keys a `keeps` row is about: by WHOSE SEAT IT ENDED (leavers), never by the list that names its signing key.
+    A machine's leaving ends its own seat and nobody else's (CC 3.1.3.2: "A `keeps` row that cites no end of that member's seat concludes nothing"): it is the end
+    of a member that holds that key's seat, and of no person whose list names the key. A person's is read as before, by person. MUTATION keeps_cites_key_person
+    (a leaving is read by the person its signing key maps to, an agent's included)."""
+    pp = lambda x, y: past(x["id"], y["id"])
+    if "keeps_cites_key_person" in MUT: return bool(persons(signs_as(by, pp, q)) & mine)
+    ks, machine = leavers(by, pp, q)
+    if machine: return bool(frozenset(ks) & member)
+    return bool(persons(signs_as(by, pp, q)) & mine)
 
 
 def ended_in_past(P, past, obj):

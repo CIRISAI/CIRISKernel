@@ -2264,8 +2264,16 @@ pub fn keeps_counts<'a, R: SeatRow + 'a, S: CutSpec<R>>(p: &Past<'_, 'a, R>, law
             SeatKind::Withdraw => {
                 // (whose the resignation is: who signed it, at its own past)
                 let near: Vec<&R> = rows.iter().copied().filter(|x| p.past(x.id(), q.id())).collect();
-                let who = || signs_on(&near, law, spec, q, q.signer());
-                q.target().is_none() && q.resigns() && pp.base(&who()).intersection(&mine).next().is_some()
+                // by WHOSE SEAT IT ENDED, not by the list that names its signing key: a machine's leaving ends its own seat and nobody else's
+                // (`leaves`; the Python twin `seat.leaving_is_of`), so a row about a person whose list names the agent cites no end of theirs
+                let signs = signs_on(&near, law, spec, q, q.signer());
+                q.target().is_none()
+                    && q.resigns()
+                    && if signs_machine(&near, law, spec, q, q.signer()) {
+                        leaves(&near, None, law, spec, q, &signs).iter().any(|k| r.to().contains(k))
+                    } else {
+                        pp.base(&signs).intersection(&mine).next().is_some()
+                    }
             }
             _ => false,
         };

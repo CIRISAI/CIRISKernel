@@ -1719,7 +1719,9 @@ plant "key in a room: and the seat it leaves" src/seat.rs '                && k 
 plant "key in a room: a row that names its person, the list not in its past, is nobody's for a reader who holds the list" src/seat.rs '    let bare = near.len() <= 1;' '    if near.is_empty() { return near; }
     let bare = near.len() <= 1;'
 plant "key in a room: a key that its list removed signs as nobody, also for a seat of its own" src/seat.rs '            signed_as(k, (!first).then(|| k.clone()))' '            signed_as(k, (!first).then(|| k.clone()).filter(|_| false))'
-plant "key in a room: a resignation that a keeps row cites is its signing key's (keeps)" src/seat.rs 'pp.base(&who()).intersection(&mine)' 'pp.base(&{ let _ = &who; own_signs(q) }).intersection(&mine)'
+plant "key in a room: a resignation that a keeps row cites is its signing key's (keeps)" src/seat.rs '                    && if signs_machine(&near, law, spec, q, q.signer()) {
+                        leaves(' '                    && if false {
+                        leaves('
 plant "key in a room: a seat is another person's although the key had a name of its own when it was given" src/seat.rs '        let whose = if rows.iter().any(|q| own(q) && last.iter().any(|s| past(q, s))) {' '        let whose = if false && rows.iter().any(|q| own(q) && last.iter().any(|s| past(q, s))) {'
 plant "key in a room: a first record the key signs beside its seat takes the seat (own_record_takes_seat)" src/seat.rs '        let own = |q: &R| q.signer() == k && self_founding(law, q);' '        let own = |q: &R| q.signer() == k && self_founding(law, q) && last.iter().any(|s| past(q, s));'
 plant "key in a room: a seat is read again only where the key came off a list, not where a second list names it" src/seat.rs 'gs.len() > 1 && near.named(k).len() > 1)' 'gs.len() > 1 && near.named(k).len() > 99)'
