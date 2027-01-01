@@ -1691,7 +1691,8 @@ PS_CASES = [
     # revoke-all world reads as its by-past twin
     (75, "persons.keys_genesis_revoked", "PERSON_KEYS_CASES", "a person whose genesis key revoked itself in the seat lane keeps its devices (CC 3.3.6.4: nothing is reserved to the "
      "genesis key)"),
-    (76, "persons.keys_agent_key", "BUILT", "agent_key"),
+    (76, "persons.keys_agent_key_named", "BUILT", "agent_key_named"),
+    (76, "persons.keys_agent_key_unnamed", "BUILT", "agent_key_unnamed"),
     (77, "persons.occurrence_of_itself", "BUILT", "occurrence_of_itself"),
     (30, "persons.device_speaks_for_person", "COUNT_CASES", "a person's device key speaks for its person: met"),
     (78, "persons.nodes_two_bound", "NODES_CASES", "an owner with two bound nodes"),
@@ -1748,10 +1749,12 @@ def ps_world(M, lst, name):
         # (CC 2.4.1.1), voiding p1b's statement on a1c too. The model's unseat is an end by past, so this world is
         # answered by the key-view model (ps_keyview_keys), which reads the same row as the key's revoke-all
         return M.PKW + [M.BREC, dict(M.BRV, revoke_all=True)], "person_keys", "p1", None
-    if lst == "BUILT" and name == "agent_key":
-        # an agent's key added to p1's roster by its count, its own record registering an agent: none of p1's keys
+    if lst == "BUILT" and name in ("agent_key_named", "agent_key_unnamed"):
+        # an agent's key added to p1's roster by its count, its own record registering an agent. A key's kind on a list is read at the row that adds it
+        # (KEY_KIND.md 5c): the add names the agent's record, and the key is none of p1's; the add names none of it, and the record is only held: a fourth key
         aag = M.add("aag", "S1", "ag", ("p1", "p1b"), ("a1c",))
         agrec = ST.offer("agrec", "ag", "ag", "registered", "ag", "self", identity=("agent",))
+        if name == "agent_key_named": aag = dict(aag, names=tuple(aag["names"]) + ("agrec",))
         return M.PKW + [agrec, aag], "person_keys", "p1", None
     if lst == "BUILT" and name == "occurrence_of_itself":
         # the canonical-1 shape: an occurrence naming the genesis key itself (one statement, the key its own identity),
@@ -2166,9 +2169,10 @@ def ps_present(neutral, pick=0, held=False):
             k = refkey(p["occurrence_key_id"])
             roster = roster_for(p["identity_key_id"]["$identity"], heads)
             sc = scope_of[roster]
-            # the held record the add cites is no row it acts on: never among its names (G36)
+            # the held record the add cites is no row it acts on: never among its names (G36). A record that calls the key a machine's stays: whether the
+            # key is a person's device is read from it, at the add (KEY_KIND.md 5c)
             seat_rec = {x["label"] for x in refs.get("also", {}).get("cites", ()) if W[x["label"]]["family"] == "key:record"
-                        and subk(W[x["label"]]) == k}
+                        and subk(W[x["label"]]) == k and not {"agent", "node"} & set(W[x["label"]]["payload"]["identity_type"]["$set"])}
             names = tuple(n for n in names if n not in seat_rec)
             a = author_key(neutral, label)                      # the proposer (the occurrence's author); the new key cosigns
             out.append(ST.offer(label, a, k, sc, roster, "group", names, head=heads, policy="self_roster_add",

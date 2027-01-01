@@ -423,17 +423,13 @@ presents only the founding Offer (no `<label>#rec` row), and no answer names a s
 - 77 (`persons.occurrence_of_itself`): the canonical-1 shape, an occurrence whose `occurrence_key_id` is its
   `identity_key_id`, one statement by that key, `refs.head` its own record. Presented as Other: it seats nothing,
   and `person_at` of the key is the key and `person_keys` the key alone, as without it.
-- 76 (`persons.keys_agent_key`): **out of date from 0.18.0, skip it.** Its expected answer (`p1`, `p1b`, `p1c`) is the reading up to
-  0.17.0, where a held `agent` record typed the key everywhere. From 0.18.0 a key's kind on a list is read at the row that adds it
-  (`KEY_KIND.md` 5c): this case's add names no record of the agent's key, so the entry is a person's place and the crate answers four
-  keys. Two cases replace it and are still to be minted: the add names the agent's record (three keys), and the add names none of it
-  (four keys). What the case was written to show: an agent's key added to p1's roster, its own record registering `agent`: none of
-  p1's live keys. An agent is its own identity (owned by a person through an owner binding), never a device of the
-  person: its key is minted kind `genesis` with itself as identity, and its record `agrec` (`identity_type`
-  `agent`, with `valid_until`) is signed under its own `iss`. On the add (`aag`) its statement is the occurrence
-  key's possession statement, admitted by role. The record must be PRESENTED, as a `registered` Offer naming
-  `agent` (an agent key's first record founds no self roster): without it the model counts the agent key as one of
-  p1's (`seat.registered_agents` reads it).
+- 76 (`persons.keys_agent_key_named`, `persons.keys_agent_key_unnamed`): an agent's key added to p1's roster, its own record `agrec` registering `agent`. They
+  replace `persons.keys_agent_key`, which was out of date from 0.18.0. A key's kind on a list is read at the row that adds it (`KEY_KIND.md` 5c): the add that
+  names the agent's record gives a machine's place, and the key is none of p1's live keys (three keys); the add that names none of it gives a person's place,
+  whatever record of the key is held (four keys). An agent is its own identity (owned by a person through an owner binding), and a producer puts its key on nobody's
+  list. Its key is minted kind `genesis` with itself as identity, and `agrec` is signed under its own `iss`. On the add (`aag`) its statement is the occurrence
+  key's possession statement, admitted by role. `agrec` is PRESENTED as a `registered` Offer naming `agent` (an agent key's first record founds no self roster),
+  and the add presents it among the rows it names.
 - 78: the owner binding of two statements (the node's and the owner's over one payload). Each asks `nodes_of` and
   `Seats::owner` of every bound node. A re-binding is not one row in 0.5.x (ruled): a node changes owner by a
   `withdraws` of the old binding by its owner, then a new first binding cosigned by the node's key, naming nothing.
