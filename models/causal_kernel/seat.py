@@ -9704,6 +9704,17 @@ def proposal_state(S, pid, now):
     return ("expired", None) if expired else ("pending", None)
 
 
+def proposer_named(r, by, k):
+    """The signer of the proposal row (a `note`) that the acceptance of key k, named by admission r, names, when it is held:
+    the proposer is that row's signer, not whichever key a store presents as r's own signer (G2: no rule reads the
+    presented signer). None: the acceptance names no held proposal. MUTATION present_proposer_signer: not read."""
+    for q in by.values():
+        if q["kind"] == "accept" and q.get("of") is None and q["id"] in r["names"] and q["signer"] == k:
+            for n in q["names"]:
+                if n in by and by[n]["kind"] == "note": return by[n]["signer"]
+    return None
+
+
 def admission_stands(r, P, past, by):
     """The widening arm of the seat rule: each key of a counted admission of the member or agent seat over a community or
     family that is not active at its heads is seated only through an admitted acceptance (MUTATION admission_unread)."""
@@ -9721,7 +9732,9 @@ def admission_stands(r, P, past, by):
                     and k in tuple(r.get("cosigners", ())) + tuple(
                     q["signer"] for q in by.values() if q["kind"] == "accept" and q.get("of") is None
                     and q["id"] in r["names"]):
-                em = next((x for x in (r["signer"],) + tuple(r.get("cosigners", ())) if x != k), r["signer"])
+                em = proposer_named(r, by, k) if "present_proposer_signer" not in MUT else None
+                if em is None:
+                    em = next((x for x in (r["signer"],) + tuple(r.get("cosigners", ())) if x != k), r["signer"])
                 if emitter_active(em, P, past, r["obj"], tuple(r.get("head") or ()) or (r["obj"],),
                                   counted_body(r, by) or "member"): continue
             return False
@@ -9948,7 +9961,9 @@ def present(rows):
                        and a["id"] in r["names"]]
                 acc_of = [a for a in rows if a["kind"] == "accept" and a["signer"] == k and a.get("of") == r["id"]]
                 if not (std or acc_of or k in (signers(r) if "present_cosigners_only" not in MUT else r.get("cosigners", ()))): continue
-                emitter = next((x for x in (r["signer"],) + tuple(r.get("cosigners", ())) if x != k), r["signer"])
+                emitter = proposer_named(r, by, k) if "present_proposer_signer" not in MUT else None
+                if emitter is None:
+                    emitter = next((x for x in (r["signer"],) + tuple(r.get("cosigners", ())) if x != k), r["signer"])
                 head = tuple(r.get("head") or ()) or (r["obj"],)
                 rest = tuple(n for n in r["names"] if n not in head)      # as read at the widening
                 touched = True
