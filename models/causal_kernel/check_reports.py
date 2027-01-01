@@ -21,6 +21,7 @@ Planted breaks (moderation.MUT), each of which must change a case's answer:
     late_withdrawal_keeps    a withdrawal signed after the seat's end is a keep
     release_in_past_unread   a report with the release in its past is read as answered
     answered_votes_tallied   the votes of an answered window are tallied after the release
+    report_opener_unread     a report whose opener does not count is read as held (#178)
     item_room_unread         a withhold or a keep placed in another room than the item's counts (#177)
     withdrawn_lifted_shows   a withdrawal of a lifted withhold shows the item whatever the order
     out_shows                a withhold out of force shows the item
@@ -67,6 +68,7 @@ KH = lambda i="k1", by="p1": dict(flag(i, by, heads=("h",)), obj="h", kind="appr
 
 OBJ_ROWS = ILIFTED[1:4]                              # the members' objections to f1
 LAY_CONC = ST.withdraw("ld", "p1", "g", ("g",), scope="moderate")      # p1 lays `moderate` down, naming no withhold
+RO = lambda i, signer, names=(): WN.opener(i, signer, "moderation_fallback", "g", ("g",), names=names)    # a report read by window.rule: its opener must be a member
 RP, RP2 = report("rp"), report("rp2")
 RL = CK.row("rl", "rlanding", "p3", ("rp",), of="rp")                              # the row where the ballots of `rp` landed
 REPORT = ("rp", {"opened": OPENED, "vote": "none"})
@@ -285,6 +287,14 @@ SEATS += [
 ]
 CASES += SEATS
 CASES += [
+    ("#178: a report opened by one who is no member is as if not held: nothing is removed, the item is shown", IW + [RO("rq", "p5")],
+     [("rq", {"opened": OPENED, "vote": "none"})], "closed", None, "shown", "not_answered"),
+    ("#178: the same where a member's report stands beside it, undefended: removed by that one", IW + [RO("rq", "p5"), RP],
+     [("rq", {"opened": OPENED, "vote": "none"}), REPORT], "closed", None, "removed", "not_answered"),
+    ("#178: a report opened by a member, nobody answers: removed", IW + [RO("rq", "p3")], [("rq", {"opened": OPENED, "vote": "none"})], "closed",
+     None, "removed", "not_answered"),
+    ("#178: a non-member's report whose votes went against: the votes are no count, shown", IW + [RO("rq", "p5")],
+     [("rq", {"opened": OPENED, "vote": "against"})], "closed", None, "shown", "not_answered"),
     ("#177: a withhold signed by a moderator of another room, placed there, names the item of this room: it counts for nothing (the report is removed)",
      IW + [IH, FH(), RP], [REPORT], "closed", None, "removed", "not_answered"),
     ("#177: the same beside a withhold of the item's own room: that one holds", IW + [IH, FH("f2"), flag("f1", "p1"), RP], [REPORT], "closed", None,
@@ -341,6 +351,8 @@ ANSWERS = [
      IW + [RP, RL, dict(_K("k1", ("rl",))), report("rp2", ("k1", "rl")), CK.row("rl2", "rlanding", "p3", ("rp2",), of="rp2"),
            flag("f1", "p1", names=("rl", "rl2"))],
      [_R("rp", vote="for", landing="rl", keep=True, keep_row="k1"), _R("rp2", landing="rl2")], "closed", None, {}, "removed", ["shown", "removed"]),
+    ("#178: each report: a non-member's report is left out of the answer", IW + [RO("rq", "p5"), RP], [_R("rq"), _R("rp")], "closed", None, {},
+     "removed", ["removed"]),
     ("#177: each report, a withhold of another room: removed", IW + [IH, FH(), RP, RP2], [_R("rp"), _R("rp2")], "closed", None, {}, "removed",
      ["removed", "removed"]),
     ("each report: taken down in the name of one", IW + [RP, RP2], [_R("rp", taken_down=True), _R("rp2", vote="for")], "closed", None, {}, "taken_down",
@@ -356,7 +368,7 @@ def answer_of(case):
 
 CANNOT = {"the host cannot say: gated, never removed"}
 PLANTS = ("st:seated_agent_speaks", "lay_down_by_key", "seat_of_signer", "fallen_before_kept", "item_withhold_unread", "fallen_votes_unread", "out_keep_unread", "keep_as_act_in_force", "reseat_unread", "r10_no_inherit", "set_aside_answers", "keep_beats_against", "key_compare", "only_standing_read", "seat_end_gates", "late_withdrawal_keeps", "release_in_past_unread", "answered_votes_tallied",
-          "item_room_unread", "withdrawn_lifted_shows", "out_shows", "cannot_say_removes", "lift_input_unread", "lift_input_withdrawn_shows", "lift_input_any_objection")
+          "item_room_unread", "report_opener_unread", "withdrawn_lifted_shows", "out_shows", "cannot_say_removes", "lift_input_unread", "lift_input_withdrawn_shows", "lift_input_any_objection")
 
 
 def conclude(rows):
@@ -368,10 +380,11 @@ def read(case):
     name, rows, reports, now, own, _item, _word = case
     S = conclude(rows)
     item = M.item_result(S, "c1", ROOM, reports, SECS, NOW[now], own, name in CANNOT)
-    first = M.report_result(S, "c1", ROOM, reports[0][0], reports[0][1], SECS, NOW[now], own, name in CANNOT) if reports else item
+    first = M.report_result(S, "c1", ROOM, reports[0][0], reports[0][1], SECS, NOW[now], own, name in CANNOT) if reports and M.report_counts(S, reports[0][0]) \
+        else (M.report_word(S, "c1", ROOM, None, own, name in CANNOT), item[1])
     # R8: the report's state and the item's come from the one word, so a single report always gives the item's state
     # (but for a withhold that stands or was lifted and answers no report: it holds or gates the item, R12)
-    if len(reports) == 1 and first[1] != item[1] and not (first[0] == "not_answered" and item[0] in ("standing", "lifted")):
+    if len(M.counted_reports(S, reports)) == 1 and first[1] != item[1] and not (first[0] == "not_answered" and item[0] in ("standing", "lifted")):
         return ("DISAGREE", first, item)
     return item[1], first[0]
 

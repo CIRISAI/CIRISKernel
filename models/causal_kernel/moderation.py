@@ -570,10 +570,23 @@ def keep_counts(S, keep, item_room, own=None):
     return row_counts(S, keep, r, r["obj"], own)
 
 
+def report_counts(S, report):
+    """Whether the report row `report` counts (#178): it is held and it concluded under `window.rule`, whose opener is a member seated at the head it
+    names (CC 4.5.13: "its opener is the `content_class:reported` proposal. Any member ..."). A report that does not count is as if not held: it opens
+    no window, and nothing is removed for it. MUTATION report_opener_unread: every report the host hands in counts."""
+    return "report_opener_unread" in MUT or bool(S.C.get(report))
+
+
+def counted_reports(S, reports):
+    """`reports` ([(id, readings)]) less those that do not count (`report_counts`). The one place the list is cut."""
+    return [(rid, r) for rid, r in reports if report_counts(S, rid)]
+
+
 def item_result(S, item, item_room, reports, secs, now, own=None, cannot_say=False):
     """The item over all its reports (one matter, R2, R10). `reports`: [(report id, r)], r as report_state reads it, with optionally `landing` (the
     id of the row where the report's ballots landed) and `keep_row` (the id of a moderator's keep). An item with no report is read by its
-    withholds alone (R6: 'this gates only through a report the withhold answered')."""
+    withholds alone (R6: 'this gates only through a report the withhold answered'). A report whose opener does not count is as if not held (#178)."""
+    reports = counted_reports(S, reports)
     if not reports:
         word = report_word(S, item, item_room, None, own, cannot_say)
         return word, {"standing": "held", "lifted": "gated", "cannot_say": "gated"}.get(word, "shown")
@@ -592,6 +605,7 @@ def item_answer(S, item, item_room, reports, secs, now, own=None, cannot_say=Fal
     {withhold id: the ids of the objections the lift was counted over}. The lift by objections (lift_standing) is a count over the instants a node
     first held them and is no row, so the rows alone do not show it. Each report's state is read with the decisions of the others (R10): the one a
     host deletes in the name of is `removed`, and it deletes only where the item is removed as well (R12, and R10's order)."""
+    reports = counted_reports(S, reports)
     _LIFTED.append(dict(lifted or {}))
     try:
         whole = item_result(S, item, item_room, reports, secs, now, own, cannot_say)

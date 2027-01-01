@@ -493,8 +493,11 @@ def fixture(with_refs):
     for (name, rows, vote, want, viewers, *closed) in ITEMS:
         refs = {}
         S = item_conclude(rows)
-        out["items"].append({"name": name, "rows": with_refs(rows, refs), "refs": refs, "vote": vote, "window_closed": bool(closed and closed[0]),
-                             "concluded": sorted(r["id"] for r in rows if S.C.get(r["id"])),
+        # the report `rp` the crate test hands in for a vote: a report the host names must be a held row that concluded (#178), so the row is in
+        # the scene (a member's opener of the fallback window) and concluded there
+        rp = WN.opener("rp", "p3", "moderation_fallback", "g", ("g",))
+        out["items"].append({"name": name, "rows": with_refs(rows + [rp], refs), "refs": refs, "vote": vote, "window_closed": bool(closed and closed[0]),
+                             "concluded": sorted([r["id"] for r in rows if S.C.get(r["id"])] + ["rp"]),
                              "want": {"item": want["item"], "flags": [list(f) for f in want["flags"]], "needs": want["needs"]},
                              "viewers": [list(v) for v in viewers]})
 

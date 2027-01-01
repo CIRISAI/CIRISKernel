@@ -54,6 +54,11 @@ Model: `moderation.py` (`seat_key`, `seat_ends`, `row_counts`, `withhold_reading
     (`item_result`, `item_answer`, `report_word`, `report_result`, `item_state`, `keep_counts`); it is never read as "the same as the flag's". One function
     lists an item's withholds (`withholds_of`). Plant `item_room_unread`.
 
+16. **R16 A report counts only where its opener counts (#178).** Only a member opens a report's window: the report is the `content_class:reported` proposal, and
+    `window.rule` concludes it only where its signer is a member seated at the head it names ("its opener is the `content_class:reported` proposal", CC 4.5.13, "How the
+    fallback closes"). A report the host hands in that is not held, or did not conclude under that rule, is as if not held: it opens no window, it is left out of
+    `item_result` and of the list of `item_answer`, and nothing is removed for it (`report_counts`, `counted_reports`; plant `report_opener_unread`).
+
 Votes beside a moderator's keep decide nothing on that report, and still answer a later report that has the keep in its past and not the votes.
 
 A takedown under a legal basis, a contested count and a private report stay as they are.
@@ -62,6 +67,15 @@ A takedown under a legal basis, a contested count and a private report stay as t
 The seat end of a signer is its own lay-down of `moderate`, a counted unseat naming it, or its person's resignation (`seat_ends`). R6 is the end rule of
 `seat.act_in_force` (E1 to E8, receipts included). The item over several reports is the first of these that any
 report reads: taken down, removed, held, gated, shown. Cases and plants: `check_reports.py` (93 cases in both arrival orders; 20 plants).
+
+## Asked
+- **A report by a member who was removed (#178).** A report whose signer was removed from the room, naming the head older than the removal, with the removal
+  concurrent with the report (neither in the other's past). `window.rule` concludes it, for the roster at the head it names has the member; where the removal is in the
+  report's past, H1 refuses it (an older head than a counted change in its own past), and it does not count. For a withhold the text says it counts "only in two
+  cases. The end has the withhold in its past, or a row the reader signed has the withhold in its past and not the end" (CC 4.5.13, "When a moderator's act counts").
+  Pulling one way: a report is a member's proposal, and the test of the ends is stated for a moderator's act. Pulling the other: the same sentence's reason (a row
+  signed by someone who had already lost the seat should not count). **Does a report by a removed member, concurrent with the removal, count by the reader's own row
+  only?** Not built: the model reads the concurrent case as a report that counts.
 
 ## Settled with the text's owner
 - A withhold signed after an undefended close stands and is held ("gated" meant only "never removed").
