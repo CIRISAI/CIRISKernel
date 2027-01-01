@@ -37,6 +37,22 @@ A rule is solid when all six hold. A step is done when every rule it lists is on
 
 Today most rules are on rung 3. The remaining work is mostly rungs 1, 4, 5 and 6. Rung 5 cannot be seen from the kernel alone: Server runs three-node scenarios, and the rules they cover are still to be listed.
 
+**When the scenes are enough.** Hand-written scenes cannot cover every combination the wire allows. On 2026-12-31 seven gaps were found in one fix, each a
+combination nobody had written: the same act in another wire shape, the same rule in another reader, the same rows in another order. So the scenes are
+generated, in four parts:
+
+1. **One reading for each question.** One function answers "whose key is this in this room", and a build check fails where other code answers it.
+2. **Every shape of every act.** For each act, the shapes are drawn from the pinned policy and family tables, and every case is written again in each shape
+   and must give the same answer.
+3. **Small worlds, all of them.** Every past up to a stated small size is generated and checked against sentences that must always hold ("one person, one
+   voice"), taken from the text.
+4. **One set of scenes, four readers.** The model, the crate, Persist and the Constitution's own model replay the same scenes. A disagreement is a finding.
+
+The scenes are enough when all of these hold: the list of shapes comes from the tables, and a row family or member that no shape names is an error; every
+reading has its always-true sentences; every world up to the stated size passes on the model and on the crate; every planted break is caught by the generated
+scenes. This proves nothing beyond the stated size, nothing about the bytes on the wire (Verify's side), and nothing the text has not decided. It is a
+condition of 1.0 (section 9).
+
 ## 3. The six steps
 
 | Step | What it makes solid | What it opens |
@@ -59,6 +75,7 @@ A person and their devices, a key's end, who is seated, who holds the room's key
 | A key that ended itself counts no more (0.16.2) | Released. Persist 63.9.0 and Edge 47.11.0 carry it. |
 | A removed first key's later records change nothing: another first record (0.16.4), a record of what it is (0.16.3, 0.16.4), and the same in a room (0.17.0) | Released. |
 | A key's kind is read at its place: the row that gives a key its seat, its place on a list or its binding decides whether it is a machine's there, and a word signed later changes nothing (0.18.0; CIRISConstitution#335) | Released. It replaces the reading of 0.17.0, and a host takes that release's middle pass out again. |
+| One reading of who a key is in a room, for every lane, in place of the 80 functions that each work it out; every act written in every shape the tables allow (the release after 0.18.0) | The rules page is written, draft 1. It closes the six limits of 0.18.0, first that an agent's resignation also ends the seat of the person whose list names its key. |
 | The scope of a seating row and of a removal is read by the kernel: a host states only what the signed bytes state, and an agent's seat is read from the seating row's past everywhere (the release after 0.18.0) | Not built. Model first. Until then a host that gives a row its scope itself reads it with `seat::kinds_at_in` (ADOPTING). |
 | A Commit by a device that has ended (#172; a later minor) | Built, on a branch. It is rebuilt on the latest release. |
 | The tables re-pinned to rc25 (#182) | Not done. It includes the count where everyone must agree (1 of 1, 2 of 2) and making the co-sign fact required. |
@@ -203,7 +220,7 @@ When a room's own moderation fails, four layers still hold. This is the belt and
 
 ## 9. Step 6: 1.0
 
-The ten criteria of 2026-12-18, with the state on 2026-12-28.
+The ten criteria of 2026-12-18, with the state on 2026-12-31, and an eleventh of that day.
 
 | # | Criterion | State |
 |---|---|---|
@@ -214,11 +231,12 @@ The ten criteria of 2026-12-18, with the state on 2026-12-28.
 | 5 | Same answers: the crate and the model, and Persist's replay of the model's cases | Kernel: 245 comparisons, 7.3 million cases, no disagreement. Persist's replay needs the newer cases. |
 | 6 | Named refusals: every refusal a typed token | Not done. |
 | 7 | All ruled text is read | Pinned to rc24. The final pin is the Constitution's 1.0 tag. |
-| 8 | Nothing known is left unsettled: every planted break caught, every formal gap closed or stated | #74, #85, #87, #119, #153. 25 model checks are not in the main check script. |
+| 8 | Nothing known is left unsettled: every planted break caught, every formal gap closed or stated | #74, #85, #87, #119. All 101 model checks are in the main check script since 0.18.0 (#153). Planted breaks of 0.18.0 that no case catches are named in its pull request. |
 | 9 | Algorithm change is modelled | Suites built (0.8.0). Retirement is planned, not built. |
 | 10 | The API is frozen | Nine deprecated items to remove (#91 among them); #106. |
+| 11 | The scenes are exhaustive over what the wire allows, up to a stated size (section 2, "When the scenes are enough") | Not started. Parts 1 and 2 come with the release after 0.18.0. |
 
-1.0 adds nothing. It is cut with the maintainer's word when all ten hold and steps 1 to 5 are done.
+1.0 adds nothing. It is cut with the maintainer's word when all eleven hold and steps 1 to 5 are done.
 
 ## 10. Decisions still to take
 
@@ -226,7 +244,7 @@ The ten criteria of 2026-12-18, with the state on 2026-12-28.
 |---|---|---|
 | 1 | Is step 3 a hard gate before any public room? | Yes. |
 | 2 | Drills only on the live root, full halts only on a test root? | Yes. |
-| 3 | Who runs the test root and its nodes? | Server, with the kernel supplying the cases. |
+| 3 | Who runs the test root and its nodes? | Decided on 2026-12-31: Server, with the kernel supplying the cases. |
 | 4 | Does open sign-up wait for step 5? | Yes. Without it, "adults only" cannot be kept. |
 | 5 | Is the first public room one the project runs itself? | Yes. |
 
