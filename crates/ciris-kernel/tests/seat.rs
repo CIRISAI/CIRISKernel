@@ -195,7 +195,7 @@ fn seat_scenarios() {
                 if let Some(i) = c.g.idx(&a.to_string()) {
                     let r = c.g.row(i);
                     if let (SeatKind::TakedownNotice, Some(of)) = (r.seat_kind(), r.of()) {
-                        let held = withdraws::taken_down(&c, &w.law, &spec, of, None);
+                        let held = withdraws::taken_down(&c, &w.law, &spec, of, None, &|_: &String| None::<ciris_kernel::moderation::LiftFacts<String, i64>>);
                         assert_eq!(held.contains(&a.to_string()), got, "{a} taken down");
                     }
                 }

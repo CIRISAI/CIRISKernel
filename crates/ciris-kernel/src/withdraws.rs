@@ -461,17 +461,23 @@ pub struct TakenDown<I> {
 /// placed in the row's room whose content row commits to a digest the row commits to ([`SeatRow::commits_to`]), later rows included: what rows a host holds
 /// decides, and no arrival order is read. Each carries what its basis requires ([`seat::basis_requires`]). A row that is not held is reached only by the
 /// notice that names it. The Python twin is `withdraws.takedowns`.
-pub fn takedowns<R: SeatRow, S: CutSpec<R>>(
+pub fn takedowns<R, S, T>(
     c: &Concluded<'_, R>,
     law: &SeatLaw,
     spec: &S,
     row: &R::Id,
     own: Option<&R::Key>,
-) -> Vec<TakenDown<R::Id>> {
+    lifts: &dyn Fn(&R::Id) -> Option<crate::moderation::LiftFacts<R::Key, T>>,
+) -> Vec<TakenDown<R::Id>>
+where
+    R: SeatRow,
+    S: CutSpec<R>,
+    T: Ord + Copy + core::ops::Sub<Output = T>,
+{
     let x = c.g.idx(row).map(|i| c.g.row(i));
     let mut out: Vec<TakenDown<R::Id>> = Vec::new();
     for n in c.cs().iter().copied().map(|i| c.g.row(i)) {
-        if n.seat_kind() != SeatKind::TakedownNotice || !seat::act_in_force(c, law, spec, n.id(), own) {
+        if n.seat_kind() != SeatKind::TakedownNotice || !crate::moderation::in_force(c, law, spec, n.id(), own, lifts) {
             continue;
         }
         let named = n.of() == Some(row);
@@ -496,12 +502,18 @@ pub fn takedowns<R: SeatRow, S: CutSpec<R>>(
 /// (concluded, its signer's standing live, not reconsidered, not lifted). A moderator never `withdraws` a member's
 /// row; it takes it down (CC 4.5.3, CC 4.5.5), and a host cuts the bytes of a row for which this is not empty.
 /// That cut does not reach a self-kept copy of a `withdraws` (module, Q5): a takedown is a tombstone.
-pub fn taken_down<R: SeatRow, S: CutSpec<R>>(
+pub fn taken_down<R, S, T>(
     c: &Concluded<'_, R>,
     law: &SeatLaw,
     spec: &S,
     content: &R::Id,
     own: Option<&R::Key>,
-) -> Vec<R::Id> {
-    takedowns(c, law, spec, content, own).into_iter().map(|t| t.id).collect()
+    lifts: &dyn Fn(&R::Id) -> Option<crate::moderation::LiftFacts<R::Key, T>>,
+) -> Vec<R::Id>
+where
+    R: SeatRow,
+    S: CutSpec<R>,
+    T: Ord + Copy + core::ops::Sub<Output = T>,
+{
+    takedowns(c, law, spec, content, own, lifts).into_iter().map(|t| t.id).collect()
 }

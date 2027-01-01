@@ -622,3 +622,56 @@ fn what_each_report_makes_of_the_item() {
     assert_eq!(bad, 0);
     assert!(n >= 26 && with_lift >= 14, "{n} answers, {with_lift} with a lift");
 }
+
+/// The one answer for whether a duty holder's act is in force, the members' lift by objections included (`moderation::in_force`, #208), against
+/// `check_act_in_force.py`'s cases (fixture `moderation.json`, `in_force`), in both orders.
+#[test]
+fn whether_a_duty_holders_act_is_in_force() {
+    use ciris_kernel::graph::Graph;
+    use ciris_kernel::layers::Concluded;
+    use ciris_kernel::moderation::{in_force, LiftFacts};
+    use ciris_kernel::Row;
+    let fx = fixture("moderation.json");
+    let law = law_of(fixture("owner_lane.json").at("law"));
+    let (mut n, mut bad) = (0usize, 0usize);
+    for case in fx.at("in_force").arr() {
+        for reversed in [false, true] {
+            let refs = case.at("refs").obj().iter().map(|(k, v)| (k.clone(), v.s().to_string())).collect();
+            let mut rows = rows_with_refs(case.at("rows").arr(), &refs);
+            if reversed {
+                rows.reverse();
+            }
+            let done = case.at("concluded").str_set();
+            let g = Graph::new(rows.iter());
+            let flags: Vec<bool> = (0..g.len()).map(|i| done.contains(Row::id(g.row(i)))).collect();
+            let c = Concluded::with(g, Some(flags));
+            let act = case.at("act").s().to_string();
+            let facts: Option<LiftFacts<String, i64>> = case.get("lift").map(|l| LiftFacts {
+                members: l.at("members").str_set(),
+                author: l.at("author").s().to_string(),
+                objections: l
+                    .at("objections")
+                    .arr()
+                    .iter()
+                    .map(|o| {
+                        let o = o.arr();
+                        Objection { by: o[0].s().to_string(), first_held: o[1].i(), after_release: o[2].b() }
+                    })
+                    .collect(),
+                act_held: l.at("act_held").i(),
+                window: spec(l.at("secs").i()),
+                now: l.at("now").i(),
+                closes: WindowCloses::default(),
+            });
+            let got = in_force(&c, &law, &DictCut, &act, None, &|_: &String| facts.clone());
+            n += 1;
+            if got != case.at("want").b() {
+                bad += 1;
+                eprintln!("  {} (reversed {reversed}): crate {got}", case.at("name").s());
+            }
+        }
+    }
+    report("whether a duty holder's act is in force (check_act_in_force.py)", n, bad);
+    assert!(n > 0);
+    assert_eq!(bad, 0);
+}

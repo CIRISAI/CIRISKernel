@@ -1462,7 +1462,13 @@ id, signer, class, ascending by id; "the flag" of a single display is the first)
   (`item_held_for`): the item is shown to them only where their consents answer the class of EVERY entry of `needs`.
 `seat::act_in_force` is unchanged; `seat::lone_act_in_force(.., duty)` reads any lone act under a duty.
 
-**Takedowns: what they reach and what the basis requires (0.19.2, `TAKEDOWN.md`, #190).** `withdraws::takedowns(&concluded, &law, &spec, &row, own)` answers, for a row, the notices in
+**Whether a duty holder's act is in force, the members' lift included (0.19.2, `TAKEDOWN.md` T7, T8, #208).** Ask ONE function: `moderation::in_force(&concluded, &law, &spec, &act, own, &lifts)`.
+It is `seat::act_in_force` (the end rule, a counted lift row, a takedown not reversed) and not lifted by the members' objections, which are no row: `lifts(act)` gives `Some(LiftFacts {
+members, author, objections, act_held, window, now, closes })` (the arguments of `lift_standing`) for an act you hold objections to, `None` for any other. A lift that the text does not
+reach (a takedown on an immediate-removal basis, or on a basis outside the closed set: `moderation::lift_reaches`) reads nothing. `withdraws::takedowns` and `withdraws::taken_down` take the
+same `lifts` and read this answer. Do not compose `act_in_force` and `lift_standing` yourself.
+
+**Takedowns: what they reach and what the basis requires (0.19.2, `TAKEDOWN.md`, #190).** `withdraws::takedowns(&concluded, &law, &spec, &row, own, &lifts)` answers, for a row, the notices in
 force that reach it: the one that names it, and a notice placed in the row's room whose content row commits to a digest the row commits to, later rows included. Each is a `TakenDown {
 id, requires, cut }`: `requires` is `seat::Requires::DestroyOnReceipt` (an immediate-removal basis: destroy the bytes on receipt), `WithholdThenDelete { secs }` (stop serving them, keep
 them withheld `secs` on your own clock from the instant you execute the tombstone, then delete), or `Unknown` (a basis outside the closed set: keep them withheld, destroy nothing), and

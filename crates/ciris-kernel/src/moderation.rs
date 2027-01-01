@@ -391,6 +391,64 @@ pub enum WindowCloses {
     No,
 }
 
+/// The members' lift of ONE duty holder's act, as the host counts it: [`lift_standing`]'s arguments for that act (0.19.2, #208). The host states them for the acts it
+/// holds objections to; the kernel reads the count ([`in_force`]) and which acts the lift reaches ([`lift_reaches`]).
+#[derive(Clone, Debug)]
+pub struct LiftFacts<K, T> {
+    /// The persons seated at the head the act names (the agents less).
+    pub members: BTreeSet<K>,
+    /// The act's author (apart).
+    pub author: K,
+    /// Every `objection:raised` row naming the act that the node holds.
+    pub objections: Vec<Objection<K, T>>,
+    /// The instant the node first held the act.
+    pub act_held: T,
+    /// The table of `moderation_overturn`.
+    pub window: WindowSpec<T>,
+    /// The caller's instant.
+    pub now: T,
+    /// Whether the act's window closes.
+    pub closes: WindowCloses,
+}
+
+impl<K: Ord + Clone, T: Ord + Copy + Sub<Output = T>> LiftFacts<K, T> {
+    /// Whether the members' lift stands ([`lift_standing`] says [`LiftStanding::Lifted`]).
+    pub fn lifted(&self) -> bool {
+        lift_standing(&self.members, &self.author, &self.objections, self.act_held, &self.window, self.now, self.closes)
+            == LiftStanding::Lifted
+    }
+}
+
+/// Whether the members' lift reaches act `r` at all (CC 4.5.13, "What no lift reaches": "A removal on an immediate-removal basis is not objectable"): a takedown notice
+/// only on a basis that withholds first ([`crate::seat::liftable_basis`]); every other lone act has no basis and is reached. (A moderator's ruling on a report filed
+/// privately, and a removal from the roster, are no lone act of a duty holder the kernel holds: a host presents no objection to them.) `moderation.py` `lift_reaches`.
+pub fn lift_reaches<R: crate::seat::SeatRow>(r: &R) -> bool {
+    crate::seat::liftable_basis(r)
+}
+
+/// THE ONE ANSWER: whether a duty holder's act is in force (0.19.2, #208): [`crate::seat::act_in_force`] (concluded, in force by the end rule, not lifted by a counted lift
+/// row, a takedown not reversed) AND not lifted by the members' objections, which are no row and which [`LiftFacts`] counts. `lifts` gives, for an act, the facts of its
+/// lift where the host holds objections to it; `None` where it holds none. A lift that does not reach the act ([`lift_reaches`]) reads nothing. `moderation.py` `in_force`.
+pub fn in_force<R, S, T>(
+    c: &Concluded<'_, R>,
+    law: &crate::seat::SeatLaw,
+    spec: &S,
+    act: &R::Id,
+    own: Option<&R::Key>,
+    lifts: &dyn Fn(&R::Id) -> Option<LiftFacts<R::Key, T>>,
+) -> bool
+where
+    R: crate::seat::SeatRow,
+    S: crate::cut::CutSpec<R>,
+    T: Ord + Copy + Sub<Output = T>,
+{
+    if !crate::seat::act_in_force(c, law, spec, act, own) {
+        return false;
+    }
+    let Some(i) = c.g.idx(act) else { return false };
+    !(lift_reaches(c.g.row(i)) && lifts(act).is_some_and(|f| f.lifted()))
+}
+
 /// What the lift still needs.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Missing<K> {
