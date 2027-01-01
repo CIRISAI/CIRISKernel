@@ -21,6 +21,8 @@ mod dag;
 mod common;
 
 use ciris_kernel::audience;
+use ciris_kernel::content;
+use ciris_kernel::copy;
 use ciris_kernel::cut::CutSpec;
 use ciris_kernel::graph::Graph;
 use ciris_kernel::head::{self, Entry, Kind, Reading};
@@ -29,6 +31,7 @@ use ciris_kernel::held_view::HeldView;
 use ciris_kernel::key_end::{self, EndRule, KeyEndRow, Record};
 use ciris_kernel::layers::{self, Concluded, Past};
 use ciris_kernel::line;
+use ciris_kernel::moderation::{self, ModerationRow};
 use ciris_kernel::seat::{
     self, group_count, Conf, GroupCount, Obj, Policy, SeatKind, SeatLaw, SeatLine, SeatRow, Seats,
 };
@@ -407,7 +410,7 @@ fn device_list(pairs: usize) -> Vec<common::TRow> {
     ];
     let mut prev = "d1".to_string();
     for i in 0..pairs {
-        let names = if i == 0 { format!(r#""d1","rm1""#) } else { format!(r#""{prev}""#) };
+        let names = if i == 0 { r#""d1","rm1""#.to_string() } else { format!(r#""{prev}""#) };
         rows.push(format!(
             r#"{{"conf":"group","cosigners":["k1","c{i}"],"counted":"self","family":"offer","head":["{prev}"],"id":"a{i}","kind":"offer","names":[{names}],"obj":{list_obj},"on":[["seat","c{i}","self","S"]],"policy":"self_roster_add","scope":"self","signer":"g1","to":["c{i}"]}}"#
         ));
@@ -418,6 +421,291 @@ fn device_list(pairs: usize) -> Vec<common::TRow> {
     }
     let j = common::parse(&format!("[{}]", rows.join(",")));
     common::rows_with_refs(j.arr(), &refs)
+}
+
+/// A row as `copy::route` reads it (an `AudienceRow`), as the copy tests present one.
+struct CopyRow {
+    id: String,
+    family: String,
+    scope: String,
+    room: Option<String>,
+    signer: String,
+    names: Vec<String>,
+}
+
+impl audience::AudienceRow for CopyRow {
+    type Id = String;
+    type Key = String;
+    fn id(&self) -> &String {
+        &self.id
+    }
+    fn family(&self) -> &str {
+        &self.family
+    }
+    fn scope(&self) -> &str {
+        &self.scope
+    }
+    fn room(&self) -> Option<&String> {
+        self.room.as_ref()
+    }
+    fn signer(&self) -> &String {
+        &self.signer
+    }
+    fn named(&self) -> &[String] {
+        &[]
+    }
+    fn names(&self) -> &[String] {
+        &self.names
+    }
+    fn concluded(&self) -> bool {
+        true
+    }
+}
+
+/// A moderated room of `n` members, one post `c1` of the third, one flag `f1` of it by a moderator, an objection to the flag
+/// from each other member, and a report: the shape of `moderation.json`'s lifted item.
+fn item_rows(n: usize) -> Vec<common::TRow> {
+    let fx = common::fixture("moderation.json");
+    let refs: BTreeMap<String, String> =
+        fx.at("item_answers").arr()[0].at("refs").obj().iter().map(|(k, v)| (k.clone(), v.s().to_string())).collect();
+    let h = refs.keys().next().unwrap().split_once('|').unwrap().1.to_string();
+    let obj = format!("[-16, \"{h}\"]");
+    let members: Vec<String> = (1..=n.max(4)).map(|i| format!("p{i}")).collect();
+    let quote = |v: &[String]| v.iter().map(|x| format!("\"{x}\"")).collect::<Vec<_>>().join(",");
+    let on: Vec<String> = members.iter().map(|m| format!("[\"seat\",\"{m}\",\"member\",\"g\"]")).collect();
+    let mut rows = vec![
+        format!(
+            r#"{{"conf":"self","consensus_protocol":"majority","cosigners":[{}],"duty_holders":[["moderate",["p1","p2"]]],"family":"offer","id":"g","kind":"offer","names":[],"obj":{obj},"on":[{}],"scope":"member","signer":"p1","to":[{}]}}"#,
+            quote(&members[1..]),
+            on.join(","),
+            quote(&members)
+        ),
+        format!(r#"{{"family":"post","id":"c1","kind":"post","names":["g"],"room":{obj},"signer":"p3"}}"#),
+        format!(
+            r#"{{"family":"content_class:harm","head":["g"],"id":"f1","kind":"content_class:harm","names":["g","c1"],"obj":{obj},"of":"c1","signer":"p1","window":"moderation_overturn"}}"#
+        ),
+    ];
+    for i in 2..=n.max(4) {
+        rows.push(format!(
+            r#"{{"family":"answer","id":"o{i}","kind":"answer","names":["f1"],"of":"f1","on":[["win","f1"]],"says":"object","signer":"p{i}"}}"#
+        ));
+    }
+    rows.push(format!(
+        r#"{{"family":"report","id":"rp","kind":"report","names":["g","c1"],"of":"c1","room":{obj},"signer":"p3"}}"#
+    ));
+    let j = common::parse(&format!("[{}]", rows.join(",")));
+    common::rows_with_refs(j.arr(), &refs)
+}
+
+/// A commit over a room whose one member `p1` has a list of `n` devices, each with a vouch, the tree holding all of them (the
+/// shape of `mls_commit.json`'s commits).
+fn commit_rows(n: usize) -> Vec<common::TRow> {
+    let fx = common::fixture("mls_commit.json");
+    let c0 = &fx.at("standing").arr()[0];
+    let refs: BTreeMap<String, String> =
+        c0.at("refs").obj().iter().map(|(k, v)| (k.clone(), v.s().to_string())).collect();
+    let (mut list_obj, mut room_obj) = (String::new(), String::new());
+    for (k, v) in &refs {
+        let (_, h) = k.split_once('|').unwrap();
+        if v == "S" {
+            list_obj = format!("[-16, \"{h}\"]");
+        } else {
+            room_obj = format!("[-16, \"{h}\"]");
+        }
+    }
+    let mut rows = vec![
+        format!(
+            r#"{{"conf":"self","consensus_protocol":"majority","cosigners":["b"],"family":"offer","id":"f","kind":"offer","names":[],"obj":{room_obj},"on":[["seat","a","member","f"],["seat","b","member","f"]],"scope":"member","signer":"a","to":["a","b"]}}"#
+        ),
+        format!(
+            r#"{{"asserted_at":0,"expires_at":2592000,"family":"proposal","head":["f"],"id":"pp~addp~p1","kind":"proposal","names":["f"],"obj":{room_obj},"role":null,"signer":"a","to":["p1"]}}"#
+        ),
+        format!(
+            r#"{{"answers":"pp~addp~p1","family":"accept","id":"pa~addp~p1","kind":"accept","names":["pp~addp~p1"],"obj":{room_obj},"of":null,"on":[["seat","p1","member","f"]],"scope":"member","signer":"p1"}}"#
+        ),
+        format!(
+            r#"{{"asserted_at":1,"conf":"group","cosigners":["p1","a","b"],"family":"offer","head":["f"],"id":"addp","kind":"offer","names":["f","pa~addp~p1"],"obj":{room_obj},"on":[["seat","p1","member","f"]],"scope":"member","signer":"a","to":["p1"]}}"#
+        ),
+        format!(
+            r#"{{"conf":"self","family":"offer","id":"S","kind":"offer","names":[],"obj":{list_obj},"on":[["seat","p1","self","S"]],"scope":"self","signer":"p1","to":["p1"]}}"#
+        ),
+    ];
+    for i in 1..=n {
+        // each add is counted by the list as it stands: every device on it signs, and the new one
+        let prev = if i == 1 { "S".to_string() } else { format!("a{}", i - 1) };
+        let co = (1..=i).map(|j| format!("\"d{j}\"")).collect::<Vec<_>>().join(",");
+        rows.push(format!(
+            r#"{{"conf":"group","cosigners":[{co}],"counted":"self","family":"offer","head":["{prev}"],"id":"a{i}","kind":"offer","names":["{prev}"],"obj":{list_obj},"on":[["seat","d{i}","self","S"]],"policy":"self_roster_add","scope":"self","signer":"p1","to":["d{i}"]}}"#
+        ));
+        rows.push(format!(
+            r#"{{"family":"leaf_vouch","id":"v{i}","kind":"leaf_vouch","member":"p1","names":["a{n}"],"room":{room_obj},"signer":"d{i}","valid_from":0,"valid_until":10}}"#
+        ));
+    }
+    rows.push(r#"{"family":"key_package","id":"kp1","kind":"key_package","names":[],"signer":"d1"}"#.to_string());
+    let leaves: Vec<String> = (1..=n).map(|i| format!("\"d{i}\"")).collect();
+    let names: Vec<String> =
+        ["\"addp\"".to_string(), format!("\"a{n}\"")].into_iter().chain((1..=n).map(|i| format!("\"v{i}\""))).collect();
+    rows.push(format!(
+        r#"{{"asserted_at":5,"cites":["kp1"],"digest":7,"family":"commit","further":[],"head":["addp"],"id":"c1","kind":"commit","leaves":[{}],"names":[{}],"prev":null,"room":{room_obj},"signer":"a"}}"#,
+        leaves.join(","),
+        names.join(",")
+    ));
+    let j = common::parse(&format!("[{}]", rows.join(",")));
+    common::rows_with_refs(j.arr(), &refs)
+}
+
+// a view-consent as the model's dicts state it: `sub`, `flag`, `cites`, `placed`; a withdrawal's `target`
+impl ModerationRow for common::TRow {
+    fn is_view_consent(&self) -> bool {
+        self.kind == "view_consent"
+    }
+    fn view_class(&self) -> Option<&str> {
+        if self.kind == "view_consent" {
+            self.fs("flag")
+        } else {
+            None
+        }
+    }
+    fn view_sub(&self) -> Option<&String> {
+        match self.m.get("sub") {
+            Some(common::J::Str(s)) if self.kind == "view_consent" => Some(s),
+            _ => None,
+        }
+    }
+    fn view_cites(&self) -> &[String] {
+        if self.kind == "view_consent" {
+            &self.cites
+        } else {
+            &[]
+        }
+    }
+    fn view_placed(&self) -> bool {
+        self.kind == "view_consent" && matches!(self.m.get("placed"), Some(common::J::Bool(true)))
+    }
+    fn view_withdraws(&self) -> Option<&String> {
+        if self.kind == "view_withdraw" {
+            self.target.as_ref()
+        } else {
+            None
+        }
+    }
+    fn flag_class(&self) -> Option<&str> {
+        self.kind.strip_prefix("content_class:")
+    }
+    fn flag_item(&self) -> Option<&String> {
+        match self.m.get("of") {
+            Some(common::J::Str(s)) if self.kind.starts_with("content_class:") => Some(s),
+            _ => None,
+        }
+    }
+    fn landing_of(&self) -> Option<&String> {
+        if self.kind == "rlanding" {
+            self.of.as_ref()
+        } else {
+            None
+        }
+    }
+    fn flag_withdraws(&self) -> Option<&String> {
+        if self.kind == "flag_withdraw" {
+            self.target.as_ref()
+        } else {
+            None
+        }
+    }
+}
+
+/// A row as `content::answers` reads it (a `ContentRow`): what a room's content, its roster versions and a member's acts are.
+#[derive(Clone, Debug)]
+struct ContentRowB {
+    id: String,
+    kind: content::Kind,
+    signer: String,
+    head: Option<String>,
+    prev: Vec<String>,
+    retracts: Option<String>,
+    parents: Vec<String>,
+    seat: content::SeatAt,
+}
+
+impl content::ContentRow for ContentRowB {
+    type Id = String;
+    type Key = String;
+    fn id(&self) -> &String {
+        &self.id
+    }
+    fn kind(&self) -> content::Kind {
+        self.kind
+    }
+    fn signer(&self) -> &String {
+        &self.signer
+    }
+    fn head(&self) -> Option<&String> {
+        self.head.as_ref()
+    }
+    fn prev(&self) -> &[String] {
+        &self.prev
+    }
+    fn tips(&self) -> &[String] {
+        &[]
+    }
+    fn retracts(&self) -> Option<&String> {
+        self.retracts.as_ref()
+    }
+    fn extends(&self) -> Option<&String> {
+        None
+    }
+    fn seat(&self) -> content::SeatAt {
+        self.seat
+    }
+    fn parents(&self) -> &[String] {
+        &self.parents
+    }
+    fn room(&self) -> Option<&String> {
+        None
+    }
+    fn removes(&self) -> Option<&String> {
+        None
+    }
+    fn concludes(&self) -> bool {
+        true
+    }
+    fn subjects(&self) -> &[String] {
+        &[]
+    }
+}
+
+/// A member's `n` acts in one room, in a chain, every fourth taken back by the member, across two roster versions: the
+/// first admits the member and holds the first half of the acts, the second does not list the member.
+fn content_rows(n: usize) -> Vec<ContentRowB> {
+    let mk = |id: String, kind, head: Option<String>| ContentRowB {
+        id,
+        kind,
+        signer: "B".into(),
+        head,
+        prev: Vec::new(),
+        retracts: None,
+        parents: Vec::new(),
+        seat: content::SeatAt::Sits,
+    };
+    let mut h0 = mk("h0".into(), content::Kind::Head, None);
+    h0.seat = content::SeatAt::Admits;
+    let mut h1 = mk("h1".into(), content::Kind::Head, None);
+    h1.seat = content::SeatAt::Out;
+    h1.parents = vec!["h0".into()];
+    let mut rows = vec![h0, h1];
+    for i in 0..n {
+        let mut c = mk(format!("c{i:06}"), content::Kind::Content, Some(if i < n / 2 { "h0" } else { "h1" }.into()));
+        if i > 0 {
+            c.prev = vec![format!("c{:06}", i - 1)];
+        }
+        rows.push(c);
+        if i % 4 == 3 {
+            let mut r = mk(format!("r{i:06}"), content::Kind::Content, Some("h0".into()));
+            r.retracts = Some(format!("c{i:06}"));
+            rows.push(r);
+        }
+    }
+    rows
 }
 
 /// A group's ledger: the ballot's roster, then `n` counted acts in a chain, each at the head of the one
@@ -1087,11 +1375,200 @@ fn main() {
             // a family name against the first `n` patterns of the table (the table has 388 of them: a size past that is
             // the whole table), and against the whole table (`family_of`: the seat asks it several times a row, issue 116)
             let table = &audience::FAMILIES[..n.min(audience::FAMILIES.len())];
-            let names = ["chat:general", "event:lifecycle:open", "accord:invoke:drill:d7", "evidence:s:k:c:p", "no:such:family:at:all"];
+            let names = [
+                "chat:general",
+                "event:lifecycle:open",
+                "accord:invoke:drill:d7",
+                "evidence:s:k:c:p",
+                "no:such:family:at:all",
+            ];
             h.run("audience::family_in/table", n, || {
-                names.iter().map(|w| matches!(audience::family_in(table, w), audience::FamilyMatch::One(_)) as usize).sum::<usize>()
+                names
+                    .iter()
+                    .map(|w| matches!(audience::family_in(table, w), audience::FamilyMatch::One(_)) as usize)
+                    .sum::<usize>()
             });
-            h.run("audience::family_of", n, || names.iter().map(|w| audience::family_of(w).is_some() as usize).sum::<usize>());
+            h.run("audience::family_of", n, || {
+                names.iter().map(|w| audience::family_of(w).is_some() as usize).sum::<usize>()
+            });
+        }
+        if h.wants(&["audience::receives", "copy::route"]) {
+            // who a row reaches, with `n` keys in the room (`copy::route`: what a node does with a row for a peer, and
+            // for itself) and `n` keys on the person's list (`audience::receives`)
+            let keys: Vec<String> = (0..n).map(key).collect();
+            let room: BTreeSet<String> = keys.iter().cloned().collect();
+            let person_keys: BTreeSet<String> = keys.iter().cloned().collect();
+            let person = "person".to_string();
+            let voice = |k: &String| person_keys.contains(k).then(|| person.clone());
+            let keys_of = |p: &String| if *p == person { person_keys.clone() } else { BTreeSet::new() };
+            let persons = audience::PersonsOf { voice: &voice, keys: &keys_of };
+            // an audience of one key, the person's last; a node that is its device (a hit, found after the list is read)
+            // and one that is nobody's (a miss)
+            let one = audience::Audience::Keys(std::iter::once(key(n + 1)).collect());
+            let listed = audience::Audience::Keys(BTreeSet::from([key(n - 1)]));
+            let (stranger, device) = (key(n + 5), key(0));
+            h.run("audience::receives/miss", n, || audience::receives(&one, &stranger, &persons, None));
+            h.run("audience::receives/list_hit", n, || audience::receives(&listed, &device, &persons, None));
+            h.run("audience::contains/all_reached", n, || {
+                let b = audience::Audience::Keys(keys.iter().cloned().collect());
+                audience::contains(&listed, &b, &persons)
+            });
+            let row = CopyRow {
+                id: "c1".into(),
+                family: "chat:msg".into(),
+                scope: "community".into(),
+                room: Some("r1".into()),
+                signer: key(0),
+                names: vec!["r1".into()],
+            };
+            let (me, bob) = (key(1), key(2));
+            let roster_of = |_: &String| room.clone();
+            let history = |_: &String| None;
+            let at_head = |_: &String, _: &String| Ok(room.clone());
+            let joins = audience::Joins { history: &history, at_head: &at_head };
+            let owner_of = |_: &String| None;
+            let withdrawn = |_: &String| Ok(None);
+            let taken_down = |_: &String| Vec::new();
+            let settled = |_: &String| Ok(true);
+            let lapsed = |_: &String| false;
+            let lacks = |_: &CopyRow| None;
+            let no_key = |_: &String| false;
+            let no_id = |_: &String| false;
+            let no_row = |_: &CopyRow| false;
+            let sending = |_: &String, _: &CopyRow| copy::Sending::NotReplicated;
+            let rd = copy::Readings::<CopyRow> {
+                me: &me,
+                roster: &roster_of,
+                person: &persons,
+                joins: &joins,
+                owner_of: &owner_of,
+                withdrawn: &withdrawn,
+                taken_down: &taken_down,
+                takedown_settled: &settled,
+                lapsed: &lapsed,
+                lacks: &lacks,
+                trusted: &no_key,
+                named_by_trusted: &no_id,
+                required: &no_row,
+                stranger_public: &no_row,
+                sending: &sending,
+            };
+            let link = copy::LinkFacts {
+                attributed: Some(bob.clone()),
+                key_matches_row: true,
+                announced: true,
+                shaping: ciris_kernel::planes::LinkShaping::Offering,
+                wants: copy::Want::Row,
+                whole_size: 0,
+            };
+            assert_eq!(copy::route(&row, &copy::Party::Peer(bob.clone()), &link, &rd).0.word(), "offer");
+            assert_eq!(copy::route(&row, &copy::Party::Me, &link, &rd).0.word(), "hold");
+            h.run("copy::route/peer_in_room", n, || {
+                copy::route(&row, &copy::Party::Peer(bob.clone()), &link, &rd).0.word()
+            });
+            h.run("copy::route/me_in_room", n, || copy::route(&row, &copy::Party::Me, &link, &rd).0.word());
+        }
+        if h.wants(&["moderation::item_answer", "mls::members_for_commit"]) {
+            // an item flagged by a moderator and objected to by `n` members (`moderation::item_answer`: the item's answer,
+            // with the members' lift counted), and a commit whose tree holds `n` devices of one member, each vouched
+            // (`mls::members_for_commit`)
+            let (rows, law) = (item_rows(n), common::law_of(common::fixture("owner_lane.json").at("law")));
+            let c = Concluded::with(Graph::new(rows.iter()), Some(vec![true; rows.len()]));
+            let reports = [moderation::ItemReport::new(
+                "rp".to_string(),
+                moderation::Readings::new(Some(1000), moderation::Vote::None),
+            )];
+            let spec = WindowSpec {
+                counted: "member".into(),
+                concluder: "member".into(),
+                opener: None,
+                opener_says: None,
+                at_once: vec![],
+                silent: None,
+                at_close: vec![],
+                default: "refused".into(),
+                target_votes: false,
+                secs: 172_800,
+            };
+            let item = "c1".to_string();
+            let lifted = |f: &String| (f == "f1").then(|| (2..=n).map(|i| format!("o{i}")).collect::<Vec<String>>());
+            let first = moderation::item_answer(
+                &c,
+                &law,
+                &common::DictCut,
+                &item,
+                None,
+                &reports,
+                &spec,
+                173_801,
+                false,
+                "reported",
+                &lifted,
+            );
+            assert_eq!(first.read.item, moderation::Item::Gated, "the members lifted the withhold");
+            h.run("moderation::item_answer/lifted", n, || {
+                let a = moderation::item_answer(
+                    &c,
+                    &law,
+                    &common::DictCut,
+                    &item,
+                    None,
+                    &reports,
+                    &spec,
+                    173_801,
+                    false,
+                    "reported",
+                    &lifted,
+                );
+                a.read.item
+            });
+            let fx = common::fixture("mls_commit.json");
+            let mlaw = common::law_of(fx.at("law"));
+            let rows = commit_rows(n);
+            let kept_rows = layers::kept(&rows, |_| true);
+            let c = layers::conclude(kept_rows, |_| true, None);
+            let room = Obj::Row("f".to_string());
+            let commit = "c1".to_string();
+            let same = |a: &String, b: &String| a == b;
+            let every = |_: &String| true;
+            let no_key = |_: &String| false;
+            let no_id = |_: &String| false;
+            let no_row = |_: &String, _: &String| -> Option<String> { None };
+            let no_owner = |_: &String, _: &String| -> Option<(String, BTreeSet<String>)> { None };
+            let who = ciris_kernel::withdraws::Parties {
+                not_affiliation: &every,
+                same_person: &same,
+                same_author: &same,
+                proxy_live: &no_row,
+                delegate_live: &no_row,
+                owner_recovery: &no_row,
+                owner_at_head: &no_owner,
+                competing: &no_key,
+                kept: &no_id,
+            };
+            // the tree's devices are the answer: a bench that read an empty set would be fast and wrong
+            assert_eq!(
+                ciris_kernel::mls::members_for_commit(&c, &mlaw, &common::DictCut, &who, &room, &commit)
+                    .map(|s| s.len()),
+                Ok(n),
+                "the commit's members"
+            );
+            h.run("mls::members_for_commit/n_devices", n, || {
+                ciris_kernel::mls::members_for_commit(&c, &mlaw, &common::DictCut, &who, &room, &commit)
+                    .map(|s| s.len())
+            });
+        }
+        if h.wants(&["content::answers"]) {
+            // a member's `n` acts in a room, read after the member's seat ended (`content::answers`)
+            let rows = content_rows(n);
+            let refs: Vec<&ContentRowB> = rows.iter().collect();
+            let rank: BTreeMap<&str, usize> = rows.iter().enumerate().map(|(i, r)| (r.id.as_str(), i)).collect();
+            let seat = content::Seat { member: &|k: &String| k == "B", counted: &|k: &String| k == "count" };
+            // a row is in the past of every row after it in the list: the chain's own order
+            let past = |a: &String, b: &String| Ok::<bool, String>(rank[a.as_str()] < rank[b.as_str()]);
+            let first = content::answers(&refs, &seat, &past);
+            assert!(first.values().all(|a| matches!(a, content::Answer::Judged(_))), "every row decided");
+            h.run("content::answers/chain", n, || content::answers(&refs, &seat, &past).len());
         }
         if h.wants(&["seat::person_keys", "seat::roster_changes"]) {
             // a person's device list with `n` changes (n pairs: a device added, then taken off), every row concluded:
