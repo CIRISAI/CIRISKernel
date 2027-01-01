@@ -1118,7 +1118,7 @@ plant "the root: a signed rotation read as a removal (0.5.1, by key)" src/root.r
 plant "the root: the fold's common holders by key" src/root.rs 'bs.iter().all(|c| c.holders().iter().any(|j| Self::find_in(&idn, j) == h))' 'h == h && bs.iter().all(|c| c.holders().contains(k))'
 plant "the root: a rotated key outlives a real removal" src/root.rs 'srot.as_ref().is_none_or(|old| {' 'srot.as_ref().filter(|_| false).is_none_or(|old| {'
 plant "the root: a rotation's shape unread" src/root.rs '.filter(|r| self.rotation_shaped(b, *r))' '.filter(|r| true || self.rotation_shaped(b, *r))'
-plant "the root: grants counted by key" src/root.rs '        let idn = self.holder_ident(tips);
+plant "the root: grants counted by key" src/root.rs '        let idn = self.holder_ident_with(tips, true);
         let hs: BTreeSet<B::Key>' '        let idn: BTreeMap<B::Key, B::Key> = BTreeMap::new();
         let _ = tips;
         let hs: BTreeSet<B::Key>'
@@ -1176,8 +1176,12 @@ plant "the root: a recovery key's identity unread" src/root.rs 'if !id.user || i
 plant "the root: a holder one tip recovered, in force under neither key, where the charters differ" src/root.rs 'let (idr, gone) = (self.holder_ident_with(tips, true), self.retired(tips));' 'let (idr, gone) = (self.holder_ident_with(tips, false), self.retired(tips));'
 plant "the root: the key a recovery retired, in force beside a tip that seats it, where the charters differ" src/root.rs '!gone.contains(*k) && bs.iter().all(|c| c.holders().iter().any(|j| Self::find_in(&idr, j) == h))' 'bs.iter().all(|c| c.holders().iter().any(|j| Self::find_in(&idr, j) == h))'
 plant "the root: a statement under a key its holder revoked with no bound voiced in a later bundle" src/root.rs '                !un.contains(k)' '                true'
-plant "the root: a revocation has no past, it spares no statement" src/root.rs '        r.past.contains(b.id())' '        { let _ = r; false }'
+plant "the root: a revocation has no past, it spares no statement" src/root.rs '        r.past.contains(b.id()) || r.held_first.contains(b.id())' '        { let _ = r; false }'
 plant "the root: a statement under a key revoked with no bound dropped though the revocation has it in its past" src/root.rs '.all(|r| self.spared(r, b))' '.all(|_| false)'
+plant "the root: a revocation's own past spares, the reader's first holding does not" src/root.rs '        r.past.contains(b.id()) || r.held_first.contains(b.id())' '        r.past.contains(b.id())'
+plant "the root: a rotation keeps the key a recovery removes (the recovery falls beside it)" src/root.rs '        c.holders().contains(k) || (!key_only && self.rotates_holder(c, k))' '        c.holders().contains(k) || self.rotates_holder(c, k)'
+plant "the root: a recovery removes the voice a sibling's rotation asks of the holder (rule 5)" src/root.rs '!(recovers && self.rotates_holder(y, k))' 'true'
+plant "the root: a grant's majority counts a recovered and a rotated key of one holder as two" src/root.rs '        let idn = self.holder_ident_with(tips, true);' '        let idn = self.holder_ident_with(tips, false);'
 plant "stalled read over the row's own counted scope" src/seat.rs '    let scope = "founder";' '    let scope = p.row().counted().map(|c| c.as_ref()).unwrap_or("member");'
 plant "a stalled recovery while live" src/seat.rs '    if founders > m {' '    if false {'
 plant "a stalled recovery that changes more" src/seat.rs 'if r.to().len() != 1 || r.consensus_protocol().is_some() || !r.cosigners().is_empty() {' 'if false {'

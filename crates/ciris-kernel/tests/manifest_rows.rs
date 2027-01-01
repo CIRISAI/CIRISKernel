@@ -482,6 +482,7 @@ fn does_a_manifest_row_stand_from_rows() {
                 by: r.at("by").s().into(),
                 bound: r.get("bound").and_then(|b| b.opt_s()),
                 past: r.get("past").map(|p| p.strs()).unwrap_or_default(),
+                held_first: r.get("held_first").map(|p| p.strs()).unwrap_or_default(),
             })
             .collect();
         let gs = grants(w.at("grants"));
