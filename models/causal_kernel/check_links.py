@@ -20,6 +20,7 @@ SP = [r for r in K.BASE if r["id"] not in ("gc", "a1b")]
 G4 = dict(K.BASE[-1], names=("S1", "S2", "S3", "S4"))                                  # p1, p2, p3, p4
 G22 = dict(G4, to=("p1", "p1b", "p2", "p3"), cosigners=("p1b", "p2", "p3"))            # p1 seated twice, with p2 and p3
 G21 = dict(G4, to=("p1", "p1b", "p2"), cosigners=("p1b", "p2"))                        # p1 seated twice, with p2
+GMOD = dict(G4, duty_holders=(("moderate", ("p2",)),))                                 # the same room, and p2 moderates it
 
 
 def _add(i, person, k, by, h):
@@ -42,6 +43,9 @@ def evict(i, signers, who, names=(), head="gc"):
 
 
 LEFT = ST.resignation("w", "p1b", "gc", "gc")
+AGENT_IN = dict(invite("ag", ("p1", "p2", "p3"), "A"), scope="agent")                                       # the room seats an agent, and p2 alone removes it:
+LONE = ST.unseat("lo", "p2", "A", "agent", "gc", "group", ("ag",), head=("ag",), policy="community_remove", window="moderation_overturn")
+BESIDE = [AGENT_IN, LONE] + [invite("b%d" % n, s, "z%d" % n, ("lo",), "lo") for n, s in enumerate((("p2",), ("p1", "p2", "p3"), ("p1", "p2", "p3")))]
 X0 = evict("x0", ("p1b", "p2"), "p3")                        # p1b counts here only as p1's: else one of three
 # (name, room, link rows held, rows, row -> concluded)
 NAMED = [
@@ -70,6 +74,8 @@ NAMED = [
      [X0, invite("a", ("p1", "p2", "p4"), "z", ("x0",), "x0")], {"x0": False, "a": False}),
     ("the invitation built on the removal, by its head: the link held", G4, ("L1b",),
      [X0, invite("a", ("p1", "p2", "p4"), "z", ("x0",), "x0")], {"x0": True, "a": True}),
+    ("a lone removal in force and three invitations beside each other after it, one of them not carried: the reading ends", GMOD, ("L1b",),
+     BESIDE, {"ag": True, "lo": True, "b0": False, "b1": True, "b2": True}),
 ]
 
 
@@ -127,7 +133,10 @@ def wrong():
         for order in range(3):
             rs = rows_of(room, links, rows)
             rs = rs if order == 0 else rs[::-1] if order == 1 else rs[len(rs) // 2:] + rs[:len(rs) // 2]
-            c = concluded(rs)
+            try: c = concluded(rs)
+            except RecursionError:
+                out.append("%s: the reading never ends" % name)
+                break
             got = {i: bool(c.C.get(i)) for i in want}
             if got != want:
                 out.append("%s: %s, expected %s" % (name, got, want))
@@ -137,7 +146,7 @@ def wrong():
 
 # the planted breaks, each with the worlds it is searched over beside the named cases. `links_take` (what concluded without
 # the links is asked again) is caught where a rule bars one person twice: check_acts_by_person.py
-PLANTS = (("links_unread", ()), ("links_seen_read", range(300)), ("links_merge_seats", range(300)),
+PLANTS = (("links_unread", ()), ("links_read_within", ()), ("links_seen_read", range(300)), ("links_merge_seats", range(300)),
           ("links_head_past_read", (1943, 2692)))
 
 

@@ -6342,7 +6342,12 @@ def rep_of(P, k, member=False, room=None, near=None, named=None):
     key = (frozenset(id(q) for q in P), k, member, frozenset(MUT), frozenset(_KE.MUT), _RVOID[-1])
     if key not in _PERSON_IN:
         if len(_PERSON_IN) > 4096: _PERSON_IN.clear()       # a bounded memo: each act reads its own set (act_rows), so the keys never repeat
-        _PERSON_IN[key] = (tuple(P), _rep(P, k) if not member else _member_rep(P, k))
+        # (what the persons are built from reads no links: a lone removal in force and two tips beside it ask who is a person again, over the same rows, and
+        # with the links beside them that question asks itself without end. The crate's guard is `Links::core`. MUTATION links_read_within: none)
+        if "links_read_within" not in MUT: LINKS.append(None)
+        try: _PERSON_IN[key] = (tuple(P), _rep(P, k) if not member else _member_rep(P, k))
+        finally:
+            if "links_read_within" not in MUT: LINKS.pop()
     x = _PERSON_IN[key][1]
     # the VOICE of such a key is the key itself. The BASE is still read by the list (`member`): a seat that key holds in a person's place
     # counts as its person's, one member with the person's own seat, and the person speaks for it under another key. So the key casts
