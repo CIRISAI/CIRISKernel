@@ -52,8 +52,7 @@ const LISTED: &[(&str, &str, &str)] = &[
     ("seat.rs", "persons_of", "for a host: the persons behind keys, by the lists"),
     ("seat.rs", "statement_voice_at", "for a host: what a statement's key speaks for, in no room"),
     ("seat.rs", "quorum_read", "a person's own list counts keys"),
-    ("seat.rs", "fold_of", "a lift's voices, each read at its own row before they are counted"),
-    ("seat.rs", "count_under", "the same"),
+    ("seat.rs", "count_under", "a lift's voices, each read at its own row before they are counted"),
     ("seat.rs", "seat_rule_with", "whether the key that begins a list is on another's: about the lists"),
     ("seat/vote.rs", "holder_stands", "whether a holder has a key left: about the lists"),
     (
