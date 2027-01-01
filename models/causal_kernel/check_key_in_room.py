@@ -167,6 +167,17 @@ CASES += [
 ]
 
 
+# ---- a family, where a member's seat does what `moderate` does in a community (7): a key the family has seated as an agent does not use it -------
+import check_agent_removal as AR  # noqa: E402
+CG = AR.fadmit("cg", ("a", "b"), "ag", who="c")                                # c, a member, is also admitted as an agent
+CASES += [
+    ("a family: a member removes the agent alone", AR.F3 + [AR.fremove("x", "b")], {"x": T}, {("AG", "agent"): F}),
+    ("a member whose key the family has also seated as an agent removes another agent alone: no act of a member", AR.F3 + [CG, AR.fremove("x", "c", "cg")],
+     {"cg": T, "x": F}, {("AG", "agent"): T, ("c", "member"): T, ("c", "agent"): T}),
+    ("another member does it beside that seat: removed", AR.F3 + [CG, AR.fremove("x", "b", "cg")], {"x": T}, {("AG", "agent"): F, ("c", "agent"): T}),
+]
+
+
 def read(rows):
     ST.forget_memos()
     S = CK.concluded(CK.kept(list(rows)), CR.RULE)
@@ -192,7 +203,7 @@ def check(orders=4):
 
 
 PLANTS = ("seated_key_ends_person", "seated_agent_speaks", "seated_end_gives_voice", "vote_read_at_count", "both_seats_out_of_base", "seated_unlisted_votes",
-          "leaving_by_signing_key", "leaving_both_kinds", "withdrawn_objection_counts", "machine_consent_by_list",
+          "leaving_by_signing_key", "leaving_both_kinds", "withdrawn_objection_counts", "machine_consent_by_list", "machine_uses_member_seat",
           "w:ballot_back_by_key")     # `w:`: a planted break of window.py
 
 

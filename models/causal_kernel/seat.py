@@ -2597,7 +2597,7 @@ def lone_holder(signer, P, past, obj, heads, duty, rid, by_key=False):
     duty holders' lone acts (quarantine, slash, takedown) and a content withhold are each this reading. MUTATION
     `by_key` (the callers' *_by_key switches): the signer's own key alone."""
     holds = members_at(P, past, obj, heads, duty)
-    return signer in holds if by_key else acts_for(signer, holds, P, obj, past, rid)
+    return signer in holds if by_key else acts_for(signer, holds, P, obj, past, rid, person=duty == "member")
 
 
 def lone_removal(r, P, past):
@@ -7424,7 +7424,7 @@ def family_lone_reason(S, Cs, p, L=None):
     elif not proposal_vouched(p, P, past, obj): return "not_a_proposal"
     mem = seats_of(P).holders("member", obj)
     # (MUTATION lone_proposer_by_key: the proposer's seat is the signing key's, not the person's)
-    seated_ = (p["signer"] in mem) if "lone_proposer_by_key" in MUT else acts_for(p["signer"], mem, P, obj, past, p["id"])
+    seated_ = (p["signer"] in mem) if "lone_proposer_by_key" in MUT else acts_for(p["signer"], mem, P, obj, past, p["id"], person=True)
     if "proposer_end_unread" not in MUT and not seated_: return "proposer_gone"
     if k in mem and "second_landing_seats" not in MUT: return "already_member"
     pid = p["id"]
@@ -9134,14 +9134,18 @@ def counted_body(r, by, act=None):
     return body_of((act, None, kd), by, obj)
 
 
-def acts_for(k, base, P, obj=None, past=None, rid=None):
+def acts_for(k, base, P, obj=None, past=None, rid=None, person=False):
     """An act in a room is its PERSON's, from any live device: key k is one of `base` (a roster's persons, each named by
     its first key) or speaks for one over P (persons_of, one voice per person). P is the act's own past: a verdict for
     a presented row is fixed by its past. A key that speaks for nobody there (a revoked or evicted device, a key of two
     persons) and an agent's key (never its owner) are no one of `base` but themselves. Over a self roster's own keys
     (keys_counted) it is the key's own seat: one device, one voice. With `rid`, the ACT on row `rid` reads the person
     (rep_for_act: the link from every row of P, named by the act or not; an end that does not reach the act takes its
-    authority); without, over P as it stands."""
+    authority); without, over P as it stands. `person`: `base` are members' seats, which a person holds: a key that the room has seated as a machine uses
+    none of them, also one that names the key itself (KEY_IN_ROOM.md 3: in a family a member's seat does what `moderate` does in a community).
+    MUTATION machine_uses_member_seat: it acts by the seat that names it."""
+    if person and k in base and "machine_uses_member_seat" not in MUT and not keys_counted(P, obj) and machine_seated(
+            P if rid is None else [q for q in P if q["id"] == rid or past(q["id"], rid)], obj, k): return False
     if rid is None:
         return k in base or bool(persons_of(frozenset((k,)), base, P, obj, room=obj))
     if "persons_unread" in MUT or keys_counted(P, obj): return k in base
@@ -9190,7 +9194,7 @@ def person_at_row(P, past, row, k):
 def emitter_active(k, P, past, obj, head, body):
     """Key k is an active member of obj at `head` (its `body` seat), or speaks for one: a device key of a member's
     person emits for it (persons_of, one voice per person, as every count)."""
-    return acts_for(k, members_at(P, past, obj, head, body), P, obj)
+    return acts_for(k, members_at(P, past, obj, head, body), P, obj, person=True)
 
 
 def proposal_vouched(pr, P, past, obj):
