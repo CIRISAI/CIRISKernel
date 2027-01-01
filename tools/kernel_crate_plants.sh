@@ -41,11 +41,12 @@ mine() {  # true when the next plant in the list belongs to this shard
 near() {  # near <source file>: the test files that read it. They catch nearly every break planted in it, and run in seconds
   local t
   case "$1" in
-    src/seat.rs) echo seat worlds key_person key_kind founding founding_refusal acts_person node_claims links mls ;;
+    src/seat.rs) echo seat worlds key_person key_kind founding founding_refusal public_door acts_person node_claims links mls ;;
     src/seat/vote*) echo seat worlds vote_count vote_grace election_now ;;
     src/window.rs) echo seat window_person key_person family_lone_admit private_room ;;
     src/mls.rs) echo mls node_claims seat ;;
-    src/graph.rs|src/cut.rs|src/derived.rs|src/line.rs|src/head.rs|src/layers.rs) echo seat key_person causal closure held_view purge ;;
+    src/cut.rs) echo seat key_person causal closure held_view purge public_door ;;
+    src/graph.rs|src/derived.rs|src/line.rs|src/head.rs|src/layers.rs) echo seat key_person causal closure held_view purge ;;
     src/standing.rs) echo manifest_ends manifest_rows ;;
     src/ops.rs|src/ranked.rs) echo lib_ops fast_paths ;;
     src/erasure_table.rs) echo erasure ;;
@@ -3135,13 +3136,16 @@ plant "founding record: a refused record concludes (founding_refusals_unread)" s
 plant "founding record: an entry naming a key that did not sign is read (not_signer_unread)" src/seat.rs '        return Some(FoundingRefusal::DutyHolderNotSigner);' '        let _ = FoundingRefusal::DutyHolderNotSigner;'
 plant "founding record: several persons sign and name none, it stands (unnamed_unread)" src/seat.rs 'return (listed_persons(r, &named) >= 2).then_some(FoundingRefusal::DutyHoldersUnnamed);' 'return (listed_persons(r, &named) >= 2 && false).then_some(FoundingRefusal::DutyHoldersUnnamed);'
 plant "founding record: a declared duty nobody holds, it stands (unheld_unread)" src/seat.rs '        return Some(FoundingRefusal::DutyUnheld);' '        let _ = FoundingRefusal::DutyUnheld;'
-plant "founding record: a later version that carries duty_holders concludes (later_version_unread)" src/seat.rs '.then_some(FoundingRefusal::DutyHoldersAfterFounding)' '.then_some(FoundingRefusal::DutyHoldersAfterFounding)
-            .filter(|_| false)'
+plant "founding record: a later version that carries duty_holders concludes (later_version_unread)" src/seat.rs 'if record && r.duty_holders_carried() {' 'if false && record && r.duty_holders_carried() {'
 plant 'founding record: a node'\''s key named holds the duty (entry_node_unread)' src/seat.rs '            if node {
 ' '            if false {
 '
 plant "founding record: an agent's key whose owner did not sign holds the duty (entry_agent_owner_unread)" src/seat.rs '} else if agent && agent_owners(rows, k).is_disjoint(&sigs) {' '} else if false && agent && agent_owners(rows, k).is_disjoint(&sigs) {'
-plant "founding record: a record with no duty_holders member is judged as one that carries it (field_absent_refused)" src/seat.rs 'if !founding_community(law, r) || !r.duty_holders_carried() {' 'if !founding_community(law, r) {'
+plant "founding record: a record with no duty_holders member is judged as one that carries it (field_absent_refused)" src/seat.rs '    if !r.duty_holders_carried() {
+        return None;
+    }' '    if false {
+        return None;
+    }'
 plant "founding record: every record that stands names a moderator (the reading's third answer)" src/seat.rs 'if listed_persons(r, &recs) > 1 {
             return FoundingReading::StandsNoModerator;' 'if false {
             return FoundingReading::StandsNoModerator;'
@@ -4008,6 +4012,39 @@ plant "age: an acceptance of an elected seat needs no statement (election_unstat
 plant "age: a founding record is read as an acceptance (founding_needs_statement)" src/age.rs 'Seating::Conferral | Seating::Election if !states_adult =>' 'Seating::Conferral | Seating::Election | Seating::Founding if !states_adult =>'
 plant "age: an owner whose registration says minor band counts (registrant_band_unread)" src/seat.rs '            && !q.registrant_in_minor_band()
 ' ''
+
+# the seat rule asks public_rooms (tests/public_door.rs, check_public_door.py): the joiner rule at the door and the founding refusals.
+# The plants are named after the model's: joiner_door_unread, joiner_signature_unread, public_consent_unread, declaration_pair_unread, declaration_later_unread
+plant 'public door: a public room'\''s acceptance is not asked the joiner rule (joiner_door_unread)' src/seat.rs '    if !public_consent(spec, &|i: &R::Id| g.idx(i).map(|j| g.row(j)), &obj, a.signer()) {' '    if false && !public_consent(spec, &|i: &R::Id| g.idx(i).map(|j| g.row(j)), &obj, a.signer()) {'
+plant 'public door: the joiner'\''s signature on the admission is not asked the joiner rule (joiner_signature_unread)' src/seat.rs '                    signed && joiner_asked(o) && o.obj().is_some_and(|ob| !public_consent(spec, &by_get, &ob, k));' '                    false && signed && joiner_asked(o) && o.obj().is_some_and(|ob| !public_consent(spec, &by_get, &ob, k));'
+plant 'public door: a room'\''s founders are asked the joiner rule for their founding signature (joiner_founding_asked)' src/seat.rs '    !founding(o) && o.scope().is_some_and(|s| s.as_ref() == "member" || s.as_ref() == AGENT)' '    o.scope().is_some_and(|s| s.as_ref() == "member" || s.as_ref() == AGENT)'
+plant 'public door: every room is read as its roster'\''s by the joiner rule (public_consent_unread)' src/seat.rs '    match reads(&record_version(g, true), &[]) {
+        Ok(reading) => acceptance_counts(' '    match reads(&record_version(g, true), &[]).map(|_| crate::public_rooms::Reading::Roster) {
+        Ok(reading) => acceptance_counts('
+plant 'public door: a room whose record is refused counts every consent (public_consent_refused_counts)' src/seat.rs '        Err(_) => false,
+    }
+}
+
+/// Offer `o` is an admission' '        Err(_) => true,
+    }
+}
+
+/// Offer `o` is an admission'
+plant 'public door: the host'\''s facts of the key are not asked (joiner_any_node)' src/seat.rs 'acceptance_counts(reading, &spec.joiner_nodes(key)) == Acceptance::Counts' 'acceptance_counts(reading, &[crate::public_rooms::JoinerNode { live: true, owner_binding: true, placed: Some(crate::audience::Placement::Commons) }]) == Acceptance::Counts'
+plant 'public door: a founding record that states private seating and a public reading stands (declaration_pair_unread)' src/seat.rs '        declaration(&record_version(r, true), None)' '        Declared::Stands'
+plant 'public door: a later version that states another subkind concludes (declaration_later_unread)' src/seat.rs '        declaration(&record_version(r, false), Some(&record_version(first, true)))' '        Declared::Stands'
+plant 'public door: a later version of a record is not asked (founding_refusal)' src/seat.rs '        return if record { public_declaration(get, r) } else { None };' '        return None;'
+plant 'public door: a founding record is not asked (founding_refusal)' src/seat.rs '    if let Some(why) = public_declaration(get, r) {
+        return Some(why);
+    }' '    if let Some(why) = public_declaration(get, r).filter(|_| false) {
+        return Some(why);
+    }'
+plant 'public door: a later version'\''s seating is read as the founding'\''s (declaration, a later version states its own)' src/seat.rs 'declaration(&record_version(r, false), Some(' 'declaration(&record_version(r, true), Some('
+plant 'public door: a wrapped spec states no facts of the key (WithOrder)' src/cut.rs '    fn joiner_nodes(&self, key: &R::Key) -> Vec<crate::public_rooms::JoinerNode> {
+        self.inner.joiner_nodes(key)
+    }' '    fn joiner_nodes(&self, _key: &R::Key) -> Vec<crate::public_rooms::JoinerNode> {
+        Vec::new()
+    }'
 
 if [ "$n" -eq 1 ]; then
   echo "ciris-kernel plants: $caught of $total caught"

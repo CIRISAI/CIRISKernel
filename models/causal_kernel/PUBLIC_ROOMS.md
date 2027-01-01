@@ -143,6 +143,13 @@ The page asked eight questions where the text was silent. Each is answered by th
 
 ### Open (what neither the text nor the answers settle)
 
+- What token does the refusal of a joiner's acceptance from an unannounced key carry? The text names none; the model and the crate use `acceptance_not_counted` (the module's).
+- What token does a later version of a record that states another `cohort_subkind` carry? The text says only that it "concludes nothing"; the crate's `FoundingRefusal::SubkindAfterFounding` and the model use `cohort_subkind_after_founding`.
+- On which nodes does a joiner's key have an occurrence? The rows of the seat rule do not say which node a key is on, so the host states it (`joiner_nodes`); the text's "a key whose occurrence sits on a node" names no row that holds it.
+- Is the founders' own signature on a public room's founding record a joiner's consent that needs an announced key? Built: no; the joiner rule is asked of admissions after the founding.
+- Is an agent's key a joiner for the joiner rule? Built: the door asks every acceptance of a proposal, whatever seat it is for.
+- May the other refusals of `public_rooms::declaration` (an `infrastructure` community or a designated body that declares `private`, and `membership_not_a_community`) be read by `founding_refusal`? The text decides them (CC 3.1.3.2), but reading them changes the answer for rooms that are not public; not built.
+
 - How does a guardian speak in a public room for a ward who has several guardians? (The answers: "stays open. It belongs to the minors step".) Not read here.
 - What token does the refusal of a seat to a person with no `adult` entry carry? The answers name none; the model and the crate use `public_seat_no_adult_entry`, and the crate's `not_a_member_node`, `acceptance_not_counted` and `not_placed` are also this page's own words for refusals the text does not name.
 - A person with an `adult` entry and a `minor` entry both on record: which counts for the seat? Answer 3 says "no seat until an `adult` entry is on record"; the model reads any `adult` entry as enough and does not read a later `minor` one. The minors step may say otherwise.
@@ -177,6 +184,12 @@ The page asked eight questions where the text was silent. Each is answered by th
 | `audience::AudienceRow` | Two new methods with defaults that read as before: `declared_membership`, `declared_subkind`. |
 | `public_rooms` (new) | `reads`, `seating_of`, `declaration`, `serves`, `may_read`, `in_room`, `acceptance_counts`, `live_listings`, `listing_shown`, `is_item`, `reply_shown`, `viewer_link`, `holding`, `public_seat`, `publisher_allowed`, `leave_forces_rotation`. |
 
-What is left to the host or to another step: the joiner rule at the admission door (`seat.rs`, another writer's: the host asks `acceptance_counts` beside the seat walk, and the page describes the refusals `membership_private_refused` and `membership_not_a_community` there, which `public_rooms::declaration` gives and `seat::founding_refusal` does not); the viewer's leg of a transport; a guardian's voice for a ward with several guardians (the minors step). Until a host passes the room's reading, a public room reads as its roster's (`Roster`), which is the fail-closed answer.
+What is left to the host or to another step: the viewer's leg of a transport; a guardian's voice for a ward with several guardians (the minors step). Until a host passes the room's reading, a public room reads as its roster's (`Roster`), which is the fail-closed answer.
 
-`seat.py`, `seat.rs`, `window.py` and `window.rs` are changed by another writer and are not edited by this page's files.
+### The seat rule asks the module
+
+Two places of the seat rule ask `public_rooms`, in the model (`check_public_door.py`, scene file `public_door.json`) and in the crate (`tests/public_door.rs`). Neither copies the reading.
+- **The joiner rule at the admission door.** `seat.public_consent` / `seat::public_consent` is the one place that asks `acceptance_counts`, of the room's FIRST record. It is read where an acceptance is judged (`seat.admission`, `admission_over`: refusal `acceptance_not_counted`) and where the joiner's signature on an admission is read (`Seats.accepted`). The facts about the key's node are the host's: `seat.JOINER_NODES`, and in the crate the defaulted `CutSpec::joiner_nodes` (a `JoinerNode` for each node the key has an occurrence on). With none stated, no key is known in a public room (fail closed). A room whose first record does not declare it public never asks.
+- **The founding refusals.** `seat.founding_refusal` / `seat::founding_refusal` asks `declaration_refused` / `declaration` (`public_declaration`): a founding record with `membership: private` and `cohort_subkind: public` is refused, `membership_private_refused`; a later version of a community's record (scope `record`) that states another `cohort_subkind` concludes nothing (`cohort_subkind_after_founding`, our word).
+
+Built where the text and the answers do not say, each is a question below: the founders' own signatures are not asked; the door asks every acceptance (a member's and an agent's); a later version's other subkind concludes nothing in every room, public or not (answer 4: "for every subkind").

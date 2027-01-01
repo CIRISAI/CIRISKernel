@@ -2059,8 +2059,10 @@ def founding_refusal(r, P=()):
     if r.get("obj") != r["id"]:
         if r.get("scope") == "record" and r.get("duty_holders") is not None and "later_version_unread" not in MUT:
             return "duty_holders_after_founding"
-        return None
+        return public_declaration(r, P)
     if kind_of({r["id"]: r}, r["id"]) != "community" or r.get("scope") == "duty" or r.get("conf") != "self": return None
+    why = public_declaration(r, P)
+    if why is not None: return why
     if r.get("duty_holders") is None and "field_absent_refused" not in MUT: return None      # the older presentation
     entries = _entries(r)
     named = any(ks for _, ks in entries)
@@ -2076,6 +2078,33 @@ def founding_refusal(r, P=()):
             x for x in record_duties(r) if x != "moderate")):
         return "founding_duty_unheld"
     return None
+
+
+PRIVATE_REFUSED = "membership_private_refused"            # the text's token (CC 3.1.3.2)
+SUBKIND_AFTER_FOUNDING = "cohort_subkind_after_founding"  # this page's own word for a later version that states another subkind: the text says only "concludes nothing" (PUBLIC_ROOMS.md, Open)
+
+
+def public_declaration(r, P):
+    """The refusal of a record's declaration of who reads its room, asked of `public_rooms.declaration_refused` (the one reading):
+    a founding record that states `membership: private` with `cohort_subkind: public` is refused, `membership_private_refused`
+    (answer 5); a later version of a community's record (scope `record`) that states another `cohort_subkind` than the first
+    version's concludes nothing (answer 4), `cohort_subkind_after_founding`. CIRISConstitution#338, PUBLIC_ROOMS.md section 4.
+    Only the subkind and the pair are asked: the membership of a later version is not passed. None: the record stands as it did.
+    MUTATIONS declaration_pair_unread (a founding record is not asked), declaration_later_unread (a later version is not asked),
+    declaration_later_seating_read (a later version's own seating is asked too)."""
+    import public_rooms as PR
+    first = r if r.get("obj") == r["id"] else next((q for q in P if q["id"] == r.get("obj") and q["kind"] == "offer" and q.get("obj") == q["id"]), None)
+    if first is None or kind_of({first["id"]: first}, first["id"]) != "community": return None
+    if r is first:
+        if "declaration_pair_unread" in MUT: return None
+        ans = PR.declaration_refused({"kind": "community", "membership": r.get("membership"), "cohort_subkind": r.get("cohort_subkind")})
+    else:
+        if r.get("scope") != "record" or "declaration_later_unread" in MUT: return None
+        ans = PR.declaration_refused({"kind": "community", "cohort_subkind": r.get("cohort_subkind"),
+                                      "membership": r.get("membership") if "declaration_later_seating_read" in MUT else None,
+                                      "founding_membership": first.get("membership"), "founding_subkind": first.get("cohort_subkind")}, True)
+    if ans[0] == "refused": return PRIVATE_REFUSED if ans[1] == PR.PRIVATE_REFUSED else ans[1]
+    return SUBKIND_AFTER_FOUNDING if ans[0] == "concludes_nothing" else None
 
 
 STANDS, STANDS_NO_MODERATOR, REFUSED_FOUNDING = "stands", "stands_no_moderator", "refused"
@@ -4131,7 +4160,10 @@ class Seats:
                 # a room's founding record is a seat row of the key check (key_row_class): its signer's own revocation reads it by kind
                 kvf = KEY_VIEW[-1] if "founding_key_view_unread" not in MUT else None
                 if kvf is not None and k in signers(o) and founds_itself(o) and not kvf(o["id"], k): return False
-                return not own_void(o, o, k)
+                # the joiner's signature on the admission: a public room counts it only from an announced key (public_consent); where it
+                # does not count, the joiner's acceptance is read below
+                if not (k in signers(o) and joiner_asked(o) and "joiner_signature_unread" not in MUT and not public_consent(S.by, o["obj"], k)):
+                    return not own_void(o, o, k)
             # a node's seat over an infrastructure community stands on the founders' count alone (a node has no agency):
             # by its scope and the object's kind; every other seat needs the seated key's own acceptance
             if o["scope"] == NODE and o.get("conf") == "group" and "node_consent_asked" not in MUT \
@@ -9931,6 +9963,37 @@ def taken_back(P, past, q):
     return any(w["kind"] == "withdraw" and w.get("target") == q["id"] and (w["signer"] == q["signer"] if by_key else same_author(by, before, w, q)) for w in P)
 
 
+# ---- a public room's joiner rule at the admission door (CC 4.4.3.6; PUBLIC_ROOMS.md P5) ----------------------------
+# The host's facts about a joiner's key (the nodes it has an occurrence on, and what the host knows of each: whether an
+# owner-binding of the node is held, live, and placed at federation scope): a function key -> (nodes, W) in the shape
+# `public_rooms.acceptance_counts` reads. None (the default): the host states nothing, and in a public room no key is known.
+JOINER_NODES = [None]
+NOT_COUNTED = "acceptance_not_counted"       # this page's own word: the text names no token (PUBLIC_ROOMS.md, Open)
+
+
+def joiner_asked(o):
+    """Offer `o` is an admission to a roster seat of a joiner: `member` or `agent` over a room whose record it is not (a room's
+    founding row is its founders' own signatures: PUBLIC_ROOMS.md, Open)."""
+    return o.get("scope") in ("member", AGENT) and o.get("obj") != o.get("id")
+
+
+def public_consent(by, obj, key):
+    """Whether the consent of key `key` to a roster seat over `obj` counts (CC 4.4.3.6: "In a public room (CC 3.2) a joiner's
+    acceptance counts only from a key whose occurrence sits on a node with a live federation-scope owner-binding"). THE ONE place
+    the seat rule asks: the answer is `public_rooms.acceptance_counts`, asked of the room's FIRST record (`by[obj]`: its
+    `membership` and `cohort_subkind`; a later version is read by nobody), with the host's facts of the key (JOINER_NODES). A room
+    whose first record does not declare it public: every consent counts, as before. MUTATIONS public_consent_unread (the answer
+    is not asked: every consent counts), public_consent_refused_counts (a refused record's consents count)."""
+    g = by.get(obj)
+    if g is None or "public_consent_unread" in MUT: return True
+    import public_rooms as PR
+    rec = {"id": obj, "kind": "community", "membership": g.get("membership"), "cohort_subkind": g.get("cohort_subkind")}
+    host = JOINER_NODES[-1]
+    nodes, W = host(key) if host is not None else ((), {})
+    ans = PR.acceptance_counts(rec, (), key, nodes, W)       # True | False | ("refused", token): a refused record is nobody's
+    return ans is True or ("public_consent_refused_counts" in MUT and isinstance(ans, tuple))
+
+
 def admission(r, P, past, k, a):
     """Why acceptance `a` of key `k` does not admit it through widening `r` (None: it does), a token of the text's:
     `membership_*`. r None: the door's question (widening_enabled): no widening to read the role or instant of."""
@@ -9962,6 +10025,9 @@ def admission(r, P, past, k, a):
             (r is None or q["id"] != r["id"]) and q["kind"] == "offer" and q.get("conf") == "group"
             and q.get("obj") == obj and k in q.get("to", ()) and a["id"] in q["names"] for q in P):
         return "membership_acceptance_unresolved"
+    # a public room: the joiner's acceptance counts only from an announced key (public_consent)
+    if "joiner_door_unread" not in MUT and not public_consent(by, obj, a["signer"]):
+        return NOT_COUNTED
     return None
 
 

@@ -409,7 +409,8 @@ pub trait SeatRow: Row {
         None
     }
     /// A community's founding record: its `cohort_subkind`. `infrastructure` makes the object an
-    /// [`CommunityKind::Infrastructure`] community ([`kind_of`]); any other value, or none, a community.
+    /// [`CommunityKind::Infrastructure`] community ([`kind_of`]); any other value, or none, a community. Also what a LATER version of the
+    /// record (scope `record`) states, for `public_declaration`: a version that states another concludes nothing.
     fn cohort_subkind(&self) -> Option<&Self::Word> {
         None
     }
@@ -4733,6 +4734,14 @@ pub enum FoundingRefusal {
     DutyUnheld,
     /// `duty_holders_after_founding`: a later version of the record (scope `record`) carries a `duty_holders` member.
     DutyHoldersAfterFounding,
+    /// `membership_private_refused`: the record states `membership: private` with `cohort_subkind: public` (CC 3.1.3.2; answer 5 of the
+    /// Constitution session, CIRISConstitution#338: a public room's joiner's acceptance counts only from an announced key, which no room
+    /// key is). Asked of [`crate::public_rooms::declaration`], by `public_declaration`.
+    MembershipPrivateRefused,
+    /// `cohort_subkind_after_founding`: a later version of a community's record (scope `record`) states another `cohort_subkind` than the
+    /// first version's, and concludes nothing (answer 4: who reads a room is fixed by its first version). The text names no token for a
+    /// version that "concludes nothing"; this one is ours. Asked of [`crate::public_rooms::declaration`], by `public_declaration`.
+    SubkindAfterFounding,
 }
 
 impl FoundingRefusal {
@@ -4743,6 +4752,8 @@ impl FoundingRefusal {
             FoundingRefusal::DutyHoldersUnnamed => "founding_duty_holders_unnamed",
             FoundingRefusal::DutyUnheld => "founding_duty_unheld",
             FoundingRefusal::DutyHoldersAfterFounding => "duty_holders_after_founding",
+            FoundingRefusal::MembershipPrivateRefused => "membership_private_refused",
+            FoundingRefusal::SubkindAfterFounding => "cohort_subkind_after_founding",
         }
     }
 }
@@ -4880,6 +4891,67 @@ fn entries_read<R: SeatRow>(
     (held, dropped)
 }
 
+/// The facts of one version of a room's record that `public_rooms` reads, from a row (the seating and the subkind it states). A LATER
+/// version states no seating here: "a later version of its record that states another `membership` concludes nothing" is not asked of
+/// the subkind (the reference is `seat.public_declaration`). The kind is a community's: the refusals of the other kinds are not asked.
+fn record_version<R: SeatRow>(r: &R, founding_record: bool) -> crate::public_rooms::Version<'_> {
+    crate::public_rooms::Version {
+        kind: crate::public_rooms::Kind::Community,
+        membership: (founding_record && r.private_room()).then_some(crate::public_rooms::Seating::Private),
+        cohort_subkind: r.cohort_subkind().map(|w| w.as_ref()),
+    }
+}
+
+/// The refusal of a record's declaration of who reads its room, asked of [`crate::public_rooms::declaration`] and nothing else: a
+/// founding record that states `membership: private` with `cohort_subkind: public` is refused ([`FoundingRefusal::MembershipPrivateRefused`],
+/// answer 5); a later version of a community's record (scope `record`) that states another `cohort_subkind` than the first version's
+/// concludes nothing ([`FoundingRefusal::SubkindAfterFounding`], answer 4). CIRISConstitution#338. `None`: the record stands as it did. The
+/// reference is `seat.public_declaration`. `get` finds a row among the record's own past.
+fn public_declaration<'r, R: SeatRow + 'r>(get: &dyn Fn(&R::Id) -> Option<&'r R>, r: &R) -> Option<FoundingRefusal> {
+    use crate::public_rooms::{declaration, DeclarationRefusal, Declared};
+    let declared = if founding(r) {
+        declaration(&record_version(r, true), None)
+    } else {
+        let Some(Obj::Row(id)) = r.obj() else { return None };
+        let first = get(&id).filter(|f| founding(*f))?;
+        declaration(&record_version(r, false), Some(&record_version(first, true)))
+    };
+    match declared {
+        Declared::Stands => None,
+        Declared::ConcludesNothing => Some(FoundingRefusal::SubkindAfterFounding),
+        Declared::Refused(DeclarationRefusal::PrivateRefused) => Some(FoundingRefusal::MembershipPrivateRefused),
+        // (a community's record: the kinds that carry no `membership` are not asked)
+        Declared::Refused(DeclarationRefusal::NotACommunity) => None,
+    }
+}
+
+/// Whether the consent of key `key` to a roster seat over `obj` counts (CC 4.4.3.6: "In a public room (CC 3.2) a joiner's acceptance counts
+/// only from a key whose occurrence sits on a node with a live federation-scope owner-binding"). THE ONE place the seat rule asks: the
+/// answer is [`crate::public_rooms::acceptance_counts`], asked of the room's FIRST record (`get` finds it; a later version is read by
+/// nobody: [`crate::public_rooms::reads`]), with the host's facts of the key ([`CutSpec::joiner_nodes`]). A room whose first record does
+/// not declare it public: every consent counts, as before. A refused record is nobody's: nothing counts. The reference is
+/// `seat.public_consent`.
+pub(crate) fn public_consent<'r, R: SeatRow + 'r, S: CutSpec<R>>(
+    spec: &S,
+    get: &dyn Fn(&R::Id) -> Option<&'r R>,
+    obj: &ObjOf<R>,
+    key: &R::Key,
+) -> bool {
+    use crate::public_rooms::{acceptance_counts, reads, Acceptance};
+    let Obj::Row(id) = obj else { return true };
+    let Some(g) = get(id) else { return true };
+    match reads(&record_version(g, true), &[]) {
+        Ok(reading) => acceptance_counts(reading, &spec.joiner_nodes(key)) == Acceptance::Counts,
+        Err(_) => false,
+    }
+}
+
+/// Offer `o` is an admission of a joiner to a roster seat: `member` or `agent` over a room whose record it is not (a room's founding row is
+/// its founders' own signatures: PUBLIC_ROOMS.md, Open). The reference is `seat.joiner_asked`.
+fn joiner_asked<R: SeatRow>(o: &R) -> bool {
+    !founding(o) && o.scope().is_some_and(|s| s.as_ref() == "member" || s.as_ref() == AGENT)
+}
+
 /// The reason founding record `r` is refused whole, or `None` ([`founding_reading`]). `get` finds a row among `rows`.
 fn founding_refusal<'r, R: SeatRow + 'r>(
     law: &SeatLaw,
@@ -4893,11 +4965,20 @@ fn founding_refusal<'r, R: SeatRow + 'r>(
     if !founding(r) {
         // a later version of a community's record that carries `duty_holders`, even empty
         let community = r.obj().is_some_and(|o| kind_of(law, get, &o) == Some(CommunityKind::Community));
-        return (community && r.scope().is_some_and(|s| s.as_ref() == "record") && r.duty_holders_carried())
-            .then_some(FoundingRefusal::DutyHoldersAfterFounding);
+        let record = community && r.scope().is_some_and(|s| s.as_ref() == "record");
+        if record && r.duty_holders_carried() {
+            return Some(FoundingRefusal::DutyHoldersAfterFounding);
+        }
+        return if record { public_declaration(get, r) } else { None };
+    }
+    if !founding_community(law, r) {
+        return None;
+    }
+    if let Some(why) = public_declaration(get, r) {
+        return Some(why);
     }
     // the older presentation (a record stored before the map was written) stands as it did
-    if !founding_community(law, r) || !r.duty_holders_carried() {
+    if !r.duty_holders_carried() {
         return None;
     }
     // (the signers and the entries are read at the record: `KEY_KIND.md` 5f)
@@ -6245,7 +6326,13 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
                 if signed && founds_itself(o) && spec.key_view().is_some_and(|kv| !kv.counts(o.id(), k)) {
                     return false;
                 }
-                return !own_void(oi, o, k);
+                // the joiner's signature on the admission: a public room counts it only from an announced key (`public_consent`); where
+                // it does not count, the joiner's acceptance is read below
+                let uncounted =
+                    signed && joiner_asked(o) && o.obj().is_some_and(|ob| !public_consent(spec, &by_get, &ob, k));
+                if !uncounted {
+                    return !own_void(oi, o, k);
+                }
             }
             // a node's seat over an infrastructure community stands on the founders' count alone (a node has no
             // agency): by its scope and the object's kind; every other seat needs the seated key's own acceptance
@@ -15404,6 +15491,10 @@ pub enum Refusal {
     /// `membership_reply_conflict`: both a live acceptance and a live decline by the key to one proposal in the
     /// widening's past (a reply its key withdrew in that past is not read).
     ReplyConflict,
+    /// `acceptance_not_counted`: in a public room (its first record states `cohort_subkind: public`) the acceptance is from a key with no
+    /// occurrence on a node with a live federation-scope owner-binding (CC 4.4.3.6; `public_consent`). The text names no token; this one
+    /// is the module's ([`crate::public_rooms::Acceptance::NotCounted`]). Not retryable by the rows of the proposal: the host's facts change it.
+    AcceptanceNotCounted,
 }
 
 impl Refusal {
@@ -15418,6 +15509,7 @@ impl Refusal {
             Refusal::ReplyConflict => "membership_reply_conflict",
             Refusal::AcceptanceWithdrawn => "membership_acceptance_withdrawn",
             Refusal::ProposalExpiryInvalid => "membership_proposal_expiry_invalid",
+            Refusal::AcceptanceNotCounted => crate::public_rooms::Acceptance::NotCounted.as_str(),
         }
     }
 }
@@ -15639,6 +15731,10 @@ pub(crate) fn admission_over<R: SeatRow, S: CutSpec<R>>(
     });
     if spent {
         return Err(Refusal::AcceptanceUnresolved);
+    }
+    // a public room: the joiner's acceptance counts only from an announced key (`public_consent`)
+    if !public_consent(spec, &|i: &R::Id| g.idx(i).map(|j| g.row(j)), &obj, a.signer()) {
+        return Err(Refusal::AcceptanceNotCounted);
     }
     Ok(())
 }
