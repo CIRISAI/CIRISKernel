@@ -1439,9 +1439,12 @@ takes `seat::kind_of`'s answer through `OnBehalf`, and the host never passes its
 
 CC 4.5.13, "A moderator's withhold". Present each `content_class:{class}` row as a `seat::SeatRow` with `content_flag()` true (its object the room,
 its `head` the roster head it names) and a `moderation::ModerationRow` (`flag_class`, `flag_item`; a `withdraws` of a flag gives `flag_withdraws`),
-then call `moderation::item_state(&concluded, &law, &spec, &item, own, &reports, &window, now, cannot_say, "reported")` (0.15.0: read the next section first). Answer: `Item::Held`
+then call `moderation::item_state(&concluded, &law, &spec, &item, &item_room, own, &reports, &window, now, cannot_say, "reported")` (0.15.0: read the next section first). Answer: `Item::Held`
 (a withhold stands), `Item::Gated` (after a lift of a withhold, or where the members' vote went against), `Item::Shown`, `Item::Removed`, `Item::TakenDown`, with every withhold that stands (`flags`: row
 id, signer, class, ascending by id; "the flag" of a single display is the first) and the classes a reader's consent must answer (`needs`).
+- **The item's room (0.19.2, `REPORTS.md` R15).** Every reading that takes an item also takes `item_room`, the row id of the room the item is placed in: you hand it in, and
+  the kernel does not default it to the flag's room. A withhold and an approve-to-keep count for the item only where they are placed in that room; one placed in another
+  room is as if not held, whoever signed it.
 - A WITHHOLD is a flag against the item whose signer holds `moderate` at the head the flag names. A flag that names no head, or whose signer
   holds no `moderate` there (even if they gain it later), is the member's proposal that opens the window, or nothing. Where
   you want one answer for the item, read `item_state`.
@@ -1456,7 +1459,7 @@ id, signer, class, ascending by id; "the flag" of a single display is the first)
   (`item_held_for`): the item is shown to them only where their consents answer the class of EVERY entry of `needs`.
 `seat::act_in_force` is unchanged; `seat::lone_act_in_force(.., duty)` reads any lone act under a duty.
 
-**What a report is after a withhold (0.15.0; `models/causal_kernel/REPORTS.md`).** One reading, `moderation::report_word(&concluded, &law, &spec, &item, Some(&report), own,
+**What a report is after a withhold (0.15.0; `models/causal_kernel/REPORTS.md`).** One reading, `moderation::report_word(&concluded, &law, &spec, &item, &item_room, Some(&report), own,
 cannot_say) -> ReportWord`, that `report_state` and `item_state` both read; set `Readings::word` from it (`Readings::new(opened, vote)` is the constructor; the struct is
 non-exhaustive). Present every report of the item as an `ItemReport` (`id`, `readings`, and `landing` / `keep_row` where you hold the row where its ballots landed or the
 moderator's keep). Present the row where a report's ballots landed with `ModerationRow::landing_of` (the report it landed) and a withdrawal of a withhold with `flag_withdraws`.
@@ -1472,7 +1475,7 @@ moderator's keep). Present the row where a report's ballots landed with `Moderat
   A report is undefended, and the item removed, only where no decision answers that report and no ballot was counted on it. A withhold holds the item while it stands and
   gates it once lifted, also where it answers no report (their votes had landed before it). After a withhold fell with its signer's seat, another moderator's keep or the
   counts of all the item's reports together decide, and nothing is removed.
-- **`Readings::keep`: fill it from `moderation::keep_counts(&concluded, &law, &spec, &keep_row, own)`, not from `seat::act_in_force`.** A keep signed before its signer's
+- **`Readings::keep`: fill it from `moderation::keep_counts(&concluded, &law, &spec, &keep_row, &item_room, own)`, not from `seat::act_in_force`.** A keep signed before its signer's
   seat ended goes on counting, receipt or none; read as an act in force it fell when that moderator left, and an item they had kept could be removed. Give the row as
   `ItemReport::keep_row`. A fact you cannot give: `cannot_say` (gated, never removed).
 

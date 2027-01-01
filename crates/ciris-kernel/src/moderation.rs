@@ -579,14 +579,21 @@ impl<I, T> ItemReport<I, T> {
     }
 }
 
-fn flags_of<R: ModerationRow + crate::seat::SeatRow>(c: &Concluded<'_, R>, item: &R::Id) -> Vec<usize> {
+// Whether the row is placed in the room `room` (a duty holder acts for the room the duty is in; #177). The host hands in the item's room, and it is
+// never read as "the same as the flag's".
+fn over_room<R: crate::seat::SeatRow>(r: &R, room: &R::Id) -> bool {
+    r.obj() == Some(crate::seat::Obj::Row(room.clone()))
+}
+
+// The content flags against `item` that are over the item's own room, ascending by id (`moderation.py` `withholds_of`).
+fn flags_of<R: ModerationRow + crate::seat::SeatRow>(c: &Concluded<'_, R>, item: &R::Id, item_room: &R::Id) -> Vec<usize> {
     let mut idx: Vec<usize> = c
         .cs()
         .iter()
         .copied()
         .filter(|&i| {
             let r = c.g.row(i);
-            r.content_flag() && r.flag_item() == Some(item)
+            r.content_flag() && r.flag_item() == Some(item) && over_room(r, item_room)
         })
         .collect();
     idx.sort_by(|&a, &b| c.g.row(a).id().cmp(c.g.row(b).id()));
@@ -601,19 +608,20 @@ pub struct FlagReadings<R: Row> {
     _row: core::marker::PhantomData<R>,
 }
 
-/// Read the withholds of `item` ([`withhold_reading`] for each flag).
+/// Read the withholds of `item`, which is placed in `item_room`, over that room only ([`withhold_reading`] for each flag).
 pub fn flag_readings<R, S>(
     c: &Concluded<'_, R>,
     law: &crate::seat::SeatLaw,
     spec: &S,
     item: &R::Id,
+    item_room: &R::Id,
     own: Option<&R::Key>,
 ) -> FlagReadings<R>
 where
     R: ModerationRow + crate::seat::SeatRow,
     S: crate::cut::CutSpec<R>,
 {
-    let flags = flags_of(c, item)
+    let flags = flags_of(c, item, item_room)
         .into_iter()
         .filter_map(|fi| withhold_reading(c, law, spec, fi, own).map(|(w, ends)| (fi, w, ends)))
         .collect();
@@ -683,8 +691,8 @@ where
     }
 }
 
-/// Whether a moderator's approve-to-keep, the row `keep`, counts at this reader (CC 4.5.13; `REPORTS.md` R11): it has concluded, its signer held
-/// `moderate` over its room at the head it names, and it counts by the cases a withhold does ([`crate::seat::row_counts`]). It does not fall with its
+/// Whether a moderator's approve-to-keep, the row `keep`, counts at this reader (CC 4.5.13; `REPORTS.md` R11, R15): it has concluded, it is placed in
+/// `item_room`, the room of the item it keeps (the host hands it in), its signer held `moderate` over that room at the head it names, and it counts by the cases a withhold does ([`crate::seat::row_counts`]). It does not fall with its
 /// signer's seat: one signed before the seat ended goes on counting, receipt or none. What [`Readings::keep`] is filled from. `moderation.py`
 /// `keep_counts`.
 pub fn keep_counts<R, S>(
@@ -692,6 +700,7 @@ pub fn keep_counts<R, S>(
     law: &crate::seat::SeatLaw,
     spec: &S,
     keep: &R::Id,
+    item_room: &R::Id,
     own: Option<&R::Key>,
 ) -> bool
 where
@@ -702,7 +711,7 @@ where
     let Some(i) = c.g.idx(keep) else { return false };
     let r = c.g.row(i);
     let Some(obj) = r.obj() else { return false };
-    if !c.concluded(i) || !held_at_head(c, law, spec, i, &obj, "moderate") {
+    if !over_room(r, item_room) || !c.concluded(i) || !held_at_head(c, law, spec, i, &obj, "moderate") {
         return false;
     }
     let q = Seats::new(c, law, spec, own);
@@ -762,6 +771,7 @@ pub fn report_word<R, S>(
     law: &crate::seat::SeatLaw,
     spec: &S,
     item: &R::Id,
+    item_room: &R::Id,
     report: Option<&R::Id>,
     own: Option<&R::Key>,
     cannot_say: bool,
@@ -770,7 +780,7 @@ where
     R: ModerationRow + crate::seat::SeatRow,
     S: crate::cut::CutSpec<R>,
 {
-    word_of(c, &flag_readings(c, law, spec, item, own), report, cannot_say)
+    word_of(c, &flag_readings(c, law, spec, item, item_room, own), report, cannot_say)
 }
 
 /// What an item is over ALL its reports (CC 4.5.13, `REPORTS.md` R1 to R10), from the concluded rows. Each report is read by [`report_word`] and, where no
@@ -782,7 +792,8 @@ where
 /// and shown while open. After a fallen withhold it is shown only where a keep or a count kept it, and never removed. A withhold that stands holds the
 /// item, and a lifted one gates it, also where it answers none of the reports (R12: their votes had landed before it was signed). The item is the worst
 /// of these: taken down, removed, held, gated, shown. With no report it is read by its withholds alone. `window_closed` is read from `w` and `now`. `cannot_say`: a
-/// fact the host does not give ([`ReportWord::CannotSay`]). `report_class`: the class a vote against gates under (`reported`).
+/// fact the host does not give ([`ReportWord::CannotSay`]). `item_room`: the room the item is placed in, which the host hands in (a withhold and a keep count only
+/// over it, R15). `report_class`: the class a vote against gates under (`reported`).
 /// `moderation.py` `item_result`.
 #[allow(clippy::too_many_arguments)]
 pub fn item_state<R, S, T>(
@@ -790,6 +801,7 @@ pub fn item_state<R, S, T>(
     law: &crate::seat::SeatLaw,
     spec: &S,
     item: &R::Id,
+    item_room: &R::Id,
     own: Option<&R::Key>,
     reports: &[ItemReport<R::Id, T>],
     w: &WindowSpec<T>,
@@ -802,7 +814,7 @@ where
     S: crate::cut::CutSpec<R>,
     T: Ord + Copy + Sub<Output = T>,
 {
-    item_answer(c, law, spec, item, own, reports, w, now, cannot_say, report_class, &|_| None).read
+    item_answer(c, law, spec, item, item_room, own, reports, w, now, cannot_say, report_class, &|_| None).read
 }
 
 /// [`item_state`], with what EACH report makes of the item, and with the members' lifts that are no row (0.16.2).
@@ -819,6 +831,7 @@ pub fn item_answer<R, S, T>(
     law: &crate::seat::SeatLaw,
     spec: &S,
     item: &R::Id,
+    item_room: &R::Id,
     own: Option<&R::Key>,
     reports: &[ItemReport<R::Id, T>],
     w: &WindowSpec<T>,
@@ -832,7 +845,7 @@ where
     S: crate::cut::CutSpec<R>,
     T: Ord + Copy + Sub<Output = T>,
 {
-    let mut read = flag_readings(c, law, spec, item, own);
+    let mut read = flag_readings(c, law, spec, item, item_room, own);
     let mut lifts: Vec<(usize, Vec<R::Id>)> = Vec::new();
     for (fi, word, ends) in &mut read.flags {
         if let Some(by) = lifted(c.g.row(*fi).id()) {

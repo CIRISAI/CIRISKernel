@@ -1766,6 +1766,9 @@ plant "who got a key: a mint nobody entitled signed is the current one" src/epoc
 plant "key grant: only a key the roster holds may mint" src/key_grant.rs 'Some(Obj::Key(p)) => seated.contains(&p),' 'Some(Obj::Key(p)) => seated.contains(&p) && false,'
 plant "key grant: a device of a person who is not seated may mint" src/key_grant.rs 'Some(Obj::Key(p)) => seated.contains(&p),' 'Some(Obj::Key(p)) => seated.contains(&p) || true,'
 plant "key grant: another device signs in a device's name" src/key_grant.rs 'if own { pk.into_iter().filter(|k| k == m).collect() }' 'if own { pk.into_iter().filter(|k| self.same(at, k, m)).collect() }'
+# the item's own room (#177; check_reports.py's item_room_unread)
+plant "reports: a withhold placed in another room than the item's counts" src/moderation.rs 'r.content_flag() && r.flag_item() == Some(item) && over_room(r, item_room)' 'r.content_flag() && r.flag_item() == Some(item)'
+plant "reports: a keep placed in another room than the item's counts" src/moderation.rs 'if !over_room(r, item_room) || !c.concluded(i)' 'if !c.concluded(i)'
 # what each report makes of the item, and the lift by objections (0.16.2; check_reports.py's plants)
 plant "reports: the lift by objections is not read" src/moderation.rs '            *word = ReportWord::Lifted;' '            let _ = word;'
 plant "reports: one objection of a lift in a report's past makes it a new matter" src/moderation.rs '!by.is_empty() && by.iter().all(|o| c.g.idx(o)' '!by.is_empty() && by.iter().any(|o| c.g.idx(o)'

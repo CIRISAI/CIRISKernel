@@ -367,7 +367,7 @@ fn what_an_item_is() {
                 vec![ItemReport::new("rp".to_string(), Readings::new(Some(0), vote))]
             };
             let now = if case.at("window_closed").b() { fx.at("secs").i() } else { 0 };
-            let read = item_state(&c, &law, &DictCut, &item, None, &reports, &w, now, false, "reported");
+            let read = item_state(&c, &law, &DictCut, &item, &"g".to_string(), None, &reports, &w, now, false, "reported");
             let word = match read.item {
                 Item::Held => "held",
                 Item::Gated => "gated",
@@ -446,9 +446,10 @@ fn what_a_report_is_after_a_withhold() {
                 })
                 .collect();
             let item = "c1".to_string();
-            let read = item_state(&c, &law, &DictCut, &item, own.as_ref(), &reports, &w, now, cannot, "reported");
+            let room = case.at("item_room").s().to_string();
+            let read = item_state(&c, &law, &DictCut, &item, &room, own.as_ref(), &reports, &w, now, cannot, "reported");
             let word =
-                match report_word(&c, &law, &DictCut, &item, reports.first().map(|r| &r.id), own.as_ref(), cannot) {
+                match report_word(&c, &law, &DictCut, &item, &room, reports.first().map(|r| &r.id), own.as_ref(), cannot) {
                     ReportWord::NotAnswered => "not_answered",
                     ReportWord::Standing => "standing",
                     ReportWord::TakenBack => "taken_back",
@@ -499,7 +500,7 @@ fn what_a_report_is_after_a_withhold() {
             let flags: Vec<bool> = (0..g.len()).map(|i| done.contains(Row::id(g.row(i)))).collect();
             let c = Concluded::with(g, Some(flags));
             let own = if case.at("own").is_null() { None } else { Some(case.at("own").s().to_string()) };
-            let got = ciris_kernel::moderation::keep_counts(&c, &law, &DictCut, &"k1".to_string(), own.as_ref());
+            let got = ciris_kernel::moderation::keep_counts(&c, &law, &DictCut, &"k1".to_string(), &case.at("item_room").s().to_string(), own.as_ref());
             n += 1;
             if got != case.at("want").b() {
                 bad += 1;
@@ -571,7 +572,7 @@ fn what_each_report_makes_of_the_item() {
             let lifts = case.at("lifted").obj();
             let lifted = |f: &String| lifts.iter().find(|(k, _)| *k == f).map(|(_, v)| v.strs());
             let got =
-                item_answer(&c, &law, &DictCut, &item, own.as_ref(), &reports, &w, now, false, "reported", &lifted);
+                item_answer(&c, &law, &DictCut, &item, &case.at("item_room").s().to_string(), own.as_ref(), &reports, &w, now, false, "reported", &lifted);
             let each: Vec<String> = got.reports.iter().map(|r| word(r.item).to_string()).collect();
             let name = case.at("name").s();
             n += 1;
@@ -581,7 +582,7 @@ fn what_each_report_makes_of_the_item() {
             }
             assert!(got.reports.iter().map(|r| &r.id).eq(reports.iter().map(|r| &r.id)), "{name}: in the order given");
             if lifts.is_empty() {
-                let plain = item_state(&c, &law, &DictCut, &item, own.as_ref(), &reports, &w, now, false, "reported");
+                let plain = item_state(&c, &law, &DictCut, &item, &case.at("item_room").s().to_string(), own.as_ref(), &reports, &w, now, false, "reported");
                 assert_eq!(plain, got.read, "{name}");
             } else {
                 with_lift += 1;
