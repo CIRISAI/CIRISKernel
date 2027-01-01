@@ -117,6 +117,11 @@ Sources (all under models/):
               a record's declaration, the joiner rule, the live listings, an item and a reply, a viewer's link, a holding claim, the seat, the
               publisher, a leaving; each case as the model answers it (the function, its arguments, the answer). tests/public_rooms.rs replays it
               through public_rooms.
+    public_door causal_kernel/check_public_door.py (CIRISConstitution#338, answers 4 and 5; CC 4.4.3.6): where the seat rule asks public_rooms: the joiner rule
+              at the admission door (the acceptance of a key on a node with a federation-scope owner-binding, the host's facts of the key), a
+              founding record that states private seating and a public reading, a later version that states another subkind; each case's rows, the
+              host's facts, the conclusion of each row, the keys of the room, the door's answers, the reading of the record. tests/public_door.rs
+              replays it through seat_rule, widening_enabled and founding_reading.
     one_chat causal_kernel/check_one_chat.py (kernel 0.11.0, proofs/TwoRoom.lean): which of two persons' rooms of two is the chat: the full room founded last, then
               the greatest id; the rooms shown, the halves, the rooms still open and what each lacks (a voice, a date, two founding rows,
               a founding row not concluded). tests/one_chat.rs replays it through one_chat::chat.
@@ -265,6 +270,7 @@ GROUP_CHECKS = {
     "accord_halt.json": ['check_accord_halt'],
     "mesh_config.json": ['check_mesh_config'],
     "public_rooms.json": ['check_public_rooms'],
+    "public_door.json": ['check_public_door'],
     "key_end_counts.json": ['check_key_view'],
     "acts.json": ['check_acts'],
     "policy_spec.json": ['check_policy_spec'],
@@ -2484,6 +2490,8 @@ def main():
     dump("mesh_config.json", under("mesh_config.json", lambda: CMC.fixture()), out)
     import check_public_rooms as CPR
     dump("public_rooms.json", under("public_rooms.json", lambda: CPR.fixture()), out)
+    import check_public_door as CPD
+    dump("public_door.json", under("public_door.json", lambda: dict(CPD.fixture(with_refs), law=key_person_cases()["law"])), out)
     import check_charter as CHC
     dump("charter.json", under("charter.json", lambda: CHC.fixture(with_refs)), out)
     import check_trust_rows as CTR
