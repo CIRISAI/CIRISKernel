@@ -5157,15 +5157,8 @@ pub(crate) fn stay_end_as<R: SeatRow>(
 /// or in a head's past, `in_past(a, b)`: a in the past of b). A stay seated after those heads is no stay at them, and
 /// an earlier stay already ended is the seat rule's to refuse ([`resignation_concludes`]). The one derivation of the
 /// target G9 once had the store write; empty for any row but a resignation.
-pub(crate) fn resigned_stays<'a, R: SeatRow>(
-    by: &BTreeMap<&R::Id, &'a R>,
-    in_past: &dyn Fn(&R::Id, &R::Id) -> bool,
-    w: &R,
-) -> Vec<&'a R> {
-    resigned_stays_by(by, in_past, w, &own_signs(w), &own_signs::<R>, None)
-}
-
-/// [`resigned_stays`] for the party that leaves: `lvw` the keys whose seats it ends ([`leaves`]), and `kind` whether it leaves as a machine, which ends its
+///
+/// Read for the party that leaves: `lvw` the keys whose seats it ends ([`leaves`]), and `kind` whether it leaves as a machine, which ends its
 /// machine's seats and nobody else's; a person's leaving ends no machine's seat (`KEY_IN_ROOM.md` 5). `None`: both, for a caller that reads keys alone.
 pub(crate) fn resigned_stays_by<'a, R: SeatRow>(
     by: &BTreeMap<&R::Id, &'a R>,
@@ -5208,7 +5201,7 @@ pub(crate) fn resigned_stays_by<'a, R: SeatRow>(
 /// A resignation concludes only where a stay of its signer stands at the head it names: the signer holds the
 /// `member` or `agent` seat over the group there ([`members_at`]), the head being the newest counted changes of the
 /// group in its past (H4, as every withdrawal of a seat over a community), and some seat of the signer there is one it
-/// ends ([`resigned_stays`]). Where none stands, it concludes nothing: it never reaches back to an earlier stay.
+/// ends ([`resigned_stays_by`]). Where none stands, it concludes nothing: it never reaches back to an earlier stay.
 fn resignation_concludes<R: SeatRow, S: CutSpec<R>>(
     p: &Past<'_, '_, R>,
     law: &SeatLaw,
