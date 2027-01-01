@@ -369,6 +369,21 @@ CASES += [
 ]
 
 
+# ---- a duty laid down under a second device, read at the heads a later row names (5) -------------------------------------------------------------
+def laid_down(by, named=True):
+    """m1 lays `moderate` down under the key `by`, and then removes the agent AG alone, naming the same head. `named`: the lay-down names m1's list."""
+    w = ST.withdraw("w", by, "g", ("ag",) + (LN if named else ()), scope="moderate")
+    return BASE + ([w] if by else []) + [ln(CR.lone("x", "m1", "AG", ("ag",)), *(("w",) if by else ()))]
+
+
+CASES += [
+    ("m1 removes the agent alone", laid_down(None), {"x": T}, {("AG", "agent"): F}),
+    ("m1 has laid `moderate` down before that: no act of a moderator", laid_down("m1"), {"w": T, "x": F}, {("AG", "agent"): T, ("m1", "moderate"): F}),
+    ("m1 has laid it down under the second device: the same", laid_down("m1b"), {"w": T, "x": F}, {("AG", "agent"): T, ("m1", "moderate"): F}),
+    ("another member withdraws m1's founding seat: nothing, and m1 removes the agent", laid_down("m2"), {"x": T}, {("AG", "agent"): F, ("m1", "moderate"): T}),
+]
+
+
 def read(rows):
     ST.forget_memos()
     S = ST.concluded_linked(CK.kept(list(rows)), CR.RULE)         # (the links from a device to its person are read from everything held)
@@ -395,7 +410,7 @@ def check(orders=4):
 
 PLANTS = ("seated_key_ends_person", "seated_agent_speaks", "seated_end_gives_voice", "vote_read_at_count", "both_seats_out_of_base", "seated_unlisted_votes",
           "leaving_by_signing_key", "leaving_both_kinds", "withdrawn_objection_counts", "machine_consent_by_list", "machine_uses_member_seat", "named_author_unread", "room_unsaid", "any_word_types_seat", "silent_row_person",
-          "stated_scope_believed", "author_at_count", "named_key_by_list", "fold_binding_unread",
+          "stated_scope_believed", "author_at_count", "named_key_by_list", "fold_binding_unread", "leaving_at_heads_by_key",
           "w:ballot_back_by_key")     # `w:`: a planted break of window.py
 
 

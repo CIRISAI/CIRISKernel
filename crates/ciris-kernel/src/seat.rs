@@ -11094,10 +11094,10 @@ pub fn members_at_row<R: SeatRow + crate::key_end::KeyEndRow, S: CutSpec<R>>(
     }
     let p: Vec<usize> = g.ancestors(i).iter().filter(|q| c.cs().contains(q)).collect();
     let past = Past::new(g, i, &p);
-    let mut out = members_at(&past, law, spec, room, &heads, "member");
-    out.extend(members_at(&past, law, spec, room, &heads, AGENT));
+    let mut out = holders_at(&past, law, spec, room, &heads, "member", None);
+    out.extend(holders_at(&past, law, spec, room, &heads, AGENT, None));
     if kind_of(law, &|x: &R::Id| g.idx(x).map(|j| g.row(j)), room) == Some(CommunityKind::Infrastructure) {
-        out.extend(members_at(&past, law, spec, room, &heads, NODE));
+        out.extend(holders_at(&past, law, spec, room, &heads, NODE, None));
     }
     // the same roster as [`live_roster`]: less the keys that revoked themselves in the row's own past
     let gone = crate::key_end::revoked_among(c, &out, &p);
@@ -13621,7 +13621,7 @@ fn lone_holder<R: SeatRow, S: CutSpec<R>>(
     duty: &str,
     cache: Option<&MembersAt<R>>,
 ) -> bool {
-    let holds = members_at_with(p, law, spec, obj, heads, duty, cache);
+    let holds = holders_at(p, law, spec, obj, heads, duty, cache);
     // the persons are read over the rows of the act's own past
     let rows: Vec<&R> = if p.row().id() == rid {
         p.rows().collect()
@@ -15711,6 +15711,39 @@ fn agents_at_with<R: SeatRow, S: CutSpec<R>>(
     out
 }
 
+/// **Who holds `scope` over `obj` as row `p.row()` reads it at the `heads` it names**: the seats there ([`members_at`]), less whoever in the row's past has
+/// left, or has laid the seat down, FROM ANY LIVE DEVICE of theirs ([`count_left_by`]). The one reading for the base of a count, for the roster a row reads
+/// ([`members_at_row`]: the call group, an audience) and for the standing of a lone act ([`lone_holder`]). The seats at the heads alone read a leaving as its
+/// signing key's: somebody who left under a second device would still be on the roster. The reference is `seat.holders_at`.
+pub(crate) fn holders_at<R: SeatRow, S: CutSpec<R>>(
+    p: &Past<'_, '_, R>,
+    law: &SeatLaw,
+    spec: &S,
+    obj: &ObjOf<R>,
+    heads: &[R::Id],
+    scope: &str,
+    cache: Option<&MembersAt<R>>,
+) -> BTreeSet<R::Key> {
+    less_left(members_at_with(p, law, spec, obj, heads, scope, cache), p, law, spec, obj, scope)
+}
+
+/// `m`, holders of `scope` over `obj` at the heads row `p.row()` names, less whoever has left in its past ([`holders_at`]).
+fn less_left<R: SeatRow, S: CutSpec<R>>(
+    mut m: BTreeSet<R::Key>,
+    p: &Past<'_, '_, R>,
+    law: &SeatLaw,
+    spec: &S,
+    obj: &ObjOf<R>,
+    scope: &str,
+) -> BTreeSet<R::Key> {
+    if !m.is_empty() {
+        for k in count_left_by(p, law, spec, obj, scope) {
+            m.remove(&k);
+        }
+    }
+    m
+}
+
 /// [`members_at`] of `scope` less the agents at the same heads ([`agents_at_with`]): the keys a count is taken of. Every count of a
 /// room is by person (CC 4.5.13: an agent "has no vote"), so a key whose seat is an agent's is no voice and is not counted over; a
 /// count of a list is by key, less the keys whose place on the list is a machine's. The reference is `seat.counted_keys`.
@@ -15772,13 +15805,7 @@ fn count_members_in<R: SeatRow, S: CutSpec<R>>(
         (None, Some(h)) => h.as_slice(),
         (None, None) => r.head(),
     };
-    let mut mem = persons_at_with(p, law, spec, &over, heads, counted, cache);
-    if !mem.is_empty() {
-        for k in count_left_by(p, law, spec, &over, counted) {
-            mem.remove(&k);
-        }
-    }
-    mem
+    less_left(persons_at_with(p, law, spec, &over, heads, counted, cache), p, law, spec, &over, counted)
 }
 
 /// [`count_left`] for persons ([`left_in_past_by`], [`stay_ended_in_past_by`]): the one reading, for every count and

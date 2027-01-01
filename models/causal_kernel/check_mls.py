@@ -68,6 +68,8 @@ N3 = head("n", BN + ("v1", "v2", "v3"), ("addp",))
 INF = ST.offer("i", "a", ("a",), "founder", "@", "self", cohort_subkind="infrastructure")
 ADDIN = ST.offer("addin", "a", "nn", "node", "i", "group", ("i",), head=("i",), cosigners=("nn", "a"))
 RESIGN = ST.withdraw("wp", "p1", "addp", ("addp",))
+RESIGND = ST.resignation("wd", "d1", "f", ("addp",), ("a3",))                 # p1 leaves under a second device, whose place on p1's list is in the row's past
+WITHD = ST.withdraw("wa", "d1", "addp", ("addp", "a3"))                       # the same, as the withdrawal of the admission
 REMOVE = ST.unseat("x", "a", "p1", "member", "f", "group", ("addp",), head=("addp",), policy="community_remove",
                    cosigners=("b",))
 # d3's revocation names the rows it holds good, `trusted_through` (M10.6): the vouch v3, which the revocation does not have in its past
@@ -157,6 +159,8 @@ MEMBERS = [
                                                           head("n", BN + ("v1", "v2"), ("addp",))], "n", "f", ["d1"]),
     ("a member who resigned, the resignation in the head's past, has no leaves",
      BASE + ALL3 + [RESIGN, head("n", BN + ("v1", "v2", "v3", "wp"), ("addp",))], "n", "f", []),
+    ("a member who resigned under a second device has none either", BASE + ALL3 + [RESIGND, head("n", BN + ("v1", "v2", "v3", "wd"), ("addp",))], "n", "f", []),
+    ("nor one who withdrew the admission under a second device", BASE + ALL3 + [WITHD, head("n", BN + ("v1", "v2", "v3", "wa"), ("addp",))], "n", "f", []),
     ("a member removed, the removal the head: its devices leave",
      BASE + ALL3 + [REMOVE, head("n", BN + ("v1", "v2", "v3", "x"), ("x",))], "n", "f", []),
     ("a head the member is not yet seated at has none of its devices", BASE + ALL3 + [head("n", BN + ("v1", "v2", "v3"),
@@ -275,7 +279,8 @@ def problems():
 
 
 PLANTS = ["ended_machine_leaf", "machine_seat_by_list", "node_leaf", "vouch_unread", "revocation_unread", "withdraw_unread", "supersede_unread", "term_unread",
-          "seat_unread", "not_by_member_unread", "delta_drops_removal", "evicted_by_whole_key"]
+          "seat_unread", "not_by_member_unread", "delta_drops_removal", "evicted_by_whole_key",
+          "s:leaving_at_heads_by_key"]                                         # `s:`: a planted break of seat.py
 
 
 def main():
@@ -285,12 +290,13 @@ def main():
     base = [norm(a) for a in answers()]
     missed = 0
     for name in PLANTS:
-        M.MUT.add(name)
+        mut, m = (ST.MUT, name[2:]) if name.startswith("s:") else (M.MUT, name)
+        mut.add(m)
         try:
             caught = [norm(a) for a in answers()] != base
         finally:
-            M.MUT.discard(name)
-        print("  plant %-22s %s" % (name, "caught" if caught else "NOT CAUGHT"))
+            mut.discard(m)
+        print("  plant %-26s %s" % (name, "caught" if caught else "NOT CAUGHT"))
         missed += not caught
     n = len(MEMBERS) + len(LIVE) + len(DELTA)
     print("RESULT: %s: %d cases, %d of %d planted breaks caught"

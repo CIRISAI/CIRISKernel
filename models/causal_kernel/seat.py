@@ -611,7 +611,7 @@ def stalled_recovery(r, P, past):
     rec = protocol_record(by, r["obj"])
     pr = infrastructure_rule(rec.get("consensus_protocol")) if rec is not None else None
     if pr is None: return None
-    founders = members_at(P, past, r["obj"], r.get("head", ()), "founder") - count_left(P, past, r["obj"], "founder")
+    founders = holders_at(P, past, r["obj"], r.get("head", ()), "founder")
     return "stalled_recovery_needs_bundle" if len(founders) < pr[1] + 1 else None
 
 
@@ -687,8 +687,7 @@ def infra_live(S, obj, at):
     rec = protocol_record(by, obj)
     pr = infrastructure_rule(rec.get("consensus_protocol")) if rec is not None else None
     if pr is None: return None
-    active = members_at(P, past, obj, (obj,) if "live_at_founding" in MUT else (at,), "founder")
-    active = active - count_left(P, past, obj, "founder")
+    active = holders_at(P, past, obj, (obj,) if "live_at_founding" in MUT else (at,), "founder")
     m = pr[1]
     return "live" if len(active) >= m + (0 if "live_at_m" in MUT else 1) else ("stalled", len(active), m)
 def affiliation_removal(r, by):
@@ -1228,7 +1227,7 @@ def recovery_verdict(r, P, past):
     if "recovery_more_unread" not in MUT and (len(r.get("to", ())) != 1 or r.get("consensus_protocol") is not None
                                                or r.get("cosigners")):
         return (False, "recovery_changes_more")
-    founders = members_at(P, past, r["obj"], r.get("head", ()), "founder") - count_left(P, past, r["obj"], "founder")
+    founders = holders_at(P, past, r["obj"], r.get("head", ()), "founder")
     if len(founders) >= pr[1] + 1 and "recovery_stalled_unread" not in MUT: return (False, "not_stalled")
     gid = r.get("bundle")
     g = Rt.grants.get(gid)
@@ -2614,7 +2613,7 @@ def lone_holder(signer, P, past, obj, heads, duty, rid, by_key=False):
     the row names, from any live device (acts_for, the key view read in the row's own past). The lone removal, the
     duty holders' lone acts (quarantine, slash, takedown) and a content withhold are each this reading. MUTATION
     `by_key` (the callers' *_by_key switches): the signer's own key alone."""
-    holds = members_at(P, past, obj, heads, duty)
+    holds = holders_at(P, past, obj, heads, duty)
     return signer in holds if by_key else acts_for(signer, holds, P, obj, past, rid, person=duty == "member")
 
 
@@ -5657,6 +5656,15 @@ def members_at(P, past, obj, heads, scope="member"):
     return frozenset() if Q is None else Q.holders(scope, obj)
 
 
+def holders_at(P, past, obj, heads, scope="member"):
+    """Who holds `scope` over obj as a row whose past is P reads it at the heads it names: the seats there (members_at), less whoever in that past has left, or
+    has laid the seat down, FROM ANY LIVE DEVICE of theirs (count_left, by person). The one reading for the base of a count, for the roster a row reads
+    (members_at_row: the call group, an audience) and for the standing of a lone act (lone_holder). MUTATION leaving_at_heads_by_key: the seats at the heads
+    alone, where a leaving is its signing key's, so somebody who left under a second device is still on the roster."""
+    m = members_at(P, past, obj, heads, scope)
+    return m if not m or "leaving_at_heads_by_key" in MUT else m - count_left(P, past, obj, scope)
+
+
 def placed_at(P, past, obj, heads, scope, kind=None):
     """The holders of `scope` over obj at the heads whose seat is a MACHINE's place: the row that gave the seat is the key's own word of `kind`
     (or of any kind) or has it in its past (KEY_KIND.md 5a to 5c; Seats.placed)."""
@@ -7229,7 +7237,7 @@ def owner_confers(S, node, caller, scope, t=None):
 
 def members_at_row(S, row_id, room):
     """The keys on `room`'s roster at the head of the held row `row_id`: the row's own head and its concluded past, read
-    by members_at, for the `member` seats and the agent seats (TEXT, CC 4.5.13: on the roster for content, wraps and
+    by holders_at, for the `member` seats and the agent seats (TEXT, CC 4.5.13: on the roster for content, wraps and
     audience) and, in an infrastructure community only, the node seats (TEXT CC 4.4.3.19; as shipped, persist
     subject_within_audience). ("wait", id) where the row or a head it names is not held. MUTATIONS members_at_row_self
     (the row itself read as the head), members_at_row_member_only, members_at_row_nodes_anywhere."""
@@ -7241,11 +7249,11 @@ def members_at_row(S, row_id, room):
     if "members_at_row_self" in MUT: heads = (row_id,)
     P = [q for q in S.Cs if q["id"] in S.anc[row_id]]
     past = lambda a, b: a in S.anc[b]
-    out = set(members_at(P, past, room, heads, "member"))
+    out = set(holders_at(P, past, room, heads, "member"))
     if "members_at_row_member_only" in MUT: return frozenset(out)
-    out |= members_at(P, past, room, heads, AGENT)
+    out |= holders_at(P, past, room, heads, AGENT)
     if kind_of(S.by, room) == "infrastructure" or "members_at_row_nodes_anywhere" in MUT:
-        out |= members_at(P, past, room, heads, NODE)
+        out |= holders_at(P, past, room, heads, NODE)
     # the same roster as live_roster: less the keys that revoked themselves in the row's own past
     # (MUTATION members_at_row_revoked_unread)
     if "members_at_row_revoked_unread" in MUT: return frozenset(out)
