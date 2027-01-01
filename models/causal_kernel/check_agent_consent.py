@@ -437,7 +437,7 @@ case("a withdrawal of the agent's seat at self scope: not bound by the room firs
      {"a": ("not_bound", "self")})
 
 
-PLANTS = ["self_bound", "no_seat_bound", "person_seat", "family_unset_acts", "room_unset_not_bound", "head_unset_acts",
+PLANTS = ["self_bound", "no_seat_bound", "person_seat", "family_unset_acts", "room_unset_not_bound", "head_unset_acts", "membership_wire_unread",
           "placed_unset_ok", "unheld_past_read", "exempt_by_kind", "exempt_unplaced", "accept_any", "withdraw_any", "key_rows_any",
           "order_revoked_first", "class_unread", "class_room_always", "owner_unread", "not_owner_revokes", "kowner_at_head", "node_owner_at_head", "kowner_none_permissive", "kowner_unconcluded", "may_wait_any_gap", "order_grant_first", "removed_unread", "no_cite_acts", "subject_unread", "author_unread", "placed_any",
           "placed_room_only", "revocation_unread", "revoked_any_time", "revoked_dated", "revoke_cited_only", "revoke_any_signer",

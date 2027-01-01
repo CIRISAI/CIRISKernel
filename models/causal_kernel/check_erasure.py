@@ -152,6 +152,7 @@ REACH_CASES = [("bytes_and_words", ("erase", B)), ("row", ("erase", RW)), ("noth
 
 PLANTS = [("undecided_erases", "route undecided (a gap): a steward purge refuses"),
           ("none_erases", "route none: a steward purge refuses"),
+          ("purge_bytes_only", "purge route: a steward purge erases the statement"),
           ("unknown_erases", "a family no pattern matches refuses"),
           ("route_gates_withdrawal", "route none with descent row: a withdrawal drops the whole row, the route not read"),
           ("descends_unread", "descent row: a withdrawal drops the whole row"),

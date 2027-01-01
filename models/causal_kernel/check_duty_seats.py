@@ -655,7 +655,7 @@ def founding_hits(plant):
     return hit
 
 
-PLANTS = ("duty_no_member", "duty_revives", "resign_keeps_duty", "member_cut_only", "duty_fold_unread", "holders_unread",
+PLANTS = ("seat_recount_unread", "plain_fold", "duty_no_member", "duty_revives", "resign_keeps_duty", "member_cut_only", "duty_fold_unread", "holders_unread",
           "unsigned_seated", "scope_unread", "member_rule_duty_rooms_only",
           "unsigned_no_map", "duty_gate_off", "duty_gate_wrong_row", "own_duty_ungated", "lone_founder_unread",
           "gate_counted_any_duty", "declared_roster_kept",

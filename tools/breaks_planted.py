@@ -17,9 +17,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # read and planted nowhere since before 0.19.0: each needs a case, or its text taken out. Nothing is added here.
 OPEN = set("""acceptance_key_view_unread ack_reads_void charter_part close_reads_concluded copy_cross_room cut_keeps_voided dissolve_any_heads end_of_ended_seat
 evicted_key_votes fold_off fold_ranked_counted founder_role_survives_leave infra_founder_by_widening join_union landing_only laydown_ack_unread laydown_off_line
-laydown_roster_unread line_after_cut link_person_unread list_row_held lone_any_object lone_any_target lone_joined_unread lone_landing_unread
-membership_wire_unread mutual_evictions_land over_read owed_unplaced plain_fold purge_bytes_only recount_one_pass recount_unread recovery_exempt resignation_bound
-rival_line_unread roster_by_name seat_recount_unread self_removal_as_leave silence_newest_unread twin_withdrawal_unread undeclared_bound_up_front
+laydown_roster_unread link_person_unread list_row_held lone_any_object lone_any_target lone_joined_unread
+mutual_evictions_land over_read owed_unplaced recount_one_pass recount_unread recovery_exempt resignation_bound
+rival_line_unread roster_by_name self_removal_as_leave silence_newest_unread twin_withdrawal_unread undeclared_bound_up_front
 undone_landing_counts window_author_by_key""".split())
 
 
