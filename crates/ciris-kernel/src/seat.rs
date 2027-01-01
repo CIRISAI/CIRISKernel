@@ -14840,7 +14840,7 @@ pub fn merge_concludes<R: SeatRow, S: CutSpec<R>>(p: &Past<'_, '_, R>, law: &Sea
             let ps = Past::new(g, me, &sd);
             let tid = [g.row(t).id().clone()];
             let mut founders = persons_at_with(&pl, law, spec, &obj, &tid, "founder", None);
-            // the tip's departed founders: the count's own reading (count_left), over the tip's side
+            // the tip's departed founders: the count's own reading (count_left_by), over the tip's side
             for k in count_left_by(&ps, law, spec, &obj, "founder") {
                 founders.remove(&k);
             }
@@ -16428,8 +16428,10 @@ fn count_members_in<R: SeatRow, S: CutSpec<R>>(
     mem
 }
 
-/// [`count_left`] for persons ([`left_in_past_by`], [`stay_ended_in_past_by`]): the one reading, for every count and
-/// for a merge tip's departed founders.
+/// The keys a count over `scope` at `obj` leaves out for a leaving in its row's past `p`, read by person
+/// ([`left_in_past_by`]; and for a count over the duty holders, or a family's founder role, which ends with any
+/// leaving of the key, the end of the key's stay as a member, [`stay_ended_in_past_by`]): the one reading, for every
+/// count and for a merge tip's departed founders. The Python twin is `seat.count_left`.
 pub fn count_left_by<R: SeatRow, S: CutSpec<R>>(
     p: &Past<'_, '_, R>,
     law: &SeatLaw,
@@ -16487,35 +16489,6 @@ pub(crate) fn list_revoked_in<'r, R: SeatRow + 'r, S: CutSpec<R>>(
     let ks: BTreeSet<&R::Key> =
         rows.iter().flat_map(|q| core::iter::once(q.signer()).chain(q.cosigners()).chain(q.to())).collect();
     ks.into_iter().filter(|k| revoked_itself(rows.iter().copied(), k) || kv.revoked(k, &ids)).cloned().collect()
-}
-
-/// The keys a count over `scope` at `obj` leaves out for a leaving in its row's past `p`: the leaving of that seat
-/// ([`left_in_past`]), and for a count over the duty holders (or a family's founder role, which ends with any leaving
-/// of the key), the end of the key's stay as a member ([`stay_ended_in_past`]). The one reading, for every count and
-/// for a merge tip's departed founders.
-#[deprecated(note = "reads a leaving by the signing key alone; use `count_left_by`, which reads it by person")]
-#[allow(deprecated)]
-pub fn count_left<R: SeatRow>(p: &Past<'_, '_, R>, law: &SeatLaw, obj: &ObjOf<R>, scope: &str) -> BTreeSet<R::Key> {
-    let mut out = left_in_past(p, obj, scope);
-    // a count over the duty holders: a holder whose own end of its stay as a member is in the row's past
-    let duties: Vec<&str> = match obj {
-        Obj::Row(i) => p.get(i).map_or(Vec::new(), record_duties),
-        Obj::Key(_) => Vec::new(),
-    };
-    // and a family's founder role ends with any leaving of the key (its member seat, or the founding row) in the
-    // row's past, whatever head that row names
-    // (an affiliation's officer role stands on the member seat too: it ends with any leaving of it)
-    let role = match obj {
-        Obj::Row(i) => p.get(i).is_some_and(|g| {
-            (scope == "founder" && g.group_kind().is_some_and(|k| k.as_ref() == "family"))
-                || (scope == OFFICER && g.declared_cohort().is_some_and(|c| c.as_ref() == "affiliations"))
-        }),
-        Obj::Key(_) => false,
-    };
-    if law.is_duty(scope, &duties) || role {
-        out.extend(stay_ended_in_past(p, law, obj));
-    }
-    out
 }
 
 /// Whether `key` is a founder of `obj` at row `at` (a row of `c`), for a family or an infrastructure community
