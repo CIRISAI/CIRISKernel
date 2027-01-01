@@ -6,7 +6,7 @@
 #   A/via, B/via      and a key's own word that the admission names is in its past through another row
 #   B/leave_a, A/leave_r, B/leave_r    and a key's withdrawal of the offer that seats it is a withdrawal of its acceptance, or a resignation
 #
-#     python3 -I check_shapes.py      exit 1 on any difference
+#     python3 -I check_shapes.py [--list]      exit 1 on any difference, and on any row of the tables that no shape names
 #
 # A first version: three checks, one act at a time, the answers each check already asks. A difference is a finding, or the two shapes are not one act;
 # which of the two is settled by reading, never by leaving the case out without a word.
@@ -128,8 +128,84 @@ def then(f, g):
     return h
 
 
-SHAPES = (("A", shape_A), ("B", shape_B), ("A/via", then(shape_A, via)), ("B/via", then(shape_B, via)),
-          ("B/leave_a", then(shape_B, leave_a)), ("A/leave_r", then(shape_A, leave_r)), ("B/leave_r", then(shape_B, leave_r)))
+# ---- the shapes, drawn from the pinned tables ------------------------------------------------------------------------------------------------
+# The list of shapes is not written here. It is drawn from data/governance_policy_acts.tsv: an admission that the act's row lets take more than one policy
+# (choice `row`) has one shape for each policy the row lists, and the rewrite of a policy is the one entry of POLICY_SHAPE below. A policy of such a row that
+# POLICY_SHAPE does not hold is a shape nobody wrote: an error. The shapes built on those (a word through another row, a leaving) are drawn on each of them.
+# What a shape names is then every row of the tables it exercises (`tokens`), and a row of the tables that no shape names is an error (`uncovered`).
+POLICY_SHAPE = {"cosigned_act": ("A", shape_A), "community_invite": ("B", shape_B)}
+SHAPE_ACT = ("admit", ROSTER, "community")          # the act, the scopes and the room kind the rewrites above read (admissions())
+LEAVE_FAMILY = ("membership:{stage}", ("membership-change", "membership-reply"))   # the rows a leaving withdraws, resigns or answers
+
+
+def root():
+    return os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+
+def acts_rows():
+    return ST.acts_rows(os.path.join(root(), "data", "governance_policy_acts.tsv"))
+
+
+def family_rows():
+    import json
+    return {r["family"]: r for r in json.load(open(os.path.join(root(), "data", "family_model.json"), encoding="utf-8"))["rows"]}
+
+
+def policies_of(cell):
+    return [p for p in cell.replace("&", "|").split("|") if p]
+
+
+def universe(acts=None, fams=None):
+    """Every row of the tables a shape may name, as tokens: ("act", act, scope, kind), ("policy", act, scope, kind, policy), ("family", family) for each family
+    an act signs (the `families` cell), and ("member", family, name) for each rule and each member of that family's body."""
+    acts = acts_rows() if acts is None else acts
+    fams = family_rows() if fams is None else fams
+    out = set()
+    for r in acts:
+        a = (r["act"], r["scope"], r["community_kind"])
+        out.add(("act",) + a)
+        for p in policies_of(r["policy"]): out.add(("policy",) + a + (p,))
+        for f in r["families"].split("|"):
+            if f in ("", "\u2014"): continue
+            out.add(("family", f))
+            body = ((fams.get(f) or {}).get("body") or {}).get("value") or {}
+            for m in body.get("rules") or (): out.add(("member", f, m))
+            for m in body.get("members") or (): out.add(("member", f, m["member"]))
+    return out
+
+
+def drawn_shapes(acts=None):
+    """(the shapes, the errors): the base shapes drawn from the acts table, and on each of them the shapes built on it. `tokens` maps a shape to the rows of the
+    tables it names."""
+    acts = acts_rows() if acts is None else acts
+    errors, base, tokens = [], [], {}
+    for r in acts:
+        if r["act"] != SHAPE_ACT[0] or r["scope"] not in SHAPE_ACT[1] or r["community_kind"] != SHAPE_ACT[2] or r["choice"] != "row": continue
+        for p in policies_of(r["policy"]):
+            if p not in POLICY_SHAPE:
+                errors.append("the act row %s/%s/%s lists the policy %s and no shape is written for it" % (r["act"], r["scope"], r["community_kind"], p)); continue
+            name, f = POLICY_SHAPE[p]
+            if name not in [b[0] for b in base]: base.append((name, f))
+            t = tokens.setdefault(name, set())
+            t.add(("act", r["act"], r["scope"], r["community_kind"])); t.add(("policy", r["act"], r["scope"], r["community_kind"], p))
+            t.add(("family", LEAVE_FAMILY[0]))
+            for m in LEAVE_FAMILY[1]: t.add(("member", LEAVE_FAMILY[0], m))
+    shapes = list(base)
+    built = dict(tokens)
+    for name, f in base:
+        shapes.append((name + "/via", then(f, via))); built[name + "/via"] = tokens[name]
+    for name, f in base:
+        if name == "B": shapes.append(("B/leave_a", then(f, leave_a))); built["B/leave_a"] = tokens[name]
+        shapes.append((name + "/leave_r", then(f, leave_r))); built[name + "/leave_r"] = tokens[name]
+    return shapes, built, errors
+
+
+def uncovered(built, acts=None, fams=None):
+    named = set().union(*built.values()) if built else set()
+    return sorted(universe(acts, fams) - named)
+
+
+SHAPES, TOKENS, SHAPE_ERRORS = drawn_shapes()
 
 
 def sets():
@@ -138,6 +214,34 @@ def sets():
     yield "key_kind, places", [(n, rows, lambda r, w=w: dict(KK.place_view(r, False, w)), dict(w)) for n, rows, w in KK.PLACE_CASES if not any(a == "owner" for a, _ in w)]
     yield "agent_seat", [(c[0], c[1], lambda rows, c=c: AS.answers((c[0], rows) + tuple(c[2:])), AS.want(c)) for c in AS.CASES]
 
+
+def coverage_report(full):
+    """Print what the shapes name of the tables. Returns the number of problems: each policy with no shape, each shape that rewrote nothing in the scenes
+    (RAN, filled by the run), and each row of the tables that no shape names (grouped, and listed with --list)."""
+    bad = len(SHAPE_ERRORS)
+    for e in SHAPE_ERRORS: print("     ERROR", e)
+    for shape, _ in SHAPES:
+        if not RAN.get(shape): print("     ERROR the shape %s rewrote no case in any scene: what it names is not exercised" % shape); bad += 1
+    left = uncovered(TOKENS)
+    by = {}
+    for t in left: by.setdefault(t[0], []).append(t)
+    uni = universe()
+    print("the tables name %d rows (%d acts, %d act-and-policy pairs, %d families, %d members of families); the shapes name %d of them; %d are named by no shape:" % (
+        len(uni), sum(1 for t in uni if t[0] == "act"), sum(1 for t in uni if t[0] == "policy"), sum(1 for t in uni if t[0] == "family"),
+        sum(1 for t in uni if t[0] == "member"), len(uni) - len(left), len(left)))
+    for k in ("act", "policy", "family", "member"): print("     ERROR no shape names %3d of kind %s" % (len(by.get(k, ())), k))
+    if full:
+        for t in left: print("     ERROR not named:", " / ".join(t))
+    elif left: print("     (--list prints each of them)")
+    bad += len(left)
+    planted = uncovered(TOKENS, [dict(act="planted", scope="x", community_kind="community", policy="p_new", choice="fixed", families="planted:{row}")])
+    if ("policy", "planted", "x", "community", "p_new") not in planted or ("family", "planted:{row}") not in planted:
+        print("     ERROR a row planted in the tables is not reported"); bad += 1
+    else: print("     a row planted in the tables is reported as named by no shape (the check sees a new row)")
+    return bad
+
+
+RAN = {}
 
 if __name__ == "__main__":
     t0 = time.time(); total = nd = 0
@@ -156,8 +260,10 @@ if __name__ == "__main__":
                     if isinstance(want, dict) and isinstance(got, dict): got = {k: (got.get(k), v) for k, v in want.items() if got.get(k) != v}
                     elif isinstance(want, tuple) and isinstance(got, tuple): got = [(g, w) for g, w in zip(got, want) if g != w]
                     diff.append((name, got))
-            total += ran; nd += len(diff)
+            total += ran; nd += len(diff); RAN[shape] = RAN.get(shape, 0) + ran
             if ran or diff: print("%-30s %-10s %3d rewritten, %3d the same, %d differ" % (title, shape, ran, same, len(diff)), flush=True)
             for n, g in diff[:8]: print("     DIFF", n[:170], "| (got, wanted)", str(g)[:260], flush=True)
-    print("RESULT: %s: %d rewritten cases, %d differ, %.0f s" % ("ok" if not nd else "%d problems" % nd, total, nd, time.time() - t0))
+    report = coverage_report("--list" in sys.argv)
+    nd += report
+    print("RESULT: %s: %d rewritten cases, %d differ, %d problems of coverage, %.0f s" % ("ok" if not nd else "%d problems" % nd, total, nd - report, report, time.time() - t0))
     sys.exit(1 if nd else 0)
