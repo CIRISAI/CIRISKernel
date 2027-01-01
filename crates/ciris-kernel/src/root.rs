@@ -1953,6 +1953,13 @@ where
         self.live(hs.iter().flat_map(|t| self.fold(core::slice::from_ref(t)).0))
     }
 
+    /// Each live holder key of the bundles in force `hs` ([`Root::halters`]), with the holder it speaks for (the keys of one holder are one, as in
+    /// [`Root::majority_at_each`]). The answer to "whose key is this, and who is owed a drill" (CC 4.2.1.1, H13).
+    pub(crate) fn halter_holders(&self, hs: &[B::Id]) -> BTreeMap<B::Key, B::Key> {
+        let idn = self.holder_ident(hs);
+        self.halters(hs).into_iter().map(|k| (k.clone(), Self::find_in(&idn, &k))).collect()
+    }
+
     /// The key fires a halt for the reader at the heads `hs`: a live holder of any bundle in force, or a double signer there.
     pub(crate) fn fires(&self, k: &B::Key, hs: &[B::Id], rd: &Reader<B::Id, B::Key>) -> bool {
         let held = self.halters(hs);

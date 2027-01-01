@@ -3715,7 +3715,7 @@ plant "halt: one voice is a majority (one_voice)" src/root.rs '2 * n > live.len(
 plant "halt: a majority at one side is enough (one_tip)" src/root.rs '&& hs.iter().all(|t| {
                 let listed' '&& hs.iter().any(|t| {
                 let listed'
-plant "halt: a row over a replaced bundle counts (head_unread)" src/accord_halt.rs '        if !same {' '        if false && !same {'
+plant "halt: a row over a replaced bundle counts (head_unread)" src/accord_halt.rs 'if !same {' 'if false && !same {'
 plant "halt: a lifecycle row counts for any halt (any_target)" src/accord_halt.rs 'l.kind == kind && l.halt == id' 'l.kind == kind && (true || l.halt == id)'
 plant "halt: a row once counted is counted again (recount)" src/accord_halt.rs '        if l.counted.is_some() {' '        if false && l.counted.is_some() {'
 plant "halt: a resumption held before its halt does not hold it (resumption_held_unread)" src/accord_halt.rs '        if self.counted_for(h, Lifecycle::Active).next().is_some() {' '        if h.latch.is_some() && self.counted_for(h, Lifecycle::Active).next().is_some() {'
@@ -3729,6 +3729,49 @@ plant "halt: a holder removed since ends the latch (removed_unlatches)" src/acco
         if self.counted_for(h, Lifecycle::Confirmed)'
 plant "halt: only the first halt pauses (one_latch)" src/accord_halt.rs '.filter(|(_, s)| s.pauses()).collect()' '.filter(|(_, s)| s.pauses()).take(1).collect()'
 plant "halt: the shorter fuse of two siblings (shorter_fuse)" src/root.rs 'hs.iter().map(of).max()' 'hs.iter().map(of).min()'
+
+# the notify and the drill (ACCORD_HALT.md H12, H13): the plants of check_accord_halt.py, caught by the_notify_and_the_drill
+plant "drill: a second row of another kind counts (replay_any_kind)" src/accord_halt.rs 'e.kind == r.kind && (e.invocation_id' '(e.invocation_id'
+plant "drill: a second row is replayed for ever (replay_forever)" src/accord_halt.rs '&& r.at <= e.valid_until' '&& (true || r.at <= e.valid_until)'
+plant "drill: a second row is read by the id alone (replay_id_only)" src/accord_halt.rs ' || e.nonce == r.nonce)' ')'
+plant "drill: a second row is read by the nonce alone (replay_nonce_only)" src/accord_halt.rs '(e.invocation_id == r.invocation_id || e.nonce' '(e.nonce'
+plant "drill: a second row opens a window (replay_chain)" src/accord_halt.rs 'out.insert(r.id.clone());
+            continue;' 'out.insert(r.id.clone());'
+plant "drill: a halt row can be a second row (replay_halts)" src/accord_halt.rs 'r.kind != InvocationKind::Constitutional
+' 'true
+'
+plant "drill: rows are read in the order of their ids (order_by_id)" src/accord_halt.rs 'order.sort_by_key(|r| r.seq);' 'order.sort_by_key(|r| r.id.clone());'
+plant "drill: the window is the later row's (second_window)" src/accord_halt.rs 'r.at <= e.valid_until' 'r.at <= r.valid_until'
+plant "drill: a notify counts as a drill (notify_counts)" src/accord_halt.rs 'r.kind == InvocationKind::Drill &&' 'r.kind != InvocationKind::Constitutional &&'
+plant "drill: a second row counts as a drill (replayed_counts)" src/accord_halt.rs '!gone.contains(&r.id)' '(gone.is_empty() || true)'
+plant "drill: one drill clears every holder (any_drill_clears)" src/accord_halt.rs '        owed.difference(&done)' '        if !done.is_empty() {
+            return Vec::new();
+        }
+        owed.difference(&done)'
+plant "drill: a holder is a key (by_key_drill)" src/accord_halt.rs 'seated.values().collect()' 'seated.keys().collect()'
+plant "drill: only the first bundle in force is asked (one_tip_drill)" src/accord_halt.rs 'halter_holders(&self.heads)' 'halter_holders(&self.heads[..self.heads.len().min(1)])'
+plant "drill: a drill under a key no bundle seats counts (left_key_counts)" src/accord_halt.rs '.filter_map(|r| seated.get(&r.signer))' '.map(|r| seated.get(&r.signer).unwrap_or(&r.signer))'
+
+# emergency relief and lasting settings (MESH_CONFIG.md): the plants of check_mesh_config.py, caught by tests/mesh_config.rs. The plants of the count
+# (head_unread, one_tip) are those of the life of a halt above: one reading of the count serves both (accord_halt::count_over, root::majority_at_each).
+plant "mesh: a key outside the registry is kept (unknown_key_kept)" src/mesh_config.rs 'else { return State::Refused }' 'else { return State::Stands }'
+plant "mesh: a value that lets more flow stands (expand_unread)" src/mesh_config.rs 'if !self.default_of(en)' 'if false && !self.default_of(en)'
+plant "mesh: a relief may last for ever (ttl_unread)" src/mesh_config.rs '*u <= r.asserted_at.saturating_add(EMERGENCY_TTL_MS)' 'true'
+plant "mesh: a value outside the range stands (range_unread)" src/mesh_config.rs 'if !en.in_range(r.value) {' 'if false && !en.in_range(r.value) {'
+plant "mesh: a root not accepted counts (edge_unread)" src/mesh_config.rs '.filter(|l| l.accepted)' '.filter(|_| true)'
+plant "mesh: a stranger relieves (stranger_relieves)" src/mesh_config.rs 'r.signer.as_ref().and_then(|s| seated.get(s)) else { return State::NotHolder }' 'r.signer.as_ref().map(|s| seated.get(s).unwrap_or(s)) else { return State::NotHolder }'
+plant "mesh: a relief over a bundle not in force stands (head_unread_relief)" src/mesh_config.rs 'if !r.heads.iter().any(|h| tips.contains(h)) {' 'if false && !r.heads.iter().any(|h| tips.contains(h)) {'
+plant "mesh: a relief never ends (no_expiry)" src/mesh_config.rs 'if self.now >= until {' 'if false && self.now >= until {'
+plant "mesh: another holder's earlier relief blocks (other_holder_blocks)" src/mesh_config.rs 'e.signer.as_ref().and_then(|s| seated.get(s)) == Some(me)' 'true'
+plant "mesh: a holder is a key (by_key_holder)" src/mesh_config.rs 'e.signer.as_ref().and_then(|s| seated.get(s)) == Some(me)' 'e.signer == r.signer'
+plant "mesh: an earlier relief at the same instant blocks (tie_blocks)" src/mesh_config.rs 'e.asserted_at < r.asserted_at' 'e.asserted_at <= r.asserted_at'
+plant "mesh: a relief that concluded nothing is in force (void_in_force)" src/mesh_config.rs 'matches!(done.get(&e.id), Some(State::Stands) | Some(State::Expired))' 'done.contains_key(&e.id)'
+plant "mesh: the earlier relief blocks for ever (window_unread)" src/mesh_config.rs 'e.valid_until.map_or(false, |u| r.asserted_at < u)' 'true'
+plant "mesh: the least restrictive value rules (least_restrictive)" src/mesh_config.rs 'Flow::Higher => vals.min()' 'Flow::Higher => vals.max()'
+plant "mesh: the first row rules (first_wins)" src/mesh_config.rs '.map(|r| r.value);' '.map(|r| r.value).take(1);'
+plant "mesh: a key with no consumer is reported as taken (unconsumed_taken)" src/mesh_config.rs 'Some(v) if self.consumes.contains(key)' 'Some(v) if true || self.consumes.contains(key)'
+plant "mesh: a key with no consumer has its value applied (unconsumed_applied)" src/mesh_config.rs '_ => Setting { value: default, taken: false },' 'Some(v) => Setting { value: Some(v), taken: false },
+            _ => Setting { value: default, taken: false },'
 
 # a key's kind across its records (0.15.1), caught by tests/key_kind.rs (fixture key_kind.json, check_key_kind.py)
 plant "kind: the owner reading ignores a machine's word" src/seat.rs '    registered && !bound && !machine

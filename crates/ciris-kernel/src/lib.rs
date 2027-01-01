@@ -89,6 +89,7 @@ pub mod layers;
 pub mod line;
 pub mod location;
 pub mod manifest;
+pub mod mesh_config;
 pub mod mls;
 pub mod moderation;
 pub mod one_chat;
