@@ -609,8 +609,21 @@ fn voice_of_key_at_row<R: WindowRow, S: CutSpec<R>>(
     // a key that a row in `r`'s own past has seated in this room as a machine signs `r` as itself (`KEY_KIND.md` 5b): the seating is
     // read like an end, at the row's past and nowhere else, so a seating that arrives later takes no voice from a row already signed
     let near: Vec<&R> = rows.iter().copied().filter(|q| q.id() == r.id() || past(q.id(), r.id())).collect();
-    let at_r = seat::Persons::over(&rs, law, spec, Some(obj), kv).with_seats(&near, law, spec, obj);
+    let at_r = seat::Persons::over(&rs, law, spec, Some(obj), kv).seen(&near, law, spec, obj, Some(r));
     at_r.voice(k).ok_or_else(|| k.clone())
+}
+
+/// Row `r`'s signer signs it in room `obj` as a machine the room has seated ([`seat::machine_seated_in`] over `r`'s own past).
+fn machine_signs<R: WindowRow, S: CutSpec<R>>(
+    r: &R,
+    rows: &[&R],
+    past: &dyn Fn(&R::Id, &R::Id) -> bool,
+    law: &SeatLaw,
+    spec: &S,
+    obj: &ObjOf<R>,
+) -> bool {
+    let near: Vec<&R> = rows.iter().copied().filter(|q| q.id() == r.id() || past(q.id(), r.id())).collect();
+    seat::machine_seated_in(&near, law, spec, obj, r.signer())
 }
 
 /// Whether the signer of row `r` is one of the seated `ms` of a count over `obj`: by key over a device list or a voice's key
@@ -623,6 +636,7 @@ fn seated<R: WindowRow, S: CutSpec<R>>(
     law: &SeatLaw,
     spec: &S,
     ms: &BTreeSet<R::Key>,
+    duty: &BTreeSet<R::Key>,
     obj: &ObjOf<R>,
 ) -> bool {
     let kv = spec.key_view().unwrap_or(crate::key_end::none());
@@ -633,6 +647,10 @@ fn seated<R: WindowRow, S: CutSpec<R>>(
     let pl = seat::Persons::over(&links, law, spec, Some(obj), kv);
     if pl.keys() {
         return ms.contains(r.signer());
+    }
+    // a key the room has seated as a machine sits there by a duty it holds itself (`duty`, of the seats `ms`) and by no member's seat, also one that names it
+    if machine_signs(r, rows, past, law, spec, obj) {
+        return duty.contains(r.signer()) && voice_at_row(r, rows, past, law, spec, obj).is_ok();
     }
     match voice_at_row(r, rows, past, law, spec, obj) {
         Ok(me) => pl.base(ms).contains(&me),
@@ -673,7 +691,7 @@ fn table_outcome<R: WindowRow, S: CutSpec<R>, D>(
     let ends: Vec<&R> = x.rows.iter().copied().filter(|q| is_end(q)).collect();
     let links: Vec<&R> = x.rows.iter().copied().filter(|q| !is_end(q) && q.self_revocation().is_none()).collect();
     // a key that a row has seated in this room as a machine signs here as itself, whatever list names it (`KEY_KIND.md` 5b;
-    // [`seat::Persons::with_seats`]). The seating is read like an end, at the past of the row the voice is on (`voice_on`), so an
+    // [`seat::machine_seated_in`]). The seating is read like an end, at the past of the row the voice is on (`voice_on`), so an
     // answer signed before the seating stands. The bases are read by the list: a seat such a key holds is its person's
     let pp = seat::Persons::over(&links, x.law, x.spec, Some(&x.obj), kv);
     let at_row: core::cell::RefCell<BTreeMap<Vec<R::Id>, alloc::rc::Rc<seat::Persons<'_, R>>>> = Default::default();
@@ -703,11 +721,17 @@ fn table_outcome<R: WindowRow, S: CutSpec<R>, D>(
         seated_memo.borrow_mut().insert(key, b);
         b
     };
+    // the answers of a key the room has seated as a machine: no voice of a count, and none of a member's; a duty it holds itself speaks
+    let machines: BTreeSet<R::Key> =
+        answers.iter().filter(|a| seated_at(a.id(), a.signer())).map(|a| a.signer().clone()).collect();
     let voice_on = |rid: &R::Id, k: &R::Key| -> Option<R::Key> {
-        match persons_at(rid).voice(k) {
+        let v = match persons_at(rid).voice(k) {
             Some(p) if p != *k && seated_at(rid, k) => Some(k.clone()),
             v => v,
-        }
+        };
+        // a row that states an author other than who its signer signs as is nobody's ([`SeatRow::author`])
+        let stated = by_id.get(rid).filter(|r| !pp.keys() && r.signer() == k).and_then(|r| r.author());
+        v.filter(|v| stated.is_none_or(|a| a == v))
     };
     // a family's lone admission: the others are the members but the PROPOSER'S PERSON, whichever of their keys signed the proposal
     // (CC 3.3.4, "any other member")
@@ -815,11 +839,11 @@ fn table_outcome<R: WindowRow, S: CutSpec<R>, D>(
         }
         // a count (a fraction, a floor) leaves the agents out; a clause one holder's act resolves reads them
         let keys = if cl.how == How::One { held(&cl.over) } else { base(&cl.over) };
+        let machine_out = cl.how != How::One || !matches!(cl.over, Base::Scope(_));
+        let voice = |s: &R::Key| keys.contains(s) && !(machine_out && machines.contains(s));
         let yes = said
             .iter()
-            .filter(|(s, v)| {
-                **v == cl.value && (keys.contains(*s) || (floor && tv.contains(*s) && cl.value == "approve"))
-            })
+            .filter(|(s, v)| **v == cl.value && (voice(s) || (floor && tv.contains(*s) && cl.value == "approve")))
             .count();
         // CC 4.5.13: two comparisons (strictly more than a fraction, at least a fraction), each read by the
         // seat's count, with a floor in voices and a choice of base
@@ -835,7 +859,7 @@ fn table_outcome<R: WindowRow, S: CutSpec<R>, D>(
             &How::More(num, den) => more(num, den, n),
             &How::MoreAtLeast(num, den, least) => more(num, den, n) && y >= least as u128,
             How::MoreOfVoted(num, den, least, against) => {
-                let no = said.iter().filter(|(s, v)| *v == against && keys.contains(*s)).count();
+                let no = said.iter().filter(|(s, v)| *v == against && voice(s)).count();
                 more(*num, *den, y + no as u128) && y >= *least as u128
             }
             How::One => seat::met_wide(Some(Policy::One), y, n, None),
@@ -932,11 +956,34 @@ pub fn unwithdrawn<'r, R: SeatRow>(
     words: &BTreeSet<&str>,
     says: impl Fn(&R) -> Option<&str>,
 ) -> Vec<&'r R> {
-    let wd: BTreeSet<(&R::Id, &R::Key)> = own_withdrawals(rows.iter().copied());
+    unwithdrawn_by(answers, rows, words, says, &|w, a| w.signer() == a.signer())
+}
+
+/// [`unwithdrawn`], `mine(w, a)` saying whether withdrawal `w` is by the party that signed answer `a`: in a room any live device of its person
+/// ([`seat::same_author`]), and never a key the room has seated as a machine for a person's answer.
+fn unwithdrawn_by<'r, R: SeatRow>(
+    answers: Vec<&'r R>,
+    rows: &[&R],
+    words: &BTreeSet<&str>,
+    says: impl Fn(&R) -> Option<&str>,
+    mine: &dyn Fn(&R, &R) -> bool,
+) -> Vec<&'r R> {
     answers
         .into_iter()
-        .filter(|a| !says(*a).is_some_and(|v| words.contains(v)) || !wd.contains(&(a.id(), a.signer())))
+        .filter(|a| {
+            let back = |w: &&R| w.seat_kind() == SeatKind::Withdraw && w.target() == Some(a.id()) && mine(w, a);
+            !says(*a).is_some_and(|v| words.contains(v)) || !rows.iter().any(|w| back(w))
+        })
         .collect()
+}
+
+/// The seats `ms` of scope `scope` that are a duty's, which the very key that holds one uses; a member's or a founder's are a person's (`none`).
+fn duties<'s, K>(scope: &str, ms: &'s BTreeSet<K>, none: &'s BTreeSet<K>) -> &'s BTreeSet<K> {
+    if matches!(scope, "member" | "founder") {
+        none
+    } else {
+        ms
+    }
 }
 
 fn says_of<R: WindowRow>(a: &R) -> Option<&str> {
@@ -1092,11 +1139,11 @@ fn rule_with<R: WindowRow, S: CutSpec<R>>(
             Some(o) => o,
             None => &w.counted,
         };
-        let ms = members_in(&rows, &past, law, spec, &obj, r.head(), scope);
+        let (ms, none) = (members_in(&rows, &past, law, spec, &obj, r.head(), scope), BTreeSet::new());
         // any counted signer of the opener seated there opens it: who is presented as its signer changes nothing (G2)
         let any = proposers(r).iter().any(|k| k != r.signer() && ms.contains(k))
             && seat::Persons::over(&rows, law, spec, Some(&obj), crate::key_end::none()).keys();
-        return Some(Ok(any || seated(r, &rows, &past, law, spec, &ms, &obj)));
+        return Some(Ok(any || seated(r, &rows, &past, law, spec, &ms, duties(scope, &ms, &none), &obj)));
     }
     let Some(o) = r.of().and_then(|o| p.get(o)) else { return Some(Ok(false)) };
     // a family's lone admission (CC 3.3.4): the receipt and the landing of a membership proposal over a family are judged
@@ -1145,7 +1192,8 @@ fn rule_with<R: WindowRow, S: CutSpec<R>>(
     } else {
         members_in(&rows, &past, law, spec, &obj, o.head(), &w.concluder)
     };
-    if !seated(r, &rows, &past, law, spec, &concluders, &obj) {
+    let none = BTreeSet::new();
+    if !seated(r, &rows, &past, law, spec, &concluders, duties(&w.concluder, &concluders, &none), &obj) {
         return Some(Ok(false));
     }
     // the author of the act, as a person with all its devices (a key alone over a count of keys)
@@ -1175,11 +1223,12 @@ fn rule_with<R: WindowRow, S: CutSpec<R>>(
         return Some(Ok(false));
     }
     let answers: Vec<&R> = voices_of(
-        unwithdrawn(
+        unwithdrawn_by(
             rows.iter().copied().filter(|q| q.win_kind() == Some(WinKind::Answer) && q.of() == Some(o.id())).collect(),
             &rows,
             &x.ballot_words(),
             says_of,
+            &|w, a| seat::same_author(&rows, &past, law, spec, w, a),
         ),
         &x.opener_signers,
         &past,
@@ -1639,11 +1688,15 @@ fn outcome_core<R: WindowRow, S: CutSpec<R>, D>(
         gone.iter().any(|(ks, x)| !on.contains(x) && ks.contains(g.row(r).signer()) && !g.in_past(r, *x))
     };
     let late = |r: usize| late_but(r, &BTreeSet::new());
-    let mut voters = x.base(&Base::All);
-    voters.extend(x.held(&Base::Scope("moderate".into())));
+    // the voters that vote by a key of their own, a duty's or the target's: [`seated`]
+    let mut duty_voters = x.held(&Base::Scope("moderate".into()));
     if w.target_votes {
-        voters.extend(WindowRow::target_key(p).cloned());
+        duty_voters.extend(WindowRow::target_key(p).cloned());
     }
+    let mut voters = x.base(&Base::All);
+    voters.extend(duty_voters.iter().cloned());
+    // an answer is taken back by the party that signed it, from any live device of a person
+    let taken_by = |w: &R, a: &R| seat::same_author(x.rows, x.past, law, spec, w, a);
     if ls.is_empty() {
         // no landing has concluded: a count that is met needs no clock and no concluder, so the table's at-once
         // outcome over the answers held is the outcome; short of it the window is open
@@ -1655,7 +1708,7 @@ fn outcome_core<R: WindowRow, S: CutSpec<R>, D>(
             .map(|r| g.row(r))
             .collect();
         let counted: Vec<&R> = c.cs().iter().copied().filter(|&r| !late(r)).map(|r| g.row(r)).collect();
-        let held = unwithdrawn(held, &counted, &x.ballot_words(), says_of);
+        let held = unwithdrawn_by(held, &counted, &x.ballot_words(), says_of, &taken_by);
         let got =
             table_outcome(&x, WindowRow::target_key(p), &voices_of(held, &x.opener_signers, &past, &w), &[], false);
         return (if got == "open" { Outcome::Open } else { Outcome::Landed(got) }, Vec::new());
@@ -1676,7 +1729,7 @@ fn outcome_core<R: WindowRow, S: CutSpec<R>, D>(
             .filter(|r| {
                 r.win_kind() == Some(WinKind::Answer)
                     && r.of() == Some(p.id())
-                    && seated(*r, x.rows, x.past, law, spec, &voters, &x.obj)
+                    && seated(*r, x.rows, x.past, law, spec, &voters, &duty_voters, &x.obj)
             })
             .collect();
         let Some(rec) = lr.receipt().and_then(|x| g.idx(x)) else {
@@ -1712,7 +1765,12 @@ fn outcome_core<R: WindowRow, S: CutSpec<R>, D>(
         answers.extend(ans);
         // a withdrawal of a ballot concurrent with the landing is recounted with it, as an answer is
         let wrows: Vec<&R> = mine.iter().chain(&conc).map(|&q| g.row(q)).collect();
-        let answers = voices_of(unwithdrawn(answers, &wrows, &x.ballot_words(), says_of), &x.opener_signers, &past, &w);
+        let answers = voices_of(
+            unwithdrawn_by(answers, &wrows, &x.ballot_words(), says_of, &taken_by),
+            &x.opener_signers,
+            &past,
+            &w,
+        );
         // a landing or receipt with no instant has not elapsed; otherwise the caller says whether the window's length
         // has passed, and where it cannot, the landing concluded by its count (the day has not passed) where that count was
         // met over its own past, and by time (the day has passed) where it was not
@@ -1725,7 +1783,7 @@ fn outcome_core<R: WindowRow, S: CutSpec<R>, D>(
                 None => {
                     let rows_past: Vec<&R> = mine.iter().map(|&q| g.row(q)).collect();
                     let seen = voices_of(
-                        unwithdrawn(in_past, &rows_past, &x.ballot_words(), says_of),
+                        unwithdrawn_by(in_past, &rows_past, &x.ballot_words(), says_of, &taken_by),
                         &x.opener_signers,
                         &past,
                         &w,
@@ -1814,7 +1872,7 @@ fn lone_concluder<R: WindowRow, S: CutSpec<R>>(
 ) -> bool {
     let ms =
         members_in_scopes_with(rows, past, law, spec, obj, o.head(), &["member"], Some(memo)).pop().unwrap_or_default();
-    seated(r, rows, past, law, spec, &ms, obj)
+    seated(r, rows, past, law, spec, &ms, &BTreeSet::new(), obj)
         && voice_at_row(r, rows, past, law, spec, obj) == voice_at_row(o, rows, past, law, spec, obj)
 }
 
@@ -1868,11 +1926,12 @@ fn lone_rule<R: WindowRow, S: CutSpec<R>>(
     };
     // a withdrawn objection still stops the proposal: only a ballot is withdrawn, and this table has none
     let answers: Vec<&R> = voices_of(
-        unwithdrawn(
+        unwithdrawn_by(
             rows.iter().copied().filter(|q| q.win_kind() == Some(WinKind::Answer) && q.of() == Some(o.id())).collect(),
             rows,
             &x.ballot_words(),
             says_of,
+            &|w, a| seat::same_author(rows, past, law, spec, w, a),
         ),
         &x.opener_signers,
         past,
@@ -2028,7 +2087,7 @@ pub(crate) fn lone_reason<R: WindowRow, S: CutSpec<R>>(
     };
     let sc = seat::concluded_in(spec.order(), refs.iter().copied());
     let mem: BTreeSet<R::Key> = Seats::build_lone(&sc, law, spec, memo).holders("member", &obj, None);
-    if !seated(o, &refs, &past, law, spec, &mem, &obj) {
+    if !seated(o, &refs, &past, law, spec, &mem, &BTreeSet::new(), &obj) {
         return Some(LoneReason::ProposerGone);
     }
     if mem.contains(k) {
