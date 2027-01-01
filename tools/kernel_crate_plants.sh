@@ -3958,7 +3958,7 @@ plant 'public door: a room whose record is refused counts every consent (public_
 }
 
 /// Offer `o` is an admission'
-plant 'public door: the host'\''s facts of the key are not asked (joiner_any_node)' src/seat.rs 'acceptance_counts(reading, &spec.joiner_nodes(key)) == Acceptance::Counts' 'acceptance_counts(reading, &[JoinerNode { live: true, owner_binding: true, placed: Some(crate::audience::Placement::Commons) }]) == Acceptance::Counts'
+plant 'public door: the host'\''s facts of the key are not asked (joiner_any_node)' src/seat.rs 'acceptance_counts(reading, &spec.joiner_nodes(key)) == Acceptance::Counts' 'acceptance_counts(reading, &[crate::public_rooms::JoinerNode { live: true, owner_binding: true, placed: Some(crate::audience::Placement::Commons) }]) == Acceptance::Counts'
 plant 'public door: a founding record that states private seating and a public reading stands (declaration_pair_unread)' src/seat.rs '        declaration(&record_version(r, true), None)' '        Declared::Stands'
 plant 'public door: a later version that states another subkind concludes (declaration_later_unread)' src/seat.rs '        declaration(&record_version(r, false), Some(&record_version(first, true)))' '        Declared::Stands'
 plant 'public door: a later version of a record is not asked (founding_refusal)' src/seat.rs '        return if record { public_declaration(get, r) } else { None };' '        return None;'

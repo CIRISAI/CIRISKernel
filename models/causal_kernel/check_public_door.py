@@ -14,6 +14,7 @@ check_public_door.py: the two places where the seat rule ASKS `public_rooms` (PU
 Every case is read in every arrival order of its rows. Planted breaks (MUT of seat.py and of public_rooms.py), each of which must
 change a case:
     public_consent_unread, joiner_door_unread, joiner_signature_unread, declaration_pair_unread, declaration_later_unread,
+    declaration_later_seating_read,
     and the breaks of public_rooms.py that the door reads: joiner_rule_private, joiner_any_node, joiner_self_binding,
     joiner_revoked, joiner_rule_unread, decl_pair_unread, decl_later_subkind_moves.
 
@@ -131,14 +132,19 @@ FOUND = [
      "v2", False, ("refused", LATER)),
     ("a later version that states the same subkind concludes", [G_PUBLIC, version(cohort_subkind="public")], "v2", True, ("stands", None)),
     ("a later version that states no subkind concludes", [G_PUBLIC, version()], "v2", True, ("stands", None)),
+    # the seating of a later version is not asked here (a change of answer for a room that is not public is not this rule's): as before
+    ("a later version that states another seating and no subkind is read as before", [G_PLAIN, version(membership="private")], "v2", True, ("stands", None)),
+    ("a later version that states another seating and the same subkind is read as before",
+     [G_PUBLIC, version(membership="private", cohort_subkind="public")], "v2", True, ("stands", None)),
 ]
 
 # A break nothing notices is a finding, and is reported (never dropped): the joiner's signature on the admission is asked too
 # (`Seats.accepted`), but a widening of a community stands only through an acceptance that passed the door over the same key, so
 # where the signature does not count the acceptance seats the key, and where it counts nothing more is seated. No case can tell.
-FINDINGS = [("seat", "joiner_signature_unread")]
+# Likewise a refused founding record: it seats nobody, so no proposal of it is vouched and no door is reached (`public_consent_refused_counts`).
+FINDINGS = [("seat", "joiner_signature_unread"), ("seat", "public_consent_refused_counts")]
 PLANTS = [("seat", "public_consent_unread"), ("seat", "joiner_door_unread"),
-          ("seat", "declaration_pair_unread"), ("seat", "declaration_later_unread"),
+          ("seat", "declaration_pair_unread"), ("seat", "declaration_later_unread"), ("seat", "declaration_later_seating_read"),
           ("public_rooms", "joiner_rule_private"), ("public_rooms", "joiner_any_node"), ("public_rooms", "joiner_self_binding"),
           ("public_rooms", "joiner_revoked"), ("public_rooms", "joiner_rule_unread"), ("public_rooms", "decl_pair_unread"),
           ("public_rooms", "decl_later_subkind_moves")]

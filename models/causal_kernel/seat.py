@@ -2090,7 +2090,8 @@ def public_declaration(r, P):
     (answer 5); a later version of a community's record (scope `record`) that states another `cohort_subkind` than the first
     version's concludes nothing (answer 4), `cohort_subkind_after_founding`. CIRISConstitution#338, PUBLIC_ROOMS.md section 4.
     Only the subkind and the pair are asked: the membership of a later version is not passed. None: the record stands as it did.
-    MUTATIONS declaration_pair_unread (a founding record is not asked), declaration_later_unread (a later version is not asked)."""
+    MUTATIONS declaration_pair_unread (a founding record is not asked), declaration_later_unread (a later version is not asked),
+    declaration_later_seating_read (a later version's own seating is asked too)."""
     import public_rooms as PR
     first = r if r.get("obj") == r["id"] else next((q for q in P if q["id"] == r.get("obj") and q["kind"] == "offer" and q.get("obj") == q["id"]), None)
     if first is None or kind_of({first["id"]: first}, first["id"]) != "community": return None
@@ -2100,6 +2101,7 @@ def public_declaration(r, P):
     else:
         if r.get("scope") != "record" or "declaration_later_unread" in MUT: return None
         ans = PR.declaration_refused({"kind": "community", "cohort_subkind": r.get("cohort_subkind"),
+                                      "membership": r.get("membership") if "declaration_later_seating_read" in MUT else None,
                                       "founding_membership": first.get("membership"), "founding_subkind": first.get("cohort_subkind")}, True)
     if ans[0] == "refused": return PRIVATE_REFUSED if ans[1] == PR.PRIVATE_REFUSED else ans[1]
     return SUBKIND_AFTER_FOUNDING if ans[0] == "concludes_nothing" else None
@@ -9934,15 +9936,16 @@ def public_consent(by, obj, key):
     acceptance counts only from a key whose occurrence sits on a node with a live federation-scope owner-binding"). THE ONE place
     the seat rule asks: the answer is `public_rooms.acceptance_counts`, asked of the room's FIRST record (`by[obj]`: its
     `membership` and `cohort_subkind`; a later version is read by nobody), with the host's facts of the key (JOINER_NODES). A room
-    whose first record does not declare it public: every consent counts, as before. MUTATION public_consent_unread (the answer
-    is not asked: every consent counts)."""
+    whose first record does not declare it public: every consent counts, as before. MUTATIONS public_consent_unread (the answer
+    is not asked: every consent counts), public_consent_refused_counts (a refused record's consents count)."""
     g = by.get(obj)
     if g is None or "public_consent_unread" in MUT: return True
     import public_rooms as PR
     rec = {"id": obj, "kind": "community", "membership": g.get("membership"), "cohort_subkind": g.get("cohort_subkind")}
     host = JOINER_NODES[-1]
     nodes, W = host(key) if host is not None else ((), {})
-    return PR.acceptance_counts(rec, (), key, nodes, W) is True
+    ans = PR.acceptance_counts(rec, (), key, nodes, W)       # True | False | ("refused", token): a refused record is nobody's
+    return ans is True or ("public_consent_refused_counts" in MUT and isinstance(ans, tuple))
 
 
 def admission(r, P, past, k, a):
