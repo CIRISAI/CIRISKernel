@@ -6498,7 +6498,10 @@ def seat_voice(k, b, P, room=None, near=None):
     """The person of the base `b` (as_persons) key `k` speaks for, or None. With device links beside the past (LINKS): who it
     speaks for by the past alone, where that is in the base; else the seat its linked person holds, under that person's name
     or under another of its devices'. So a link that arrives can add a voice to a count and never takes one or merges two
-    (R3b of PERSONS_AND_DEVICES.md). MUTATION links_merge_seats: the base and the voices are read with the links."""
+    (R3b of PERSONS_AND_DEVICES.md). MUTATION links_merge_seats: the base and the voices are read with the links.
+    A key that a row of its vote's past has seated in the room as a machine is no voice of any count there, also where no list names it and a member's
+    seat does (KEY_IN_ROOM.md 4; MUTATION seated_unlisted_votes: that key votes for the seat that names it)."""
+    if room is not None and not ("seated_unlisted_votes" in MUT and rep_of(P, k) == k) and machine_seated(P if near is None else near, room, k): return None
     if not LINKS[-1] or "links_merge_seats" in MUT:
         x = rep_of(P, k, room=room, near=near)
         return x if x is not None and x in b else None
@@ -7576,6 +7579,11 @@ def agents_at(P, past, obj, heads, scope="member"):
     by = {q["id"]: q for q in P}
     if obj in by and kind_of(by, obj) in SELF_KINDS:
         return out | placed_at(P, past, obj, heads, by[obj]["scope"], "agent" if "node_speaks" in MUT else None)
+    # a key that holds a member's seat in a PERSON's place beside a machine's seat: that seat is the person's and stays in the base, whether or not
+    # the machine's seat stands, so no seating and no end of a machine's seat moves a base (KEY_IN_ROOM.md 4; its key casts no vote: seat_voice).
+    # MUTATION both_seats_out_of_base: the key is out of the base while it holds the machine's seat, and back in it after
+    if out and "both_seats_out_of_base" not in MUT:
+        out = out - (members_at(P, past, obj, heads, "member") - placed_at(P, past, obj, heads, "member"))
     if "place_counted" in MUT: return out      # MUTATION: a seat in a room that is an agent's place is counted as a person's
     return out | placed_at(P, past, obj, heads, "member", "agent") | placed_at(P, past, obj, heads, scope, "agent")
 

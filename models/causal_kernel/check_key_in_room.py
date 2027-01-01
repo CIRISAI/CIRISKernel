@@ -88,6 +88,29 @@ CASES += [
 ]
 
 
+# ---- a key that no list names, seated as a machine and as a member (4): the member's seat is in the base at all times, and the key never votes for it --
+def both(signers, end=None, seat=True):
+    """The room of five (m1 to m4 and q) seats the key z as an agent and then as a member; `end`: its machine's seat is over (the room's count, or z's own
+    leaving) before `signers` admit y. The base is six with z's member's seat: four are needed of six (more than half)."""
+    zg = CR.admit("zg", "z", M, ("ag",), "agent")
+    zm = CR.admit("zm", "z", M, ("zg",))
+    rows = BASE + [zg, zm]; h = "zm"
+    if end == "count": rows.append(CR.remove("ze", "z", M, ("zm",), "agent")); h = "ze"
+    if end == "own": rows.append(ST.withdraw("ze", "z", "zg", ("zm",)))
+    a = CR.admit("ay", "y", signers, (h,))
+    return rows + [dict(a, names=tuple(a["names"]) + (("ze",) if end == "own" else ()))]
+
+
+CASES += [
+    ("three of six with a key that is a member and a machine: not admitted", both(("m1", "m2", "m3")), {"zg": T, "zm": T, "ay": F}, {}),
+    ("that key signs as the fourth: no voice, not admitted", both(("m1", "m2", "m3", "z")), {"ay": F}, {}),
+    ("four of the six, without it: admitted", both(("m1", "m2", "m3", "m4")), {"ay": T}, {("y", "member"): T}),
+    ("its machine's seat ended by the room's count: the base is six as before, three are not enough", both(("m1", "m2", "m3"), "count"), {"ze": T, "ay": F}, {}),
+    ("and it still casts no vote for the seat", both(("m1", "m2", "m3", "z"), "count"), {"ay": F}, {("z", "member"): T, ("z", "agent"): F}),
+    ("its machine's seat ended by its own leaving: the same", both(("m1", "m2", "m3", "z"), "own"), {"ze": T, "ay": F}, {("z", "member"): T, ("z", "agent"): F}),
+]
+
+
 def read(rows):
     ST.forget_memos()
     S = CK.concluded(CK.kept(list(rows)), CR.RULE)
@@ -112,7 +135,8 @@ def check(orders=4):
     return bad
 
 
-PLANTS = ("seated_key_ends_person", "seated_agent_speaks", "seated_end_gives_voice", "vote_read_at_count", "w:ballot_back_by_key")     # `w:`: a planted break of window.py
+PLANTS = ("seated_key_ends_person", "seated_agent_speaks", "seated_end_gives_voice", "vote_read_at_count", "both_seats_out_of_base", "seated_unlisted_votes",
+          "w:ballot_back_by_key")     # `w:`: a planted break of window.py
 
 
 def main():
