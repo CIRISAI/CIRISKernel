@@ -245,7 +245,10 @@ bytes (the crate cannot see them; `key_end::bytes_retained` and `withdraws::kept
   charters differ too, in force under the recovered key alone (the key the recovery retired is out); nothing new is
   passed for it, `Root::in_force` answers it (CC 3.2 T6; the holder then counts in `holder_at`). A statement under a key
   its own holder revoked with no bound counts in no later bundle, so it makes that holder no double signer: pass every
-  revocation row, as before. **Caller duty:** that the new key's record is of the same
+  revocation row, as before, now with `Revocation::past`: the bundles the revocation row has in its own causal past (a
+  key's statement over one of them stands against the revocation, bounded or not, CC 2.4.1.1). `Revocation` gained the
+  field `past` (a struct literal adds it; `Revocation::own` gives none, and then nothing is spared, as before). The
+  settled-act half of that sentence is not read. **Caller duty:** that the new key's record is of the same
   identity as the old (its `iss` the holder's identity reference) is the store's to check; the kernel cannot (WIRE_MAP
   G43).
 - The old key's halt beside an unjoined rotation takes hold (the sibling still seats the holder at it). The holder's
