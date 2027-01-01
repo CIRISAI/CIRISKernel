@@ -2967,7 +2967,8 @@ LOCK_TABLE = {
     "acceptance":      (True,  "the election's acceptance"),
     "window_row":      (True,  "a window:held or window:landed row of the election"),
     "fallback_window": (True,  "a window:held or window:landed row of the members' fallback on a report (CC 4.5.13: what the members' vote concludes takes effect)"),
-    "other_window":    (False, "a window:held or window:landed row of any other window of the room (an invitation's, a seat's end): stopped, and it does not land after the lock"),
+    "check_window":    (True,  "a window:held or window:landed row of the members' check on a holder's act (answer 4: what the members' vote concludes takes effect)"),
+    "other_window":    (False, "a window:held or window:landed row of default_content, default_standing, default_irreversible or community_invite (answer 5): stopped, and it does not land after the lock"),
     "resignation":     (True,  "a member's resignation (a lock traps nobody)"),
     "own_withdrawal":  (True,  "a person's withdrawal of their own row"),
     "admit":           (False, "an admission to the roster (member, agent)"),
@@ -3000,20 +3001,29 @@ def window_room(r, by):
     return (window_opener(r, by) or {}).get("obj")
 
 
+LOCK_STOPPED_WINDOWS = ("default_content", "default_standing", "default_irreversible", "community_invite")
+
+
 def window_class(r, by=None):
-    """The class (LOCK_TABLE) of a `window:held` or `window:landed` row, the table's cell `window:{state}` in its three acts (CC 4.5.13, "What the lock
-    reaches"): the election's ballot window and a candidate's grace `window_row`; the members' fallback on a report `fallback_window`; any other window
-    of the room `other_window`. MUTATIONS lock_window_all_exempt (every window row of the room exempt: the crate's reading before 0.20), lock_fallback_stopped."""
+    """The class (LOCK_TABLE) of a `window:held` or `window:landed` row in a locked room. The Constitution session's answers of 2027-01-01 on
+    CIRISConstitution#338 (5): exactly four windows are stopped, `default_content`, `default_standing`, `default_irreversible` and `community_invite`
+    (`other_window`); the others go on: the election's ballot window and a candidate's grace and the end a seat's row states or a deputy's edge states
+    (`window_row`), the members' fallback on a report (`fallback_window`) and the members' check on a holder's act (`check_window`, answer 4).
+    MUTATIONS lock_window_all_exempt (every window row exempt), lock_fallback_stopped, lock_check_stopped, lock_election_window_stopped,
+    lock_seat_end_window_stopped, lock_every_window_stopped (every window but the election's stopped: the reading of the table's cell)."""
     if "lock_window_all_exempt" in MUT: return "window_row"
     if r["kind"] in ("ewin", "eland"):
         h = by.get(r.get("held")) if (by is not None and r["kind"] == "eland") else r
         if h is None: return "window_row" if r.get("eid") is not None else "other_window"
         if h.get("eid") is not None: return "other_window" if "lock_election_window_stopped" in MUT else "window_row"   # an election's window
-        return "other_window"                                                        # a seat's end's is another
+        if h.get("seat") is not None: return "other_window" if "lock_seat_end_window_stopped" in MUT else "window_row"  # a seat's or an edge's end
+        return "other_window"
     o = window_opener(r, by)
-    if o is not None and o.get("window") == "moderation_fallback":
-        return "other_window" if "lock_fallback_stopped" in MUT else "fallback_window"
-    return "other_window"                                                            # an invitation's window, any window of the table
+    name = ((o or {}).get("window") or "").split("@")[0]
+    if name in LOCK_STOPPED_WINDOWS: return "other_window"
+    if name == "moderation_fallback": return "other_window" if "lock_fallback_stopped" in MUT else "fallback_window"
+    if "lock_every_window_stopped" in MUT: return "other_window"
+    return "other_window" if "lock_check_stopped" in MUT else "check_window"        # the members' check on a holder's act, any window that goes on
 
 
 def lock_class(r, by=None):

@@ -44,23 +44,31 @@ def named(row, names):
     return dict(row, names=tuple(row["names"]) + tuple(n for n in names if n not in row["names"]))
 
 
-# the members' check on a holder's act (`moderation_overturn`), a window of the room that is no ballot window, grace or report fallback: the
-# opener is the holder's lone act QW; two objections of four members lift it at once; the landing states `lifted`
+# the windows the lock stops (answer 5): default_content, default_standing, default_irreversible, community_invite. A member lands them and they change who is
+# seated or the record. `default_content@active@3` is the table of default_content with a stated count of three: three approvals land it at once.
+DC = WN.opener("p", "p2", "default_content@active@3", OBJ, ("g",))
+DA = [WN.answer("a%d" % i, "p%d" % i, "p", "approve") for i in (2, 3, 4)]
+HELD = lambda names=(): named(WN.receipt("r", "p2", "p", 0), names)
+LAND = lambda names=(): named(WN.landing("L", "p2", "p", "r", "landed", W, ("a2", "a3", "a4")), names)
+
+# 1. the four windows are stopped
+case("W01", "a room with a holder: the held row and the landing of a default_content window conclude",
+     [G, DC, HELD(), *DA, LAND()], [("r", "concludes", T), ("L", "concludes", T)], "R1")
+case("W02", "the window opened and held before the lock; its landing after: stopped (what was proposed does not land after the seating)",
+     [G, DC, HELD(), *DA, LM, LS, LAND(("lm", "ls"))], [("r", "concludes", T), ("L", "concludes", F)], "R1")
+case("W03", "the held row signed after the lock: stopped", [G, LM, LS, DC, HELD(("lm", "ls"))], [("r", "concludes", F)], "R1")
+case("W04", "a landing concurrent with the lay-downs has a holder in its past: it concludes",
+     [G, DC, HELD(), *DA, LM, LS, LAND()], [("L", "concludes", T)], "R1")
+case("W05", "one duty holder's duty seat remains (the room is not locked): the landing concludes",
+     [G, DC, HELD(), *DA, LM, LAND(("lm",))], [("L", "concludes", T)], "R1")
+# the members' check on a holder's act (`moderation_overturn`) takes effect in a locked room (answer 4): two objections of four members lift the act
 QW = ST.R("qw", "quarantine:withhold", "p1", ("g",), obj=OBJ, head=("g",), window="moderation_overturn", target="p3")
 O2, O3 = WN.answer("o2", "p2", "qw", "object"), WN.answer("o3", "p3", "qw", "object")
-HELD = lambda names=(): named(WN.receipt("r", "p2", "qw", 0), names)
-LAND = lambda names=(): named(WN.landing("L", "p2", "qw", "r", "lifted", W, ("o2", "o3")), names)
-
-# 1. any other window of the room is stopped
-case("W01", "a room with a holder: the held row and the landing of a window conclude",
-     [G, QW, HELD(), O2, O3, LAND()], [("r", "concludes", T), ("L", "concludes", T)], "R1")
-case("W02", "the window opened and held before the lock; its landing after: stopped (what was proposed does not land after the seating)",
-     [G, QW, HELD(), O2, O3, LM, LS, LAND(("lm", "ls"))], [("r", "concludes", T), ("L", "concludes", F)], "R1")
-case("W03", "the held row signed after the lock: stopped", [G, QW, LM, LS, HELD(("lm", "ls"))], [("r", "concludes", F)], "R1")
-case("W04", "a landing concurrent with the lay-downs has a holder in its past: it concludes",
-     [G, QW, HELD(), O2, O3, LM, LS, LAND()], [("L", "concludes", T)], "R1")
-case("W05", "one duty holder's duty seat remains (the room is not locked): the landing concludes",
-     [G, QW, HELD(), O2, O3, LM, LAND(("lm",))], [("L", "concludes", T)], "R1")
+CHELD = lambda names=(): named(WN.receipt("r", "p2", "qw", 0), names)
+CLAND = lambda names=(): named(WN.landing("L", "p2", "qw", "r", "lifted", W, ("o2", "o3")), names)
+case("W11", "the members' check on a holder's act: its landing after the lock concludes (the cell was wrong, answer 4)",
+     [G, QW, CHELD(), O2, O3, LM, LS, CLAND(("lm", "ls"))], [("r", "concludes", T), ("L", "concludes", T)], "R2")
+case("W12", "the members' check: its held row after the lock concludes", [G, QW, LM, LS, CHELD(("lm", "ls"))], [("r", "concludes", T)], "R2")
 # 2. the members' fallback on a report is exempt
 FB = WN.opener("p", "p2", "moderation_fallback", OBJ, ("g",), names=("lm", "ls"))
 FBH = lambda names=(): named(WN.receipt("r", "p2", "p", 0), names)
@@ -74,11 +82,11 @@ case("W08", "a ballot window of an election: its rows conclude in the locked roo
       ST.ewin_land("el", "p2", "eh", W, ("g", "lm", "ls"), eid=("election", "g", ("g",)))],
      [("eh", "concludes", T), ("el", "concludes", T)], "R3")
 # 4. the window of a seat's end is another window
-case("W09", "the held row of a seat's end, signed after the lock: stopped",
-     [G, LM, LS, ST.send_held("sh", "p2", "g", 1, names=("g", "lm", "ls"))], [("sh", "concludes", F)], "R1")
-case("W10", "the landing of a seat's end, after the lock: stopped",
+case("W09", "the held row of a seat's end, signed after the lock, concludes (a room with a standing seat is not locked)",
+     [G, LM, LS, ST.send_held("sh", "p2", "g", 1, names=("g", "lm", "ls"))], [("sh", "concludes", T)], "R3")
+case("W10", "the landing of a seat's end, after the lock, concludes",
      [G, ST.send_held("sh", "p2", "g", 1, names=("g",)), LM, LS, ST.send_land("sl", "p2", "sh", 2, names=("sh", "lm", "ls"))],
-     [("sh", "concludes", T), ("sl", "concludes", F)], "R1")
+     [("sh", "concludes", T), ("sl", "concludes", T)], "R3")
 # 5. an item a holder quarantined stays held: its release waits for a holder
 QR = lambda names: ST.R("qr", "quarantine:release", "p1", ("qw",) + tuple(names), obj=OBJ, head=("g",), window="moderation_overturn",
                         target="qw")
@@ -88,9 +96,12 @@ case("Q02", "the former holder's release with the lay-downs in its past: conclud
      [G, QW, LM, LS, QR(("lm", "ls"))], [("qw", "concludes", T), ("qr", "concludes", F)], "R4")
 
 PLANTS = [
-    ("lock_window_all_exempt", "lock_window_all_exempt", "R1: any other window of the room is stopped"),
+    ("lock_window_all_exempt", "lock_window_all_exempt", "R1: the four windows are stopped"),
     ("lock_fallback_stopped", "lock_fallback_stopped", "R2: the members' fallback is exempt"),
     ("lock_election_window_stopped", "lock_election_window_stopped", "R3: the ballot window and the grace are exempt"),
+    ("lock_seat_end_window_stopped", "lock_seat_end_window_stopped", "R3: the end a seat's row states goes on"),
+    ("lock_check_stopped", "lock_check_stopped", "R2: the members' check takes effect"),
+    ("lock_every_window_stopped", "lock_every_window_stopped", "R1: only the four windows are stopped"),
 ]
 NOT_HERE = {}
 

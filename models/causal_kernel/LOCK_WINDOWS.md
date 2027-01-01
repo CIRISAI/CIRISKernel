@@ -21,27 +21,35 @@ while the room is locked." (CC 4.5.13.)
 
 "An item a holder quarantined stays held, and its release waits for a holder." (CC 4.5.13.)
 
-## The rules
+## The rules (as the Constitution session answered on 2027-01-01, CIRISConstitution#338, answers 4 and 5)
 
-R1. **Any other window of the room is stopped.** A `window:held` row or a `window:landed` row of a window that is neither the
-election's ballot window, a candidate's grace nor the members' fallback on a report, with the lock in its causal past, concludes nothing
-(`community_locked`). So a window opened and held before the room locked does not land after it. A row of such a window with no lock in
-its causal past (concurrent with the lay-down that locked the room) concludes; so does one in a room that still has a duty holder.
-The window of a seat's end (`SEAT_END.md`) is such a window. Class `other_window`; plant `lock_window_all_exempt` (every window row of the room
-concludes, as the crate read before).
+The cell reads "any other window of the room=stopped". The session's answers: "It takes effect: the cell is wrong, and so is the model where it follows
+it. ... an objection is a signal of harm, and 'What the members' vote concludes takes effect while the room is locked.' Any member but the author
+lands it, and it is counted over those seated at the head the act names, so it needs no holder." And: "Four are stopped: `default_content`,
+`default_standing`, `default_irreversible` and `community_invite`. ... The others go on: the ballot window, a candidate's grace, the members'
+fallback on a report, the members' check on a holder's act, and the end a seat's row states." "A window's two rows are reached as what the window
+concludes is reached."
 
-R2. **The members' fallback on a report is exempt.** Its two rows conclude in a locked room: "What the members' vote concludes takes effect
-while the room is locked." Class `fallback_window`; plant `lock_fallback_stopped`.
+R1. **Four windows are stopped.** A `window:held` or `window:landed` row of `default_content`, `default_standing`, `default_irreversible` or
+`community_invite`, with the lock in its causal past, concludes nothing (`community_locked`): what was proposed before the room locked does not land
+after it. A row with no lock in its past, or in a room that still has a duty holder, concludes. Class `other_window`; plants `lock_window_all_exempt`
+(every window row concludes), `lock_every_window_stopped` (the table's cell as it reads: every window but the election's stopped).
 
-R3. **The ballot window and a candidate's grace are exempt.** The election's own rows. Class `window_row`; plant
-`lock_election_window_stopped`.
+R2. **The members' check on a holder's act takes effect.** `moderation_overturn`: its receipt and landing conclude in a locked room. Class
+`check_window`; plant `lock_check_stopped`. The members' fallback on a report likewise (class `fallback_window`, plant `lock_fallback_stopped`).
+
+R3. **The ballot window, a candidate's grace, and the end a seat's row (or a deputy's edge) states go on.** Class `window_row`; plants
+`lock_election_window_stopped`, `lock_seat_end_window_stopped`. "A room with a standing seat is not locked, so that landing is never after a lock it could change."
 
 R4. **A quarantine's release waits for a holder.** The table stops `quarantine:{state}`, `slashing:{outcome}`, `watchlist:{id}` and
-`moderation:{allegation_type}` "as acts under a duty". The model gives them no lock class: a lone act concludes only where its signer
-holds the duty that authorises it at the heads it names (`lone_holder`), and a room with no duty holder has none. So the former
-holder's release of its own withhold, with the lay-down in its past, concludes nothing and the withhold stays (case Q02). This rule has
-no planted break of its own: the lock is the duty reading there, and a break of it is a break of `lone_holder`, whose plants are in
-`check_lone_acts.py`.
+`moderation:{allegation_type}` as acts under a duty. The model gives them no lock class: a lone act concludes only where its signer holds the duty
+at the heads it names, and a room with no duty holder has none. So the former holder's release of its own withhold concludes nothing (case Q02) and
+the withhold stays. The session: the sentence "will read 'stays held unless the members lift that act'". No planted break of its own: a break of it is a
+break of `lone_holder`, whose plants are in `check_lone_acts.py`.
+
+**The cell the re-pin changes:** the row `window:{state}` of `data/lock_table.tsv` (`by_act`) must read the members' check on a holder's act as
+exempt, and "any other window of the room=stopped" must name the four. The model reads the class in `window_class` meanwhile; `LOCK_FAMILY` maps
+`other_window` to the cell's "any other window of the room" (stopped, as the file has it now) and has no entry for `check_window`.
 
 ## How the window rows reach the lock
 
@@ -51,10 +59,4 @@ window layer does not call the seat rule for them); `seat_rule` asks it for the 
 
 ## Asked
 
-1. The members' check on a holder's act (`moderation_overturn`, the members' objections lift an act within 48 hours) is a window of the room
-   that is no ballot window, grace or report fallback, so the cell stops its landing in a locked room (case W02). But "An item a holder
-   quarantined stays held, and its release waits for a holder" and "What the members' vote concludes takes effect while the room is
-   locked" point the other way for a lift by the members. Which reading holds for the landing of the members' check: stopped (the cell)
-   or takes effect (the vote)? The model follows the cell. (The objections themselves are exempt: a signal of harm.)
-2. Which windows of a community are "any other window of the room" besides the members' check and the seat's end? The model holds the
-   fallback as the one exempt window of the window table and reads every other window of a community stopped.
+Nothing open. Answers 4 and 5 of the session settled the two questions this page carried.
