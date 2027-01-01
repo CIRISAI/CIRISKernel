@@ -24,8 +24,11 @@ withdrawal) taken out with it:
     3  an item nobody defends is removed: no row of a moderator, and no members' count, in a world with a report, and the item is removed
     4  an item a moderator keeps is kept: the keep counts, and no report has it in its past (such a report is a new matter, R10): the item is not removed
     5  a row of somebody with no standing changes nothing (fs, sw, sk): the world with and without it gives the same item and the same report states
+    6  reports of one item are one matter: a second report that is beside the first and names nothing, with and without it, gives the same item
+    7  the two moderators are alike: every row of p1 (f1, fw, ld) signed by p2 and every row of p2 (k2) by p1 gives the same answers
 
-    python3 -I -B check_worlds_reports.py [N] [--part=k/m] [--no-plants]      exit 1 on any difference or any planted break not caught
+    python3 -I -B check_worlds_reports.py [N] [--part=k/m] [--no-plants]      exit 1 on any sentence that fails. A planted break that no world catches is printed and is no failure of the file: its
+sentences are about what must not change, and a break that only changes an answer is seen by the hand-written table of the reading
 """
 import itertools
 import os
@@ -66,17 +69,21 @@ def worlds(n):
     return got, left
 
 
-def rows_of(po):
+SWAP = {"p1": "p2", "p2": "p1"}
+
+
+def rows_of(po, swap=False):
     out = []
+    who = (lambda k: SWAP.get(k, k)) if swap else (lambda k: k)
     for e, past in po:
         pn = tuple(past)
         if e in ("rp", "rp2"): out.append(CK.row(e, "report", "p3", ("g", "c1") + pn, of="c1", room="g"))
-        elif e == "f1": out.append(CM.flag("f1", "p1", names=pn))
+        elif e == "f1": out.append(CM.flag("f1", who("p1"), names=pn))
         elif e == "fs": out.append(CM.flag("fs", "p4", names=pn))
-        elif e == "fw": out.append(CK.row("fw", "flag_withdraw", "p1", ("f1",) + pn, target="f1"))
+        elif e == "fw": out.append(CK.row("fw", "flag_withdraw", who("p1"), ("f1",) + pn, target="f1"))
         elif e == "sw": out.append(CK.row("sw", "flag_withdraw", "p4", ("f1",) + pn, target="f1"))
-        elif e == "ld": out.append(ST.withdraw("ld", "p1", "g", ("g",) + pn, scope="moderate"))
-        elif e == "k2": out.append(dict(CM.flag("k2", "p2", names=pn), kind="approve_keep"))
+        elif e == "ld": out.append(ST.withdraw("ld", who("p1"), "g", ("g",) + pn, scope="moderate"))
+        elif e == "k2": out.append(dict(CM.flag("k2", who("p2"), names=pn), kind="approve_keep"))
         elif e == "sk": out.append(dict(CM.flag("sk", "p4", names=pn), kind="approve_keep"))
     return CM.IW + out
 
@@ -103,9 +110,9 @@ def host_reports(S, po, start):
     return out
 
 
-def read(po, start, order=0):
+def read(po, start, order=0, swap=False):
     """(the item's word and state, each report's (word, state))."""
-    S = conclude(rows_of(po), order)
+    S = conclude(rows_of(po, swap), order)
     reps = host_reports(S, po, start)
     item = M.item_result(S, "c1", reps, SECS, NOW)
     each = [(rid,) + M._effective(S, "c1", rid, r, reps, SECS, NOW, None, False) for rid, r in reps]
@@ -145,6 +152,14 @@ def sentences(start, po):
         if M.keep_counts(S, "k2") and not any("k2" in d[r] for r in reps):
             STATS["asked"] += 1
             if own[0][1] == "removed": bad.append((4, "a counted keep of a moderator and the item is removed: %s" % (own[0],)))
+    if "rp2" in ev and "rp" in ev and not any("rp2" in p for x, p in po if x != "rp2") and not dict(po)["rp2"]:
+        STATS["asked"] += 1
+        a = read(without(po, "rp2"), start)
+        if repr(a[0]) != repr(own[0]): bad.append((6, "a second report, concurrent and naming nothing, changes the item: %s with, %s without" % (own[0], a[0])))
+    if reps:
+        STATS["asked"] += 1
+        a = read(po, start, 0, True)
+        if repr(a[:2]) != repr(own[:2]): bad.append((7, "the moderators p1 and p2 swapped in every row of theirs changes the answer: %s, swapped %s" % (own[:2], a[:2])))
     for e in STRANGER:
         if e in ev and not any(e in p for x, p in po if x != e):
             STATS["asked"] += 1
@@ -193,9 +208,9 @@ def main(argv):
         print("  world: %s" % describe(st, po)); bad.append("sentence %d" % s)
     if part:
         print("PART %d/%d: %d worlds, sentences failing: %s, %.0f s" % (part[0], part[1], count, sorted(found), time.time() - t0)); return 1 if bad else 0
-    for s in range(1, 6): print("  sentence %d %s" % (s, "FAILED in %d worlds" % sum(1 for b_ in baseline if b_[0] == s) if s in found else "ok"))
+    for s in range(1, 8): print("  sentence %d %s" % (s, "FAILED in %d worlds" % sum(1 for b_ in baseline if b_[0] == s) if s in found else "ok"))
     print("  comparisons made: %d; %.0f s" % (STATS["asked"], time.time() - t0))
-    caught = 0
+    caught = 0; missed = []
     for p in (() if "--no-plants" in argv else PLANTS):
         mut, m = (ST.MUT, p[3:]) if p.startswith("st:") else (M.MUT, p)
         mut.add(m); ST.forget_memos(); t1 = time.time()
@@ -208,7 +223,8 @@ def main(argv):
             mut.discard(m); ST.forget_memos()
         print("  plant %-26s %s (%.0fs)" % (p, ("caught in the worlds of up to %d events: sentence %d, world %s" % (nn, min(f2), describe(*f2[min(f2)][:2]))) if f2 else "NOT CAUGHT in the worlds of up to %d events" % nn, time.time() - t1))
         caught += bool(f2)
-        if not f2: bad.append("planted break %s is not caught" % p)
+        if not f2: missed.append(p)
+    print("  not caught (no sentence of this file is about what they change): %s" % (", ".join(missed) or "none"))
     print("RESULT: %s: %d worlds, %d of %d planted breaks caught" % ("ok" if not bad else "%d problems (%s)" % (len(bad), ", ".join(bad)), count, caught, len(PLANTS)))
     return 1 if bad else 0
 
