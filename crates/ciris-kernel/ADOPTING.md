@@ -241,7 +241,14 @@ bytes (the crate cannot see them; `key_end::bytes_retained` and `withdraws::kept
   new key record for an unchanged `holders` identity reference outside a recovery (WIRE_MAP G43); the kernel sees
   keys, not identity references, and reads a declared rotation only where the old key signs and the new key is new
   to every predecessor (a "rotation" onto a key a predecessor seats is a removal). A real removal of the holder on
-  another tip takes the rotated key out of the fold too. **Caller duty:** that the new key's record is of the same
+  another tip takes the rotated key out of the fold too. A holder that one tip RECOVERED is common to tips whose
+  charters differ too, in force under the recovered key alone (the key the recovery retired is out); nothing new is
+  passed for it, `Root::in_force` answers it (CC 3.2 T6; the holder then counts in `holder_at`). A statement under a key
+  its own holder revoked with no bound counts in no later bundle, so it makes that holder no double signer: pass every
+  revocation row, as before, now with `Revocation::past`: the bundles the revocation row has in its own causal past (a
+  key's statement over one of them stands against the revocation, bounded or not, CC 2.4.1.1). `Revocation` gained the
+  field `past` (a struct literal adds it; `Revocation::own` gives none, and then nothing is spared, as before). The
+  settled-act half of that sentence is not read. **Caller duty:** that the new key's record is of the same
   identity as the old (its `iss` the holder's identity reference) is the store's to check; the kernel cannot (WIRE_MAP
   G43).
 - The old key's halt beside an unjoined rotation takes hold (the sibling still seats the holder at it). The holder's
@@ -2849,6 +2856,10 @@ CC 4.2.1, 4.2.1.1, 4.2.1.3; the rules page is `models/causal_kernel/ACCORD_HALT.
 - **Present** each `accord:invoke:constitutional` row held as a `HeldHalt` (its signer; `edge`: whether the node held a live acceptance edge when it admitted the row; `latch`: what the node
   recorded), and each `accord:lifecycle:confirmed` or `accord:lifecycle:active` row as a `LifecycleRow` (the halt its `refs.target` names, the bundles its `refs.head` names, the keys whose
   statements are held, `counted`: what the node recorded). Present no notify and no drill: they pause nothing. Present the charter's `halt_fuse_secs` on the bundle.
+- **The drills owed (H12, H13).** Present each notify and drill row held as an `Invocation` (its kind, signer, `invocation_id`, `nonce`, `valid_until`, `seq`: the place in the order in which this node
+  admitted rows, and `at`: the instant it admitted the row, in the unit of `valid_until`; the kernel reads no clock). `accord_halt::replayed(rows)` names the second rows: kept, and they change
+  nothing (`accord_invocation_replayed`); never refuse one. `Halts::drill_less(rows)` names the holders of the bundles in force with no drill of their own key held. The 7 days from the genesis
+  bundle's publication stay with the host. Record `seq` and `at` when the row is admitted and never change them.
 - **Present every constitutional row held, each under its own row id.** Two rows that share an `invocation_id` or a nonce are two halts. Never rank them, keep one of them, join them, or clear a latch
   because another row came. The same holds for lifecycle rows: present each one held, with its own statements only.
 - **Record.** After every accord row and every bundle admitted, and once at start, call `record()` and store what it says before the next one: each latch (elapsed 0, the fuse in force) and each row counted,
@@ -2951,8 +2962,11 @@ lone act and its receipt, a window, an election, a grant placed at the room, and
   **State it also where it is the signing key itself** (0.19.1). Older rows are signed so by every device. The kernel reads such a row of a key that a person's list has as the
   person's, unless the key had an identity of its own (a first record that it signed as itself: a person's, an agent's or a node's): then it is that identity's. 0.19.0 read it as nobody's, so a host on 0.19.0 states
   `None` there; take that out with 0.19.1. What you hold decides where the row's past says nothing, so give the kernel the lists and the first records of the key as for any row.
-  An act that names a person is read by that person's list alone, so leave no other person's list out of the rows for it. `None` says nothing, and the row is
-  read by its signer alone, as before. State it on a row whose bytes name an author; on a counted row (several statements over one payload) state `None`, and read a
+  A row that names a person is read by that person's list alone, an act and (from 0.20.0) a vote alike, so leave no other person's list out of the rows for it. `None` says
+  nothing, and the row is read by its signer alone, as before.
+- **`SeatRow::cosigner_author(key)`, on a counted row** (0.20.0): whom that cosigner signs as, the `iss` of its own statement over the row. Default `None`: the signature is read by
+  the lists of keys, as before, and then a key that two persons' lists hold is no voice. Stated, the signature is the named person's voice where that person's list has the
+  key. One key is at most one voice of one answer of a count, whichever persons its rows name. State it on a row whose bytes name an author; on a counted row (several statements over one payload) state `None`, and read a
   statement whose `iss` is not its key's with `seat::Persons::statement_voice`, as now.
 - **`SeatRow::held_kinds(key)`, on a row that seats a key in a room** (an admission, or the founding record for each key it lists). `Some((node, agent))`: what the FIRST RECORDS of
   that key that you hold say, all together: `node` and `agent` are true only where EVERY one of them says node or agent, and say which was said. `Some((false, false))` where one of
@@ -2982,3 +2996,14 @@ What changes for a host:
   A host that left the removals out takes that filter away, or a device added after a removal is not linked to its person.
 - **The author of content** is the host's: a statement placed at a room that a key signs under a person's name is not that person's where `seat::machine_seated_in` answers true
   over the statement's own past. A removed device's content stays its person's ("An eviction ends authority and not authorship", CC 2.6.1.7).
+
+## Emergency relief and lasting settings (`mesh_config`): what a node hands in and asks
+
+CC 4.2.1; the rules page is `models/causal_kernel/MESH_CONFIG.md`. The host verifies each row's statements; the kernel says which rows stand.
+
+- **Present** each `mesh_config:{key}` row held as a `mesh_config::Row`: its root (an index into the lineages), form, key, integer `value`, the bundles `refs.head` names, `asserted_at`; a durable row with the keys
+  whose statements are held; an emergency row with its one signer (`author`) and its `valid_until`. Present a root as a `Lineage`: its `Root`, its reader, and `accepted`: whether an acceptance edge the node reads accepts it now.
+- **Hand in** `now` in the unit of `valid_until`, the node owner's own defaults (else the registry's, `mesh_config::REGISTRY`), and the keys this node holds a consumer processor for.
+- **Ask** `Mesh::setting(key)` before reading a key's value: the most restrictive value that stands across the roots, else the owner's default, and `taken`. Report a relief as taken only where `taken` is true.
+  `Mesh::states()` gives each row's state. A key outside the registry is `State::Refused`: refuse it at admission, and keep a registry key.
+- A relief ends at its `valid_until` with no further row: ask again with a later `now`. The signer cell of the family is undecided (rules page, Asked 1): the kernel reads the statements you verified.

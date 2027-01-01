@@ -313,6 +313,12 @@ pub trait SeatRow: Row {
     /// act, no leaving (`KEY_IN_ROOM.md` 2a). State it also where it is the signing key itself: such a row of a key that a person's list has is the person's, unless
     /// the key had an identity of its own (from 0.19.1; 0.19.0 read it as nobody's). `None` says nothing, and the row is read by its signer alone, as before 0.19.0.
     fn author(&self) -> Option<&Self::Key>;
+    /// **On a counted row, whom cosigner `k` signs as** (from 0.20.0): the `iss` of that cosigner's own statement over the row, as [`SeatRow::author`] is the presenting signer's.
+    /// Read like it: the signature is the named person's voice where that person's list has the key, and no voice where it names somebody the key does not sign as. `None`
+    /// (the default) says nothing, and the signature is read by the lists of keys alone, as before: then a key that two persons' lists hold is no voice.
+    fn cosigner_author(&self, _k: &Self::Key) -> Option<&Self::Key> {
+        None
+    }
     /// The keys an offer or unseat names.
     fn to(&self) -> &[Self::Key] {
         &[]
@@ -9729,7 +9735,7 @@ fn act_signs_held<R: SeatRow, S: CutSpec<R>>(
         Some(h) if named == Some(k) => (listed_by(&past, law, spec, k), h.listed(k)),
         _ => (Listed::unasked(), Listed::unasked()),
     };
-    let (lists, named) = match named.map(|a| lists_at_row(&near_by, &held_by, k, a, true)) {
+    let (lists, named) = match named.map(|a| lists_at_row(&near_by, &held_by, k, a)) {
         Some((l, a)) => (l, Some(a)),
         None => (None, None),
     };
@@ -11466,8 +11472,9 @@ pub struct Persons<'r, R: SeatRow> {
     keys: bool,
     // the keys a row has seated in the count's room as a machine ([`Persons::of_row`]): each signs there as itself
     seated: BTreeSet<R::Key>,
-    // the signer of a row that states its author, that author, and (where it names the signer itself) whose key the signer is in the row's own past
-    row: Option<(R::Key, R::Key, Rc<Listed<R::Key>>)>,
+    // each signer of the row that states whom it signs as ([`SeatRow::author`], [`SeatRow::cosigner_author`]): that author, and (where it names the signer itself) whose key
+    // the signer is in the row's own past
+    named: BTreeMap<R::Key, (R::Key, Rc<Listed<R::Key>>)>,
     // the keys seated in the count's room that have lost their place on a list since, each with whose its seat is ([`seats_given`])
     given: BTreeMap<R::Key, R::Key>,
     _rows: core::marker::PhantomData<&'r R>,
@@ -11626,7 +11633,15 @@ impl<'r, R: SeatRow + 'r> Persons<'r, R> {
             Some(o @ Obj::Row(_)) if !keys => seats_given(rows, law, spec, o, &near, kv),
             _ => BTreeMap::new(),
         };
-        Persons { near, far, keys, seated: BTreeSet::new(), row: None, given, _rows: core::marker::PhantomData }
+        Persons {
+            near,
+            far,
+            keys,
+            seated: BTreeSet::new(),
+            named: BTreeMap::new(),
+            given,
+            _rows: core::marker::PhantomData,
+        }
     }
 
     /// **The persons of a row of room `room`**, over `near`, the row's own past: what a count of it, a voice and an act on it are read by. A key that a row
@@ -11657,24 +11672,27 @@ impl<'r, R: SeatRow + 'r> Persons<'r, R> {
     ) -> Self {
         if !self.keys {
             self.seated = machine_seated_keys(near, law, spec, room, None);
-            self.row = row.and_then(|r| {
-                let (k, a) = (r.signer(), r.author()?);
-                // (whose key `k` is in the row's own past is asked of a row that names `k` itself alone)
-                let past = if a == k { listed_by(near, law, spec, k) } else { Listed::unasked() };
-                Some((k.clone(), a.clone(), Rc::new(past)))
-            });
+            if let Some(r) = row {
+                let own = r.author().map(|a| (r.signer(), a));
+                let others = r.cosigners().iter().filter_map(|k| Some((k, r.cosigner_author(k)?)));
+                for (k, a) in own.into_iter().chain(others) {
+                    // (whose key `k` is in the row's own past is asked of a signature that names `k` itself alone)
+                    let past = if a == k { listed_by(near, law, spec, k) } else { Listed::unasked() };
+                    self.named.insert(k.clone(), (a.clone(), Rc::new(past)));
+                }
+            }
         }
         self
     }
 
     /// The voice of `k` over `core`, a key the room has seated as a machine read as itself ([`Persons::of_row`]).
     fn voice_in(&self, core: &PersonsCore<R>, k: &R::Key) -> Option<R::Key> {
-        let row = self.row.as_ref().filter(|(s, _, _)| s == k);
+        let named = self.named.get(k);
         if self.seated.contains(k) {
-            return core.voice(k).map(|_| k.clone()).filter(|k| row.is_none_or(|(_, a, _)| a == k));
+            return core.voice(k).map(|_| k.clone()).filter(|k| named.is_none_or(|(a, _)| a == k));
         }
-        match row {
-            Some((_, a, past)) => core.voice_naming(past, k, a, false),
+        match named {
+            Some((a, past)) => core.voice_naming(past, k, a),
             None => core.voice(k),
         }
     }
@@ -11699,14 +11717,14 @@ impl<'r, R: SeatRow + 'r> Persons<'r, R> {
         }
         let past = if row.author() == Some(k) { listed_by(near, law, spec, k) } else { Listed::unasked() };
         self.seat_by(&self.base(base), &|core| match row.author() {
-            Some(a) => core.voice_naming(&past, k, a, false),
+            Some(a) => core.voice_naming(&past, k, a),
             None => core.voice(k),
         })
     }
 
     /// The voice of key `k` on a row that states the author `named`, by these persons: for a caller that reads the machines of the room itself ([`PersonsCore::voice_naming`]).
     pub(crate) fn voice_naming(&self, past: &Listed<R::Key>, k: &R::Key, named: &R::Key) -> Option<R::Key> {
-        self.far.as_ref().unwrap_or(&self.near).voice_naming(past, k, named, false)
+        self.far.as_ref().unwrap_or(&self.near).voice_naming(past, k, named)
     }
 
     /// What the persons are over `own` and, beside them, `links` (the device links from outside a row's past). A key's own
@@ -11903,12 +11921,10 @@ impl<'r, R: SeatRow + 'r> Persons<'r, R> {
         less: &[R::Key],
     ) -> (BTreeSet<R::Key>, BTreeSet<R::Key>) {
         let mut b = self.base(base);
-        let mut v = self.voices(voices, voters.unwrap_or(base));
         for x in less {
             b.remove(x);
-            v.remove(x);
         }
-        (b, v)
+        (b, self.voices_less(voices, voters.unwrap_or(base), less))
     }
 
     /// The keys a count sets apart BY PERSON for the named keys: each key, its member and its voice, so the person's
@@ -11929,10 +11945,16 @@ impl<'r, R: SeatRow + 'r> Persons<'r, R> {
         ks
     }
 
-    /// The persons of `base` the keys `voices` speak for, one voice each (`Persons::seat_voice`).
+    /// The persons of `base` the keys `voices` speak for, one voice each (`Persons::seat_voice`), and each by a key of its own ([`own_key_each`]).
     pub fn voices(&self, voices: &BTreeSet<R::Key>, base: &BTreeSet<R::Key>) -> BTreeSet<R::Key> {
+        self.voices_less(voices, base, &[])
+    }
+
+    /// [`Persons::voices`] less the persons `less`, who are set apart: they are no voice and take no key, so the others are placed without them.
+    fn voices_less(&self, voices: &BTreeSet<R::Key>, base: &BTreeSet<R::Key>, less: &[R::Key]) -> BTreeSet<R::Key> {
         let b = self.base(base);
-        voices.iter().filter_map(|v| self.seat_voice(v, &b)).collect()
+        let pairs = voices.iter().filter_map(|v| Some((self.seat_voice(v, &b)?, v.clone())));
+        own_key_each(pairs.filter(|(p, _)| !less.contains(p)))
     }
 
     /// The person of the base `b` ([`Persons::base`]) key `k` speaks for. With device links beside the rows: who it speaks
@@ -12029,20 +12051,15 @@ fn signs_machine<R: SeatRow, S: CutSpec<R>>(near: &[&R], law: &SeatLaw, spec: &S
 ///    row's past; a list that has `k` there; a record of `k`'s own that is only held; a list that is only held. "A reader that holds one reads it as it reads a
 ///    statement of the key signed as the identity", and "Where the key had an identity of its own before it was bound, what it signs under that identity speaks for that identity
 ///    alone" (CC 2.6.1.7). Two lists of other persons: nobody's.
-/// 2. An ACT (`act`) that names somebody else is read by that person's list alone: "A statement's key MUST be a key of its `iss`" (CC 2.6.1.7). A vote is not: a key that two
-///    lists hold would be two voices.
+/// 2. A row that names somebody else is read by that person's list alone, an act and a vote alike: "A statement's key MUST be a key of its `iss`" (CC 2.6.1.7). So a key that
+///    two persons' lists hold speaks for each in the rows that name them, and nothing it signs later changes whose an earlier row is. What keeps one key from being two voices
+///    of one count is [`own_key_each`].
 ///
 /// The reference is `seat.lists_at_row`.
-fn lists_at_row<K: Ord + Clone>(
-    past: &Listed<K>,
-    held: &Listed<K>,
-    k: &K,
-    named: &K,
-    act: bool,
-) -> (Option<BTreeSet<K>>, K) {
+fn lists_at_row<K: Ord + Clone>(past: &Listed<K>, held: &Listed<K>, k: &K, named: &K) -> (Option<BTreeSet<K>>, K) {
     let alone = |p: &K| (Some(BTreeSet::from([p.clone()])), p.clone());
     if named != k {
-        return if act { alone(named) } else { (None, named.clone()) };
+        return alone(named);
     }
     if past.own || past.others.is_empty() && held.own {
         return alone(k);
@@ -12053,6 +12070,46 @@ fn lists_at_row<K: Ord + Clone>(
         Some(_) => (Some(others), k.clone()),
         None => (None, k.clone()),
     }
+}
+
+/// **EACH VOICE OF A COUNT NEEDS A KEY OF ITS OWN**: of the `(person, key)` pairs of ONE answer of one count (the person gave that answer by the key), the persons that can each
+/// be given a different key from among those they answered by. So one key is at most one voice of an answer, whichever persons its rows name, and a floor of two voices asks
+/// two keys; two persons who gave the same answer by one key alone are one voice. No row that arrives lowers the number: a further pair only adds a way to place somebody. The
+/// persons are placed in order, and one that is placed stays placed, so the answer is the same in every order of arrival. Only a key that two persons' lists hold can answer for
+/// two persons, so every other count reads as before. The reference is `seat.own_key_each`.
+pub(crate) fn own_key_each<K: Ord + Clone>(pairs: impl IntoIterator<Item = (K, K)>) -> BTreeSet<K> {
+    let (mut keys_of, mut by_key): (BTreeMap<K, BTreeSet<K>>, BTreeMap<K, BTreeSet<K>>) = Default::default();
+    for (p, k) in pairs {
+        by_key.entry(k.clone()).or_default().insert(p.clone());
+        keys_of.entry(p).or_default().insert(k);
+    }
+    if by_key.values().all(|ps| ps.len() < 2) {
+        return keys_of.into_keys().collect();
+    }
+    // (`held`: the person each key is given to; a person that is placed keeps a key, though not always the same one)
+    fn place<K: Ord + Clone>(
+        p: &K,
+        keys_of: &BTreeMap<K, BTreeSet<K>>,
+        held: &mut BTreeMap<K, K>,
+        seen: &mut BTreeSet<K>,
+    ) -> bool {
+        for k in &keys_of[p] {
+            if !seen.insert(k.clone()) {
+                continue;
+            }
+            let free = match held.get(k).cloned() {
+                Some(q) => place(&q, keys_of, held, seen),
+                None => true,
+            };
+            if free {
+                held.insert(k.clone(), p.clone());
+                return true;
+            }
+        }
+        false
+    }
+    let mut held: BTreeMap<K, K> = BTreeMap::new();
+    keys_of.keys().filter(|p| place(*p, &keys_of, &mut held, &mut BTreeSet::new())).cloned().collect()
 }
 
 /// Whose key `k` is over `rows` ([`Listed`]). No link beside the rows is read.
@@ -12089,7 +12146,7 @@ fn signs_row<R: SeatRow, S: CutSpec<R>>(
         return named.is_none_or(|a| a == k).then(|| k.clone()).into_iter().collect();
     }
     let core = pers.far.as_ref().unwrap_or(&pers.near);
-    let (lists, named) = match named.map(|a| lists_at_row(&pers.near.listed(k), &core.listed(k), k, a, true)) {
+    let (lists, named) = match named.map(|a| lists_at_row(&pers.near.listed(k), &core.listed(k), k, a)) {
         Some((l, a)) => (l, Some(a)),
         None => (None, None),
     };
@@ -14320,14 +14377,14 @@ fn lift_votes<R: SeatRow, S: CutSpec<R>>(
 ) -> (BTreeSet<R::Key>, BTreeSet<R::Key>) {
     let vote = |c: &&R| {
         let near: Vec<&R> = p.rows().filter(|q| p.past(q.id(), c.id())).collect();
-        pp.vote(&near, law, spec, *c, mem)
+        Some((pp.vote(&near, law, spec, *c, mem)?, c.signer().clone()))
     };
-    let (mut b, mut v): (_, BTreeSet<R::Key>) = (pp.base(mem), os.iter().filter_map(vote).collect());
+    let mut b = pp.base(mem);
     for x in less {
         b.remove(x);
-        v.remove(x);
     }
-    (b, v)
+    // (the act's author takes no key: the others are placed without them)
+    (b, own_key_each(os.iter().filter_map(vote).filter(|(p, _)| !less.contains(p))))
 }
 
 /// The base of a lift (`p.row()`, a re-seating citing a lone removal): the persons seated at BOTH the removal's
@@ -16057,8 +16114,8 @@ impl<R: Row> PersonsCore<R> {
     }
     /// [`PersonsCore::voice`] on a row that names the author `named`, a vote or an act ([`lists_at_row`]): who the signing key `k` signs it as, where the row names them.
     /// `past`: whose key `k` is in the row's own past ([`listed_by`]), asked only where the row names `k` itself.
-    fn voice_naming(&self, past: &Listed<R::Key>, k: &R::Key, named: &R::Key, act: bool) -> Option<R::Key> {
-        let (lists, named) = lists_at_row(past, &self.listed(k), k, named, act);
+    fn voice_naming(&self, past: &Listed<R::Key>, k: &R::Key, named: &R::Key) -> Option<R::Key> {
+        let (lists, named) = lists_at_row(past, &self.listed(k), k, named);
         self.voice_by(k, lists.as_ref()).filter(|v| *v == named)
     }
     /// [`PersonsCore::voice`] by the lists of the persons `lists` alone (`None`: every list), a founding record of `k`'s own being the list of its own name.

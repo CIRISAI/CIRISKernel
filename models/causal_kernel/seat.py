@@ -2277,14 +2277,15 @@ def lists_at_row(P, near, k, named, act=False):
          a record of k's own in the row's past (own_identity); a list that names k in the row's past; a record of k's own that is only held; a list that is only held.
        "A reader that holds one reads it as it reads a statement of the key signed as the identity", and "Where the key had an identity of its own before it was bound, what it
        signs under that identity speaks for that identity alone" (CC 2.6.1.7). Two lists of other persons: nobody's.
-    2. An ACT (`act`) that names somebody else is read by that person's list alone: "A statement's key MUST be a key of its `iss`" (CC 2.6.1.7). A vote is not: a key that two lists
-       hold would be two voices.
+    2. A row that names somebody else is read by that person's list alone, an act and a vote alike: "A statement's key MUST be a key of its `iss`" (CC 2.6.1.7). So a key that two
+       persons' lists hold speaks for each in the rows that name them, and nothing it signs later changes whose an earlier row is. What keeps one key from being two voices of one
+       count is own_key_each.
     MUTATIONS own_name_is_nobodys (a row under the key's own name is never the person's: 0.19.0), own_name_by_list (a record of k's own in the row's past goes after the
-    list), own_name_held_first (one that is only held goes before the list in the row's past), act_by_every_list (an act is read by every list), vote_as_act (and a vote by the
-    named person's alone)."""
+    list), own_name_held_first (one that is only held goes before the list in the row's past), act_by_every_list (an act is read by every list), vote_by_every_list (a vote
+    is: up to 0.19.1)."""
     on = lists_naming(P, k)
-    act = act or "vote_as_act" in MUT
-    if named is None or not on or named != k and (not act or len(on) < 2 or "act_by_every_list" in MUT) or "own_name_is_nobodys" in MUT and named == k: return P, named
+    every = "act_by_every_list" in MUT if act else "vote_by_every_list" in MUT
+    if named is None or not on or named != k and (len(on) < 2 or every) or "own_name_is_nobodys" in MUT and named == k: return P, named
     mine = {named}
     if named == k:
         # (a list is read from its own rows: what was done in rooms says nothing of it, and a reading of it asks for no act's person again)
@@ -3502,7 +3503,7 @@ def election_folded(b_, have, P, past, obj, E):
         dead = {w["target"] for w in P if w["kind"] == "withdraw" and w.get("target") in {x["id"] for x in wds}}
         gone = {w["target"] for w in wds if w["id"] not in dead and w["target"] in by and by[w["target"]]["kind"] == "ballot"
                 and w["signer"] == by[w["target"]]["signer"]}
-    per = {}
+    per, cast = {}, set()
     for b in bals:
         if b["id"] not in have or b["id"] in gone or not b.get("ranking"): continue
         if kv is not None and not kv(b["id"], b["signer"]): continue
@@ -3512,8 +3513,11 @@ def election_folded(b_, have, P, past, obj, E):
             b["signer"] if b["signer"] in electorate else None)
         if who is None: continue                                                                # R13: any other person
         per.setdefault(who, set()).add(tuple(b["ranking"]))
+        cast.add((who, b["signer"]))
+    # each voice of a count needs a key of its own (own_key_each): a key that two persons' lists hold casts one person's ballot, whichever persons its ballots name
+    placed = own_key_each(cast)
     # R9: agreeing ballots one; disagreeing ballots, neither withdrawn, none until a withdrawal leaves one
-    folded = [(p, sorted(s)[0]) for p, s in sorted(per.items()) if len(s) == 1 or "disagree_first" in MUT and s]
+    folded = [(p, sorted(s)[0]) for p, s in sorted(per.items()) if p in placed and (len(s) == 1 or "disagree_first" in MUT and s)]
     declined = set()
     dgone = {w["target"] for w in wds if w.get("target") in {x["id"] for x in decs}} if "decline_withdrawn_counts" in MUT else set()
     for d in decs:
@@ -4846,10 +4850,10 @@ def count_receipt(S, q, x):
     # as the overturn and the lift; MUTATION remover_counted_over)
     if "count_receipt_unchecked" in MUT: mem = as_persons(mem, P, over)
     elif "remover_counted_over" in MUT:
-        mem, yes = as_persons(mem, P, over), count_persons(P, over, mem, voices(q, P), vot, acts=(x,), past=past)[1]
+        mem, yes = as_persons(mem, P, over), count_persons(P, over, mem, voices(q, P), vot, nears=names_on(q), acts=(x,), past=past)[1]
     else:
         # the room less the remover, by person, in the base as in the voices (KP-C)
-        mem, yes = count_persons(P, over, mem, voices(q, P), vot, acts=(x,), past=past)
+        mem, yes = count_persons(P, over, mem, voices(q, P), vot, nears=names_on(q), acts=(x,), past=past)
     if "receipt_row_policy" in MUT: return met(q.get("policy"), len(yes), len(mem), q.get("need"))
     return room_count(yes, mem)
 
@@ -7022,13 +7026,47 @@ def person_for(k, base, P, by=None, obj=None, room=None, near=None, named=None):
     return seat_voice(k, as_persons(base, P, obj, room, near), P, room, near, named)
 
 
-def persons_of(vs, base, P, obj=None, room=None, near=None, nears=None):
+def own_key_each(pairs):
+    """EACH VOICE OF A COUNT NEEDS A KEY OF ITS OWN: of the (person, key) pairs of ONE answer of one count (person gave that answer by key), the persons that can each be given
+    a different key from among those they answered by. So one key is at most one voice of an answer, whichever persons its rows name, and a floor of two voices asks two keys;
+    two persons who gave the same answer by one key alone are one voice. No row that arrives lowers the number: a further pair only adds a way to place somebody. The persons
+    are placed in order, and one that is placed stays placed, so the answer is the same in every order of arrival. Only a key that two persons' lists hold can answer for two
+    persons, so every other count reads as before. MUTATION one_key_many_voices: every person counts, and one key held by two lists is two voices."""
+    pairs = {(p, k) for p, k in pairs if p is not None}
+    persons = sorted({p for p, _ in pairs}, key=repr)
+    by_key = {}
+    for p, k in pairs: by_key.setdefault(k, set()).add(p)
+    if "one_key_many_voices" in MUT or all(len(ps) < 2 for ps in by_key.values()): return frozenset(persons)
+    keys_of = {p: sorted({k for q, k in pairs if q == p}, key=repr) for p in persons}
+    held = {}                                                    # key -> the person it is given to
+    def place(p, seen):
+        for k in keys_of[p]:
+            if k in seen: continue
+            seen.add(k)
+            if k not in held or place(held[k], seen):
+                held[k] = p
+                return True
+        return False
+    return frozenset(p for p in persons if place(p, set()))
+
+
+def names_on(r):
+    """Whom each signer of counted row r names (`author`: the presenting signer's `iss`; `authors`: each cosigner's, by key), as persons_of's `nears`: each read at r's own
+    past. A signer that names nobody is read by the lists, as before."""
+    named = dict(r.get("authors") or {}) if "cosigner_author_unread" not in MUT else {}                          # MUTATION: whom a cosigner names is not read
+    if r.get("author") is not None: named.setdefault(r["signer"], r["author"])
+    return {k: ((None, a),) for k, a in named.items() if a is not None} or None
+
+
+def persons_of(vs, base, P, obj=None, room=None, near=None, nears=None, less=frozenset()):
     """A count over persons (ruled on CIRISConstitution#224): the persons of `base` (as_persons) that the keys `vs`
-    speak for, one voice each, however many of their live keys sign. A key with no person (two persons, revoked, an
-    agent's) is no voice. A count over a self roster's own keys stays a count of keys (keys_counted)."""
+    speak for, one voice each, however many of their live keys sign, and each by a key of its own (own_key_each). A key with no person (revoked, an
+    agent's, a key of two persons on a row that names neither) is no voice. `nears`: for a key, the rows it answered on, each as (that row's own past, the author it names); `less`:
+    the persons set apart, who are no voice and take no key. A count over a self roster's own keys stays a count of keys (keys_counted)."""
     if "persons_unread" in MUT or keys_counted(P, obj): return frozenset(vs) & frozenset(base)
     b = as_persons(base, P, obj, room, near)
-    return frozenset(x for x in (seat_voice(v, b, P, room, n, nm) for v in vs for n, nm in (nears or {}).get(v, ((near, None),))) if x is not None)
+    pairs = ((seat_voice(v, b, P, room, near if n is None else n, nm), v) for v in vs for n, nm in (nears or {}).get(v, ((near, None),)))
+    return own_key_each((x, v) for x, v in pairs if x is not None and x not in less)
 
 
 def person_keys(S, person):
@@ -7643,11 +7681,10 @@ def count_persons(P, obj, base, vs, voters=None, apart=None, nears=None, acts=()
     # no voice of its person. The base is read by the list, so a seat that key holds counts as its person's
     b = as_persons(base, P, obj, room=obj)
     # (`nears`: votes on rows of their own, each read at its own past, objection_rows)
-    v = persons_of(vs, base if voters is None else voters, P, obj, room=obj, nears=nears)
-    if apart is None and not acts: return b, v
     ks = frozenset() if apart is None else apart_persons(P, obj, apart)
     for x in acts: ks = ks | act_author(P, past, obj, x)
-    return b - ks, v - ks
+    # (who is set apart takes no key: the others are placed without them)
+    return b - ks, persons_of(vs, base if voters is None else voters, P, obj, room=obj, nears=nears, less=ks)
 
 
 def act_author(P, past, obj, x):
@@ -9240,7 +9277,7 @@ def _count_under(r, P, past, by, table=None, again=None):
             new_r = frozenset(r.get("to", ())) - union if k == "offer" else frozenset()
             if pr is None or pr[2] != len(union) + len(new_r) or pr[1] < m: return False
             if not new_r <= voices(r, P): return False
-            b, y = count_persons(P, obj, mem, voices(r, P), vot)
+            b, y = count_persons(P, obj, mem, voices(r, P), vot, nears=names_on(r))
             return met("P:quorum", len(y), len(b), m)
         # C2 (the ruling on reader_state): for a reader holding two concurrent founders' amendments, a founders' count
         # whose own past holds only one of them reads the founders common to the two: neither line's later count is
@@ -9293,7 +9330,7 @@ def _count_under(r, P, past, by, table=None, again=None):
     # one member per person, as one voice (ruled on CIRISConstitution#224): the base counted by person (as_persons)
     key_mem = mem
     authors = removal_binding(r, P, past, by)
-    mem, yes = count_persons(P, obj, key_mem, voices(r, P), vot, acts=authors, past=past)
+    mem, yes = count_persons(P, obj, key_mem, voices(r, P), vot, nears=names_on(r), acts=authors, past=past)
     # a lone removal in force binds an admission of its key: each author no voice and not in the base, two voices at least
     # (MUTATION binding_floor_unread: the author apart and no floor)
     if authors and len(yes) < 2 and "binding_floor_unread" not in MUT: return False
@@ -9315,7 +9352,7 @@ def _count_under(r, P, past, by, table=None, again=None):
         # the recall judges one holder: counted over the members less the holder it recalls, and that holder no voice
         # of it, as the lift is counted over the room less the one it judges
         judged = frozenset(r["to"])
-        base, yes_j = count_persons(P, obj, key_mem, voices(r, P), vot, apart=judged)
+        base, yes_j = count_persons(P, obj, key_mem, voices(r, P), vot, apart=judged, nears=names_on(r))
         if "recall_holder_in_base" in MUT: base = mem
         if "recall_holder_voice" in MUT: yes_j = yes
         yes = yes_j
@@ -9415,7 +9452,7 @@ def keeps_counts(r, P, past=None, table=None):
         ended = frozenset(k for k in mem | vot if as_persons(frozenset({k}), P, obj) & as_persons(ended, P, obj))
     mem, vot = mem - ended, vot - ended
     apart = None if MUT & {"keeps_member_votes", "keeps_ended_in_base"} else tuple(r.get("to", ()))
-    base, yes = count_persons(P, obj, mem, voices(r, P), vot, apart)
+    base, yes = count_persons(P, obj, mem, voices(r, P), vot, apart, nears=names_on(r))
     if not base: return False
     if len(base) == 1 and "keeps_one_voice_floor" not in MUT: return bool(yes)
     # the removal's own count: every other end is out of the seats at the newest heads, or a leaving the count reads itself

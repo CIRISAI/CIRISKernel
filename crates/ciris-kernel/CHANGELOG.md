@@ -1,5 +1,21 @@
 # Changelog — ciris-kernel
 
+## [0.20.0] (not released)
+
+**Changed: a vote is read by the person it names, and each voice of a count needs a key of its own** (`KEY_IN_ROOM.md` 2a rule 1 and 2f). 0.19.1 read an act so; now an objection,
+a ballot, an answer in a window and a signature on a counted row are read so too. One key is at most one voice of one answer, whichever persons its rows name. Only a key that
+two persons' lists hold is read differently.
+
+**New: `SeatRow::cosigner_author`**: whom a cosigner of a counted row signs as. Default `None`, which reads as before.
+
+**Simpler: one count.** The fold at several tips asks the seat rule's count for a row, held to the keys the fold seats, in place of a shorter copy of its own (#223).
+
+**Tests: five programs in place of 110** (`rooms`, `persons`, `votes`, `messages`, `base`, and `mls_commit`): one build of the crate's tests takes about a quarter of the time.
+
+**The trust root** (step 3 of the roadmap): the drills the holders owe and a second notify or drill row (`accord_halt::replayed`, `Halts::drill_less`; #191); Verify's latch
+sequences replayed through `Halts` (#194); emergency relief and lasting settings (`mesh_config`; #192); a holder that one tip recovered is in force under the recovered key where
+the charters differ, and a statement under a key revoked with no bound is no voice in a later bundle (#183).
+
 ## [0.19.1]
 
 Pinned text: CIRISConstitution `v1.0-rc24` (`c44b7c16`), as 0.19.0.
