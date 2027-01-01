@@ -101,14 +101,17 @@ shard_set heads \
 shard_set models_a \
   tla rchange keyview key_end trustrows election roomkey selfline winrows lean elnow devlinks two fold \
   epoch root keeps polspec cosignend rkvec tassent rootdescent targets retain nextnames keyplane \
-  m_admission m_blind m_blob m_claims m_commit m_config m_consent_state m_copy m_erasure
+  m_admission m_blind m_blob m_claims m_commit m_config m_consent_state m_copy m_erasure \
+  meshconfig publicrooms agebands
+# (0.20.0 adds meshconfig, publicrooms and agebands here; agebands took about 4 min on the build box, the others are short.)
 # models_b: the old steps took 2637 s on the runner (44 min); the 8 m_* steps are new: on the build box they took 38 s
 # (family_lone_admit), 32 s (key_grant) and under 8 s each for the rest; not yet timed on the runner.
+# (0.20.0 adds the duty seats' five and the takedown's two here, all short.)
 shard_set models_b \
   agent refpeer inforce roomkeys actsperson quarantine rootseed check elrows dutyseat nodeclaims rosters \
   acts reports namedrows route lockshort charter key_kind fork winperson devlist manifrows deleg recall \
   manifends claims m_family_lone_admit m_half_binding m_kept m_key_grant m_location m_mls m_moderation \
-  m_owner_lane
+  m_owner_lane seatend lockwin countvoice deputyact stepdown takedownreach actinforce
 # models_c: the old steps took 2636 s on the runner (44 min), in many short steps; the 8 m_* steps are new: on the build
 # box each took under 6 s. The whole shard took 31 minutes with 0.18.0. 0.19.0 adds four: keyinroom (3 min on the build box),
 # worlds (6 min: every room of up to three events) and two short ones.
@@ -211,6 +214,11 @@ step "check_election_rows (the author's model)" elrows  python3 -I models/causal
 step "check_lock_table (a family's lock)"  locktab   python3 -I models/causal_kernel/check_lock_table.py
 step "check_lock_classes (the seat model's classes)" lockcls python3 -I models/causal_kernel/check_lock_classes.py
 step "check_seat_end (the end a duty seat's own row states)" seatend python3 -I models/causal_kernel/check_seat_end.py
+step "check_takedown_reach (what a takedown notice reaches, and the table of bases)" takedownreach python3 -I models/causal_kernel/check_takedown_reach.py
+step "check_act_in_force (whether a duty holder's act is in force)" actinforce python3 -I models/causal_kernel/check_act_in_force.py
+step "check_mesh_config (a setting of the mesh, and who may set it)" meshconfig python3 -I models/causal_kernel/check_mesh_config.py
+step "check_public_rooms (a public room: who reads, who is seated, who serves)" publicrooms python3 -I models/causal_kernel/check_public_rooms.py
+step "check_age (the age band and what reads it)" agebands python3 -I models/causal_kernel/check_age.py
 step "check_lock_windows (any other window of a locked room)" lockwin python3 -I models/causal_kernel/check_lock_windows.py
 step "check_counted_voice (a met count is final against its members)" countvoice python3 -I models/causal_kernel/check_counted_voice.py
 step "check_deputy_act (a deputy's act counts under its seat)" deputyact python3 -I models/causal_kernel/check_deputy_act.py
