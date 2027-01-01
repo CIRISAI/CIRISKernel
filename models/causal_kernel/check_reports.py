@@ -21,6 +21,7 @@ Planted breaks (moderation.MUT), each of which must change a case's answer:
     late_withdrawal_keeps    a withdrawal signed after the seat's end is a keep
     release_in_past_unread   a report with the release in its past is read as answered
     answered_votes_tallied   the votes of an answered window are tallied after the release
+    item_room_unread         a withhold or a keep placed in another room than the item's counts (#177)
     withdrawn_lifted_shows   a withdrawal of a lifted withhold shows the item whatever the order
     out_shows                a withhold out of force shows the item
     cannot_say_removes       "cannot say" removes the item
@@ -43,6 +44,7 @@ SECS, OPENED = CM.SECS, CM.OPENED
 OPEN_NOW, CLOSED_NOW = OPENED + 100, OPENED + SECS + 1
 IW, flag, ILIFTED, ILAY, IACK = CM.IW, CM.flag, CM.ILIFTED, CM.ILAY, CM.IACK
 REV = [False]
+ROOM = "g"                                   # the room the item `c1` is placed in: the host hands it in, it is never read as "the same"
 
 
 def report(i, names=()):
@@ -57,6 +59,11 @@ def lift_after(*names):
     lf = CM.ILIFT("lf", ("o2", "o3", "o4"), "f1")
     return dict(lf, names=tuple(lf["names"]) + tuple(names))
 
+
+# a second room, whose moderators p1 and p2 are the same people: a duty holder acts for the room the duty is in (#177)
+IH = ST.found("h", "p1", ("p1", "p2", "p3", "p4"), {"moderate": ("p1", "p2")}, cosigners=("p2", "p3", "p4"))
+FH = lambda i="f1", signer="p1": dict(flag(i, signer, heads=("h",)), obj="h")            # a withhold of the item, placed in room h
+KH = lambda i="k1", by="p1": dict(flag(i, by, heads=("h",)), obj="h", kind="approve_keep")  # an approve-to-keep, placed in room h
 
 OBJ_ROWS = ILIFTED[1:4]                              # the members' objections to f1
 LAY_CONC = ST.withdraw("ld", "p1", "g", ("g",), scope="moderate")      # p1 lays `moderate` down, naming no withhold
@@ -277,6 +284,13 @@ SEATS += [
      "closed", None, "gated", "not_answered"),
 ]
 CASES += SEATS
+CASES += [
+    ("#177: a withhold signed by a moderator of another room, placed there, names the item of this room: it counts for nothing (the report is removed)",
+     IW + [IH, FH(), RP], [REPORT], "closed", None, "removed", "not_answered"),
+    ("#177: the same beside a withhold of the item's own room: that one holds", IW + [IH, FH("f2"), flag("f1", "p1"), RP], [REPORT], "closed", None,
+     "held", "standing"),
+    ("#177: an unreported item, a withhold of another room: shown", IW + [IH, FH()], [], "closed", None, "shown", "not_answered"),
+]
 
 KEEP = lambda i="k1", by="p1", names=(): dict(flag(i, by, names=names), kind="approve_keep")
 RECEIPT = CK.row("rk", "ack", "p4", ("k1",), of="k1")
@@ -284,6 +298,9 @@ RECEIPT = CK.row("rk", "ack", "p4", ("k1",), of="k1")
 KEEPS = [
     ("a moderator's keep", IW + [KEEP()], None, True),
     ("a keep by a member who is no moderator", IW + [KEEP(by="p3")], None, False),
+    ("#177: a keep of another room than the item's, its signer a moderator there: it does not count", IW + [IH, KH()], None, False),
+    ("#177: the same keep where the item is that room's: it counts", IW + [IH, KH()], None, True, "h"),
+    ("#177: a keep of the item's room where the item is another room's: it does not count", IW + [KEEP()], None, False, "h"),
     ("a keep that names no head", IW + [dict(KEEP(), head=())], None, False),
     ("the moderator later lays the duty down, the keep in that row's past, no receipt: it goes on counting", IW + [KEEP(), ILAY("k1")], None, True),
     ("the moderator is later recalled, the keep in the recall's past: it goes on counting",
@@ -293,6 +310,7 @@ KEEPS = [
     ("the same, a row the reader signed took the keep up before the end: it counts", IW + [LAY_CONC, KEEP(), RECEIPT], "p4", True),
     ("the moderator laid the duty down from another device, concurrent with the keep: it does not count", IW + DEV + [LAYB(), KEEP()], None, False),
 ]
+KEEPS = [(k + ("g",))[:5] if len(k) == 4 else k for k in KEEPS]        # (name, rows, reader, want, the item's room)
 # the members' lift as the host counts it (objections, no row of their own: moderation.item_answer), and what EACH report makes of the item:
 # (name, rows, reports, now, reader, {withhold: the objections its lift was counted over}, want the item, [want each report])
 OBS = ("o2", "o3", "o4")
@@ -323,6 +341,8 @@ ANSWERS = [
      IW + [RP, RL, dict(_K("k1", ("rl",))), report("rp2", ("k1", "rl")), CK.row("rl2", "rlanding", "p3", ("rp2",), of="rp2"),
            flag("f1", "p1", names=("rl", "rl2"))],
      [_R("rp", vote="for", landing="rl", keep=True, keep_row="k1"), _R("rp2", landing="rl2")], "closed", None, {}, "removed", ["shown", "removed"]),
+    ("#177: each report, a withhold of another room: removed", IW + [IH, FH(), RP, RP2], [_R("rp"), _R("rp2")], "closed", None, {}, "removed",
+     ["removed", "removed"]),
     ("each report: taken down in the name of one", IW + [RP, RP2], [_R("rp", taken_down=True), _R("rp2", vote="for")], "closed", None, {}, "taken_down",
      ["taken_down", "shown"]),
 ]
@@ -330,13 +350,13 @@ ANSWERS = [
 
 def answer_of(case):
     _n, rows, reports, now, own, lifted, _i, _e = case
-    whole, each = M.item_answer(conclude(rows), "c1", reports, SECS, NOW[now], own, False, lifted)
+    whole, each = M.item_answer(conclude(rows), "c1", ROOM, reports, SECS, NOW[now], own, False, lifted)
     return whole[1], [st for _r, _w, st in each]
 
 
 CANNOT = {"the host cannot say: gated, never removed"}
 PLANTS = ("st:seated_agent_speaks", "lay_down_by_key", "seat_of_signer", "fallen_before_kept", "item_withhold_unread", "fallen_votes_unread", "out_keep_unread", "keep_as_act_in_force", "reseat_unread", "r10_no_inherit", "set_aside_answers", "keep_beats_against", "key_compare", "only_standing_read", "seat_end_gates", "late_withdrawal_keeps", "release_in_past_unread", "answered_votes_tallied",
-          "withdrawn_lifted_shows", "out_shows", "cannot_say_removes", "lift_input_unread", "lift_input_withdrawn_shows", "lift_input_any_objection")
+          "item_room_unread", "withdrawn_lifted_shows", "out_shows", "cannot_say_removes", "lift_input_unread", "lift_input_withdrawn_shows", "lift_input_any_objection")
 
 
 def conclude(rows):
@@ -347,8 +367,8 @@ def conclude(rows):
 def read(case):
     name, rows, reports, now, own, _item, _word = case
     S = conclude(rows)
-    item = M.item_result(S, "c1", reports, SECS, NOW[now], own, name in CANNOT)
-    first = M.report_result(S, "c1", reports[0][0], reports[0][1], SECS, NOW[now], own, name in CANNOT) if reports else item
+    item = M.item_result(S, "c1", ROOM, reports, SECS, NOW[now], own, name in CANNOT)
+    first = M.report_result(S, "c1", ROOM, reports[0][0], reports[0][1], SECS, NOW[now], own, name in CANNOT) if reports else item
     # R8: the report's state and the item's come from the one word, so a single report always gives the item's state
     # (but for a withhold that stands or was lifted and answers no report: it holds or gates the item, R12)
     if len(reports) == 1 and first[1] != item[1] and not (first[0] == "not_answered" and item[0] in ("standing", "lifted")):
@@ -357,10 +377,10 @@ def read(case):
 
 
 def answers():
-    return [read(c) for c in CASES] + [M.keep_counts(conclude(rows), "k1", own) for _n, rows, own, _w in KEEPS] + [answer_of(c) for c in ANSWERS]
+    return [read(c) for c in CASES] + [M.keep_counts(conclude(rows), "k1", room, own) for _n, rows, own, _w, room in KEEPS] + [answer_of(c) for c in ANSWERS]
 
 
-WANT = [(c[0], (c[5], c[6])) for c in CASES] + [(n, w) for n, _r, _o, w in KEEPS] + [(c[0], (c[6], c[7])) for c in ANSWERS]
+WANT = [(c[0], (c[5], c[6])) for c in CASES] + [(n, w) for n, _r, _o, w, _m in KEEPS] + [(c[0], (c[6], c[7])) for c in ANSWERS]
 
 
 def main():

@@ -46,6 +46,14 @@ Model: `moderation.py` (`seat_key`, `seat_ends`, `row_counts`, `withhold_reading
     signer did with it since: a count and a withdrawal have no order in the rows, and no arrival order is read. A report that has every one of those
     objections in its past has the lift in its past (R9). `item_answer` also gives what each report makes of the item, with R10 read in.
 
+15. **R15 The item's own room (#177).** A duty holder acts for the room the duty is in. A withhold counts for an item only where it is placed in the
+    item's room, and an approve-to-keep counts only where it is placed in the item's room. CC 4.5.13 (rc24 and rc26): "A `content_class:{class}` row
+    against an item, placed at the room's scope and signed by a holder of `moderate` over that room, is a withhold", and "A `ballot:moderation_action`
+    row whose choice is `for`, signed by a holder of `moderate` over the room, is an approve-to-keep". A flag or a keep of another room is as if not
+    held: it answers nothing, holds nothing and gates nothing. **The host hands in the item's room** (`item_room`) to every reading that takes an item
+    (`item_result`, `item_answer`, `report_word`, `report_result`, `item_state`, `keep_counts`); it is never read as "the same as the flag's". One function
+    lists an item's withholds (`withholds_of`). Plant `item_room_unread`.
+
 Votes beside a moderator's keep decide nothing on that report, and still answer a later report that has the keep in its past and not the votes.
 
 A takedown under a legal basis, a contested count and a private report stay as they are.

@@ -386,7 +386,7 @@ def item_answers():
     out = []
     for _, rows, vote, want, viewers, *closed in ITEMS:
         S = item_conclude(rows)
-        read = M.item_state(S, "c1", vote=vote, window_closed=bool(closed and closed[0]))
+        read = M.item_state(S, "c1", "g", vote=vote, window_closed=bool(closed and closed[0]))
         out.append((read, [(v, M.item_held_for(S, read, v, "c1")) for v, _ in viewers]))
     return out
 

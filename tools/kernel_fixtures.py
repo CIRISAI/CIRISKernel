@@ -2131,7 +2131,7 @@ def item_answers_cases():
         out.append({"name": name, "rows": with_refs(rows, refs), "refs": refs, "concluded": sorted(r["id"] for r in rows if S.C.get(r["id"])),
                     "reports": [{"id": rid, "opened": r.get("opened"), "vote": r.get("vote", "none"), "keep": bool(r.get("keep")),
                                  "taken_down": bool(r.get("taken_down")), "landing": r.get("landing"), "keep_row": r.get("keep_row")} for rid, r in reports],
-                    "secs": CR.SECS, "now": CR.NOW[now], "own": own, "lifted": {f: list(by) for f, by in lifted.items()},
+                    "secs": CR.SECS, "now": CR.NOW[now], "own": own, "item_room": CR.ROOM, "lifted": {f: list(by) for f, by in lifted.items()},
                     "want_item": item, "want_each": each})
     return out
 
@@ -2140,12 +2140,12 @@ def keeps_cases():
     """check_reports.py's keep cases (REPORTS.md R11): does a moderator's approve-to-keep `k1` count at the reader."""
     import check_reports as CR
     out = []
-    for name, rows, own, want in CR.KEEPS:
+    for name, rows, own, want, room in CR.KEEPS:
         refs = {}
         S = CR.conclude(rows)
-        assert CR.M.keep_counts(S, "k1", own) == want, name
+        assert CR.M.keep_counts(S, "k1", room, own) == want, name
         out.append({"name": name, "rows": with_refs(rows, refs), "refs": refs, "concluded": sorted(r["id"] for r in rows if S.C.get(r["id"])),
-                    "own": own, "want": want})
+                    "own": own, "want": want, "item_room": room})
     return out
 
 
