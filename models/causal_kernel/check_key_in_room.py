@@ -323,8 +323,8 @@ def receipted(author, signers, after=None):
     """That removal, with its author's duty ended beside it (by the others), and the room's own receipt of it, which `signers` sign: more than half of the room
     less the author keeps the removal in force."""
     rows, h, also = removed(author, after)
-    q = CK.row("q", "ack", signers[0], tuple(dict.fromkeys((h, "x"))), of="x", conf="group", obj="g", head=(h,), policy="accord_majority", cosigners=tuple(signers[1:]))
-    return DUTY + rows + [duty_ended(("m2", "m3", "m4"), "AG" if author == "AG" else "m1", "e"), ln(q, *also)]
+    rq = CK.row("rq", "ack", signers[0], tuple(dict.fromkeys((h, "x"))), of="x", conf="group", obj="g", head=(h,), policy="accord_majority", cosigners=tuple(signers[1:]))
+    return DUTY + rows + [duty_ended(("m2", "m3", "m4"), "AG" if author == "AG" else "m1", "e"), ln(rq, *also)]
 
 
 def admitted_again(author, signers, after=None):
@@ -353,12 +353,12 @@ CASES += [
     ("m2, m3 and m4 object, and the room has seated the device since: three of four, lifted", lifted_by("m1c", ("m2", "m3", "m4"), "seat"), {"rs": T}, IN),
     ("two of the four other holders end the agent's duty: not carried", DUTY + [duty_ended(("m2", "m3"))], {"u": F}, {("AG", "moderate"): T}),
     ("three do, m1 among them: ended", DUTY + [duty_ended(("m1", "m2", "m3"))], {"u": T}, {("AG", "moderate"): F, ("m1", "moderate"): T}),
-    ("the agent's removal of AH, its duty ended beside it: m1, m2 and m3 keep it in force, three of five", receipted("AG", ("m1", "m2", "m3")), {"x": T, "e": T, "q": T}, OFF),
+    ("the agent's removal of AH, its duty ended beside it: m1, m2 and m3 keep it in force, three of five", receipted("AG", ("m1", "m2", "m3")), {"x": T, "e": T, "rq": T}, OFF),
     ("m2 and m3 do: two of five, not kept", receipted("AG", ("m2", "m3")), {}, IN),
     ("the same of m1's device: m1 is no voice on m1's own act, two of four, not kept", receipted("m1c", ("m1", "m2", "m3")), {"x": T, "e": T}, IN),
     ("and with that device seated as an agent since", receipted("m1c", ("m1", "m2", "m3"), "seat"), {"as": T}, IN),
     ("and with that device off the list since", receipted("m1c", ("m1", "m2", "m3"), "list"), {"xc": T}, IN),
-    ("m2, m3 and m4 keep it", receipted("m1c", ("m2", "m3", "m4"), "seat"), {"q": T}, OFF),
+    ("m2, m3 and m4 keep it", receipted("m1c", ("m2", "m3", "m4"), "seat"), {"rq": T}, OFF),
     ("AH is admitted again after the agent's removal by m1, m2 and m3: seated", admitted_again("AG", ("m1", "m2", "m3")), {"ah2": T}, IN),
     ("after the removal by m1's device, by the same three: m1 is no voice, two of four", admitted_again("m1c", ("m1", "m2", "m3")), {"ah2": F}, OFF),
     ("and with that device seated as an agent since", admitted_again("m1c", ("m1", "m2", "m3"), "seat"), {"as": T, "ah2": F}, OFF),
