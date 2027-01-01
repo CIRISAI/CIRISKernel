@@ -2029,7 +2029,7 @@ def founding_entries(r, P=()):
     for d, ks in _entries(r):
         ok = held.setdefault(d, set())
         for k in ks:
-            kinds = kinds_in(tuple(P) + (r,), k)          # at the record: a word of the key in the record's own past (KEY_KIND.md 5f)
+            kinds = placing_kinds(r, P, k)                # at the record: a word of the key in the record's own past (KEY_KIND.md 5f)
             if "node" in kinds and "entry_node_unread" not in MUT: dropped.append((d, k, "founding_duty_holder_node")); continue
             if "agent" in kinds and not (agent_owners(P, k) & sigs) and "entry_agent_owner_unread" not in MUT:
                 dropped.append((d, k, "founding_duty_holder_agent_owner_unsigned")); continue
@@ -2061,7 +2061,7 @@ def founding_refusal(r, P=()):
     if r.get("duty_holders") is None and "field_absent_refused" not in MUT: return None      # the older presentation
     entries = _entries(r)
     named = any(ks for _, ks in entries)
-    persons = {k for k in signers(r) & set(r["to"]) if not not_a_person(tuple(P) + (r,), k)}
+    persons = {k for k in signers(r) & set(r["to"]) if not no_person_at(r, P, k)}
     if not named:
         return "founding_duty_holders_unnamed" if len(persons) >= 2 and "unnamed_unread" not in MUT else None
     held, dropped = founding_entries(r, P)
@@ -2094,7 +2094,7 @@ def founding_reading(r, P=()):
     if "founding_reading_unread" in MUT: return (STANDS, None)
     if r.get("kind") == "offer" and r.get("obj") == r.get("id") and r.get("conf") == "self" and r.get("scope") != "duty" \
             and kind_of({r["id"]: r}, r["id"]) == "community" and r.get("duty_holders") is None \
-            and len({k for k in signers(r) & set(r["to"]) if not not_a_person(tuple(P) + (r,), k)}) > 1:
+            and len({k for k in signers(r) & set(r["to"]) if not no_person_at(r, P, k)}) > 1:
         return (STANDS_NO_MODERATOR, None)
     return (STANDS, None)
 
@@ -3763,6 +3763,8 @@ class Seats:
             anc, out = S0.anc.get(rid, ()), frozenset()
             for wid, kinds in words.get(k, ()):
                 if wid == rid or wid in anc or "kind_from_held" in MUT: out |= kinds
+            r0 = S0.by.get(rid)
+            if r0 is not None and r0.get("held_kinds"): out |= silent_kinds(r0, [q for q in S0.Cs if q["id"] in anc], k)
             return out
 
         def kat(rid, k):
@@ -8310,6 +8312,49 @@ def kinds_in(rows, k):
     return out
 
 
+def first_record_key(q):
+    """The key whose FIRST RECORD row q is, whatever it says of it: a key record of its own (a `registered` offer over it that it signed), or the
+    first record of a list of its own. None for any other row."""
+    if q["kind"] != "offer": return None
+    if q.get("obj") == q["id"]: return q["signer"] if KINDS.get(q.get("scope")) in SELF_KINDS and q["signer"] in q["to"] else None
+    return q["obj"] if q.get("scope") == "registered" and q.get("obj") == q["signer"] else None
+
+
+def kinds_held(records, k):
+    """What the first records of k that a reader HOLDS say of it, all together: a machine's only where every one of them is its word (`node` or
+    `agent`), and then every kind they name; else none. What a host hands in as `held_kinds` of a silent seating row (silent_kinds)."""
+    own = [q for q in records if first_record_key(q) == k]
+    if not own or any(word_of(q) is None for q in own): return frozenset()
+    return frozenset().union(*(word_of(q)[1] for q in own))
+
+
+def silent_kinds(r, past_rows, k):
+    """A SILENT SEATING ROW (KEY_KIND.md 5a): row r seats k over a room and its own past holds no first record of k. Then the first records of k
+    that the reader holds decide, and the host hands in what they say (`held_kinds`: (key, kinds) pairs, kinds_held): a machine's place only where
+    every one of them says so (the Constitution's reading of 2026-12-31 on CC 8.3.4 and CC 2.6.1.8: a statement whose signer's key record is not
+    held waits and is never counted, so no reader counts such a seat without a record of its key). Where r's past holds a first record of k the
+    fact is not read, and nothing a later row names ever is. No seat on a list of keys is read so. MUTATIONS silent_row_person (the fact is not
+    read), silent_fact_over_records (it is read beside a first record in the past), silent_fact_on_list (on a person's list too)."""
+    held = dict(r.get("held_kinds") or ()).get(k)
+    if not held or "silent_row_person" in MUT or k not in set(r["to"]) | signers(r): return frozenset()
+    by = {q["id"]: q for q in past_rows}; by[r["id"]] = r
+    if kind_of(by, r.get("obj")) in SELF_KINDS and "silent_fact_on_list" not in MUT: return frozenset()
+    if any(first_record_key(q) == k for q in past_rows) and "silent_fact_over_records" not in MUT: return frozenset()
+    return frozenset(held) & NOT_PERSON
+
+
+def placing_kinds(r, P, k):
+    """The kinds key k is a machine's by in the place row r gives it, r's own past P handed in: its words there (kinds_in), and, where r is silent
+    about it, what its held first records say (silent_kinds)."""
+    return kinds_in(tuple(P) + (r,), k) | silent_kinds(r, P, k)
+
+
+def no_person_at(r, P, k):
+    """not_a_person in the place row r gives k (placing_kinds). MUTATION node_signer_person: `node` unread (only `agent`)."""
+    kinds = placing_kinds(r, P, k)
+    return "agent" in kinds if "node_signer_person" in MUT else bool(kinds)
+
+
 def kinds_at(S, rid, k):
     """THE ONE READING of a key's kind (KEY_KIND.md 1): the kinds key k is a machine's by IN THE PLACE that row `rid` gives it: a word of k that is
     `rid` itself or is in its past, among the rows of S. A word that is held and is neither changes nothing there. MUTATION kind_from_held: any
@@ -8320,7 +8365,8 @@ def kinds_at(S, rid, k):
         if q["id"] == rid or q["id"] in anc or "kind_from_held" in MUT:
             w = word_of(q)
             if w is not None and w[0] == k: out |= w[1]
-    return out
+    r = S.by.get(rid)
+    return out | (silent_kinds(r, [q for q in S.Cs if q["id"] in anc], k) if r is not None and r.get("held_kinds") else frozenset())
 
 
 def machine_kinds(P, k, extra=(), identity=False, reader=None):
@@ -8352,7 +8398,7 @@ def no_person_founder(r, P):
     if "agent_founds_alone" in MUT: return False
     # a room's founding only: a person's own roster of keys (a self roster, a voice's roster of room keys) is no room
     if kind_of({r["id"]: r}, r["id"]) in (None, "self", "voice") and "person_rule_any_roster" not in MUT: return False
-    return not any(not not_a_person(tuple(P) + (r,), k) for k in signers(r))
+    return not any(not no_person_at(r, P, k) for k in signers(r))
 
 
 def infra_person_unsigned(r, P):
@@ -8361,7 +8407,7 @@ def infra_person_unsigned(r, P):
     listed never signs it). MUTATION infra_person_unsigned_ok: the founding stands whoever signed."""
     if "infra_person_unsigned_ok" in MUT: return False
     if kind_of({r["id"]: r}, r["id"]) != "infrastructure": return False
-    return any(not kinds_in(tuple(P) + (r,), k) and k not in signers(r) for k in r["to"])
+    return any(not placing_kinds(r, P, k) and k not in signers(r) for k in r["to"])
 
 
 def agent_voice_founding(g):
