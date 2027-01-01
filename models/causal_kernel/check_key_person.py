@@ -1890,8 +1890,9 @@ FXREF = [GS, GD1] + lone_evict("k1", "g1", True)
 FXSTR = [GS, GD1, R("lz", "note", "zz", ()), ST.unseat("ez", "g1", "zz", "self", "S", "group", ("d1",), head=("d1",), policy="self_roster_evict", counted="self",
                                                         cosigners=("k1",))]
 def _rotated_out(old):
-    return [GS, GD1, KE.rec("rt", "k9", 0, None, ("d1",), "user", succ_of=old), R("l9", "note", "k9", ("rt",)),
-            ST.unseat("e9", "g1", "k9", "self", "S", "group", ("d1", "rt"), head=("d1",), policy="self_roster_evict", counted="self", cosigners=("k1",))]
+    """k9 was rotated from `old`, and g1's list (g1, k1, k2) removes k9 by g1 and k2, citing the rotation: the old key is no voice of that row (the void of a rotation)."""
+    return [GS, GD1, GD2, KE.rec("rt", "k9", 0, None, ("d2",), "user", succ_of=old), R("l9", "note", "k9", ("rt",)),
+            ST.unseat("e9", "g1", "k9", "self", "S", "group", ("d2", "rt"), head=("d2",), policy="self_roster_evict", counted="self", cosigners=("k2",))]
 FXROT, FXROT2 = _rotated_out("k1"), _rotated_out("zz")
 LANDED_FX = [
     ("landed lone eviction, g1's row before it and in its past: its person", FXLAND, "person_at", "lb", "g1", None, False, "g1"),
