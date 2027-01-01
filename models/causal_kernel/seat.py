@@ -2280,6 +2280,16 @@ def signs_as(by, before, row, held=None):
     return ks if act_room(byx, row) is None or _party(ks, row["signer"]) == row["author"] else frozenset()
 
 
+def about_list(by, r):
+    """Row r is about a list of keys: a change of it, a row that answers, accepts, withdraws or lands one, and a row about such a row in turn (the withdrawal of an
+    answer): what the row is about, followed down to the first that names an object, as act_room follows it."""
+    seen = set()
+    while r is not None and r["id"] not in seen:
+        if r.get("obj") is not None: return kind_of(by, r["obj"]) in SELF_KINDS
+        seen.add(r["id"]); r = by.get(r.get("target") or r.get("of") or r.get("answers"))
+    return False
+
+
 def _signs_as(by, before, row, held=None):
     """The keys row's signer signs as, read in row's OWN past (`before(x, row)`: x is concluded and in row's past): the
     signer itself and the person it speaks for there (person_set). A seat is its person's: a person's own end of its
@@ -2299,9 +2309,7 @@ def _signs_as(by, before, row, held=None):
     try:
         # (a row over a device list, or a voice's list, is read by its own past alone: that list is what the link is read from, and
         # a key's own withdrawal there is not read as if it had already left; MUTATION list_row_held)
-        top = byx.get(row.get("target") or row.get("of"))
-        over = row.get("obj") or (top.get("obj") if top is not None else None)
-        listed = "list_row_held" not in MUT and kind_of(byx, over) in SELF_KINDS
+        listed = "list_row_held" not in MUT and about_list(byx, row)
         if held is not None and not listed and not _DEEP[0] and "act_link_in_past_only" not in MUT:
             return person_set(list(held), row["signer"], lambda a, b: a in byx and b in byx and before(byx[a], byx[b]), row["id"])
         return person_set([x for x in by.values() if x is not row and before(x, row)], row["signer"],

@@ -5015,12 +5015,22 @@ fn signs_over<R: SeatRow>(pers: &Persons<'_, R>, k: &R::Key) -> BTreeSet<R::Key>
     out
 }
 
-/// Row `r` is about a list of keys: a change of it, or a row that answers, accepts, withdraws or lands one.
+/// Row `r` is about a list of keys: a change of it, a row that answers, accepts, withdraws or lands one, and a row about such a row in turn (the withdrawal of an answer): what
+/// the row is about, followed down to the first that names an object, as [`room_of_row`] follows it. The reference is `seat.about_list`.
 fn of_list<'r, R: SeatRow + 'r>(law: &SeatLaw, get: &dyn Fn(&R::Id) -> Option<&'r R>, r: &R) -> bool {
-    let top = r.target().or(r.of()).or(r.answers()).or(r.landing().map(|(op, _)| op));
-    r.obj()
-        .or_else(|| top.and_then(get).and_then(|t| t.obj()))
-        .is_some_and(|o| is_self_kind(kind_of(law, &|i: &R::Id| get(i), &o)))
+    let below = |r: &R| r.target().or(r.of()).or(r.answers()).or(r.landing().map(|(op, _)| op)).cloned();
+    let listed = |o: &ObjOf<R>| is_self_kind(kind_of(law, &|i: &R::Id| get(i), o));
+    if let Some(o) = r.obj() {
+        return listed(&o);
+    }
+    let (mut at, mut seen) = (below(r), BTreeSet::new());
+    while let Some(q) = at.filter(|i| seen.insert(i.clone())).and_then(|i| get(&i)) {
+        if let Some(o) = q.obj() {
+            return listed(&o);
+        }
+        at = below(q);
+    }
+    false
 }
 
 /// The keys a row's signer signs as, for a row among `rows`, a past (`past(a, b)`: a is in b's past), or what a reader holds. An ACCEPTANCE is read over its
