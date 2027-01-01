@@ -967,7 +967,9 @@ plant "rule 5 reads removals only"                   src/seat.rs 'acts.iter().co
 plant "a contested removal takes a voice"              src/seat.rs '    let live = &d;' '    let live = &pos;'
 plant "release_by_any_holder: another holder's release lifts a withhold (G21)" src/seat.rs '                if person_at_row(p, law, spec, w, w.signer()).is_disjoint(&signs_on(&rows, law, spec, r, r.signer())) {' '                let _ = &rows;
                 if false {'
-plant "self_release: a content's author reverses its takedown" src/seat.rs '    if !signs_on(&mine, law, spec, r, r.signer()).is_disjoint(&act_target_persons(p, law, spec, t)) {' '    if false && !signs_on(&mine, law, spec, r, r.signer()).is_disjoint(&act_target_persons(p, law, spec, t)) {'
+plant "self_release: a content's author reverses its takedown" src/seat.rs '    if !signs_on(&mine, law, spec, r, r.signer()).is_disjoint(&against) {' '    if false && !signs_on(&mine, law, spec, r, r.signer()).is_disjoint(&against) {'
+plant "recusal: a reviewer may reconsider an act they took" src/seat.rs '    let mut out = alloc::vec![t];' '    let mut out = alloc::vec![];'
+plant "recusal: a reviewer may reconsider an item they reported" src/seat.rs 'q.content_flag() && q.family_param().is_some_and(|w| w.as_ref() == "reported")' 'false && q.content_flag() && q.family_param().is_some_and(|w| w.as_ref() == "reported")'
 plant "target_any_room: a takedown of another room's content" src/seat.rs '            if r.family_param().is_none() || cr.room().or(cr.obj()).as_ref() != Some(&obj) {' '            if r.family_param().is_none() {'
 plant "target_any_room: a marker of a key not seated in the room" src/seat.rs '    if let Some(t) = key.as_ref().filter(|_| matches!(k, SeatKind::Quarantine | SeatKind::Slashing)) {' '    if let Some(t) = key.as_ref().filter(|_| false) {'
 plant "binding_on_carrier: a new binding revives an old conferral" src/seat.rs '                        g.idx(b).is_some_and(|bi| g.in_past(bi, oi))' '                        g.idx(b).is_some_and(|bi| carriers.iter().any(|&ci| g.in_past(bi, ci)))'

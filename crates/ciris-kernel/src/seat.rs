@@ -2709,6 +2709,18 @@ fn confirmation_rule<R: SeatRow, S: CutSpec<R>>(p: &Past<'_, '_, R>, law: &SeatL
     2 * v > holders.len()
 }
 
+/// The rows whose signers a reviewer of the takedown `t` is recused as (CC 4.5.4: "A reviewer is recused from a reconsideration of an act they took, of an item
+/// they authored or reported, and of an act that names them"; #189): the act itself (its signer took it) and every `content_class:reported` row of the
+/// item `t` takes down (its signer reported it). The item's author is read by [`act_target_persons`]. A report filed privately is no row held here. The
+/// Python twin is `seat.recusal_rows`.
+fn recusal_rows<'a, R: SeatRow>(t: &'a R, rows: impl IntoIterator<Item = &'a R>) -> Vec<&'a R> {
+    let mut out = alloc::vec![t];
+    out.extend(rows.into_iter().filter(|q| {
+        q.content_flag() && q.family_param().is_some_and(|w| w.as_ref() == "reported") && t.of().is_some() && q.of() == t.of()
+    }));
+    out
+}
+
 /// Whether a `reconsideration` row (`p.row()`) concludes: one `review` holder's signature at the newest counted
 /// changes in its past, naming a takedown notice in its past (CC 4.5.5).
 fn reconsideration_rule<R: SeatRow, S: CutSpec<R>>(p: &Past<'_, '_, R>, law: &SeatLaw, spec: &S) -> bool {
@@ -2719,7 +2731,12 @@ fn reconsideration_rule<R: SeatRow, S: CutSpec<R>>(p: &Past<'_, '_, R>, law: &Se
     // no act is reversed by its own target: the content's author never reconsiders its takedown
     // (by person: the content's author read at the content row, the reviewer read here, from any device of either)
     let mine: Vec<&R> = p.rows().collect();
-    if !signs_on(&mine, law, spec, r, r.signer()).is_disjoint(&act_target_persons(p, law, spec, t)) {
+    // and a reviewer is recused from an act they took and an item they reported (#189: the act's signer and the reporters of the item, each read at its row)
+    let mut against = act_target_persons(p, law, spec, t);
+    for q in recusal_rows(t, mine.iter().copied()) {
+        against.extend(person_at_row(p, law, spec, q, q.signer()));
+    }
+    if !signs_on(&mine, law, spec, r, r.signer()).is_disjoint(&against) {
         return false;
     }
     let heads = r.head();
@@ -2732,14 +2749,20 @@ fn reconsideration_rule<R: SeatRow, S: CutSpec<R>>(p: &Past<'_, '_, R>, law: &Se
         && acts_for(p, law, spec, r.signer(), &members_at_with(p, law, spec, &obj, heads, "review", None), &obj)
 }
 
-/// The reconsideration `q` is signed by the person who wrote the content the takedown `td` is about, read over every row held
-/// ([`act_signs_held`]): one that concluded before the link arrived stays concluded and has no effect. The Python twin is
+/// The reconsideration `q` is signed by a person a reviewer is recused as ([`recusal_rows`]: the content's author, the act's signer, a reporter of the item),
+/// read over every row held ([`act_signs_held`]): one that concluded before the link arrived stays concluded and has no effect. The Python twin is
 /// `seat.reviewer_is_author`.
 fn reviewer_is_author<R: SeatRow, S: CutSpec<R>>(c: &Concluded<'_, R>, law: &SeatLaw, spec: &S, q: &R, td: &R) -> bool {
     let Some(t) = td.of().and_then(|i| c.g.idx(i)) else { return false };
     let Some(qi) = c.g.idx(q.id()) else { return false };
     let who = act_signs_held(c, law, spec, qi, q.signer());
-    !who.is_disjoint(&act_signs_held(c, law, spec, t, c.g.row(t).signer()))
+    let mut named = act_signs_held(c, law, spec, t, c.g.row(t).signer());
+    for x in recusal_rows(td, c.cs().iter().map(|&i| c.g.row(i))) {
+        if let Some(xi) = c.g.idx(x.id()) {
+            named.extend(act_signs_held(c, law, spec, xi, x.signer()));
+        }
+    }
+    !who.is_disjoint(&named)
 }
 
 /// Whether act `act` (a quarantine marker, a slashing verdict or a takedown notice; any other row: whether it
