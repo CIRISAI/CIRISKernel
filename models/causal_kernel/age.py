@@ -596,8 +596,9 @@ def bars_duty_seat(S, own, assessors=(), at_row=None):
     if "bar_live_only" in MUT: minors = [r for r in minors if not _retracted(S, r, at_row, FOREVER)]
     held = _held_rows(S, own, assessors, at_row, FOREVER)
     cur = _current(S, held, at_row)
-    pool = held if "bar_replaced_adult_lifts" in MUT else cur
-    adults = [r for r in pool if r["band"] == "adult" and r["level"] != "self"]
+    # (an assured `adult` entry that its signer replaced is read from `cur`, which does not hold it. No planted break of its own: the entry that replaced it is that
+    # signer's newest, so either it is `adult` and lifts the bar itself, or it is a minor band and the bar holds by it, whichever of the two lists is read)
+    adults = [r for r in cur if r["band"] == "adult" and r["level"] != "self"]
     if "bar_retracted_adult_lifts" in MUT:
         adults += [r for r in P if r["kind"] == "age" and r["subject"] == own and r["band"] == "adult" and r["level"] != "self" and _counts(S, r, assessors, at_row)]
     if "bar_self_adult_lifts" in MUT:
