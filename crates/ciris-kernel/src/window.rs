@@ -629,6 +629,7 @@ fn machine_signs<R: WindowRow, S: CutSpec<R>>(
 /// Whether the signer of row `r` is one of the seated `ms` of a count over `obj`: by key over a device list or a voice's key
 /// list; by person over a room, where the seats are persons: any live device of a seated person ([`voice_at_row`]). A key
 /// that counts as no person is no one there.
+#[allow(clippy::too_many_arguments)]
 fn seated<R: WindowRow, S: CutSpec<R>>(
     r: &R,
     rows: &[&R],
@@ -972,7 +973,7 @@ fn unwithdrawn_by<'r, R: SeatRow>(
         .into_iter()
         .filter(|a| {
             let back = |w: &&R| w.seat_kind() == SeatKind::Withdraw && w.target() == Some(a.id()) && mine(w, a);
-            !says(*a).is_some_and(|v| words.contains(v)) || !rows.iter().any(|w| back(w))
+            !says(*a).is_some_and(|v| words.contains(v)) || !rows.iter().any(back)
         })
         .collect()
 }

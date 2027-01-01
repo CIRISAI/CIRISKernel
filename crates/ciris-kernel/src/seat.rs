@@ -4673,7 +4673,7 @@ pub fn founding_reading<R: SeatRow, S: CutSpec<R>>(law: &SeatLaw, _spec: &S, row
 }
 
 /// The number of listed persons that signed founding record `r`: a key it lists and signed that is no node's and no agent's at
-/// the record (`recs`: the words in the record's own past, [`key_records`]; CC 3.2 "Infrastructure does not vote").
+/// the record (`recs`: what the record gives each key it lists, [`placed_records`]; CC 3.2 "Infrastructure does not vote").
 fn listed_persons<R: SeatRow>(r: &R, recs: &Records<R>) -> usize {
     signers(r).iter().filter(|k| r.to().contains(*k) && !not_a_person::<R>(recs, k)).count()
 }
@@ -8888,17 +8888,6 @@ pub fn word_of<R: SeatRow>(law: &SeatLaw, q: &R) -> Option<(R::Key, bool, bool)>
 /// The kinds each key's own words give it among some rows: `(node, agent)` by key.
 type Records<R> = BTreeMap<<R as Row>::Key, (bool, bool)>;
 
-/// The kinds every key's own words give it among `rows`: a PLACING row with its past, as a caller hands them (a founding record with
-/// its own past, `KEY_KIND.md` 5f). Nothing that is only held is read. The reference is `seat.kinds_in`.
-fn key_records<'r, R: SeatRow + 'r>(law: &SeatLaw, rows: impl IntoIterator<Item = &'r R>) -> Records<R> {
-    let mut out: Records<R> = BTreeMap::new();
-    for (k, n, a) in rows.into_iter().filter_map(|q| word_of(law, q)) {
-        let e = out.entry(k).or_insert((false, false));
-        *e = (e.0 || n, e.1 || a);
-    }
-    out
-}
-
 /// The key whose FIRST RECORD row `q` is, whatever it says of it: a key record of its own (an offer of scope `registered` over the key, signed by it), or the
 /// first record of a list of its own. `None` for any other row. The reference is `seat.first_record_key`.
 fn first_record_of<R: SeatRow>(law: &SeatLaw, q: &R) -> Option<R::Key> {
@@ -8982,34 +8971,6 @@ pub fn kinds_at_in<'r, R: SeatRow + 'r>(
     let own: Vec<&R> =
         uniq.iter().copied().filter(|q| g.idx(q.id()).is_some_and(|i| i == at || g.in_past(i, at))).collect();
     place_reading(law, &own, g.row(at), k).unwrap_or_default()
-}
-
-/// Whether key `k` has a word that it is a machine's among the concluded rows of `c`, in any place. KEPT FOR ONE RELEASE for hosts that
-/// called it: a key's kind is asked of a place now, [`kinds_at`] at the row that gives it.
-pub fn is_machine_key<R: SeatRow, S: CutSpec<R>>(c: &Concluded<'_, R>, law: &SeatLaw, _spec: &S, k: &R::Key) -> bool {
-    not_a_person::<R>(&key_records(law, c.cs().iter().map(|&q| c.g.row(q))), k)
-}
-
-/// [`is_machine_key`]. KEPT FOR ONE RELEASE: the standing rule of 0.16.3 to 0.17.0 is gone (`KEY_KIND.md` 6).
-pub fn is_machine_person<R: SeatRow, S: CutSpec<R>>(c: &Concluded<'_, R>, law: &SeatLaw, spec: &S, k: &R::Key) -> bool {
-    is_machine_key(c, law, spec, k)
-}
-
-/// Whether key `k` has a word that it is a machine's among `rows` and `gate`. KEPT FOR ONE RELEASE, as [`is_machine_person`].
-pub fn machine_of_person<R: SeatRow, S: CutSpec<R>>(
-    law: &SeatLaw,
-    _spec: &S,
-    rows: &[&R],
-    gate: &[&R],
-    k: &R::Key,
-) -> bool {
-    not_a_person::<R>(&key_records(law, rows.iter().chain(gate.iter()).copied()), k)
-}
-
-/// Always `false`. KEPT FOR ONE RELEASE for a host that wired the middle pass of 0.17.0: no pass is read for a key's kind any more
-/// (`KEY_KIND.md` 6), so a host takes the middle pass out again.
-pub fn needs_middle_pass<R: SeatRow, S: CutSpec<R>>(_c: &Concluded<'_, R>, _law: &SeatLaw, _spec: &S) -> bool {
-    false
 }
 
 /// `r` is a founding record no person's signature stands behind: every signer a node's or an agent's key AT THE RECORD (a word of the
@@ -11174,8 +11135,6 @@ pub struct Links<'a, R: Row> {
     rows: Vec<&'a R>,
     ids: BTreeSet<&'a R::Id>,
     first: BTreeSet<&'a R::Id>,
-    // the value of [`Links::ends_only`]: no device link, no row kept from the pass before, the whole past read
-    whole: bool,
     // the persons over a past and the links, per the past's rows that are no links and the keys revoked in that past
     #[allow(clippy::type_complexity)]
     kept: RefCell<BTreeMap<(Vec<R::Id>, BTreeSet<R::Key>), Rc<PersonsCore<R>>>>,
@@ -11189,36 +11148,14 @@ impl<'a, R: SeatRow> Links<'a, R> {
         let g = &c.g;
         let held: Vec<&'a R> = c.cs().iter().map(|&i| g.row(i)).collect();
         let first = held.iter().map(|q| q.id()).collect();
-        let mut l = Links {
-            rows: Vec::new(),
-            ids: BTreeSet::new(),
-            first,
-            whole: false,
-            kept: RefCell::default(),
-            busy: Default::default(),
-        };
+        let mut l =
+            Links { rows: Vec::new(), ids: BTreeSet::new(), first, kept: RefCell::default(), busy: Default::default() };
         l.add(held.into_iter().filter(|q| {
             q.landing().is_none_or(|(op, _)| {
                 g.idx(op).is_none_or(|i| g.row(i).seat_kind() != SeatKind::Unseat && g.row(i).evicts().is_none())
             })
         }));
         l
-    }
-
-    /// KEPT FOR ONE RELEASE, for a host that wired the middle pass of 0.17.0: links that hold nothing. A pass made with this value
-    /// (every row asked again through [`Links::rule`], its whole past read, no link beside it) concludes what the pass it was made
-    /// from concluded, so [`Links::of`] from its result is [`Links::of`] from the first pass. No reading asks for it any more
-    /// ([`needs_middle_pass`] is always `false`): a key's kind is asked of the row that gives the key its place (`KEY_KIND.md` 4),
-    /// which every pass reads alike. A host takes the middle pass out.
-    pub fn ends_only(_c: &Concluded<'a, R>) -> Self {
-        Links {
-            rows: Vec::new(),
-            ids: BTreeSet::new(),
-            first: BTreeSet::new(),
-            whole: true,
-            kept: RefCell::default(),
-            busy: Default::default(),
-        }
     }
 
     /// These links and, beside them, concluded rows of device lists held outside the set (ends among them are left out; a
@@ -11243,9 +11180,6 @@ impl<'a, R: SeatRow> Links<'a, R> {
     where
         R: 'b,
     {
-        if self.whole {
-            return rule(p); // [`Links::ends_only`]: every row asked again, its whole past read
-        }
         let g = p.graph();
         if self.first.contains(g.row(p.index()).id()) {
             return yes;
@@ -11469,7 +11403,6 @@ impl<'r, R: SeatRow + 'r> Persons<'r, R> {
             rosters: BTreeMap::new(),
             revoked: BTreeSet::new(),
             machines: BTreeSet::new(),
-            own: BTreeSet::new(),
             founders: BTreeSet::new(),
         };
         if keys || (!any_self && revoked.is_empty()) {
@@ -11490,8 +11423,7 @@ impl<'r, R: SeatRow + 'r> Persons<'r, R> {
             .collect();
         // a key whose every place on a list is a machine's is its own key: no voice and no key of the list's person (`KEY_KIND.md` 5c,
         // 5d; `rosters_read`). A word of a key that the row adding it does not have in its past changes nothing here
-        let own = machines.clone();
-        PersonsCore { rosters, revoked, machines, own, founders }
+        PersonsCore { rosters, revoked, machines, founders }
     }
 
     /// Whether this count reads keys, not persons (a self roster's own count).
@@ -15496,14 +15428,8 @@ pub(crate) struct MembersAt<R: SeatRow> {
 struct PersonsCore<R: Row> {
     rosters: BTreeMap<R::Key, Vec<R::Key>>,
     revoked: BTreeSet<R::Key>,
-    // THE KEY ASK as a signer is asked it (`KEY_KIND.md` 3a; CC 2.6.1.7: an occurrence "never binds a `node` or `agent` key under an identity
-    // whose genesis record is `user` or `accord_holder`"): the keys holding an agent's seat over any room, and the keys their own held word
-    // types a machine's, a node's as an agent's ([`key_records`] and [`agent_voices_held`]: the rows and the records the reader holds beside
-    // them). The reference is `seat.machine_key`
+    // the keys whose every place on a list is a machine's (`KEY_KIND.md` 5c, 5d; [`rosters_read`]): each its own key in a count, whatever list names it
     machines: BTreeSet<R::Key>,
-    // the machines' keys that stay their OWN key in a count, whatever list names them: all of them but the genesis key of a person that is no
-    // machine's ([`machine_of_person`]: it typed itself after its end), which is what its ends make it. The reference is `seat._typed_own`
-    own: BTreeSet<R::Key>,
     // the genesis keys: the signers of the self rosters' founding records
     founders: BTreeSet<R::Key>,
 }
@@ -15520,7 +15446,7 @@ impl<R: Row> PersonsCore<R> {
         }
         // a machine's key is out before the map: never the voice of the person whose list names it, an agent's or a node's alike; it stays
         // its own key, which no count's base holds (CC 4.5.4: "in no count and in no base of any count"; CC 3.2: "Infrastructure does not vote")
-        if self.own.contains(k) {
+        if self.machines.contains(k) {
             return Some(k.clone());
         }
         let names = self.named(k);
@@ -15537,7 +15463,7 @@ impl<R: Row> PersonsCore<R> {
     }
     /// [`Persons::member`] over this core alone.
     fn member(&self, k: &R::Key) -> R::Key {
-        if self.revoked.contains(k) || self.own.contains(k) {
+        if self.revoked.contains(k) || self.machines.contains(k) {
             return k.clone();
         }
         match self.named(k).as_slice() {

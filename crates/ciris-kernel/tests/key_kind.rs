@@ -11,8 +11,8 @@ use ciris_kernel::cut::CutSpec;
 use ciris_kernel::key_end::{conclude_rule, ended, live, EndRule};
 use ciris_kernel::layers::{conclude, kept, Concluded};
 use ciris_kernel::seat::{
-    agent_keys, founding_reading, kinds_at, kinds_at_in, machine_seated_in, needs_middle_pass, person_keys,
-    room_locked_in, seat_rule, stands, word_of, FoundingReading, Links, Obj, SeatLaw, Seats, NODE,
+    agent_keys, founding_reading, kinds_at, kinds_at_in, machine_seated_in, person_keys, room_locked_in, seat_rule,
+    stands, word_of, FoundingReading, Links, Obj, SeatLaw, Seats, NODE,
 };
 use common::*;
 use std::collections::{BTreeMap, BTreeSet};
@@ -144,26 +144,14 @@ fn answers(c: &Concluded<'_, TRow>, law: &SeatLaw, spec: &Linked<'_>, probes: &[
 fn one_pass(rs: &[TRow], law: &SeatLaw, probes: &[J]) -> Vec<J> {
     let spec = Linked { links: None };
     let c = conclude(kept(rs, |_| true), |p| seat_rule(p, law, &spec, &|_| true), None);
-    assert!(!needs_middle_pass(&c, law, &spec), "no reading asks for a pass between the two");
     answers(&c, law, &spec, probes)
 }
 
-/// A case read as a host reads it, with the device links of a first pass. `middle`: with the pass a host of 0.17.0 made between the
-/// two ([`Links::ends_only`], kept for one release), which must change nothing.
-fn with_passes(rs: &[TRow], law: &SeatLaw, probes: &[J], middle: bool) -> Vec<J> {
+/// A case read as a host reads it, with the device links of a first pass.
+fn with_passes(rs: &[TRow], law: &SeatLaw, probes: &[J]) -> Vec<J> {
     let spec = Linked { links: None };
     let p0 = conclude(kept(rs, |_| true), |p| seat_rule(p, law, &spec, &|_| true), None);
-    let p1;
-    let base = if middle {
-        let mid = Links::ends_only(&p0);
-        let sm = Linked { links: Some(&mid) };
-        p1 = conclude(kept(rs, |_| true), |p| mid.rule(p, true, |p| seat_rule(p, law, &sm, &|_| true)), None);
-        assert_eq!(p1.cs(), p0.cs(), "the pass between the two concludes what the first concluded");
-        &p1
-    } else {
-        &p0
-    };
-    let links = Links::of(base);
+    let links = Links::of(&p0);
     let sl = Linked { links: Some(&links) };
     let c = conclude(kept(rs, |_| true), |p| links.rule(p, true, |p| seat_rule(p, law, &sl, &|_| true)), None);
     answers(&c, law, &sl, probes)
@@ -209,11 +197,9 @@ fn a_keys_kind_by_its_place() {
                 }
                 _ => {}
             }
-            for (how, got) in [
-                ("one pass", one_pass(&rs, &law, probes)),
-                ("with the passes", with_passes(&rs, &law, probes, false)),
-                ("with the pass of 0.17.0 between", with_passes(&rs, &law, probes, true)),
-            ] {
+            for (how, got) in
+                [("one pass", one_pass(&rs, &law, probes)), ("with the passes", with_passes(&rs, &law, probes))]
+            {
                 cases += probes.len();
                 if got != want {
                     bad += 1;

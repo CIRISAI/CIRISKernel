@@ -59,13 +59,6 @@ pub trait CutSpec<R: Row> {
     fn links(&self) -> Option<&crate::seat::Links<'_, R>> {
         None
     }
-    /// READ NO MORE; kept for one release so that a host's adapter still compiles. Up to 0.17.0 these were the key records the reader
-    /// holds beside a row's own past, read for the kind of a key. A key's kind is asked of the row that gives the key its place now
-    /// ([`crate::seat::kinds_at`]: the key's own word that is that row or is in its past), never of a record that is only held, so no
-    /// reading takes this. A host stops filling it.
-    fn held_records(&self) -> &[&R] {
-        &[]
-    }
     /// Whether the policy row `policy` reads `counted.target_voice: assent` (CC 3.3.6.4): the key an eviction names is in
     /// the base, its assent counts as one voice for the removal and its objection does not, and an objection it
     /// withdrew is no answer. The rule, not an option (CC, 2026-12-16): the default is `true` for `self_roster_evict` and
@@ -408,9 +401,6 @@ impl<R: Row, S: CutSpec<R>> CutSpec<R> for WithOrder<'_, S, R::Id> {
     fn links(&self) -> Option<&crate::seat::Links<'_, R>> {
         self.inner.links()
     }
-    fn held_records(&self) -> &[&R] {
-        self.inner.held_records()
-    }
     fn target_assents(&self, policy: &str) -> bool {
         self.inner.target_assents(policy)
     }
@@ -536,9 +526,6 @@ impl<R: Row, Slot: Ord + Clone, Say: Ord + Clone> CutSpec<R> for WithRosters<'_,
     }
     fn links(&self) -> Option<&crate::seat::Links<'_, R>> {
         self.inner.links()
-    }
-    fn held_records(&self) -> &[&R] {
-        self.inner.held_records()
     }
     fn target_assents(&self, policy: &str) -> bool {
         self.inner.target_assents(policy)

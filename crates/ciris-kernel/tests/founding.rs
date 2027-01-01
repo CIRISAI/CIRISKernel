@@ -4,62 +4,13 @@
 //! includes `node` or `agent`; a node's key is seated in no room but an infrastructure community, where the founding seats
 //! its listed nodes by the persons' signatures and stands only where every listed person signed. Against
 //! `models/causal_kernel/check_key_person.py` (FOUNDING_CASES; fixture `founding.json`), each case read in three arrival
-//! orders, the key records held beside the rows given through [`CutSpec::held_records`].
+//! orders. The key records that a case holds beside its rows are held with them: no row names them, so they change nothing.
 
 mod common;
-use ciris_kernel::cut::CutSpec;
-use ciris_kernel::layers::{conclude, kept, Concluded};
-use ciris_kernel::seat::{seat_rule, Obj, SeatLaw, Seats};
+use ciris_kernel::layers::{conclude, kept};
+use ciris_kernel::seat::{seat_rule, Obj, Seats};
 use common::*;
-use std::collections::{BTreeMap, BTreeSet};
-
-/// [`DictCut`] with the key records the reader holds.
-struct HeldCut<'a> {
-    held: Vec<&'a TRow>,
-}
-
-impl CutSpec<TRow> for HeldCut<'_> {
-    type Slot = J;
-    type Say = J;
-    common::elect_hooks!();
-    fn key_slot(&self, k: &String) -> J {
-        DictCut.key_slot(k)
-    }
-    fn on_slots(&self, r: &TRow) -> BTreeSet<J> {
-        DictCut.on_slots(r)
-    }
-    fn cuts_of(&self, r: &TRow) -> BTreeSet<J> {
-        DictCut.cuts_of(r)
-    }
-    fn says(&self, r: &TRow) -> J {
-        DictCut.says(r)
-    }
-    fn need(&self, r: &TRow) -> usize {
-        DictCut.need(r)
-    }
-    fn landing_stands(&self, c: &Concluded<'_, TRow>, law: &SeatLaw, l: usize, counts: &dyn Fn(usize) -> bool) -> bool {
-        DictCut.landing_stands(c, law, l, counts)
-    }
-    fn family_lone_stands(
-        &self,
-        c: &Concluded<'_, TRow>,
-        law: &SeatLaw,
-        l: usize,
-        memo: &ciris_kernel::seat::LoneMemo<String>,
-        counts: &dyn Fn(usize) -> bool,
-    ) -> bool {
-        DictCut.family_lone_stands(c, law, l, memo, counts)
-    }
-    fn rejects(&self, r: &TRow) -> Vec<String> {
-        DictCut.rejects(r)
-    }
-    fn is_voice_for(&self, cosign: &TRow, cut: &TRow) -> bool {
-        DictCut.is_voice_for(cosign, cut)
-    }
-    fn held_records(&self) -> &[&TRow] {
-        &self.held
-    }
-}
+use std::collections::BTreeMap;
 
 #[test]
 fn a_founding_stands_only_where_a_person_signs() {
@@ -69,9 +20,9 @@ fn a_founding_stands_only_where_a_person_signs() {
     for case in fx.at("cases").arr() {
         let refs: BTreeMap<String, String> =
             case.at("refs").obj().iter().map(|(k, v)| (k.clone(), v.s().to_string())).collect();
-        let rows = rows_with_refs(case.at("rows").arr(), &refs);
-        let held = rows_with_refs(case.at("held").arr(), &refs);
-        let spec = HeldCut { held: held.iter().collect() };
+        let mut rows = rows_with_refs(case.at("rows").arr(), &refs);
+        rows.extend(rows_with_refs(case.at("held").arr(), &refs));
+        let spec = DictCut;
         for order in 0..3usize {
             let mut rs = rows.clone();
             match order {
