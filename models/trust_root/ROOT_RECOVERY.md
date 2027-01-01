@@ -106,18 +106,28 @@ recovered key, since a recovery retires the key it replaces." h3 is recovered to
 now expects {h1, h2, h3b}; h4 (added by the amend only) is not common. The old answer was the model's own, stated as "the cost" in the model's docstring, and CC 8.3.4 names it as
 the place the reference kernel is to follow the text.
 
+## Answered (the Constitution session's answers of 2027-01-01 on CIRISConstitution#338)
+
+- **A holder one tip recovered, the other rotated** (answer 10): "Where the other tip rotated that holder, it is one voice under either new key until a join names
+  the tips, and the replaced key is no voice." (CC 3.2 T6, rc26; the same sentence is in the list above). See "Asked" 1: the model does not reach that state.
+- **A halt under a key a recovery retired** (answer "halt"): the halt TAKES HOLD. "A halt is no count, and 'a key that a recovery retired is no voice' is a rule of
+  counts." (CC 4.2.1.1, ruled 2026-12-27.) Case H1. The sentence of issue #65 to change: "after a recovery the old key is **retired**: no voice anywhere the recovery
+  is held, so a halt under it does not take hold there" (its second clause).
+- **A statement under a revoked key, and the revocation's past** (answer 11): "Its voice on any other counted row stands only where the revocation has that row in its
+  past, or a settled act was counted over it" (CC 2.4.1.1), whether or not the revocation states `revoked_after`; a bundle is a counted row. So a revocation row has a
+  past (`revoke(..., past=)`; `Root.spared`): a statement under its key on a bundle in that past stands against it, bounded or not. Also: "A bound on a holder's key never
+  unmakes the first bundle" (CC 2.6.1.11): already read (`first_bound_read`), case P4. Cases P1 to P3. The settled-act half is not read (see "Asked" 2).
+- **The bounded settler** (answer 12): leave it as it is. The text has no settler: CC 8.3.4 lists that no sentence names which contested sibling stands. A join that names
+  both is a counted row, and the voice rule above reads it as any other. `settler_double_signers` keeps `voices`.
+
 ## Asked
 
-1. A holder that one tip recovered (k to k3) and the other tip rotated by a signed routine rotation (k to k2): the text says its voice is "the recovered key" and,
-   of a rotated holder, "one voice under either new key". It does not say whether k2 stays in force beside k3. The model links k, k2 and k3 into one holder, drops the
-   retired k, and keeps k2 and k3 as one voice; by construction, not by a sentence, no case.
-2. A halt under a key that a recovery retired, at a reader that holds the recovery tip and another tip that still seats that key. CC 3.2 T6 says "A key that a recovery
-   retired is no voice", and #65 says the halt "does not take hold there". CC 4.2.1.1 as ruled 2026-12-27 says a halt takes hold where its signer is a live holder of any
-   bundle in force at the reader: "a missed halt cannot be recovered and a wrong one costs one fuse". Both cannot hold for this halt. The model keeps the 2026-12-27 ruling
-   (per tip, so the halt takes hold); no case pins either answer. Which one gives?
-3. (from section 2) CC 2.4.1.1 says a row stands against an end "where that end has the row in its past, or where the reader held the row before it held the
-   end", and also "Absent member = revoke-all, whatever the reader held first". The model has no past for a revocation: a revocation with no bound voids the key's
-   statements on every later bundle. If a revocation that has the other successor in its own past spares that statement, the answer differs; no sentence of T6 or
-   CC 2.6.1.11 says it does.
-4. (from section 2) The same reading for a statement over a bounded settler (`settler_double_signers`): the text on rule 6 for settlers does not mention a revoked key.
-   The model leaves it unchanged.
+1. Answer 10 describes a holder in force under both new keys where one tip recovered it and the other rotated it. In the model the holder's old key signs the rotation (a
+   signed rotation needs it), the recovery is signed by the holder's recovery key (the same holder), so the holder voiced two successors, one of which removes the key the
+   other keeps: CC 3.2 T6 One say: "A recovery removes the key it replaces. So where a holder's own statement counts in another successor that keeps that key, its recovery
+   beside it does not count", with "A successor that rotates a holder's key keeps that holder." The recovery then does not count and the state of answer 10 is not reached
+   (case Q1). Does a rotation "keep that key" for One say, so that the recovery falls? Or does answer 10 mean the recovery counts beside a rotation (then One say does not
+   read a rotation's statement of the holder)?
+2. The settled-act half of CC 2.4.1.1 ("or a settled act was counted over it"): which act, over a bundle, spares a statement: a reader's acknowledgement that settled it
+   (CC 2.7.8), or any counted row over it (a grant, a join)? The model reads only the revocation's own past.
+3. (from section 2) The same for a statement over a revoked key's bound when the revocation's past is not given: the model reads no past (nothing spared), as before.

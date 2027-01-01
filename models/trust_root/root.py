@@ -198,10 +198,12 @@ def bundle(id, family, version, holders, prev=(), charter=C0, seats=(), stmts=No
             "names": tuple(names), "settles": settles, "rotates": tuple(tuple(r) for r in rotates) if rotates else ()}
 
 
-def revoke(key, bound=None, by=None):
+def revoke(key, bound=None, by=None, past=()):
     """A revocation of `key`; `bound` the last bundle its statements are good on (None: no bound); `by` the key that
-    signed the row (default: `key` itself). Only a key's OWN revocation counts (CC 2.6.1.11, ruling 0.6.13)."""
-    return {"kind": "revoke", "key": key, "bound": bound, "by": key if by is None else by}
+    signed the row (default: `key` itself). Only a key's OWN revocation counts (CC 2.6.1.11, ruling 0.6.13).
+    `past`: the bundles the revocation row has in its own causal past (CC 2.4.1.1: "Its voice on any other counted row
+    stands only where the revocation has that row in its past"); none by default."""
+    return {"kind": "revoke", "key": key, "bound": bound, "by": key if by is None else by, "past": tuple(past)}
 
 
 def ack(id, head, names=()):
@@ -379,13 +381,21 @@ class Root:
             # the first bundle's count stands against any bound (CC 2.6.1.11; MUTATION first_bound_read). The
             # effective bound is the MINIMUM across a key's revocations (CC 2.4.1.1): the statement counts only
             # on a bundle at or before every bound (MUTATION bound_any: before any one of them)
-            bounds = [r["bound"] for r in self.own_revokes() if r["key"] == k and r["bound"] is not None]
-            within = lambda x: x in self.by and b["id"] in self.line(x)
-            ok = any(within(x) for x in bounds) if "bound_any" in MUT else all(within(x) for x in bounds)
-            if bounds and (b["prev"] or "first_bound_read" in MUT) and "bound_unread" not in MUT and not ok:
+            # a revocation that has b in its own past spares the statement, bounded or not (CC 2.4.1.1; `spared`)
+            oks = [(r["bound"] in self.by and b["id"] in self.line(r["bound"])) or self.spared(r, b)
+                   for r in self.own_revokes() if r["key"] == k and r["bound"] is not None]
+            ok = any(oks) if "bound_any" in MUT else all(oks)
+            if oks and (b["prev"] or "first_bound_read" in MUT) and "bound_unread" not in MUT and not ok:
                 continue                                                          # after the bound
             out.add(k)
         return frozenset(out)
+
+    def spared(self, r, b):
+        """The revocation row `r` has bundle `b` in its own past: a key's statement on `b` stands against that end
+        (CC 2.4.1.1: "Its voice on any other counted row stands only where the revocation has that row in its past, or
+        a settled act was counted over it", "whether or not the revocation states `revoked_after`"). The settled-act
+        half is not read: see ROOT_RECOVERY.md "Asked". MUTATION revocation_past_unread: no revocation has a past."""
+        return "revocation_past_unread" not in MUT and b["id"] in r.get("past", ())
 
     def counting_voices(self, b):
         """The keys whose statement on b COUNTS as the holder's say: `voices`, less a key its own holder revoked with no
@@ -395,7 +405,8 @@ class Root:
         rc25; CIRISKernel#183 place 2). MUTATION revoked_statement_voiced: such a statement is voiced, as before."""
         v = self.voices(b)
         if not b["prev"] or "revoked_statement_voiced" in MUT: return v
-        return v - self.unbounded()
+        return frozenset(k for k in v if k not in self.unbounded()
+                         or all(self.spared(r, b) for r in self.own_revokes() if r["key"] == k and r["bound"] is None))
 
     def consistent(self, b):
         return self.inconsistency(b) is None

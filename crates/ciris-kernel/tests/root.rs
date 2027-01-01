@@ -232,6 +232,7 @@ fn root_replay() {
                 key: r.at("key").s().into(),
                 by: r.get("by").and_then(|b| b.opt_s()).unwrap_or_else(|| r.at("key").s().into()),
                 bound: r.get("bound").and_then(|b| b.opt_s()),
+                past: r.get("past").map(|p| p.strs()).unwrap_or_default(),
             })
             .collect();
         let gs = grants(c.at("grants"));
