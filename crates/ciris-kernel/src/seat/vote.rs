@@ -193,6 +193,7 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
             matches!(r.seat_kind(), SeatKind::Withdraw | SeatKind::Unseat)
                 || r.key_revocation().is_some()
                 || r.rotates().is_some()
+                || self.seat_end_landing(r, None)
         };
         // (every key with an `agent` word among the rows: more than the agents by their seats, so the shortcut says "not locked" less
         // often, never wrongly)
@@ -206,6 +207,19 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
             return false;
         }
         self.no_duty_holder_full(p, obj)
+    }
+
+    /// Whether `r` is the landing of a held row of a seat's end ([`SeatRow::window_seat`]), over room `obj` where one is given: an end of a duty
+    /// seat the lock reads. `seat.py` `is_seat_end_landing`.
+    pub(super) fn seat_end_landing(&self, r: &R, obj: Option<&ObjOf<R>>) -> bool {
+        let g = &self.c.g;
+        r.seat_kind() == SeatKind::WindowLanded
+            && r.window_held().and_then(|h| g.idx(h)).is_some_and(|hi| {
+                g.row(hi)
+                    .window_seat()
+                    .and_then(|s| g.idx(s))
+                    .is_some_and(|si| obj.is_none_or(|o| g.row(si).obj().as_ref() == Some(o)))
+            })
     }
 
     /// [`Ctx::no_duty_holder`] without any shortcut: the seats are read. For the test that holds the two readings equal.
@@ -256,6 +270,8 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
                 && matches!(c.conf(), Some(super::Conf::Own | super::Conf::Group))
                 && c.to().len() == 1
                 && c.scope().is_some_and(|sc| !roster(sc) && self.law.is_duty(sc.as_ref(), &decl))
+                && !(c.under().is_some()
+                    && !super::under_root_get(&|i: &R::Id| self.c.g.idx(i).map(|x| self.row(x)), *c))
         }) {
             // a conferral counted beside a newer counted change of the room (neither in the other's past) is void on the line, and of two
             // tips neither may stand: only a conferral no counted change of the room is concurrent with is a candidate (`seat.py`)
@@ -264,7 +280,9 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
                 qi != ci
                     && !g_.in_past(qi, ci)
                     && !g_.in_past(ci, qi)
-                    && super::change(self.law, self.row(qi), &room, Some(decl.as_slice()))
+                    && super::change(self.law, self.row(qi), &room, Some(decl.as_slice()), &|i: &R::Id| {
+                        g_.idx(i).map(|x| g_.row(x))
+                    })
             }) {
                 continue;
             }
@@ -292,6 +310,7 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
                 matches!(r.seat_kind(), SeatKind::Withdraw | SeatKind::Unseat)
                     || r.key_revocation().is_some()
                     || r.landing().is_some()
+                    || self.seat_end_landing(r, None)
                     || r.merge()
                     || r.rotates().is_some()
                     || r.record().is_some_and(|x| x.succ_of.is_some())
@@ -371,6 +390,13 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
             if self.law.roster_seats.iter().any(|x| x == sc.as_ref()) || !self.law.is_duty(sc.as_ref(), &decl) {
                 continue;
             }
+            // a deputy's edge seats nobody (CC 4.5.5): no seating row of an election
+            if r.under().is_some()
+                && matches!(r.conf(), Some(super::Conf::Own | super::Conf::Seat))
+                && !super::under_root_get(&|i: &R::Id| self.c.g.idx(i).map(|x| self.row(x)), r)
+            {
+                continue;
+            }
             let said = |k: &R::Key| {
                 r.signer() == k
                     || r.cosigners().contains(k)
@@ -422,6 +448,7 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
                 matches!(r.seat_kind(), SeatKind::Withdraw | SeatKind::Unseat)
                     || r.key_revocation().is_some()
                     || r.rotates().is_some()
+                    || self.seat_end_landing(r, None)
             })
             .collect();
         if ends.is_empty() {
@@ -543,6 +570,16 @@ pub const LOCK_CLASSES: &[LockClass] = &[
         class: "window_row",
         may_conclude: true,
         family: Some(("window:{state}", Some("the ballot window and a candidate's grace"))),
+    },
+    LockClass {
+        class: "fallback_window",
+        may_conclude: true,
+        family: Some(("window:{state}", Some("the members' fallback on a report"))),
+    },
+    LockClass {
+        class: "other_window",
+        may_conclude: false,
+        family: Some(("window:{state}", Some("any other window of the room"))),
     },
     LockClass { class: "resignation", may_conclude: true, family: Some(("membership:{stage}", Some("resignation"))) },
     LockClass {
@@ -711,6 +748,27 @@ pub fn room_locked_in<R: SeatRow + KeyEndRow, S: CutSpec<R>>(
     ctx.room_locked(c.cs(), obj)
 }
 
+/// The class of a `window:held` or `window:landed` row presented as [`SeatKind::WindowHeld`] or [`SeatKind::WindowLanded`]: the election's ballot
+/// window and a candidate's grace (it names an election: [`SeatRow::election_id`], on a landing through its held row) are `window_row`, which
+/// the lock lets conclude; any other window of the room is `other_window`, which it stops (CC 4.5.13, the cell `window:{state}` of
+/// `data/lock_table.tsv`). The members' fallback on a report is no such row here: its receipt and landing are window rows
+/// ([`crate::window::rule`]), which ask [`LOCK_CLASSES`] `other_window` themselves unless they are the fallback's. `seat.py` `window_class`.
+fn window_class<'a, R: SeatRow + 'a>(r: &R, get: &dyn Fn(&R::Id) -> Option<&'a R>) -> &'static str {
+    let election = if r.seat_kind() == SeatKind::WindowLanded {
+        match r.window_held().and_then(get) {
+            Some(h) => h.election_id().is_some(),
+            None => r.election_id().is_some(),
+        }
+    } else {
+        r.election_id().is_some()
+    };
+    if election {
+        "window_row"
+    } else {
+        "other_window"
+    }
+}
+
 /// The class (`LOCK_CLASSES`) of row `r` over a room, or `None` for a row that is no act of the room (`seat.py` `lock_class`). `get`
 /// finds a row held by id.
 pub(super) fn lock_class<'a, R: SeatRow + 'a>(
@@ -724,7 +782,7 @@ pub(super) fn lock_class<'a, R: SeatRow + 'a>(
         SeatKind::Decline if (r.election_id().is_some() || r.of().is_some()) && r.answers().is_none() => {
             Some("decline")
         }
-        SeatKind::WindowHeld | SeatKind::WindowLanded => Some("window_row"),
+        SeatKind::WindowHeld | SeatKind::WindowLanded => Some(window_class(r, get)),
         SeatKind::Withdraw => Some(if r.target().is_none() && r.resigns() { "resignation" } else { "own_withdrawal" }),
         SeatKind::Proposal if r.obj().is_some() => Some("admit_proposal"),
         SeatKind::Accept => {

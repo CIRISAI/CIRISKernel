@@ -579,7 +579,7 @@ def keep_counts(S, keep, item_room, own=None):
     if r["obj"] != item_room and "item_room_unread" not in MUT:      # an approve-to-keep is the duty of the item's own room (#177)
         return False
     P = [q for q in S.Cs if q["id"] in S.anc[keep]]
-    if not ST.lone_holder(r["signer"], P, lambda a, b: a in S.anc.get(b, ()), r["obj"], r["head"], "moderate", keep):
+    if not ST.holder_or_deputy(r, P, lambda a, b: a in S.anc.get(b, ()), r["obj"], r["head"], "moderate"):
         return False
     if "keep_as_act_in_force" in MUT:
         return ST.act_in_force(S, keep, own, duty="moderate")

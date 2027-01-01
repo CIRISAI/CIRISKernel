@@ -2620,6 +2620,77 @@ def deputy_edge(r, by):
     return "deputy_edge_root_too" in MUT or not under_root(by, r)
 
 
+def deputy_edge_stands(r, P, by):
+    """A deputy's edge r (deputy_edge) concludes where the row it hangs from (`under`) is held: a seat's offer over the room or its founding
+    row, or another deputy's edge of the room. It seats nobody (Seats reads no edge as a seat); who may act under it is asked of the act
+    (deputy_act_reason)."""
+    u = by.get(r.get("under"))
+    if u is None: return False
+    return u["kind"] == "offer" and (u.get("obj") == r.get("obj") or u["id"] == r.get("obj"))
+
+
+def deputy_chain(r, by):
+    """The edges the act r hangs from, the act's own edge first (the `under_edge` fact of the row), and the seat edge the last hangs from: (seat,
+    chain, None), or (None, None, reason). `deputy_depth_exceeded`: more edges than the chain's depth (CC 4.5.5, five by default); `no_edge`: the
+    row names no deputy's edge held, or the edges reach no seat row. MUTATION deputy_depth_unread: no depth is read."""
+    chain, e, seen = [], by.get(r.get("under_edge")), set()
+    while e is not None and deputy_edge(e, by) and e["id"] not in seen:
+        seen.add(e["id"]); chain.append(e)
+        if len(chain) > DEPTH and "deputy_depth_unread" not in MUT: return None, None, "deputy_depth_exceeded"
+        e = by.get(e.get("under"))
+    if not chain or e is None: return None, None, "no_edge"
+    return e, chain, None
+
+
+def deputy_act_reason(r, P, past, obj, heads, duty):
+    """CC 4.5.4 and CC 4.5.5: "A deputy's act counts under the seat it hangs from, where that seat is live at the head the act names. Where the
+    seat its edge names is held and is not live at that head, the act concludes nothing, `deputy_under_not_held`." None where act r (it states
+    the edge it acts under, `under_edge`) counts as an act of `duty`; else the reason it counts for nothing:
+      no_edge                            the row names no deputy's edge it may act under
+      deputy_not_the_signer              the edge's delegate is not the act's signer (its person, from any live device)
+      deputy_edge_not_accepted           the delegation is two consents: the deputy never accepted it (a hop: the hop's delegate)
+      deputy_scope_not_covered           an edge's scope does not cover the duty, or a hop's scope is wider than the edge it hangs from (attenuation)
+      deputy_sub_delegation_not_granted  a further delegation of an edge that grants none (`sub`)
+      deputy_depth_exceeded              more than five edges
+      deputy_edge_withdrawn              the delegator's or the delegate's withdrawal of an edge of the chain is in the act's past
+      deputy_under_not_held              the seat the top edge hangs from is not held, or is not live at the head the act names
+    MUTATIONS deputy_act_unread (no deputy's act counts), deputy_signer_unread, deputy_accept_unread, deputy_scope_unread, deputy_sub_unread,
+    deputy_withdrawal_unread, deputy_seat_live_unread."""
+    by = {q["id"]: q for q in P}
+    seat, chain, why = deputy_chain(r, by)
+    if why is not None: return why
+    rid = r["id"]
+    who = lambda k, base: acts_for(k, frozenset(base), P, obj, past, rid)
+    if "deputy_signer_unread" not in MUT and not who(r["signer"], chain[0].get("to", ())): return "deputy_not_the_signer"
+    for i, e in enumerate(chain):
+        if "deputy_accept_unread" not in MUT and not any(a["kind"] == "accept" and a.get("of") == e["id"] and a["signer"] in e.get("to", ()) for a in P) \
+                and not (set(e.get("to", ())) & set(signers(e)) - {e["signer"]}): return "deputy_edge_not_accepted"
+        if "deputy_scope_unread" not in MUT and not covers(e.get("scope"), duty): return "deputy_scope_not_covered"
+        if i + 1 < len(chain):                     # a hop: the edge above it is its signer's, and it grants the onward delegation
+            up = chain[i + 1]
+            if "deputy_sub_unread" not in MUT and not up.get("sub"): return "deputy_sub_delegation_not_granted"
+            if "deputy_scope_unread" not in MUT and not covers(up.get("scope"), e.get("scope")): return "deputy_scope_not_covered"
+            if "deputy_signer_unread" not in MUT and not who(e["signer"], up.get("to", ())): return "deputy_not_the_signer"
+    if "deputy_withdrawal_unread" not in MUT:
+        for w in P:
+            if w["kind"] == "withdraw" and w.get("target") in {e["id"] for e in chain} and past(w["id"], rid):
+                e = by[w["target"]]
+                if person_set(P, w["signer"], past, w["id"]) & (set(e.get("to", ())) | {e["signer"]}): return "deputy_edge_withdrawn"
+    if "deputy_seat_live_unread" in MUT: return None
+    top = chain[-1]
+    Q = seats_at(P, past, obj, tuple(heads))
+    live = Q is not None and any(rec["offer"] == seat["id"] and Q._has(rec, top.get("scope")) and who(top["signer"], (rec["k"],))
+                                 for rec in Q.recs)
+    return None if live else "deputy_under_not_held"
+
+
+def holder_or_deputy(r, P, past, obj, heads, duty, by_key=False):
+    """Row r is an act of `duty` over the room: its signer holds the duty (lone_holder, THE reading of a lone act), or it is a deputy's act that
+    counts under the seat it hangs from (deputy_act_reason). MUTATION deputy_act_unread: no deputy's act counts."""
+    if lone_holder(r["signer"], P, past, obj, heads, duty, r["id"], by_key): return True
+    return "deputy_act_unread" not in MUT and r.get("under_edge") is not None and deputy_act_reason(r, P, past, obj, heads, duty) is None
+
+
 def _lone(r, P, by):
     """CC 4.5.4 (iv): a duty conferred by one key stands only if that key is then the one duty holder over the object
     (a person: an agent holding a duty is no holder this count reads)."""
@@ -2736,7 +2807,7 @@ def lone_removal(r, P, past):
     if kv is not None and not kv(r["id"], r["signer"]): return False
     # the signer holds `moderate` at the newest heads it names, read with the withdrawals in the row's own past (its
     # laying down of the seat there: members_at, MUTATION ends_at_heads_unread)
-    return lone_holder(r["signer"], P, past, r["obj"], heads, removing_standing({q["id"]: q for q in P}, r["obj"]), r["id"], "lone_removal_by_key" in MUT)
+    return holder_or_deputy(r, P, past, r["obj"], heads, removing_standing({q["id"]: q for q in P}, r["obj"]), "lone_removal_by_key" in MUT)
 
 
 def reseats(r, by):
@@ -2884,7 +2955,7 @@ LAW_LOCK = ["text"]
 LAW_EARLY = ["on"]
 
 # The count reads no age row and no guardian's binding, and the lock neither; a duty seat's stated end does nothing until a landing closes
-# it, which is no part of this release (CC 4.5.13, ruled at pin rc24 53f85465): a member in a minor band is barred at their own node, which
+# it (CC 4.5.13, ruled at pin rc24 53f85465; the landing is read since SEAT_END.md, send_held, send_land, seat_end_closed): a member in a minor band is barred at their own node, which
 # signs no acceptance for them; they may decline; the members may recall. Nothing of it is read here.
 
 # THE ONE TABLE of what a locked room's rows may still do (CC 4.5.13: "nobody may post, admit or act until a moderator
@@ -2895,6 +2966,8 @@ LOCK_TABLE = {
     "decline":         (True,  "a decline of the election"),
     "acceptance":      (True,  "the election's acceptance"),
     "window_row":      (True,  "a window:held or window:landed row of the election"),
+    "fallback_window": (True,  "a window:held or window:landed row of the members' fallback on a report (CC 4.5.13: what the members' vote concludes takes effect)"),
+    "other_window":    (False, "a window:held or window:landed row of any other window of the room (an invitation's, a seat's end): stopped, and it does not land after the lock"),
     "resignation":     (True,  "a member's resignation (a lock traps nobody)"),
     "own_withdrawal":  (True,  "a person's withdrawal of their own row"),
     "admit":           (False, "an admission to the roster (member, agent)"),
@@ -2910,13 +2983,46 @@ LOCK_TABLE = {
 }
 
 
+def window_opener(r, by):
+    """The row that opens the window a `window:held` or `window:landed` row r belongs to, or None: a held row of a seat's end names the seating
+    row (`seat`); a landing of one names its held row; a window of the window table names its opener (`of`). For a reading that holds no `by`, none."""
+    if by is None: return None
+    if r["kind"] == "eland": r = by.get(r.get("held")) or by.get(r.get("of")) or r
+    if r.get("seat") is not None: return by.get(r["seat"])
+    return by.get(r.get("of"))
+
+
+def window_room(r, by):
+    """The room a `window:held` or `window:landed` row r belongs to, or None: an election's window is its election id's room (`("election", room, tips)`),
+    any other window its opener's object."""
+    h = (by.get(r.get("held")) or r) if (by is not None and r["kind"] == "eland") else r
+    if h.get("eid") is not None: return h["eid"][1]
+    return (window_opener(r, by) or {}).get("obj")
+
+
+def window_class(r, by=None):
+    """The class (LOCK_TABLE) of a `window:held` or `window:landed` row, the table's cell `window:{state}` in its three acts (CC 4.5.13, "What the lock
+    reaches"): the election's ballot window and a candidate's grace `window_row`; the members' fallback on a report `fallback_window`; any other window
+    of the room `other_window`. MUTATIONS lock_window_all_exempt (every window row of the room exempt: the crate's reading before 0.20), lock_fallback_stopped."""
+    if "lock_window_all_exempt" in MUT: return "window_row"
+    if r["kind"] in ("ewin", "eland"):
+        h = by.get(r.get("held")) if (by is not None and r["kind"] == "eland") else r
+        if h is None: return "window_row" if r.get("eid") is not None else "other_window"
+        if h.get("eid") is not None: return "other_window" if "lock_election_window_stopped" in MUT else "window_row"   # an election's window
+        return "other_window"                                                        # a seat's end's is another
+    o = window_opener(r, by)
+    if o is not None and o.get("window") == "moderation_fallback":
+        return "other_window" if "lock_fallback_stopped" in MUT else "fallback_window"
+    return "other_window"                                                            # an invitation's window, any window of the table
+
+
 def lock_class(r, by=None):
     """The class (LOCK_TABLE) of row r over a room, or None for a row that is no act of the room."""
     k = r["kind"]
     if k == "keeps": return "other_count" if "lock_keeps_stopped" in MUT else "keeps"       # MUTATION lock_keeps_stopped
     if k == "ballot": return "ballot"
     if k == "decline" and r.get("of") is not None and "answers" not in r: return "decline"
-    if k in ("ewin", "eland"): return "window_row"
+    if k in ("ewin", "eland", "receipt", "landing"): return window_class(r, by)
     if k == "withdraw": return "resignation" if resigns(r) else "own_withdrawal"
     if k == "proposal" and r.get("obj") is not None: return "admit_proposal"        # a proposal of an admission: stopped, and it does not land later
     if k == "accept" and by is not None and r.get("answers") in by and by[r["answers"]]["kind"] == "proposal":
@@ -2936,7 +3042,7 @@ def lock_class(r, by=None):
 def _how():
     """How a reading reads who signed a row, as part of a memo's key: made inside a reading of held rows, which reads each act by its own past alone (_DEEP), or
     with links held beside the rows (LINKS: the memo's value keeps them, so that no id is used again)."""
-    return bool(_DEEP[0]), id(LINKS[-1]) if LINKS[-1] else None
+    return bool(_DEEP[0]), id(LINKS[-1]) if LINKS[-1] else None, _SEAT_END_BUSY[0]       # (a reading made while a seat end's landing is read has no duty end in it)
 
 
 def _pm(tag, P, f, extra=()):
@@ -3006,7 +3112,7 @@ def seating_rows(P, past, obj, by=None):
             if q["id"] in stand or "lost_seats" in MUT: out.append(q["id"])
             continue
         sc = q.get("scope")
-        if sc is None or sc in ROSTER_SEATS or not is_duty(sc, declared(by, obj)): continue
+        if sc is None or sc in ROSTER_SEATS or not is_duty(sc, declared(by, obj)) or deputy_edge(q, by): continue      # (a deputy's edge seats nobody)
         if "conferral_not_seating" in MUT: continue                                                   # MUTATION: a conferral is no seating row
         if any(k in signers(q) or k in said.get(q["id"], ()) for k in q.get("to", ())): out.append(q["id"])
     return out
@@ -3054,7 +3160,7 @@ def _holder_untouched(P, g, ag):
         members = {k for k in g.get("to", ())} | {k for q in P if q["kind"] == "offer" and q.get("obj") == room and q.get("scope") in ROSTER_SEATS
                                                    and q.get("conf") == "group" for k in q.get("to", ())}
         for c in P:
-            if c["kind"] != "offer" or c.get("obj") != room or c["id"] == room or c.get("conf") not in ("self", "group"): continue
+            if c["kind"] != "offer" or c.get("obj") != room or c["id"] == room or c.get("conf") not in ("self", "group") or deputy_edge(c, by): continue
             if not (c.get("scope") and c["scope"] not in ROSTER_SEATS and is_duty(c["scope"], decl)) or len(c.get("to", ())) != 1: continue
             k = c["to"][0]
             # a conferral counted beside a newer counted change of the room (neither in the other's past) is void on the line, and of two
@@ -3068,7 +3174,7 @@ def _holder_untouched(P, g, ag):
             cands.setdefault(k, set()).update([c["id"]] + acc)
     if not cands: return False
     ends = [q for q in P if q["kind"] in ("withdraw", "unseat", "revoke", "landing") or q.get("merge")
-            or (q["kind"] == "rec" and q.get("succ_of"))]
+            or (q["kind"] == "rec" and q.get("succ_of")) or (is_seat_end_landing(q, by) and "seat_end_shortcut_unread" not in MUT)]
     if "touched_unread" in MUT or not ends: return True
     persons = {x["signer"] for x in P if x["kind"] == "offer" and x.get("obj") == x["id"] and kind_of(by, x["id"]) in SELF_KINDS}
     named_by = {p: keys_named_for(P, p) for p in persons}
@@ -3103,7 +3209,7 @@ def no_duty_holder(P, obj, by=None):
         seats_nonagent = any(k not in ag for _, k, _ in id_seats(g))
         if "shortcut_agent_unread" in MUT: seats_nonagent = bool(id_seats(g))        # MUTATION: an agent-only founding takes the shortcut
         if seats_nonagent and not any(
-                q["kind"] in ("withdraw", "unseat", "revoke") or (q["kind"] == "rec" and q.get("succ_of")) for q in P):
+                q["kind"] in ("withdraw", "unseat", "revoke") or (q["kind"] == "rec" and q.get("succ_of")) or (is_seat_end_landing(q, b) and "seat_end_shortcut_unread" not in MUT) for q in P):
             return False
         # a sharper sufficient condition, with no seats built: a duty holder of the founding, no agent, whose seat no row of the past can have
         # ended, still holds, whoever else has left (MUTATION shortcut_off: the full reading only, to compare the two on every world)
@@ -3131,7 +3237,7 @@ def lock_since(P, past, obj, by=None):
     They are the rows to look at, not each a proof that it was the last holder's."""
     b = by or {q["id"]: q for q in P}
     if not room_locked(P, obj, b): return None
-    ends = [q["id"] for q in P if q["kind"] in ("withdraw", "unseat", "revoke") or (q["kind"] == "rec" and q.get("succ_of"))]
+    ends = [q["id"] for q in P if q["kind"] in ("withdraw", "unseat", "revoke") or (q["kind"] == "rec" and q.get("succ_of")) or (is_seat_end_landing(q, b) and "seat_end_lock_since_unread" not in MUT)]
     if not ends: return ("founding",)
     return ("ends", tuple(sorted(e for e in ends if not any(f != e and past(e, f) for f in ends))))
 
@@ -3143,6 +3249,7 @@ def lock_blocks(r, P, past, by):
     c = lock_class(r, by)
     if c is None or LOCK_TABLE[c][0] or (c in ("admit", "admit_proposal", "admit_acceptance") and "lock_admit_exempt" in MUT): return False
     obj = r.get("obj") if r.get("obj") is not None else (by.get(r.get("of")) or by.get(r.get("answers")) or {}).get("obj")
+    if obj is None and r["kind"] in ("ewin", "eland", "receipt", "landing"): obj = window_room(r, by)      # a window row: its room
     if obj is None or obj == r["id"] or obj not in by: return False
     return room_locked(P, obj, by)
 
@@ -3158,6 +3265,70 @@ def ewin_land(id, signer, held, at, names=(), eid=None):
     """`window:landed`: a landing that names the held row `held`, at the signer's own instant `at`. `eid`: the election its held row
     is of (a fixture's convenience for naming it; no rule reads it)."""
     return R(id, "eland", signer, tuple(names) + ((held,) if held not in names else ()), held=held, at=at, eid=eid)
+
+
+# ---- the end a duty seat's own row states: two rows of one member's own, as the election's windows are (CC 4.5.13) --------
+# "The end a seat's own row states closes by the same two rows, the held row naming the seating row. That end has run when the held
+# row's `asserted_at` is not before it, and no node's clock is read. Until that landing the seat stands for every row, and the landing is
+# an end read at the head it names." The seating row states the end as `expires_at`; the held row is an `ewin` that names the seating row
+# (`seat`, and no election), the landing an `eland` that names the held row.
+def send_held(id, signer, seat, at, names=()):
+    """`window:held` of the end the seating row `seat` states, at the signer's own instant `at` (None: it states none)."""
+    return R(id, "ewin", signer, tuple(names) + ((seat,) if seat not in names else ()), eid=None, cand=None, seat=seat, at=at)
+
+
+def send_land(id, signer, held, at=None, names=()):
+    """`window:landed` that names the held row `held` of a seat's end."""
+    return R(id, "eland", signer, tuple(names) + ((held,) if held not in names else ()), held=held, at=at, eid=None)
+
+
+def is_seat_end_landing(q, by):
+    """Landing q closes the end of a seat: it names a held row that names a seating row. The one question "is this landing of a seat's end"."""
+    return q["kind"] == "eland" and (by.get(q.get("held")) or {}).get("seat") is not None
+
+
+def seat_end_landings(rows, past, by):
+    """The landings among `rows` that close the end a seating row states, [(landing, held, seating row)]: a held row that names a
+    seating row (an offer, a founding record too) whose own `expires_at` the held row's `at` is not before, signed by a member of the room
+    read at the heads of the held row's own past; a landing that names the held row, signed by the SAME key. An instant missing: not run.
+    MUTATIONS seat_end_any_signer (held row and landing by different keys), seat_end_non_member (any signer), seat_end_instant_unread
+    (the end read as run), seat_end_before_unread (a held row before the end counts)."""
+    def f():
+        out = []
+        kv = KEY_VIEW[-1]
+        for H in rows:
+            if H["kind"] != "ewin" or H.get("seat") is None: continue
+            s = by.get(H["seat"])
+            if s is None or s["kind"] != "offer": continue
+            e, a = s.get("expires_at"), H.get("at")
+            if "seat_end_instant_unread" not in MUT and (e is None or a is None): continue
+            if "seat_end_instant_unread" not in MUT and a < e and "seat_end_before_unread" not in MUT: continue
+            if kv is not None and not kv(H["id"], H["signer"]): continue
+            obj = s["obj"]
+            if "seat_end_non_member" not in MUT:
+                sub = [q for q in rows if past(q["id"], H["id"])]
+                heads = newest_changes(sub, past, obj, {q["id"]: q for q in sub})
+                roster = as_persons(members_at(sub, past, obj, heads, "member"), _np(sub), obj, room=obj)
+                if person_for(H["signer"], roster, _np(rows), by, obj, room=obj, near=own_past(rows, past, H), named=H.get("author")) is None: continue
+            for L in rows:
+                if L["kind"] != "eland" or L.get("held") != H["id"]: continue
+                if L["signer"] != H["signer"] and "seat_end_any_signer" not in MUT: continue
+                if kv is not None and not kv(L["id"], L["signer"]): continue
+                out.append((L, H, s))
+        return out
+    return f()
+
+
+def seat_end_closed(rows, past, by):
+    """The ids of the seating rows whose stated end a landing among `rows` closes: the one reading of which duty seats the end has reached
+    (Seats reads it for the seats; the lock and the election read the seats). MUTATION seat_end_unread: no landing closes one."""
+    if "seat_end_unread" in MUT or _SEAT_END_BUSY[0] or not any(q["kind"] == "ewin" and q.get("seat") is not None for q in rows): return frozenset()
+    _SEAT_END_BUSY[0] = True          # who is a member of the room is read without any duty seat's end: a duty end moves no roster
+    try: return frozenset(s["id"] for _, _, s in seat_end_landings(rows, past, by))
+    finally: _SEAT_END_BUSY[0] = False
+
+
+_SEAT_END_BUSY = [False]
 
 
 def own_past(rows, past, q):
@@ -3610,6 +3781,7 @@ def _seat_end_rows(P, past, obj, by):
         elif q["kind"] == "unseat" and set(q.get("to", ())) & keys: out.append(q["id"])
         elif q["kind"] == "revoke" and q.get("key", q["signer"]) in keys: out.append(q["id"])
         elif q["kind"] == "rec" and q.get("succ_of") in keys: out.append(q["id"])
+        elif is_seat_end_landing(q, by) and (by.get(by[q["held"]]["seat"]) or {}).get("obj") == obj and "seat_end_unnamed" not in MUT: out.append(q["id"])     # the landing of a stated end (CC 4.5.13)
     return out
 
 
@@ -3689,7 +3861,9 @@ def ender_parts(S, RE0=frozenset(), by_arrival=False):
     # (MUTATION act_link_unwired: the device's link read in the withdrawal's own past alone)
     voice_ = lambda o, w: not is_binding(o) or (binding_voice(o, w, [x for x in Cs if x["id"] in S.anc[w["id"]]]) if "act_link_unwired" in MUT
                                                 else binding_voice(o, w, list(Cs), lambda a, b: a in S.anc.get(b, ())))
-    off_ended = lambda o, k, sc, ok=None: any((ok is None or ok(w)) and tgt(w, o) and not roster_seat_offer(S.by, o, w["signer"]) and voice_(o, w) and (k in leaves(w) or (not signs(w) & set(o["to"]) and o["conf"] != "group"
+    off_ended = lambda o, k, sc, ok=None: any((ok is None or ok(w)) and tgt(w, o) and not roster_seat_offer(S.by, o, w["signer"]) and voice_(o, w) and (k in leaves(w)
+                                                             or ("counted_voice_withdraws" in MUT and o["conf"] == "group" and bool(signs(w) & signers(o)) and duty_seat(S.by, o))       # MUTATION: a member's later row lowers a met count
+                                                             or (not signs(w) & set(o["to"]) and o["conf"] != "group"
                                                              and not eq(o) and (not founds_itself(o) or "founding_unlisted_withdraws" in MUT)))
                                      and (w.get("scope") in (None, sc) or "scope_unread" in MUT) and not late(w, o) for w in wd)
     return wd, pos, rs, ended, late, eq, past_, twins, tgt, voice_, off_ended, signs
@@ -4045,13 +4219,17 @@ class Seats:
                 return (NODE,)                    # a node that signed the founding is still seated as a node, never a founder
             return sc_
 
+        # the duty seats whose own row states an end that a landing has closed (CC 4.5.13; seat_end_closed): they end as a withdrawal ends them
+        closed_ends = seat_end_closed(list(Cs), past_, S.by)
         base = [(o, k, sc) for o in K.sel(Cs, kind="offer") if C.counts(o) and o["id"] not in V and o["obj"] not in gone
                 and o["id"] not in self.dropped
                 and o["id"] not in beaten and (o.get("conf") != "root" or "root_seat_stored" in MUT
                                               or root_seat_rule(o, Cs, lambda i: S.anc[i]))
                 for k in o["to"] if (accepted(o, k) or founded_node(o, k)) for sc in scopes_of(o, k)
                 if not off_ended(o, k, sc) and not unseated(o, k, sc) and not resigned(o, k, sc) and not merged_out(o, k, sc)
-                and not first_back(o["id"], o["obj"], k) and not node_barred(o, k, sc)]
+                and not first_back(o["id"], o["obj"], k) and not node_barred(o, k, sc)
+                and not (o["id"] in closed_ends and is_duty(sc, declared(S.by, o["obj"])))
+                and not deputy_edge(o, S.by)]               # CC 4.5.5: a deputy's edge seats nobody
 
         def step(live):
             at = {(oid, k, sc): (d, root, roots) for oid, k, sc, d, root, roots in live}
@@ -5050,7 +5228,7 @@ def lone_act_rule(r, P, past):
     if not community(by, obj): return False
     if "lone_act_counted" in MUT: return count_met(dict(r, counted="duty", policy="duty_confer"), P, past)
     # one duty holder's signature, from any live device of the holder (acts_for: the person, read in the act's past)
-    return (lone_holder(r["signer"], P, past, obj, heads, LONE_ACTS[k], r["id"], "lone_act_by_key" in MUT) or detection_owner_signs(r, P, past)) \
+    return (holder_or_deputy(r, P, past, obj, heads, LONE_ACTS[k], "lone_act_by_key" in MUT) or detection_owner_signs(r, P, past)) \
         and (len(signers(r)) == 1 or "lone_act_cosigned" in MUT) and not second_bite(r, P, past)   # CC 4.5.13: no second bite
 
 
@@ -5208,7 +5386,7 @@ def content_withhold(S, flag, own=None):
     P = [q for q in S.Cs if q["id"] in S.anc[flag]]
     past = lambda a, b: a in S.anc.get(b, ())
     if "withhold_duty_unread" not in MUT and not (not heads and "withhold_head_unread" in MUT):
-        if not lone_holder(r["signer"], P, past, obj, heads, "moderate", r["id"]): return "no"
+        if not holder_or_deputy(r, P, past, obj, heads, "moderate"): return "no"
     Q = Seats(S, own=own)
     lifted = [q for q in S.Cs if q["kind"] == "offer" and q.get("scope") == "act" and the_cite(q) == flag
               and q.get("conf") == "group" and Q.cut.counts(q) and q["id"] not in Q.stale]
@@ -8651,7 +8829,8 @@ def own_conferral(q, obj, by):
     `self` or `seat` over obj, not its founding row, of a duty scope (an own offer of any other scope is no counted
     change)."""
     return q["kind"] == "offer" and q.get("conf") in ("self", "seat") and q.get("obj") == obj and q["id"] != obj \
-        and q.get("scope") not in ROSTER_SEATS and community(by, obj) and is_duty(q.get("scope"), declared(by, obj))
+        and q.get("scope") not in ROSTER_SEATS and community(by, obj) and is_duty(q.get("scope"), declared(by, obj)) \
+        and not deputy_edge(q, by)                         # a deputy's edge changes nothing of the room: it seats nobody (CC 4.5.5)
 
 
 def honest(rows, ids=None):
@@ -9407,7 +9586,7 @@ def seat_rule(r, P, past, table=None, other=None):
         if k == "offer" and _revoked_before(r, P, past): return False   # a revoked key does not re-seat itself (FINAL)
         if k == "offer" and r["obj"] != r["id"] and is_agent_voice(by, r["obj"]): return False   # an agent's voice is one key
         # (an admission in scope `agent` of a key that holds a person's seat seats the machine beside it: no base moves by it, KEY_IN_ROOM.md 4)
-        if k == "offer" and deputy_edge(r, by): return False   # CC 4.5.5: a deputy's edge seats nobody
+        if k == "offer" and deputy_edge(r, by): return deputy_edge_stands(r, P, by)   # CC 4.5.5: a deputy's edge seats nobody (and an act may hang from it)
         # a single key's own offer of a duty (or one under its seat) concludes only where that key is the lone person
         # duty holder: "by a strict majority of the duty holders, or by the lone holder with the new holder's
         # acceptance" (CC 4.5.4), in every community (CIRISConstitution#241; MUTATION own_duty_ungated: duty rooms only)
@@ -9550,6 +9729,7 @@ def seat_rule(r, P, past, table=None, other=None):
         return True
     if k == "cosign":
         return True
+    if k in ("ewin", "eland", "receipt", "landing") and lock_blocks(r, P, past, by): return False      # `community_locked`: a window of the room (CC 4.5.13)
     if family(r) in LONE_ACTS:
         return lone_act_rule(r, P, past)
     if family(r) == "content_class" and second_bite(r, P, past): return False      # CC 4.5.13: no second bite
@@ -10371,6 +10551,7 @@ def lists_of(Q, members):
 LOCK_FAMILY = {
     "ballot": ("ballot:moderator", None), "decline": ("ballot:moderator_decline", None),
     "acceptance": ("ballot:moderator_acceptance", None), "window_row": ("window:{state}", "the ballot window and a candidate's grace"),
+    "fallback_window": ("window:{state}", "the members' fallback on a report"), "other_window": ("window:{state}", "any other window of the room"),
     "resignation": ("membership:{stage}", "resignation"), "own_withdrawal": ("membership:{stage}", "withdrawal of one's own row"),
     "admit": ("membership:{stage}", "proposal"), "admit_proposal": ("membership:{stage}", "proposal"), "admit_acceptance": ("membership:{stage}", "acceptance of an admission"),
     "report_vote": ("ballot:moderation_action", None), "keeps": ("membership:{stage}", "keeps"), "duty_confer": ("duty_seat:end", None), "duty_end": ("duty_seat:end", None),

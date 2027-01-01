@@ -654,6 +654,21 @@ pub trait SeatRow: Row {
     fn window_held(&self) -> Option<&Self::Id> {
         None
     }
+    /// The deputy's edge an act acts under (CC 4.5.4: "A deputy's act counts under the seat it hangs from, where that seat is live at the head the
+    /// act names"): the row the act names as its edge. The act is a lone act of a duty (a quarantine, a slashing verdict, a takedown notice, a
+    /// content withhold, a lone removal of an agent's key) signed by the edge's delegate. Not the act's own `under()` (that is an offer's, the
+    /// row it hangs from), and not `agent_consent::acts_under`. Default `None`: a host that fills nothing reads as before, no act is a
+    /// deputy's. The model is the row field `under_edge` (`seat.py` `deputy_act_reason`).
+    fn under_edge(&self) -> Option<&Self::Id> {
+        None
+    }
+    /// A held row of the end a seat's own row states (CC 4.5.13, "One result on every node"): the seating row it names (an offer, a founding
+    /// record too; its [`SeatRow::expires`] is the end it states). The row is a [`SeatKind::WindowHeld`] that names no election, and its landing
+    /// ([`SeatRow::window_held`]) is signed by its signer. Default `None`: a held row names no seat, and a stated end closes nothing. The model
+    /// is `seat.py` `send_held`.
+    fn window_seat(&self) -> Option<&Self::Id> {
+        None
+    }
     /// A membership acceptance (or decline): the proposal it answers, under `refs.answers`, its whole binding to it.
     /// A widening seats a key not active in the group only through an acceptance that answers a proposal
     /// ([`SeatKind::Proposal`]) for that group ([`widening_enabled`]). Default `None`: an acceptance that answers none
@@ -2179,6 +2194,18 @@ fn ended_in_past<R: SeatRow, S: CutSpec<R>>(
     out
 }
 
+/// Whether the lock stops row `r`, a receipt or a landing of a window of the room that is not the members' fallback on a report (CC 4.5.13: "any
+/// other window of the room" is stopped; the cell `window:{state}` of `data/lock_table.tsv`), over its concluded causal past `p`: the room is
+/// locked there (`LOCK_CLASSES` `other_window`). Asked by [`crate::window::rule`] for the window rows it judges. `seat.py` `lock_blocks`.
+pub(crate) fn lock_stops_window<'a, R: SeatRow + 'a, S: CutSpec<R>>(
+    p: &Past<'_, 'a, R>,
+    law: &SeatLaw,
+    spec: &S,
+    r: &'a R,
+) -> bool {
+    law.lock != LockLaw::NotRead && vote::lock_stops_class(p, law, spec, None, r, "other_window")
+}
+
 /// Whether the `membership:keeps` row `p.row()` counts (CC 3.1.3.2, "The tips": "A counted `membership:keeps` row names further tips
 /// for one end, which it cites in `refs.also.cites`, and it names the roster head it is counted over. It takes the count a removal of
 /// that member takes in that room (CC 4.5.13), over the members at that head less each whose end is in the row's past. Where one voice
@@ -2662,8 +2689,7 @@ fn lone_act_rule<R: SeatRow, S: CutSpec<R>>(p: &Past<'_, '_, R>, law: &SeatLaw, 
     // one duty holder's signature, from any live device of the holder (read in the act's own past)
     community(&by, &obj)
         && signers(r).len() == 1
-        && (lone_holder(p, law, spec, r.signer(), r.id(), &obj, heads, duty, None)
-            || detection_owner_signs(p, law, spec))
+        && (holder_or_deputy(p, law, spec, r, &obj, heads, duty, None) || detection_owner_signs(p, law, spec))
         && !second_bite(p, law, spec) // CC 4.5.13: no second bite
 }
 
@@ -3027,7 +3053,7 @@ pub(crate) fn held_at_head<R: SeatRow, S: CutSpec<R>>(
     }
     let anc: Vec<usize> = in_past_of(&c.g, c.cs().iter().copied(), i);
     let p = Past::new(&c.g, i, &anc);
-    lone_holder(&p, law, spec, r.signer(), r.id(), obj, r.head(), duty, None)
+    holder_or_deputy(&p, law, spec, r, obj, r.head(), duty, None)
 }
 
 /// The members' lifts of the act `flag` among the concluded rows (`moderation_overturn`: a counted offer of scope `act` citing it), by index,
@@ -3683,7 +3709,7 @@ fn recount_on_growth_c<R: SeatRow, S: CutSpec<R>>(
                 xr.names()
                     .iter()
                     .filter_map(|n| g.idx(n))
-                    .filter(|&n| change(law, g.row(n), o, room.as_deref()))
+                    .filter(|&n| change(law, g.row(n), o, room.as_deref(), &|i: &R::Id| g.idx(i).map(|x| g.row(x))))
                     .collect()
             };
             let direct = xr.obj().as_ref() == Some(o) || xr.room().as_ref() == Some(o);
@@ -3907,7 +3933,8 @@ fn countersigners_held<R: SeatRow, S: CutSpec<R>>(
 fn act_heads_over<R: SeatRow>(p: &Past<'_, '_, R>, law: &SeatLaw, obj: &ObjOf<R>) -> Vec<R::Id> {
     let room = room_in(p, obj);
     let hm = head_map(law, p.rows());
-    let chs: Vec<&R> = p.rows().filter(|q| change_h(law, *q, obj, room.as_deref(), &hm)).collect();
+    let chs: Vec<&R> =
+        p.rows().filter(|q| change_h(law, *q, obj, room.as_deref(), &hm, &|i: &R::Id| p.get(i))).collect();
     let mut heads: Vec<R::Id> = chs
         .iter()
         .filter(|q| !chs.iter().any(|q2| q.id() != q2.id() && p.past(q.id(), q2.id())))
@@ -5008,6 +5035,24 @@ fn duty_held<R: SeatRow>(law: &SeatLaw, by: &BTreeMap<&R::Id, &R>, o: &R, sc: &s
 
 /// Row `r` hangs from a root grant's seat: following `under` from it reaches a row of conf `Root` (the walk visits each row
 /// once).
+/// [`under_root`] over a row lookup `get` in place of the map of the rows.
+fn under_root_get<R: SeatRow>(get: &dyn Fn(&R::Id) -> Option<&R>, r: &R) -> bool {
+    let mut seen: Vec<&R::Id> = Vec::new();
+    let mut at = r;
+    while let Some(u) = at.under() {
+        if seen.contains(&u) {
+            return false;
+        }
+        seen.push(u);
+        let Some(up) = get(u) else { return false };
+        if up.conf() == Some(Conf::Root) {
+            return true;
+        }
+        at = up;
+    }
+    false
+}
+
 fn under_root<R: SeatRow>(by: &BTreeMap<&R::Id, &R>, r: &R) -> bool {
     let mut seen: Vec<&R::Id> = Vec::new();
     let mut at = r;
@@ -5376,6 +5421,77 @@ fn own_keys<R: SeatRow>(by: &BTreeMap<&R::Id, &R>, obj: &ObjOf<R>) -> BTreeSet<R
     }
 }
 
+/// The seating rows whose stated end a landing has closed (CC 4.5.13: "The end a seat's own row states closes by the same two rows, the held row
+/// naming the seating row. That end has run when the held row's `asserted_at` is not before it, and no node's clock is read. Until that landing
+/// the seat stands for every row, and the landing is an end read at the head it names."). A held row ([`SeatRow::window_seat`]) of a seating
+/// offer whose [`SeatRow::expires`] the held row's [`SeatRow::asserted`] is not before (an instant missing: not run), signed by a member of the
+/// room at the newest counted changes of the held row's own past; a landing ([`SeatKind::WindowLanded`], [`SeatRow::window_held`]) signed by the
+/// same key. Each roster is read over the rows in the held row's own past alone, so a reading below this one holds fewer rows and ends. The
+/// Python twin is `seat.seat_end_closed`.
+fn seat_end_closed<'a, R: SeatRow, S: CutSpec<R>>(
+    c: &Concluded<'a, R>,
+    law: &SeatLaw,
+    spec: &S,
+    by: &BTreeMap<&'a R::Id, &'a R>,
+) -> BTreeSet<R::Id> {
+    let g = &c.g;
+    let cs = c.cs();
+    let mut out = BTreeSet::new();
+    let kv = spec.key_view();
+    let counts = |q: &R| kv.is_none_or(|kv| kv.counts(q.id(), q.signer()));
+    for &hi in cs {
+        let h = g.row(hi);
+        if h.seat_kind() != SeatKind::WindowHeld {
+            continue;
+        }
+        let Some(seat) = h.window_seat() else { continue };
+        let Some(s) = by.get(seat).copied().filter(|s| s.seat_kind() == SeatKind::Offer && c.concluded_id(s.id()))
+        else {
+            continue;
+        };
+        let (Some(end), Some(at)) = (s.expires(), h.asserted()) else { continue };
+        if at < end || !counts(h) {
+            continue;
+        }
+        let Some(room) = s.obj() else { continue };
+        let Obj::Row(room_id) = &room else { continue };
+        // the member who signs: a member of the room at the newest counted changes in the held row's own past
+        let before: Vec<usize> = cs.iter().copied().filter(|&q| g.in_past(q, hi)).collect();
+        let decl = declared(by, &room);
+        let chs: Vec<usize> = before
+            .iter()
+            .copied()
+            .filter(|&q| change(law, g.row(q), &room, Some(decl.as_slice()), &|i: &R::Id| g.idx(i).map(|x| g.row(x))))
+            .collect();
+        let mut heads: Vec<R::Id> = chs
+            .iter()
+            .filter(|&&q| !chs.iter().any(|&q2| q2 != q && g.in_past(q, q2)))
+            .map(|&q| g.row(q).id().clone())
+            .collect();
+        if heads.is_empty() {
+            heads.push(room_id.clone());
+        }
+        let past = Past::new(g, hi, &before);
+        let mem = members_at(&past, law, spec, &room, &heads, "member");
+        let rows: Vec<&R> = before.iter().map(|&q| g.row(q)).filter(|q| !is_election(law, *q)).collect();
+        let pp = Persons::over(&rows, law, spec, Some(&room), crate::key_end::none());
+        if pp.voices(&BTreeSet::from([h.signer().clone()]), &mem).is_empty() {
+            continue;
+        }
+        let landed = cs.iter().any(|&li| {
+            let l = g.row(li);
+            l.seat_kind() == SeatKind::WindowLanded
+                && l.window_held() == Some(h.id())
+                && l.signer() == h.signer()
+                && counts(l)
+        });
+        if landed {
+            out.insert(s.id().clone());
+        }
+    }
+    out
+}
+
 fn declared<'a, R: SeatRow>(by: &BTreeMap<&R::Id, &'a R>, obj: &ObjOf<R>) -> Vec<&'a str> {
     let Some(g) = row_of(by, obj) else { return Vec::new() };
     // `moderate` is "a duty every community's record declares" (CC 4.5.4), whatever the law's own list names: the
@@ -5578,6 +5694,12 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
         let g = &c.g;
         let by: BTreeMap<&'a R::Id, &'a R> = g.rows().iter().map(|r| (r.id(), *r)).collect();
         let cs = c.cs();
+        // the duty seats whose own row states an end that a landing has closed (CC 4.5.13; `seat.py` `seat_end_closed`): they end as a withdrawal ends them
+        let closed_ends = if cs.iter().any(|&i| g.row(i).window_seat().is_some()) {
+            seat_end_closed(c, law, spec, &by)
+        } else {
+            BTreeSet::new()
+        };
         // the concluded withdrawals by the row they withdraw, and the concluded acceptances by their signer
         let mut wd: BTreeMap<&R::Id, Vec<&R>> = BTreeMap::new();
         let mut acc: Vec<usize> = Vec::new();
@@ -6299,6 +6421,9 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
                 }
                 for sc in scopes_of(o, k, signed) {
                     if !off_ended(o, k, sc)
+                        && !deputy_edge(law, &by, o)
+                        && !(closed_ends.contains(o.id())
+                            && o.obj().is_some_and(|ob| law.is_duty(sc.s(), &declared(&by, &ob))))
                         && !unseated(oi, k, sc)
                         && !resigned(oi, k, sc)
                         && !merged_out(oi, k, sc)
@@ -13293,7 +13418,9 @@ pub(crate) fn reader_ends<R: SeatRow, S: CutSpec<R>>(
             .names()
             .iter()
             .filter_map(|n| g.idx(n))
-            .filter(|&q| change(law, g.row(q), &room, Some(declared_r.as_slice())))
+            .filter(|&q| {
+                change(law, g.row(q), &room, Some(declared_r.as_slice()), &|i: &R::Id| g.idx(i).map(|x| g.row(x)))
+            })
             .collect();
         let mut hs: Vec<usize> =
             named.iter().copied().filter(|&a| !named.iter().any(|&b| a != b && g.in_past(a, b))).collect();
@@ -14310,7 +14437,7 @@ fn lone_removal<R: SeatRow, S: CutSpec<R>>(
     // the signer's person holds the removing standing at the newest heads the row names, read with the withdrawals in
     // the row's own past, from any live device (R2: `moderate` in a community, a member's seat in a family)
     let duty = removing_standing(law, &|i: &R::Id| p.get(i), &obj);
-    lone_holder(p, law, spec, r.signer(), r.id(), &obj, r.head(), duty, cache)
+    holder_or_deputy(p, law, spec, r, &obj, r.head(), duty, cache)
 }
 
 /// The seat that removes an agent's key alone over `obj` (CC 4.5.13, R2): `moderate` in a community; in a family, which
@@ -14349,6 +14476,24 @@ fn lone_holder<R: SeatRow, S: CutSpec<R>>(
     cache: Option<&MembersAt<R>>,
 ) -> bool {
     let holds = members_at_with(p, law, spec, obj, heads, duty, cache);
+    acts_for_in(p, law, spec, signer, rid, obj, &holds, duty == "member", cache)
+}
+
+/// Whether `signer`, the signer of row `rid`, speaks for one of `base` (keys of persons) in the rows of `rid`'s own past, from any live device
+/// (the key view read there): the one reading of "a key acts for a person" that [`lone_holder`] and the deputy's act ([`deputy_act_counts`])
+/// share. `seat.py` `acts_for`.
+#[allow(clippy::too_many_arguments)]
+fn acts_for_in<R: SeatRow, S: CutSpec<R>>(
+    p: &Past<'_, '_, R>,
+    law: &SeatLaw,
+    spec: &S,
+    signer: &R::Key,
+    rid: &R::Id,
+    obj: &ObjOf<R>,
+    base: &BTreeSet<R::Key>,
+    person: bool,
+    cache: Option<&MembersAt<R>>,
+) -> bool {
     // the persons are read over the rows of the act's own past
     let rows: Vec<&R> = if p.row().id() == rid {
         p.rows().collect()
@@ -14359,9 +14504,103 @@ fn lone_holder<R: SeatRow, S: CutSpec<R>>(
     acts_by(
         &Persons::of_row(&rows, law, spec, obj, p.get(rid).or_else(|| (p.row().id() == rid).then(|| p.row())), cache),
         signer,
-        &holds,
-        duty == "member",
+        base,
+        person,
     )
+}
+
+/// Row `r`, a lone act of `duty` over `obj`: its signer holds the duty ([`lone_holder`], THE reading of a lone act), or it is a deputy's act
+/// that counts under the seat it hangs from ([`deputy_act_counts`]; `r` states the edge it acts under, [`SeatRow::under_edge`]). `seat.py`
+/// `holder_or_deputy`.
+#[allow(clippy::too_many_arguments)]
+fn holder_or_deputy<R: SeatRow, S: CutSpec<R>>(
+    p: &Past<'_, '_, R>,
+    law: &SeatLaw,
+    spec: &S,
+    r: &R,
+    obj: &ObjOf<R>,
+    heads: &[R::Id],
+    duty: &str,
+    cache: Option<&MembersAt<R>>,
+) -> bool {
+    lone_holder(p, law, spec, r.signer(), r.id(), obj, heads, duty, cache)
+        || (r.under_edge().is_some() && deputy_act_counts(p, law, spec, r, obj, heads, duty, cache))
+}
+
+/// CC 4.5.4 and CC 4.5.5: "A deputy's act counts under the seat it hangs from, where that seat is live at the head the act names." Whether act `r`
+/// (it states the edge it acts under) counts as an act of `duty`: the chain of deputy's edges it hangs from holds at most `law.depth` edges and
+/// reaches a seat row of the room; the act's signer is the first edge's delegate; every edge is accepted (two consents), covers the duty and,
+/// as a hop, is within the scope of the edge above it, which grants `sub_delegation` and is its signer's; no edge of the chain is withdrawn by its
+/// delegator or its delegate with the withdrawal in the act's past; and the delegator of the top edge holds the duty at the heads the act names
+/// (`deputy_under_not_held` where it does not). Read over the act's own past `p`. The Python twin is `seat.deputy_act_reason`. (The seat is
+/// live where the delegator holds the edge's scope at the heads; the model asks it of the very seat row the chain hangs from.)
+#[allow(clippy::too_many_arguments)]
+fn deputy_act_counts<R: SeatRow, S: CutSpec<R>>(
+    p: &Past<'_, '_, R>,
+    law: &SeatLaw,
+    spec: &S,
+    r: &R,
+    obj: &ObjOf<R>,
+    heads: &[R::Id],
+    duty: &str,
+    cache: Option<&MembersAt<R>>,
+) -> bool {
+    let by: BTreeMap<&R::Id, &R> = p.rows().map(|q| (q.id(), q)).collect();
+    let mut chain: Vec<&R> = Vec::new();
+    let mut at = r.under_edge().and_then(|e| by.get(e).copied());
+    while let Some(e) = at {
+        if !deputy_edge(law, &by, e) || chain.iter().any(|x| x.id() == e.id()) {
+            break;
+        }
+        if chain.len() >= law.depth {
+            return false; // `deputy_depth_exceeded`
+        }
+        chain.push(e);
+        at = e.under().and_then(|u| by.get(u).copied());
+    }
+    // the chain ends at a seat row (not a deputy's edge) held in the past
+    let (Some(first), Some(top), Some(_seat)) = (chain.first().copied(), chain.last().copied(), at) else {
+        return false;
+    };
+    let who =
+        |k: &R::Key, rid: &R::Id, base: BTreeSet<R::Key>| acts_for_in(p, law, spec, k, rid, obj, &base, false, cache);
+    if !who(r.signer(), r.id(), first.to().iter().cloned().collect()) {
+        return false; // `deputy_not_the_signer`
+    }
+    for (i, e) in chain.iter().enumerate() {
+        let accepted = p
+            .rows()
+            .any(|a| a.seat_kind() == SeatKind::Accept && a.of() == Some(e.id()) && e.to().contains(a.signer()))
+            || e.to().iter().any(|k| k != e.signer() && e.cosigners().contains(k));
+        if !accepted {
+            return false; // `deputy_edge_not_accepted`
+        }
+        if !e.scope().is_some_and(|s| covers(s.as_ref(), duty)) {
+            return false; // `deputy_scope_not_covered`
+        }
+        if let Some(up) = chain.get(i + 1) {
+            if !up.sub() {
+                return false; // `deputy_sub_delegation_not_granted`
+            }
+            let within = matches!((up.scope(), e.scope()), (Some(a), Some(b)) if covers(a.as_ref(), b.as_ref()));
+            if !within || !who(e.signer(), e.id(), up.to().iter().cloned().collect()) {
+                return false;
+            }
+        }
+    }
+    // a withdrawal of an edge of the chain by its delegator or its delegate, in the act's past, ends the act under it
+    for w in p.rows().filter(|w| w.seat_kind() == SeatKind::Withdraw) {
+        let Some(e) = w.target().and_then(|t| chain.iter().find(|e| e.id() == t)) else { continue };
+        let mut ends: BTreeSet<R::Key> = e.to().iter().cloned().collect();
+        ends.insert(e.signer().clone());
+        if acts_for_in(p, law, spec, w.signer(), w.id(), obj, &ends, false, cache) {
+            return false; // `deputy_edge_withdrawn`
+        }
+    }
+    // the seat the top edge hangs from is live at the head the act names: its delegator holds the edge's scope there
+    let Some(scope) = top.scope() else { return false };
+    let holds = members_at_with(p, law, spec, obj, heads, scope.as_ref(), cache);
+    acts_for_in(p, law, spec, top.signer(), r.id(), obj, &holds, false, cache) // else `deputy_under_not_held`
 }
 
 /// The voices of a re-seating row (`p.row()`, a counted offer of [`Policy::Lift`]), or `None` where it is
@@ -16693,7 +16932,8 @@ pub fn is_founder<R: SeatRow, S: CutSpec<R>>(
     let heads: Vec<R::Id> = {
         let room = room_in(&p, obj);
         let hm = head_map(law, p.rows());
-        let chs: Vec<&R> = p.rows().filter(|q| change_h(law, *q, obj, room.as_deref(), &hm)).collect();
+        let chs: Vec<&R> =
+            p.rows().filter(|q| change_h(law, *q, obj, room.as_deref(), &hm, &|i: &R::Id| p.get(i))).collect();
         let newest: Vec<R::Id> = chs
             .iter()
             .filter(|q| !chs.iter().any(|q2| q.id() != q2.id() && p.past(q.id(), q2.id())))
@@ -16744,8 +16984,14 @@ fn duty_gate<R: SeatRow, S: CutSpec<R>>(
 /// may name; with the acts table on, a self-admission concluded under the room's declared protocol is one); and,
 /// where `room` (`obj` is a community), a duty holder's own conferral of a duty over it (an offer `Conf::Own` or
 /// `Conf::Seat`, not the founding row, of a scope that is no roster seat: the lone holder's, on one voice).
-fn change<R: SeatRow>(law: &SeatLaw, q: &R, obj: &ObjOf<R>, room: Option<&[&str]>) -> bool {
-    change_h(law, q, obj, room, &BTreeMap::new())
+fn change<R: SeatRow>(
+    law: &SeatLaw,
+    q: &R,
+    obj: &ObjOf<R>,
+    room: Option<&[&str]>,
+    get: &dyn Fn(&R::Id) -> Option<&R>,
+) -> bool {
+    change_h(law, q, obj, room, &BTreeMap::new(), get)
 }
 
 /// [`change`], every founding record of one key read as its genesis head (`hm`, [`head_map`]): a counted change over either record
@@ -16756,11 +17002,12 @@ fn change_h<R: SeatRow>(
     obj: &ObjOf<R>,
     room: Option<&[&str]>,
     hm: &BTreeMap<R::Id, R::Id>,
+    get: &dyn Fn(&R::Id) -> Option<&R>,
 ) -> bool {
     if LineSpec::<R>::counted_act(&SeatLine, q).is_some_and(|(o, _)| alias_obj(hm, o) == alias_obj(hm, obj.clone())) {
         return true;
     }
-    room.is_some_and(|declared| own_conferral(law, q, obj, declared))
+    room.is_some_and(|declared| own_conferral(law, q, obj, declared, get))
 }
 
 /// A self roster's landed lone-path window over `obj` is a counted change of it, as the counted eviction or addition
@@ -16813,8 +17060,16 @@ fn landing_in_force<R: SeatRow, S: CutSpec<R>>(p: &Past<'_, '_, R>, law: &SeatLa
 /// A one-key conferral of a duty over a room: an offer of `Conf::Own` or `Conf::Seat` over `obj`, not its founding
 /// row, of a duty scope (`declared`: the room's declared duties). An own offer of any other scope is no counted
 /// change.
-fn own_conferral<R: SeatRow>(law: &SeatLaw, q: &R, obj: &ObjOf<R>, declared: &[&str]) -> bool {
-    q.seat_kind() == SeatKind::Offer
+fn own_conferral<R: SeatRow>(
+    law: &SeatLaw,
+    q: &R,
+    obj: &ObjOf<R>,
+    declared: &[&str],
+    get: &dyn Fn(&R::Id) -> Option<&R>,
+) -> bool {
+    // a deputy's edge changes nothing of the room: it seats nobody (CC 4.5.5; `seat.py` `own_conferral`)
+    !(q.under().is_some() && !under_root_get(get, q))
+        && q.seat_kind() == SeatKind::Offer
         && matches!(q.conf(), Some(Conf::Own) | Some(Conf::Seat))
         && q.obj().as_ref() == Some(obj)
         && !founding(q)
@@ -16903,7 +17158,7 @@ fn newer_head_in_past_g<R: SeatRow>(
     if heads.iter().any(|&h| {
         alias_obj(&hm, obj.clone()) != alias_obj(&hm, Obj::Row(h.clone()))
             && !p.get(h).is_some_and(|q| {
-                (change_h(law, q, obj, room.as_deref(), &hm) && stands(q))
+                (change_h(law, q, obj, room.as_deref(), &hm, &|i: &R::Id| p.get(i)) && stands(q))
                     || landed_change(p, law, q, obj, stands, &|_| true)
             })
     }) {
@@ -16916,7 +17171,7 @@ fn newer_head_in_past_g<R: SeatRow>(
     // row has seen it as where it has not (D7c)
     let list = !heads.is_empty() && is_self_kind(kind_of(law, &|i: &R::Id| p.get(i), obj));
     p.rows().any(|q| {
-        ((change_h(law, q, obj, room.as_deref(), &hm) && stands(q))
+        ((change_h(law, q, obj, room.as_deref(), &hm, &|i: &R::Id| p.get(i)) && stands(q))
             || (lone && landed_change(p, law, q, obj, stands, force)))
             && !heads.iter().any(|&h| h == q.id() || p.past(q.id(), h))
             && (!list || heads.iter().any(|&h| p.past(h, q.id())))
@@ -17409,7 +17664,12 @@ fn seat_rule_with<R: SeatRow, S: CutSpec<R>>(
                 return false; // an agent's voice is its one room key (ruled 2026-11-30)
             }
             if is_offer && deputy_edge(law, &by, r) {
-                return false; // CC 4.5.5: a deputy's edge seats nobody
+                // CC 4.5.5: a deputy's edge seats nobody; it concludes where the row it hangs from is held (an act may name only a row that
+                // concluded), and `Seats` reads it as no seat. `seat.py` `deputy_edge_stands`
+                return r.under().and_then(|u| by.get(u)).is_some_and(|u| {
+                    u.seat_kind() == SeatKind::Offer
+                        && (u.obj() == r.obj() || r.obj() == Some(Obj::Row(u.id().clone())))
+                });
             }
             if !founding(r) && !roster_placement(law, r, &by) {
                 return false; // who places a roster seat over a group
@@ -17571,6 +17831,8 @@ fn seat_rule_with<R: SeatRow, S: CutSpec<R>>(
         // acceptance's own past
         // CC 4.5.13: the joiner's answer to an admission, and every acceptance of one, is stopped in a locked room (`community_locked`)
         SeatKind::Accept | SeatKind::Proposal if vote::lock_stops(p, law, spec, cache, r) => false,
+        // CC 4.5.13: a held row or a landing of a window of the room that is no ballot window or grace has the lock in its past: stopped
+        SeatKind::WindowHeld | SeatKind::WindowLanded if vote::lock_stops(p, law, spec, cache, r) => false,
         SeatKind::Accept => match r.of() {
             None => true,
             Some(o) => by.get(o).is_some_and(|o| {
@@ -17611,7 +17873,11 @@ fn seat_rule_with<R: SeatRow, S: CutSpec<R>>(
                     .iter()
                     .filter(|n| {
                         room == Obj::Row((*n).clone())
-                            || by.get(*n).is_some_and(|q| change(law, *q, &room, Some(declared(&by, &room).as_slice())))
+                            || by.get(*n).is_some_and(|q| {
+                                change(law, *q, &room, Some(declared(&by, &room).as_slice()), &|i: &R::Id| {
+                                    by.get(i).map(|x| *x)
+                                })
+                            })
                     })
                     .cloned()
                     .collect();

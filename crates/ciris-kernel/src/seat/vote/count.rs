@@ -525,6 +525,7 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
                     _ => {
                         r.key_revocation().is_some_and(|k| keys.contains(k))
                             || r.rotates().is_some_and(|(old, _)| keys.contains(old))
+                            || self.seat_end_landing(r, Some(obj))
                     }
                 }
             })
@@ -549,7 +550,12 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
         let chg: Vec<usize> = p
             .iter()
             .copied()
-            .filter(|&q| q == gi || crate::seat::change(self.law, self.row(q), obj, Some(&declared)))
+            .filter(|&q| {
+                q == gi
+                    || crate::seat::change(self.law, self.row(q), obj, Some(&declared), &|i: &R::Id| {
+                        self.c.g.idx(i).map(|x| self.c.g.row(x))
+                    })
+            })
             .collect();
         let mut head: Vec<R::Id> = chg
             .iter()
@@ -695,7 +701,11 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
             let chg: Vec<usize> = rn
                 .iter()
                 .copied()
-                .filter(|&q| crate::seat::change(self.law, self.row(q), &obj, Some(&declared)))
+                .filter(|&q| {
+                    crate::seat::change(self.law, self.row(q), &obj, Some(&declared), &|i: &R::Id| {
+                        self.c.g.idx(i).map(|x| self.c.g.row(x))
+                    })
+                })
                 .collect();
             let mut hs: Vec<R::Id> = chg
                 .iter()

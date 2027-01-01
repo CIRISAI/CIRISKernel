@@ -356,7 +356,7 @@ end concurrent with the acceptance (not named), so the room is not locked in its
 | H03 | A resigns (its stay ends) | C seated | C not | R26: "or because its last holder left" |
 | H04 | A leaves (its own withdrawal of its member seat) | C seated | C not | R26 |
 | H05 | A is removed from the roster by a count (the window is B's: A is no member at the head) | C seated | C not | R26 and "a non-member holds no duty" |
-| H06 | the end the seat's own row states has long passed | C not seated | C not | R26: a stated end does nothing until a landing closes it (not in this release); no clock is read |
+| H06 | the end the seat's own row states has long passed | C not seated | C not | R26: a stated end does nothing until a landing closes it (SEAT_END.md closes it by a held row and a landing, and case S03 of `check_seat_end.py` is this case); no clock is read |
 | H07 | A's key is revoked | C not seated (as shipped: a revoked key's seat is no row's end) | C not | R26: the text names no such end; open |
 
 ### I. The lock (R26, R27, R28)

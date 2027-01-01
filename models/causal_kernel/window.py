@@ -907,6 +907,9 @@ def rule(r, P, past):
     if k not in ("open", "answer", "receipt", "landing") and not is_opener(r):
         return ST.seat_rule(r, P, past)
     by = {q["id"]: q for q in P}
+    # CC 4.5.13, the lock: a window:held or window:landed row of any window of the room but the fallback on a report has the lock in its causal past
+    # and concludes nothing, `community_locked` (seat.window_class; an invitation proposed before the lock does not land after it)
+    if k in ("receipt", "landing") and ST.lock_blocks(r, P, past, by): return False
     # an answer to a held row that opens no window is no window row, and the seat rule reads it: a device's assent to a
     # plain change of its person's list (CC 3.3.6.4: every other roster key votes by an answer row) is told from an
     # objection inside a one-day request by the row it answers (MUTATION answer_by_kind: every answer row is a
