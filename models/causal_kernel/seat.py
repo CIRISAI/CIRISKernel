@@ -799,7 +799,7 @@ def affiliation_count(r, P, past):
         return "outside_voice_taken" in MUT or vs - off <= countersigners(r, P, past)
     if off != vs: return False
     targets = act_targets(r, {q["id"]: q for q in P})
-    yes = persons_of(vs, seats, P, obj) - as_persons(targets, P, obj) - frozenset(rep_of(P, t) for t in targets)
+    yes = persons_of(vs, seats, P, obj, room=obj) - as_persons(targets, P, obj) - frozenset(rep_of(P, t, room=obj) for t in targets)
     return len(yes) >= (1 if "two_voices_unread" in MUT else 2)
 
 
@@ -813,7 +813,8 @@ def officer_key(P, k, seats, obj):
     if k in seats: return True
     if "officers_by_key" in MUT: return False
     op = as_persons(seats, P, obj)
-    return rep_of(P, k) in op or rep_of(P, k, member=True) in op
+    if machine_here(P, None, obj, k): return False          # a key the affiliation has seated as a machine is no officer's device (KEY_IN_ROOM.md 3)
+    return rep_of(P, k, room=obj) in op or rep_of(P, k, member=True) in op
 
 
 def against_member(u, by):
@@ -2360,7 +2361,8 @@ def withdrawal_by_author(S, wid, kept=None):
         t = S.by.get(w.get("target"))
         if t is None or not S.C.get(t["id"]): return False
         s = t["signer"]
-        pt = rep_of(link_rows(list(S.Cs), past, t["id"]), s) if "target_by_authority" not in MUT \
+        room = room_of_row(list(S.Cs), t["id"])
+        pt = rep_of(link_rows(list(S.Cs), past, t["id"]), s, room=room, near=own_past(S.Cs, past, t), named=t.get("iss")) if "target_by_authority" not in MUT \
             else author_person_at(S, t["id"], s)
     if "same_key_always" in MUT and k == s: return True
     pr = author_person_at(S, wid, k)
@@ -2733,7 +2735,7 @@ def lift_count(r, P, past, by):
     # the author's own keys are the author (KP1): base and objections by person, the author apart by person
     # (MUTATION lift_author_device, author_voice: the author's keys voices of it; lift_over_all: the author counted over)
     odd = MUT & {"author_voice", "lift_over_all", "lift_author_device"}
-    mem, yes = count_persons(P, r["obj"], mem, v, vot, apart=None if odd else author, nears=objection_rows(r, P, past, v))
+    mem, yes = count_persons(P, r["obj"], mem, v, vot, apart=None if odd else author, nears=objection_rows(r, P, past, v), apart_near=own_past(P, past, lifted(r, by)))
     if odd:
         a = {author, rep_of(P, author), rep_of(P, author, member=True)}
         if "lift_over_all" not in MUT: mem = mem - a
@@ -4252,7 +4254,7 @@ class Seats:
                     # speaks for, so a removal of the proposer beside the landing holds the admitted person out of the fold
                     # (the ruling of 2026-12-25; MUTATION lone_signer_by_key: the signing key alone)
                     if r["kind"] == "landing" and family_proposal(S.by.get(r.get("of")), S.by) and "lone_signer_by_key" not in MUT:
-                        sig = rep_of([q for q in S.Cs if q["id"] in S.anc[off]], sig) or sig
+                        sig = rep_of([q for q in S.Cs if q["id"] in S.anc[off]], sig, room=r.get("obj") or S.by[r["of"]].get("obj")) or sig
                     if sig not in seated and sig in union: return False
                     continue
                 # a vote is judged at the past of the row it is on (D11, R3b): a change of a device list or a voice's list of room
@@ -4292,7 +4294,7 @@ class Seats:
                     elif "fold_author_by_key" in MUT:
                         mem, yes = count_persons(P, over, key_mem - ({author} if v else set()), v)
                     else:
-                        mem, yes = count_persons(P, over, key_mem, v, apart=author, nears=objection_rows(r, P, past, v))
+                        mem, yes = count_persons(P, over, key_mem, v, apart=author, nears=objection_rows(r, P, past, v), apart_near=own_past(P, past, lifted(r, S.by)) if v else None)
                     if not room_count(yes, mem): return False
                 elif not count_of(r.get("policy"), True, r.get("to", ()), mem, yes, r.get("need"), r.get("weights"),
                                   signed=voices(r, P)):
@@ -4806,7 +4808,7 @@ def act_target_persons(r, P, past, by):
     if family(r) == "takedown_notice":
         c = by.get(r.get(ACT_OF))
         return person_at_row(P, past, c, c["signer"]) if c is not None else frozenset()
-    return frozenset().union(*(person_set(P, k) for k in act_targets(r, by))) if act_targets(r, by) else frozenset()
+    return frozenset().union(*(person_set(P, k, room=act_obj(r)) for k in act_targets(r, by))) if act_targets(r, by) else frozenset()
 
 
 def act_item(r, by):
@@ -6083,7 +6085,9 @@ def voice_at(S, rid, k):
     too), None for a key of two persons or one that revoked itself in that past."""
     if not S.C.get(rid): return None
     anc = S.anc[rid]
-    return rep_of([q for q in S.Cs if q["id"] in anc or q["id"] == rid], k)
+    P = [q for q in S.Cs if q["id"] in anc or q["id"] == rid]
+    room = room_of_row(P, rid)
+    return rep_of(P, k, room=room, named=None if room is None else named_by(P, rid, k))
 
 
 def author_person_at(S, rid, k):
@@ -6332,6 +6336,17 @@ def named_by(P, rid, k):
     return r.get("iss") if r is not None and r["signer"] == k else None
 
 
+def room_of_row(P, rid):
+    """The room that row `rid` acts in, by the row itself (act_room), or None: a row about a list of keys, an owner's or a root's row, no room's row. So a
+    reading that is given the ROW never has to be told its room, and none can forget to say it. MUTATION room_unsaid: it is not read, and a caller that does not
+    say the room reads the key by the lists."""
+    if "room_unsaid" in MUT: return None
+    r = JUDGED[-1] if JUDGED[-1] is not None and JUDGED[-1]["id"] == rid else next((q for q in P if q["id"] == rid), None)
+    if r is None or not any(q.get("scope") == AGENT or word_of(q) is not None or q.get("held_kinds") for q in P): return None      # (no machine among the rows)
+    by = {q["id"]: q for q in P}; by[r["id"]] = r
+    return act_room(by, r)
+
+
 def judging(rule):
     """`rule(r, P, past, ...)` with r known as the row being judged."""
     def f(r, *a, **k):
@@ -6470,6 +6485,7 @@ def rep_at(P, past, rid, k, member=False, room=None):
     `past(a, b)`: row a is in the past of row b. `room`: the room of that row; a machine's seat of the key there is read at the row's own
     past and nowhere else, as an end is (a seating that the row does not have in its past takes no voice from it)."""
     # MUTATION seated_any_row_held: the seating is read from every row held, so a later seating takes an earlier answer's voice
+    if room is None: room = room_of_row(P, rid)
     near = None if room is None or "seated_any_row_held" in MUT else [q for q in P if q["id"] == rid or past(q["id"], rid)]
     return rep_of(link_rows(P, past, rid), k, member, room, near, None if room is None else named_by(P, rid, k))
 
@@ -6562,6 +6578,7 @@ def rep_for_act(P, past, rid, k, member=False, room=None):
     """rep_of(P, k) as the act on row `rid` reads it (act_rows): the person key `k` acts for there, or None. A key that two
     persons' lists hold for the act acts for nobody (lists_hold_two). `room`: the room the act is in; a machine's seat of the key there
     is read at the act's own past (rep_of)."""
+    if room is None: room = room_of_row(P, rid)
     near = None if room is None else [q for q in P if q["id"] == rid or past(q["id"], rid)]
     if lists_hold_two(P, past, rid, k) and not (near is not None and not key_record_ended(near, k) and machine_here(P, near, room, k)): return None
     return rep_of(act_rows(P, past, rid), k, member, room, near, None if room is None else named_by(P, rid, k))
@@ -7217,7 +7234,7 @@ def live_roster(S, room):
     return frozenset(k for k in hs if not key_record_ended(list(S.Cs), k))
 
 
-def count_persons(P, obj, base, vs, voters=None, apart=None, nears=None):
+def count_persons(P, obj, base, vs, voters=None, apart=None, nears=None, apart_near=None):
     """The one reading of a count by person (ruled on CIRISConstitution#224): (the base, the voices), the base
     counted by member (as_persons), the voices mapped to persons and held to the voting base (`voters`, else the
     base), and a named key set apart BY PERSON from both (`apart`: a lift's author, a receipt's remover), so its own
@@ -7228,16 +7245,18 @@ def count_persons(P, obj, base, vs, voters=None, apart=None, nears=None):
     # (`nears`: votes on rows of their own, each read at its own past, objection_rows)
     v = persons_of(vs, base if voters is None else voters, P, obj, room=obj, nears=nears)
     if apart is None: return b, v
-    ks = apart_persons(P, obj, apart)
+    ks = apart_persons(P, obj, apart, apart_near)
     return b - ks, v - ks
 
 
-def apart_persons(P, obj, apart):
+def apart_persons(P, obj, apart, near=None):
     """The keys a count sets apart BY PERSON: the named keys and every counted key of their persons (the representative
     and the member key of each), so a person's other devices are it; by key alone where the room counts keys."""
     ks = frozenset({apart}) if isinstance(apart, str) else frozenset(apart)
     if not keys_counted(P, obj) and "apart_by_key" not in MUT:   # MUTATION apart_by_key: only the key itself apart
-        ks = ks | {rep_of(P, k) for k in ks} | {rep_of(P, k, member=True) for k in ks}
+        # (`near`: the past of the act whose author this is. An author the room had seated as a machine is itself, and nobody whose list names it)
+        mine = {k for k in ks if machine_here(P, near, obj, k)}
+        ks = ks | {rep_of(P, k) for k in ks - mine} | {rep_of(P, k, member=True) for k in ks - mine}
     return ks
 
 
@@ -9224,13 +9243,13 @@ def rows_for_act(S, rid):
     return list(S.Cs)
 
 
-def person_set(P, k, past=None, rid=None):
+def person_set(P, k, past=None, rid=None, room=None):
     """The party key k signs as: itself, and the person it speaks for where that is another key (the person's first key).
     Two keys are one person where their sets meet. A key that speaks for nobody (revoked, evicted, a key of two persons) and
     an agent's key are only themselves, so they meet only themselves. With `rid`, the ACT on row `rid` reads it (rep_for_act:
     the link from every row of P, named by the act or not; an end that does not reach the act takes its authority); without,
     over P as it stands (rep_of)."""
-    if rid is None: v = rep_of(P, k)
+    if rid is None: v = rep_of(P, k, room=room)          # (`room`: the room of the act the key is named in)
     else:
         deep, _DEEP[0] = _DEEP[0], True
         try: v = rep_for_act(P, past, rid, k)
@@ -9241,7 +9260,9 @@ def person_set(P, k, past=None, rid=None):
 
 def person_at_row(P, past, row, k):
     """person_set for the act on `row`: the party a key signed as there (rep_for_act over P)."""
-    return person_set([x for x in P if x is not row and past(x["id"], row["id"])], k, past, row["id"])
+    JUDGED.append(row)           # (the row is not in its own past, and it says which room it is in and whom it names: room_of_row, named_by)
+    try: return person_set([x for x in P if x is not row and past(x["id"], row["id"])], k, past, row["id"])
+    finally: JUDGED.pop()
 
 
 def emitter_active(k, P, past, obj, head, body):

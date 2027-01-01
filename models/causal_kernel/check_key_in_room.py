@@ -207,6 +207,39 @@ CASES += [
 ]
 
 
+# ---- acts about somebody: whose post, whose key, whose officer (3) ---------------------------------------------------------------------------------
+import check_acts_by_person as AP  # noqa: E402
+P1SEAT = ST.offer("ags", "p2", "p1b", "agent", "g", "group", ("g",), head=("g",), policy="community_invite", cosigners=("p3", "p4", "p1b"))
+
+
+def reviewed(seated, about="post"):
+    """p1 holds `review`. p2 takes down a post that p1's second device p1b wrote in the room, or withholds that key; p1 reverses it. The person an act is against
+    never reverses it: with the device seated as an agent the post, and the key, are the agent's and not p1's."""
+    h = "ags" if seated else "g"
+    rows = AP.ROSTERS + [AP.P1B, AP.room(("a1b",))] + ([P1SEAT] if seated else [])
+    post = CK.row("c1", "post", "p1b", (h,), room="g")
+    act = AP.act("td", AP.TDK, "p2", (h,), ("c1",), of="c1")
+    return rows + [post, act, AP.act("rc", "reconsideration:new_evidence", "p1", (h,), ("td",), cites=("td",), outcome="reversed")]
+
+
+RA_ = ST.offer("rA2", "A2", "A2", "registered", "A2", "self", identity=("agent",))
+
+
+def officer(word):
+    """The affiliation's one officer is A. Their device A2 is admitted as a member, by a row that has A2's own `agent` record in its past (a machine's place) or
+    not; A2 signs the affiliation's takedown, and the designated official O countersigns."""
+    a1o = ST.offer("a1o", "A", ("A2",), "member", "a1", "group", ("a1b", "aA2") + (("rA2",) if word else ()), head=("a1b",), cosigners=("A2",), counted=ST.OFFICER)
+    return [AP.SO, AP.O2, AP.a1_row(), AP.A1B, AP.SA, AP.AA2, RA_, a1o, AP.B1, AP.act("atd", AP.TDK, "A2", ("a1o",), ("b1",), obj="a1", of="b1", cosigners=("O",))]
+
+
+CASES += [
+    ("a moderator reverses the takedown of a post their own device wrote: the person it is against, no", reviewed(False), {"td": T, "rc": F}, {}),
+    ("the room has seated that device as an agent, and the post is the agent's: they reverse it", reviewed(True), {"ags": T, "td": T, "rc": T}, {}),
+    ("an affiliation's act by its officer's device, countersigned: the officer's", officer(False), {"a1o": T, "atd": T}, {}),
+    ("the same device in an agent's place there: no officer's act", officer(True), {"a1o": T, "atd": F}, {}),
+]
+
+
 def read(rows):
     ST.forget_memos()
     S = ST.concluded_linked(CK.kept(list(rows)), CR.RULE)         # (the links from a device to its person are read from everything held)
@@ -232,7 +265,7 @@ def check(orders=4):
 
 
 PLANTS = ("seated_key_ends_person", "seated_agent_speaks", "seated_end_gives_voice", "vote_read_at_count", "both_seats_out_of_base", "seated_unlisted_votes",
-          "leaving_by_signing_key", "leaving_both_kinds", "withdrawn_objection_counts", "machine_consent_by_list", "machine_uses_member_seat", "named_author_unread",
+          "leaving_by_signing_key", "leaving_both_kinds", "withdrawn_objection_counts", "machine_consent_by_list", "machine_uses_member_seat", "named_author_unread", "room_unsaid",
           "w:ballot_back_by_key")     # `w:`: a planted break of window.py
 
 
