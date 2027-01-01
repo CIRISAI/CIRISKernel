@@ -260,6 +260,77 @@ where
     seat::author_person_at(&both, at, law, spec, d)
 }
 
+/// Who is seated in a room, by name: what a row reads of its roster ([`seated_before`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Seated<K> {
+    /// The persons: each by its first key, whichever of its keys is seated.
+    pub persons: BTreeSet<K>,
+    /// The keys the room has seated as agents: each its own, whoever lists it.
+    pub agents: BTreeSet<K>,
+}
+
+/// Who the keys of `roster` hold their seats for, over the seats `seats` of the set whose rows are `rows`: the persons by the list, and the keys a room has seated as
+/// machines. Neither holds a node's seat.
+///
+/// A MACHINE'S SEAT IS THE KEY'S OWN. An agent's key is seated "in a scope of its own" (CC 4.5.4), and of a vouch "the signer is the member whose leaf it is"
+/// (CC 3.1.4). So the key that holds an `agent` seat, or a member's seat that is an agent's place (`KEY_KIND.md` 5a), is owed its leaf under its own name, whoever
+/// lists it, and no person is read in by that seat. A node's seat gives nobody a leaf (CC 3.1.4: "a node key never vouches"), so it reads no person in either. A key
+/// that also holds a member's seat in a person's place is read by the list for that seat, as every member's seat is. The reference is `mls._seated`.
+fn seated_of<R: LeafVouchRow, S: CutSpec<R>>(
+    seats: &Seats<'_, '_, R, S>,
+    rows: &[&R],
+    law: &SeatLaw,
+    spec: &S,
+    roster: &BTreeSet<R::Key>,
+    room: &Obj<R::Id, R::Key>,
+) -> Seated<R::Key> {
+    let nodes = seats.holders(seat::NODE, room, None);
+    // (the one split of a room's roster; a seat in a node's place gives no leaf, as a node's seat)
+    let (agents, both) = (seats.placed("member", room, true), seats.placed("member", room, false));
+    let mut machines = seats.roster_keys(room, true);
+    machines.retain(|k| roster.contains(k) && (agents.contains(k) || !both.contains(k)));
+    let in_person_place = seats.roster_keys(room, false);
+    let by_list: BTreeSet<R::Key> = roster
+        .iter()
+        .filter(|k| in_person_place.contains(*k) || !(machines.contains(*k) || nodes.contains(*k)))
+        .cloned()
+        .collect();
+    let kv = spec.key_view().unwrap_or(key_end::none());
+    Seated { persons: Persons::over(rows, law, spec, None, kv).base(&by_list), agents: machines }
+}
+
+/// **Who a Commit will read as seated, asked before it is a row**: a row naming the roster heads `heads` of `room`, and the rows `names` besides, has those rows and
+/// what lies under them as its past. By name, with no instant and no suite: which device of a person has a live vouch is [`members_for_commit`]'s, once the Commit
+/// is placed. The answer is what that reads its members from, by the same two steps ([`crate::seat::members_at_row`]'s roster at the heads, and whose seats its keys
+/// hold). Ask it again for each smaller past a plan tries. `Err(Wait(x))`: the least id among `heads` and `names` that is not held. The reference is
+/// `mls.seated_before`.
+pub fn seated_before<R, S>(
+    c: &Concluded<'_, R>,
+    law: &SeatLaw,
+    spec: &S,
+    room: &Obj<R::Id, R::Key>,
+    heads: &[R::Id],
+    names: &[R::Id],
+) -> Result<Seated<R::Key>, Wait<R::Id>>
+where
+    R: LeafVouchRow,
+    S: CutSpec<R>,
+{
+    if let Some(lack) = heads.iter().chain(names).filter(|i| c.g.idx(i).is_none()).min() {
+        return Err(Wait(lack.clone()));
+    }
+    let named: Vec<usize> = heads.iter().chain(names).filter_map(|i| c.g.idx(i)).collect();
+    let p: Vec<usize> =
+        c.cs().iter().copied().filter(|&q| named.iter().any(|&n| n == q || c.g.in_past(q, n))).collect();
+    let Some(&at) = named.first() else {
+        return Ok(Seated { persons: BTreeSet::new(), agents: BTreeSet::new() });
+    };
+    let roster = seat::roster_at_heads(c, law, spec, at, &p, room, heads);
+    let sub = Concluded::with(c.g.sub(p.iter().map(|&q| c.g.row(q))), None);
+    let rows: Vec<&R> = sub.cs().iter().map(|&q| sub.g.row(q)).collect();
+    Ok(seated_of(&Seats::new(&sub, law, spec, None), &rows, law, spec, &roster, room))
+}
+
 // the live vouches over the concluded set `c`: each device key with the ids of its live vouches for `room` at `t`,
 // for the members `roster` counts as. The one reading [`leaf_vouch_live`] and [`members_at`] share.
 //
@@ -284,28 +355,12 @@ where
 {
     let Some(t) = t else { return BTreeMap::new() };
     let rows: Vec<&R> = c.cs().iter().map(|&q| c.g.row(q)).collect();
-    let kv = spec.key_view().unwrap_or(key_end::none());
     let seats = Seats::new(c, law, spec, None);
     let nodes = seats.holders(seat::NODE, room, None);
-    // A MACHINE'S SEAT IS THE KEY'S OWN. An agent's key is seated "in a scope of its own" (CC 4.5.4), and of a vouch "the signer is
-    // the member whose leaf it is" (CC 3.1.4). So the key that holds an `agent` seat, or a member's seat that is an agent's place
-    // (`KEY_KIND.md` 5a), is owed its leaf under its own name, whoever lists it, and no person is read in by that seat. A node's seat
-    // gives nobody a leaf (CC 3.1.4: "a node key never vouches"), so it reads no person in either. A key that also holds a member's
-    // seat in a person's place is read by the list for that seat, as every member's seat is.
-    // (the one split of a room's roster; a seat in a node's place gives no leaf, as a node's seat)
-    let (agents, both) = (seats.placed("member", room, true), seats.placed("member", room, false));
-    let mut machines = seats.roster_keys(room, true);
-    machines.retain(|k| roster.contains(k) && (agents.contains(k) || !both.contains(k)));
-    let in_person_place = seats.roster_keys(room, false);
+    let Seated { mut persons, agents: machines } = seated_of(&seats, &rows, law, spec, roster, room);
     // a key the room HAS seated as a machine is owed the room's keys by that seat alone and as itself: no device of a person there while the seat stands, and
     // owed nothing new once it has ended, also where the key itself holds a member's seat (`KEY_IN_ROOM.md` 6; CC 4.4.3.16)
     let mut was: BTreeMap<R::Key, bool> = BTreeMap::new();
-    let by_list: BTreeSet<R::Key> = roster
-        .iter()
-        .filter(|k| in_person_place.contains(*k) || !(machines.contains(*k) || nodes.contains(*k)))
-        .cloned()
-        .collect();
-    let mut persons = Persons::over(&rows, law, spec, None, kv).base(&by_list);
     persons.extend(machines.iter().cloned());
     let vouches: Vec<usize> = vc
         .cs()

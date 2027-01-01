@@ -245,12 +245,14 @@ def answers():
     for _, rows, room, a, b, _ in DELTA:
         r = M.delta(conclude(rows), room, a, b)
         out.append(r)
+    for p in planned():
+        out.append(p[5])
     return out
 
 
 def wants():
     return [list(w) if not isinstance(w, tuple) or w[0] == "wait" else w for w in
-            [c[-1] for c in MEMBERS] + [c[-1] for c in LIVE] + [c[-1] for c in DELTA]]
+            [c[-1] for c in MEMBERS] + [c[-1] for c in LIVE] + [c[-1] for c in DELTA] + [p[6] for p in planned()]]
 
 
 def norm(x):
@@ -271,16 +273,58 @@ def problems():
             out.append("ORDER: an answer differs with the rows in reverse")
     finally:
         REV[0] = False
-    names = [c[0] for c in MEMBERS] + [c[0] for c in LIVE] + [c[0] for c in DELTA]
+    names = [c[0] for c in MEMBERS] + [c[0] for c in LIVE] + [c[0] for c in DELTA] + ["planned: " + p[0] for p in planned()]
     for n, g, w in zip(names, fwd, [norm(w) for w in wants()]):
         if g != w:
             out.append("%s: got %r, want %r" % (n, g, w))
     return out
 
 
+# a room whose roster has two or three newest changes beside each other: what a Commit that settles them will read (CIRISKernel#217)
+ADDQ = ST.offer("addq", "a", "q1", "member", "f", "group", ("f",), head=("f",), cosigners=("q1", "a", "b"))             # q1 is admitted beside p1
+ADDA2 = ST.offer("adda2", "a", "AG2", "agent", "f", "group", ("f",), head=("f",), cosigners=("AG2", "a", "b"))           # and an agent beside them
+OUTP = ST.unseat("outp", "a", "p1", "member", "f", "group", ("addp",), head=("addp",), policy="community_remove", cosigners=("b",))    # p1 is removed again
+RESB = ST.resignation("rb", "b", "f", ("addp",))                                                                        # b leaves
+def settles(names, h):
+    """A row that names `h` as its heads, and `names` besides."""
+    return head("n", tuple(h) + tuple(names), h)
+
+
+SEVERAL = [
+    ("two admissions beside each other: both are seated", BASE + [ADDQ, settles(("a3",), ("addp", "addq"))], "n", "f", None),
+    ("and an agent's beside them: its own name", BASE + [ADDQ, ADDA2, settles(("a3",), ("addp", "addq", "adda2"))], "n", "f", None),
+    ("a leaving is named besides the two heads", BASE + [ADDQ, RESB, settles(("a3", "rb"), ("addp", "addq"))], "n", "f", None),
+    ("the same leaving, held and not named", BASE + [ADDQ, RESB, settles(("a3",), ("addp", "addq"))], "n", "f", None),
+    ("a leaving under a second device is named", BASE + [ADDQ, RESIGND, settles(("wd",), ("addp", "addq"))], "n", "f", None),
+    ("a removal beside an admission", BASE + [ADDQ, OUTP, settles(("a3",), ("outp", "addq"))], "n", "f", None),
+    ("the same, and the earlier head is named too", BASE + [ADDQ, OUTP, settles(("a3",), ("outp", "addq", "addp"))], "n", "f", None),
+    ("an agent that a person's list names, and the person, beside each other",
+     XW[:1] + XW[2:] + [ADDAG, dict(ADDX, head=("f",), names=("f",)), settles(("adx",), ("addag", "addx"))], "n", "f", None),
+    ("one of the heads is not held", BASE + [ADDQ, settles(("a3",), ("addq", "zz"))], "n", "f", None),
+]
+
+
+def planned():
+    """Who is seated, asked before the row is there (mls.seated_before), for every case of MEMBERS: the same rows less the one that asks, its heads, and the other
+    rows it names. Each with what the placed row gives: the keys of the roster it reads, as persons and agents."""
+    out = []
+    for (name, rows, row, room, _) in MEMBERS + SEVERAL:
+        r = next((q for q in rows if q["id"] == row), None)
+        if r is None: continue                                      # (a case of a row that is not held: nothing asks)
+        heads, names = tuple(r["head"]), tuple(n for n in r["names"] if n not in r["head"])
+        S1, S0 = conclude(rows), conclude([q for q in rows if q["id"] != row])
+        roster = ST.members_at_row(S1, row, room) if row in S1.by else ("wait", min(i for i in heads + names if i not in S1.by))
+        if isinstance(roster, tuple): want = roster
+        else:
+            p, a, _ = M._seated(M._sub(S1, row), room, roster)
+            want = (sorted(p), sorted(a))
+        out.append((name, [q for q in rows if q["id"] != row], room, heads, names, M.seated_before(S0, room, heads, names), want))
+    return out
+
+
 PLANTS = ["ended_machine_leaf", "machine_seat_by_list", "node_leaf", "vouch_unread", "revocation_unread", "withdraw_unread", "supersede_unread", "term_unread",
           "seat_unread", "not_by_member_unread", "delta_drops_removal", "evicted_by_whole_key",
-          "s:signed_over_head_rows"]                                         # `s:`: a planted break of seat.py
+          "seated_by_heads_alone", "s:signed_over_head_rows"]                                         # `s:`: a planted break of seat.py
 
 
 def main():
@@ -298,7 +342,7 @@ def main():
             mut.discard(m)
         print("  plant %-26s %s" % (name, "caught" if caught else "NOT CAUGHT"))
         missed += not caught
-    n = len(MEMBERS) + len(LIVE) + len(DELTA)
+    n = len(MEMBERS) + len(LIVE) + len(DELTA) + len(planned())
     print("RESULT: %s: %d cases, %d of %d planted breaks caught"
           % ("ok" if not bad and not missed else "%d problems" % (len(bad) + missed), n, len(PLANTS) - missed, len(PLANTS)))
     return 1 if bad or missed else 0
@@ -321,6 +365,12 @@ def fixture(with_refs):
         w = ["wait", want[1]] if want[0] == "wait" else [want[0], want[1]]
         out["delta"].append({"name": name, "rows": r, "refs": refs, "room": room, "from": a, "to": b,
                              "wait": want[0] == "wait", "want": w})
+    out["planned"] = []
+    for (name, rows, room, heads, names, _, want) in planned():
+        r, refs = enc(rows)
+        wait = bool(want) and want[0] == "wait"
+        out["planned"].append({"name": name, "rows": r, "refs": refs, "room": room, "heads": list(heads), "names": list(names), "wait": wait,
+                               "want": ["wait", want[1]] if wait else [want[0], want[1]]})
     return out
 
 

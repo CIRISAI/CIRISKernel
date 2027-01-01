@@ -11121,16 +11121,31 @@ pub fn members_at_row<R: SeatRow + crate::key_end::KeyEndRow, S: CutSpec<R>>(
         return Err(crate::Wait(h.clone()));
     }
     let p: Vec<usize> = g.ancestors(i).iter().filter(|q| c.cs().contains(q)).collect();
-    let past = Past::new(g, i, &p);
-    let mut out = members_at(&past, law, spec, room, &heads, "member");
-    out.extend(members_at(&past, law, spec, room, &heads, AGENT));
+    Ok(roster_at_heads(c, law, spec, i, &p, room, &heads))
+}
+
+/// [`members_at_row`] for a row whose concluded past is `p` (indexes, ascending) and whose heads are `heads`, held or not yet written. `at`: a held row to stand on,
+/// of which nothing is read. The reference is `seat.roster_at_heads`.
+pub(crate) fn roster_at_heads<R: SeatRow + crate::key_end::KeyEndRow, S: CutSpec<R>>(
+    c: &Concluded<'_, R>,
+    law: &SeatLaw,
+    spec: &S,
+    at: usize,
+    p: &[usize],
+    room: &ObjOf<R>,
+    heads: &[R::Id],
+) -> BTreeSet<R::Key> {
+    let g = &c.g;
+    let past = Past::new(g, at, p);
+    let mut out = members_at(&past, law, spec, room, heads, "member");
+    out.extend(members_at(&past, law, spec, room, heads, AGENT));
     if kind_of(law, &|x: &R::Id| g.idx(x).map(|j| g.row(j)), room) == Some(CommunityKind::Infrastructure) {
-        out.extend(members_at(&past, law, spec, room, &heads, NODE));
+        out.extend(members_at(&past, law, spec, room, heads, NODE));
     }
     // the same roster as [`live_roster`]: less the keys that revoked themselves in the row's own past
-    let gone = crate::key_end::revoked_among(c, &out, &p);
+    let gone = crate::key_end::revoked_among(c, &out, p);
     out.retain(|k| !gone.contains(k));
-    Ok(out)
+    out
 }
 
 /// The key view a seat count passes the person map: its cut's ([`CutSpec::key_view`]), and where the cut carries

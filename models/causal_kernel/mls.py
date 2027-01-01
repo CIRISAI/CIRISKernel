@@ -208,6 +208,37 @@ def _evicted_for(S, V, rid, d):
     return ST.key_evicted_at(V, rid, d, evs)
 
 
+def _seated(S, room, roster):
+    """(persons, machines, nodes): who the keys of `roster` hold their seats for over the concluded state S: the persons, each by name, and the keys a room has
+    seated as machines, each its own. A node's seat reads nobody in.
+    A MACHINE'S SEAT IS THE KEY'S OWN. An agent's key is seated "in a scope of its own" (CC 4.5.4), and of a vouch "the signer is the member whose leaf it is"
+    (CC 3.1.4). So the key that holds an `agent` seat, or a member's seat that is an agent's place (KEY_KIND.md 5a), is owed its leaf under its own name,
+    whoever lists it, and no person is read in by that seat. A node's seat gives nobody a leaf (CC 3.1.4: "a node key never vouches"), so it reads no person in
+    either. A key that also holds a member's seat in a person's place is read by the list for that seat, as every member's seat is. MUTATION
+    machine_seat_by_list: the whole roster is read by the list (the lister of an agent's key was a person of the roster, and the key's own vouch not live)."""
+    P = list(S.Cs)
+    Q = ST.Seats(S)
+    nodes = frozenset() if "node_leaf" in MUT else Q.holders(ST.NODE, room)
+    if "machine_seat_by_list" in MUT: return ST.as_persons(roster, P), frozenset(), nodes
+    machines = (Q.roster_keys(room, True) - Q.placed("member", room, "node")) & frozenset(roster)
+    stay = Q.roster_keys(room, False)
+    return ST.as_persons(frozenset(k for k in roster if k in stay or not (k in machines or k in nodes)), P), machines, nodes
+
+
+def seated_before(S, room, heads, names=()):
+    """Who a row naming the roster heads `heads`, and the rows `names` besides, reads as seated in `room`, asked BEFORE that row exists: (persons, agents), each
+    sorted, or ("wait", id) for the least of them not held. Its past is those rows and what lies under them. What members_for_commit reads the members from once
+    the row is there, by the same two steps: the roster at the heads (seat.roster_at_heads) and whose seats they are (_seated). MUTATION
+    seated_by_heads_alone: the other rows it will name are not read, so somebody whose leaving is among them is still seated."""
+    ids = tuple(heads) + (() if "seated_by_heads_alone" in MUT else tuple(names))
+    lack = sorted(i for i in tuple(heads) + tuple(names) if i not in S.by)
+    if lack: return ("wait", lack[0])
+    under = set(ids).union(*(S.anc[i] for i in ids)) if ids else set()
+    P = [q for q in S.Cs if q["id"] in under]
+    persons, agents, _ = _seated(CK.State(P, {q["id"]: True for q in P}), room, ST.roster_at_heads(S, P, room, tuple(heads)))
+    return sorted(persons), sorted(agents)
+
+
 def _live(S, room, roster, t, V=None, commit=False):
     """{device: ids of its live vouches} over the concluded state S, for the members `roster` counts as, at `t`. The seat
     side (persons, node seats, the device's keys, its revocation) is read over S; the vouches, their withdrawals and
@@ -217,20 +248,8 @@ def _live(S, room, roster, t, V=None, commit=False):
         return {}
     V = S if V is None else V
     P = list(S.Cs)
-    Q = ST.Seats(S)
-    nodes = frozenset() if "node_leaf" in MUT else Q.holders(ST.NODE, room)
-    # A MACHINE'S SEAT IS THE KEY'S OWN. An agent's key is seated "in a scope of its own" (CC 4.5.4), and of a vouch "the signer is the
-    # member whose leaf it is" (CC 3.1.4). So the key that holds an `agent` seat, or a member's seat that is an agent's place (KEY_KIND.md
-    # 5a), is owed its leaf under its own name, whoever lists it, and no person is read in by that seat. A node's seat gives nobody a leaf
-    # (CC 3.1.4: "a node key never vouches"), so it reads no person in either. A key that also holds a member's seat in a person's place
-    # is read by the list for that seat, as every member's seat is. MUTATION machine_seat_by_list: the whole roster is read by the list
-    # (0.18.0 before this: the lister of an agent's key was a person of the roster, and the key's own vouch was not live).
-    if "machine_seat_by_list" in MUT:
-        machines, persons = frozenset(), ST.as_persons(roster, P)
-    else:
-        machines = (Q.roster_keys(room, True) - Q.placed("member", room, "node")) & frozenset(roster)
-        stay = Q.roster_keys(room, False)
-        persons = ST.as_persons(frozenset(k for k in roster if k in stay or not (k in machines or k in nodes)), P) | machines
+    persons, machines, nodes = _seated(S, room, roster)
+    persons = persons | machines
     vs = [q for q in V.Cs if q["kind"] == "leaf_vouch"
           and (q.get("room") == room or (commit and "other_room_vouch" in MUT))]
     keys, out, was = {}, {}, {}

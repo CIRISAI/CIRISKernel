@@ -7273,7 +7273,11 @@ def members_at_row(S, row_id, room):
     for h in heads:
         if h not in S.by: return ("wait", h)
     if "members_at_row_self" in MUT: heads = (row_id,)
-    P = [q for q in S.Cs if q["id"] in S.anc[row_id]]
+    return roster_at_heads(S, [q for q in S.Cs if q["id"] in S.anc[row_id]], room, heads)
+
+
+def roster_at_heads(S, P, room, heads):
+    """members_at_row for a row whose concluded past is P and whose heads are `heads`, held or not yet written."""
     past = lambda a, b: a in S.anc[b]
     out = set(members_at(P, past, room, heads, "member"))
     if "members_at_row_member_only" in MUT: return frozenset(out)

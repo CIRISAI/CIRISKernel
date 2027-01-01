@@ -110,13 +110,14 @@ shard_set models_b \
   manifends claims m_family_lone_admit m_half_binding m_kept m_key_grant m_location m_mls m_moderation \
   m_owner_lane
 # models_c: the old steps took 2636 s on the runner (44 min), in many short steps; the 8 m_* steps are new: on the build
-# box each took under 6 s; not yet timed on the runner.
+# box each took under 6 s. The whole shard took 31 minutes with 0.18.0. 0.19.0 adds four: keyinroom (3 min on the build box),
+# worlds (6 min: every room of up to three events) and two short ones.
 shard_set models_c \
   agcons refgath content onechat call_groups signpres agentseat resign consent rmerge elclose rmaud cut \
   accord_halt ties manifest audience rootplace loneacts presenter readeralike contactend lonesil amend \
   readmit lockwld verifyjoin time ranked purge pollcount parents locktab lockcls famtable diverge \
   conferral authdev m_planes m_recall_union m_regime m_revision m_revoke_all m_signers m_study \
-  m_withdraws
+  m_withdraws keyinroom onereading shapes worlds
 
 skipped=0
 declare -A SEEN
@@ -181,6 +182,10 @@ step "check_retain (K29, drop beneath own checkpoint)" retain python3 -I models/
 step "check_time (two notions of time)"   time      python3 -I models/causal_kernel/check_time.py
 step "check_call_groups (MLS rows of other calls a store may leave out)" call_groups python3 -I models/causal_kernel/check_call_groups.py
 step "check_key_kind (a key's kind across its records)" key_kind python3 -I models/causal_kernel/check_key_kind.py
+step "check_key_in_room (who a key is in a room)" keyinroom python3 -I models/causal_kernel/check_key_in_room.py
+step "check_one_reading (no reading by hand)" onereading python3 -I models/causal_kernel/check_one_reading.py
+step "check_shapes (an act in every shape)"  shapes     python3 -I models/causal_kernel/check_shapes.py
+step "check_worlds (every small room)"     worlds     python3 -I models/causal_kernel/check_worlds.py
 step "check_key_end (a key's own end)"    key_end   python3 -I models/causal_kernel/check_key_end.py
 step "check_key_view (the end rule at the voices step)"  keyview  python3 -I models/causal_kernel/check_key_view.py
 step "check_conferral_end (an end)"      conferral python3 -I models/causal_kernel/check_conferral_end.py
