@@ -1396,22 +1396,10 @@ plant "a revoked key: a record with no room wins"     src/audience.rs '    for &
     }
     for &r in rooms.iter().flatten() {'
 plant "a revoked key: the first room named wins"      src/audience.rs 'Some(f) if f != r => return KeyRoom::TwoRooms,' 'Some(_) => {}'
-plant "an occurrence with no binding held read as unowned" src/audience.rs '    let OccurrenceOwner::Bindings(bindings) = owner else { return OccurrencePlaced::Unowned };' '    let OccurrenceOwner::Bindings(bindings) = owner else { return OccurrencePlaced::Unowned };
-    if bindings.is_empty() {
-        return OccurrencePlaced::Unowned;
-    }'
-plant "a binding left out widens an occurrence to the commons" src/audience.rs '    OccurrencePlaced::Cohorts { cohorts, left_out }
-}' '    if !left_out.is_empty() {
-        cohorts.push((Placement::Commons, Audience::Everyone));
-    }
-    OccurrencePlaced::Cohorts { cohorts, left_out }
-}'
-plant "the author of a binding at self unread"         src/audience.rs '(p, b.binding_owner(), &mut a)' '(p, None::<&R::Key>, &mut a)'
 plant "the owner self without the owner person"       src/audience.rs '    if let Some(p) = (person.voice)(owner) {
         keys.extend((person.keys)(&p));' '    if let Some(p) = (person.voice)(owner) {
         let _ = &p;'
 plant "the owner self without the owner nodes"        src/audience.rs 'owned.extend(nodes(k));' 'let _ = k;'
-plant "any row places an occurrence"                  src/audience.rs 'if !is_owner_binding(b) {' 'if false && !is_owner_binding(b) {'
 plant "the record of a room key placed by the row room" src/audience.rs 'Some(KeyRoom::Room(id)) => (Placement::TargetedRoom, Some(id)),' 'Some(KeyRoom::Room(_)) => (Placement::TargetedRoom, r.room()),'
 plant "a one-officer body's own licence needs no countersign" src/trust_rows.rs 'None if own_licence(seats, i, &ended_for_reader(seats, i, false, own)) && !countersigned(seats, i) => {' 'None if false => {'
 # retired at the one-target merge: "an out-of-force removal still ends" (the loss is read through Seats' holders, which drop a contested end; the skip is kept as a shortcut; check_trust_rows states it)

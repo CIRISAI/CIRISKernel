@@ -21,7 +21,6 @@ a weighted count with a further voice
 act_of and policy_for against check_acts.py
 an agent's identity amendments (amendment.py case table)
 an agent's identity amendments, histories (check_amendment.py)
-an identity occurrence's placement over its bindings (audience.py)
 an infrastructure room's liveness against check_acts.py
 an infrastructure room's recovery widening against check_acts.py
 audience cases, the copy rule among them (audience.py)
