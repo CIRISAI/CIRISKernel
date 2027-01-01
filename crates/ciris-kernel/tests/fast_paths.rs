@@ -9,8 +9,6 @@
 //!   replaced;
 //! * `key_end::retained` against the per-row reading of `key_end::ended`.
 
-#![allow(deprecated)] // left_in_past, against its definition
-
 use crate::common;
 use crate::dag;
 use ciris_kernel::cut::CutSpec;
@@ -988,7 +986,7 @@ fn seat_world(g: &mut Lcg) -> Vec<S> {
 /// seat::conclude, which reads the members at a head once per pass, concludes as the seat rule does.
 #[test]
 fn members_at_a_head_as_the_rows_give_them() {
-    use ciris_kernel::seat::{self, count_members, left_in_past, members_at, members_in, members_in_scopes};
+    use ciris_kernel::seat::{self, count_members, left_in_past_by, members_at, members_in, members_in_scopes};
     let law = law();
     let mut g = Lcg(61);
     let (cases, bad) = (std::cell::Cell::new(0usize), std::cell::Cell::new(0usize));
@@ -1016,7 +1014,7 @@ fn members_at_a_head_as_the_rows_give_them() {
                     cmp(members_in_scopes(&mine, &past, &law, &NoCut, &obj, &r.head, &scopes) == each);
                     let counted = r.counted.as_deref().unwrap_or("member");
                     let mut want = members_at(p, &law, &NoCut, &obj, &r.head, counted);
-                    for k in left_in_past(p, &obj, counted) {
+                    for k in left_in_past_by(p, &law, &NoCut, &obj, counted) {
                         want.remove(&k);
                     }
                     cmp(count_members(p, &law, &NoCut) == want);

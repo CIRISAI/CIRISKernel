@@ -13397,10 +13397,10 @@ fn rows_at_heads<'r, R: SeatRow, S: CutSpec<R>>(
     Some(signed_beside(concluded_in(spec.order(), sub), rows, past, law, spec, obj, &at, &sg))
 }
 
-/// [`left_in_past`] for persons: the keys whose own leaving is among `p`, a concluded withdrawal that ends their seat
+/// The keys whose own leaving is among `p`, a concluded withdrawal that ends their seat
 /// (`leaves`: whose seats it ends, by the party that signed it), of the acceptance or offer that
 /// seats them in `scope` over `obj`, with no seating of the key in that scope after it among `p`. A person leaves
-/// from any live device. The Python twin is `seat.left_in_past`.
+/// from any live device. The Python twin is `seat.left_in_past`. A version with a key's leaving in its own past does not count that key (`RosterHead.leaving_binds_by_past`), unless a re-admission of the key that has the leaving in its own past is there too.
 pub fn left_in_past_by<R: SeatRow, S: CutSpec<R>>(
     p: &Past<'_, '_, R>,
     law: &SeatLaw,
@@ -13462,59 +13462,9 @@ pub fn left_in_past_by<R: SeatRow, S: CutSpec<R>>(
     out
 }
 
-/// The keys whose own leaving is among `p`: a concluded withdrawal, signed by the key, of the acceptance or
-/// offer that seats it in `scope` over `obj`, with no seating of the key in that scope after it among `p`. A
-/// version with a key's leaving in its own past does not count that key (`RosterHead.leaving_binds_by_past`),
-/// unless a re-admission of the key that has the leaving in its own past is there too. A count over the duty
-/// holders also leaves out
-/// [`stay_ended_in_past`], which [`count_members`] subtracts.
-#[deprecated(note = "reads a leaving by the signing key alone; use `left_in_past_by`, which reads it by person")]
-pub fn left_in_past<R: SeatRow>(p: &Past<'_, '_, R>, obj: &ObjOf<R>, scope: &str) -> BTreeSet<R::Key> {
-    let mut out = BTreeSet::new();
-    for w in p.rows() {
-        if w.seat_kind() != SeatKind::Withdraw {
-            continue;
-        }
-        // a resignation names no target: it leaves the member and agent seats the stays it ends give its signer
-        if w.target().is_none() && w.resigns() {
-            let by: BTreeMap<&R::Id, &R> = p.rows().map(|q| (q.id(), q)).collect();
-            let ends =
-                |m: &R| m.scope().is_some_and(|s| s.as_ref() == scope) || (scope == "member" && m.landing().is_some());
-            if w.obj().as_ref() == Some(obj)
-                && resigned_stays(&by, &|a, b| p.past(a, b), w).iter().any(|o| ends(o))
-                && !seated_after(p, obj, w.signer(), w.id(), ends)
-            {
-                out.insert(w.signer().clone());
-            }
-            continue;
-        }
-        let Some(t) = w.target().and_then(|t| p.get(t)) else { continue };
-        // a withdrawal that names a scope leaves that one seat of the row it withdraws (a founder's duty laid down)
-        let ts = w.scope().or(t.scope());
-        // a withdrawal naming no scope of an admission (not a founding row) leaves every seat it gives its signer: a
-        // founders' amendment's founder seat (scope `record`), an admission's founder role
-        let role = w.scope().is_none()
-            && t.seat_kind() == SeatKind::Offer
-            && !founding(t)
-            && seat_scopes(t, w.signer(), false).iter().any(|s| s.s() == scope);
-        if t.obj().is_some_and(|x| x != *obj) || (ts.is_some_and(|s| s.as_ref() != scope) && !role) {
-            continue;
-        }
-        let own = match t.seat_kind() {
-            SeatKind::Accept => t.signer() == w.signer(),
-            SeatKind::Offer => t.to().contains(w.signer()),
-            _ => false,
-        };
-        if own && !seated_after(p, obj, w.signer(), w.id(), |m| m.scope().is_some_and(|s| s.as_ref() == scope)) {
-            out.insert(w.signer().clone());
-        }
-    }
-    out
-}
-
 /// Whether `p` (a counted row's past) holds an offer over `obj` seating `k`, by `seats`, that has the leaving
 /// `w` in its own past: a seating of the key after its leaving. The one test of a re-admission, read by
-/// [`left_in_past`] and [`stay_ended_in_past`].
+/// [`left_in_past_by`] and [`stay_ended_in_past_by`].
 fn seated_after<R: SeatRow>(
     p: &Past<'_, '_, R>,
     obj: &ObjOf<R>,
@@ -13531,7 +13481,7 @@ fn seated_after<R: SeatRow>(
     })
 }
 
-/// [`stay_ended_in_past`] for persons: the keys whose own end of a stay as a member of `obj` is among `p`, read from
+/// The keys whose own end of a stay as a member of `obj` is among `p`, read from
 /// any live device of the person (`signed_as`), with no admission of the key after it there. The Python twin is
 /// `seat.stay_ended_in_past`.
 pub fn stay_ended_in_past_by<R: SeatRow, S: CutSpec<R>>(
@@ -13555,30 +13505,6 @@ pub fn stay_ended_in_past_by<R: SeatRow, S: CutSpec<R>>(
             if room == *obj && !seated_after(p, obj, &k, w.id(), |m| roster_offer(law, m)) {
                 out.insert(k);
             }
-        }
-    }
-    out
-}
-
-/// The keys whose own end of a stay as a member of `obj` is among `p` (a counted row's past) with no
-/// admission of the key after it there: a count over the duty holders with such an end in its past does not
-/// count that key, since the end ended its duty seats. Empty where `obj` is not a community. A counted removal needs no such reading: it is a head, read by [`members_at`].
-#[deprecated(
-    note = "reads an end of a stay by the signing key alone; use `stay_ended_in_past_by`, which reads it by person"
-)]
-pub fn stay_ended_in_past<R: SeatRow>(p: &Past<'_, '_, R>, law: &SeatLaw, obj: &ObjOf<R>) -> BTreeSet<R::Key> {
-    let by: BTreeMap<&R::Id, &R> = p.rows().map(|q| (q.id(), q)).collect();
-    let mut out = BTreeSet::new();
-    if !community(&by, obj) {
-        return out;
-    }
-    for w in p.rows().filter(|w| w.seat_kind() == SeatKind::Withdraw) {
-        if stay_end(law, &by, w, &|a| p.get(a.id()).is_some() && p.past(a.id(), w.id())).as_ref() != Some(obj) {
-            continue;
-        }
-        let k = w.signer();
-        if !seated_after(p, obj, k, w.id(), |m| roster_offer(law, m)) {
-            out.insert(k.clone());
         }
     }
     out
@@ -16305,8 +16231,8 @@ fn beside_heads<R: SeatRow>(q: &R, obj: &ObjOf<R>) -> bool {
 /// them: the live seats of its counted scope (default `member`) over its object (or `over`), at every head it
 /// names ([`members_at`]: read from the concluded rows in each head's past, intersected over the heads), less
 /// the keys holding [`AGENT`] at those heads (every count of a room is by person), less
-/// the keys whose own leaving is in the row's past ([`left_in_past`]; for a count over the duty holders, the
-/// end of a holder's stay as a member too, [`stay_ended_in_past`]). With [`voices`], what
+/// the keys whose own leaving is in the row's past ([`left_in_past_by`]; for a count over the duty holders, the
+/// end of a holder's stay as a member too, [`stay_ended_in_past_by`]). With [`voices`], what
 /// [`GroupCount`] needs. Empty for a row with no object.
 pub fn count_members<R: SeatRow, S: CutSpec<R>>(p: &Past<'_, '_, R>, law: &SeatLaw, spec: &S) -> BTreeSet<R::Key> {
     count_members_with(p, law, spec, None)
@@ -17588,9 +17514,9 @@ fn end_of_ended<R: SeatRow, S: CutSpec<R>>(
 /// - `members` is [`count_members`]: the live seats of the counted scope read from the **concluded** rows in
 ///   each head's past, **intersected over every head** the row names (so tips wait and a waiting row counts
 ///   for nothing), **less the agents' keys at those heads** (the holders of [`AGENT`]; [`persons`]), **less
-///   the keys whose own leaving is in the counted row's past** ([`left_in_past`]). It is
+///   the keys whose own leaving is in the counted row's past** ([`left_in_past_by`]). It is
 ///   a function of the head *and the row*: cache [`members_at`] per head if you will, and subtract
-///   `left_in_past` on every count (and, for a count over the duty holders, [`stay_ended_in_past`]).
+///   `left_in_past_by` on every count (and, for a count over the duty holders, [`stay_ended_in_past_by`]).
 /// - `voices` is [`voices`] read as **persons** ([`persons_of`] over the row's past and `members`): the row's
 ///   signer, its cosigners, and the signers of the cosignatures it names that name every head it is counted
 ///   over, each key a member or speaking for the member its person is named by, one voice per person however many
