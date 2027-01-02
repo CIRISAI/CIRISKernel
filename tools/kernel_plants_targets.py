@@ -71,6 +71,9 @@ while i < len(lines):
 # 2027-01-02, where 42 plants had been appended after it. And a name in double quotes that holds a backtick is run by the shell as a command.
 late = 0
 summary = max((k for k, l in enumerate(lines) if l.startswith('[ $total -gt 0 ]')), default=None)
+summaries = sum(1 for l in lines if l.startswith('[ $total -gt 0 ]'))
+if summaries > 1:
+    bad += 1; print("%d SUMMARY LINES: the script states its count once, on its last line" % summaries)
 if summary is None:
     bad += 1; print("NO SUMMARY LINE: the script has no `[ $total -gt 0 ] && [ $caught -eq $total ]`")
 else:

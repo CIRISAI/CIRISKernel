@@ -218,6 +218,12 @@ pub fn serves<K: Ord>(roster: &BTreeSet<K>, owner_of_node: Option<&K>, _held: bo
     }
 }
 
+/// Whether the roster seats the asker: its own key is on the room's roster, or the owner of the node that asks is. The host's fact, read as
+/// [`serves`] reads the node's owner; the host fills [`Asker::seated`] from it. The reference is `public_rooms.seated`.
+pub fn seated<K: Ord>(roster: &BTreeSet<K>, asker: &K, owner_of_asker: Option<&K>) -> bool {
+    roster.contains(asker) || owner_of_asker.is_some_and(|o| roster.contains(o))
+}
+
 /// Why a row is not read by an asker. Each is the answer to a REQUEST for a row, and none refuses a row.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum NotRead {
@@ -254,6 +260,12 @@ pub enum Read {
     ByAudience,
     /// Not read.
     No(NotRead),
+    /// A member's node does not hold the row, and the asker is one the roster seats: the node says that it holds no such row. No refusal of the request
+    /// and no token: "The text names no token here" (P3 of the Constitution's session, 2027-01-02, CIRISConstitution#338, derived; the steward may
+    /// overturn it, #328). A member told that they are not in the audience would read it as their removal. An asker the roster does not seat is answered
+    /// as before, the one answer whatever the node holds ([`NotRead::PublicRoomRowNotPlaced`] of a public room, [`NotRead::NotAudience`] of a room read by
+    /// its roster, [`NotRead::NotAMembersNode`] at a node that is not a member's). The model answers `("not_held",)`.
+    NotHeld,
 }
 
 /// Whether a row is a row of the room: [`crate::audience::place`] placed it in the room (`TargetedRoom`) and it names the room. It takes
@@ -271,6 +283,8 @@ pub struct Asker<'a, K> {
     pub owner: Option<&'a K>,
     /// The persons, as [`crate::audience::receives`] reads them.
     pub person: &'a PersonsOf<'a, K>,
+    /// The roster seats the asker ([`seated`]): read only where a member's node holds no such row ([`Read::NotHeld`]).
+    pub seated: bool,
 }
 
 /// The answer to a request for a row of the room, asked of a node `node_serves` says is (or is not) a member's ([`serves`]). `held` is the row the
@@ -280,6 +294,9 @@ pub struct Asker<'a, K> {
 /// member's node", CC 3.2; "The only plaintext bodies at community scope are an authorized `infrastructure` community's and a `public` room's, decided
 /// by the community record", CC 4.4.3.4: the answer 8 of 2027-01-01). Any other row, and every row of a room read by its roster, is read by the keys
 /// of its audience, as before.
+///
+/// A member's node asked by an asker the roster seats ([`Asker::seated`]) for a row it does not hold says that it holds no such row ([`Read::NotHeld`]), in
+/// a public room and in a room read by its roster: the answer P3 of 2027-01-02 (derived). Every other asker is answered as follows.
 ///
 /// In a public room a row that is unplaced, placed elsewhere, or not held, asked by one outside its audience, is answered one way by a member's node,
 /// [`NotRead::PublicRoomRowNotPlaced`], and one way by any other node, [`NotRead::NotAMembersNode`]: "a member's node gives the same answer for a row it
@@ -301,7 +318,10 @@ pub fn ask_row<R: AudienceRow>(
             (true, false) => NotRead::NotAMembersNode,
         })
     };
-    let Some((row, placed)) = held else { return stranger() };
+    let Some((row, placed)) = held else {
+        // a member's node asked by an asker the roster seats for a row it does not hold says so (P3, derived): no refusal
+        return if node_serves && asker.seated { Read::NotHeld } else { stranger() };
+    };
     let Placed::Placed(_, audience) = placed else {
         return if public { stranger() } else { Read::No(NotRead::NotPlaced) };
     };
