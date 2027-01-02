@@ -2381,7 +2381,7 @@ pub fn keeps_counts_why<'a, R: SeatRow + 'a, S: CutSpec<R>>(
     ) {
         return Err(KeepsWhy::NotRead);
     }
-    let pp = Persons::of_row(&rows, law, spec, &obj, Some(r), None, &Place::Any);
+    let pp = Persons::of_row(&rows, law, spec, &obj, Some(r), None, &count_place(law, &rows, &obj));
     let persons = |ks: &[R::Key]| pp.base(&ks.iter().cloned().collect());
     let mine = persons(r.to());
     // the one end it extends
@@ -2824,7 +2824,7 @@ fn acts_for<'a, R: SeatRow, S: CutSpec<R>>(
 ) -> bool {
     let rows: Vec<&'a R> = p.rows().collect();
     // (the act's own past: a key the room has seated as a machine acts there as itself, [`Persons::of_row`])
-    acts_by(&Persons::of_row(&rows, law, spec, obj, Some(p.row()), None, &Place::Any), k, base, false)
+    acts_by(&Persons::of_row(&rows, law, spec, obj, Some(p.row()), None, &count_place(law, &rows, obj)), k, base, false)
 }
 
 /// [`acts_for`] over persons already read: a key of the base speaks for itself while it counts as a voice (a key its own
@@ -3353,7 +3353,7 @@ pub fn persons_over<'a, R: SeatRow + 'a, S: CutSpec<R>>(
     let rows: Vec<&'a R> = c.cs().iter().map(|&i| c.g.row(i)).collect();
     // (a key the room has seated as a machine is itself there, [`Persons::of_row`]: it lays down no moderator's act as the person
     // whose list names it)
-    Persons::of_row(&rows, law, spec, obj, None, None, &Place::Any)
+    Persons::of_row(&rows, law, spec, obj, None, None, &count_place(law, &rows, obj))
 }
 
 /// Keys `a` and `b` are one person in `pp` ([`persons_over`]): by the list, as a base reads them ([`Persons::member`]), and a key the
@@ -4099,7 +4099,7 @@ fn officers<'r, R: SeatRow + 'r, S: CutSpec<R>>(
     obj: &ObjOf<R>,
 ) -> Persons<'r, R> {
     let rows: Vec<&'r R> = p.rows().collect();
-    Persons::of_row(&rows, law, spec, obj, Some(p.row()), None, &Place::Any)
+    Persons::of_row(&rows, law, spec, obj, Some(p.row()), None, &count_place(law, &rows, obj))
 }
 
 /// Key `k` is one of the officers' keys, by person: a key of the deciding `seats`, or another live key of an
@@ -5880,7 +5880,7 @@ fn seat_end_closed<'a, R: SeatRow, S: CutSpec<R>>(
         let past = Past::new(g, hi, &before);
         let mem = members_at(&past, law, spec, &room, &heads, "member");
         let rows: Vec<&R> = before.iter().map(|&q| g.row(q)).filter(|q| !is_election(law, *q)).collect();
-        let pp = Persons::of_row(&rows, law, spec, &room, Some(h), None, &Place::Any);
+        let pp = Persons::of_row(&rows, law, spec, &room, Some(h), None, &count_place(law, &rows, &room));
         if pp.voices(&BTreeSet::from([h.signer().clone()]), &mem).is_empty() {
             continue;
         }
@@ -6013,9 +6013,11 @@ fn persons_of_seats<'c, R: SeatRow, S: CutSpec<R>>(
     let by: BTreeMap<&R::Id, &R> = all_rows.iter().map(|q| (q.id(), *q)).collect();
     let kv = kv_of::<R, _>(spec);
     // (what is read of the lists is kept in `cache` for every build that shares it: the same rows are asked again by each)
-    let near = Persons::over_in(&lists, law, spec, None, kv, cache, &Place::Any).near;
+    // the room's own place: each record stands in its own place and a roster is read from where the row is placed (ONE_LIST.md points 1 and 2)
+    let place = count_place(law, &all_rows, room);
+    let near = Persons::over_in(&lists, law, spec, None, kv, cache, &place).near;
     let keys = is_self_kind(kind_of(law, &|i: &R::Id| by.get(i).copied(), room));
-    let given = if keys { BTreeMap::new() } else { seats_given(&all_rows, law, spec, room, &near, kv, &Place::Any) };
+    let given = if keys { BTreeMap::new() } else { seats_given(&all_rows, law, spec, room, &near, kv, &place) };
     Persons {
         near,
         far: None,
@@ -8496,7 +8498,7 @@ fn count_receipt<R: SeatRow, S: CutSpec<R>>(
     // the room less the remover by person, in the base as in the voices (R5: one rule for a count that judges one
     // member's act, as the overturn and the lift)
     let rows: Vec<&R> = p.rows().collect();
-    let pp = Persons::of_row(&rows, law, spec, &obj, Some(qr), Some(cache), &Place::Any);
+    let pp = Persons::of_row(&rows, law, spec, &obj, Some(qr), Some(cache), &count_place(law, &rows, &obj));
     let (mem, v) = pp.count_less(&mem, &voices_with(qr, &p, spec), None, &act_author(&p, law, spec, &pp, xr));
     let yes = v.iter().filter(|k| mem.contains(*k)).count();
     // the members' check of one member's act, whatever policy or need the row states
@@ -11139,7 +11141,7 @@ fn count_person_keys<R: SeatRow, S: CutSpec<R>>(
         return out;
     }
     let rows: Vec<&R> = p.rows().collect();
-    let pp = Persons::of_row(&rows, law, spec, &obj, Some(r), cache, &Place::Any);
+    let pp = Persons::of_row(&rows, law, spec, &obj, Some(r), cache, &count_place(law, &rows, &obj));
     for k in vs {
         for who in pp.voices(&BTreeSet::from([k.clone()]), &base) {
             out.entry(who).or_default().insert(k.clone());
@@ -17073,7 +17075,7 @@ pub(crate) fn proposal_vouched<R: SeatRow, S: CutSpec<R>>(
         // a device key of a member's person emits for it: one voice per person, as every count. A key the room has seated as a machine puts nobody forward,
         // also where a member's seat names it
         let rows: Vec<&R> = pp.rows().collect();
-        let pers = Persons::of_row(&rows, law, spec, obj, Some(pr), None, &Place::Any);
+        let pers = Persons::of_row(&rows, law, spec, obj, Some(pr), None, &count_place(law, &rows, obj));
         let emitter: BTreeSet<R::Key> = core::iter::once(pr.signer().clone()).collect();
         !pers.seated.contains(pr.signer())
             && (members.contains(pr.signer()) || !pers.voices(&emitter, &members).is_empty())

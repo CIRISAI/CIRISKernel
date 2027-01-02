@@ -1887,7 +1887,6 @@ plant "takedown: a basis requires destruction on receipt whatever it is" src/sea
 plant "consent: the consent of an agent is read for the signing key" src/agent_consent.rs '        seat::AgentCount::Agent(a) => a,' '        seat::AgentCount::Agent(_) => r.signer().clone(),'
 plant "consent: whose a row is is not asked, the signer is always itself" src/agent_consent.rs '            Some(rows) => seat::agent_counts(self.law, &rows, self.c.g.row(i).id(), &self.person_fn(i)),' '            Some(_) => seat::AgentCount::No,'
 plant "consent: an added key's row waits on nothing" src/agent_consent.rs '        seat::AgentCount::Wait(w) => return ActsUnder::Waits(Missing::Row(w)),' '        seat::AgentCount::Wait(_) => r.signer().clone(),'
-plant "consent: the owner of an added key's agent is the first key's own" src/agent_consent.rs '            *cx.added_owner.borrow_mut() = Some((agent.clone(), i, o));' '            let _ = o;'
 # a count that one person's key alone met (#226; check_single_act.py's plants)
 plant "single act: no count is read as a single act" src/seat.rs 'if !cs.iter().any(|&i| is_key_end(g, g.row(i))) {
         return out;' 'if true || !cs.iter().any(|&i| is_key_end(g, g.row(i))) {

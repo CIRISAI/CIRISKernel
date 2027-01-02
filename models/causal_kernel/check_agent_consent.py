@@ -513,6 +513,10 @@ case("the first key of the agent that the room removed (the control of the one a
      {"a": ("not_bound", "no_agent_seat")})
 case("a key whose add is not in the act's past is the key itself: no agent's seat (no_agent_seat)", [g1, DAK, A("a", ("g1",), ("g1",), signer="AK")],
      {"a": ("not_bound", "no_agent_seat")})
+# an add whose owner-binding is not held: whose the row is waits on it (AGENT_KEYS.md K4: "Waiting is never counting"), so the act waits for that row and is not read as the key itself
+DAKW = ST.R("dAKw", "add", "o1", ("rag", "bX"), agent="AG", key="AK", cls="agent", own=True, binding="bX", head="rag")
+case("an added key whose add names a binding not yet held: the act waits for that row (it is not read as the key itself)",
+     [g1, DAKW, A("a", ("dAKw", "g1"), ("g1",), signer="AK")], {"a": ("waits", "bX")}, raw=True)
 case("a key that is no agent's key, the add not held: no agent's seat", [g1, A("a", ("g1",), ("g1",), signer="AK")], {"a": ("not_bound", "no_agent_seat")})
 may("a standing grant", [g1], ("yes", ["g1"]))
 may("two grants stand", [g1, gr("g2")], ("yes", ["g1", "g2"]))

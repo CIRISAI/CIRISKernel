@@ -365,15 +365,15 @@ fn signer_reads(src: &str, name: &str) -> usize {
 }
 
 /// An agent's consent is read for THE AGENT THE SIGNER SIGNS AS at the row ([`ciris_kernel::seat::agent_counts`]; CC 3.3.6, "What an added key signs": "the key needs no
-/// owner-binding of its own"), never for the signing key: `acts_under_in` reads the acting row's signer twice: as the answer of a key that is no added key, and to tell an added key from the agent's first key.
+/// owner-binding of its own"), never for the signing key: `acts_under_in` reads the acting row's signer once, as the answer of a key that is no added key.
 #[test]
 fn an_agents_consent_is_read_for_the_agent_the_signer_signs_as() {
     let src =
         std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/agent_consent.rs")).unwrap();
     assert_eq!(
         signer_reads(&src, "acts_under_in"),
-        2,
-        "acts_under_in reads the signer of the row beside the one answer of whose the row is (as the key that is no added key, and to tell an added key)"
+        1,
+        "acts_under_in reads the signer of the row beside the one answer of whose the row is (as the key that is no added key)"
     );
     assert!(src.contains("cx.signs_as(i)"), "acts_under_in no longer asks whose the row is");
 }
@@ -494,4 +494,53 @@ fn a_composition_by_parts_is_found() {
         "fn a() {\n    // person_keys(c); nodes_of(c)\n}\nfn b() {\n    let k = person_keys(c);\n    let n = nodes_of(c);\n}\nmod tests {\n    fn c() { person_keys(x); nodes_of(x) }\n}\n",
     );
     assert_eq!(found, ["b"]);
+}
+
+/// What reads a person's lists in NO place (`Place::Any`: every list of a key together, as before `ONE_LIST.md`): each is listed with its reason, and a caller that HAS a room
+/// passes that room's place (`count_place` / `room_place`), since each record stands in its own place and a roster is read from where the row is placed.
+const PLACE_ANY: &[(&str, &str, &str)] = &[
+    ("agent_consent.rs", "person", "the party of a consent row: a person's keys read together (ONE_LIST.md 8)"),
+    ("agent_consent.rs", "person_fn", "whose a row is, for the agent's added keys: read together (ONE_LIST.md 8)"),
+    ("kept_tests.rs", "read_lists", "a test's own reading of the lists"),
+    ("kept_tests.rs", "the_cases_of_the_fixtures_are_read_the_same_kept_or_not", "the same"),
+    ("refused_peer.rs", "admission_peers", "who a refusal is owed to: delivery, every list ever held"),
+    ("refused_peer.rs", "compute_n_keys", "who a refusal is owed to: delivery"),
+    ("refused_peer.rs", "devices_of", "who a refusal is owed to: delivery"),
+    ("refused_peer_gather.rs", "unreadable_wait", "who a refusal is owed to: delivery"),
+    ("seat.rs", "act_signs_in", "the keys a row's signer signs as: the row's own past, in no room (R3)"),
+    ("seat.rs", "acts_for_in", "the same, for a person's acts"),
+    ("seat.rs", "core_base", "the base of a reading before a place is chosen: the place is chosen by its callers"),
+    ("seat.rs", "in_place", "the place test itself: where no place is asked, every list is read"),
+    ("seat.rs", "linked_keys", "what links an identity's keys: about the lists, in no room"),
+    ("seat.rs", "name_for", "what a producer writes for a key: asked before any room (CIRISKernel#241)"),
+    ("seat.rs", "over", "`Persons::over`: the form that reads every list together; a caller with a room uses `of_row` or `over_in` with the room's place"),
+    ("seat.rs", "person_in_all", "a person read over every row held, in no room"),
+    ("seat.rs", "person_in_past", "a key's person in a row's past, in no room"),
+    ("seat.rs", "persons_in_past", "the persons of a row's past, in no room"),
+    ("seat.rs", "rosters_by_key", "the rosters of every key together: the form that takes no place (`rosters_by_key_in` takes one)"),
+    ("seat.rs", "rosters_less_ends", "the same, less the key's ends"),
+    ("seat/vote.rs", "keys_standing", "the keys a person's count stands on: a count (READER_KEYS.md, Asked)"),
+];
+
+#[test]
+fn a_reading_in_no_place_is_listed() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let (mut files, mut problems, mut used) = (Vec::new(), Vec::new(), Vec::new());
+    sources(&root, &mut files);
+    files.sort();
+    for f in &files {
+        let name = f.strip_prefix(&root).unwrap().to_string_lossy().replace('\\', "/");
+        for (func, _) in calls_of(&std::fs::read_to_string(f).unwrap(), &["Place::Any"]) {
+            match PLACE_ANY.iter().position(|(file, x, _)| *file == name && *x == func) {
+                Some(i) => used.push(i),
+                None => problems.push(format!("{name}: {func} reads in no place (`Place::Any`): pass the room's place, or list it with its reason")),
+            }
+        }
+    }
+    for (i, (file, func, _)) in PLACE_ANY.iter().enumerate() {
+        if !used.contains(&i) {
+            problems.push(format!("{file}: {func} is on the list and reads in no place no more"));
+        }
+    }
+    assert!(problems.is_empty(), "{} problems:\n{}", problems.len(), problems.join("\n"));
 }

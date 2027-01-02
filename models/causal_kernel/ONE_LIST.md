@@ -119,6 +119,14 @@ What a host has to change: pass a place to `person_keys` and to `person_at` (`Pl
 pass `allows` and `agents_on` to `room_key_recipients` from the owner's own rows. Callers that still pass `Place::Any` (every list together, as before): the refused-peer readers, the
 vote read of a person's keys, `person_keys_ever`'s neighbours, `agent_consent`, and the audience's reader of persons (all named in section 8 for the model).
 
+A caller that HAS a room passes that room's place (`count_place` / `room_place`): each record stands in its own place, and a roster is read from where the row is placed, one answer per
+room. So the duty seat's readings (`persons_of_seats`, the seat build's membership test and tips fold, a lone act against the duty's base, `removal_in_force`) read in the room's place. A
+private room none of whose voices is placed in it reads outside, and `Place::Any` and `Place::Outside` read the same there. They differ in a room that has a voice placed in it: a key that
+a list placed in ANOTHER room names has no standing in that room's place (ONE_LIST.md 5: "its voice is nobody's"), where `Any` reads it as that list's person. No case of the crate's scenes
+differs by this (every scene of the suite reads alike in both); the difference at the level of a duty seat has no case yet, and the one-list cases above (`one_list.json`) are what shows it for
+`person_at`. `name_for` asks before any room: a producer writes a key's name before a seat in a room is given, so it is listed with that reason, and `tests/one_reading.rs`
+(`PLACE_ANY`) lists every reading in no place with its reason.
+
 What a stored row reads differently (nothing fails to parse: no row gains a required field): a key removed from one list that begins another list in ANOTHER place is no longer
 live through that other list when it is read in the place of the first (a self's device read in a private room that has a voice placed in it; a voice's device read outside
 every room); a key that begins a self and a voice is a person in each place it is read in, and nobody's in a place it has no record in.
