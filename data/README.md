@@ -1,31 +1,26 @@
 # `data/` — what the kernel is run on
 
 Three tables and one folder here are about this repository itself and are written in it, not carried: `claims.tsv`,
-`ties.tsv`, `parent_paths.tsv` and `runs/` ([About this repository](#about-this-repository), below). Of the rest:
-every file here is copied unchanged from the parent repository at commit `60c741e`, except `family_placement.json`
-(derived by `tools/family_placement.py`, its pin below) and the five policy files
-(`governance_policy.tsv`, `governance_policy.json`, `governance_policy_vectors.json`, `governance_policy_acts.tsv`,
-`consensus_protocols.tsv`), copied unchanged from the Constitution's `rc23` at commit
-`76965eb434b24663e50dc04c9387ef713a87c69b` (`constitution/` for the tables, `manifests/` for the two JSON files). The
-table's own pin, `policy_sha256` in the two manifests, is `a304b48583c14acd283ab4dce4dbdfe0bceb9e6f2a566da95e95b37447cafec0`:
-a content hash of the table, not a commit. The steps that brought the acts table there: an infrastructure community's
-kind and a node's seat (4c165f8); its record changes under its founders' protocol (6c60be9); a record change meets the
-protocol in force and the standing default together, and a family has its rows (682e9e4); the reading of `&` where a
-protocol states no rule, the group kind, and `dissolve` (2b509c8); a community's removal never takes fewer than two
-voices and the member removed is no voice in it, and a founder seat over infrastructure is added only by a record
-change (8c75ae7); open admission removed (`open:self_admit` and the sheet's `joiner` and `unstated` words gone), and
-`community_invite`'s base `standing` (76965eb). `consensus_protocols.tsv` at 2b509c8 gives
-`founder_only` a removal rule (`founder-target`, `role_at:founder:1`). The parent generates most
-of them from its rule tables; the generators are not carried, so treat these as fixed inputs. **Except, for now:**
-the four policy tables are the Constitution's `rc24` at commit `c44b7c16fb0153c7462585fc3b3ae73b111bbe5a`
-(`policy_sha256` `48f8195bfeef3f098cd1733d1165aef55ad36f9f329f6488bf983488539092d6`), unchanged. The row `election_open`
-the pin before carried, and that this tree kept for the election it then read, is gone: nothing signed opens an election
-(CC 4.5.13 "The moderator election"), and the election is named by the rows every node holds.
-`governance_policy_vectors.json` and `consensus_protocols.tsv` are that commit's, unchanged.
+`ties.tsv`, `parent_paths.tsv` and `runs/` ([About this repository](#about-this-repository), below). One table is the
+kernel's own: `lock_table.tsv` (it is not re-pinned; `check_lock_table.py` holds it against the family list).
+
+**Where each file is pinned.** A file is in one line below and in no other.
+
+| Files | Pin |
+|---|---|
+| `family_model.json` | the Constitution's `rc26` at commit `a12d360fee97239bcbd4314709fe98b43b86ea96`, `manifests/family_model.json`, sha256 `5a52fabcec26c58d06bf0294e7f3c2cf28201c1aa5f277226bb59e54840a5148`. `rc26` is not tagged; the lead re-checks the pin at its tag |
+| `family_placement.json` and the four generated tables `src/audience_table.rs`, `src/signers_table.rs`, `src/kept_table.rs`, `src/erasure_table.rs` | derived from that `family_model.json` by `tools/family_placement.py`, which writes the pin it was given into the file (`_source`). `python3 -I tools/family_placement.py --check data/family_model.json --branch rc26 --commit a12d360fee97239bcbd4314709fe98b43b86ea96` says whether they are current |
+| `governance_policy.tsv`, `governance_policy.json`, `governance_policy_vectors.json`, `governance_policy_acts.tsv`, `consensus_protocols.tsv` | the Constitution's `rc24` at commit `c44b7c16fb0153c7462585fc3b3ae73b111bbe5a` (`constitution/` for the two tables and the acts table, `manifests/` for the two JSON files); `policy_sha256` `48f8195bfeef3f098cd1733d1165aef55ad36f9f329f6488bf983488539092d6`, a content hash of the table, not a commit. They move to the `rc26` pin with the piece that reads the new `moderation_action` row (`REPIN_RC26.md`) |
+| `transitions.json`, `witnesses.tsv`, `divergences.json`, `divergences.tsv`, `divergences/`, `ui_primitives.json` | the parent repository at commit `60c741e`, unchanged. The parent generates most of them from its rule tables; the generators are not carried, so treat these as fixed inputs |
+
+The row `election_open` that an earlier policy pin carried is gone: nothing signed opens an election (CC 4.5.13 "The
+moderator election"), and the election is named by the rows every node holds. `consensus_protocols.tsv` gives
+`founder_only` a removal rule (`founder-target`, `role_at:founder:1`). The steps that brought the acts table to its
+present state are in the git history of the file.
 
 | File | What it is | Read by | From (parent) |
 |---|---|---|---|
-| `family_placement.json` | the family model's placement cells, derived: per family the placements its rows may take (the default, or the placements the CC table pins), or undecided where the cell is not table data; the table's `scopes`, `reach` and `copy`. **Pin (final)**: derived from the Constitution's tag `v1.0-rc23-pre10` (commit `dccf056977cb175fc8eaf58e6dbfbd47dab73e88`), `manifests/family_model.json` sha256 `eb330187db024616f505241f5e6b7e098f026451b2bdecb8cc812ba407405c98` (`_source` in the file; `data/family_model.json` is that file, copied unchanged). Since `v1.0-rc23-pre7` (`66bdf477`, sha256 `3e28e0d2`) the twelve unread erasure routes read blind `[body.note]` in the manifest: no `blind` cell is a gap now. The ownership family's placement is `self_collective | targeted_family | targeted_room | commons` and follows no row. `python3 -I tools/family_placement.py <path to family_model.json> [--branch B --commit C]` rewrites it and `crates/ciris-kernel/src/audience_table.rs`; `--check` holds the two together | `audience.py`, `check_audience.py`; the crate's `audience::FAMILIES` | `manifests/family_model.json` (Constitution), through `tools/family_placement.py` |
+| `family_placement.json` | the family model's placement cells, derived: per family the placements its rows may take (the default, or the placements the CC table pins), or undecided where the cell is not table data; the table's `scopes`, `reach` and `copy`. Its pin is in the table above and in `_source` in the file. The ownership family's placement is `self_collective | targeted_family | targeted_room | commons` and follows no row. `python3 -I tools/family_placement.py <path to family_model.json> [--branch B --commit C]` rewrites it and `crates/ciris-kernel/src/audience_table.rs`; `--check` holds the two together | `audience.py`, `check_audience.py`; the crate's `audience::FAMILIES` | `manifests/family_model.json` (Constitution), through `tools/family_placement.py` |
 | `governance_policy.tsv` | the governance policy table: one row per decision family (who may decide, the counts to enact, cancel and floor, the window and its length, whether the act is irreversible). The authored source | people | `constitution/governance_policy.tsv` |
 | `governance_policy.json` | the same table as data, with each rule parsed | `seat.py`, `window.py`, `roster.py` | `manifests/governance_policy.json` |
 | `governance_policy_acts.tsv` | which row of the policy table governs which counted act: one row per (act, scope, community kind), the policy rows it may take and whether the row chooses (`row`) or the act fixes it (`fixed`: the counted row states it or none; another stated policy concludes nothing). The authored source | `seat.py` (`ACTS`), into the seat fixture's law | `constitution/governance_policy_acts.tsv` |

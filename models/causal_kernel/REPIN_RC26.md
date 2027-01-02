@@ -1,9 +1,28 @@
 # The re-pin to the Constitution's rc26 (CIRISKernel#182): what is pinned, what differs, what reads it
 
-Written 2027-01-01 by the tables-and-windows lane. The Constitution's `origin/rc26` is commit `ed588ed0c5eabc8912d5eea782e1bd5d1bafa8ca`; every "now" below is read from it
-with `git show origin/rc26:PATH` in the Constitution's checkout (read only). **Nothing in `data/` or the generated `*_table.rs` files has been changed by this page**: a re-pin copies every cell
-at once, and some cells change a rule (section "Rules that change"). The mechanical changes are built in the model and the crate without the copy (section "Built").
-`data/lock_table.tsv` is the kernel's own table (the Constitution vendors it from here): not re-pinned, not read here.
+Written 2027-01-01 by the tables-and-windows lane. The pin is the Constitution's `rc26` branch at commit `a12d360fee97239bcbd4314709fe98b43b86ea96` (rc26 is not tagged; the lead re-checks at the tag).
+The sections below marked "at `ed588ed0`" were read from the earlier head `ed588ed0c5eabc8912d5eea782e1bd5d1bafa8ca`; the diff of the two heads touches `CHANGELOG.md`, `constitution/part_2_the_grammar.md` and
+`constitution/part_4_composition_governance.md` (three lines) and none of `manifests/family_model.json`, `manifests/governance_policy.json`, `manifests/governance_policy_vectors.json`,
+`constitution/governance_policy.tsv`, `constitution/governance_policy_acts.tsv`, `constitution/consensus_protocols.tsv`, `constitution/constants.tsv`, `constitution/mesh_config_keys.tsv`, `manifests/transitions.json`
+(checked with `git diff --quiet ed588ed0c5eabc8912d5eea782e1bd5d1bafa8ca a12d360fee97239bcbd4314709fe98b43b86ea96 -- FILE`: all nine the same). Every "now" below is read with `git show` in the Constitution's checkout (read only).
+`data/lock_table.tsv` is the kernel's own table (the Constitution vendors it from here): not re-pinned.
+
+## 0. The copy, and the commands to run it again
+
+Copied in this piece: `data/family_model.json`, and from it the derived `data/family_placement.json` and the four tables `src/{audience,signers,kept,erasure}_table.rs`.
+**Not copied in this piece: the three `governance_policy` files.** `rc26`'s `moderation_action` row has Enact `none`, and `window.py` builds `WINDOWS["moderation_action"]` at import from the old `role_at` branch of that row
+(`window.py`, `_row_table("moderation_action", "within_k")`); with the new row the model cannot be imported. They are copied with R1 (section 6), in that piece, so that every pushed state imports and runs.
+`constitution/constants.tsv` is not kept in `data/`; the values the crate reads from it (`SHAPED_*`, `LARGE_ROW_BYTES`, `HALT_FUSE_SECS`, `LONE_ADMIT_FLOOR_SECS`, `EMERGENCY_TTL_MS`) do not differ at `a12d360f` (section 2D).
+
+```
+C=/home/emoore/CIRISConstitution; P=a12d360fee97239bcbd4314709fe98b43b86ea96
+git -C $C show $P:manifests/family_model.json > data/family_model.json        # sha256 5a52fabcec26c58d06bf0294e7f3c2cf28201c1aa5f277226bb59e54840a5148
+python3 -I tools/family_placement.py data/family_model.json --branch rc26 --commit $P --final
+python3 -I tools/family_placement.py --check data/family_model.json --branch rc26 --commit $P      # family_placement: ok
+```
+
+The file is a `git show` of the commit, never a checkout's working file. `--check` without the path, branch and commit also answers `ok`, but only the three-argument form holds the derived file to the source.
+Files that differ after the copy: `data/family_model.json` (995 lines), `data/family_placement.json`, the four tables (25 lines in all).
 
 ## 1. What is pinned to what
 
@@ -150,7 +169,7 @@ Each has a case where an answer changes and the existing cases keep theirs (`che
 5. **`cosigned_by_key` is required.** For a host: `StandingRow::cosigned_by_key()` has no default; a host states it for every row it presents (a binding the node's key did not sign: false). Before, an impl that said nothing read every binding as cosigned, so an owner the key never agreed to could be in force. Model: `check_conferral_two.half_of` raises `Unstated` for a binding row that states no `half`; every builder of a binding row states it (`half: False`); plant `half_default_unread`, caught by one case. The seat lane states `half: False` (it reads each signature itself). Adapters that must state it: `src/seat.rs` `StandsOn` (states true), `tests/conferral_two.rs` `SRow` and `tests/manifest_ends.rs` `SRow` (both read `half` from the fixture, required for a binding), `tests/manifest_rows.rs` `HRow` (states true: the model's rows there are all cosigned). External hosts: Persist's `PRow` (told 2026-12-28). There is no crate plant for a required method: the compiler refuses an adapter that leaves it out.
    Fixtures to regenerate (done in this tree): `conferral_two.json`, `manifest_ends.json`, `manifest_rows.json`, `policy_spec.json`.
 
-## 4. Rules that change (not built: the maintainer decides each with the Constitution's text)
+## 4. Rules that change (the maintainer's decisions of 2027-01-01 are in section 7)
 
 | | Cell | What rc26 says | What the kernel does now |
 |---|---|---|---|
@@ -167,8 +186,43 @@ Each has a case where an answer changes and the existing cases keep theirs (`che
 | R11 | `observation:*` families' `authorship` (`verb=withdraw => authored ; subject`), 3 families, and `group:roster` | who authors a withdrawal of an observation | `tools/kernel_vectors.py`'s door check reads `authorship` (the value now has arms)  |
 | R12 | the 15 `body` cells, 3 `lifecycle`, 2 `subject_rule`, `freshness`, `governance`, `replication` of `observation:result:{kind}` and the `read_by`, `names_head`, `standing_act`, `emitter_class` cells of the ballot and window families | wire members and reading words of families the kernel does not read by these columns | nothing reads them; listed so the copy is not a surprise |
 
-The copy itself (`data/*.tsv|json`, `family_placement.py`, the four tables, the pin lines of section 1) is one step after R1 to R8 are decided, because the tables cannot be copied cell by cell: a copy takes all of them.
+The copy is section 0.
 
 ## 5. Scene files to regenerate after the copy
 
 `policy_spec.json`, `window_bound.json`, `tables.json`, `seat.json` (its law comes from the policy tables), `acts.json`, and with R1 the moderation and window scenes (`moderation.json`, `window*.json`); with R2 to R8 the fixtures of `signers`, `kept`, `erasure` and `audience` (`kept.json`, `withdraws.json`, `erasure.json`, `signers.json` and `audience.json`), and `lock_table`'s check (`check_lock_table.py` reads `data/family_model.json`'s family list: it holds, the list of 202 is the same). Run as `--only=` with an equals sign, one list, after the last edit.
+
+## 6. What R2 to R8 and R11 changed (built with the copy)
+
+The text was read from the Constitution's `constitution/part_3_the_namespace.md` at `a12d360f` (sentence numbers are the text's, not the table notes). For each: the case whose answer changes, the existing case it
+replaces, the planted break that catches it.
+
+| | The sentence (at `a12d360f`) | Model and check | Case whose answer changes | Planted break |
+|---|---|---|---|---|
+| R2 | CC 3.4.1: "No holder signs it: accord authority gives no verdict on an agent's conduct (CC 4.2.1). The leaf is listed so that the closed set names it, and a row under it is out of role." | `signers.py` reads the cell; `check_signers.py` | "accord:human_dignity: a holder signs nothing under it": was admitted, now `undecided accord:human_dignity` | `undecided_admits` (model); crate plant "signers: a holder signs accord:human_dignity" |
+| R3 | CC 3.4.11 and 3.4.7: `age_assurance:*` is signed by an age assessor who holds `assure:age` under a root the reader trusts, and is not the subject; the duty is held by a person or an institution, "not an `infra:*` scope" | `check_signers.py` | "age_assurance: a delegate of an age assessor (assure:age)" admitted; a delegation named `infra:attest_assurance` now refused (the replaced case of the old name) | `delegate_unread`, `delegate_any`; crate plant "an age assessor's delegate is the old attest_assurance" |
+| R4 | CC 3.3.6, "An agent in several places": "Under an agent's identity an occurrence adds a key only where the agent's owner authors it and it states the class `agent`. One that a key of the agent authors adds no key" | `check_signers.py` | "identity:occurrence: the subject's owner" admitted (was refused: the cell was `[self]` alone) | `owner_unread`; crate plant "an occurrence is signed by the key alone" |
+| R5 | CC 2.4.1.1 and 3.1.3 (`group:roster`, authorship `verb=withdraw & act=own => authored ; counted`) | `withdraws.kept` (`check_kept.py`), `check_withdraws.py` | "group:roster: the act is the named party's own" not kept (admitted, was kept); no act presented stays kept (fail closed) | `table_kept_unread`, `table_star_unread`; crate plant "a roster row is barred from its named party's withdrawal" |
+| R6 | CC 3.3.6.4: "Only the key that signed an answer withdraws it." | `check_kept.py`, `check_withdraws.py` | "objection:{state}, a named party may not withdraw an answer": kept (was admitted); the signer's own withdrawal is admitted | `table_kept_unread`; crate plant "an answer may be withdrawn by a named party" |
+| R7 | CC 2.4.1.1: the steward purge on a cosigned notice erases `observation:result:{kind}` (the route was undecided) | `check_erasure.py` | "observation:result: a steward purge erases the statement": was `route_undecided` | `held_refuses`-family plants of the route, and the crate plant "an observation result has no purge route" |
+| R8 | CC 2.7.10: "A private room's widening names the duty holder's receipt and waits for it, and so does an effect that cannot be undone." | `check_erasure.py` | "act:ack: a withdrawal drops nothing": was `erase row`. The old case "an undecided route with descent row" moved to `view_consent:{class}` (still undecided, still `row`) | crate plant "an acknowledgement's withdrawal drops the whole row" |
+| R11 | CC 2.4.1.1 and 3.1.9.4 (`observation:*`: `verb=withdraw => authored ; subject`), CC 2.4.1.1 and 3.1.3 (`group:roster`) | `tools/kernel_vectors.py`, `family_check`: the arms are read term by term (`verb=`, `act=`, `leaf=`, `identity=`; `&` joins terms) | none: `python3 -I tools/kernel_vectors.py --check` says `every set matches` | none; the door check has no plant (asked below) |
+
+Existing cases changed: in `check_signers.py` the one case "age_assurance: a delegate of an attester" (replaced by three); in `check_erasure.py` the family of "an undecided route with descent row"
+(`act:ack` to `view_consent:x`, and the header comment). No other existing case changed its answer; `check_kept.py`, `check_withdraws.py`, `check_erasure.py`, `check_signers.py`, `check_audience.py`,
+`check_blind.py`, `check_lock_table.py` end `ok`.
+
+**R4: does the seat reading follow the new cell?** No. Only the signers table does. `KEY_KIND.md` (draft 3) and `KEY_IN_ROOM.md` say a further key of an agent, added by its owner's `identity:occurrence`, is not read
+yet: such a key "reads by the person's list" until the reading of an agent with several keys (`KEY_KIND.md` item 8 of its list, limit vii of 0.18.0); `seat.py` reads `identity:occurrence` only as a self-roster offer
+(`self_roster_add`), never as an owner's add of an agent's key. The cell says who may sign the row; the text's other half, "a row a key of the agent authors adds no key, whatever class it states", is a reading of
+what the row concludes and is part of that unbuilt reading. (The cell keeps `self`, so a key of the agent signing an occurrence about itself still passes the signer check and then adds nothing.)
+
+**R9.** `file_manifest_max_bytes` (8,388,608 bytes, CC 3.1.2.1) is a fact the host states to the kernel where a manifest is read. No kernel function takes a bound: `manifest::Blob::Held` carries the blob's length
+(`len`, compared with the row's `manifest_size`) and the codec's token (`codec`, "passed through"), and a host whose decode refuses a blob over the bound states that refusal as the codec token. The bound itself stays with
+Verify. **R10 and R12** stay as in section 4.
+
+## Asked
+
+1. `tools/kernel_vectors.py`'s door check (R11) has no planted break of its own, and the vector sets it checks carry no row that an arm decides between (a withdrawal of a roster row signed `authored`). Shall a
+   case be added to the vector generator for a roster withdrawal by its own signer, so that the arms are exercised? Nothing in the tree asks it yet.
+

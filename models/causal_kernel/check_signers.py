@@ -62,7 +62,20 @@ CASES = [
     ("lawful_order:release: the steward", "lawful_order:release", None, "S", None, None, {"steward": True}, "admitted"),
     ("capacity:{factor}: registered, not about itself", "capacity:composite", None, "A", "B", None, {"registered": True}, "admitted"),
     ("capacity:{factor}: registered, about itself", "capacity:composite", None, "A", "A", None, {"registered": True}, "refused signer_is_subject"),
-    ("age_assurance: a delegate of an attester", "age_assurance:over18:adult:v1", None, "D", "B", None, {"delegated": {"infra:attest_assurance"}}, "admitted"),
+    # CC 3.4.11 (rc26): the delegation is by `assure:age`, held by a person or an institution under a root the reader trusts;
+    # before the re-pin the cell named `infra:attest_assurance`, which no delegation of an age assessor carries now
+    ("age_assurance: a delegate of an age assessor (assure:age)", "age_assurance:over18:adult:v1", None, "D", "B", None, {"delegated": {"assure:age"}}, "admitted"),
+    ("age_assurance: a delegation by the old infra:attest_assurance admits nobody", "age_assurance:over18:adult:v1", None, "D", "B", None, {"delegated": {"infra:attest_assurance"}}, "refused not_the_signer"),
+    ("age_assurance: the assessor is the subject", "age_assurance:over18:adult:v1", None, "D", "D", None, {"delegated": {"assure:age"}}, "refused signer_is_subject"),
+    # CC 3.4.1 (rc26): no holder signs accord:human_dignity; a row under it is out of role (the cell is undecided, never admitted)
+    ("accord:human_dignity: a holder signs nothing under it", "accord:human_dignity", None, "H", None, None, {"seat": {"holder"}, "registered": True}, "undecided accord:human_dignity"),
+    # CC 3.3.6 (rc26): an agent's identity: its owner only, beside the key itself; a row a key of the agent authors adds no key
+    ("identity:occurrence: the key about itself", "identity:occurrence", None, "K", "K", "O", NOF, "admitted"),
+    ("identity:occurrence: the subject's owner", "identity:occurrence", None, "O", "K", "O", NOF, "admitted"),
+    ("identity:occurrence: another key", "identity:occurrence", None, "X", "K", "O", {"registered": True}, "refused not_the_signer"),
+    # CC 4.2.1 (rc26): mesh_config:{key} is signed by a holder
+    ("mesh_config:{key}: a holder", "mesh_config:k", None, "H", None, None, {"seat": {"holder"}}, "admitted"),
+    ("mesh_config:{key}: not a holder", "mesh_config:k", None, "X", None, None, {"registered": True}, "refused not_the_signer"),
     ("a family whose cell is prose is undecided", "audit_chain:hash_continuity", None, "A", None, None, {"registered": True}, "undecided audit_chain:hash_continuity"),
     # key:revocation (CC 2.4.1.1, a table cell from v1.0-rc24-pre2). The cell is wider than the rule: that the owner names
     # its binding in refs.head is the seat lane's reading. A refusal here is a row that concludes nothing

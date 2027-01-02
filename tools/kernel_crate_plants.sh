@@ -2448,6 +2448,13 @@ plant "erasure: a withdrawn MLS commit is dropped whole (mls_commit_descends_row
 # caught by: tests/erasure.rs (a withdrawn row of the family keeps its statement)
 plant "erasure: a withdrawn mesh_config row is dropped whole" src/erasure_table.rs '("mesh_config:{key}", Descent::BytesAndWords),' '("mesh_config:{key}", Descent::Row),'
 plant "erasure: a withdrawn ledger head is dropped whole" src/erasure_table.rs '("ledger:head:{unit}:{version}", Descent::BytesAndWords),' '("ledger:head:{unit}:{version}", Descent::Row),'
+plant "erasure: an acknowledgement's withdrawal drops the whole row (CC 2.7.10 re-pin)" src/erasure_table.rs '("act:ack", Descent::Nothing),' '("act:ack", Descent::Row),'
+plant "erasure: an observation result has no purge route (CC 2.4.1.1 re-pin)" src/erasure_table.rs '("observation:result:{kind}", Route::Purge),' '("observation:result:{kind}", Route::Undecided),'
+plant "kept: a roster row is barred from its named party's withdrawal (CC 2.4.1.1 re-pin)" src/kept_table.rs '("group:roster", WithdrawCell::PerSelector(&[("*", true)])),' '("group:roster", WithdrawCell::Barred),'
+plant "kept: an answer may be withdrawn by a named party (CC 3.3.6.4 re-pin)" src/kept_table.rs '("objection:{state}", WithdrawCell::Barred),' '("objection:{state}", WithdrawCell::May),'
+plant "signers: a holder signs accord:human_dignity (CC 3.4.1 re-pin)" src/signers_table.rs '("accord:human_dignity", SignerCell::Undecided),' '("accord:human_dignity", SignerCell::Rule(SignerRule { who: &[Who::SeatRole("holder")], via: Via::None, not_subject: false })),'
+plant "signers: an age assessor's delegate is the old attest_assurance (CC 3.4.11 re-pin)" src/signers_table.rs 'via: Via::DelegatesTo("assure:age"), not_subject: true })),' 'via: Via::DelegatesTo("infra:attest_assurance"), not_subject: true })),'
+plant "signers: an occurrence is signed by the key alone, not its owner (CC 3.3.6 re-pin)" src/signers_table.rs '("identity:occurrence", SignerCell::Rule(SignerRule { who: &[Who::SelfKey, Who::OwnerOfSubject],' '("identity:occurrence", SignerCell::Rule(SignerRule { who: &[Who::SelfKey],'
 plant "CC 2.4.1.1: the owner's revocation ends every binding of the owner, not the one it names (owner_revocation_any_binding)" src/seat.rs 'if !qr.head().contains(offer) {' 'if false && !qr.head().contains(offer) {'
 plant "acts by person: a reconsideration's reviewer is compared with the content's author by key" src/seat.rs '    if !signs_on(&mine, law, spec, r, r.signer()).is_disjoint(&against) {' '    let _ = &mine;
     if act_targets(t, &|i: &R::Id| p.get(i)).contains(r.signer()) {'

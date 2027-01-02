@@ -73,6 +73,16 @@ CASES = [
      R("w", "S"), R("t", "A", ("S",), family="admission:unit"), W(), ("kept",)),
     ("kept table: a per-selector family, another arm (the `*` arm lets the subject withdraw)",
      R("w", "S"), R("t", "A", ("S",), family="admission:unit", selectors=("act=person",)), W(), adm(2)),
+    # rc26 re-pin (CC 2.4.1.1, 3.1.3): a roster row the subject names is withdrawn by the named party where the act is its own
+    ("kept table: group:roster, the act is the named party's own: not kept (CC 2.4.1.1)",
+     R("w", "S"), R("t", "A", ("S",), family="group:roster", selectors=("act=own",)), W(), adm(2)),
+    ("kept table: group:roster, no act presented: kept (unresolvable, fail closed)",
+     R("w", "S"), R("t", "A", ("S",), family="group:roster"), W(), ("kept",)),
+    # CC 3.3.6.4: only the key that signed an answer withdraws it
+    ("kept table: objection:{state}, a named party may not withdraw an answer (CC 3.3.6.4)",
+     R("w", "S"), R("t", "A", ("S",), family="objection:assent:v1"), W(), ("kept",)),
+    ("kept table: objection:{state}, the signer of the answer withdraws it",
+     R("w", "A"), R("t", "A", ("S",), family="objection:assent:v1"), W(), adm(1)),
     ("kept table: a family no pattern matches is kept (fail closed)",
      R("w", "S"), R("t", "A", ("S",), family="no_such_family:x:y:z:w"), W(), ("kept",)),
     ("rule 3: a proxy with a live delegation chain to the hash, in w's past",

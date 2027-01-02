@@ -2,9 +2,9 @@
  "_source": {
   "repository": "CIRISConstitution",
   "path": "manifests/family_model.json",
-  "branch": "rc24",
-  "commit": "c44b7c16fb0153c7462585fc3b3ae73b111bbe5a",
-  "sha256": "9042a4ae7f1439f5f51c77370144916fa138ddf6634a02320df094e5a6882881",
+  "branch": "rc26",
+  "commit": "a12d360fee97239bcbd4314709fe98b43b86ea96",
+  "sha256": "5a52fabcec26c58d06bf0294e7f3c2cf28201c1aa5f277226bb59e54840a5148",
   "families": 202,
   "on_the_default": 142,
   "pinned_by_the_table": 60,
@@ -164,16 +164,7 @@
    "blind": [
     "body.note"
    ],
-   "signer": {
-    "who": [
-     [
-      "seat_role",
-      "holder"
-     ]
-    ],
-    "via": null,
-    "not_subject": false
-   },
+   "signer": null,
    "withdraw": true,
    "erasure": [
     "purge"
@@ -367,7 +358,7 @@
    },
    "withdraw": false,
    "erasure": null,
-   "descends": "row"
+   "descends": "nothing"
   },
   {
    "family": "activity_tier:{period}",
@@ -461,7 +452,7 @@
       "attest"
      ]
     ],
-    "via": "infra:attest_assurance",
+    "via": "assure:age",
     "not_subject": true
    },
    "withdraw": true,
@@ -3203,7 +3194,12 @@
     "via": null,
     "not_subject": false
    },
-   "withdraw": false,
+   "withdraw": [
+    [
+     "*",
+     true
+    ]
+   ],
    "erasure": [
     "purge"
    ],
@@ -3402,6 +3398,9 @@
     "who": [
      [
       "self"
+     ],
+     [
+      "owner_of_subject"
      ]
     ],
     "via": null,
@@ -4001,7 +4000,16 @@
    "blind": [
     "body.note"
    ],
-   "signer": null,
+   "signer": {
+    "who": [
+     [
+      "seat_role",
+      "holder"
+     ]
+    ],
+    "via": null,
+    "not_subject": false
+   },
    "withdraw": [
     [
      "act=group",
@@ -4371,7 +4379,7 @@
     "body.note"
    ],
    "signer": null,
-   "withdraw": true,
+   "withdraw": false,
    "erasure": [
     "purge"
    ],
@@ -4465,7 +4473,9 @@
     "not_subject": false
    },
    "withdraw": true,
-   "erasure": null,
+   "erasure": [
+    "purge"
+   ],
    "descends": "row"
   },
   {

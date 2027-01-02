@@ -22,10 +22,10 @@ import withdraws as WD  # noqa: E402
 
 R = WD.row
 # one family per descent value: bytes_and_words (approach), row (accord:human_dignity), nothing (accord:invoke:constitutional);
-# route none with `row` (hard_case), route none with `nothing` (key:revocation), an undecided route with `row` (act:ack),
+# route none with `row` (hard_case), route none with `nothing` (key:revocation), an undecided route with `row` (view_consent:{class}),
 # a dsar and purge list with `row` whose cell keeps (detection:hash_chain_integrity)
 PU, ROW, NOTH, NOROW, NONOTH, UN, DS = ("approach:g1", "accord:human_dignity", "accord:invoke:constitutional:h1",
-                                        "hard_case:x", "key:revocation", "act:ack", "detection:hash_chain_integrity")
+                                        "hard_case:x", "key:revocation", "view_consent:x", "detection:hash_chain_integrity")
 BO = "trace:x:v1"
 # a name of each family whose `descends_on_withdrawal` cell is `bytes_and_words` where a withdrawn row of it once went whole
 STATEMENT_KEPT = ("accord:x", "accord:lifecycle", "admission:unit", "agent_files:k:p", "census:expected_active",
@@ -101,6 +101,12 @@ CASES = [
     ("route none with descent nothing: a withdrawal drops nothing", t(NONOTH), wdr("A"), S, False, ("keeps",), X),
     ("an undecided route with descent row: a withdrawal drops the whole row", t(UN), wdr("A"), S, False,
      ("erase", RW), X),
+    # CC 2.7.10 (rc26): a private room's widening names the duty holder's receipt and waits for it: the acknowledgement's
+    # withdrawal drops nothing (the route is still undecided); before the re-pin its descent was `row`
+    ("act:ack: a withdrawal drops nothing (CC 2.7.10)", t("act:ack"), wdr("A"), S, False, ("keeps",), X),
+    # CC 2.4.1.1 (rc26): an observation result is purged by a steward purge (the route was undecided)
+    ("observation:result: a steward purge erases the statement (CC 2.4.1.1)", t("observation:result:k"), SP, S, False,
+     ("erase", S)),
     ("a dsar and purge list with descent bytes_and_words: bytes", t(BO), wdr("A"), S, False, ("erase", B), X),
     ("a withdrawal of a family no pattern matches refuses", t("no_such_family:x:y:z:w"), wdr("A"), S, False,
      ("refuse", "family_unknown"), X),

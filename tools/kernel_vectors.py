@@ -893,20 +893,33 @@ def family_check(c):
             if cond == "*":
                 allowed.add(arm["value"])
                 break
-            what, _, vals = cond.partition("=")
-            if what == "act":
-                allowed.add(arm["value"])                      # the act decides; either arm may be the row's
-            elif what == "leaf":
-                if len(leaf) > 1 and leaf[1] in vals.split("|"):
-                    allowed = {arm["value"]}
+            # a condition is terms joined by " & ": a term is true, false, or one the row does not settle (`act`, the
+            # act decides: either arm may be the row's). All true: this arm decides. Any false: the arm is not the row's.
+            # Otherwise, the arm may be the row's.
+            state = True
+            for term in cond.split(" & "):
+                what, _, vals = term.partition("=")
+                if what == "act":
+                    t = None
+                elif what == "verb":                           # the row's own verb: a withdraws, or anything else
+                    t = (w["row_type"] == "withdraws") == (vals == "withdraw")
+                elif what == "leaf":
+                    t = len(leaf) > 1 and leaf[1] in vals.split("|")
+                elif what == "identity":
+                    idk = w["payload"].get("identity_key_id", {}).get("$identity")
+                    t = bool(idk and vals in kinds[idk]["identity_type"])
+                else:
+                    raise SystemExit("kernel_vectors: %s: an authorship arm %r this check does not read" % (label, cond))
+                if t is False:
+                    state = False
                     break
-            elif what == "identity":
-                idk = w["payload"].get("identity_key_id", {}).get("$identity")
-                if idk and vals in kinds[idk]["identity_type"]:
-                    allowed = {arm["value"]}
-                    break
-            else:
-                raise SystemExit("kernel_vectors: %s: an authorship arm %r this check does not read" % (label, cond))
+                if t is None:
+                    state = None
+            if state is None:
+                allowed.add(arm["value"])
+            elif state:
+                allowed = {arm["value"]}
+                break
         assert w["authorship"] in allowed, "%s: authorship %s, the family %s allows %s (author_column)" % (
             label, w["authorship"], fam, sorted(allowed))
         if w["authorship"] != "authored":

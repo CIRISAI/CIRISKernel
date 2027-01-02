@@ -42,6 +42,11 @@ KEPT_CASES = [
     ("a placeholder arm does not match another leaf", "accord:other", ("leaf=other",), None, False),
     ("several selectors: kept if any resolves to kept", "membership:join", ("leaf=narrowing", "leaf=removal"), None, True),
     ("several selectors, none kept", "membership:join", ("leaf=narrowing", "leaf=other"), None, False),
+    # rc26 re-pin. CC 2.4.1.1 and 3.1.3: a roster row is withdrawn by its own signer, whatever the act (was: kept)
+    ("group:roster: a per-selector cell whose `*` arm lets the subject withdraw (CC 2.4.1.1)", "group:roster", ("act=own",), None, False),
+    ("group:roster: no selector presented: unresolvable, kept (a host presents the act)", "group:roster", (), None, True),
+    # CC 3.3.6.4: only the key that signed an answer withdraws it, so the family is on the kept list (was: may)
+    ("objection:{state}: kept (only the signer of an answer withdraws it, CC 3.3.6.4)", "objection:assent:v1", (), None, True),
     ("a family no pattern matches is kept", "no_such_family:x:y:z:w", (), None, True),
     ("a gap in the cell is kept", GAP, (), CELLS, True),
     ("a conjunction arm needs every term", CONJ, ("act=group",), CELLS, False),
