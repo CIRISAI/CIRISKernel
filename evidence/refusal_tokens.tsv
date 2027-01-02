@@ -15,7 +15,7 @@ acceptance_by_grantee	concludes_nothing	3.1.2.1	kernel	manifest::Token::Acceptan
 acceptance_not_by_owner	concludes_nothing	3.1.2.1	kernel	manifest::Token::AcceptanceNotByOwner; manifest::OwnerOf::NotByOwner; standing::Nobody::AcceptanceNotByOwner	causal_kernel/manifest.py:116:grant_end; causal_kernel/manifest.py:485:grant_lines; causal_kernel/check_conferral_two.py:241:owner_of_acceptance	
 acceptance_other_binding	concludes_nothing	3.1.2.1	kernel	manifest::Token::AcceptanceOtherBinding; manifest::OwnerOf::OtherBinding; standing::Nobody::AcceptanceOtherBinding	causal_kernel/manifest.py:88; causal_kernel/manifest.py:115:grant_end; causal_kernel/manifest.py:496:grant_lines	
 acceptance_other_grant	concludes_nothing	3.1.2.1	kernel	manifest::Token::AcceptanceOtherGrant		
-acceptance_other_grantee	concludes_nothing	3.1.2.1	kernel	manifest::Token::AcceptanceOtherGrantee; string seat::root_reading	causal_kernel/manifest.py:483:grant_lines; causal_kernel/seat.py:1176:root_seat_reason; causal_kernel/check_manifest.py:290:f	
+acceptance_other_grantee	concludes_nothing	3.1.2.1	kernel	manifest::Token::AcceptanceOtherGrantee; seat::RootReadingWhy::AcceptanceOtherGrantee	causal_kernel/manifest.py:483:grant_lines; causal_kernel/seat.py:1176:root_seat_reason; causal_kernel/check_manifest.py:290:f	
 acceptance_other_scope	concludes_nothing	3.1.2.1	kernel	manifest::Token::AcceptanceOtherScope	causal_kernel/manifest.py:487:grant_lines; causal_kernel/check_manifest.py:297:f; causal_kernel/check_manifest_rows.py:164:put	
 acceptance_withdrawn	concludes_nothing	3.1.2.1	kernel	manifest::Token::AcceptanceWithdrawn	causal_kernel/manifest.py:490:grant_lines; causal_kernel/check_manifest.py:311:f; causal_kernel/check_manifest.py:1018:oracle	
 accord_invocation_replayed	concludes_nothing	4.2.1.1	kernel	untyped accord_halt::Halts::record		
@@ -139,7 +139,7 @@ envelope_member_null	detail	2.6.1.2	transport
 envelope_too_large	refusal	2.6.1.6	transport			
 evidence_reference_unresolved	concludes_nothing	3.1.5.5	kernel	missing		
 expired_occurrence	detail	3.4.4	text-only			a detail of another refusal that no code of the crate gives
-family_key_id_changed	detail	2.6.1.11	kernel	string root::Root::inconsistency	trust_root/root.py:125:_same_prev; trust_root/root.py:444:inconsistency; trust_root/check_root.py:255:nxt	
+family_key_id_changed	detail	2.6.1.11	kernel	root::Why::FamilyKeyIdChanged	trust_root/root.py:125:_same_prev; trust_root/root.py:444:inconsistency; trust_root/check_root.py:255:nxt	
 fedcode_base32	refusal	2.6.8	app			a code a person pastes or scans: their surface refuses it
 fedcode_crc	refusal	2.6.8	app			a code a person pastes or scans: their surface refuses it
 fedcode_duplicate_node	refusal	2.6.8	app			a code a person pastes or scans: their surface refuses it
@@ -184,16 +184,16 @@ founding_duty_holder_node	concludes_nothing	4.5.4	kernel	seat::EntryDropped::Nod
 founding_duty_holder_not_signer	refusal	4.5.4	kernel	seat::FoundingRefusal::DutyHolderNotSigner#token	causal_kernel/seat.py:2001:lists_holders; causal_kernel/seat.py:2076:founding_refusal; causal_kernel/check_duty_seats.py:484:ELECT	
 founding_duty_holders_unnamed	refusal	4.5.4	kernel	seat::FoundingRefusal::DutyHoldersUnnamed#token	causal_kernel/seat.py:2001:lists_holders; causal_kernel/seat.py:2071:founding_refusal; causal_kernel/check_duty_seats.py:484:ELECT	
 founding_duty_unheld	refusal	4.5.4	kernel	seat::FoundingRefusal::DutyUnheld#token	causal_kernel/seat.py:2001:lists_holders; causal_kernel/seat.py:2079:founding_refusal; causal_kernel/check_duty_seats.py:484:ELECT	
-further_prev_not_newest	detail	2.6.1.11	kernel	string root::Root::inconsistency	trust_root/root.py:123:_same_prev; trust_root/root.py:450:inconsistency; trust_root/check_root.py:344:nxt	
-genesis_bundle_count_unmet	hold	2.6.1.11	kernel	string root::detail_of; string root::Root::counted_of	trust_root/root.py:128:_same_prev; trust_root/root.py:696:_counted; trust_root/root.py:1493:descend_status	
-genesis_bundle_malformed	refusal	2.6.1.11	kernel	string root::detail_of	trust_root/root.py:122:_same_prev; trust_root/check_root.py:187:nxt; trust_root/check_root.py:1182:SETTLE_REORDERED	
-genesis_bundle_not_anchored	concludes_nothing	2.6.1.11	kernel	string erasure::purge_counted; string root::Root::grant_in_force; string root::Root::halt_in_force; string root::Root::rebind_counts	causal_kernel/manifest.py:92; trust_root/root.py:1412:halt_in_force; trust_root/root.py:1457:grant_in_force	
-genesis_bundle_prev_not_valid	concludes_nothing	2.6.1.11	kernel	string root::Root::counted_of	trust_root/root.py:691:_counted; trust_root/root.py:1488:descend_status	
+further_prev_not_newest	detail	2.6.1.11	kernel	root::Why::FurtherPrevNotNewest	trust_root/root.py:123:_same_prev; trust_root/root.py:450:inconsistency; trust_root/check_root.py:344:nxt	
+genesis_bundle_count_unmet	hold	2.6.1.11	kernel	root::Why::GenesisBundleCountUnmet	trust_root/root.py:128:_same_prev; trust_root/root.py:696:_counted; trust_root/root.py:1493:descend_status	
+genesis_bundle_malformed	refusal	2.6.1.11	kernel	root::Why::GenesisBundleMalformed	trust_root/root.py:122:_same_prev; trust_root/check_root.py:187:nxt; trust_root/check_root.py:1182:SETTLE_REORDERED	
+genesis_bundle_not_anchored	concludes_nothing	2.6.1.11	kernel	root::Why::GenesisBundleNotAnchored	causal_kernel/manifest.py:92; trust_root/root.py:1412:halt_in_force; trust_root/root.py:1457:grant_in_force	
+genesis_bundle_prev_not_valid	concludes_nothing	2.6.1.11	kernel	root::Why::GenesisBundlePrevNotValid	trust_root/root.py:691:_counted; trust_root/root.py:1488:descend_status	
 genesis_bundle_row_invalid	concludes_nothing	2.6.1.11	kernel	missing		
 genesis_bundle_row_unplaced	concludes_nothing	2.6.1.11	kernel	missing		
-genesis_bundle_schema	detail	2.6.1.11	kernel	string root::Root::inconsistency	trust_root/root.py:441:inconsistency; trust_root/check_root_suites.py:110:sets	
+genesis_bundle_schema	detail	2.6.1.11	kernel	root::Why::GenesisBundleSchema	trust_root/root.py:441:inconsistency; trust_root/check_root_suites.py:110:sets	
 genesis_holder_custody	concludes_nothing	2.6.1.11	kernel	missing		
-genesis_join_contested	report	3.2	kernel	string root::Root::void_reason	trust_root/root.py:1005:void_reason; trust_root/check_root.py:355:nxt	
+genesis_join_contested	report	3.2	kernel	root::Why::GenesisJoinContested	trust_root/root.py:1005:void_reason; trust_root/check_root.py:355:nxt	
 goal_body_malformed	detail	3.1.9.7	text-only			a detail of another refusal that no code of the crate gives
 goal_meta_alignment_malformed	detail	3.1.9.7	text-only			a detail of another refusal that no code of the crate gives
 goal_typed_object_retired	detail	3.1.9.7	text-only			a detail of another refusal that no code of the crate gives
@@ -201,7 +201,7 @@ grant_contested	concludes_nothing	3.1.2.1	kernel	manifest::Token::Contested	caus
 grant_declined	concludes_nothing	3.1.2.1	kernel	manifest::Token::Declined	causal_kernel/manifest.py:476:grant_lines; causal_kernel/check_manifest.py:287:f; causal_kernel/check_manifest.py:1014:oracle	
 grant_other_grantee	concludes_nothing	3.1.2.1	kernel	manifest::Token::OtherGrantee	causal_kernel/manifest.py:407:grant_lines; causal_kernel/check_manifest.py:249:f; causal_kernel/check_manifest.py:993:oracle	
 grant_withdrawn	concludes_nothing	3.1.2.1	kernel	manifest::Token::GrantWithdrawn	causal_kernel/manifest.py:431:grant_lines; causal_kernel/check_manifest.py:264:f; causal_kernel/check_manifest.py:902:verify_problems	
-grantee_has_no_owner	concludes_nothing	3.1.2.1	kernel	manifest::Token::GranteeHasNoOwner; manifest::OwnerOf::NoOwner; string root::RootView::seat_grant	causal_kernel/manifest.py:88; causal_kernel/manifest.py:116:grant_end; causal_kernel/manifest.py:135:owner_of_identity	
+grantee_has_no_owner	concludes_nothing	3.1.2.1	kernel	manifest::Token::GranteeHasNoOwner; manifest::OwnerOf::NoOwner; root::Why::GranteeHasNoOwner	causal_kernel/manifest.py:88; causal_kernel/manifest.py:116:grant_end; causal_kernel/manifest.py:135:owner_of_identity	
 group_dissolved	hold	3.3.4	kernel	untyped seat::seat_rule_with		
 group_id_not_of_founding	refusal	3.3.4	kernel	missing		
 hard_case:admin_action	hard_case	3.1.9.4	text-only			a hard case: a record kind the substrate emits, not a refusal
@@ -234,7 +234,7 @@ hard_case:subject_authority_missing	hard_case	4.5.2.1	text-only			a hard case: a
 hard_case:watchlist_enabled	hard_case	3.1.9.4	text-only			a hard case: a record kind the substrate emits, not a refusal
 hard_case:watchlist_match	hard_case	4.5.7	text-only			a hard case: a record kind the substrate emits, not a refusal
 holder_device_shared	detail	2.6.1.11	text-only			a detail of another refusal that no code of the crate gives
-holder_key_retired	detail	2.6.1.11	kernel	string root::Root::inconsistency	trust_root/root.py:124:_same_prev; trust_root/root.py:456:inconsistency; trust_root/check_root.py:296:nxt	
+holder_key_retired	detail	2.6.1.11	kernel	root::Why::HolderKeyRetired	trust_root/root.py:124:_same_prev; trust_root/root.py:456:inconsistency; trust_root/check_root.py:296:nxt	
 holder_not_accord_holder	detail	2.6.1.11	text-only			a detail of another refusal that no code of the crate gives
 holder_not_genesis_key	detail	2.6.1.11	text-only			a detail of another refusal that no code of the crate gives
 holders_seats_overlap	detail	2.6.1.11	text-only			a detail of another refusal that no code of the crate gives
@@ -250,7 +250,7 @@ key_grant_signer_not_sealer	concludes_nothing	3.3.2	kernel	string key_grant::SIG
 key_record_bad_attestation_evidence	refusal	4.2.2.1	kernel	missing		
 key_record_bad_pq_custody	refusal	4.2.2.1	kernel	missing		
 key_record_out_of_window	refusal	2.4.1.1	kernel	missing		
-key_revocation_no_standing	concludes_nothing	2.4.1.1	kernel	untyped signers::may_sign		
+key_revocation_no_standing	concludes_nothing	2.4.1.1	kernel	untyped signers::may_sign		signers::Answer is typed now, but its NotTheSigner serves `not_the_signer` for every family; the text's word is for the revocation family only (CC 2.4.1.1)
 kid_not_of_iss	refusal	2.6.1.7	kernel	seat::StatementVoice::KidNotOfIss	causal_kernel/seat.py:6598:statement_voice; causal_kernel/check_key_person.py:1810:author_answer; causal_kernel/check_key_person.py:2478:_ra_cases	
 leaf_vouch_absent	refusal	5.1	kernel	missing		
 leaf_vouch_ended	refusal	5.1	kernel	missing		
@@ -264,8 +264,8 @@ legal_hold_lifted	hard_case	3.1.9.4	text-only			a hard case: a record kind the s
 legal_hold_violation_attempt	hard_case	3.1.9.4	text-only			a hard case: a record kind the substrate emits, not a refusal
 licence_class_not_trusted	report	4.4.3.34	kernel	trust_rows::Unhonoured::ClassNotTrusted#word	causal_kernel/charter.py:232:read_licence; causal_kernel/trust_rows.py:648:read_licence; causal_kernel/check_charter.py:159:lic	
 licence_issuer_not_trusted	report	4.4.3.34	kernel	missing		
-licensure_authority_locked	concludes_nothing	2.4.1.3	kernel	string trust_rows::issuance; string trust_rows::standing	causal_kernel/trust_rows.py:582:issuance; causal_kernel/trust_rows.py:619:standing; causal_kernel/check_trust_rows.py:241:glic	
-licensure_delegator_not_authority	concludes_nothing	2.4.1.3	kernel	string trust_rows::issuance; string trust_rows::standing	causal_kernel/trust_rows.py:584:issuance; causal_kernel/trust_rows.py:604:standing; causal_kernel/check_trust_rows.py:165:glic	
+licensure_authority_locked	concludes_nothing	2.4.1.3	kernel	trust_rows::NotInForce::AuthorityLocked	causal_kernel/trust_rows.py:582:issuance; causal_kernel/trust_rows.py:619:standing; causal_kernel/check_trust_rows.py:241:glic	
+licensure_delegator_not_authority	concludes_nothing	2.4.1.3	kernel	trust_rows::NotInForce::NotAuthority	causal_kernel/trust_rows.py:584:issuance; causal_kernel/trust_rows.py:604:standing; causal_kernel/check_trust_rows.py:165:glic	
 lifts_on_own_end	refusal	2.4.1.1	kernel	untyped seat::removal_in_force		
 lineage_head_lags_roster	report	3.2	kernel	missing		
 link_required	refusal	5.3.3.10	transport			
@@ -304,7 +304,7 @@ onion_hop_x25519_reuse	refusal	3.3.6.2	kernel	missing
 onion_tier_unavailable_floor	report	5.4.6	transport			
 onion_tier_unavailable_liveness	report	5.4.6	transport			
 own_receipt_pending	hold	3.1.3.3	kernel	blob::Pending::OwnReceipt	causal_kernel/blob.py:12; causal_kernel/blob.py:368:receipt; causal_kernel/blob.py:444:may_receive	
-owner_binding_not_an_affiliation	concludes_nothing	3.2	kernel	string standing::detail	causal_kernel/check_conferral_two.py:249:owner_of_acceptance; causal_kernel/check_conferral_two.py:660:_bh	
+owner_binding_not_an_affiliation	concludes_nothing	3.2	kernel	standing::Detail::NotAnAffiliation	causal_kernel/check_conferral_two.py:249:owner_of_acceptance; causal_kernel/check_conferral_two.py:660:_bh	
 owner_binding_other_key	concludes_nothing	3.1.2.1	kernel	manifest::Token::OwnerBindingOtherKey; manifest::OwnerOf::OtherKey; standing::Nobody::OwnerBindingOtherKey	causal_kernel/manifest.py:88; causal_kernel/manifest.py:115:grant_end; causal_kernel/manifest.py:496:grant_lines	
 person_count_binding_missing	hold	3.1.3.2	kernel	missing		
 pipeline_grant_out_of_role	refusal	4.2.1	kernel	manifest::Token::OutOfRole	causal_kernel/manifest.py:412:grant_lines; causal_kernel/check_manifest.py:253:f; causal_kernel/check_manifest.py:995:oracle	
@@ -322,13 +322,13 @@ purge_tombstoned	refusal	4.5.3	kernel	missing
 purge_unauthorised	hold	2.4.1.1	kernel	missing		
 receipt_no_instant	refusal	2.6.1.11	kernel	missing		
 receipt_quorum_mismatch	detail	2.6.1.11	text-only			a detail of another refusal that no code of the crate gives
-recovery_behind_head	concludes_nothing	2.6.1.11	kernel	string root::Root::recovery_ok	trust_root/root.py:640:recovery_ok; trust_root/check_verify_join.py:123:j	
-recovery_changes_other_seat	detail	2.6.1.11	kernel	string root::Root::recovery_ok	trust_root/root.py:127:_same_prev; trust_root/root.py:628:recovery_ok; trust_root/check_root_suites.py:102:sets	
+recovery_behind_head	concludes_nothing	2.6.1.11	kernel	root::Why::RecoveryBehindHead	trust_root/root.py:640:recovery_ok; trust_root/check_verify_join.py:123:j	
+recovery_changes_other_seat	detail	2.6.1.11	kernel	root::Why::RecoveryChangesOtherSeat	trust_root/root.py:127:_same_prev; trust_root/root.py:628:recovery_ok; trust_root/check_root_suites.py:102:sets	
 recovery_commitment_is_holder_key	detail	2.6.1.11	text-only			a detail of another refusal that no code of the crate gives
-recovery_commitment_mismatch	refusal	2.6.1.11	kernel	string root::Root::recovery_ok	trust_root/root.py:128:_same_prev; trust_root/root.py:631:recovery_ok	
+recovery_commitment_mismatch	refusal	2.6.1.11	kernel	root::Why::RecoveryCommitmentMismatch	trust_root/root.py:128:_same_prev; trust_root/root.py:631:recovery_ok	
 recovery_commitment_shared	detail	2.6.1.11	text-only			a detail of another refusal that no code of the crate gives
-recovery_commitment_spent	refusal	2.6.1.11	kernel	string root::Root::recovery_ok; string root::Root::counted_of	trust_root/root.py:129:_same_prev; trust_root/root.py:657:recovery_ok; trust_root/root.py:703:_counted	
-recovery_commitments_not_holders	detail	2.6.1.11	kernel	string root::Root::inconsistency	trust_root/root.py:126:_same_prev; trust_root/root.py:440:inconsistency; trust_root/check_root.py:187:nxt	
+recovery_commitment_spent	refusal	2.6.1.11	kernel	root::Why::RecoveryCommitmentSpent	trust_root/root.py:129:_same_prev; trust_root/root.py:657:recovery_ok; trust_root/root.py:703:_counted	
+recovery_commitments_not_holders	detail	2.6.1.11	kernel	root::Why::RecoveryCommitmentsNotHolders	trust_root/root.py:126:_same_prev; trust_root/root.py:440:inconsistency; trust_root/check_root.py:187:nxt	
 recovery_key_is_not_a_signer	refusal	2.6.1.7	kernel	missing		
 recovery_key_is_signing_key	detail	2.6.1.11	text-only			a detail of another refusal that no code of the crate gives
 recovery_reuses_signing_key	detail	2.6.1.11	text-only			a detail of another refusal that no code of the crate gives
@@ -388,8 +388,8 @@ trace_run_kind_mock	refusal	3.1.5	kernel	missing
 trace_signer_not_agent	refusal	3.1.5	kernel	missing		
 transparency_members_partial	detail	2.6.1.11	text-only			a detail of another refusal that no code of the crate gives
 transport_rebind_without_holder_quorum	concludes_nothing	3.1.3	kernel	missing		
-trust_accepts_classes_malformed	refusal	4.4.3.34	kernel	string trust::Accepts::refusal	causal_kernel/charter.py:168:edge_refusal; causal_kernel/check_charter.py:217:lic; causal_kernel/check_trust_rows.py:875:glic	
-trust_accepts_depth_out_of_range	refusal	4.4.3.34	kernel	string trust_rows::edge_of	causal_kernel/trust_rows.py:478:refusal; causal_kernel/check_trust_rows.py:880:glic	
+trust_accepts_classes_malformed	refusal	4.4.3.34	kernel	trust::AcceptsWhy::ClassesMalformed	causal_kernel/charter.py:168:edge_refusal; causal_kernel/check_charter.py:217:lic; causal_kernel/check_trust_rows.py:875:glic	
+trust_accepts_depth_out_of_range	refusal	4.4.3.34	kernel	trust_rows::EdgeWhy::ClassesMalformed; trust_rows::EdgeWhy::CLASSES_MALFORMED; trust_rows::EdgeWhy::DepthOutOfRange	causal_kernel/trust_rows.py:478:refusal; causal_kernel/check_trust_rows.py:880:glic	
 trust_root_head_stale	concludes_nothing	3.2	kernel	missing		
 trust_root_head_unnamed	concludes_nothing	3.2	kernel	missing		
 trust_root_head_unreceipted	concludes_nothing	3.2	kernel	missing		
@@ -407,7 +407,7 @@ uri_scheme	refusal	2.6.8.1	app			a URI a person opens: their surface refuses it
 uri_segment_malformed	refusal	2.6.8.1	app			a URI a person opens: their surface refuses it
 uri_target_unknown	refusal	2.6.8.1	app			a URI a person opens: their surface refuses it
 valid_until_not_after_asserted_at	refusal	2.6.1.7	kernel	missing		
-version_prev_mismatch	detail	2.6.1.11	kernel	string root::Root::inconsistency	trust_root/root.py:122:_same_prev; trust_root/root.py:443:inconsistency; trust_root/check_root.py:249:nxt	
+version_prev_mismatch	detail	2.6.1.11	kernel	root::Why::VersionPrevMismatch	trust_root/root.py:122:_same_prev; trust_root/root.py:443:inconsistency; trust_root/check_root.py:249:nxt	
 vote_variance	hard_case	3.1.9.4	text-only			a hard case: a record kind the substrate emits, not a refusal
 wait_row	hold	3.1.3.3	kernel	blob::Pending::Row	causal_kernel/blob.py:12; causal_kernel/blob.py:355:may_offer; causal_kernel/blob.py:398:_custody_pick	
 widening_binding_not_held	hold	3.1.3.2	kernel	missing		

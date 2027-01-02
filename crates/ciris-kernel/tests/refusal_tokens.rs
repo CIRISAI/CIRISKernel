@@ -84,7 +84,11 @@ fn the_tokens_of_the_typed_no_token_enums_are_named() {
         &[seat::RoomWait::<u32>::NoHeads.as_str(), seat::RoomWait::<u32>::Missing(vec![1]).as_str()],
         false,
     );
-    every("seat::vote::NoElection", &[seat::NoElection::NoCommunity.as_str(), seat::NoElection::NotLocked.as_str()], false);
+    every(
+        "seat::vote::NoElection",
+        &[seat::NoElection::NoCommunity.as_str(), seat::NoElection::NotLocked.as_str()],
+        false,
+    );
     every(
         "signers::Refusal",
         &[
@@ -130,4 +134,66 @@ fn the_tokens_of_the_typed_no_token_enums_are_named() {
     }
     let pr = window::PolicyRefusal { cell: "cancel_over", why: window::Why::Local };
     assert_eq!(pr.as_str(), "local");
+}
+
+#[test]
+fn the_tokens_of_the_typed_strings_are_named() {
+    use ciris_kernel::{erasure, root, seat, standing, trust, trust_rows};
+    // root::Why: every reason's token parses back to it, and is the text's or the crate's own
+    let all: Vec<&str> = root::Why::ALL.iter().map(|w| w.as_str()).collect();
+    every("root::Why", &all, false);
+    for w in root::Why::ALL {
+        assert_eq!(root::Why::parse(w.as_str()), Some(w), "{}", w.as_str());
+    }
+    assert_eq!(root::Why::parse("no_such_reason"), None);
+    // one reading: the detail's refusal is the typed one, and the string twin says the same
+    #[allow(deprecated)]
+    for w in root::Why::ALL {
+        assert_eq!(root::detail_of(w.as_str()), w.refusal_of().map(root::Why::as_str), "{}", w.as_str());
+    }
+    every(
+        "erasure::PurgeWhy",
+        &[erasure::PurgeWhy::HeadNotInForce.as_str(), erasure::PurgeWhy::Root(root::Why::RebindCountShort).as_str()],
+        false,
+    );
+    every(
+        "seat::RecoveryWhy",
+        &[
+            seat::RecoveryWhy::NeedsBundle.as_str(),
+            seat::RecoveryWhy::NotARecovery.as_str(),
+            seat::RecoveryWhy::ChangesMore.as_str(),
+            seat::RecoveryWhy::NotStalled.as_str(),
+            seat::RecoveryWhy::NotSignedByNamedKey.as_str(),
+            seat::RecoveryWhy::Grant("grant_unknown").as_str(),
+        ],
+        false,
+    );
+    every(
+        "seat::RootReadingWhy",
+        &[
+            seat::RootReadingWhy::NoRootRead.as_str(),
+            seat::RootReadingWhy::AcceptanceOtherGrantee.as_str(),
+            seat::RootReadingWhy::CitedBindingNotHeld.as_str(),
+            seat::RootReadingWhy::Grant("grant_unknown").as_str(),
+            seat::RootReadingWhy::Owner(standing::Nobody::NotTheGrantee).as_str(),
+        ],
+        false,
+    );
+    every(
+        "trust_rows::NotInForce",
+        &[
+            trust_rows::NotInForce::NotAuthority.as_str(),
+            trust_rows::NotInForce::AuthorityLocked.as_str(),
+            trust_rows::NotInForce::LinkWithdrawn.as_str(),
+            trust_rows::NotInForce::InstantBeforeItsPast.as_str(),
+        ],
+        false,
+    );
+    every(
+        "trust_rows::EdgeWhy",
+        &[trust_rows::EdgeWhy::ClassesMalformed.as_str(), trust_rows::EdgeWhy::DepthOutOfRange.as_str()],
+        false,
+    );
+    every("trust::AcceptsWhy", &[trust::AcceptsWhy::ClassesMalformed.as_str()], false);
+    every("standing::Detail", &[standing::Detail::NotAnAffiliation.as_str()], false);
 }

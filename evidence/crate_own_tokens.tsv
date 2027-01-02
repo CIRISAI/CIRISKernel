@@ -42,9 +42,6 @@ suites::Kind	vocab		the kinds of a suite: values
 window::LoneAdmission	vocab		the answer of a family's lone admission: a state; the refusals inside it are `window::LoneReason`
 window::Why	vocab		why a window has no length: a state word, not a refusal
 withdraws::Refusal	vocab		`kept` and `wait`: answers of a withdrawal reading; the refusal of it is the text's `federation_withdraws_not_admitted`
-root::Root::counted_raw	vocab		a reading word (`cycle`, `unknown`) of a bundle count: a state, not a refusal
-root::Root::inconsistency	vocab		a reading word of a bundle: a state
-root::Root::void_reason	vocab		`void`, the reading where the text gives the report `genesis_join_contested` only for a contest
 age::Refusal	name-owed		CC 3.4.13 and 4.5.4 state the gate in words (who must sign, when a widening needs every guardian); no token
 audience::Refusal	name-owed		CC 3.1.3 and 2.1 state each refusal of the audience reading in words (a follows row that names no head, that is wider, ...); no token
 blob::FetchFailure	name-owed		CC 5.4.3 states what a fetcher does with a blob that is too large, over its ceiling, of another digest or no longer admitted: in words; no token
@@ -52,28 +49,17 @@ blob::Refusal	name-owed		CC 5.4.3 states the size refusals in words; no token
 blob::Pending	name-owed		CC 3.1.3.3 names three waits (`wait_row`, `own_receipt_pending`, `sender_receipt_pending`); a wait for consent or for a tree blob is in words only
 copy::Reason	name-owed		CC 3.1.3.3 and 4.5.3 state why a copy is not made in words; no token
 erasure::Reason	name-owed		CC 4.5.3 states why a row is or is not erased in words (`purge_tombstoned` and `purge_not_settled` are the text's; these are the steps before them)
-erasure::purge_counted	name-owed		CC 4.5.3: the purge head not in force, in words
 standing::Nobody	name-owed		CC 3.1.2.1 names five reasons an acceptance stands on nothing; the rest of this type is in words
 study::Door	name-owed		CC 3.1.5 states the door of a study row in words; no token
 study::Finding	name-owed		CC 3.1.5 states what a study record may not be in words; no token
 window::LoneReason	name-owed		CC 3.1.3.2 states why a lone admission concludes nothing in words; only `membership_proposal_expired`, `membership_declined`, `membership_reply_conflict` and `membership_acceptance_withdrawn` have tokens
-root::Root::grant_in_force	name-owed		CC 4.2.1 states when a grant is not in force in words; no token
-root::Root::halt_in_force	name-owed		CC 4.2.1.1 states when a halt is not in force in words; no token
-root::Root::rebind_counts	name-owed		CC 3.1.3 (`transport_rebind_without_holder_quorum`) names the count only; the reasons a bundle is not in the line are in words
-root::RootView::recovery_grant	name-owed		CC 2.6.1.11 and 4.2.1 state the reasons in words
-root::RootView::seat_grant	name-owed		CC 2.6.1.11 and 4.2.1 state the reasons in words
 public_rooms::Acceptance	name-owed		CC 4.4.3.6 states which acceptance counts in words
 seat::Refusal	name-owed		`membership_proposal_expiry_invalid`: CC 3.1.3.2 states that a proposal's expiry must be valid, in words; no token
 seat::FoundingRefusal	name-owed		`cohort_subkind_after_founding`: CC 4.5.4 names `duty_holders_after_founding` for a duty map; a cohort's sub-kind after founding is in words only
 trust_rows::Unhonoured	name-owed		CC 4.4.3.34 names `licence_issuer_not_trusted` and `licence_class_not_trusted` (reports); the other reasons a licence is not honoured are in words
-seat::root_reading	name-owed		CC 4.2.1 and 3.1.2.1 state that a root reading waits for a cited binding in words; no token
 seat::vote::election_wiring	vocab		the words of an election's wiring (`election_counts`, `election_stands`): states of the reading, not refusals
-trust_rows::standing	name-owed		CC 4.4.3.34 states that a licence stated before its past, or whose link is withdrawn, is not honoured, in words; no token
-trust_rows::issuance	vocab		the word `license`: the scope word of an issuance, not a refusal
-seat::recovery_judged	name-owed		CC 2.6.1.11 states the reasons a recovery does not stand in words (a recovery that is none, not signed by the key it names, not stalled, stalled and needing its bundle); no token
 recovery_changes_more	rename	recovery_changes_other_seat	2.6.1.11: a recovery changes more than its holder's key-record citation and commitment: the same detail
 counts	vocab		the word of a counted acceptance: an answer, not a refusal
-owner	vocab		the word of a root reading for the side that is the key's owner: a value, not a refusal
 consent_state::NotGranted	name-owed		CC C1.8 states when a consent is not granted (ended, revoked, expired, not covered) in words; no token
 held::Refused	crate-only		the refusal of the crate's own store (a held graph) to admit a row: a repeat or a row not well formed alone; the text states it as the door's, with no token for the store
 held_view::CheckpointError	crate-only		why a saved view of the crate's own store is not read back; the text has no such object
@@ -86,3 +72,11 @@ seat::vote::NoElection	vocab		why a room has no election to read: an answer word
 signers::Refusal	name-owed		CC 2.4.1.1 (`key_revocation_no_standing` for one family) and CC 3.4.7 (the signer a family's cell admits) state the rest in words; no token
 signers::Answer	vocab		`admitted` and `undecided`: answers, not refusals; the refusal inside is `signers::Refusal`
 tables::LawWhy	crate-only		why a cell of the policy table stops the law: the table is the text's input, the cell reading is the crate's
+root::Why	name-owed		CC 4.2.1, 4.2.1.1 and 3.1.3 state when a grant, a halt, a rebind or a withdrawal does not count in words; no token (the tokens of the list that this type also serves are the text's)
+cycle	vocab		a bundle that names itself through its predecessors: a reading word, the fold's guard
+void	vocab		the reading of a void bundle where the text gives a report only for a contest (`genesis_join_contested`)
+waiting	vocab		the verdict of a bundle that waits on a predecessor not held: a wait, no token (CC 2.6.1.11 order of verification, step 3)
+erasure::PurgeWhy	name-owed		CC 4.5.3 states that a purge head must be in force in words; no token
+seat::RecoveryWhy	name-owed		CC 3.2 states the reasons a recovery widening does not stand in words; no token (the grant's reasons are root::Why's)
+seat::RootReadingWhy	name-owed		CC 3.1.2.1 and 4.2.1 state the reasons a root grant does not seat in words; no token
+trust_rows::NotInForce	name-owed		CC 4.4.3.34 states that a licence stated before its past, or whose link is withdrawn, is not honoured, in words; no token (CC 2.4.1.3 names the other two)

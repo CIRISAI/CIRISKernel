@@ -230,16 +230,20 @@ def read_source():
             e = match_brace(s, k)
             b = s[k + 1:e]
             selfm = re.match(r"\s*&?(?:mut\s+)?self\b", s[m.end():m.end() + 12]) is not None
-            arms = list(re.finditer(r'=>\s*"([^"\\]*)"', b))
+            arms = list(re.finditer(r'=>\s*(?:"([^"\\]*)"|([A-Z][A-Z0-9_]{3,})\b)', b))
+            arms = [a for a in arms if a.group(1) is not None or a.group(2) in consts]
             if selfm and tp and arms and re.match(r"\s*match\s+self", b):
                 prev = 0
                 for a in arms:
                     lhs = b[prev:a.start()]
                     prev = a.end()
                     lhs = re.sub(r"\([^()]*\)|\{[^{}]*\}", "", lhs)
+                    tok = a.group(1) if a.group(1) is not None else consts[a.group(2)]
+                    if a.group(2):
+                        used.add(a.group(2))
                     for v in re.findall(r"(?:\w+::)*([A-Z]\w*)", lhs):
                         label = f"{mod}::{tp}::{v}" + ("" if name in ("as_str",) else "#" + name)
-                        enum.setdefault(a.group(1), []).append(label)
+                        enum.setdefault(tok, []).append(label)
                 continue
             where = f"{mod}::{tp}::{name}" if (tp and indented) else f"{mod}::{name}"
             for cn in re.findall(r"\b([A-Z][A-Z0-9_]{3,})\b", b):

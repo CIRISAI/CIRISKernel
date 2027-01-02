@@ -2104,12 +2104,56 @@ fn dissolved_in<R: SeatRow>(p: &Past<'_, '_, R>, obj: &ObjOf<R>) -> bool {
 /// named key. With no trust root read ([`CutSpec::trust_root`]), the kernel holds no bundle holders, so `p.row()` of
 /// that shape is UNDECIDED: the reason `stalled_recovery_needs_bundle` (the seat rule concludes nothing for it);
 /// `None` for a row of another shape, or in a room that is live. With one read, [`recovery_verdict`] judges it.
+pub fn stalled_recovery_why<R: SeatRow, S: CutSpec<R>>(
+    p: &Past<'_, '_, R>,
+    law: &SeatLaw,
+    spec: &S,
+) -> Option<RecoveryWhy> {
+    stalled_recovery_waits(p, law, spec).map(|_| RecoveryWhy::NeedsBundle)
+}
+
+/// [`stalled_recovery_why`] as the token string: one reading, two shapes.
+#[deprecated(note = "use stalled_recovery_why: one reading, typed")]
 pub fn stalled_recovery<R: SeatRow, S: CutSpec<R>>(
     p: &Past<'_, '_, R>,
     law: &SeatLaw,
     spec: &S,
 ) -> Option<&'static str> {
-    stalled_recovery_waits(p, law, spec).map(|_| "stalled_recovery_needs_bundle")
+    stalled_recovery_why(p, law, spec).map(RecoveryWhy::as_str)
+}
+
+/// Why a stalled infrastructure room's recovery widening does not stand, or is undecided ([`recovery_verdict_why`],
+/// [`stalled_recovery_why`]). The text names no token for any of these (CC 3.2 states the recovery in words;
+/// `REFUSALS.md`, names owed by the text), except the reasons of the grant, which are the trust root's.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RecoveryWhy {
+    /// `stalled_recovery_needs_bundle`: no trust root is read, so the widening is undecided (it concludes nothing).
+    NeedsBundle,
+    /// `not_a_recovery`: the row is not a stalled room's recovery widening.
+    NotARecovery,
+    /// `recovery_changes_more`: the row changes more than one added founder seat (CC 2.6.1.11 names the detail
+    /// `recovery_changes_other_seat` for a bundle's recovery).
+    ChangesMore,
+    /// `not_stalled`: the room's founders number more than M: it is live.
+    NotStalled,
+    /// `not_signed_by_named_key`: the widening is not signed by the key the grant names.
+    NotSignedByNamedKey,
+    /// The trust root's reason for the grant (a token of [`crate::root::Why`], or the host's own): [`crate::root::RootView::recovery_grant`].
+    Grant(crate::root::Reason),
+}
+
+impl RecoveryWhy {
+    /// The token.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            RecoveryWhy::NeedsBundle => "stalled_recovery_needs_bundle",
+            RecoveryWhy::NotARecovery => "not_a_recovery",
+            RecoveryWhy::ChangesMore => "recovery_changes_more",
+            RecoveryWhy::NotStalled => "not_stalled",
+            RecoveryWhy::NotSignedByNamedKey => "not_signed_by_named_key",
+            RecoveryWhy::Grant(r) => r,
+        }
+    }
 }
 
 /// [`stalled_recovery`], naming the row it waits on: the grant the widening names ([`SeatRow::bundle`]), where
@@ -2397,20 +2441,20 @@ impl<R: SeatRow> crate::standing::StandingRow for StandsOn<'_, R> {
 /// the reader holds, concluded) and `past` (is the first row in the past of the second). `Err` is the registered
 /// outcome's name, which concludes nothing: `acceptance_by_grantee` (signed by the grantee's own key, named first),
 /// `acceptance_other_binding`, `owner_binding_other_key`, `acceptance_not_by_owner`, or a seat-grant reason. With no root read it seats nothing (`no_root_read`).
-pub fn root_reading<R: SeatRow, S: CutSpec<R>>(
+pub fn root_reading_why<R: SeatRow, S: CutSpec<R>>(
     spec: &S,
     r: &R,
     rows: &[&R],
     past: &dyn Fn(&R::Id, &R::Id) -> bool,
-) -> Result<(), &'static str> {
+) -> Result<(), RootReadingWhy> {
     use crate::conferral::{Role, Who};
     use crate::standing::{Kind, StandingRow};
     let (Some(view), Some(gid), Some(scope), Some(obj)) = (spec.trust_root(), r.bundle(), r.scope(), r.obj()) else {
-        return Err("no_root_read");
+        return Err(RootReadingWhy::NoRootRead);
     };
-    let k = view.seat_grant(gid, &obj, scope.as_ref())?;
+    let k = view.seat_grant(gid, &obj, scope.as_ref()).map_err(RootReadingWhy::Grant)?;
     if r.to() != [k.clone()].as_slice() {
-        return Err("acceptance_other_grantee");
+        return Err(RootReadingWhy::AcceptanceOtherGrantee);
     }
     // the owner bindings of the grantee's key among the rows, and the acceptance, as the standing lane reads them
     let of_key: ObjOf<R> = Obj::Key(k.clone());
@@ -2457,18 +2501,58 @@ pub fn root_reading<R: SeatRow, S: CutSpec<R>>(
         deputy_depth: 0,
     };
     let asked = |a: &R::Id, b: &R::Id| -> Result<bool, R::Id> { Ok(past(a, b)) };
-    let me = held.last().copied().ok_or("no_root_read")?;
+    let me = held.last().copied().ok_or(RootReadingWhy::NoRootRead)?;
     match crate::standing::owner_of(me, &index, &held, &asked, &grant) {
         Ok(Ok(_)) => Ok(()),
-        Ok(Err(why)) => Err(why.as_str()),
-        Err(_) => Err("cited_binding_not_held"),
+        Ok(Err(why)) => Err(RootReadingWhy::Owner(why)),
+        Err(_) => Err(RootReadingWhy::CitedBindingNotHeld),
+    }
+}
+
+/// [`root_reading_why`] as the token string: one reading, two shapes.
+#[deprecated(note = "use root_reading_why: one reading, typed")]
+pub fn root_reading<R: SeatRow, S: CutSpec<R>>(
+    spec: &S,
+    r: &R,
+    rows: &[&R],
+    past: &dyn Fn(&R::Id, &R::Id) -> bool,
+) -> Result<(), &'static str> {
+    root_reading_why(spec, r, rows, past).map_err(RootReadingWhy::as_str)
+}
+
+/// Why a `Conf::Root` offer is not the seat a root grant gives ([`root_reading_why`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RootReadingWhy {
+    /// `no_root_read`: no trust root is read, so it seats nothing. The crate's own word; the text states it in words.
+    NoRootRead,
+    /// `acceptance_other_grantee` (CC 3.1.2.1): the acceptance is to another key than the grant's grantee.
+    AcceptanceOtherGrantee,
+    /// `cited_binding_not_held`: a binding the acceptance cites is not held: a wait. The crate's own word.
+    CitedBindingNotHeld,
+    /// The trust root's reason for the grant ([`crate::root::RootView::seat_grant`]): a token of [`crate::root::Why`], or the host's own.
+    Grant(crate::root::Reason),
+    /// The standing reading's answer: `acceptance_by_grantee`, `acceptance_other_binding`, `owner_binding_other_key`,
+    /// `acceptance_not_by_owner`, ... (CC 3.1.2.1).
+    Owner(crate::standing::Nobody),
+}
+
+impl RootReadingWhy {
+    /// The token.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            RootReadingWhy::NoRootRead => "no_root_read",
+            RootReadingWhy::AcceptanceOtherGrantee => "acceptance_other_grantee", // CC 3.1.2.1
+            RootReadingWhy::CitedBindingNotHeld => "cited_binding_not_held",
+            RootReadingWhy::Grant(r) => r,
+            RootReadingWhy::Owner(n) => n.as_str(),
+        }
     }
 }
 
 /// Whether a `Conf::Root` offer `r` is the seat a root grant gives ([`root_reading`]: it seats only where the
 /// acceptance reads as the owner's).
 fn root_seat<R: SeatRow, S: CutSpec<R>>(spec: &S, r: &R, rows: &[&R], past: &dyn Fn(&R::Id, &R::Id) -> bool) -> bool {
-    root_reading(spec, r, rows, past).is_ok()
+    root_reading_why(spec, r, rows, past).is_ok()
 }
 
 /// The duty that authorises a duty holder's lone act against a key or content (CC 4.5.5; CC 3.1.9.2): `slash` for a
@@ -4027,12 +4111,22 @@ fn overseer_cut<R: SeatRow>(
 /// room; the key's identity type includes `user` and excludes `node` (both by [`crate::root::RootView`]); the
 /// widening is signed by the key the grant names; only while stalled; one founder seat, and nothing else changed.
 /// With no trust root read: `stalled_recovery_needs_bundle`, undecided.
+pub fn recovery_verdict_why<R: SeatRow, S: CutSpec<R>>(
+    p: &Past<'_, '_, R>,
+    law: &SeatLaw,
+    spec: &S,
+) -> Result<(), RecoveryWhy> {
+    recovery_judged(p, law, spec).map_err(|(why, _)| why)
+}
+
+/// [`recovery_verdict_why`] as the token string: one reading, two shapes.
+#[deprecated(note = "use recovery_verdict_why: one reading, typed")]
 pub fn recovery_verdict<R: SeatRow, S: CutSpec<R>>(
     p: &Past<'_, '_, R>,
     law: &SeatLaw,
     spec: &S,
 ) -> Result<(), &'static str> {
-    recovery_judged(p, law, spec).map_err(|(why, _)| why)
+    recovery_verdict_why(p, law, spec).map_err(RecoveryWhy::as_str)
 }
 
 /// [`recovery_verdict`], with the row a refusal waits on: with no trust root read, the grant a stalled widening
@@ -4042,36 +4136,36 @@ fn recovery_judged<R: SeatRow, S: CutSpec<R>>(
     p: &Past<'_, '_, R>,
     law: &SeatLaw,
     spec: &S,
-) -> Result<(), (&'static str, Option<R::Id>)> {
+) -> Result<(), (RecoveryWhy, Option<R::Id>)> {
     let Some(view) = spec.trust_root() else {
-        return Err(("stalled_recovery_needs_bundle", stalled_recovery_waits(p, law, spec).map(|w| w.0)));
+        return Err((RecoveryWhy::NeedsBundle, stalled_recovery_waits(p, law, spec).map(|w| w.0)));
     };
     let r = p.row();
-    let Some(obj) = r.obj() else { return Err(("not_a_recovery", None)) };
+    let Some(obj) = r.obj() else { return Err((RecoveryWhy::NotARecovery, None)) };
     let get = |i: &R::Id| p.get(i);
     if r.seat_kind() != SeatKind::Offer
         || r.scope().is_none_or(|s| s.as_ref() != "founder")
         || kind_of(law, &get, &obj) != Some(CommunityKind::Infrastructure)
     {
-        return Err(("not_a_recovery", None));
+        return Err((RecoveryWhy::NotARecovery, None));
     }
-    let Some(rec) = protocol_record(p, law, spec, &obj) else { return Err(("not_a_recovery", None)) };
+    let Some(rec) = protocol_record(p, law, spec, &obj) else { return Err((RecoveryWhy::NotARecovery, None)) };
     let Some(RoomProtocol::Quorum(m, _)) =
         rec.consensus_protocol().and_then(|w| RoomProtocol::parse_in(w.as_ref(), true))
     else {
-        return Err(("not_a_recovery", None));
+        return Err((RecoveryWhy::NotARecovery, None));
     };
     if r.to().len() != 1 || r.consensus_protocol().is_some() || !r.cosigners().is_empty() {
-        return Err(("recovery_changes_more", None));
+        return Err((RecoveryWhy::ChangesMore, None));
     }
     let founders = founders_at(p, law, spec).len() as u64;
     if founders > m {
-        return Err(("not_stalled", None));
+        return Err((RecoveryWhy::NotStalled, None));
     }
-    let Some(gid) = r.bundle() else { return Err(("not_a_recovery", None)) };
-    let named = view.recovery_grant(gid, &obj).map_err(|why| (why, view.waits_on(gid)))?;
+    let Some(gid) = r.bundle() else { return Err((RecoveryWhy::NotARecovery, None)) };
+    let named = view.recovery_grant(gid, &obj).map_err(|why| (RecoveryWhy::Grant(why), view.waits_on(gid)))?;
     if r.to()[0] != named || *r.signer() != named {
-        return Err(("not_signed_by_named_key", None));
+        return Err((RecoveryWhy::NotSignedByNamedKey, None));
     }
     Ok(())
 }
