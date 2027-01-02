@@ -52,7 +52,7 @@ const LISTED: &[(&str, &str, &str)] = &[
     ("seat.rs", "own_key_live", "whether a key that two lists hold is live: about the lists"),
     ("seat.rs", "lists_holding", "about the lists"),
     ("seat.rs", "listed_by", "about the lists"),
-    ("seat.rs", "person_keys", "a person's keys: about the lists"),
+    ("seat.rs", "person_keys_for", "a person's keys, for a reader or for none: about the lists"),
     (
         "seat.rs",
         "room_key_recipients",
@@ -87,6 +87,11 @@ const LISTED: &[(&str, &str, &str)] = &[
 
 /// The calls of [`BY_HAND`] in `text`, by the function they stand in. Comments and the unit tests at the end of a file are no code of it.
 fn calls(text: &str) -> BTreeMap<String, Vec<String>> {
+    calls_of(text, BY_HAND)
+}
+
+/// The calls of `needles` in `text`, by the function they stand in (as [`calls`]).
+fn calls_of(text: &str, needles: &[&str]) -> BTreeMap<String, Vec<String>> {
     let mut out: BTreeMap<String, Vec<String>> = BTreeMap::new();
     let mut at = String::from("(none)");
     for line in text.lines() {
@@ -104,7 +109,7 @@ fn calls(text: &str) -> BTreeMap<String, Vec<String>> {
         if let Some(rest) = head.strip_prefix("fn ") {
             at = rest.chars().take_while(|c| c.is_alphanumeric() || *c == '_').collect();
         }
-        for h in BY_HAND {
+        for h in needles {
             // (the function's own definition is no call of it)
             if code.contains(h)
                 && !head.starts_with(&format!("fn {h}"))
@@ -203,4 +208,44 @@ fn a_wrapping_spec_names_every_method_of_the_trait() {
 fn a_method_left_to_the_default_is_found() {
     let text = "pub trait CutSpec<R> {\n    fn a(&self);\n    fn b(&self) {\n    }\n}\nimpl<R, S: CutSpec<R>> CutSpec<R> for Wrap<'_, S> {\n    fn a(&self) {\n    }\n}\n";
     assert_eq!(unforwarded(text), ["Wrap: b"]);
+}
+
+/// What asks a person's keys and states no reader (`models/causal_kernel/READER_KEYS.md`, CC 3.3.6.4): each is asked of the lists as the rows alone give them, with its reason. A place that
+/// asks a person's keys for a reader's own surface states the reader (`person_keys_for`, `Persons::over_read`).
+const READER_UNSTATED: &[(&str, &str, &str)] = &[
+    ("kept_tests.rs", "read_lists", "a test's own reading of the lists, no reader's surface"),
+    ("kept_tests.rs", "the_cases_of_the_fixtures_are_read_the_same_kept_or_not", "the same"),
+    ("mls.rs", "refusals_in", "the keys a room's own places name: the room's lists, as the rows give them"),
+    ("mls.rs", "committer_duty", "a device of a person in the door's own past: the lists, as the rows give them"),
+    ("refused_peer.rs", "admission_peers", "who a refusal is owed to: delivery, read over every list ever held"),
+    ("refused_peer.rs", "devices_of", "who a refusal is owed to: delivery"),
+    ("refused_peer.rs", "compute_n_keys", "who a refusal is owed to: delivery"),
+    ("refused_peer_gather.rs", "unreadable_wait", "who a refusal is owed to: delivery"),
+    ("seat.rs", "single_acts_void", "the keys of a person in a count of acts: a count (READER_KEYS.md, Asked)"),
+    ("seat.rs", "room_key_recipients", "who is given a room's key: a count of the room (READER_KEYS.md, Asked)"),
+    ("seat.rs", "linked_keys", "what links an identity's keys: about the lists"),
+    ("seat/vote.rs", "keys_standing", "the keys a person's count stands on: a count (READER_KEYS.md, Asked)"),
+];
+
+#[test]
+fn a_persons_keys_asked_with_no_reader_are_listed() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let (mut files, mut problems, mut used) = (Vec::new(), Vec::new(), Vec::new());
+    sources(&root, &mut files);
+    files.sort();
+    for f in &files {
+        let name = f.strip_prefix(&root).unwrap().to_string_lossy().replace('\\', "/");
+        for (func, what) in calls_of(&std::fs::read_to_string(f).unwrap(), &["person_keys("]) {
+            match READER_UNSTATED.iter().position(|(file, x, _)| *file == name && *x == func) {
+                Some(i) => used.push(i),
+                None => problems.push(format!("{name}: {func} asks a person's keys with no reader ({})", what.join(" "))),
+            }
+        }
+    }
+    for (i, (file, func, _)) in READER_UNSTATED.iter().enumerate() {
+        if !used.contains(&i) {
+            problems.push(format!("{file}: {func} is on the list and makes no such call"));
+        }
+    }
+    assert!(problems.is_empty(), "{} problems:\n{}", problems.len(), problems.join("\n"));
 }

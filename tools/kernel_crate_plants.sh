@@ -4834,6 +4834,16 @@ plant "one list: who is given a room's key is read by parts" src/seat.rs '    le
 plant "one list: a node the owner's allow list does not name is given the key" src/seat.rs '        nodes.retain(|n| allows(n, room));' '        let _ = &allows;'
 plant "one list: the agents on a node that serves self are given every room's key" src/seat.rs 'if let (Some(agents_on), true) = (agents_on, own_room) {' 'if let (Some(agents_on), true) = (agents_on, true) {'
 plant "one list: a leaf's device is read in every place" src/mls.rs 'seat::person_keys(c, law, spec, m, &seat::room_place(c, law, room))' 'seat::person_keys(c, law, spec, m, &seat::Place::Any)'
+# which keys are a person's, read for a reader (READER_KEYS.md, CIRISKernel#232; tests/key_person.rs)
+plant "reader keys: a person's keys read for a reader keep the changes void for it" src/seat.rs 'let rows: Vec<&R> = c.cs().iter().map(|&q| c.g.row(q)).filter(|q| !void.contains(q.id())).collect();' 'let rows: Vec<&R> = c.cs().iter().map(|&q| c.g.row(q)).collect();'
+plant "reader keys: the persons read for a reader keep the changes void for it" src/seat.rs "let rows: Vec<&'r R> = c.cs().iter().map(|&q| c.g.row(q)).filter(|q| !void.contains(q.id())).collect();" "let rows: Vec<&'r R> = c.cs().iter().map(|&q| c.g.row(q)).collect();"
+plant "reader keys: the changes void for a reader are read for no reader" src/seat.rs '        Some(own),
+        |_| true,
+        |_| false,
+        &|a: usize| ack_void(c, law, spec, a, None),' '        None,
+        |_| true,
+        |_| false,
+        &|a: usize| ack_void(c, law, spec, a, None),'
 
 if [ "$n" -eq 1 ]; then
   echo "ciris-kernel plants: $caught of $total caught"

@@ -3402,3 +3402,12 @@ What to ask: `seat::agent_keys_at_row(law, rows, a, rid, person)` says which key
 **The persons read an added key at the row asked about** (`Persons::of_row` is given the row): an end the reader holds beside it (`CutSpec::held_agent_ends`) that names the row in `trusted_through` holds it good, as the model answers.
 
 Not decided here: what a host does with an added key's content (it is given to a live key only), the order of two adds that do not know of each other (both are named), and a former owner's rows after a change of owner (part 3 of the page).
+
+## Which keys are a person's, read for a reader (`seat::person_keys_for`, `Persons::over_read`): what a host states
+
+CC 3.3.6.4: "A node acknowledges a change of a key roster once it is in force for that node"; a change that names an earlier head "moves no reader that has acknowledged a later bind". The rules page is `models/causal_kernel/READER_KEYS.md`.
+
+- **The fact a host states**: the reader's key, `reader: Option<&R::Key>`, the last argument of `seat::person_keys_for(c, law, spec, person, place, reader)` and of `Persons::over_read(c, law, spec, obj, kv, place, reader)`. It is the key whose own signed rows acknowledge the changes in their past (the same key `Seats::new` takes as `own`). The default is `None`: the answer is then `seat::person_keys`' of today, exactly (`person_keys` is `person_keys_for` with `None`). Nothing to compile changes for a host that states none.
+- **Which stored answers change**: none for a host that states no reader. For a host that states a reader, a key a change adds to a list stops being the person's when that change is void for the reader by its line (it names an earlier head and the reader has acknowledged a later one), and a key that change removes stays. A reader with no rows of its own, or none that acknowledge a later change, reads the answer of today.
+- **The one reading**: the changes void for a reader are `seat::reader_void` (the one the roster for a reader, `seat::for_reader`, asks too). A place that maps a key to a person for a reader's own surface asks `person_keys_for` or `Persons::over_read`, no second function; `tests/one_reading.rs` lists every caller of `person_keys(` that states no reader, with its reason.
+- **Counts are not read for a reader.** Whose acknowledgements read a key's person in a count of a room is a question for the Constitution (`READER_KEYS.md`, "Asked"); a count reads the lists one way for every reader until it is answered.
