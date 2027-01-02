@@ -131,3 +131,37 @@ A private room (P01 to P15): the same core cases; the deputy is an agent's room 
 7. A holder's lone act whose own key was revoked with the revocation in its past: concluded and out of force, or not concluded? The model says not concluded, the crate says concluded and out of force (A70h); no text sentence found that says which.
 8. Does a deputy's act need its public room's announcement of the deputy key? "a joiner's acceptance counts only from a key whose occurrence sits on a node with a live federation-scope owner-binding" (CC 4.4.3.6) speaks of joiners of a seat. Built: no (U01, U04).
 9. May M release an act its deputy made (a release is "the withholding holder's supersedes of its own withhold")? Not built; M's release of the agent's withhold concludes nothing as its signer differs.
+
+## An agent as a holder
+
+`check_agent_holder.py` (73 cases, each in every arrival order and each room kind: H for an ordinary room, HP private, HU public; the crate replays them: `tests/agent_holder.rs`, fixture `agent_holder.json`). The agent AG has its own record and an owner O (`o9`, no member of the room); the room has seated AG as an `agent`.
+
+| rule | sentence (CC 4.5.4, read at `rc26` `88705e2`) | cases |
+|---|---|---|
+| 1. An agent holds a duty seat "by its own statement and its owner's signature". The owner signs the conferral, or the agent's own acceptance of it. The holders confer: the lone holder alone, otherwise by the holders' count, both with the agent's own acceptance. | "An agent's key MAY hold a duty, by its own statement and its owner's signature." "Every conferral carries the new holder's own acceptance. ... An agent's key accepts a conferred seat as any delegate does." | H01 to H07 |
+| 2. Without the owner's signature, without the agent's acceptance, or without an agent seat: nothing. | "The membership condition of its duty seat is its agent seat." | H03 to H05 |
+| 3. Its lone act counts and is in force on its own seat: a quarantine, a slashing verdict, a takedown, a content withhold, a keep. An agent with no conferral: nothing. | "An agent's act under a duty it holds is read wherever one holder's act resolves the matter." | H01, H20 to H26 |
+| 4. It is no voice of a conferral, a withdrawal, a recall or a lift. A person beside it is the lone holder and confers alone; the agent's conferral of a seat seats nobody. | "It is no voice in a conferral, a withdrawal, a recall or a lift. So a person who holds a duty beside an agent's key is the lone holder of it, and confers and withdraws alone." | H08 to H10 |
+| 5. It does not keep a room from locking (the model counts persons only; see Asked 1). | "no duty holder left" (CC 4.5.13) | H11 |
+| 6. Ends: the owner's binding withdrawn; the agent's key revoked; the agent's own withdrawal of its seat (and the duty seat with it); a moderator's lone removal of its key (the membership condition); the seat's own stated end. An act with the end in its past: nothing; concurrent: counts. | "An agent's withdrawal of its own seat ends it, and with it the duty seats in its past."; "the duty seat stands while that binding does" (model comment; not a sentence of `rc26`) | H12 to H19 |
+
+The three room kinds read alike: every case gives the same answer in an ordinary, a private and a public room. In a public room the agent's seat (and so the duty seat) needs the door: an announced key (HU cases), and HU90 shows that an unannounced key's seat is refused and its conferral finds no agent seat.
+
+### What the lone conferral that did not conclude was
+
+My construction. A lone holder's conferral is a row of `conf` `self` that the new holder cosigns ("A lone duty holder confers alone"); I had written `conf` `seat` with no head, a shape that concludes nobody's seat, a person's too. Built as the text says, it concludes (H01).
+
+### Asked (holder)
+
+1. Does an agent that holds a duty seat keep its room from locking? "A community with no duty holder left locks" (CC 4.5.13) against "An agent's key MAY hold a duty". The model (`no_duty_holder`: "the agents apart") and now the crate say the room locks. Built: locked (H11).
+2. A person's or an agent's lone act whose holder's seat states its own end, with the held row and the landing in the act's past: the model concludes nothing for the act; the crate concludes it and reads the seat as ended (`stands` agrees). The sentence "Until that landing the seat stands for every row, and the landing is an end read at the head it names" (CC 4.5.13, as quoted in the model) seems to say the act counts "at the head it names". Built: the model's reading; the crate differs on the act's own conclusion (H17, H19 are compared by `stands` and not by the act's row).
+3. An owner in a minor band (issue 105): a binding whose owner is placed in a minor band counts for nothing. Not built here (it needs the age model's rows in a seat scene). Would the duty seat of an agent stand while its owner is so placed?
+4. The owner leaves the room (an owner who is a member resigns): does the agent's duty seat end? Not built; the text does not say.
+5. Is an agent a candidate of the moderator election? "every member a candidate" and an agent is on the roster, no member: read as no. Not built here; the deputy case A34 shows an agent's ballot is not counted.
+6. The owner's signature sits "on the conferral or on the agent's acceptance" in the model (`carriers`); the sentence at `rc26` says only "an agent's acceptance, which its owner signs". Both are built (H01, H02).
+7. Does the `adult` statement touch these cases? No: it is stated by a person's acceptance and "neither does an agent's acceptance" state it; no case here has a person accept a duty seat except the person-holder comparison H19 (a person accepting by cosigning). Those would need the statement once that lane lands.
+
+### Mended in the crate
+
+- A holder's own revoked key (a lone act by a key that revoked itself with the revocation in the act's past) concluded in the crate and not in the model. `seat::holder_or_deputy` now refuses it (the same reading for a holder as for a deputy); this settles the deputy page's Asked 7: the model's answer stands, and the crate agrees.
+- The test wrapper `ElectCut` now passes `joiner_nodes` on (a public room's door reads under it). No existing case changed: the suite is unchanged by it.

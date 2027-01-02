@@ -4466,8 +4466,18 @@ plant 'agent deputy: a deputy'\''s edge is re-counted on growth' src/seat.rs '  
 plant 'agent deputy: a deputy'\''s act stands on its own signer'\''s seat, not its delegator'\''s (force)' src/seat.rs 'let who_k: R::Key = deputy_top_signer(law, by, xr).unwrap_or_else(|| xr.signer().clone());' 'let who_k: R::Key = xr.signer().clone();'
 plant 'agent deputy: a deputy'\''s release is cut by its own signer'\''s end, not its delegator'\''s' src/seat.rs 'let who = deputy_top_signer(law, by, r).unwrap_or_else(|| r.signer().clone());' 'let who = r.signer().clone();'
 plant 'agent deputy: a deputy'\''s keep stands on its own signer'\''s seat' src/seat.rs 'let signer = deputy_top_signer(law, &by, r).unwrap_or_else(|| r.signer().clone());' 'let signer = r.signer().clone();'
-plant 'agent deputy: a revoked deputy key still acts' src/seat.rs '            && !e.revocation_spares(r, true)' '            && false'
 plant 'agent deputy: a deputy'\''s act opens no window' src/window.rs '&& seat::deputy_act_counts(p, law, spec, r, &obj, r.head(), scope, None)' '&& false'
+
+# an agent's key as a holder of a duty seat (tests/agent_holder.rs)
+plant "agent holder: a holder's key revoked by itself still acts" src/seat.rs '            && !e.revocation_spares(r, true)
+    }) {
+        return false;
+    }
+    lone_holder(' '            && false
+    }) {
+        return false;
+    }
+    lone_holder('
 
 if [ "$n" -eq 1 ]; then
   echo "ciris-kernel plants: $caught of $total caught"

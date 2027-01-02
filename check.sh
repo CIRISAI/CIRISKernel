@@ -235,6 +235,7 @@ step "check_lock_windows (any other window of a locked room)" lockwin python3 -I
 step "check_counted_voice (a met count is final against its members)" countvoice python3 -I models/causal_kernel/check_counted_voice.py
 step "check_deputy_act (a deputy's act counts under its seat)" deputyact python3 -I models/causal_kernel/check_deputy_act.py
 step "check_agent_deputy (an agent as a moderator's deputy: an ordinary, a private and a public room)" agentdeputy python3 -I models/causal_kernel/check_agent_deputy.py
+step "check_agent_holder (an agent's key as a holder of a duty seat: an ordinary, a private and a public room)" agentholder python3 -I models/causal_kernel/check_agent_holder.py
 step "check_stepdown (a second guardian steps down)" stepdown python3 -I models/causal_kernel/check_stepdown.py
 step "check_lock_worlds (ordinary rosters, locked)" lockwld python3 -I models/causal_kernel/check_lock_worlds.py
 step "poll_count (the count of a choice)"  pollcount python3 -I models/causal_kernel/poll_count.py
