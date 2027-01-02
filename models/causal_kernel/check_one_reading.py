@@ -9,6 +9,9 @@ It reads the SOURCE of the model and fails where
      list gave the key that place, unless the row's past has the eviction that ends it", CC 4.5.4), so no code compares it with a person's key by itself; the ones that
      do ask `seat_person`.
 
+  4. an election's answer is read over the concluded rows directly: each function of ELECTION_READERS must ask `taken` (the one set of changes the room's roster takes for
+     every reader, CIRISKernel#245), and `election_now` may name `S.Cs` only as the argument of `taken`.
+
     python3 -I check_one_reading.py      exit 1 on any call that is neither
 """
 import ast, os, sys
@@ -101,8 +104,52 @@ def seat_key_reads(path):
     return out
 
 
+def signer_reads(tree, name):
+    """How many times the function `name` reads the signer of the acting row: `r["signer"]`."""
+    out = 0
+    for n in ast.walk(tree):
+        if isinstance(n, ast.FunctionDef) and n.name == name:
+            out += sum(1 for m in ast.walk(n) if isinstance(m, ast.Subscript) and isinstance(m.slice, ast.Constant) and m.slice.value == "signer"
+                       and isinstance(m.value, ast.Name) and m.value.id == "r")
+    return out
+
+
+def consent_problems():
+    """An agent's consent is read for THE AGENT THE SIGNER SIGNS AS at the row (agent_consent.signs_as, by seat.agent_counts; CC 3.3.6 "What an added key signs"), never for the
+    signing key: acts_under reads r["signer"] once (the key that is no added key) and asks signs_as. The control: a function that reads it twice is found."""
+    tree = ast.parse(open(os.path.join(HERE, "agent_consent.py")).read())
+    out = []
+    if signer_reads(tree, "acts_under") != 1: out.append("agent_consent.acts_under reads the signer of the row beside the one answer of whose the row is")
+    if "signs_as(S, r)" not in open(os.path.join(HERE, "agent_consent.py")).read(): out.append("agent_consent.acts_under no longer asks signs_as")
+    if signer_reads(ast.parse('def acts_under(S, rid):\n    k = r["signer"]\n    j = r["signer"]\n'), "acts_under") != 2: out.append("the control (a consent read for the signer) is not found")
+    return out
+
+
+# the functions that read an election over a set of rows, each of which reads it over `taken(rows)`
+ELECTION_READERS = ("election_now", "election_id", "acceptance_view", "_valid_acceptance", "no_duty_holder")
+
+
+def election_reads(path):
+    """Problems of rule 4 in `path`'s source."""
+    tree = ast.parse(open(path).read())
+    bad, fns = [], {n.name: n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef)}
+    for name in ELECTION_READERS:
+        fn = fns.get(name)
+        if fn is None: bad.append("%s: no function %s" % (os.path.basename(path), name)); continue
+        if not any(isinstance(c, ast.Call) and getattr(c.func, "id", None) == "taken" or (
+                isinstance(c, ast.Call) and getattr(c.func, "id", None) == "seats_of" and any(isinstance(a, ast.Call) and getattr(a.func, "id", None) == "taken" for a in c.args))
+                   for c in ast.walk(fn)):
+            bad.append("seat.py: %s reads an election's rows and does not ask `taken`" % name)
+    now = fns.get("election_now")
+    if now is not None:
+        taken_args = {id(x) for c in ast.walk(now) if isinstance(c, ast.Call) and getattr(c.func, "id", None) == "taken" for x in ast.walk(c)}
+        for a in ast.walk(now):
+            if isinstance(a, ast.Attribute) and a.attr == "Cs" and id(a) not in taken_args: bad.append("seat.py:%d election_now reads S.Cs outside `taken`" % a.lineno)
+    return bad
+
+
 def main():
-    bad, seen, n = [], set(), 0
+    bad, seen, n = consent_problems() + election_reads(os.path.join(HERE, "seat.py")), set(), 0
     used = set()
     for f in FILES:
         p = os.path.join(HERE, f)

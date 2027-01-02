@@ -412,6 +412,9 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
         ai: usize,
         p: &[usize],
     ) -> Result<AcceptView<R::Id, R::Key>, ViewStop> {
+        // the acceptance's own past less the changes void by it (`taken`)
+        let taken = self.taken(p);
+        let p = taken.as_slice();
         let a = self.row(ai);
         let (Some(obj), Some(e)) = (a.obj(), a.election_id()) else { return Err(ViewStop::NoId) };
         if a.to().len() != 1 || self.community(p, &obj).is_none() {
@@ -539,6 +542,9 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
         obj: &crate::seat::ObjOf<R>,
     ) -> Result<ElectionNow<R::Id, R::Key>, NoElection> {
         let g = &self.c.g;
+        // the changes the room's roster takes for every reader (`taken`): the one set
+        let taken = self.taken(p);
+        let p = taken.as_slice();
         let Some(gi) = self.community(p, obj) else { return Err(NoElection::NoCommunity) };
         if !self.no_duty_holder(p, obj) {
             return Err(NoElection::NotLocked);
@@ -695,7 +701,9 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
         if early {
             // the electorate for the early close is also read from the newest heads among the rows the reader holds: a person of that
             // roster the acceptance's head leaves out must have a counted ballot in its set too (else its landing is needed)
-            let rn: Vec<usize> = rows.iter().copied().filter(|&q| !is_election(self.law, self.row(q))).collect();
+            // (the changes the room's roster takes, `taken`: a void change names no head here, as in the answer)
+            let rn: Vec<usize> =
+                self.taken(rows).into_iter().filter(|&q| !is_election(self.law, self.row(q))).collect();
             let by: BTreeMap<&R::Id, &R> = rn.iter().map(|&q| (self.row(q).id(), self.row(q))).collect();
             let declared = crate::seat::declared(&by, &obj);
             let chg: Vec<usize> = rn

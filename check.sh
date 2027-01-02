@@ -99,7 +99,7 @@ shard_set heads \
 # models_a: the old steps took 2637 s on the runner (44 min); the 9 m_* steps are new: on the build box they took 40 s
 # (admission), 113 s (blob), 255 s (commit) and under 3 s each for the rest; not yet timed on the runner.
 shard_set models_a \
-  tla rchange keyview key_end trustrows election roomkey selfline winrows lean elnow devlinks two fold \
+  tla rchange keyview key_end trustrows election roomkey selfline winrows lean elnow elvoid devlinks two fold \
   epoch root keeps polspec cosignend rkvec tassent rootdescent targets retain nextnames keyplane \
   m_admission m_blind m_blob m_claims m_commit m_config m_consent_state m_copy m_erasure m_offered_again m_row_shape m_session m_owed tokenreasons m_agent_keys m_agent_keys_seat m_agent_keys_rooms m_agent_owner_row \
   meshconfig publicrooms publicdoor agebands reftokens relays link filebytes keyplanerules mailbox
@@ -216,6 +216,7 @@ step "check_ranked (ranked choice)"       ranked    python3 -I models/causal_ker
 step "check_election (the count, the id, the lock)" election  python3 -I models/causal_kernel/check_election.py
 step "check_election_close (windows, which stands)" elclose python3 -I models/causal_kernel/check_election_close.py
 step "check_election_now (as it stands)"    elnow     python3 -I models/causal_kernel/check_election_now.py
+step "check_election_void (the election read over the changes the roster takes)"    elvoid    python3 -I models/causal_kernel/check_election_void.py
 step "check_reader_alike (the election and the lock read alike for every reader)" readeralike python3 -I models/causal_kernel/check_reader_alike.py
 step "check_lock_shortcut (the lock's shortcut, read both ways)" lockshort python3 -I models/causal_kernel/check_lock_shortcut.py
 step "check_election_rows (the author's model)" elrows  python3 -I models/causal_kernel/check_election_rows.py

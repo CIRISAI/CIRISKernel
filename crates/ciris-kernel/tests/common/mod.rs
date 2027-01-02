@@ -1502,6 +1502,10 @@ pub struct ElectCut;
 impl CutSpec<TRow> for ElectCut {
     type Slot = J;
     type Say = J;
+    // the ends the reader holds beside a row (an agent's added key, K4): delegated, as every method is
+    fn held_agent_ends(&self) -> &[TRow] {
+        DictCut.held_agent_ends()
+    }
     // the host's facts of a joiner's key (a public room's door): delegated as every method is, or a room read under this wrapper asks the door of nobody
     fn joiner_nodes(&self, key: &String) -> Vec<ciris_kernel::public_rooms::JoinerNode> {
         DictCut.joiner_nodes(key)

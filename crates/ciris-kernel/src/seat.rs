@@ -14492,11 +14492,22 @@ fn roster_void<R: SeatRow, S: CutSpec<R>>(
     spec: &S,
     reader: Option<&BTreeSet<R::Id>>,
 ) -> BTreeSet<usize> {
-    let hm = head_map(law, c.cs().iter().map(|&i| c.g.row(i)));
-    let objs: BTreeSet<ObjOf<R>> = c
-        .cs()
+    roster_void_over(&c.g, c.cs(), law, spec, reader)
+}
+
+/// [`roster_void`] over the concluded rows `cs` of `g` (indices, ascending): what an election's answer is read without (`vote::Ctx::taken`), the changes
+/// void by the rows' own past, the same for every reader. `seat.py` `_void_of`.
+pub(crate) fn roster_void_over<R: SeatRow, S: CutSpec<R>>(
+    g: &Graph<'_, R>,
+    cs: &[usize],
+    law: &SeatLaw,
+    spec: &S,
+    reader: Option<&BTreeSet<R::Id>>,
+) -> BTreeSet<usize> {
+    let hm = head_map(law, cs.iter().map(|&i| g.row(i)));
+    let objs: BTreeSet<ObjOf<R>> = cs
         .iter()
-        .filter_map(|&i| LineSpec::<R>::counted_act(&SeatLine, c.g.row(i)).map(|(o, _)| alias_obj(&hm, o)))
+        .filter_map(|&i| LineSpec::<R>::counted_act(&SeatLine, g.row(i)).map(|(o, _)| alias_obj(&hm, o)))
         .collect();
     let cache = MembersAt::<R>::default();
     if let Some(rv) = reader {
@@ -14504,8 +14515,8 @@ fn roster_void<R: SeatRow, S: CutSpec<R>>(
     }
     let mut out = BTreeSet::new();
     for obj in &objs {
-        for id in void_changes_in(&c.g, c.cs(), obj, law, spec, Some(&cache)) {
-            if let Some(i) = c.g.idx(&id) {
+        for id in void_changes_in(g, cs, obj, law, spec, Some(&cache)) {
+            if let Some(i) = g.idx(&id) {
                 out.insert(i);
             }
         }

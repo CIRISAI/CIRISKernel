@@ -10,6 +10,10 @@
 #
 # PLANTS_SINCE=<ref> runs only the plants that are new or changed since that commit or tag (tools/kernel_plants_since.py): what
 # a release has to show again. The shards are of those.
+#
+# PLANTS_ONLY_FILE=<path> runs only the plants named in that file, one name a line, exact (a run that was cut off is finished with the names
+# it did not reach). It fills the same list PLANTS_SINCE fills, so setting both is an error. A name in the file that no plant has is an error
+# at the end ("named but not in the script: ..."), so a typo cannot read as a pass. The summary line stays the last line.
 set -u
 root="$(cd "$(dirname "$0")/.." && pwd)"
 work="$(mktemp -d)"
@@ -28,12 +32,23 @@ k="${shard%/*}"; n="${shard#*/}"
 case "$k$n" in *[!0-9]*|"") echo "PLANTS_SHARD=$shard: want k/n"; exit 1 ;; esac
 [ "$n" -ge 1 ] && [ "$k" -ge 1 ] && [ "$k" -le "$n" ] || { echo "PLANTS_SHARD=$shard: want 1 <= k <= n"; exit 1; }
 only=""
+if [ -n "${PLANTS_SINCE:-}" ] && [ -n "${PLANTS_ONLY_FILE:-}" ]; then
+  echo "PLANTS_SINCE and PLANTS_ONLY_FILE are both set: name one list of plants, not two"
+  exit 1
+fi
+if [ -n "${PLANTS_ONLY_FILE:-}" ]; then
+  [ -f "$PLANTS_ONLY_FILE" ] || { echo "PLANTS_ONLY_FILE=$PLANTS_ONLY_FILE: no such file"; exit 1; }
+  only="$work/only"
+  grep -v '^$' "$PLANTS_ONLY_FILE" > "$only"
+  echo "plants named in $PLANTS_ONLY_FILE: $(wc -l < "$only")"
+fi
+names="$work/names"; : > "$names"
 if [ -n "${PLANTS_SINCE:-}" ]; then
   only="$work/only"
   python3 -I "$root/tools/kernel_plants_since.py" "$PLANTS_SINCE" > "$only" || exit 1
   echo "plants new or changed since $PLANTS_SINCE: $(wc -l < "$only")"
 fi
-listed() { [ -z "$only" ] || grep -Fxq -- "$1" "$only"; }  # true for a plant this run is asked for
+listed() { printf '%s\n' "$1" >> "$names"; [ -z "$only" ] || grep -Fxq -- "$1" "$only"; }  # true for a plant this run is asked for
 mine() {  # true when the next plant in the list belongs to this shard
   seen=$((seen + 1))
   [ $(( (seen - 1) % n )) -eq $((k - 1)) ]
@@ -1848,6 +1863,11 @@ plant "takedown: a notice of another room reaches a row" src/withdraws.rs 'if n.
 plant "takedown: a notice reaches no row but the one it names" src/withdraws.rs '(Some(x), Some(s)) if n.obj()' '(Some(x), Some(s)) if false && n.obj()'
 plant "takedown: every digest of the reached row is cut" src/withdraws.rs 'x.commits_to().iter().filter(|d| s.commits_to().contains(d)).cloned().collect()' 'x.commits_to().to_vec()'
 plant "takedown: a basis requires destruction on receipt whatever it is" src/seat.rs '        Some((_, Some(secs))) => Requires::WithholdThenDelete { secs: *secs },' '        Some((_, Some(_))) => Requires::DestroyOnReceipt,'
+# an agent's consent is read for the agent a key signs as at the row (CC 3.3.6 "What an added key signs"; check_agent_consent.py's and check_agent_keys_rooms.py's plants)
+plant "consent: the consent of an agent is read for the signing key" src/agent_consent.rs '        seat::AgentCount::Agent(a) => a,' '        seat::AgentCount::Agent(_) => r.signer().clone(),'
+plant "consent: whose a row is is not asked, the signer is always itself" src/agent_consent.rs '            Some(rows) => seat::agent_counts(self.law, &rows, self.c.g.row(i).id(), &self.person_fn(i)),' '            Some(_) => seat::AgentCount::No,'
+plant "consent: an added key's row waits on nothing" src/agent_consent.rs '        seat::AgentCount::Wait(w) => return ActsUnder::Waits(Missing::Row(w)),' '        seat::AgentCount::Wait(_) => r.signer().clone(),'
+plant "consent: the owner of an added key's agent is the first key's own" src/agent_consent.rs '            *cx.added_owner.borrow_mut() = Some((agent.clone(), i, o));' '            let _ = o;'
 # a count that one person's key alone met (#226; check_single_act.py's plants)
 plant "single act: no count is read as a single act" src/seat.rs 'if !cs.iter().any(|&i| is_key_end(g, g.row(i))) {
         return out;' 'if true || !cs.iter().any(|&i| is_key_end(g, g.row(i))) {
@@ -3959,6 +3979,14 @@ plant "deputy: the consent of an agent's deputy act is asked of its seat (deputy
 plant "deputy: a public room's deputy key need not be announced (deputy_announced_unread)" src/seat.rs '    if deputy_key_announced(spec, &|i: &R::Id| p.get(i), obj, r.signer()).is_err() {' '    if false && deputy_key_announced(spec, &|i: &R::Id| p.get(i), obj, r.signer()).is_err() {'
 plant "public rooms: a seated asker is refused for a row the node does not hold (seated_told_refused)" src/public_rooms.rs '        return if node_serves && asker.seated { Read::NotHeld } else { stranger() };' '        return stranger();'
 plant "public rooms: any asker is told a member's node holds no such row (unseated_told_not_held)" src/public_rooms.rs '        return if node_serves && asker.seated { Read::NotHeld } else { stranger() };' '        return if node_serves { Read::NotHeld } else { stranger() };'
+# CIRISKernel#245: what an election's answer is read over is the changes the room's roster takes for every reader (`Ctx::taken`): the concluded rows less the changes void by their own past
+plant "election: the answer is read over the concluded rows, the void by their own past among them (taken_void_unread)" src/seat/vote.rs '        p.iter().copied().filter(|&q| !self.untaken.contains(self.row(q).id()) && !void.contains(&q)).collect()' '        p.iter().copied().filter(|&q| !self.untaken.contains(self.row(q).id())).collect()'
+plant "election: the heads, the set and the electorate of the answer are read over the concluded rows (now_over_concluded)" src/seat/vote/count.rs '        let taken = self.taken(p);
+        let p = taken.as_slice();
+        let Some(gi) = self.community(p, obj) else { return Err(NoElection::NoCommunity) };' '        let taken = p.to_vec();
+        let p = taken.as_slice();
+        let Some(gi) = self.community(p, obj) else { return Err(NoElection::NoCommunity) };'
+plant "election: the early close reads the concluded rows for the electorate (early_over_concluded)" src/seat/vote/count.rs '                self.taken(rows).into_iter().filter(|&q| !is_election(self.law, self.row(q))).collect();' '                rows.iter().copied().filter(|&q| !is_election(self.law, self.row(q))).collect();'
 plant "deputy: a withdrawn edge counts (deputy_withdrawal_unread)" src/seat.rs '        if acts_for_in(p, law, spec, w.signer(), w.id(), obj, &ends, false, cache) {' '        if false && acts_for_in(p, law, spec, w.signer(), w.id(), obj, &ends, false, cache) {'
 plant "deputy: the seat need not be live at the head (deputy_seat_live_unread)" src/seat.rs '    if !acts_for_in(p, law, spec, top.signer(), r.id(), obj, &holds, false, cache) {' '    if false && !acts_for_in(p, law, spec, top.signer(), r.id(), obj, &holds, false, cache) {'
 # a guardian's step-down (issue 229; models/causal_kernel/check_stepdown.py): the owner's seat is read by the one owner reading and its re-binding rule
@@ -4850,9 +4878,15 @@ plant "name_for: a key on two lists is named by a guess" src/seat.rs '_ => Name:
 plant "name_for: a change held and not concluded is not waited for" src/seat.rs '    if pending {
         return Name::Wait;' '    if false && pending {
         return Name::Wait;'
+missing=0
+if [ -n "${PLANTS_ONLY_FILE:-}" ]; then
+  while IFS= read -r nm; do
+    grep -Fxq -- "$nm" "$names" || { echo "named but not in the script: $nm"; missing=1; }
+  done < "$only"
+fi
 if [ "$n" -eq 1 ]; then
   echo "ciris-kernel plants: $caught of $total caught"
 else
   echo "ciris-kernel plants: $caught of $total caught (shard $k of $n; $seen plants in all)"
 fi
-[ $total -gt 0 ] && [ $caught -eq $total ]
+[ $total -gt 0 ] && [ $caught -eq $total ] && [ $missing -eq 0 ]
