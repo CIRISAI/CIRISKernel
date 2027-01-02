@@ -1589,7 +1589,9 @@ fn main() {
             let rows = device_list(n);
             let c = Concluded::with(Graph::new(rows.iter()), Some(vec![true; rows.len()]));
             let g1 = "g1".to_string();
-            h.run("seat::person_keys/device_list", n, || seat::person_keys(&c, &law, &common::DictCut, &g1, &seat::Place::Any));
+            h.run("seat::person_keys/device_list", n, || {
+                seat::person_keys(&c, &law, &common::DictCut, &g1, &seat::Place::Any)
+            });
         }
     }
 }
