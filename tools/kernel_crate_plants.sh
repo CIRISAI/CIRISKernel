@@ -1538,9 +1538,10 @@ plant "room removals: a list is not looked for by the key it was founded for" sr
                 && q.to()' '            ((q.seat_kind() == SeatKind::Offer && !founding(q)) || q.adds().is_some())
                 && q.to()'
 # caught by: tests/list_memo.rs (the lists read once: the same answers, and no multiplying cost)
-plant "list memo: a landing is kept without the rows it is judged in" src/seat.rs '    rows.sort_unstable();
-    (g.row(i).id().clone(), rows, g.order().to_vec())' '    rows.clear();
-    (g.row(i).id().clone(), rows, g.order().to_vec())'
+# (the view is made by the graph since the kept readings of #203: the same break, in the view every memo key carries)
+plant "list memo: a landing is kept without the rows it is judged in" src/graph.rs '        rows.sort_unstable();
+        let view = Rc::new(View { rows, order: self.order.clone() });' '        rows.clear();
+        let view = Rc::new(View { rows, order: self.order.clone() });'
 plant "list memo: a landing is judged again in every reading" src/seat.rs '    let known = memo.landings.borrow().get(&key).copied();' '    let known: Option<bool> = None;'
 plant "list memo: the spec a landing is judged by is not handed the memo" src/cut.rs '        self.inner.landing_stands_in(c, law, l, self.memo, cut_counts)' '        self.inner.landing_stands(c, law, l, cut_counts)'
 # (a list with removals. No plant drops every kept count: the one-day changes of the test above then take a quarter of an hour to fail)
@@ -2002,8 +2003,8 @@ plant "proposal_state: a proposal past its end is not expired" src/seat.rs '    
 # 0.7.5 R1 to R3: a person's nodes across their devices (check_node_claims.py)
 plant "node claims: a device's claim is read in the binding's own past only" src/seat.rs '        let person = if own.as_ref() == Some(a) {' '        let person = if true {'
 plant "node claims: a removal that does not reach an act takes no authority" src/seat.rs '                && !(is_end(r) && end_reaches(c, q, at))' '                && !is_end(r)'
-plant "node claims: a device's withdrawal of a binding ends it only if it is the author" src/seat.rs '    act_person(c, law, spec, wi, s, kv_of::<R, _>(spec), &skip, false).as_ref() == Some(a)' '    s == a'
-plant "node claims: the owner's revocation of the node key is read by the signer alone" src/seat.rs '            act_person(c, self.law, self.spec, q, qr.signer(), kv_of::<R, _>(self.spec), &|_| false, false).as_ref()' '            Some(qr.signer().clone()).as_ref()'
+plant "node claims: a device's withdrawal of a binding ends it only if it is the author" src/seat.rs '    act_person(c, law, spec, wi, s, spec.key_view(), &skip, false).as_ref() == Some(a)' '    s == a'
+plant "node claims: the owner's revocation of the node key is read by the signer alone" src/seat.rs '            act_person(c, self.law, self.spec, q, qr.signer(), self.spec.key_view(), &|_| false, false).as_ref()' '            Some(qr.signer().clone()).as_ref()'
 plant "node claims: a person with a revoked first key has no live key" src/seat.rs '    cand.iter().any(|k| !crate::key_end::revoked_at(c, k, at))' '    !crate::key_end::revoked_at(c, o, at)'
 plant "node claims: a binding by a key that revoked itself stands" src/seat.rs '        !crate::key_end::revoked_at(c, &x.2, at) || !c.g.idx(&x.1)' '        true || !c.g.idx(&x.1)'
 plant "node claims: a voice's nodes are owned by its first room key alone" src/seat.rs '                    || (g.to().contains(owner) && {' '                    || (false && {'
@@ -2581,7 +2582,7 @@ plant "node claims: a withdrawal of a binding in the rule is not gated by its vo
 # caught by: tests/node_claims.rs (act_link_unwired)
 plant "node claims: a binding's withdrawal at the reader reads the link in the withdrawal's own past alone" src/seat.rs 'let skip = |q: usize| q == wi || c.g.in_past(wi, q);' 'let skip = |q: usize| q == wi || !c.g.in_past(q, wi);'
 # caught by: tests/node_claims.rs (owner_revoked_link_in_past_only)
-plant "node claims: the owner's revocation of the node key reads the link in the revocation's own past alone" src/seat.rs 'act_person(c, self.law, self.spec, q, qr.signer(), kv_of::<R, _>(self.spec), &|_| false, false).as_ref()' 'act_person(c, self.law, self.spec, q, qr.signer(), kv_of::<R, _>(self.spec), &|x: usize| !c.g.in_past(x, q), false).as_ref()'
+plant "node claims: the owner's revocation of the node key reads the link in the revocation's own past alone" src/seat.rs 'act_person(c, self.law, self.spec, q, qr.signer(), self.spec.key_view(), &|_| false, false).as_ref()' 'act_person(c, self.law, self.spec, q, qr.signer(), self.spec.key_view(), &|x: usize| !c.g.in_past(x, q), false).as_ref()'
 plant "removal audience: a removal's proposal is owed nothing beyond its audience" src/audience.rs '        if !live(p.id()) || !pattern(p)' '        if true || !pattern(p)'
 plant "removal audience: the key the proposal names is not owed it" src/audience.rs '        keys.insert(target.clone());' '        let _ = target;'
 plant "removal audience: a held row and a landing are not owed" src/audience.rs 'Some(f) if f == REMOVAL_WINDOW => Some(Over::Window),' 'Some(f) if f == REMOVAL_WINDOW => None,'
