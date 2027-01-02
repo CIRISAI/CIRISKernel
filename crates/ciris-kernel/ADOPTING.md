@@ -3266,3 +3266,35 @@ a filter of the walk's other hops, not a leg of who is a relay. **Three points a
 place in the crate to change: which relay of an owner stays (`onion::owner_keeps`), the layer deal (`onion::layer_of`, with the hash,
 the period's length and its origin, which the host states), and the least owner age (the host's `aged` fact).
 - **An agent's deputy act, in each of the three rooms** (`models/causal_kernel/DEPUTY_ACT.md`, "An agent as a deputy"). In an ordinary room, a private room and a public room the host passes the same things. The edge is a duty-scoped offer by M (`Conf::Seat`) whose `under()` names M's seat row; the agent's own key signs the acceptance; the agent's act is signed by that key and names the edge, the acceptance, the agent's own record and owner-binding, and fills `under_edge()` from `refs.also.under`. Three things to know: (1) where the agent's key is also on a person's device list, its own record must be among the rows the act names, or the key is read as the person's device and the act is the person's; (2) the act is in force on the seat the edge hangs from (`act_in_force`, `keep_counts`, `item_state` read the delegator), so no standing of the agent's own need exist; (3) in a public room the host states facts (`joiner_nodes`) only for a key that takes a seat; a deputy's key that takes none needs none, and a `CutSpec` that wraps another must delegate `joiner_nodes`. In a private room the agent's act names its edge in `refs.also.under` and no owner-binding: that is a node's row.
+
+## What a person owes, and which key is owed which epoch (`epoch::grants_owed`, `owed::owed`): what a host hands in and asks
+
+Rules: `models/causal_kernel/OWED.md`. Lines B53 (Edge) and E52 (Persist) of `EDGE_PATH.md`.
+
+**Which epochs is a live key owed (Edge's `voice_room` and `grant_key`).** Implement `OwedGrant` (an `EpochGrant` that also gives
+`asserted_at` and whether the row `waits` on a row not held) over every held grant row of the room, whoever signed it, concluded or
+not. State the voices seated in the room with their live keys (`VoiceKeys`, read through `seat::person_keys`), the archive mode
+(`Archive::RotateForward` is the default) and `now`. Ask
+`epoch::grants_owed(&rows, &room, &minter, &roster, &targets, archive, now)`. For each (voice, key) asked, in that order, each once:
+`KeyOwed::Owed(epochs)` (ascending; wrap each to the key), or `KeyOwed::Nothing(why)`. `Why::as_str` gives the text's tokens
+`key_grant_recipient_not_seat` and `key_grant_key_not_of_voice`, and the crate's words `minter`, `no_mint`, `holds`, `waits`,
+`rotation_first`, `no_earlier`. Also `rotate` (a rotation of the current mint is due: mint the next epoch, `epoch::next_epoch`, to
+every live key first), `current` and `waits` (rows to read again).
+
+- A key is owed an epoch its voice holds, and the current epoch where no rotation is due. It is owed no epoch it holds, and none whose
+  row waits. It is owed none past the archive window (30 days, `EPOCH_KEY_RETENTION_MS`) except the current.
+- **Host's own, not the kernel's:** at most 256 grants in a pass (no row of the constants table bounds it), the record of grants sent
+  and not yet read (they are no row), the wrap and its bytes, and the counting of waits.
+- Drop Edge's extra epoch for a key held "in the earlier shape", and its grant of the current epoch when a rotation is due (the text
+  says the minter rotates first).
+
+**What a person owes (Persist's `owed_by`).** Build `owed::Facts` (the person's live devices, the places a live binding is addressed
+to, the occurrence rows held, the mints to ask about, and the ids `seat::device_list_owed` gave) and ask `owed::owed(&facts)`: one
+`Owed` with `device_list`, `occurrences` and `epoch_grants`. Sign each `occurrences.owed` row (the person signs; `with` is the device
+whose own voice the row waits for). Wait on `occurrences.waits`. Do each `epoch_grants[..].answer` as above.
+
+- **Stays the host's:** an owner binding for each node to each accepted contact, the seal of an invitation, and the count of a voice's
+  room keys against the person's devices (each device chooses whether to make a room key). Persist's `OwedAct::AddressedBinding`,
+  `InvitationSeal` and `RoomSeat` stay Persist's read; the text does not rule them.
+- Not read: a holder's forward (the text says MAY), and a scheduled rotation (no schedule is stated).
+- The acceptances owed for duty seats are another lane's; `owed::Owed` is where their part is added.

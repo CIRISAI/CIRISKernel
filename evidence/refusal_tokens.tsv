@@ -244,8 +244,8 @@ identity_amendment_unauthorized	hold	3.1.5	kernel	amendment::Why::Unauthorized	c
 invalid_kem_key	detail	3.4.4	text-only			a detail of another refusal that no code of the crate gives
 iss_not_holder	refusal	4.2.1.1	kernel	missing		
 keeps_cites_no_end	concludes_nothing	3.1.3.2	kernel	seat::KeepsWhy::KeepsCitesNoEnd		
-key_grant_key_not_of_voice	concludes_nothing	3.3.2	kernel	string key_grant::KEY_NOT_OF_VOICE	causal_kernel/key_grant.py:43	
-key_grant_recipient_not_seat	concludes_nothing	3.3.2	kernel	string key_grant::RECIPIENT_NOT_SEAT	causal_kernel/key_grant.py:43	
+key_grant_key_not_of_voice	concludes_nothing	3.3.2	kernel	epoch::Why::KeyNotOfVoice; string key_grant::KEY_NOT_OF_VOICE	causal_kernel/key_grant.py:43; causal_kernel/owed.py:135:holds; causal_kernel/check_owed.py:93:no	
+key_grant_recipient_not_seat	concludes_nothing	3.3.2	kernel	epoch::Why::NotSeat; string key_grant::RECIPIENT_NOT_SEAT	causal_kernel/key_grant.py:43; causal_kernel/owed.py:132:holds; causal_kernel/check_owed.py:95:no	
 key_grant_signer_not_sealer	concludes_nothing	3.3.2	kernel	string key_grant::SIGNER_NOT_SEALER	causal_kernel/key_grant.py:43	
 key_record_bad_attestation_evidence	refusal	4.2.2.1	kernel	missing		
 key_record_bad_pq_custody	refusal	4.2.2.1	kernel	missing		
