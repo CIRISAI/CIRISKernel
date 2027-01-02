@@ -101,7 +101,7 @@ shard_set heads \
 shard_set models_a \
   tla rchange keyview key_end trustrows election roomkey selfline winrows lean elnow devlinks two fold \
   epoch root keeps polspec cosignend rkvec tassent rootdescent targets retain nextnames keyplane \
-  m_admission m_blind m_blob m_claims m_commit m_config m_consent_state m_copy m_erasure m_offered_again m_row_shape m_session \
+  m_admission m_blind m_blob m_claims m_commit m_config m_consent_state m_copy m_erasure m_offered_again m_row_shape m_session m_agent_keys \
   meshconfig publicrooms publicdoor agebands
 # (0.20.0 adds meshconfig, publicrooms and agebands here; agebands took about 4 min on the build box, the others are short.)
 # models_b: the old steps took 2637 s on the runner (44 min); the 8 m_* steps are new: on the build box they took 38 s
@@ -304,6 +304,7 @@ step "check_erasure (not run before)"   m_erasure python3 -I models/causal_kerne
 step "check_offered_again"              m_offered_again python3 -I models/causal_kernel/check_offered_again.py
 step "check_row_shape"                  m_row_shape python3 -I models/causal_kernel/check_row_shape.py
 step "check_session"                    m_session python3 -I models/causal_kernel/check_session.py
+step "check_agent_keys"                 m_agent_keys python3 -I models/causal_kernel/check_agent_keys.py
 step "check_family_lone_admit (not run before)"  m_family_lone_admit python3 -I models/causal_kernel/check_family_lone_admit.py
 step "check_half_binding (not run before)"  m_half_binding python3 -I models/causal_kernel/check_half_binding.py
 step "check_kept (not run before)"      m_kept python3 -I models/causal_kernel/check_kept.py
