@@ -255,10 +255,13 @@ def core(start, po):
     R.machines = frozenset(Q.roster_keys("g", True))
     past = lambda a, b: a in S.anc[b]
     # (the base is read as a counted row reads it: a head that the room's line holds void is no counted version there, CC 2.7.8, so the count is over the rest)
-    # (where every head is void the row is itself built on a void change and reads as it stands: the probes' outcomes are the model's answer there)
-    ST._RVOID.append(frozenset(Q.stale) if any(h not in Q.stale for h in R.tips) else frozenset())
+    # (where a head is void the count is over the rest: the room's own tips, the newest changes that stand, which take the place of a void head with the ones it was built on.
+    # Where every head is void the row is itself built on a void change and reads as it stands: the probes' outcomes are the model's answer there)
+    void_head = any(h in Q.stale for h in R.tips) and any(h not in Q.stale for h in R.tips)
+    heads = tuple(sorted(t["id"] for t in Q.tips("g"))) if void_head else tuple(sorted(R.tips))
+    ST._RVOID.append(frozenset(Q.stale) if void_head else frozenset())
     try:
-        mem, vot = ST.count_base(P, past, "g", tuple(sorted(R.tips)), "member")
+        mem, vot = ST.count_base(P, past, "g", heads, "member")
         R.base = frozenset(ST.count_persons(P, "g", mem, frozenset(), vot)[0])
     finally:
         ST._RVOID.pop()
@@ -495,6 +498,7 @@ def run(n, baseline=None, part=None):
 # are read in every run, and with every planted break, so that a mend is held by a world and not only by the long run). (start, world as `event:past,past; ...`)
 HAND = (
     (True, "ea:em,en,xag; em; en:em; xag"),                       # 1, 6: a seating built on a head a concurrent removal cut gave no seat
+    (False, "ea; em; lone:ea,em; xag"),                           # 2: a lone removal built on a seating a concurrent removal cut is void: the count is over the rest (em, xag)
     (False, "adda; ea; em:ea; p1r:adda,ea"),                      # 2: a machine's seat in the past of p1's leaving is no seat of p1
     (False, "ea; en:ea; lone:ea; em:ea,en"),                      # 4, 2: the call group reads the room without a head its line holds void
     (False, "adda:em; em; p1r:em; xag:em,p1r"),                   # 5: a leaving in the heads' own past is read as the whole past reads it

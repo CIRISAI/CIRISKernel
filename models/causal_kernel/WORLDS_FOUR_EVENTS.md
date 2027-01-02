@@ -88,3 +88,12 @@ the same: the seven sentences compare a world with itself (order of arrival, a r
 - **Question for the Constitution (the world above).** A room seats A as a machine by a row whose head was cut by a removal beside it. CC 2.7.8: "A change built on a void change is void with it". Does a key
   that such a void seating names count as seated as a machine for the rows that have it in their past (no voice of the person whose list names it, CC 4.5.4)? The model says no (nothing seated, so A is p1's device),
   the crate says yes. Until the text says, neither is changed.
+
+## The run of four events after the mends
+
+The four parts (`check_worlds.py 4 --part=k/4`, the code of the commit that made the three mends, 106,596 worlds, 15,600 s each) read: parts 1, 2 and 3, no sentence fails; part 0, sentence 2
+fails in one world and no other sentence fails. Sentences 1, 4, 5, 6, 7 and 12 (its third clause aside, see above) hold in every world of four events; 3, 8, 9, 10 and 13 held before and hold now.
+The world of sentence 2 in part 0 is `ea; em; lone after ea+em; xag` (A on no list): the lone removal is built on `ea`, whose seating the concurrent `xag` cut, so the lone removal is void (CC 2.7.8) and
+the count is over the rest, the tips `em` and `xag`. The check read the base over the tips it had named, the void one with them, and held `A` out of it: the same reading as the other
+worlds (the base is read as a counted row reads it), with the void tip replaced by what stands beside it. It is mended in the check (`core`), the world is a hand world, and the answer of the model
+was right. The four parts were not run again after that last mend of the check: they take 4.3 hours with the whole machine; the worlds of four events that hold both `lone` and `xag` were read again (see the report).
