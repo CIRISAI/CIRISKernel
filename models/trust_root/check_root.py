@@ -1497,6 +1497,13 @@ CASES += [
     ("recovery2", "T10: and both (t = 3, settled; the reader acknowledged am): the same answer",
      [B0, REC, AMS3, SD], (RV("h3", acknowledged_first=("am",)),), (CUT("d", 3), RCPT("p", "h4", "d")), RD(anchor="b0", acks=("rc", "am")),
      {"heads": ("d",), "holders": {"h1", "h2", "h3", "h4"}}),
+    ("recovery2", "T11: the act is a grant g that names am (by h1 and h2, a strict majority of the live h1 h2 h4), settled by h4's receipt (n = 3, "
+                  "t = 3): the same as T1",
+     [B0, REC, AMS3], (RV("h3"),), (GR("g", "am", "uX", "room", ("h1", "h2")), CUT("g", 3), RCPT("p", "h4", "g")), RD(anchor="b0", acks=("rc", "am")),
+     {"heads": ("am",), "holders": {"h1", "h2", "h3", "h4"}}),
+    ("recovery2", "T12: the grant with t = 2: not settled, rc counts",
+     [B0, REC, AMS3], (RV("h3"),), (GR("g", "am", "uX", "room", ("h1", "h2")), CUT("g", 2), RCPT("p", "h4", "g")), RD(anchor="b0", acks=("rc", "am")),
+     {"heads": ("am", "rc"), "holders": {"h1", "h2", "h3b", "h4"}}),
 ]
 
 CASES = [(r, n, resign(bs), rv, gs, rd, w) for r, n, bs, rv, gs, rd, w in CASES]

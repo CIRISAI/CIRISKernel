@@ -437,12 +437,13 @@ class Root:
 
     def settled_over(self, b):
         """A settled act was counted over bundle b (CC 2.4.1.1: "or a settled act was counted over it"): a counted bundle
-        built on b, or a grant that names b and exists, with receipts held from n - t + 1 of the n members at b, its head
+        built on b, or a grant that names b and is counted over the holders of the bundles it names (`grant_counts`; the bundles counted), with receipts held from n - t + 1 of the n members at b, its head
         (`settled`). MUTATION settled_act_unread: none is."""
         if "settled_act_unread" in MUT: return False
         acts = [c for c in self.by.values() if b["id"] in c["prev"] and self._concl.get(c["id"], (None, None))[1] != "cycle"
                 and self.counted(c["id"])[0]]
-        acts += [g for g in self.grants.values() if b["id"] in g["bundles"] and self.grant_row(g["id"])]
+        acts += [g for g in self.grants.values() if b["id"] in g["bundles"] and all(self.counted(n)[0] for n in g["bundles"])
+                 and self.grant_counts(g)]
         return any(self.settled(a, b) for a in acts)
 
     def settled(self, act, head):
@@ -468,13 +469,13 @@ class Root:
         if "revoked_counts" in MUT: return frozenset(holders)
         return frozenset(k for k in holders if not self.ended_at(k, b))
 
-    def counting_voices(self, b):
+    def counting_voices(self, b, settled=True):
         """The keys whose statement on b COUNTS as the holder's say: `voices`, less a key that is out of the holders b's count is
         taken over (`ended_at`), a settled act counted over b sparing as well (for every reader). Read by rule 6's double signers: "no say only where its own statement counts in
         the other successor" (CC 8.3.4, CC 3.2 T6 One say). MUTATION revoked_statement_voiced: such a statement is voiced."""
-        v = self.voices(b, settled=True)
+        v = self.voices(b, settled)
         if not b["prev"] or "revoked_statement_voiced" in MUT: return v
-        return frozenset(k for k in v if not self.ended_at(k, b, settled=True))
+        return frozenset(k for k in v if not self.ended_at(k, b, settled))
 
     def consistent(self, b):
         return self.inconsistency(b) is None
@@ -1066,9 +1067,9 @@ class Root:
         for b in bs:
             for c in bs:
                 if not self._cut(b, c): continue
-                oc = {self.owner(k, at) for k in self.counting_voices(c)}
+                oc = {self.owner(k, at) for k in self.counting_voices(c, at is None)}
                 out.setdefault(frozenset(b["prev"]), set()).update(
-                    self.owner(k, at) for k in self.counting_voices(b) if self.owner(k, at) in oc)
+                    self.owner(k, at) for k in self.counting_voices(b, at is None) if self.owner(k, at) in oc)
         # a holder's two rotations at one head (the Constitution's ruling, 0.5.2): siblings each rotating the same old
         # key to a different new key are no cut (the holders by identity are the same), but the holder signed both: it
         # is a double signer at that head (owner class, so under any of its keys) and the others who signed both are
@@ -1360,9 +1361,15 @@ class Root:
         if "grant_head_unread" not in MUT:
             lines = set().union(*[self.line(n) for n in named])
             if any(x not in lines for x in seen): return False
+        return self.grant_counts(g)
+
+    def grant_counts(self, g):
+        """The grant's signers are a strict majority of the live holders of the bundles it names (their fold where several),
+        counted over holders, not keys (0.5.2): a holder seated under two keys at unjoined tips is one. The count of a grant
+        (`grant_row`), and what a settled act over a bundle reads of a grant (`settled_over`)."""
+        named = g["bundles"]
         listed = self.fold(named)[0]
         base = self.live(listed)
-        # counted over holders, not keys (0.5.2): a holder seated under two keys at unjoined tips is one
         return self.majority(g["signers"], base, named, listed)
 
     def majority(self, voices, held, tips, seats):
