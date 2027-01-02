@@ -206,8 +206,8 @@ Then, from the repository root, `./check.sh`. It runs 123 steps one after anothe
 step: the proof build, 111 model checks, seven checks of the data and tools (the pinned family table, the
 divergence list, the fixtures, the plants' targets, and the three tables about this repository in
 [`data/`](data/README.md)), three crate steps and one TLA+ step. The proof step compiles
-the thirty-four proof files and prints
-`proofs: 34 files, 771 theorems reported, 5106 declarations audited, plant caught, rc=0` in about half a minute.
+the thirty-five proof files and prints
+`proofs: 35 files, 827 theorems reported, 5341 declarations audited, plant caught, rc=0` in about half a minute.
 Some checks use three worker processes. In CI the steps run as six jobs, one a shard (`CHECK_SHARD=<name>`;
 `./check.sh --list` prints each step with its shard and runs nothing). `CHECK_LOGS=<dir> ./check.sh` keeps the run: every step's output, time and
 peak memory, and the versions of the tools that ran. One such run is in the repository:
@@ -215,7 +215,7 @@ peak memory, and the versions of the tools that ran. One such run is in the repo
 Nineteen files are carried from the parent's `formal/causal_order`. Sixteen are byte for byte the parent's at
 `v1.0-rc23-pre15`, `Reader.lean` among them with the sibling of the acknowledged head read as CC 2.7.8 reads it.
 `KeyEnd.lean` and `TwoMechanisms.lean` are the parent's at `v1.0-rc19`. `Settled.lean` is the parent's with one
-addition, rule 4 read from the head the cut names (`countsFrom`, `older_cut_voids`). Fifteen are this
+addition, rule 4 read from the head the cut names (`countsFrom`, `older_cut_voids`). Sixteen are this
 repository's own. Seven prove the crate's gaps
 ([`crates/ciris-kernel/FORMAL_GAPS.md`](crates/ciris-kernel/FORMAL_GAPS.md)); `Repurge.lean` proves repeated
 purges by composition; `TipsFold.lean` proves the bounds of the fold at tips; and `Admission.lean` proves that the Constitution's code,
@@ -224,7 +224,9 @@ a statement is Valid only when its key is a key of its issuer (CC 2.6.1.7), and 
 agent derives is shown only to those who may see every piece of it (CC 1.13.3.4), and `Held.lean` that the crate's
 held view, admitting a row by its dirty cone or resuming a checkpoint, answers as the full fold; `Persons.lean`
 proves who acts for whom over a person's list of devices
-([`PERSONS_AND_DEVICES.md`](models/causal_kernel/PERSONS_AND_DEVICES.md)).
+([`PERSONS_AND_DEVICES.md`](models/causal_kernel/PERSONS_AND_DEVICES.md)); and `CappedCounter.lean` states
+finality by acknowledgement in the terms of two papers on coordination, and proves where that reading stops
+(Lineage, below; [`proofs/README.md`](proofs/README.md), its last section).
 
 Three steps build and test the Rust crate [`crates/ciris-kernel`](crates/ciris-kernel/README.md), the kernel as
 pure functions with no dependencies, against the Python models' own cases; they need cargo. The first builds it
@@ -244,7 +246,14 @@ a Cryptocurrency" (PODC '19); systems built on it include FastPay (Baudet, Danez
 Astro (Collins, Guerraoui, Komatovic, Monti, Xygkis, Pavlovic, Kuznetsov, Pignolet, Seredinschi and Tonkikh, DSN
 2020). Authorisation read from a hash-linked graph of signed events, with no server deciding, is the ground of
 Matrix's state resolution v2 and of the hash-DAG authorisation CRDTs Keyhive and p2panda-auth. The split between answers that only grow and answers a later row can change is
-Hellerstein and Alvaro, "Keeping CALM" (*CACM* 63(9), 2020). The closure normal form behind the checkpoint, that
+Hellerstein and Alvaro, "Keeping CALM" (*CACM* 63(9), 2020). Power, Koutris and Hellerstein, "The Free Termination
+Property of Queries Over Time" (ICDT 2025), ask when a node can stop on an answer with no coordination though more
+data may arrive; Hellerstein, "Complete CALM: A Unified Criterion for Coordination" (arXiv 2602.09435, version 6,
+2026), extends the CALM theorem to any specification with ordered inputs and outputs and says what commitments a
+non-monotone one needs; one of its examples is a counter capped below a threshold test.
+[`CappedCounter.lean`](proofs/CappedCounter.lean) states finality by acknowledgement in their terms, an act with
+its receipts as a free termination state and the voices that can still cut as a capped count, and proves where
+that reading stops. The closure normal form behind the checkpoint, that
 a view is closed under adding rows exactly when no witness pair exists, is a standard factorisation argument
 restated in `Settled.lean`. None of the pieces is new. What is here is the four constraints met together, for the acts by which people
 share, admit, decide and remove, in one function with its proofs: the application of those results to a

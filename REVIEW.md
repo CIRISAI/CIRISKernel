@@ -10,10 +10,10 @@ bash proofs/build.sh                                         # the proofs alone 
 python3 -I models/causal_kernel/check_purge.py               # one model check; see models/README.md for each
 ```
 
-`proofs/build.sh` compiles the thirty-four files in dependency order and fails on a compile error, a `sorry`, or an
-axiom beyond `propext`, `Quot.sound` and `Classical.choice`. It prints `proofs: 34 files, 771 theorems reported, 5106 declarations audited, plant caught,
-rc=0`: 771 is the number of `#print axioms` lines the files contain, one for each theorem they print, not every
-lemma. `proofs/Audit.lean` then checks every declaration of the stack the same way, printed or not (5,106), and `build.sh` fails unless its planted `sorry` and axiom are caught. Each model check compares its verdicts with a recorded file and fails on any difference, any plant not
+`proofs/build.sh` compiles the thirty-five files in dependency order and fails on a compile error, a `sorry`, or an
+axiom beyond `propext`, `Quot.sound` and `Classical.choice`. It prints `proofs: 35 files, 827 theorems reported, 5341 declarations audited, plant caught,
+rc=0`: 827 is the number of `#print axioms` lines the files contain, one for each theorem they print, not every
+lemma. `proofs/Audit.lean` then checks every declaration of the stack the same way, printed or not (5,341), and `build.sh` fails unless its planted `sorry` and axiom are caught. Each model check compares its verdicts with a recorded file and fails on any difference, any plant not
 caught, or any set that gives two answers in two arrival orders. [`models/README.md`](models/README.md) describes
 the checks and their last lines; [`data/runs/`](data/runs/README.md) keeps one whole run, with a row for each step.
 
@@ -41,6 +41,7 @@ The full table, theorem by theorem, is [`proofs/README.md`](proofs/README.md). B
 | `Duty.lean` | A community's duty seats: conferred by a strict majority of holders (or the lone holder with the new holder's yes), withdrawn by a strict majority of the others and at least two; `Rejected` keeps three readings the law rejects, with counter-models. |
 | `Settled.lean` | The result. Parts 1–2: kept and concluded are final under every later set; counting is not (`count_not_monotone`). Parts 3–7: disarming, `settled`, necessity (`final_iff_settled`), three kinds (`three_ways_final`). Part 8: the exact threshold (`ack_blocking_quorum`, `five_three`). Part 9: clean receipts, row by row (`ack_finality_future_stable`, `effect_row_settled`, `fork_stands_on_row_count`, `unclean_ack_does_not_block`). Part 10: closure and witness pairs (`closed_iff_no_witness_pair`, `pruned_view_closed`, `count_view_not_closed`). Part 11: the checkpoint (`checkpoint_resume`, `concl_ext_local`). Part 12: answers by head and the say rule (`countsAt_local`, `later_head_changes_nothing`, `say_settled_final`, `countsAt_final`, `symmetric_say_forced`, `say3_not_closed`, `say4_closed`). |
 | `Admission.lean` | CC 2.7.11 (Constitution v1.0-rc21, commit b016df4): code, profile and action admission are one walk, `Causal.reaches` to the stander and `Consent.bodyConsents` on the row, with one voice for profile and one person's code row, a count of two or more for a counted code row, and four faculties at four for an action (`three_admissions_one_walk`). Effect-capable code is at one voice only for the host owner's own row (`code_effect_body`). An action needs no person (`action_needs_no_person`). The fourteen properties of `formal/admission` are proved for every world. Since the Constitution's rc22 (commit 4040d0b), an act claims authority under a standing delegation whose scope names its duty, with no approval of each act, or by an approving row naming its fingerprint (`p11_delegation_needs_no_approval`, `p11_scope_must_name_duty`, `p11_authority_rooted_in_person`); since rc22 commit bdb10ee the approving row must be about the acting agent (`p11_approval_other_agent`, `approval_any_agent_differs`). |
+| `CappedCounter.lean` | Finality by acknowledgement at a head, stated in the terms of Hellerstein, "Complete CALM" (arXiv 2602.09435, version 6) and of Power, Koutris and Hellerstein's free termination (ICDT 2025), over `Settled.lean`'s definitions. The kernel's test is a threshold test on the count of members with a say (`cutMet_iff_count`); above a settled set that count is capped below t (`sayCount_le_cap`, `count_capped_legal`), and `say_settled_final` and `countsAt_final` are proved again through the cap with their statements unchanged (`same_statements`). Exact at a head where the members are listed once and each that has not acknowledged can still sign a cut (`final_iff_settledAt`, `receipts_needed`); a set that holds the act and is settled is a free termination state of "the act counts" (`freeTerm_counts_iff_settled`). Where the reading stops: over all sets the answer is not monotone (`Model.counts_not_mono`), nor is the count (`Model.count_not_mono`), and a cut naming an older head by members that have left voids a settled act in these definitions (`Model.settled_yet_voided`); the receipts are enough where no member has left (`countsFrom_final_subset`). |
 
 ## Assumptions
 
@@ -95,7 +96,10 @@ As theorems (each a counterexample or a rejected rule kept with its witness): `O
 `unclean_ack_does_not_block`; `sayA_not_safe`, `sayC_not_symmetric`, `say3_not_closed`; `count_view_not_closed`,
 `Rows2.unsettled_drop_has_witness_pair`; `Harden.CP.checkpoint_voids_any_answer` (`Harden3.lean`) and `Reader.depth_race` (why no
 line wins by being longer); `RosterHead.Rejected.Model.later_withdrawal_changes_members`; `Duty.Rejected`;
-`ruleII_never_final` (`Window.lean`: under the rule not taken, any objector reopens any landing for ever).
+`ruleII_never_final` (`Window.lean`: under the rule not taken, any objector reopens any landing for ever);
+`CappedCounter.Model.one_short`, `counts_not_mono`, `count_not_mono` and `settled_yet_voided` (where reading finality
+by acknowledgement as a capped counter stops: one receipt short, over all sets, in the count itself, and at a cut
+naming an older head by members that have left).
 
 As plants (a rule switched off or broken; the check must catch it): `check_purge.py`, eight plants
 (`drop_unsettled`, `freeze_now`, `ck_acks`, `drop_duty`, `keep_deleted`, `no_say`, `narrow_eval`,
