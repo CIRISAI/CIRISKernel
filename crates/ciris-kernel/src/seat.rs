@@ -2683,7 +2683,7 @@ fn person_at_row<'a, R: SeatRow, S: CutSpec<R>>(
 }
 
 /// The keys the author of act `x` counts as where row `p.row()` judges that act (a lift of a removal, the room's receipt of it, an admission of the key it
-/// removed), counted by `pers`: the party whose act it was, read AT THE ACT ([`person_at_row`]), as the standing it was made by is. Nothing that happens to the
+/// removed), counted by `pers`: the party whose act it was, read AT THE ACT (`person_at_row`), as the standing it was made by is. Nothing that happens to the
 /// key afterwards makes the act somebody else's, or lets its author judge it: not its removal from the person's list, and not a machine's seat the room gives it
 /// (`KEY_IN_ROOM.md` 2b). The reference is `seat.act_author`.
 ///
@@ -3304,7 +3304,7 @@ fn person_keys_at<R: SeatRow, S: CutSpec<R>>(
 }
 
 /// Key `a`, which signed row `at`, and key `b` are one person AT that row (CIRISKernel#248): `a` read as a statement of authority is read
-/// ([`act_signs`]: kept where every held eviction of it reaches the row, CC 2.6.1.7), `b` as the person it speaks for in the row's own past; a key
+/// (`act_signs`: kept where every held eviction of it reaches the row, CC 2.6.1.7), `b` as the person it speaks for in the row's own past; a key
 /// the room seats as a machine stays itself. What a lay-down, a resignation and the seat they end are compared by, so that a device taken off a
 /// list after the row does not change whose row it was. `moderation.py` `same_person_at`.
 pub fn same_person_at<R: SeatRow, S: CutSpec<R>>(
@@ -3323,9 +3323,9 @@ pub fn same_person_at<R: SeatRow, S: CutSpec<R>>(
     }
 }
 
-/// Whether the withdrawal `wi` of the withhold `fi` is its person's (CIRISKernel#248): the withhold is its person's act, read AT THE ACT ([`person_at_row`]:
+/// Whether the withdrawal `wi` of the withhold `fi` is its person's (CIRISKernel#248): the withhold is its person's act, read AT THE ACT (`person_at_row`:
 /// "Nothing that happens to the key afterwards makes the act somebody else's"), and a withdrawal is a statement of authority (CC 2.6.1.7): it counts where
-/// its signer, read at the withdrawal's own row ([`act_signs`]), is the person who made the withhold. The holder a deputy's act counts under is no author of
+/// its signer, read at the withdrawal's own row (`act_signs`), is the person who made the withhold. The holder a deputy's act counts under is no author of
 /// its withdrawal (D9). `moderation.py` `_withdrawals`.
 pub fn withdrawal_is_its_persons<R: SeatRow, S: CutSpec<R>>(
     c: &Concluded<'_, R>,
@@ -12616,7 +12616,8 @@ impl<'r, R: SeatRow + 'r> Persons<'r, R> {
         if b.contains(&x) {
             return Some(x);
         }
-        b.iter().find(|m| self.seat_of(m) == x).map(Clone::clone)
+        let found = b.iter().find(|m| self.seat_of(m) == x);
+        found.cloned()
     }
 
     /// The voice of key `k` on a row that states the author `named`, by these persons: for a caller that reads the machines of the room itself ([`PersonsCore::voice_naming`]).

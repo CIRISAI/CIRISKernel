@@ -349,7 +349,9 @@ fn the_members_lift_is_built_from_the_rows_in_one_place() {
     for f in &files {
         let name = f.strip_prefix(&root).unwrap().to_string_lossy().replace('\\', "/");
         for func in lift_built_elsewhere(&std::fs::read_to_string(f).unwrap()) {
-            problems.push(format!("{name}: {func} builds an Objection or the lift's facts from signers: ask `moderation::lift_facts`"));
+            problems.push(format!(
+                "{name}: {func} builds an Objection or the lift's facts from signers: ask `moderation::lift_facts`"
+            ));
         }
     }
     assert!(problems.is_empty(), "{} problems:\n{}", problems.len(), problems.join("\n"));
