@@ -3110,3 +3110,11 @@ What the reading asks of a host:
   met a count: a lone founder who let somebody in, the one officer of an affiliation, a family's lone admission. A host that presents the removal with the rows
   it keeps in `trusted_through` (the producer's duty, R3c) sees no change for them.
 - **Not read:** a key's own revocation (the key view reads it on the count's voices).
+
+## A withdrawal goes where its target went (`audience::audiences_owing`, issue #181): what a host passes
+
+A request in a private room to take a key off a voice's list names that key (`AudienceRow::named`) and is placed while the key is a member at the request's head. Its
+withdrawal (`AudienceRow::is_withdrawal`) may name what its target names, as the target was placed, whether the key left the roster before or after the withdrawal; and
+it is owed to everyone the request is owed to (the key it names and its nodes), as the withdrawals of answers were. A target that was refused, or is not held, gives
+the withdrawal nothing to name. No new fact: a host that already presents `is_withdrawal` and `removal_target` gets both, in `audiences` and `audiences_owing`.
+A withdrawal of any row that names a key its target names, and that was refused `named_outside_audience` before, is placed now. Delivery only.
