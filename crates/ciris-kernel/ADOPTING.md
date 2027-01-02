@@ -3087,3 +3087,36 @@ no seat; a founding record is no acceptance and states nothing; a count reads th
 tables, and the name of the member and of the refusal come with the `rc26` text. `age::acceptance_takes_seat` is the question with its place held. A node whose person is barred (`bars_duty_seat`) signs no such acceptance.
 
 Three points stay open and are not decided here: which band a node other than the minor's own reads for a court order's table; the guardian's statement in a private room, where a roster seats voices; and, with several guardians, whose word a guardian needs to speak for the ward in a public room (`public_speech_ok` takes any one standing guardian).
+
+## The relays of the Anonymous Tier (`onion`): what Edge asks and what it states
+
+Edge decides today which nodes relay for the tier (`relay_decision`, `on_relays`, `is_relay`, `hop_key_valid`, `pick_route`,
+`enable_anonymous_mode`); Persist's `ask/relay.rs` lists referral candidates. Each of those is one function of `onion`, and the
+rules page is `models/causal_kernel/RELAYS.md`, each rule with the sentence of the text. The kernel has no clock, hashes nothing
+and compares no bytes: what it is given below, the host states.
+
+| Ask | Function | The answer means |
+|---|---|---|
+| is this hop key valid | `onion::hop_key_valid(Option<HopKey>)` | `Valid`; `Absent` (no key: not yet capable, not placed); `Refused(r)`: `r.as_str()` is `onion_hop_ml_kem_768_reuse` or `onion_hop_x25519_reuse`, and the node carries no valid hop key |
+| may this node be a relay for the period | `onion::placed(&Node)` | `Relay`; `Not(why)`; `Wait(row)`, ask again when the row is held. `reports` are a serve seat's: `seat_opted_out`, `seat_without_hop_key`, independent of each other |
+| does this node relay packets now | `onion::relays_now(hop, seat, setting, device)` | `Ok`, or `NotNow::{NoValidHopKey, OptedOut, DevicePolicy}`; the hop key first, a seat always after it |
+| who is dealt to each layer | `onion::deal(period, &[Listed])` | three sets, at most one relay for each owner; `withheld` are the relays left out for that rule |
+| the candidates of a walk | `onion::walk`, `onion::guards`, `onion::cover_exit` | sets: the host draws uniformly and keeps its guard |
+| may anonymous mode be enabled | `onion::availability(&Deal, answering)` | `unavailable` is `None`, or `Floor` then `Liveness`; the counts are the client's |
+| a transit identity whose route is this row (A55) | `onion::transit_route` | `Is`, `IsNot`, or a wait (the route's row, or records that disagree) |
+| a node listed for referral (E47) | `onion::referral_listed` | the route in force and announced; that the node offers relay and reports a free slot are Edge's live facts |
+| what the exit may hand the store | `onion::exit_accepts` | `Store`, `Refused` (`federation_rendezvous_key_not_an_identity`), `NotUsed` (a `rendezvous:route` row whose node holds no serve seat), `Nothing` (a cover packet) |
+
+**Facts to state.** The route row in force is `route::in_force`'s answer (with the pin for a seat), never read again; whether that
+row is announced (its scope is not `self`); the hop key's two reuse facts (each half equal to a half of another key of the node:
+the transit pair, the row's `encryption_pubkeys`, the transport x25519 and ed25519, the signer's pinned keys); the opt-out marker;
+whether the node is in anonymous mode; its owner, `seat::live_owner`; whether the owner's lineage is the one the owner accepted;
+the owner's setting and the device (Wi-Fi, charging, metered: `constants.tsv`, `phone_relay_default`); for each relay its rank for
+the period (the text's is `H(key_id || period)`: the host hashes), whether it answers (the sender's own probes) and whether its
+owner has the least age; the period as a number (`floor(unix / 3600)`).
+
+**What changes for Edge.** The deal has no steward cap (the text: "there is no steward cap on who relays"); a set naming two
+relays of one owner is no longer refused whole: the relay of lower rank stays; a seat's two reports are both given; owner age is
+a filter of the walk's other hops, not a leg of who is a relay. **Three points are open** (CIRISConstitution#338), each the one
+place in the crate to change: which relay of an owner stays (`onion::owner_keeps`), the layer deal (`onion::layer_of`, with the hash,
+the period's length and its origin, which the host states), and the least owner age (the host's `aged` fact).
