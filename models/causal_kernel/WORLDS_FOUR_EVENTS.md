@@ -96,4 +96,4 @@ fails in one world and no other sentence fails. Sentences 1, 4, 5, 6, 7 and 12 (
 The world of sentence 2 in part 0 is `ea; em; lone after ea+em; xag` (A on no list): the lone removal is built on `ea`, whose seating the concurrent `xag` cut, so the lone removal is void (CC 2.7.8) and
 the count is over the rest, the tips `em` and `xag`. The check read the base over the tips it had named, the void one with them, and held `A` out of it: the same reading as the other
 worlds (the base is read as a counted row reads it), with the void tip replaced by what stands beside it. It is mended in the check (`core`), the world is a hand world, and the answer of the model
-was right. The four parts were not run again after that last mend of the check: they take 4.3 hours with the whole machine; the worlds of four events that hold both `lone` and `xag` were read again (see the report).
+was right. The four parts were not run again after that last mend of the check: they take 4.3 hours with the whole machine; the class in which a void tip can stand beside another (four events with both `lone` and `xag`: 6,726 event sets, 13,452 worlds) was read again after it: no sentence fails.
