@@ -67,6 +67,10 @@ DOOR = [
     ("absent is named before ended: the vouch of another term that has not begun and the member gone", VS + [MC.REMOVE, v("vl", "d1", "p1", "f", 6, 99)], "vl", {}, REF(ABS)),
     ("a vouch of 0x004D that ends after the stop is refused", VS, "v1", dict(stop=50), REF(RET)),
     ("one that ends at the stop or before it stands", VS + [v("vs", "d1", "p1", "f", 0, 50)], "vs", dict(stop=50), ("read", "vs")),
+    ("a vouch whose term is over the bound is refused as a presentation that is not valid", VS + [v("vt", "d1", "p1", "f", 0, 2592001)], "vt", {}, REF(PRES)),
+    ("a term over the bound is named before the five", VS + [v("vt", "d1", "p1", "g", 0, 2592001)], "vt", dict(leaf=False, t=2592002), REF(PRES)),
+    ("a term of exactly the bound stands", VS + [v("vt", "d1", "p1", "f", 0, 2592000)], "vt", {}, ("read", "vt")),
+    ("a term over the bound that starts late is over it too", VS + [v("vt", "d1", "p1", "f", 5, 2592006)], "vt", {}, REF(PRES)),
     ("a vouch of 0xF04D is not retired by the stop", VS + [v("vs", "d1", "p1", "f", 0, 99, suite=M.S1)], "vs", dict(stop=50), ("read", "vs")),
     ("the stop is named after the five", VS, "v1", dict(stop=50, t=99), REF(END)),
     ("no stop is stated: nothing retires", VS, "v1", dict(stop=None), ("read", "v1")),
@@ -76,14 +80,21 @@ DOOR = [
 ]
 CF = D.commit_door
 COMMIT = [
-    ("a Commit message with the four facts in order is ok", (False, True, True, True), ("ok",)),
-    ("an external Commit is refused", (True, True, True, True), ("refused", D.EXTERNAL)),
-    ("a group id that is not the id the row derives", (False, False, True, True), ("refused", D.GROUP)),
-    ("a suite that is not the row's", (False, True, False, True), ("refused", D.SUITE)),
-    ("an Add whose KeyPackage is not one the Commit cites", (False, True, True, False), ("refused", D.ADD)),
-    ("external first", (True, False, False, False), ("refused", D.EXTERNAL)),
-    ("the group before the suite and the Add", (False, False, False, False), ("refused", D.GROUP)),
-    ("the suite before the Add", (False, True, False, False), ("refused", D.SUITE)),
+    # facts: (external, group id is the row's, suite is the row's, adds cited, tree is the row's, refusal of the leaf's door or None)
+    ("a Commit message with every fact in order is ok", (False, True, True, True, True, None), ("ok",)),
+    ("the tree fact, where a host states none, is true: the four facts read as before", (False, True, True, True), ("ok",)),
+    ("an external Commit is refused at the sender's place", (True, True, True, True, True, None), ("refused", D.EXTERNAL)),
+    ("a group id that is not the id the row derives", (False, False, True, True, True, None), ("refused", D.GROUP)),
+    ("a suite that is not the row's", (False, True, False, True, True, None), ("refused", D.SUITE)),
+    ("a tree that is not the row's", (False, True, True, True, False, None), ("refused", D.TREE)),
+    ("an Add whose KeyPackage is not one the Commit cites", (False, True, True, False, True, None), ("refused", D.ADD)),
+    ("a leaf the door of a leaf refuses", (False, True, True, True, True, D.ABSENT), ("refused", D.ABSENT)),
+    ("the group before the suite, the tree, the sender and the Add", (True, False, False, False, False, None), ("refused", D.GROUP)),
+    ("the suite before the tree, the sender and the Add", (True, True, False, False, False, None), ("refused", D.SUITE)),
+    ("the tree before the sender and the Add", (True, True, True, False, False, None), ("refused", D.TREE)),
+    ("the sender before the leaf's door and the Add", (True, True, True, False, True, D.PRESENTATION), ("refused", D.EXTERNAL)),
+    ("the leaf's door before the Add", (False, True, True, False, True, D.ENDED), ("refused", D.ENDED)),
+    ("an external Commit whose group id is the row's is not first: the suite is read before it", (True, True, False, True, True, None), ("refused", D.SUITE)),
 ]
 
 ME = ("b",)
@@ -221,7 +232,8 @@ def main():
 
 
 PLANTS = ("presentation_unread", "suite_row_unread", "absent_unread", "ended_unread", "room_unread", "leaf_unread", "member_unread", "order_reversed",
-          "retired_unread", "retired_first", "external_unread", "group_unread", "suite_unread", "add_unread", "commit_order", "wait_unread", "wait_any",
+          "retired_unread", "retired_first", "external_unread", "group_unread", "suite_unread", "add_unread", "commit_order", "tree_unread", "leaf_door_unread", "external_first", "leaf_last",
+          "term_bound_unread", "term_bound_open", "term_bound_closed", "term_bound_absent", "wait_unread", "wait_any",
           "go_applied", "hold_unread", "hold_any_row", "removed_unread", "ask_unseated", "ask_twice", "own_any", "own_none", "removes_unread",
           "removes_all_held", "adds_unread", "adds_any_package", "adds_unseated", "cites_unread", "cites_answered", "withdrawal_unchecked")
 

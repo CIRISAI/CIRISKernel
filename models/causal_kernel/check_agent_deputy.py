@@ -50,12 +50,16 @@ C1 = CK.row("c1", "post", "p3", ("g",), room="g")
 BASE = [G, C1]
 
 
-def owner_rows(o):
-    """The agent's own record, its owner O's own list (a first record of O's own) and the owner-binding (CC 3.2): names the agent's key and O."""
+def owner_rows(o, placed="commons"):
+    """The agent's own record, its owner O's own list (a first record of O's own) and the owner-binding (CC 3.2): names the agent's key and O. And the
+    owner's trace consent an agent's deputy act acts under (D5): a node N that O owns, and the grant `gr` of N naming the agent, placed in the Commons
+    (every room kind) or at the room `placed`."""
     so = ST.offer("S" + o, o, (o,), "self", "@", "self", identity=("user",))
     rag = ST.offer("rag", "AG", "AG", "registered", "AG", "self", identity=("agent",))
     bag = ST.offer("bAG", "AG", o, "owner", "AG", "self", ("rag", "S" + o), cosigners=(o,))
-    return [so, rag, bag]
+    bn = ST.offer("bN", "N", o, "owner", "N", "self", ("S" + o,), cosigners=(o,))
+    gr = CK.row("gr", "note", "N", ("g", "S" + o, "bN"), family="consent:community_trust", attested="N", subjects=("N", o, "AG"), placed=placed)
+    return [so, rag, bag, bn, gr]
 
 
 def add_to_list(o, names=()):
@@ -80,11 +84,12 @@ def acc(i="ae", signer="AG", of="e1", names=()):
 ACC_OF = {"e1": "ae", "e2": "af", "e3": "ag", "e4": "ah", "e5": "ai"}
 
 
-def act(kind, i="a", signer="AG", edge_id="e1", head=("g",), names=(), accepted=True, as_deputy=None, **kw):
+def act(kind, i="a", signer="AG", edge_id="e1", head=("g",), names=(), accepted=True, as_deputy=None, cited=True, **kw):
     """A lone act. The deputy's act states the edge it acts under (`under_edge`) and names it, its acceptance and its own records; a holder's names none."""
     dep = (signer == "AG" if as_deputy is None else as_deputy) and edge_id is not None
     kw = dict(kw, under_edge=edge_id) if dep else kw
-    nm = tuple(head) + tuple(names) + ((edge_id,) + AGN + ((ACC_OF[edge_id],) if accepted else ()) if dep else ())
+    if dep and signer == "AG" and cited: kw = dict({"cites": ("gr",), "room": "g"}, **kw)      # the owner's trace consent it acts under (D5)
+    nm = tuple(head) + tuple(names) + ((edge_id,) + AGN + (("gr",) if cited else ()) + ((ACC_OF[edge_id],) if accepted else ()) if dep else ())
     return ST.R(i, kind, signer, nm, obj=OBJ, head=tuple(head), window="moderation_overturn", **kw)
 
 
@@ -111,8 +116,8 @@ def rm(i="a", **kw):
     e = kw.pop("edge_id", "e1")
     sg = kw.pop("signer", "AG")
     head = kw.pop("head", ("s2",))
-    nm = tuple(head) + tuple(kw.pop("names", ())) + ((e,) + AGN + (ACC_OF[e],) if dep else ())
-    extra = {"under_edge": e} if dep else {}
+    nm = tuple(head) + tuple(kw.pop("names", ())) + ((e,) + AGN + ("gr", ACC_OF[e]) if dep else ())
+    extra = {"under_edge": e, "cites": ("gr",), "room": "g"} if dep else {}
     return ST.unseat(i, sg, "AG2", "agent", OBJ, "group", nm, head=tuple(head), policy="community_remove", window="moderation_overturn", **extra)
 
 
@@ -150,6 +155,13 @@ def planted(plant):
             yield
         finally:
             WN.MUT.discard(plant[3:])
+    elif plant and plant.startswith("ac:"):
+        import agent_consent as AC
+        AC.MUT.add(plant[3:])
+        try:
+            yield
+        finally:
+            AC.MUT.discard(plant[3:])
     else:
         with FX.planted(plant):
             yield
@@ -161,9 +173,15 @@ def announced(key, node="n1"):
     return (key, ([node], {"bindings": {node: b}, "owners": {node: key}}))
 
 
+def host_of(facts):
+    """The host's facts of keys: `facts` is (key, facts), or a list of them; a key not stated has no node."""
+    d = dict([facts] if isinstance(facts, tuple) and isinstance(facts[0], str) else facts)
+    return lambda k: d.get(k, ((), {}))
+
+
 def answers(rows, asks, plant=None, arrive=False, facts=None):
-    """`facts`: (key, the host's facts of it) for a public room's door, or None (the host states nothing)."""
-    ST.JOINER_NODES.append(None if facts is None else (lambda k: facts[1] if k == facts[0] else ((), {})))
+    """`facts`: (key, the host's facts of it) for a public room's door, or a list of them, or None (the host states nothing)."""
+    ST.JOINER_NODES.append(None if facts is None else host_of(facts))
     try:
         with planted(plant), FX.flags(early="off"):
             S = FX.world(rows, arrive)
@@ -317,9 +335,9 @@ def lifted(n, who, ob, withdraw_by=None):
 
 for cid, n, ob, want, txt in (
         ("A41", 3, ("p2", "p3"), T, "a room of three, the two others object: two of three, lifted"),
-        ("A42", 3, ("p1", "p2"), T, "a room of three, M and one other object: two of three, lifted (the author is the agent, no member, so M counts: ASKED 1)"),
+        ("A42", 3, ("p1", "p2"), F, "a room of three, M and one other object: M is apart as the author is, so one of two others, not lifted (D1, derived by the Constitution's session, 2027-01-02, CIRISConstitution#338; the steward may overturn it, #328)"),
         ("A43", 3, ("p2",), F, "a room of three, one objection: the floor of two is not met"),
-        ("A44", 5, ("p1", "p2", "p3"), T, "a room of five, M and two others object: three of five, lifted (ASKED 1)"),
+        ("A44", 5, ("p1", "p2", "p3"), F, "a room of five, M and two others object: M is apart, two of four others, not lifted (D1)"),
         ("A45", 5, ("p2", "p3", "p4"), T, "a room of five, three others object: lifted"),
         ("A46", 5, ("p2", "p3"), F, "a room of five, two objections: two of five, not lifted"),
         ("A47", 5, ("p1", "p2"), F, "a room of five, M and one other: two of five, not lifted")):
@@ -360,15 +378,40 @@ RVH = ST.R("rvh", "revoke", "p1", ("g",), key="p1")
 case("A70h", "(6) for comparison, M's own key is revoked, the revocation in a lone act's past: the holder's act concludes nothing either (model and crate agree since the holder lane)",
      BASE + [RVH, act("quarantine:withhold", "a", signer="p1", edge_id=None, target="p4", names=("rvh",))], NONE + [("f", "a", F)], "6")
 case("A71", "(6) the revocation concurrent with the act: counts", MW([RVA, qw()]), [("c", "a", T)], "6")
-case("A72", "(6) O withdraws the owner-binding of the agent, in the act's past: the edge stands, the act counts (ASKED 2)",
-     MW([ST.withdraw("wb", "o9", "bAG", ("bAG",)), qw(names=("wb",))]), [("c", "a", T)], "6")
+FH = ST.found("h", "p1", ("p1",), {"moderate": ("p1",)})
+RECANT = CK.row("rc", "note", "N", ("gr",), family="consent:community_trust", verb="recants", targets=("gr",), room="g")
+WB = ST.withdraw("wb", "o9", "bAG", ("bAG",))
+case("A72", "(6) O withdraws the owner-binding of the agent, in the act's past, and no grant of a later owner is cited: the act concludes nothing (D2); the edge itself stands",
+     MW([WB, qw(names=("wb",))]), NONE, "6")
+case("A72b", "(6) the same withdrawal concurrent with the act: the binding is read in the act's own past, so the act counts", MW([WB, qw()]), [("c", "a", T)], "6")
+# a later owner: O2 (o8) binds the agent afresh and owns a node N2 whose grant the act cites: the edge stood across the end of the first binding (D2)
+LATER = [ST.offer("So8", "o8", ("o8",), "self", "@", "self", identity=("user",)),
+         ST.offer("bAG2", "AG", "o8", "owner", "AG", "self", ("rag", "So8"), cosigners=("o8",)),
+         ST.offer("bN2", "N2", "o8", "owner", "N2", "self", ("So8",), cosigners=("o8",)),
+         CK.row("gr2", "note", "N2", ("g", "So8", "bN2"), family="consent:community_trust", attested="N2", subjects=("N2", "o8", "AG"), placed="commons")]
+case("A72c", "(6) the first binding ended in the act's past and a LATER owner's grant is cited: the edge stood across it, the act counts (D2)",
+     MW([WB] + LATER + [qw(names=("wb", "bAG2", "gr2"), cites=("gr2",), cited=False, room="g")]), [("c", "a", T), ("f", "a", T)], "6")
+case("A72d", "(6) the same, the act citing the first owner's grant (its owner-binding ended): nothing (D2)",
+     MW([WB] + LATER + [qw(names=("wb", "bAG2"))]), NONE, "6")
+# ---- 7b. the grant (D5) ----
+for cid, nm, rows, asks in (
+        ("G01", "the act cites no grant: nothing, the agent holding no seat", BASE + AGENT + [E_SL, ACC1, qw(cited=False)], NONE),
+        ("G02", "the grant is placed at the room: the act counts", BASE + owner_rows("o9", "g") + [E_SL, ACC1, qw()], ALL),
+        ("G03", "the grant is placed at another room: a row that names it concludes nothing", BASE + owner_rows("o9", "h") + [FH, E_SL, ACC1, qw()], NONE),
+        ("G04", "the grant's node is owned by another person than the agent's owner: a stranger's grant, nothing",
+         BASE + AGENT + [ST.offer("bN9", "N9", "o8", "owner", "N9", "self", ("So9",), cosigners=("o8",)), E_SL, ACC1, qw(cited=False, cites=("gr9",), names=("gr9",))]
+         + [CK.row("gr9", "note", "N9", ("g", "So9", "bN9"), family="consent:community_trust", attested="N9", subjects=("N9", "o9", "AG"), placed="commons")], NONE),
+        ("G05", "the node's owner withdraws the grant (`recants` by its attester), the withdrawal in the act's past: nothing",
+         BASE + AGENT + [E_SL, ACC1, RECANT, qw(names=("rc",))], NONE),
+        ("G06", "the withdrawal concurrent with the act: counts", BASE + AGENT + [E_SL, ACC1, RECANT, qw()], ALL)):
+    case(cid, "(7b) " + nm + " (D5)", rows, asks, "7b")
 # a moderator removes the agent's seated key alone: the edge, which needs no membership, stands on (ASKED 3)
 LR = ST.unseat("rmA", "p1", "AG", "agent", OBJ, "group", ("sag",), head=("sag",), policy="community_remove", window="moderation_overturn")
 case("A73", "(6) the agent is seated, M removes its key alone, the removal in the act's past: the edge stands, the act counts (ASKED 3)",
      BASE + AGENT + [SAG, E_SL, ACC1, LR, qw(head=("rmA",), names=("rmA",))], [("c", "a", T), ("roster", "AG", F)], "6")
 case("A74", "(6) the removal of the agent's key concurrent with its act: counts", BASE + AGENT + [SAG, E_SL, ACC1, LR, qw(head=("sag",), names=("sag",))], [("c", "a", T)], "6")
 # the agent removes its OWN key (a lone removal of itself, under its edge) (ASKED 4)
-S_ME = ST.unseat("rmS", "AG", "AG", "agent", OBJ, "group", ("sag", "e3", "rag", "bAG", "ag"), head=("sag",), policy="community_remove", window="moderation_overturn", under_edge="e3")
+S_ME = ST.unseat("rmS", "AG", "AG", "agent", OBJ, "group", ("sag", "e3", "rag", "bAG", "ag", "gr"), head=("sag",), policy="community_remove", window="moderation_overturn", under_edge="e3", cites=("gr",), room="g")
 case("A75", "(6) the agent, under a `moderate` edge, removes its own seated key by a lone removal: it counts and its seat is gone (pinned; ASKED 4)",
      BASE + AGENT + [SAG, edge("moderate", "e3"), acc("ag", of="e3"), S_ME], [("c", "rmS", T), ("roster", "AG", F)], "6")
 
@@ -376,7 +419,7 @@ case("A75", "(6) the agent, under a `moderate` edge, removes its own seated key 
 def chain(sub, scope2="slash"):
     e1 = edge("slash", "e1", "p1", "p2", "g", sub=sub)
     e2 = edge(scope2, "e2", "p2", "AG", "e1")
-    a = ST.R("a", "quarantine:withhold", "AG", ("g", "e2", "e1", "ae", "af", "rag", "bAG"), obj=OBJ, head=("g",), window="moderation_overturn", target="p4", under_edge="e2")
+    a = ST.R("a", "quarantine:withhold", "AG", ("g", "e2", "e1", "ae", "af", "rag", "bAG", "gr"), obj=OBJ, head=("g",), window="moderation_overturn", target="p4", under_edge="e2", cites=("gr",), room="g")
     return BASE + AGENT + [e1, ST.accept("ae", "p2", "e1"), e2, acc("af", of="e2"), a]
 
 
@@ -386,33 +429,34 @@ case("A82", "(8) p2's edge to the agent wider than M's edge to p2: nothing (atte
 
 
 # ---- 7. the owner's trace consent (agent_consent.py) ---------------------------------------------------------------------------------
-# The text: "An agent's key acts under its seat in a room only under a consent to share its traces" (CC 4.5.4). A deputy that holds no seat in the room acts under
-# no seat of its own there, so the consent is not asked of it (`not_bound`, `no_agent_seat`); a deputy that is also seated is bound like any seated agent's row.
-# These cases are the model's alone (the crate's agent_consent reads no deputy: it asks the row's signer's seat, as here).
+# D5 and D2 (derived by the Constitution's session, 2027-01-02, CIRISConstitution#338; the steward may overturn them, #328): an agent's deputy act is bound by its
+# owner's trace consent whether or not the key holds a seat: "The steward's rule is of the agent and not of the seat". It names the grant under `cites`,
+# placed at the room or in the Commons, read in the act's own past by the ONE reading, agent_consent.acts_under, asked as a deputy's. Every act of the agent's
+# in this file cites the grant `gr` of the node N that its owner O owns (owner_rows). The crate answers in the row's conclusion (tests/agent_deputy.rs).
 import agent_consent as AC  # noqa: E402
-GRANT_ROW = CK.row("gr", "note", "N", ("g", "S" + "o9", "bN"), family=AC.GRANT, attested="N", subjects=("N", "o9", "AG"), placed="g")
-BN = ST.offer("bN", "N", "o9", "owner", "N", "self", ("S" + "o9",), cosigners=("o9",))
 
 
 def consent_row(cites=(), head=("g",), names=()):
     """The agent's deputy act as a row of the room that the consent rule reads: it names its room and the roster head, and cites the grant it acts under."""
-    return dict(act("quarantine:withhold", "a", target="p4", head=head, names=tuple(names) + tuple(cites)), room="g", cites=tuple(cites))
+    return dict(act("quarantine:withhold", "a", target="p4", head=head, names=tuple(names), cited=False), room="g", cites=tuple(cites))
 
 
 CONSENT = []
-CONSENT.append(("C01", "(7) an agent that holds no seat in the room acts as a deputy: its row is not bound by the consent (no seat to act under)",
-                BASE + AGENT + [E_SL, ACC1, consent_row()], ("not_bound", "no_agent_seat")))
-CONSENT.append(("C02", "(7) the agent is also seated and names no grant: the row concludes nothing for the consent (ASKED 5)",
+CONSENT.append(("C01", "(7) an agent that holds no seat in the room acts as a deputy and cites no grant: bound all the same, no grant (D5)",
+                BASE + AGENT + [E_SL, ACC1, consent_row()], ("nothing", "no_grant")))
+CONSENT.append(("C02", "(7) the agent is also seated and names no grant: the row concludes nothing for the consent",
                 BASE + AGENT + [SAG, E_SL, ACC1, consent_row(head=("sag",), names=("sag",))], ("nothing", "no_grant")))
-CONSENT.append(("C03", "(7) the agent is also seated and cites a grant of its owner's node: the row acts under it (ASKED 5)",
-                BASE + AGENT + [SAG, BN, GRANT_ROW, E_SL, ACC1, consent_row(("gr",), head=("sag",), names=("sag", "bN"))], ("acts", "gr")))
+CONSENT.append(("C03", "(7) the agent is also seated and cites a grant of its owner's node: the row acts under it",
+                BASE + AGENT + [SAG, E_SL, ACC1, consent_row(("gr",), head=("sag",), names=("sag", "bN", "gr"))], ("acts", "gr")))
+CONSENT.append(("C04", "(7) the agent holds no seat and cites its owner's grant: the row acts under it (D5: seat or none)",
+                BASE + AGENT + [E_SL, ACC1, consent_row(("gr",), names=("bN", "gr"))], ("acts", "gr")))
 
 
 def consent_answers():
     out = []
     for cid, name, rows, want in CONSENT:
         S = FX.world(rows)
-        out.append((cid, name, AC.acts_under(S, "a"), want))
+        out.append((cid, name, AC.acts_under(S, "a", deputy=True), want))
     return out
 
 
@@ -468,30 +512,82 @@ UB = [PUB, C1]
 UPSAG = admit("sag", "AG", ("p1", "p2", "p3", "p4"), ("g",), "agent")
 UE = edge("slash")
 ANN = announced("AG")
-case("U01", "(10) a public room, the agent holds no seat and the host states nothing of its key: the door is asked of a joiner's acceptance of a SEAT only, so its act under the edge counts",
-     UB + AGENT + [UE, ACC1, qw()], ALL + [("roster", "AG", F)], "10")
-case("U02", "(10) the agent takes an agent's seat from a key that is not announced: the seat is refused (the door), the edge and its act count",
-     UB + AGENT + [UPSAG, UE, ACC1, qw()], ALL + [("roster", "AG", F)], "10")
+case("U01", "(10) a public room, the agent holds no seat and the host states nothing of its key: the key is not announced, so its act counts for nothing (D8)",
+     UB + AGENT + [UE, ACC1, qw()], NONE + [("roster", "AG", F)], "10")
+case("U02", "(10) the agent takes an agent's seat from a key that is not announced: the seat is refused (the door), and its act counts for nothing (D8)",
+     UB + AGENT + [UPSAG, UE, ACC1, qw()], NONE + [("roster", "AG", F)], "10")
 case("U03", "(10) the agent takes an agent's seat from an announced key: seated, and its act counts",
      UB + AGENT + [UPSAG, UE, ACC1, qw(head=("sag",), names=("sag",))], ALL + [("roster", "AG", T)], "10", facts=ANN)
-case("U04", "(10) the agent is no seat-holder and announced: its act counts (an announcement is not asked of a deputy)", UB + AGENT + [UE, ACC1, qw()], ALL + [("roster", "AG", F)], "10", facts=ANN)
-case("U05", "(10) the same act stating no edge: nothing", UB + AGENT + [UE, ACC1, qw(edge_id=None)], NONE, "10")
-case("U06", "(10) the acceptance signed by O's key: nothing", UB + AGENT + [UE, ST.accept("ae", "o9", "e1"), qw(accepted=False, names=("ae",))], NONE, "10")
+case("U04", "(10) the agent is no seat-holder and announced: its act counts (D8: a deputy's act counts only from an announced key)", UB + AGENT + [UE, ACC1, qw()], ALL + [("roster", "AG", F)], "10", facts=ANN)
+case("U05", "(10) the same act stating no edge: nothing", UB + AGENT + [UE, ACC1, qw(edge_id=None)], NONE, "10", facts=ANN)
+case("U06", "(10) the acceptance signed by O's key: nothing", UB + AGENT + [UE, ST.accept("ae", "o9", "e1"), qw(accepted=False, names=("ae",))], NONE, "10", facts=ANN)
 UE3 = [edge("slash", "e1"), edge("takedown", "e2"), edge("moderate", "e3")]
 U3 = UB + AGENT + UE3 + PAC3
-case("U07", "(10) a takedown notice in a public room: counts, the content is taken down", U3 + [td(edge_id="e2")], ALL + [("down", T)], "10")
-case("U08", "(10) a content withhold in a public room: the item is held", U3 + [cw(edge_id="e3")], [("c", "a", T), ("item", "held")], "10")
-case("U09", "(10) a keep in a public room counts", U3 + [keep(edge_id="e3")], [("keep", "a", T)], "10")
+case("U07", "(10) a takedown notice in a public room: counts, the content is taken down", U3 + [td(edge_id="e2")], ALL + [("down", T)], "10", facts=ANN)
+case("U08", "(10) a content withhold in a public room: the item is held", U3 + [cw(edge_id="e3")], [("c", "a", T), ("item", "held")], "10", facts=ANN)
+case("U09", "(10) a keep in a public room counts", U3 + [keep(edge_id="e3")], [("keep", "a", T)], "10", facts=ANN)
 USEAT2 = admit("s2", "AG2", ("p1", "p2", "p3", "p4"), ("g",), "agent")
 case("U10", "(10) a lone removal of another agent's key in a public room (the other agent announced): counts, the key is out",
-     U3 + [USEAT2, R2, rm(edge_id="e3")], [("c", "a", T), ("f", "a", T), ("roster", "AG2", F)], "10", facts=("AG2", announced("AG2")[1]))
+     U3 + [USEAT2, R2, rm(edge_id="e3")], [("c", "a", T), ("f", "a", T), ("roster", "AG2", F)], "10", facts=[ANN, announced("AG2")])
 UONE = ST.found("g", "p1", KEYS, {"moderate": ("p1",), "slash": ("p1",), "takedown": ("p1",)}, cosigners=KEYS[1:], cohort_subkind="public")
 UON = [UONE, C1] + AGENT + [UE, ACC1]
-case("U11", "(10) M lays every duty down: the public room is locked though the agent holds an edge", UON + LAYS, [("locked", T)], "10")
-case("U12", "(10) the lay-down in the act's past: nothing", UON + [LAYS[1], qw(names=("l1",))], NONE, "10")
-case("U13", "(10) the lay-down concurrent with the act: counts", UON + [LAYS[1], qw()], [("c", "a", T)], "10")
-case("U14", "(10) M withdraws the edge, in the act's past: nothing", UB + AGENT + [UE, ACC1, W1(), qw(names=("wd",))], NONE, "10")
-case("U15", "(10) the withdrawal concurrent with the act: counts", UB + AGENT + [UE, ACC1, W1(), qw()], [("c", "a", T)], "10")
+case("U11", "(10) M lays every duty down: the public room is locked though the agent holds an edge", UON + LAYS, [("locked", T)], "10", facts=ANN)
+case("U12", "(10) the lay-down in the act's past: nothing", UON + [LAYS[1], qw(names=("l1",))], NONE, "10", facts=ANN)
+case("U13", "(10) the lay-down concurrent with the act: counts", UON + [LAYS[1], qw()], [("c", "a", T)], "10", facts=ANN)
+case("U14", "(10) M withdraws the edge, in the act's past: nothing", UB + AGENT + [UE, ACC1, W1(), qw(names=("wd",))], NONE, "10", facts=ANN)
+case("U15", "(10) the withdrawal concurrent with the act: counts", UB + AGENT + [UE, ACC1, W1(), qw()], [("c", "a", T)], "10", facts=ANN)
+# D8: a deputy's key in a public room, a person's as an agent's (derived by the Constitution's session, 2027-01-02, CIRISConstitution#338; the steward may overturn
+# it, #328): "The room's rows are served to strangers, and an unannounced joiner's rows could not be" (CC 4.4.3.6) holds of every key that signs a row the room serves
+PEDGE = edge("slash", to="p3")
+PACC = ST.accept("ae", "p3", "e1")
+PACT = ST.R("a", "quarantine:withhold", "p3", ("g", "ae", "e1"), obj=OBJ, head=("g",), window="moderation_overturn", target="p4", under_edge="e1")
+NODE_DEAD = ("p3", (["n1"], {"bindings": {"n1": CP.row("b1", "ownership:owner:node:v1", signer="n1", scope="federation", named=["p3"])}, "owners": {}}))
+case("U16", "(10b) a public room, a member is M's deputy and its key is announced: its act counts (D8)", [PUB, C1, PEDGE, PACC, PACT], [("c", "a", T)], "10b", facts=announced("p3"))
+case("U17", "(10b) the same, the host states nothing of the member's key: the act counts for nothing (D8)", [PUB, C1, PEDGE, PACC, PACT], [("c", "a", F)], "10b")
+case("U18", "(10b) the same, the key sits on a node whose owner-binding is not live: not announced, nothing (D8)", [PUB, C1, PEDGE, PACC, PACT], [("c", "a", F)], "10b", facts=NODE_DEAD)
+case("U19", "(10b) an ordinary room, the host states nothing of the member's key: the act counts, as before (D8 is of a public room)",
+     [G, C1, PEDGE, PACC, PACT], [("c", "a", T)], "10b")
+case("U20", "(10b) a private room: nothing is asked of the key, the act counts",
+     [ST.found("g", "p1", KEYS, {"moderate": ("p1",), "slash": ("p1",), "takedown": ("p1",)}, cosigners=KEYS[1:], membership="private"), C1, PEDGE, PACC, PACT], [("c", "a", T)], "10b")
+
+# ---- 5b. the members' check on a deputy's act: the holder is apart as the author is (D1) ----------------------------------------------
+# "The author is the signer, and the holder whose seat the act counts under is apart as the author is. M's objection is no voice and M is not counted
+# over." Where the deputy is itself a member, the deputy and M are both apart. M's own act and the same act by M's deputy need the same number of the
+# others; a room of four (M, A, B, C) and of six, in each room kind. Derived by the Constitution's session, 2027-01-02, CIRISConstitution#338; the
+# steward may overturn it (#328).
+def kroom(n, kind):
+    ks = tuple("p%d" % i for i in range(1, n + 1))
+    kw = {"private": dict(membership="private"), "public": dict(cohort_subkind="public")}.get(kind, {})
+    return ST.found("g", "p1", ks, {"moderate": ("p1",), "slash": ("p1",)}, cosigners=ks[1:], **kw)
+
+
+def klift(n, kind, who, ob):
+    """A room of n members of `kind`; `who` signs the quarantine of the last one: "M" (p1 itself), "AG" (the agent, no member, under M's edge) or "p3" (a member
+    that is M's deputy); `ob` object; a lift names them."""
+    tgt = "p%d" % n
+    if who == "AG": pre, a = AGENT + [edge("slash"), ACC1], act("quarantine:withhold", "a", signer="AG", edge_id="e1", target=tgt)
+    elif who == "p3":
+        pre = [edge("slash", to="p3"), ST.accept("ae", "p3", "e1")]
+        a = ST.R("a", "quarantine:withhold", "p3", ("g", "ae", "e1"), obj=OBJ, head=("g",), window="moderation_overturn", target=tgt, under_edge="e1")
+    else: pre, a = [], act("quarantine:withhold", "a", signer="p1", edge_id=None, target=tgt)
+    os_ = [WN.answer("o" + k, k, "a", "object") for k in ob]
+    lf = ST.offer("lf", "p2", (), "act", OBJ, "group", ("a",) + tuple("o" + k for k in ob) + ("g",), head=("g",), cites=("a",), policy="moderation_overturn", cosigners=())
+    return [kroom(n, kind)] + pre + [a] + os_ + [lf]
+
+
+KL = {4: (("M", ("p2", "p3"), T), ("M", ("p1", "p2"), F), ("M", ("p1", "p2", "p3"), T),
+          ("AG", ("p2", "p3"), T), ("AG", ("p1", "p2"), F), ("AG", ("p1", "p2", "p3"), T), ("AG", ("p2",), F),
+          ("p3", ("p2", "p4"), T), ("p3", ("p1", "p2"), F), ("p3", ("p2", "p3"), F), ("p3", ("p1", "p2", "p3"), F), ("p3", ("p1", "p2", "p4"), T)),
+      6: (("M", ("p2", "p3", "p4"), T), ("M", ("p1", "p2", "p3"), F), ("M", ("p1", "p2", "p3", "p4"), T),
+          ("AG", ("p2", "p3", "p4"), T), ("AG", ("p1", "p2", "p3"), F), ("AG", ("p1", "p2", "p3", "p4"), T), ("AG", ("p2", "p3"), F),
+          ("p3", ("p2", "p4", "p5"), T), ("p3", ("p1", "p2", "p4"), F), ("p3", ("p2", "p3", "p4"), F), ("p3", ("p1", "p2", "p3", "p4", "p5"), T))}
+for kind in ("ordinary", "private", "public"):
+    for n, rows_ in KL.items():
+        for i, (who, ob, want) in enumerate(rows_):
+            case("L%d%s%02d" % (n, {"ordinary": "o", "private": "v", "public": "u"}[kind], i + 1),
+                 "(5b) a room of %d (%s): the act by %s, objections of %s: %s (D1)" % (n, kind, {"M": "M itself", "AG": "M's deputy, an agent", "p3": "M's deputy, a member"}[who],
+                                                                                 ", ".join(ob), "lifted" if want else "not lifted"),
+                 klift(n, kind, who, ob), [("lift", "lf", want), ("f", "a", not want)], "5b", facts=announced("AG" if who == "AG" else "p3") if who != "M" and kind == "public" else None)
 PLANTS = [(p, r) for p, r in (
     ("deputy_act_unread", "R1 no deputy's act counts"), ("deputy_signer_unread", "R2 the edge's delegate signs (the agent's own key)"),
     ("deputy_accept_unread", "R2 the acceptance is the agent's own"), ("deputy_scope_unread", "R3 the edge covers the duty"),
@@ -502,7 +598,11 @@ PLANTS = [(p, r) for p, r in (
     ("agent_speaks", "R1c a machine's place on a list is its own"),
     ("remover_by_key", "M1 the keys an act stands on are read by person"),
     ("lone_act_by_key", "R3 a lone act's holder is read by person"), ("lone_act_end_unread", "M1 the end rule is read"),
-    ("withhold_duty_unread", "R3 a content flag needs the duty"))]
+    ("withhold_duty_unread", "R3 a content flag needs the duty"),
+    ("deputy_holder_counted", "D1 the holder whose seat the act counts under is apart as the author is"),
+    ("deputy_consent_unread", "D5 an agent's deputy act is bound by its owner's trace consent"),
+    ("ac:deputy_seat_asked", "D5 the consent is asked of the agent, seat or none"),
+    ("deputy_announced_unread", "D8 in a public room a deputy's act counts only from an announced key"))]
 
 
 def consent_problems():
@@ -525,19 +625,19 @@ def fixture(with_refs, cases=None, source="models/causal_kernel/check_agent_depu
         facts = kw.get("facts")
         nodes = {}
         if facts is not None:
-            key, (ns, W) = facts
-            lst = []
-            for n in ns:
-                b = (W.get("bindings") or {}).get(n)
-                if b is None:
-                    continue
-                pl = AU.place(b, lambda room: (), CP._persons(W))
-                lst.append({"live": (W.get("owners") or {}).get(n) is not None, "binding": bool(AU.is_owner_binding(b)),
-                            "placed": pl[1] if pl[0] == "placed" else None})
-            nodes[key] = lst
+            for key, (ns, W) in ([facts] if isinstance(facts, tuple) and isinstance(facts[0], str) else facts):
+                lst = []
+                for n in ns:
+                    b = (W.get("bindings") or {}).get(n)
+                    if b is None:
+                        continue
+                    pl = AU.place(b, lambda room: (), CP._persons(W))
+                    lst.append({"live": (W.get("owners") or {}).get(n) is not None, "binding": bool(AU.is_owner_binding(b)),
+                                "placed": pl[1] if pl[0] == "placed" else None})
+                nodes[key] = lst
         got = run_case((cid, name, rows, asks, rule, kw))
         with FX.planted(None), FX.flags(early="off"):
-            ST.JOINER_NODES.append(None if facts is None else (lambda k, f=facts: f[1] if k == f[0] else ((), {})))
+            ST.JOINER_NODES.append(None if facts is None else host_of(facts))
             try:
                 S = FX.world(rows)
                 c = {r["id"]: bool(S.C.get(r["id"])) for r in rows}
