@@ -416,6 +416,17 @@ pub trait AudienceRow {
     }
     /// The rows it names.
     fn names(&self) -> &[Self::Id];
+    /// A version of a community's record: the `membership` it states (CC 3.1.3.2), `None` where it states none. Read by
+    /// [`crate::public_rooms::version_of`] only; no placement reads it. Default: none stated, which reads as before.
+    fn declared_membership(&self) -> Option<crate::public_rooms::Seating> {
+        None
+    }
+    /// A version of a community's record: the `cohort_subkind` it states, `None` where it states none. Read by
+    /// [`crate::public_rooms::version_of`] only. Default: none stated, so a room reads as its roster's, as before. (Not named
+    /// `cohort_subkind`: [`crate::seat::SeatRow`] has a method of that name, and a row type that is both would be ambiguous.)
+    fn declared_subkind(&self) -> Option<&str> {
+        None
+    }
     /// On a seat row: whether it is an offer or an unseat. `None` on every other row.
     fn seat_act(&self) -> Option<SeatAct> {
         None
@@ -589,31 +600,35 @@ pub fn placement_of<R: AudienceRow>(r: &R, genesis: Genesis) -> Reading<'_> {
     }
 }
 
-// the number of literal segments by which `pattern` matches `name`
+// the number of literal segments by which `pattern` matches `name`: each segment of the pattern is a literal, a
+// `{placeholder}` (any one segment), or, as the last segment alone, `*` (one or more further segments). It walks
+// both with no allocation (it was two `Vec`s of segments per pattern tried, issue 116).
 fn matches(pattern: &str, name: &str) -> Option<usize> {
-    let p: Vec<&str> = pattern.split(':').collect();
-    let n: Vec<&str> = name.split(':').collect();
-    let (p, n) = if p.last() == Some(&"*") {
-        if n.len() < p.len() {
-            return None;
-        }
-        (&p[..p.len() - 1], &n[..p.len() - 1])
-    } else if p.len() != n.len() {
-        return None;
-    } else {
-        (&p[..], &n[..])
+    // the pattern's own segments, less a last one that is `*`
+    let (fixed, open) = match pattern.strip_suffix('*') {
+        Some("") => (None, true),
+        Some(rest) if rest.ends_with(':') => (Some(&rest[..rest.len() - 1]), true),
+        _ => (Some(pattern), false),
     };
+    let mut names = name.split(':');
     let mut lit = 0;
-    for (a, b) in p.iter().zip(n) {
-        if a.starts_with('{') && a.ends_with('}') {
-            continue;
+    if let Some(fixed) = fixed {
+        for a in fixed.split(':') {
+            let b = names.next()?;
+            if a.starts_with('{') && a.ends_with('}') {
+                continue;
+            }
+            if a != b {
+                return None;
+            }
+            lit += 1;
         }
-        if a != b {
-            return None;
-        }
-        lit += 1;
     }
-    Some(lit)
+    // a `*` wants a segment more; with none, the name has as many segments as the pattern
+    match (open, names.next()) {
+        (true, Some(_)) | (false, None) => Some(lit),
+        _ => None,
+    }
 }
 
 /// How a family name resolves against a table of patterns.

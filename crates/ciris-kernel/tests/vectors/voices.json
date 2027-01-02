@@ -1,6 +1,6 @@
 {
  "form": "ciris-kernel-cases/1",
- "constitution": "CIRISConstitution rc24 f4b36c4",
+ "constitution": "CIRISConstitution rc24 e74fe24",
  "cases": [
   {
    "id": "voices.room_key_is_voice",
@@ -251,6 +251,18 @@
       "mls": {
        "gen": 0,
        "suite": 77
+      },
+      "duty_holders": {
+       "moderate": {
+        "$set": [
+         {
+          "$identity": "rk:a0"
+         },
+         {
+          "$identity": "x"
+         }
+        ]
+       }
       },
       "cohort_scope": "community",
       "community_id": {
@@ -2201,6 +2213,18 @@
        "gen": 0,
        "suite": 77
       },
+      "duty_holders": {
+       "moderate": {
+        "$set": [
+         {
+          "$identity": "v1"
+         },
+         {
+          "$identity": "x"
+         }
+        ]
+       }
+      },
       "cohort_scope": "community",
       "community_id": {
        "$group": "room"
@@ -2867,6 +2891,18 @@
        "gen": 0,
        "suite": 77
       },
+      "duty_holders": {
+       "moderate": {
+        "$set": [
+         {
+          "$identity": "v1"
+         },
+         {
+          "$identity": "w1"
+         }
+        ]
+       }
+      },
       "cohort_scope": "community",
       "community_id": {
        "$group": "room"
@@ -3349,6 +3385,18 @@
       "mls": {
        "gen": 0,
        "suite": 77
+      },
+      "duty_holders": {
+       "moderate": {
+        "$set": [
+         {
+          "$identity": "v1"
+         },
+         {
+          "$identity": "w1"
+         }
+        ]
+       }
       },
       "cohort_scope": "community",
       "community_id": {

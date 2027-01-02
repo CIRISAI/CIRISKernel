@@ -33,6 +33,7 @@ mod lock_table;
 mod manifest;
 mod manifest_ends;
 mod manifest_rows;
+mod mesh_config;
 mod one_reading;
 mod planes;
 mod purge;

@@ -249,7 +249,17 @@ CASES += [
     ("the same, and that phone is removed beside the vote", [E1B, NEW, NEW2] + DEC, FB),
     ("the same, and the vote knows of the removal: no voice", [E1B, NEW, NEW2] + [dict(r, names=tuple(r["names"]) + ("ed",)) if r["id"] == "vp1d" else r for r in DEC], NOT),
 ]
-PLANTS = ("list_ends_all_left_out", "seated_agent_speaks", "link_ends_all_read", "link_end_concurrent_read", "window_room_by_key", "link_revocation_moment_unread", "link_revocation_outside_past")
+# a window whose every clause is over the others (the overturn): the opener's signer, as a person with every device, concludes nothing of it
+# (window_author_by_key: the key alone). p1 holds `moderate` in a room of its own and opens the overturn; its second device holds the waiting row and lands
+GM = dict(ST.found("gm", "p1", ("p1", "p2", "p3"), {"moderate": ("p1",)}, cosigners=("p2", "p3"), membership="private"), names=("a1c", "S2", "S3"))
+def overturn(rec, land):
+    return [GM, WN.opener("pz", "p1", "moderation_overturn", "gm", ("gm",)), WN.receipt("r", rec, "pz", 0),
+            WN.landing("Ld", land, "pz", "r", "stands", WN.secs("moderation_overturn"), ())]
+CASES += [
+    ("an overturn: its opener's second device holds the waiting row and lands: the author is no concluder, open", overturn("p1b", "p1b"), "open"),
+    ("an overturn: another member holds the waiting row and lands: it stands", overturn("p2", "p2"), "stands"),
+]
+PLANTS = ("window_author_by_key", "list_ends_all_left_out", "seated_agent_speaks", "link_ends_all_read", "link_end_concurrent_read", "window_room_by_key", "link_revocation_moment_unread", "link_revocation_outside_past")
 
 
 def main():

@@ -22,6 +22,7 @@ Every case is read in every arrival order of its rows (a fixed sample of 200 whe
 
 Planted breaks (seat.MUT), each of which must change a case's answer:
     keeps_end_any            of two cited ends one is read as the end
+    keeps_cites_key_person   a cited leaving of an agent is the end of the person whose list names its key
     keeps_ended_in_base      the members whose end is in the row's past are counted over, and may sign
     keeps_one_voice_floor    one voice remaining is held to the removal's floor of two
     keeps_head_unread        a head that is not the newest counted change in the row's past counts
@@ -94,6 +95,15 @@ AGM = admit("agm", "AG", ("A", "B"), ("agb",))
 # C's second key C2, on C's own list, and the same key admitted by the room's count as an agent (KEY_KIND.md 5b)
 LC = [ST.found("lc", "C", ("C",), scope="self"), ST.offer("oc2", "C", ("C2",), "self", "lc", "self", ("lc",)), ST.accept("aoc2", "C2", "oc2", ("oc2",))]
 AC2 = admit("ac2", "C2", ("A", "B", "C"), ("g",), "agent")
+
+# an agent AD on the list of D (D's own self roster names it), and the room seats AD as an agent: AD's leaving ends its own seat and nobody else's
+# (KEY_IN_ROOM.md 5; CC 3.1.3.2: "A `keeps` row that cites no end of that member's seat concludes nothing"), so a keeps row about D that cites it cites no end of D's seat
+G4 = ST.found("g", "A", ("A", "B", "C", "D"), cosigners=("B", "C", "D"))
+LDA = [ST.found("ld", "D", ("D",), scope="self"), ST.offer("oad", "D", ("AD",), "self", "ld", "self", ("ld",)), ST.accept("aoad", "AD", "oad", ("oad",))]
+AGD = admit("agd", "AD", ("A", "B", "C"), ("g",), "agent")
+RAD = ST.resignation("rad", "AD", OBJ, "agd")                          # the agent leaves its own seat
+RDD = ST.resignation("rdd", "D", OBJ, "g")                             # D leaves theirs
+KN = ("rad", "oad", "aoad")
 
 CASES = [
     ("a chat of two where B resigned: A, the one voice that remains, signs alone",
@@ -184,6 +194,12 @@ CASES = [
     ("only another member's end is cited: it is no end of this member's seat", [G3, RB, RC, keeps("k", "A", "B", "g", ("rc",), names=("rb", "rc"))],
      "k", F),
     ("the cited row is no end (a bare admission): it concludes nothing", [G2, MD, keeps("k", "A", "B", "g", ("md",), names=("md",))], "k", F),
+    ("a room of four, D's list names the agent AD and the room seats AD as an agent; AD leaves, and a keeps row about D cites that leaving: it is no end of "
+     "D's seat, and the row concludes nothing (keeps_cites_no_end)", [G4] + LDA + [AGD, RAD, keeps("k", "A", "D", "agd", ("rad",), names=KN, cosigners=("B", "C"))], "k", F),
+    ("the same row about AD, whose seat it ended: it counts", [G4] + LDA + [AGD, RAD, keeps("k", "A", "AD", "agd", ("rad",), names=KN, cosigners=("B", "C"))], "k", T),
+    ("the same room: D leaves, and the row about D cites D's own leaving: it counts", [G4] + LDA + [AGD, RDD, keeps("k", "A", "D", "agd", ("rdd",), names=("rdd",) + KN[1:], cosigners=("B", "C"))], "k", T),
+    ("the same room: AD leaves and D leaves, and the row about D cites both: the agent's is no end of D's seat, so D's own is the one it extends",
+     [G4] + LDA + [AGD, RAD, RDD, keeps("k", "A", "D", "agd", ("rad", "rdd"), names=("rdd",) + KN, cosigners=("B", "C"))], "k", T),
 ]
 # CC 4.5.13, "What the lock reaches": "A `membership:keeps` row is not stopped: it seats nobody, moves no duty and shows only rows the
 # room holds." (data/lock_table.tsv `membership:{stage}`, label `keeps`; seat.LOCK_TABLE). A room whose only moderator left is locked: a
@@ -197,7 +213,7 @@ LOCKED = [
     ("the same room: a keeps row with one of the two that remain does not, as in a room with a moderator", [G3M, LA, RC, keeps("k", "A", "C", "g", ("rc",), names=("rc", "la"))], "k", F),
 ]
 PLANTS = ("keeps_end_any", "keeps_member_votes", "keeps_ended_in_base", "keeps_one_voice_floor", "agent_voice", "agent_counted_over", "keeps_head_unread",
-          "keeps_ended_by_person", "keeps_founder_body_unread")
+          "keeps_ended_by_person", "keeps_founder_body_unread", "keeps_cites_key_person")
 LOCK_PLANTS = ("lock_keeps_stopped",)
 
 

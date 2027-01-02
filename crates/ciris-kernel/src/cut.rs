@@ -42,6 +42,14 @@ pub trait CutSpec<R: Row> {
     fn is_voice_for(&self, _cosign: &R, _cut: &R) -> bool {
         false
     }
+    /// The nodes the key `key` has an occurrence on that hold an owner-binding, as the host reads them (`public_rooms::JoinerNode`: the
+    /// binding is live, is an owner binding, and where `audience::place` puts it). Read by the seat rule only in a room whose FIRST
+    /// record states `cohort_subkind: public`, where a joiner's acceptance counts only from a key on a node with a live federation-scope
+    /// owner-binding (CC 4.4.3.6; `seat::public_consent`, which asks `public_rooms::acceptance_counts`). Default: none, so in a public room
+    /// no key is known and no joiner's consent counts; every other room never asks.
+    fn joiner_nodes(&self, _key: &R::Key) -> Vec<crate::public_rooms::JoinerNode> {
+        Vec::new()
+    }
     /// The trust root this node reads, for a stalled recovery ([`crate::seat::recovery_verdict`]); None (the
     /// default): such a recovery is undecided, and concludes nothing.
     #[allow(clippy::type_complexity)]
@@ -401,6 +409,9 @@ impl<R: Row, S: CutSpec<R>> CutSpec<R> for WithOrder<'_, S, R::Id> {
     fn links(&self) -> Option<&crate::seat::Links<'_, R>> {
         self.inner.links()
     }
+    fn joiner_nodes(&self, key: &R::Key) -> Vec<crate::public_rooms::JoinerNode> {
+        self.inner.joiner_nodes(key)
+    }
     fn target_assents(&self, policy: &str) -> bool {
         self.inner.target_assents(policy)
     }
@@ -526,6 +537,9 @@ impl<R: Row, Slot: Ord + Clone, Say: Ord + Clone> CutSpec<R> for WithRosters<'_,
     }
     fn links(&self) -> Option<&crate::seat::Links<'_, R>> {
         self.inner.links()
+    }
+    fn joiner_nodes(&self, key: &R::Key) -> Vec<crate::public_rooms::JoinerNode> {
+        self.inner.joiner_nodes(key)
     }
     fn target_assents(&self, policy: &str) -> bool {
         self.inner.target_assents(policy)
