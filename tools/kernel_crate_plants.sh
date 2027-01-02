@@ -2650,8 +2650,7 @@ plant "acts by person: a lone conferrer's withdrawal before the acceptance ends 
                 && !binding_row(o)' '            false && !voices.is_empty()
                 && !binding_row(o)'
 plant "acts by person: the countersign reads the link to its person from the act's past alone" src/seat.rs '    countersigners_held(pu, law, spec, rows_held.as_deref(), reach).iter().any(|k| {' '    countersigners_held(pu, law, spec, None, reach).iter().any(|k| {'
-plant "acts by person: a key's own revocation voids no act" src/seat.rs '    // a revoked key signs as nobody
-    if !c.concluded(at) || own_revocation_voids(c, at, k) {' '    if !c.concluded(at) {'
+plant "acts by person: a key's own revocation voids no act" src/seat.rs '        None => own_revocation_voids(c, at, k),' '        None => false,'
 plant "acts by person: a revocation spares no act by its moment" src/seat.rs '                !((past || er.revocation_bounded() && act.held_first(er)) && er.revocation_spares(act, past))' '                let _ = past; true'
 plant "acts by person: an instant before the moment holds an act up by itself" src/seat.rs '                !((past || er.revocation_bounded() && act.held_first(er)) && er.revocation_spares(act, past))' '                !er.revocation_spares(act, past)'
 plant "acts by person: an act the reader held first falls" src/seat.rs 'er.revocation_bounded() && act.held_first(er)) &&' 'false && act.held_first(er)) &&'
