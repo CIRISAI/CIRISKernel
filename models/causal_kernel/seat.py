@@ -2037,6 +2037,10 @@ def is_agent_key(P, k):
 # MUTATIONS: added_key_unread (_rep reads no add), add_word_unread (an add is no word of its key's kind), agent_person_unread (the owner is read by key,
 # not by person).
 
+AGENT_PLANTS = frozenset(("class_unread", "statement_unread", "any_author", "two_owners_unread", "first_key_end_unread", "ends_in_past_only", "tt_unread",
+                          "terms_unread", "add_beside", "two_agents_unread"))        # agent_keys.py's breaks, one per rule of the page
+
+
 def agent_rows(P):
     """The rows of P in the vocabulary of agent_keys.py."""
     out = []
@@ -2063,11 +2067,15 @@ def agent_rows(P):
     return out
 
 
+import agent_keys as _AK     # the rules of an added key (AGENT_KEYS.md)
+
+
 def _agent_ask(P, rows, person, fn):
     import agent_keys as AK
-    was, AK.person = AK.person, person
+    was, AK.person, plants = AK.person, person, set(AK.MUT)
+    AK.MUT |= MUT & AGENT_PLANTS              # a planted break of agent_keys.py, named in seat.MUT so that every cache of a reading keys on it
     try: return fn(AK, AK.Held(rows))
-    finally: AK.person = was
+    finally: AK.person = was; AK.MUT.clear(); AK.MUT |= plants
 
 
 def agent_counts(P, x, person=None):
@@ -2083,10 +2091,25 @@ def agent_of_added(P, k):
     by = {q["id"]: q for q in P}
     named = {n for q in P for n in q.get("names", ())}
     tips = tuple(sorted(i for i in by if i not in named))
-    probe = {"id": "\0probe", "kind": "x", "signer": k, "names": tips}
+    j = JUDGED[-1]                               # the row judged, where k signed it: its stated instant reads the terms (K5)
+    me = j is not None and j["signer"] == k and j["id"] not in by
+    probe = {"id": j["id"] if me else "\0probe", "kind": "x", "signer": k, "names": tips, "at": j.get("at") if me else None}
+    held = [q for q in AGENT_HELD[-1] if q["id"] not in by and q["id"] != probe["id"]]     # the ends the reader holds beside the row's own past (K4: one that does not reach it takes its authority)
     person = (lambda q: q) if "agent_person_unread" in MUT else (lambda q: person_in(P, q) or q)
-    r = agent_counts(list(P) + [probe], probe, person)
-    return r[1] if r[0] == "agent" else None
+    Q = list(P) + held + [probe]
+    for a in sorted({q["agent"] for q in P if q["kind"] == "add" and q["key"] == k}):
+        if k in agent_keys_at_row(Q, a, probe["id"], person): return a       # the one function: the keys that count as the agent at the row
+    return None
+
+
+AGENT_HELD = [()]      # the rows the reader holds beside a row's own past: an end of an add, of its binding or of a key that the row does not reach (K4)
+
+
+class holding_agent:
+    """Context: every row the reader holds, so that an end of an added key that is beside a row and does not reach it is read (AGENT_KEYS.md K4)."""
+    def __init__(self, rows): self.rows = tuple(q for q in rows if q["kind"] in ("add", "evict", "withdraw", "revoke", "offer"))
+    def __enter__(self): AGENT_HELD.append(self.rows)
+    def __exit__(self, *a): AGENT_HELD.pop()
 
 
 def agent_keys_at_row(P, a, rid, person=None):
@@ -4440,7 +4463,8 @@ class Seats:
             # conferral); the binding in the signed row's past. A row that only cites the binding is no signature
             # (MUTATION owner_acceptance_unread: only the conferral carries it)
             carriers = lambda o, k: [o] + ([] if "owner_acceptance_unread" in MUT else [
-                a for a in Cs if a["kind"] == "accept" and a["signer"] == k and a.get("of") == o["id"]])
+                a for a in Cs if a["kind"] == "accept" and (a["signer"] == k or (k in signs(a) and any(q["kind"] == "add" for q in Cs)
+                                                                       and "agent_keys_of_unread" not in MUT)) and a.get("of") == o["id"]])
             # the duty is tied to the binding: the binding is in the CONFERRAL's own past (a new binding revives no old
             # conferral, and the end of the one it stands on ends it for good), and the binding's owner signed the
             # seating, on the conferral or on the agent's acceptance (MUTATION binding_on_carrier: any carrier's past)
@@ -6846,7 +6870,7 @@ def rep_of(P, k, member=False, room=None, near=None, named=None, seat=None, act=
     if LINKS[-1]:                                                 # inside a rule: the device links the reader holds (R3)
         P = _with_links(P, k)
     # (the key records the reader holds beside P are part of the question: a machine's key is typed by them, machine_key)
-    key = (frozenset(id(q) for q in P), k, member, seat, frozenset(MUT), frozenset(_KE.MUT), _RVOID[-1])
+    key = (frozenset(id(q) for q in P), k, member, seat, frozenset(MUT), frozenset(_KE.MUT), _RVOID[-1], id(AGENT_HELD[-1]), frozenset(_AK.MUT))
     if key not in _PERSON_IN:
         if len(_PERSON_IN) > 4096: _PERSON_IN.clear()       # a bounded memo: each act reads its own set (act_rows), so the keys never repeat
         # (what the persons are built from reads no links: a lone removal in force and two tips beside it ask who is a person again, over the same rows, and
