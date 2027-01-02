@@ -978,6 +978,8 @@ def seat_cases():
     # a count that one person's key alone met (#226; PERSONS_AND_DEVICES.md R3d): check_single_act.py's cases, each read for every reader and the one it names
     import check_single_act as SGA
     for _name, rows, asks, own in SGA.CASES:
+        # a held row and a landing state their instant as `asserted_at` too (the crate reads that, in the law's ticks), as check_family_lone_admit.py's fixture does
+        rows = [dict(r, asserted_at=r["at"]) if r["kind"] in ("receipt", "landing") and "at" in r else r for r in rows]
         record(rows, A.WIN, [(a[1], a[2], a[3]) for a in asks if a[0] == "seat"], readers=(own,) if own else ())
     # the reader's line (one self roster per identity, ruled): each case's rows read for its reader (a fresh reader: none)
     for _name, rows, rd, _rid, _want in KPC.LINE_CASES:

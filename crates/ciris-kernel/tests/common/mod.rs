@@ -848,7 +848,7 @@ impl SeatRow for TRow {
     // an election's window rows state their instants as `at`, in seconds (the model's), the others as `asserted_at`
     fn asserted(&self) -> Option<i64> {
         self.fi("asserted_at").or_else(|| {
-            if matches!(self.kind.as_str(), "ewin" | "eland" | "landing" | "receipt") {
+            if matches!(self.kind.as_str(), "ewin" | "eland") {
                 self.fi("at")
             } else {
                 None
