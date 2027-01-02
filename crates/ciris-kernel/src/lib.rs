@@ -54,6 +54,7 @@
 //! | [`refused_peer_gather`] | CC 3.4 | the refused-peer reading over few rows: the questions a store answers, the past it settles, the known set in parts, when to ask again |
 //! | [`one_chat`] | CC 4.4.3.4, proofs/TwoRoom.lean | which of two persons' rooms of two is the chat: the full room founded last, then the greatest id; the rooms shown, the halves, the rooms still open |
 //! | [`contact_end`] | CC 2.6.8, CC 2.4.1.1 | has a contact ended: a live owner-binding by A addressed to C, its withdrawal, the owner's revocation, a key's own end |
+//! | [`key_plane`] | CC 5.2, CC 5.4.6, CC 2.4, CC 3.3.6.4, CC 2.6.1.10, CC 2.6.1.11 | what a node hands and takes on the key plane: the identities it requires, whether a key-plane row moves unasked, the signers that join, the first frame of a link, the device lists a store lacks, the rows that want a disclosure set |
 //! | [`public_rooms`] | CC 3.2, CC 4.4.3.4, CC 4.4.3.6, CC 5.1 | a public room: who reads its content and by asking whom, the joiner rule, the listing, its items, a viewer's link, its holding claims, the seat, the publisher; the declarations refused |
 // (the tests read the fixtures, so the crate has std where it is tested: `kept_tests`)
 #![cfg_attr(not(test), no_std)]
@@ -118,6 +119,7 @@ pub mod held;
 pub mod held_view;
 pub mod key_end;
 pub mod key_grant;
+pub mod key_plane;
 pub mod layers;
 pub mod line;
 pub mod location;

@@ -30,12 +30,16 @@ OCC = "identity:occurrence"
 OCCREV = "identity:occurrence_revocation"
 OWN = "ownership:owner:node:v1"
 CHAT = "chat:msg"
+HALT = "accord:invoke:constitutional:h"
+NOTIFY = "accord:invoke:notify:n"
+LIFE = "accord:lifecycle"
 
 # ---- the seat readings of a world: person pa owns n1 (by her device key a1); her live keys are a1 and a2; her nodes n1 and n2
 S1 = {"owner": {"n1": "a1", "n2": "a1"}, "person": {"a1": "pa", "a2": "pa", "bd": "pb"},
       "keys": {"pa": ["a1", "a2"], "pb": ["bd"]}, "nodes": {"pa": ["n1", "n2"], "pb": ["bn"]}}
 S_NOOWNER = {"owner": {}, "person": {}, "keys": {}, "nodes": {}}
 S_NODEPERSON = {"owner": {}, "person": {"n9": "pb"}, "keys": {"pb": ["bd"]}, "nodes": {"pb": ["bn"]}}
+S_OWNERONLY = {"owner": {"n1": "o1"}, "person": {}, "keys": {}, "nodes": {}}      # an owner that is no device of any person
 S_TWO = {"owner": {"n1": "a1"}, "person": {"n1": "pc", "a1": "pa"}, "keys": {"pa": ["a1"], "pc": ["c1"]},
          "nodes": {"pa": ["n1"], "pc": ["cn"]}}
 
@@ -57,6 +61,8 @@ case("req: the node, its live owner, the person, the person's live keys and node
      {"people": ["pa"], "keys": ["a1", "a2", "n1", "n2"]})
 case("req: a node with no owner and no person requires itself alone", "required_identities", ["n9", S_NOOWNER],
      {"people": [], "keys": ["n9"]})
+case("req: a live owner that is no device of a person is required", "required_identities", ["n1", S_OWNERONLY],
+     {"people": [], "keys": ["n1", "o1"]})
 case("req: a node's own key that acts for a person brings the person", "required_identities", ["n9", S_NODEPERSON],
      {"people": ["pb"], "keys": ["bd", "bn", "n9"]})
 case("req: the person of the node and the person of its owner are both read", "required_identities", ["n1", S_TWO],
@@ -85,7 +91,7 @@ case("mv: a row placed for keys is the audience's", "moves_unasked", [row("k1", 
 case("mv: a row off the key plane is the audience's", "moves_unasked", [row("c1", CHAT, "s", ["s"]), EVERY, PEER, NOREQ, False], ["by_audience", "off_plane"])
 case("mv: a placement that waits on a row is a wait", "moves_unasked", [row("k1", REC, "s", ["s"]), ["wait", "h1"], PEER, NOREQ, False], ["wait", "h1"])
 case("mv: a row that states no scope waits on a bundle", "moves_unasked", [row("o1", OCC, "s", ["s"]), ["wait_bundle"], PEER, NOREQ, False], ["wait_bundle"])
-case("mv: a family the table does not place concludes nothing", "moves_unasked", [row("o2", OWN, "s", ["n1"]), ["undecided", "ownership:x"], PEER, REQ, False], ["unplaced", "ownership:x"])
+case("mv: a family the table does not place concludes nothing", "moves_unasked", [row("o2", OWN, "s", ["n1"]), ["undecided", "ownership:x"], PEER, REQ, False], ["unplaced", "undecided"])
 case("mv: a refused placement concludes nothing", "moves_unasked", [row("o3", OCC, "s", ["n1"]), ["refused", "placement_not_allowed"], SEAT, REQ, False], ["unplaced", "placement_not_allowed"])
 case("mv: an ownership row naming a device moves", "moves_unasked", [row("w1", OWN, "s", ["a2"]), EVERY, PEER, REQ, False], ["moves", "required"])
 case("mv: a serve seat is not narrowed for a revocation either", "moves_unasked", [row("v1", REV, "s", ["s"]), EVERY, SEAT, NOREQ, False], ["moves", "serve_seat"])
@@ -127,8 +133,8 @@ def R(i, fam, names=()):
 FRAME = [B("bB", True, [], [("kr1", "record"), ("bd1", "binding"), ("oth", "other")]),
          B("bA", True, ["bB"], [("kr2", "record"), ("kr1", "record"), ("bd2", "binding")]),
          B("bC", False, ["bA"], [("kr3", "record")]),
-         R("h9", KP.HALT_FAMILY), R("h1", KP.HALT_FAMILY, ["h9"]),
-         R("a9", "accord:lifecycle"), R("a1", "accord:invoke:notify:{notify_id}", ["a9"]),
+         R("h9", HALT), R("h1", HALT, ["h9"]),
+         R("a9", LIFE), R("a1", NOTIFY, ["a9"]),
          R("x1", CHAT)]
 FRAME_WANT = {"items": [["bB", "bundle", 0], ["bA", "bundle", 0], ["h9", "halt", 0], ["h1", "halt", 0],
                         ["kr1", "record", 1], ["bd1", "binding", 1], ["kr2", "record", 1], ["bd2", "binding", 1],
@@ -141,7 +147,7 @@ SMALL_WANT = {"items": [["bB", "bundle", 0], ["bA", "bundle", 0], ["h9", "halt",
 case("frame: rank 0 the counted bundles then the halts, rank 1 what the bundles cite then the accord's rows", "first_frame", [FRAME], FRAME_WANT)
 for k, order in enumerate(itertools.permutations(FRAME_SMALL)):
     case("frame: the same answer in arrival order %d" % k, "first_frame", [list(order)], SMALL_WANT)
-TIE = [B("b2"), B("b1"), R("a2", "accord:lifecycle"), R("a1", "accord:lifecycle")]
+TIE = [B("b2"), B("b1"), R("a2", LIFE), R("a1", LIFE)]
 for k, order in enumerate(itertools.permutations(TIE)):
     case("frame: independent items are ordered by id, order %d" % k, "first_frame", [list(order)],
          {"items": [["b1", "bundle", 0], ["b2", "bundle", 0], ["a1", "accord", 1], ["a2", "accord", 1]], "left_out": []})
@@ -156,7 +162,7 @@ case("frame: a row cited twice is handed once, at its first", "first_frame",
      {"items": [["b1", "bundle", 0], ["b2", "bundle", 0], ["kr1", "record", 1], ["kr2", "record", 1]], "left_out": []})
 case("frame: nothing held is nothing handed", "first_frame", [[]], {"items": [], "left_out": []})
 case("frame: a halt is rank 0 before any record", "first_frame",
-     [[B("b1", True, [], [("kr1", "record")]), R("h1", KP.HALT_FAMILY)]],
+     [[B("b1", True, [], [("kr1", "record")]), R("h1", HALT)]],
      {"items": [["b1", "bundle", 0], ["h1", "halt", 0], ["kr1", "record", 1]], "left_out": []})
 
 # ---- 5. lists_missing (B47)
@@ -176,6 +182,8 @@ case("lists: a complete list is left out", "lists_missing", [[P("pa", True, ["o1
 case("lists: persons in person order", "lists_missing",
      [[P("pb", True, [], ["o9"], []), P("pa", True, [], ["o2"], [])]],
      [{"person": "pa", "lacks": ["o2"], "waiting": []}, {"person": "pb", "lacks": ["o9"], "waiting": []}])
+case("lists: only an owed row that waits is said to wait", "lists_missing",
+     [[P("pa", True, ["o1"], ["o1"], ["o1", "o9"], ["o1", "o9"])]], [{"person": "pa", "lacks": [], "waiting": ["o1"]}])
 case("lists: a wait and a lack of one person are both said", "lists_missing",
      [[P("pa", True, ["o1"], ["o1", "o3"], ["o1"], ["o1"])]], [{"person": "pa", "lacks": ["o3"], "waiting": ["o1"]}])
 
@@ -250,7 +258,7 @@ PLANTS = [
     "closure_once",
     "fr_arrival_order", "fr_uncounted_in", "fr_cites_of_uncounted", "fr_halt_rank1", "fr_records_rank0", "fr_bindings_first",
     "fr_cited_twice", "fr_other_cited_in", "fr_any_family", "fr_no_tie_by_id", "fr_halt_by_id",
-    "lm_no_claim_gate", "lm_waiting_asked", "lm_held_asked", "lm_complete_listed", "lm_unordered", "lm_owed_unread",
+    "lm_no_claim_gate", "lm_waiting_asked", "lm_held_asked", "lm_complete_listed", "lm_unordered", "lm_owed_unread", "lm_wait_any",
     "ds_blind_unread", "ds_has_unread", "ds_withdrawn_unread", "ds_withdrawal_wait_as_none", "ds_tombstone_unread",
     "ds_self_family_wanted", "ds_audience_unread", "ds_placement_wait_as_no",
 ]
