@@ -323,7 +323,7 @@ def between(t, a, b):
             keys.add(o)
         return o
 
-    rooms = sorted(set((t.get("rooms") or {}).get(a, ())) | set((t.get("rooms") or {}).get(b, ())))
+    rooms = sorted(set((t.get("rooms") or {}).get(a, ())) | (set() if "between_second_rooms_unread" in MUT else set((t.get("rooms") or {}).get(b, ()))))
     shared = []
     for room in rooms:
         ids.add(room)

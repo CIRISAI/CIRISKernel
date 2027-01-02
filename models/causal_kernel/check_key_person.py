@@ -57,7 +57,6 @@ Part 2. Planted breaks (seat.MUT), each of which must change a case's answer:
     open_window_void_all  every row built on a proposal not landed by its count is void, its window's rows too
     gone_unstanding_unread  a proposal that does not stand has ended its target's voice
     self_founding_family  a family's founding read as a self roster's (a rival of the person's roster)
-    rival_line_unread     no reader's line is read: a reader on the first roster waits with a fresh one (the rival stalls)
     line_order_unread     the line read out of order: a later row over the rival takes it up too, and the reader waits (P1)
     line_key_end_unread   the line reads no key end: a thief's row with the reader's revoked key seeds it (K1)
     person_key_lane_unread  the person map reads no key-lane revocation (key_end.MUT; r106 PG1)
@@ -2892,6 +2891,15 @@ COUNT_CASES += [
     ("a renewal of the key's record concludes", [S, SR], "S2", True),
     ("a renewal of the key's record: a bind naming it concludes", [S, SR, B3], "b3", True),
 ]
+# (2) no second end of a seat: an eviction of a key the roster has already evicted, with that eviction in its past, concludes
+# nothing, whoever signed either (end_of_ended_seat, #220)
+_TWICE = [found("S", "k1"), add("a2", "S", "k2", ("k1",), ("S",)), add("a3", "S", "k3", ("k1", "k2"), ("a2",)),
+          evict("e1", "S", "k3", ("k1", "k2"), ("a3",))]
+COUNT_CASES += [
+    ("an eviction of a key the roster has already evicted: the first concludes", _TWICE, "e1", True),
+    ("a second eviction of a key already evicted, the first in its past: nothing (no second end of a seat)",
+     _TWICE + [evict("e2", "S", "k3", ("k1", "k2"), ("e1",))], "e2", False),
+]
 # the one type rule: a voice is an agent's where ANY held founding record of it says agent, toward node or agent, in any order
 VAGA = ST.offer("vA1", "rk:a0", ("rk:a0",), "key", "@", "self", room="g", identity=("agent",))     # a record of the voice typed agent
 VPLN = voice_in("vB", ["rk:a0", "rk:b1"], "g")                  # a record of the same voice, not typed: and an add under it
@@ -2948,7 +2956,7 @@ LINE_CASES += [
 # (0.18.0: type_from_past and type_any_record_unread are off this list, and kind_from_held is on it. A key's kind is now read at the placing
 # row with its past and from no held record beside it: that was the planted reading of type_from_past, so it is the rule and no break, and
 # seat.py holds no code for either name. kind_from_held plants the reading of 0.9 to 0.17.0, any held word, and six cases here catch it.)
-PLANTS = ("one_head_unread", "two_records_two_rosters", "one_head_merges_rows", "renewal_not_genesis_head", "self_voice_counted_together",
+PLANTS = ("undone_landing_counts", "end_of_ended_seat", "one_head_unread", "two_records_two_rosters", "one_head_merges_rows", "renewal_not_genesis_head", "self_voice_counted_together",
           "reader_void_roster_unread", "person_evict_unread", "person_first", "person_any_kind", "person_end_unread", "concurrent_eviction_unread",
           "persons_unread", "base_by_key", "revoked_voice_kept", "seated_agent_speaks", "seated_end_gives_voice", "seated_resignation_read", "seated_key_own_seat", "kind_from_held", "lift_author_device", "genesis_unread",
           "remover_counted_over", "opener_withdrawal_voter", "opener_withdrawal_by_key",

@@ -10,6 +10,7 @@ mod founding_refusal;
 mod key_kind;
 mod list_memo;
 mod next_names;
+mod public_door;
 mod public_rooms;
 mod regime;
 mod roster_change;

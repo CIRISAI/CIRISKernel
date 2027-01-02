@@ -1217,9 +1217,19 @@ impl TRow {
 /// The cut as `cut.py` reads a row's dict fields.
 pub struct DictCut;
 
+thread_local! {
+    /// The host's facts of a joiner's key (`public_door.json`): the nodes it has an occurrence on that hold an owner-binding, per key. What
+    /// [`DictCut`] answers to `joiner_nodes`; a key with none stated has none. A test sets it for a case and clears it (the thread is the test's).
+    pub static JOINER_NODES: std::cell::RefCell<BTreeMap<String, Vec<ciris_kernel::public_rooms::JoinerNode>>> =
+        const { std::cell::RefCell::new(BTreeMap::new()) };
+}
+
 impl CutSpec<TRow> for DictCut {
     type Slot = J;
     type Say = J;
+    fn joiner_nodes(&self, key: &String) -> Vec<ciris_kernel::public_rooms::JoinerNode> {
+        JOINER_NODES.with(|m| m.borrow().get(key).cloned().unwrap_or_default())
+    }
     /// The policy row, and the names check_rosters.py gives its windows of that row.
     fn target_assents(&self, policy: &str) -> bool {
         matches!(policy, "self_roster_evict" | "L:self_evict" | "L:voice_evict")

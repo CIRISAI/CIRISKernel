@@ -117,6 +117,11 @@ Sources (all under models/):
               a record's declaration, the joiner rule, the live listings, an item and a reply, a viewer's link, a holding claim, the seat, the
               publisher, a leaving; each case as the model answers it (the function, its arguments, the answer). tests/public_rooms.rs replays it
               through public_rooms.
+    public_door causal_kernel/check_public_door.py (CIRISConstitution#338, answers 4 and 5; CC 4.4.3.6): where the seat rule asks public_rooms: the joiner rule
+              at the admission door (the acceptance of a key on a node with a federation-scope owner-binding, the host's facts of the key), a
+              founding record that states private seating and a public reading, a later version that states another subkind; each case's rows, the
+              host's facts, the conclusion of each row, the keys of the room, the door's answers, the reading of the record. tests/public_door.rs
+              replays it through seat_rule, widening_enabled and founding_reading.
     one_chat causal_kernel/check_one_chat.py (kernel 0.11.0, proofs/TwoRoom.lean): which of two persons' rooms of two is the chat: the full room founded last, then
               the greatest id; the rooms shown, the halves, the rooms still open and what each lacks (a voice, a date, two founding rows,
               a founding row not concluded). tests/one_chat.rs replays it through one_chat::chat.
@@ -267,6 +272,7 @@ GROUP_CHECKS = {
     "accord_halt.json": ['check_accord_halt'],
     "mesh_config.json": ['check_mesh_config'],
     "public_rooms.json": ['check_public_rooms'],
+    "public_door.json": ['check_public_door'],
     "key_end_counts.json": ['check_key_view'],
     "acts.json": ['check_acts'],
     "policy_spec.json": ['check_policy_spec'],
@@ -860,8 +866,11 @@ def seat_cases():
     # a second guardian's step-down (issue 229): check_stepdown.py's cases, under the seat rule
     import check_stepdown as SDC
     cur["law"] = lawof(SDC)
+    # (the rows are check_age's, built for the age model. Its own fields are left out here: the seat rule reads none of them, and a key that no adapter
+    # of the crate's seat test reads fails `tests/adapter_keys.rs`, rightly)
+    age_own = ("band", "expires", "g_adult", "level", "subject", "supersedes", "w_says", "yes")
     for _cid, _name, rows, _sd, _gs in SDC.CASES:
-        record(rows, A.SEAT)
+        record([{k: v for k, v in r.items() if k not in age_own} for r in rows], A.SEAT)
     # a met count is final against its members (CC 2.7.5): check_counted_voice.py's cases, under the seat rule
     import check_counted_voice as CVC
     cur["law"] = lawof(CVC)
@@ -873,6 +882,10 @@ def seat_cases():
     cur["law"] = lawof(LWN)
     for _cid, _name, rows, _asks, _rule, _fl in LWN.CASES:
         record(rows, A.WIN)
+    # the election's ballot window and a candidate's grace are read by the seat rule's lock class (`window_class`), which the window rule never asks
+    # for them: the same cases under the seat rule (check_lock_windows.py R3: `lock_election_window_stopped`)
+    for _cid, _name, rows, _asks, _rule, _fl in LWN.CASES:
+        if _cid in ("W08", "W13"): record(rows, A.SEAT)
     # a count is read at the newest counted heads in its own past; one reader's line; the line before the cut:
     # check_count_heads.py's cases, under the seat rule (each reader an ack's signer)
     import check_count_heads as CH
@@ -1979,7 +1992,9 @@ def window_person_cases():
     import check_window_person as WPC
     import window as WN
     out = {"law": key_person_cases()["law"], "cases": []}
-    out["windows"] = {n: dict(enc(WN.WINDOWS[n]), secs=WN.secs(n)) for n in ("moderation_fallback", "halt_fuse")}
+    # the table of every window an opener of these cases names (a case whose window has no table here is read by the crate as no window at all)
+    named = {r["window"] for _n, rows, _w in WPC.CASES for r in rows if r.get("window")} | {"moderation_fallback", "halt_fuse"}
+    out["windows"] = {n: dict(enc(WN.WINDOWS[n]), secs=WN.secs(n)) for n in sorted(named)}
     for name, rows, want in WPC.CASES:
         allrows = WPC.ROOT + rows
         refs = {}
@@ -2497,6 +2512,8 @@ def main():
     dump("public_rooms.json", under("public_rooms.json", lambda: CPR.fixture()), out)
     import check_age as CAG
     dump("age.json", under("age.json", lambda: CAG.fixture()), out)
+    import check_public_door as CPD
+    dump("public_door.json", under("public_door.json", lambda: dict(CPD.fixture(with_refs), law=key_person_cases()["law"])), out)
     import check_charter as CHC
     dump("charter.json", under("charter.json", lambda: CHC.fixture(with_refs)), out)
     import check_trust_rows as CTR

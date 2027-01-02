@@ -985,7 +985,8 @@ PLANTS = (("count_heads_unread", ST.MUT), ("all_heads_read", ST.MUT), ("head_any
           ("regime_before_change", ST.MUT), ("reader_exclusion_unread", ST.MUT),           ("ack_unvoids", CP.MUT), ("void_cuts_in_roster", ST.MUT),
           ("t_counts_beneficiary", ST.MUT), ("ack_self_fork_unread", CP.MUT), ("t_counts_posts", ST.MUT), ("t_counts_sided_seat", ST.MUT), ("union_no_member_line", ST.MUT), ("union_no_duty_line", ST.MUT), ("union_one_line", ST.MUT),
           ("t_strict_standing", ST.MUT), ("regime_protocol_only", ST.MUT), ("acceptance_ends_unread", ST.MUT),
-          ("answers_unread", ST.MUT), ("answer_by_kind", __import__("window").MUT))
+          ("answers_unread", ST.MUT), ("answer_by_kind", __import__("window").MUT),
+          ("fold_off", ST.MUT), ("recount_unread", ST.MUT))
 # acceptance_ends_unread was retired with the acceptance fix (k06-fix-accept): the seat build reads the same withdrawal
 # in an acceptance's past, so no counted row tells completing's withdrawal test apart. It is back with MEMBERS: asked
 # at an offer's head, a counted removal of the key with the offer in its past is no row of that head, and only

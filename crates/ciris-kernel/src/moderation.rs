@@ -391,7 +391,7 @@ pub enum WindowCloses {
     No,
 }
 
-/// The members' lift of ONE duty holder's act, as the host counts it: [`lift_standing`]'s arguments for that act (0.19.2, #208). The host states them for the acts it
+/// The members' lift of ONE duty holder's act, as the host counts it: [`lift_standing`]'s arguments for that act (0.20.0, #208). The host states them for the acts it
 /// holds objections to; the kernel reads the count ([`in_force`]) and which acts the lift reaches ([`lift_reaches`]).
 #[derive(Clone, Debug)]
 pub struct LiftFacts<K, T> {
@@ -426,7 +426,7 @@ pub fn lift_reaches<R: crate::seat::SeatRow>(r: &R) -> bool {
     crate::seat::liftable_basis(r)
 }
 
-/// THE ONE ANSWER: whether a duty holder's act is in force (0.19.2, #208): [`crate::seat::act_in_force`] (concluded, in force by the end rule, not lifted by a counted lift
+/// THE ONE ANSWER: whether a duty holder's act is in force (0.20.0, #208): [`crate::seat::act_in_force`] (concluded, in force by the end rule, not lifted by a counted lift
 /// row, a takedown not reversed) AND not lifted by the members' objections, which are no row and which [`LiftFacts`] counts. `lifts` gives, for an act, the facts of its
 /// lift where the host holds objections to it; `None` where it holds none. A lift that does not reach the act ([`lift_reaches`]) reads nothing. `moderation.py` `in_force`.
 pub fn in_force<R, S, T>(
@@ -498,7 +498,7 @@ fn voices_of<K: Ord + Clone, T: Ord + Copy + Sub<Output = T>>(
 /// `objections`: every `objection:raised` row naming the act the node holds; `act_held`: the instant the node first held
 /// the act (its window opens there); `window`: the table of `moderation_overturn` ([`crate::window::spec_from_policy`],
 /// its `secs`). An objection by a non-member, the author, or one that is after the release of the act ([`Objection::after_release`]) counts for
-/// nothing; one signer counts once. There is no freshness window argument (0.19.2, #180): the Constitution no longer has the sentence. `closes`: whether the act's window closes
+/// nothing; one signer counts once. There is no freshness window argument (0.20.0, #180): the Constitution no longer has the sentence. `closes`: whether the act's window closes
 /// ([`WindowCloses`]; pass [`WindowCloses::default`] to keep the close, and [`WindowCloses::No`] for the lift of a lone removal of an
 /// agent's key, which reads no window).
 #[allow(clippy::too_many_arguments)]

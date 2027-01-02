@@ -117,6 +117,7 @@ PLANTS = (
     ("no_landing_withdrawal_unread", lambda: WN.MUT.add("no_landing_withdrawal_unread")),
     ("stated_voices_others", lambda: WN.MUT.add("stated_voices_others")),
     ("withdrawal_revives", lambda: WN.MUT.add("withdrawal_revives")),
+    ("landing_only", lambda: WN.MUT.add("landing_only")),
     ("ballot_word_act", lambda: WN.WINDOWS["moderation_fallback"].update(
         at_close=tuple(("act",) + c[1:] for c in WN.WINDOWS["moderation_fallback"]["at_close"]))),
 )

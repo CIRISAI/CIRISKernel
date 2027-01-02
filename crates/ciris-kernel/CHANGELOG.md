@@ -1,24 +1,120 @@
 # Changelog — ciris-kernel
 
-## [0.20.0] (not released)
+## [0.20.0] (2027-01-01)
 
-**New: `age`** (the age band and what reads it; the rules page `AGE_BANDS.md`, the model `age.py`): one function for each question, each asked on the node it names, refusals typed; `SeatRow::registrant_in_minor_band` (default `false`) gives the owner reading of issue #105 the person's band. Adopting: "Age bands and guardians".
+Each of the roadmap's five steps now has its rules in the crate. What was built follows the Constitution session's answers of 2027-01-01
+(CIRISConstitution#338). The text they go into is `rc26`; the re-pin of the tables to it (#182) is a release of its own.
 
-**Changed: a vote is read by the person it names, and each voice of a count needs a key of its own** (`KEY_IN_ROOM.md` 2a rule 1 and 2f). 0.19.1 read an act so; now an objection,
-a ballot, an answer in a window and a signature on a counted row are read so too. One key is at most one voice of one answer, whichever persons its rows name. Only a key that
-two persons' lists hold is read differently.
+### What a host has to change to compile
 
-**New: `SeatRow::cosigner_author`**: whom a cosigner of a counted row signs as. Default `None`, which reads as before.
+| Where | Change |
+|---|---|
+| `moderation::item_answer`, `item_state`, `report_word`, `flag_readings`, `keep_counts` | a new argument after the item: `item_room`, the room's record the item is placed in (#177) |
+| `moderation::lift_standing`, `objections_missing` | the argument `fresh` is gone (#180) |
+| `moderation::Objection` | the field `signed` is replaced by `after_release` (#180) |
+| `moderation::ItemReport` | `keep_row` and `landing` are `keep_rows` and `landings`: there can be several (#179) |
+| `moderation::ItemRead` | a new field `withheld_secs` (#188) |
+| `withdraws::taken_down` | a new last argument `lifts`, the members' lift of a holder's act (#208) |
+| `root::Revocation` | two new fields, `past` and `acknowledged_first`; `Revocation::own` fills both empty (#183) |
+| `seat::FoundingRefusal` | two new variants, `MembershipPrivateRefused` and `SubkindAfterFounding`: a `match` with no catch-all needs two arms |
+| `seat::Refusal` | one new variant, `AcceptanceNotCounted`: a `match` with no catch-all needs one arm |
 
-**Simpler: one count.** The fold at several tips asks the seat rule's count for a row, held to the keys the fold seats, in place of a shorter copy of its own (#223).
+Every other new fact has a default that reads as 0.19.1 did.
 
-**Tests: five programs in place of 110** (`rooms`, `persons`, `votes`, `messages`, `base`, and `mls_commit`): one build of the crate's tests takes about a quarter of the time.
+### New facts, each with a default
 
-**New: `public_rooms`** (step 4 of the roadmap; the Constitution session's eight answers of 2027-01-01, CIRISConstitution#338): who reads a public room's rows and by asking whom (`reads`, `serves`, `may_read`), the joiner rule, the live listings and which a reader is shown, an item and an outside reply, a viewer's link to a stream, a holding claim, the seat (no seat until an `adult` entry is on record), the publisher and a leaving, and the declarations refused (`membership_private_refused`, `membership_not_a_community`). **New: `AudienceRow::declared_membership` and `declared_subkind`**, each with a default that reads as before. No existing function answers differently. ADOPTING.md, "Public rooms".
+| Fact | Default | Read by |
+|---|---|---|
+| `SeatRow::cosigner_author(key)` | `None` | whom a cosigner of a counted row signs as |
+| `SeatRow::window_seat()` | `None` | a held row of the end a duty seat's own row states (#185) |
+| `SeatRow::under_edge()` | `None` | a deputy's act names its edge, from `refs.also.under` (#186) |
+| `SeatRow::commits_to()` | empty | the digests a row commits to, for what a takedown reaches (#190) |
+| `SeatRow::detection()` | `false` | a notice that names a detection row (#193) |
+| `SeatRow::registrant_in_minor_band()` | `false` | an owner a row places in a minor band counts for nothing (#105) |
+| `audience::AudienceRow::declared_membership()`, `declared_subkind()` | `None` | what a room's record declares, for `public_rooms` and the seat rule's door |
+| `cut::CutSpec::joiner_nodes(key)` | none | the nodes a joiner's key is on and whether each owner is known at federation scope; with none given, a joiner's acceptance in a public room does not count |
 
-**The trust root** (step 3 of the roadmap): the drills the holders owe and a second notify or drill row (`accord_halt::replayed`, `Halts::drill_less`; #191); Verify's latch
-sequences replayed through `Halts` (#194); emergency relief and lasting settings (`mesh_config`; #192); a holder that one tip recovered is in force under the recovered key where
-the charters differ, and a statement under a key revoked with no bound is no voice in a later bundle (#183).
+### Step 1, the base
+
+**A vote is read by the person it names, and each voice of a count needs a key of its own** (`KEY_IN_ROOM.md` 2a rule 1 and 2f). 0.19.1 read an act so;
+now an objection, a ballot, an answer in a window and a signature on a counted row are read so too. One key is at most one voice of one answer,
+whichever persons its rows name. Only a key that two persons' lists hold is read differently.
+
+**One count.** The fold at several tips asks the seat rule's count for a row, held to the keys the fold seats, in place of a shorter copy of its own (#223).
+
+**A second guardian's step-down concludes** where their binding names an earlier binding (#229): a step-down is judged with the rule the owner reading
+already had, that a binding with an earlier binding's offer in its past ends it.
+
+**A row that keeps a seat across a leaving** counts by whose seat the cited leaving ended (#219).
+
+**Every planted break of the model is planted somewhere and caught** (#220): 38 names that no check planted are settled, each by a case that flips it
+or, where no answer can change by it, by taking the switch out with the reason. `tools/kernel_vectors.py` runs to its end again (#224). A copy's tie
+where the room is reached only through the second key has its case (#85).
+
+### Step 2, who moderates
+
+- A withhold or a keep counts only over the item's own room (#177); a report counts only where its opener counts (#178); several keeps and landings of
+  one report are read (#179); an objection signed after the withhold was taken back does not count for its lift (#180).
+- The removal of an undefended report is held for the window before the bytes go: `moderation::removal_withheld_secs`, `ItemRead::withheld_secs` (#188).
+- A reviewer is recused in three cases (#189).
+- A takedown names its basis, and a notice reaches every row of its room that commits to the bytes: `withdraws::takedowns`, `seat::BASES`,
+  `seat::basis_requires` (#190, `TAKEDOWN.md`); a notice on a hash match is signed by the owner of the node where it was detected (#193).
+- One answer for whether a duty holder's act is in force, the members' lift included: `moderation::in_force` (#208).
+- The end a duty seat's own row states closes by a held row and a landing, signed by the same key of a member; an edge's own stated end closes the
+  same way (#185, `SEAT_END.md`).
+- A deputy's act counts under the seat it hangs from, within the edge's scope; a deputy is no voice in any count and does nothing that is the seat's
+  own (#186, `DEPUTY_ACT.md`). The cases have a person who is a member as the deputy.
+- **The lock stops exactly four windows**: `default_content`, `default_standing`, `default_irreversible` and `community_invite`. The ballot window, a
+  candidate's grace, the members' fallback on a report, the members' check on a holder's act and the end a seat's row states go on (#187,
+  `LOCK_WINDOWS.md`). 0.19.1 stopped the members' check.
+- A member's withdrawal of a counted conferral lowers nothing (#79, `COUNTED_VOICE.md`): confirmed as built, with cases.
+
+### Step 3, the trust root
+
+- The drills the holders owe, and a second notify or drill row: `accord_halt::replayed`, `Halts::drill_less` (#191). Verify's latch sequences are
+  replayed through `Halts` in the crate's tests (#194).
+- Emergency relief and lasting settings of the mesh: `mesh_config` (#192).
+- A holder that one tip recovered is in force under the recovered key where the charters differ; a statement under a key revoked with no bound is no
+  voice in a later bundle; a halt under a key a recovery retired takes hold (#183, #65).
+- **A recovery counts beside a rotation.** A recovery removes a key and keeps its holder, so both tips count and the holder is one voice under either
+  new key until a join names the tips. 0.19.1 read the rotation as keeping the key.
+- **A voice that stands counts in that row's count, and its holder is among those the count is taken over.** A statement stands against a revocation
+  where the revocation has the bundle in its past (`Revocation::past`), or, for one reader, where that reader acknowledged the bundle by a row of its
+  own with no such revocation in its past (`Revocation::acknowledged_first`). Holding a bundle first spares nothing.
+
+### Step 4, public rooms
+
+**New: `public_rooms`** (`PUBLIC_ROOMS.md`): who reads a public room's rows and by asking whom (`reads`, `serves`, `may_read`), the joiner rule
+(`acceptance_counts`), the live listings and which a reader is shown, an item and an outside reply, what a record declares (`declaration`).
+
+**The seat rule asks it.** In a room whose first record states `cohort_subkind: public`, a joiner's acceptance counts only from a key on a node whose
+owner is known at federation scope (`CutSpec::joiner_nodes`; refused as `Refusal::AcceptanceNotCounted`). A first record that declares both a private
+membership and the public subkind founds nothing, and a subkind stated after the founding changes nothing (`FoundingRefusal`). A room that states no
+public subkind is read as before. No room on the mesh is public.
+
+### Step 5, minors
+
+**New: `age`** (`AGE_BANDS.md`): the age band and what reads it, one function for each question, each asked on the node it names, refusals typed. The
+model agrees with the Constitution's own on every set of up to four entries and three bindings. `SeatRow::registrant_in_minor_band` gives the owner
+reading the person's band (#105).
+
+### Tests and speed
+
+- Five test programs in place of 110 (`rooms`, `persons`, `votes`, `messages`, `base`, and `mls_commit`): one build of the crate's tests takes about a
+  quarter of the time.
+- `audience::matches` allocates nothing (#116). `COSTS.md` gives what each answer on a host's path costs, measured; `examples/persist_paths.rs` is the
+  bench.
+
+### Not in this release
+
+- An agent as a moderator's deputy, and a deputy in a private or a public room: the rule is built, and cases of their own are being written.
+- The lock table's own cell for the windows that go on in a locked room (`data/lock_table.tsv`).
+- Public rooms: the names the text gives four refusals, and the public seat by the band as the person's own node reads it.
+- The statement of `adult` on an acceptance of a duty seat, and the rest of the re-pin to `rc26` (#182).
+- The trust root: a settled act that spares a statement for every reader. The root's rows carry no receipts yet.
+- Two planted breaks of the public rooms door that no test catches yet (`joiner_signature_unread`, `public_consent_refused_counts`), and the crate
+  plants of #221 and #215.
+- One act read once across a room's copies (#226), and the speed work on `seat::person_keys` and `mls::members_for_commit` (#203).
 
 ## [0.19.1]
 

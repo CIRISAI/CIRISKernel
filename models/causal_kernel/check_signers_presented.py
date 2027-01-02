@@ -12,7 +12,9 @@ every order its rows arrive in:
   S3  a withdrawal before the joiner accepts ends the offer only where the withdrawer is its lone conferrer (the one reading,
       `off_ended`): a count's signer, a cosigner, a key with no standing end nothing;
   S4  the recount makes nobody gone by a withdrawal unless it ends that key's seat (the same function);
-  S5  a counted admission's joiner consent is read from every signer of the row, not from the cosigners alone.
+  S5  a counted admission's joiner consent is read from every signer of the row, not from the cosigners alone;
+  S7  the proposal a joiner's acceptance names is its proposer's, whichever key a store presents as the admission's signer
+      (#224: a key that is no member, or whose key ended, presented as signer must not stand for the proposer).
 And the planted breaks of the model (seat.MUT), each of which must change one of these answers.
 """
 import itertools
@@ -29,7 +31,7 @@ import check_trust_rows as T  # noqa: E402
 
 ST, CK = K.ST, K.CK
 PLANTS = ["sign_of_life_signer", "proposer_is_signer", "withdraw_any_signer", "withdraw_before_any_signer",
-          "gone_any_withdrawal", "present_cosigners_only", "added_signer_counts", "batch_signers_as_presented"]
+          "gone_any_withdrawal", "present_cosigners_only", "present_proposer_signer", "added_signer_counts", "batch_signers_as_presented"]
 
 
 def orders(rows):
@@ -75,6 +77,21 @@ def problems_admission():
     return out
 
 
+def problems_proposer():
+    """S7: the admission of X is the same whichever of its keys is presented as its signer; the acceptance names the
+    proposal `prop` of member B. Presented with Q (no member) as signer, the proposer is still B."""
+    out = []
+    for signer, cos in (("A", ("B", "C", "Q")), ("Q", ("A", "B", "C")), ("C", ("A", "B", "Q"))):
+        note = CK.row("prop", "note", "B", ("g",))
+        acc = ST.accept("acc", "X", None, ("prop",), scope="member", obj="g")
+        r = A.grp("r", "offer", "X", "member", None, signer=signer, cosigners=cos, cites=("acc",))
+        S = CK.concluded(CK.kept(list(ST.present([A.GM4, note, acc, r]))), lambda q, P, past: ST.seat_rule(q, P, past))
+        got = (bool(S.C.get("r")), sorted(ST.Seats(S).holders("member", "g")))
+        if got != (True, ["A", "B", "C", "D", "X"]):
+            out.append("S7 the proposal is B's, %s presented as the signer: %s" % (signer, got))
+    return out
+
+
 BATCH = ("r97 B5", "B12 control", "r97 seat B4", "r99 k3", "r99 k4")
 
 
@@ -99,7 +116,7 @@ def check(plant=None):
     if plant:
         ST.MUT.add(plant)
     try:
-        return problems_cases() + problems_admission() + problems_batch()
+        return problems_cases() + problems_admission() + problems_proposer() + problems_batch()
     finally:
         if plant:
             ST.MUT.discard(plant)
@@ -117,7 +134,7 @@ def main():
     for p in problems:
         print(p)
     print("RESULT: %s: %d cases, %d of %d planted breaks caught"
-          % ("ok" if not problems else "%d problems" % len(problems), len(K.SP_FX) + 3, caught, len(PLANTS)))
+          % ("ok" if not problems else "%d problems" % len(problems), len(K.SP_FX) + 6, caught, len(PLANTS)))
     return 1 if problems else 0
 
 
