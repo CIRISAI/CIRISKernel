@@ -9936,6 +9936,21 @@ pub(crate) fn person_in_past<R: SeatRow, S: CutSpec<R>>(
     person_kept(c, at, law, spec, k, &|_, _| true)
 }
 
+/// The persons the keys `keys` of `room`'s roster count as, read over row `at`'s OWN causal past: a seat that names a further key of a person's list is
+/// that person's seat (CC 4.5.4, "A seat that names a further key of a person's list"). One member each ([`Persons::base`]). For what a row says at
+/// its own head (a key grant: the voice it is addressed to is seated), never for a count. The reference is `seat.as_persons`.
+pub(crate) fn persons_in_past<R: SeatRow, S: CutSpec<R>>(
+    c: &Concluded<'_, R>,
+    at: usize,
+    law: &SeatLaw,
+    spec: &S,
+    room: &ObjOf<R>,
+    keys: &BTreeSet<R::Key>,
+) -> BTreeSet<R::Key> {
+    let rows: Vec<&R> = c.cs().iter().copied().filter(|&q| c.g.in_past(q, at)).map(|q| c.g.row(q)).collect();
+    Persons::over(&rows, law, spec, Some(room), kv_of::<R, _>(spec)).base(keys)
+}
+
 // the person `k` is over the concluded rows in `at`'s past, by the self rosters `keep` leaves in play for it
 fn person_kept<R: SeatRow, S: CutSpec<R>>(
     c: &Concluded<'_, R>,
