@@ -79,28 +79,34 @@ def required_identities(node, S):
             persons.append(q)
     if "req_no_person" in MUT:
         persons = []
-    keys = set()
+    # CC 5.2 (rc27, ed3a58d3; built 2027-01-02): "For a node's own person two sets of keys are required, and neither holds the other. One is the live keys of the
+    # person's list, each with its record and its occurrence. The other is the nodes with a live owner-binding to that person, each with its record and its
+    # binding." `keys` is the first (with the node's live owner, a device key), `nodes` the second (with the node itself). MUTATION req_sets_merged (one set)
+    keys, nodes = set(), set()
     if "req_no_self" not in MUT:
-        keys.add(node)
+        nodes.add(node)
     if owner is not None:
         keys.add(owner)
     for pr in persons:
         if "req_no_person_keys" not in MUT:
             keys.update((S.get("keys") or {}).get(pr, ()))
         if "req_no_person_nodes" not in MUT:
-            keys.update((S.get("nodes") or {}).get(pr, ()))
+            nodes.update((S.get("nodes") or {}).get(pr, ()))
+    if "req_sets_merged" in MUT:
+        keys, nodes = keys | nodes, set()
     # `holds`: what the peer holds of keys (K3), a value the host MUST state: None is "not known" and requires every revocation (as before K3);
     # a list narrows to the keys of which the peer holds the record, a row the key signed or a row naming it
-    return {"people": sorted(persons), "keys": sorted(keys - set(persons)), "holds": S.get("holds")}
+    return {"people": sorted(persons), "keys": sorted(keys - set(persons)), "nodes": sorted(nodes - set(persons)),
+            "holds": S.get("holds")}
 
 
 def _knows(req, k):
-    return k in req["people"] or k in req["keys"]
+    return k in req["people"] or k in req["keys"] or k in (req.get("nodes") or ())
 
 
 def required_row(row, req):
     """A row required for the node: of the key plane, and a revocation or naming an identity of `req`. Any other row is left to
-    its audience. MUTATIONS rr_off_plane (every row of any family), rr_revocation_all, rr_revocation_holds_unread, rr_signer_counts (a row signed by a
+    its audience. MUTATIONS rr_off_plane (every row of any family), rr_binding_of_keys, rr_occurrence_of_nodes, rr_revocation_all, rr_revocation_holds_unread, rr_signer_counts (a row signed by a
     required identity), rr_people_only."""
     fam = row["family"]
     if not key_plane(fam) and "rr_off_plane" not in MUT:
@@ -108,7 +114,9 @@ def required_row(row, req):
         # set holds, for its own person's nodes, each one's record AND binding; an owner-binding is off the key plane (K2) and still required
         # where it names one of them. MUTATION rr_binding_unread
         if fam.startswith("ownership:") and "rr_binding_unread" not in MUT:
-            return any(_knows(req, n) for n in (row.get("named") or ()))
+            if "rr_binding_of_keys" in MUT:
+                return any(_knows(req, n) for n in (row.get("named") or ()))
+            return any(n in (req.get("nodes") or ()) for n in (row.get("named") or ()))
         return False
     if fam.startswith("key:record") and "rr_record_unread" in MUT:
         return False
@@ -125,6 +133,11 @@ def required_row(row, req):
         names.append(row["signer"])
     if "rr_people_only" in MUT:
         return any(n in req["people"] for n in names)
+    # the record of a list key or a node; the occurrence of a list key (a node's is no row of its required set); "neither holds the other"
+    base = ":".join(fam.split(":")[:2])
+    nodes = req.get("nodes") or ()
+    if base == "identity:occurrence" and "rr_occurrence_of_nodes" not in MUT:
+        return any(n in req["people"] or n in req["keys"] for n in names)
     return any(_knows(req, n) for n in names)
 
 
@@ -192,7 +205,7 @@ def moved_closure(rows, placed, peer, req, asked_ids=()):
     and every row is asked again until none changes: the answer does not depend on the order the rows come.
     MUTATIONS closure_once (one pass, in the order given), closure_holds_unread."""
     h = req.get("holds")
-    req = {"people": list(req["people"]), "keys": list(req["keys"]), "holds": None if h is None and "closure_unknown_known" not in MUT else list(h or ())}
+    req = {"people": list(req["people"]), "keys": list(req["keys"]), "nodes": list(req.get("nodes") or ()), "holds": None if h is None and "closure_unknown_known" not in MUT else list(h or ())}
     moved = []
     while True:
         changed = False
@@ -211,7 +224,7 @@ def moved_closure(rows, placed, peer, req, asked_ids=()):
             changed = True
         if not changed or "closure_once" in MUT:
             break
-    return sorted(moved), {"people": sorted(req["people"]), "keys": sorted(set(req["keys"])),
+    return sorted(moved), {"people": sorted(req["people"]), "keys": sorted(set(req["keys"])), "nodes": sorted(set(req["nodes"])),
                            "holds": None if req["holds"] is None else sorted(set(req["holds"]))}
 
 
@@ -319,12 +332,16 @@ def lists_missing(persons):
 
 # ---- 6. which held rows want a disclosure set
 
+SD_CLAIMS_MAX_BYTES = 16384      # CC 2.6.1.10: "A set of at most 16 KiB (16,384 bytes) is presented beside its statement in the unprotected `sd_claims` header"
+
+
 def wants_disclosure_set(f):
     """f: {"blind": the row commits to a blind digest, "holds_set", "withdrawal": "none"|"admitted"|["wait", id], "tombstone",
     "placed": ("everyone",)|("keys", kind)|("wait", id)|("wait_bundle",)|("unplaced", word), "receives": the audience names this node}.
     ("wants",) or ("not_blind",) | ("has_set",) | ("withdrawn",) | ("tombstoned",) | ("self_or_family",) | ("not_audience",) |
     ("wait", id) | ("wait_bundle",) | ("unplaced", word). A wait is not a no.
-    MUTATIONS ds_blind_unread, ds_has_unread, ds_withdrawn_unread, ds_withdrawal_wait_as_none, ds_tombstone_unread,
+    Also: "notice" (a notice stands against the row), "granted" (this node is granted the set's key: a reader at self and family), "set_bytes" (the set's size, or None).
+    MUTATIONS ds_notice_unread, ds_granted_unread, ds_size_unread, ds_blind_unread, ds_has_unread, ds_withdrawn_unread, ds_withdrawal_wait_as_none, ds_tombstone_unread,
     ds_self_family_wanted, ds_audience_unread, ds_placement_wait_as_no."""
     if not f["blind"] and "ds_blind_unread" not in MUT:
         return ("not_blind",)
@@ -338,6 +355,10 @@ def wants_disclosure_set(f):
         return ("withdrawn",)
     if f["tombstone"] and "ds_tombstone_unread" not in MUT:
         return ("tombstoned",)
+    # K7 (derived by the Constitution's session, 2027-01-02, CIRISConstitution#338; the steward may overturn it, #328; CC 2.6.1.10, rc27): "A node holding a
+    # withdrawal, a notice or a tombstone against the row presents no set and does not keep one presented to it": the one case where a reader keeps none
+    if f.get("notice") and "ds_notice_unread" not in MUT:
+        return ("noticed",)
     pl = f["placed"]
     if pl[0] == "wait":
         return ("wants",) if "ds_placement_wait_as_no" in MUT else ("wait", pl[1])
@@ -345,10 +366,14 @@ def wants_disclosure_set(f):
         return ("wait_bundle",)
     if pl[0] == "unplaced":
         return ("unplaced", pl[1])
-    if pl[0] == "keys" and pl[1] in ("self", "family") and "ds_self_family_wanted" not in MUT:
+    # at `self` and `family` the reader is the peer granted the set's key, so that node wants it (the host states `granted`; none stated is not granted)
+    if pl[0] == "keys" and pl[1] in ("self", "family") and "ds_self_family_wanted" not in MUT and (not f.get("granted") or "ds_granted_unread" in MUT):
         return ("self_or_family",)
-    if not f["receives"] and "ds_audience_unread" not in MUT:
+    if not f["receives"] and "ds_audience_unread" not in MUT and not (pl[0] == "keys" and pl[1] in ("self", "family") and f.get("granted")):
         return ("not_audience",)
+    # a set of at most 16 KiB comes with its row, beside the statement; a larger one is custody's (CC 3.1.3.3): a node wants it only as those rows say
+    if f.get("set_bytes") is not None and f["set_bytes"] > SD_CLAIMS_MAX_BYTES and "ds_size_unread" not in MUT:
+        return ("custody",)
     return ("wants",)
 
 

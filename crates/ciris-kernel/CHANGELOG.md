@@ -8,6 +8,8 @@ What changes to compile:
 
 | What | Change |
 |---|---|
+| `key_plane::Required` | a field `nodes` (the node's own person's nodes with a live owner-binding, and the node itself): `keys` is now the list keys alone. `required_identities` fills both |
+| `key_plane::SetFacts` | three facts the host states: `notice`, `granted` (this node is granted the set's key), `set_bytes`; `SetWant` gains `Noticed` and `Custody` (K7) |
 | `key_plane::Required` | a third field, `holds`: the keys of which the peer holds the key's record, a row the key signed, or a row that names it. the host MUST state it: `PeerHolds::Unknown` requires every revocation (as before), `PeerHolds::Keys(set)` narrows to the Constitution's answer. `required_identities` takes it as a third argument |
 | `key_plane::KEY_PLANE_PREFIXES` | gone: `KEY_PLANE_FAMILIES` (the key record, the occurrence, the revocation) |
 | `mailbox::Wait::RoomChoseMoreThanTwo` | gone (no cap of two); its word `room_chose_more_than_two` is no longer served |

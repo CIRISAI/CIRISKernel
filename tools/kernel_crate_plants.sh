@@ -4484,7 +4484,7 @@ plant "file bytes: a row over the budget is a final no" src/blob.rs 'return Owed
 plant "file bytes: the list of pulls owed is not sorted" src/blob.rs 'out.sort();' ''
 plant "file bytes: the list of pulls owed lists a row that is not owed" src/blob.rs '== Owed::Owed)' '!= Owed::Not(NotOwed::BytesInRow))'
 # what a node hands and takes on the key plane (KEY_PLANE.md): the plants of check_key_plane.py, caught by tests/key_plane.rs.
-plant 'required identities: the node itself is not required (req_no_self)' src/key_plane.rs '    keys.insert(node.clone());
+plant 'required identities: the node itself is not required (req_no_self)' src/key_plane.rs '    nodes.insert(node.clone());
 ' ''
 plant 'required identities: the live owner is not required (req_no_owner)' src/key_plane.rs '    if let Some(o) = owner {
         keys.insert(o);
@@ -4494,10 +4494,10 @@ plant 'required identities: the person the node'\''s key acts for is unread (req
     }' '    if let Some(_p) = (s.person.voice)(node) {}'
 plant 'required identities: the person'\''s live keys are not required (req_no_person_keys)' src/key_plane.rs '        keys.extend((s.person.keys)(p));
 ' ''
-plant 'required identities: the person'\''s nodes are not required (req_no_person_nodes)' src/key_plane.rs '        keys.extend((s.nodes_of)(p));
+plant 'required identities: the person'\''s nodes are not required (req_no_person_nodes)' src/key_plane.rs '        nodes.extend((s.nodes_of)(p));
 ' ''
 plant 'required identities: the owner'\''s person is unread (req_owner_person_unread)' src/key_plane.rs 'owner.as_ref().and_then(|o| (s.person.voice)(o))' 'owner.as_ref().and_then(|_o| None::<K>)'
-plant 'required row: a row off the key plane is required (rr_off_plane)' src/key_plane.rs '        return crate::seat::owner_binding(fam) && row.named().iter().any(|n| req.knows(n));' '        return row.named().iter().any(|n| req.knows(n));'
+plant 'required row: a row off the key plane is required (rr_off_plane)' src/key_plane.rs '        return crate::seat::owner_binding(fam) && row.named().iter().any(|n| req.nodes.contains(n));' '        return row.named().iter().any(|n| req.knows(n));'
 plant 'required row: the signer counts as a name (rr_signer_counts)' src/key_plane.rs '
     row.named().iter().any(|n| req.knows(n))
 }' '
@@ -4597,12 +4597,14 @@ plant 'disclosure set: a row with a tombstone wants one (ds_tombstone_unread)' s
     }' '    if false {
         return SetWant::Tombstoned;
     }'
-plant 'disclosure set: a row of self or a family wants one (ds_self_family_wanted)' src/key_plane.rs '        Placed::Placed(Placement::SelfCollective | Placement::TargetedFamily, _) => return SetWant::SelfOrFamily,' '        Placed::Placed(Placement::SelfCollective | Placement::TargetedFamily, _) => {}'
-plant 'disclosure set: a row for another audience wants one (ds_audience_unread)' src/key_plane.rs '    if !f.receives {
-        return SetWant::NotAudience;
-    }' '    if false {
-        return SetWant::NotAudience;
-    }'
+plant 'disclosure set: a row of self or a family wants none even where the node is granted the key (ds_granted_unread)' src/key_plane.rs '        Placed::Placed(Placement::SelfCollective | Placement::TargetedFamily, _) if !f.granted => {
+            return SetWant::SelfOrFamily
+        }' '        Placed::Placed(Placement::SelfCollective | Placement::TargetedFamily, _) => return SetWant::SelfOrFamily,'
+plant 'disclosure set: a row for another audience wants one (ds_audience_unread)' src/key_plane.rs '            if !f.receives {
+                return SetWant::NotAudience;
+            }' '            if false {
+                return SetWant::NotAudience;
+            }'
 plant 'disclosure set: a placement that waits is read as a yes (ds_placement_wait_as_no)' src/key_plane.rs '        Placed::Wait(w) => return SetWant::Wait(w.clone()),
         Placed::WaitBundle => return SetWant::WaitBundle,
         Placed::Undecided(_) => return SetWant::Unplaced("undecided"),' '        Placed::Wait(_) => {}
@@ -4967,7 +4969,7 @@ plant 'committer duty: a KeyPackage under a vouch of another device is fresh (fr
 '
 plant 'committer duty: the old leaf of a device that asked stays where a later vouch covers it (asked_leaf_kept)' src/mls.rs '    removes.extend(plan.tree.iter().filter(|k| adds.contains_key(*k)).cloned());
 ' ''
-plant 'required row: an owner-binding is not required (rr_binding_unread)' src/key_plane.rs '        return crate::seat::owner_binding(fam) && row.named().iter().any(|n| req.knows(n));' '        return false;'
+plant 'required row: an owner-binding is not required (rr_binding_unread)' src/key_plane.rs '        return crate::seat::owner_binding(fam) && row.named().iter().any(|n| req.nodes.contains(n));' '        return false;'
 plant 'required row: a key record is not required (rr_record_unread)' src/key_plane.rs '    row.named().iter().any(|n| req.knows(n))
 }' '    fam != "key:record" && row.named().iter().any(|n| req.knows(n))
 }'
@@ -5017,4 +5019,19 @@ if [ "$n" -eq 1 ]; then
 else
   echo "ciris-kernel plants: $caught of $total caught (shard $k of $n; $seen plants in all)"
 fi
+plant 'disclosure set: a row of self or a family wants one of a node not granted the key (ds_self_family_wanted)' src/key_plane.rs '        Placed::Placed(Placement::SelfCollective | Placement::TargetedFamily, _) if !f.granted => {
+            return SetWant::SelfOrFamily
+        }' '        Placed::Placed(Placement::SelfCollective | Placement::TargetedFamily, _) if false => {
+            return SetWant::SelfOrFamily
+        }'
+plant 'disclosure set: a notice against the row is unread (ds_notice_unread)' src/key_plane.rs '    if f.notice {
+        return SetWant::Noticed;
+    }' ''
+plant 'disclosure set: the size of the set is unread (ds_size_unread)' src/key_plane.rs '    if f.set_bytes.is_some_and(|n| n > SD_CLAIMS_MAX_BYTES) {' '    if false && f.set_bytes.is_some_and(|n| n > SD_CLAIMS_MAX_BYTES) {'
+plant 'disclosure set: a set of 16 KiB exactly is custody'\''s (ds_size_closed)' src/key_plane.rs 'n > SD_CLAIMS_MAX_BYTES' 'n >= SD_CLAIMS_MAX_BYTES'
+plant 'required row: an owner-binding naming a key of the person'\''s list is required (rr_binding_of_keys)' src/key_plane.rs 'row.named().iter().any(|n| req.nodes.contains(n));' 'row.named().iter().any(|n| req.nodes.contains(n) || req.keys.contains(n));'
+plant 'required row: an occurrence naming a node of the person is required (rr_occurrence_of_nodes)' src/key_plane.rs '        return row.named().iter().any(|n| req.people.contains(n) || req.keys.contains(n));' '        return row.named().iter().any(|n| req.knows(n));'
+plant 'required identities: the node'\''s own person'\''s keys and nodes are one set (req_sets_merged)' src/key_plane.rs '    Required { people: persons.into_iter().collect(), keys, nodes, holds }' '    let mut keys = keys;
+    keys.extend(nodes);
+    Required { people: persons.into_iter().collect(), keys, nodes: BTreeSet::new(), holds }'
 [ $total -gt 0 ] && [ $caught -eq $total ] && [ $missing -eq 0 ]

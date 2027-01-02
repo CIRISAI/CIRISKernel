@@ -43,8 +43,8 @@ S_OWNERONLY = {"owner": {"n1": "o1"}, "person": {}, "keys": {}, "nodes": {}}    
 S_TWO = {"owner": {"n1": "a1"}, "person": {"n1": "pc", "a1": "pa"}, "keys": {"pa": ["a1"], "pc": ["c1"]},
          "nodes": {"pa": ["n1"], "pc": ["cn"]}}
 
-REQ = {"people": ["pa"], "keys": ["a1", "a2", "n1", "n2"], "holds": None}      # what the peer holds is not known: every revocation is required (as before K3)
-REQK = {"people": ["pa"], "keys": ["a1", "a2", "n1", "n2"], "holds": []}     # known: it holds nothing
+REQ = {"people": ["pa"], "keys": ["a1", "a2"], "nodes": ["n1", "n2"], "holds": None}      # what the peer holds is not known: every revocation is required (as before K3)
+REQK = {"people": ["pa"], "keys": ["a1", "a2"], "nodes": ["n1", "n2"], "holds": []}     # known: it holds nothing
 NOREQ = {"people": [], "keys": ["n9"], "holds": []}
 NOREQU = {"people": [], "keys": ["n9"], "holds": None}
 # a peer that holds the record of the key "rk", a row the key "sk" signed and a row that names the key "nk" (K3, a fact about the peer)
@@ -62,15 +62,15 @@ def case(name, fn, args, want):
 
 # ---- 1. required_identities (A53)
 case("req: the node, its live owner, the person, the person's live keys and nodes", "required_identities", ["n1", S1],
-     {"people": ["pa"], "keys": ["a1", "a2", "n1", "n2"], "holds": None})
+     {"people": ["pa"], "keys": ["a1", "a2"], "nodes": ["n1", "n2"], "holds": None})
 case("req: a node with no owner and no person requires itself alone", "required_identities", ["n9", S_NOOWNER],
-     {"people": [], "keys": ["n9"], "holds": None})
+     {"people": [], "keys": [], "nodes": ["n9"], "holds": None})
 case("req: a live owner that is no device of a person is required", "required_identities", ["n1", S_OWNERONLY],
-     {"people": [], "keys": ["n1", "o1"], "holds": None})
+     {"people": [], "keys": ["o1"], "nodes": ["n1"], "holds": None})
 case("req: a node's own key that acts for a person brings the person", "required_identities", ["n9", S_NODEPERSON],
-     {"people": ["pb"], "keys": ["bd", "bn", "n9"], "holds": None})
+     {"people": ["pb"], "keys": ["bd"], "nodes": ["bn", "n9"], "holds": None})
 case("req: the person of the node and the person of its owner are both read", "required_identities", ["n1", S_TWO],
-     {"people": ["pa", "pc"], "keys": ["a1", "c1", "cn", "n1"], "holds": None})
+     {"people": ["pa", "pc"], "keys": ["a1", "c1"], "nodes": ["cn", "n1"], "holds": None})
 
 # ---- required_row (copy's `required`)
 case("row: a key record naming a required key is required", "required_row", [row("k1", REC, "n1", ["n1"]), REQ], True)
@@ -86,7 +86,13 @@ case("row: an occurrence revocation is a revocation, required of a holder", "req
 case("row: an occurrence revocation of a key nothing is held of is not required", "required_row", [row("v2", OCCREV, "s", ["s"]), REQK], False)
 case("row: an occurrence naming the person is required", "required_row", [row("o1", OCC, "s", ["pa"]), REQ], True)
 # K2: the key plane is the key record, the occurrence and the revocation; an owner-binding is not of it
-case("row: an owner-binding naming a required key is off the key plane but still required (K8)", "required_row", [row("w1", OWN, "s", ["a2"]), REQ], True)
+# CC 5.2 (rc27): two sets, and neither holds the other: a list key with its record and occurrence, a node with its record and binding
+case("row: an owner-binding naming a node of the person is off the key plane but still required (K8)", "required_row", [row("w1", OWN, "s", ["n2"]), REQ], True)
+case("row: an owner-binding naming a key of the person's list is not required (a list key is owed its record and occurrence)", "required_row", [row("w1", OWN, "s", ["a2"]), REQ], False)
+case("row: an occurrence naming a key of the person's list is required", "required_row", [row("o5", OCC, "s", ["a2"]), REQ], True)
+case("row: an occurrence naming a node of the person is not required (a node is owed its record and binding)", "required_row", [row("o6", OCC, "s", ["n2"]), REQ], False)
+case("row: a key record naming a key of the person's list is required", "required_row", [row("k8", REC, "s", ["a2"]), REQ], True)
+case("row: a key record naming a node of the person is required", "required_row", [row("k9", REC, "s", ["n2"]), REQ], True)
 case("row: an owner-binding naming no required key is not required", "required_row", [row("w2", OWN, "s", ["zz"]), REQ], False)
 case("row: a key record naming a node of the person is required (K8)", "required_row", [row("k9", REC, "s", ["n2"]), REQ], True)
 case("row: a row off the key plane is left to its audience", "required_row", [row("c1", CHAT, "s", ["n1"]), REQ], False)
@@ -109,8 +115,8 @@ case("row: where what the peer holds is not known, every revocation is required"
 case("row: where what the peer holds is not known, an occurrence revocation is required", "required_row", [row("v2", OCCREV, "s", ["s"]), REQ], True)
 case("row: where the peer is known to hold nothing, a revocation is not required", "required_row", [row("v1", REV, "s", ["s"]), NOREQ], False)
 case("mv: where what the peer holds is not known, a revocation moves", "moves_unasked", [row("v1", REV, "s", ["s"]), EVERY, PEER, NOREQU, False], ["moves", "revocation"])
-case("req: what the peer holds, stated as a set, is carried", "required_identities", ["n9", dict(S_NOOWNER, holds=["rk"])], {"people": [], "keys": ["n9"], "holds": ["rk"]})
-case("req: what the peer holds, stated as nothing, is a known empty set", "required_identities", ["n9", dict(S_NOOWNER, holds=[])], {"people": [], "keys": ["n9"], "holds": []})
+case("req: what the peer holds, stated as a set, is carried", "required_identities", ["n9", dict(S_NOOWNER, holds=["rk"])], {"people": [], "keys": [], "nodes": ["n9"], "holds": ["rk"]})
+case("req: what the peer holds, stated as nothing, is a known empty set", "required_identities", ["n9", dict(S_NOOWNER, holds=[])], {"people": [], "keys": [], "nodes": ["n9"], "holds": []})
 case("mv: a revocation asked for moves", "moves_unasked", [row("v1", REV, "s", ["s"]), EVERY, PEER, NOREQ, True], ["moves", "asked"])
 case("mv: a row asked for moves", "moves_unasked", [row("k2", REC, "s", ["s"]), EVERY, PEER, REQ, True], ["moves", "asked"])
 case("mv: a row placed for keys is the audience's", "moves_unasked", [row("k1", REC, "s", ["n1"]), ["keys", ["n1"]], PEER, REQ, False], ["by_audience", "audience"])
@@ -140,21 +146,21 @@ CL_PLACED = {r["id"]: EVERY for r in CL}
 for k, order in enumerate(itertools.permutations(CL)):
     case("closure: arrival order %d (the chain r4 <- r3 <- r2 <- r1 and a row that never moves)" % k, "moved_closure",
          [list(order), CL_PLACED, PEER, {"people": [], "keys": ["n1"], "holds": []}, []],
-         [["r1", "r2", "r3", "r4"], {"people": [], "keys": ["a", "b", "n1"], "holds": ["a", "b", "n1"]}])
+         [["r1", "r2", "r3", "r4"], {"people": [], "keys": ["a", "b", "n1"], "nodes": [], "holds": ["a", "b", "n1"]}])
 CL2 = [row("r1", REC, "s", ["s"]), row("r2", REC, "t", ["s"])]
 for k, order in enumerate(itertools.permutations(CL2)):
     case("closure: a row asked for brings its signer, in order %d" % k, "moved_closure",
          [list(order), {r["id"]: EVERY for r in CL2}, PEER, {"people": [], "keys": ["n1"], "holds": []}, ["r1"]],
-         [["r1", "r2"], {"people": [], "keys": ["n1", "s", "t"], "holds": ["s", "t"]}])
+         [["r1", "r2"], {"people": [], "keys": ["n1", "s", "t"], "nodes": [], "holds": ["s", "t"]}])
 # K3: a row that moved is a row the peer holds: a revocation of its signer (or of a key it names) then moves with it
 # an unknown set stays unknown: a row that moved adds to a known set only
 case("closure: what the peer holds, not known, stays not known", "moved_closure", [[row("r1", REC, "s", ["n1"])], {"r1": EVERY}, PEER, {"people": [], "keys": ["n1"], "holds": None}, []],
-     [["r1"], {"people": [], "keys": ["n1", "s"], "holds": None}])
+     [["r1"], {"people": [], "keys": ["n1", "s"], "nodes": [], "holds": None}])
 CL3 = [row("r1", REC, "s", ["n1"]), row("v1", REV, "x", ["s"]), row("v2", REV, "x", ["zz"])]
 for k, order in enumerate(itertools.permutations(CL3)):
     case("closure: a revocation of the signer of a row that moved moves after it, in order %d" % k, "moved_closure",
          [list(order), {r["id"]: EVERY for r in CL3}, PEER, {"people": [], "keys": ["n1"], "holds": []}, []],
-         [["r1", "v1"], {"people": [], "keys": ["n1", "s", "x"], "holds": ["n1", "s", "x"]}])
+         [["r1", "v1"], {"people": [], "keys": ["n1", "s", "x"], "nodes": [], "holds": ["n1", "s", "x"]}])
 
 # ---- 4. first_frame (A59, B48)
 
@@ -240,7 +246,19 @@ case("set: a node that holds the set wants none", "wants_disclosure_set", [F(hol
 case("set: a withdrawal in force ends the want", "wants_disclosure_set", [F(withdrawal="admitted")], ["withdrawn"])
 case("set: a withdrawal that cannot be read yet waits", "wants_disclosure_set", [F(withdrawal=["wait", "d1"])], ["wait", "d1"])
 case("set: a tombstone ends the want", "wants_disclosure_set", [F(tombstone=True)], ["tombstoned"])
-case("set: a row of self is not asked for", "wants_disclosure_set", [F(placed=["keys", "self"], receives=True)], ["self_or_family"])
+# K7 (derived by the Constitution's session, 2027-01-02, CIRISConstitution#338; the steward may overturn it, #328)
+case("set: a row of self wants a set where this node is granted the set's key", "wants_disclosure_set", [F(placed=["keys", "self"], receives=True, granted=True)], ["wants"])
+case("set: a row of a family wants a set where this node is granted the set's key", "wants_disclosure_set", [F(placed=["keys", "family"], receives=True, granted=True)], ["wants"])
+case("set: a row of self wants a set where the node is granted the key though its audience is read as not naming it", "wants_disclosure_set", [F(placed=["keys", "self"], receives=False, granted=True)], ["wants"])
+case("set: a row of a family that this node is not granted the key of wants none", "wants_disclosure_set", [F(placed=["keys", "family"], receives=True, granted=False)], ["self_or_family"])
+case("set: a notice against the row ends the want: no set is kept", "wants_disclosure_set", [F(notice=True)], ["noticed"])
+case("set: a withdrawal outranks a notice", "wants_disclosure_set", [F(notice=True, withdrawal="admitted")], ["withdrawn"])
+case("set: a set of 16,384 bytes is wanted with its row", "wants_disclosure_set", [F(set_bytes=16384)], ["wants"])
+case("set: a set of 16,385 bytes is custody's", "wants_disclosure_set", [F(set_bytes=16385)], ["custody"])
+case("set: a set of no stated size is wanted as before", "wants_disclosure_set", [F(set_bytes=None)], ["wants"])
+case("set: a reader wants the set of every row it holds, asked or not (no fact of a request is read)", "wants_disclosure_set", [F(placed=["keys", "room"], receives=True)], ["wants"])
+case("set: a large set of a holder that is not a reader is sent none", "wants_disclosure_set", [F(placed=["keys", "room"], receives=False, set_bytes=99999)], ["not_audience"])
+case("set: a row of self is not asked for where this node is not granted the key", "wants_disclosure_set", [F(placed=["keys", "self"], receives=True)], ["self_or_family"])
 case("set: a row of a family is not asked for", "wants_disclosure_set", [F(placed=["keys", "family"], receives=True)], ["self_or_family"])
 case("set: a holder that is not a reader is sent none", "wants_disclosure_set", [F(placed=["keys", "room"], receives=False)], ["not_audience"])
 case("set: a row of a room this node is in wants one", "wants_disclosure_set", [F(placed=["keys", "room"], receives=True)], ["wants"])
@@ -287,7 +305,7 @@ def fixture():
 
 
 PLANTS = [
-    "plane_key_only", "plane_prefixes", "rr_binding_unread", "rr_record_unread",
+    "plane_key_only", "plane_prefixes", "rr_binding_unread", "rr_record_unread", "rr_binding_of_keys", "rr_occurrence_of_nodes", "req_sets_merged",
     "req_no_self", "req_no_owner", "req_no_person", "req_no_person_keys", "req_no_person_nodes", "req_owner_person_unread",
     "rr_off_plane", "rr_revocation_all", "rr_revocation_holds_unread", "rr_signer_counts", "rr_people_only",
     "mv_off_plane_narrowed", "mv_keys_as_everyone", "mv_wait_as_no", "mv_bundle_as_everyone", "mv_undecided_as_everyone",
@@ -298,7 +316,7 @@ PLANTS = [
     "fr_cited_twice", "fr_other_cited_in", "fr_any_family", "fr_no_tie_by_id", "fr_halt_by_id",
     "lm_no_claim_gate", "lm_waiting_asked", "lm_held_asked", "lm_complete_listed", "lm_unordered", "lm_owed_unread", "lm_wait_any",
     "ds_blind_unread", "ds_has_unread", "ds_withdrawn_unread", "ds_withdrawal_wait_as_none", "ds_tombstone_unread",
-    "ds_self_family_wanted", "ds_audience_unread", "ds_placement_wait_as_no",
+    "ds_self_family_wanted", "ds_notice_unread", "ds_granted_unread", "ds_size_unread", "ds_audience_unread", "ds_placement_wait_as_no",
 ]
 
 

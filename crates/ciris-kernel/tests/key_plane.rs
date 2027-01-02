@@ -121,13 +121,19 @@ fn holds_of(j: Option<&J>) -> PeerHolds<String> {
 }
 
 fn req_of(j: &J) -> Required<String> {
-    Required { people: j.at("people").str_set(), keys: j.at("keys").str_set(), holds: holds_of(j.get("holds")) }
+    Required {
+        people: j.at("people").str_set(),
+        keys: j.at("keys").str_set(),
+        nodes: j.get("nodes").map(|n| n.str_set()).unwrap_or_default(),
+        holds: holds_of(j.get("holds")),
+    }
 }
 
 fn req_j(r: &Required<String>) -> J {
     J::Obj(BTreeMap::from([
         ("people".to_string(), strs(r.people.iter().cloned())),
         ("keys".to_string(), strs(r.keys.iter().cloned())),
+        ("nodes".to_string(), strs(r.nodes.iter().cloned())),
         (
             "holds".to_string(),
             match &r.holds {
@@ -278,6 +284,9 @@ fn answer(f: &str, a: &[J]) -> J {
                 tombstone: f.at("tombstone").b(),
                 placed: &placed,
                 receives: f.at("receives").b(),
+                notice: f.get("notice").is_some_and(|b| b.b()),
+                granted: f.get("granted").is_some_and(|b| b.b()),
+                set_bytes: f.get("set_bytes").filter(|b| !b.is_null()).map(|b| b.i() as u64),
             };
             match wants_disclosure_set(&facts) {
                 SetWant::Wants => list(&["wants"]),
@@ -285,6 +294,8 @@ fn answer(f: &str, a: &[J]) -> J {
                 SetWant::HasSet => list(&["has_set"]),
                 SetWant::Withdrawn => list(&["withdrawn"]),
                 SetWant::Tombstoned => list(&["tombstoned"]),
+                SetWant::Noticed => list(&["noticed"]),
+                SetWant::Custody => list(&["custody"]),
                 SetWant::SelfOrFamily => list(&["self_or_family"]),
                 SetWant::NotAudience => list(&["not_audience"]),
                 SetWant::Wait(Wait(i)) => J::Arr(vec![st("wait"), J::Str(i)]),
@@ -352,6 +363,7 @@ fn every_arrival_order() {
         row("r5", "key:record", "c", &["c"]),
     ];
     let req = Required {
+        nodes: BTreeSet::new(),
         people: BTreeSet::new(),
         keys: BTreeSet::from(["n1".to_string()]),
         holds: PeerHolds::Keys(BTreeSet::new()),

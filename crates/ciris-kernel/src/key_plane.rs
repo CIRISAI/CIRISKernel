@@ -91,8 +91,10 @@ impl<K: Ord> PeerHolds<K> {
 pub struct Required<K> {
     /// The persons.
     pub people: BTreeSet<K>,
-    /// The other identities.
+    /// The live keys of the person's list, and the node's live owner: each with its record and its occurrence (CC 5.2, rc27).
     pub keys: BTreeSet<K>,
+    /// The nodes with a live owner-binding to the person, and the node itself: each with its record and its binding. Neither set holds the other.
+    pub nodes: BTreeSet<K>,
     /// What the peer holds of keys (K3).
     pub holds: PeerHolds<K>,
 }
@@ -100,7 +102,7 @@ pub struct Required<K> {
 impl<K: Ord + Clone> Required<K> {
     /// The identity is one of the people or of the keys.
     pub fn knows(&self, k: &K) -> bool {
-        self.people.contains(k) || self.keys.contains(k)
+        self.people.contains(k) || self.keys.contains(k) || self.nodes.contains(k)
     }
 }
 
@@ -128,19 +130,23 @@ pub fn required_identities<K: Ord + Clone>(node: &K, s: &SeatReadings<'_, K>, ho
             persons.push(q);
         }
     }
+    // CC 5.2 (rc27, ed3a58d3): "For a node's own person two sets of keys are required, and neither holds the other. One is the live keys of the person's list,
+    // each with its record and its occurrence. The other is the nodes with a live owner-binding to that person, each with its record and its binding."
     let mut keys: BTreeSet<K> = BTreeSet::new();
-    keys.insert(node.clone());
+    let mut nodes: BTreeSet<K> = BTreeSet::new();
+    nodes.insert(node.clone());
     if let Some(o) = owner {
         keys.insert(o);
     }
     for p in &persons {
         keys.extend((s.person.keys)(p));
-        keys.extend((s.nodes_of)(p));
+        nodes.extend((s.nodes_of)(p));
     }
     for p in &persons {
         keys.remove(p);
+        nodes.remove(p);
     }
-    Required { people: persons.into_iter().collect(), keys, holds }
+    Required { people: persons.into_iter().collect(), keys, nodes, holds }
 }
 
 /// A row that is required for a node with this required set: of the key plane, and a revocation or naming one of its identities. Any other
@@ -150,11 +156,15 @@ pub fn required_row<R: AudienceRow>(row: &R, req: &Required<R::Key>) -> bool {
     if !on_key_plane(fam) {
         // K8 (derived by the Constitution's session, 2027-01-02, CIRISConstitution#338; the steward may overturn it, #328): the node's required set holds,
         // for its own person's nodes, each one's record and binding. An owner-binding is off the key plane (K2) and still required where it names one.
-        return crate::seat::owner_binding(fam) && row.named().iter().any(|n| req.knows(n));
+        return crate::seat::owner_binding(fam) && row.named().iter().any(|n| req.nodes.contains(n));
     }
     if is_revocation(fam) {
         // K3: only where the peer holds the key's record, a row the key signed, or a row that names it
         return row.named().iter().any(|n| req.holds.requires(n));
+    }
+    // the record of a list key or a node; the occurrence of a list key (a node's is no row of its required set): neither set holds the other
+    if fam == "identity:occurrence" || fam.starts_with("identity:occurrence:") {
+        return row.named().iter().any(|n| req.people.contains(n) || req.keys.contains(n));
     }
     row.named().iter().any(|n| req.knows(n))
 }
@@ -575,7 +585,16 @@ pub struct SetFacts<'a, I, K> {
     pub placed: &'a Placed<I, K>,
     /// Its audience names this node ([`audience::receives`]).
     pub receives: bool,
+    /// A notice stands against the row: like a withdrawal or a tombstone, no set is presented or kept (K7; CC 2.6.1.10).
+    pub notice: bool,
+    /// This node is granted the set's key: at `self` and `family` the reader is the peer granted it, so that node wants the set (K7). A host that states none says `false`.
+    pub granted: bool,
+    /// The set's size in bytes, where the host knows it. One of [`SD_CLAIMS_MAX_BYTES`] or less comes with its row; a larger one is custody's (CC 3.1.3.3).
+    pub set_bytes: Option<u64>,
 }
+
+/// A set of at most this many bytes (16 KiB) is presented beside its statement in the `sd_claims` header, on any link, to a peer who may see it (CC 2.6.1.10).
+pub const SD_CLAIMS_MAX_BYTES: u64 = 16_384;
 
 /// Whether a held row wants a disclosure set.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -591,6 +610,10 @@ pub enum SetWant<I> {
     Withdrawn,
     /// A tombstone stands.
     Tombstoned,
+    /// A notice stands against the row: no set is kept (K7).
+    Noticed,
+    /// The set is larger than [`SD_CLAIMS_MAX_BYTES`]: which of a cohort's nodes hold it is custody's (CC 3.1.3.3), and a node wants it only as those rows say.
+    Custody,
     /// A row of `self` or a family: a set is presented only to a peer granted its key (as built, the text does not say whether this node is).
     SelfOrFamily,
     /// Its audience does not name this node: a holder that is not a reader is sent none.
@@ -619,16 +642,30 @@ pub fn wants_disclosure_set<I: Clone, K>(f: &SetFacts<'_, I, K>) -> SetWant<I> {
     if f.tombstone {
         return SetWant::Tombstoned;
     }
+    // K7 (derived by the Constitution's session, 2027-01-02, CIRISConstitution#338; the steward may overturn it, #328; CC 2.6.1.10): "A node holding a
+    // withdrawal, a notice or a tombstone against the row presents no set and does not keep one presented to it": the one case where a reader keeps none
+    if f.notice {
+        return SetWant::Noticed;
+    }
     match f.placed {
         Placed::Wait(w) => return SetWant::Wait(w.clone()),
         Placed::WaitBundle => return SetWant::WaitBundle,
         Placed::Undecided(_) => return SetWant::Unplaced("undecided"),
         Placed::Refused(r) => return SetWant::Unplaced(r.as_str()),
-        Placed::Placed(Placement::SelfCollective | Placement::TargetedFamily, _) => return SetWant::SelfOrFamily,
-        Placed::Placed(..) => {}
+        // at `self` and `family` the reader is the peer granted the set's key, so that node wants it
+        Placed::Placed(Placement::SelfCollective | Placement::TargetedFamily, _) if !f.granted => {
+            return SetWant::SelfOrFamily
+        }
+        Placed::Placed(Placement::SelfCollective | Placement::TargetedFamily, _) => {}
+        Placed::Placed(..) => {
+            if !f.receives {
+                return SetWant::NotAudience;
+            }
+        }
     }
-    if !f.receives {
-        return SetWant::NotAudience;
+    // a set of at most 16 KiB comes with its row; a larger one is custody's
+    if f.set_bytes.is_some_and(|n| n > SD_CLAIMS_MAX_BYTES) {
+        return SetWant::Custody;
     }
     SetWant::Wants
 }
