@@ -233,7 +233,6 @@ plant "only the protocol splits regimes" src/seat.rs '                let own = 
 plant "a lone holder's standing duty offer unread" src/seat.rs '    if pol == Some(Policy::DutyConfer) && mem.len() < 2 && lone_offer_stands(law, p, r, &mem) {' '    if false {'
 plant "a lone holder's standing duty offer read for its own scope only" src/seat.rs '            && o.scope().is_some_and(|s| law.is_duty(s.as_ref(), &declared))' '            && o.scope() == r.scope()'
 plant "a duty holder's own conferral is no counted change" src/seat.rs '    room.is_some_and(|declared| own_conferral(law, q, obj, declared, get))' '    room.is_some_and(|declared| false && own_conferral(law, q, obj, declared, get))'
-plant "the fold at tips reads no later acceptance" src/seat.rs '        ids.extend(completing(&rows, self.law, &by, o, &at, &in_past, &sg, &lv).iter().filter_map(|q| g.idx(q.id())));' '        let _ = (&lv, &at);'
 plant "a count read at every head it names, not the newest (H1)" src/seat.rs '    if !heads.iter().any(behind_another) {' '    if true {'
 plant "a named head may be any row (H1, H3, H8)" src/seat.rs '            && !p.get(h).is_some_and(|q| {
                 (change_h(law, q, obj, room.as_deref(), &hm, &|i: &R::Id| p.get(i)) && stands(q))
@@ -246,18 +245,9 @@ plant "a count over another room concludes (H2)"       src/seat.rs '            
                         return false;
                     }' ''
 plant "a lone removal read before the newest-heads rule (H4)" src/seat.rs 'if newer_head_in_past_g(p, law, &obj, r.head(), &cache.current_void(), &landed, &force, false)' 'if !(!is_offer && lone_removal(r, p, law, spec, Some(cache))) && newer_head_in_past_g(p, law, &obj, r.head(), &cache.current_void(), &landed, &force, false)'
-plant "the withdrawals of a row's past not read with its heads (H4)" src/seat.rs '            || matches!(g.row(q).seat_kind(), SeatKind::Withdraw | SeatKind::WindowHeld | SeatKind::WindowLanded)
-            || acc.contains(g.row(q).id())' '            || matches!(g.row(q).seat_kind(), SeatKind::WindowHeld | SeatKind::WindowLanded)
-            || acc.contains(g.row(q).id())'
-plant "the window rows of a row's own past not read with its heads (a seat's stated end that landed in the act's past)" src/seat.rs '            || matches!(g.row(q).seat_kind(), SeatKind::Withdraw | SeatKind::WindowHeld | SeatKind::WindowLanded)
-            || acc.contains(g.row(q).id())' '            || g.row(q).seat_kind() == SeatKind::Withdraw
-            || acc.contains(g.row(q).id())'
-plant "a holder's own acceptance in a row's past not read (acceptances, (a))" src/seat.rs '            || acc.contains(g.row(q).id())
-            || ans.contains(g.row(q).id())' '            || ans.contains(g.row(q).id())'
 plant "an ended offer completed by an acceptance (acceptances, bound 2)" src/seat.rs '        if stands {
             out.push(a);' '        if true {
             out.push(a);'
-plant "members_in reads no answer that lands a device list's change" src/seat.rs '|| q.seat_kind() == SeatKind::Withdraw || acc.contains(q.id()) || ans.contains(q.id())' '|| q.seat_kind() == SeatKind::Withdraw || acc.contains(q.id())'
 plant "window: an answer to a plain change is read as a window's and concludes nothing" src/window.rs '        if k == WinKind::Answer {
             return None;
         }' '        if k == WinKind::Answer {
@@ -1796,18 +1786,9 @@ plant "place: a user record of a key gives no term wherever a machine's record o
 plant "place: a list with several first records takes its kind from the one with the least id (head_record_types)" src/seat.rs '            match hm.get(o.id()) {
                 Some(h) => cs' '            match hm.get(o.id()).filter(|_| false) {
                 Some(h) => cs'
-plant "place: the seats at a row's heads read only the first record a row names (first_records_by_name)" src/seat.rs '            || first_record(q)
-            || matches!(g.row(q).seat_kind(), SeatKind::Withdraw | SeatKind::WindowHeld | SeatKind::WindowLanded)' '            || matches!(g.row(q).seat_kind(), SeatKind::Withdraw | SeatKind::WindowHeld | SeatKind::WindowLanded)'
 plant "place: a list change's standing reads only the first record it names (first_records_by_name)" src/seat.rs 'rows.iter().copied().filter(|&x| anc.contains(&x) || first_record(x)).collect()' 'rows.iter().copied().filter(|&x| anc.contains(&x)).collect()'
 plant "place: a member whose seat is an agent's place is counted in a window's base" src/seat.rs '        machines.extend(seats.roster_keys(obj, true));' ''
 plant "place: a key whose place on a list is a machine's is counted in a window over the list" src/seat.rs '                out.extend(seats.placed(own.as_ref().map_or(*scope, |w| w.as_ref()), obj, false));' ''
-# NOT CAUGHT at 0.18.0, and so held out of the list (an issue of its own is filed at the 0.18.0 tag): the break below. The window lane
-# reads the seats at a window's heads with every first record of a list among the rows it is given (`rows_at_heads`), as the two other
-# places do that read a list's first records together, and both of those are caught. Here no case tells the reading apart yet: it shows only
-# where the heads' own past holds none but a first record that says `node` or `agent` while another first record is among the rows, and
-# in the worlds tried a one-day request over such a list concludes nothing for another reason. To cover in the release that reworks first
-# records, where the three copies become one function.
-# plant "place: the seats at a window's heads read only the first record a row names (first_records_by_name)" src/seat.rs 'at(q) || first_record(q) ||' 'at(q) ||'
 plant "place: a node's seat is counted in a window's base" src/seat.rs '    for sc in [AGENT, NODE] {
         if has(sc) {
             machines.extend(seats.holders(sc, obj, None));' '    for sc in [AGENT] {
@@ -4837,6 +4818,36 @@ plant "name_for: a key on two lists is named by a guess" src/seat.rs '_ => Name:
 plant "name_for: a change held and not concluded is not waited for" src/seat.rs '    if pending {
         return Name::Wait;' '    if false && pending {
         return Name::Wait;'
+plant "rows at heads: the first records of a list are not read (first_records_by_name, read_with_heads)" src/seat.rs '    at || (rule.first_records && first_record)' '    at'
+plant "rows at heads: the withdrawals are not read (H4, read_with_heads)" src/seat.rs '((rule.withdrawals && q.seat_kind() == SeatKind::Withdraw)' '((false && q.seat_kind() == SeatKind::Withdraw)'
+plant "rows at heads: the window rows are not read (a seat's stated end that landed in the act's past, read_with_heads)" src/seat.rs '                || matches!(q.seat_kind(), SeatKind::WindowHeld | SeatKind::WindowLanded)))' '                || false))'
+plant "rows at heads: the acceptances that complete a seat are not read (read_with_heads)" src/seat.rs '        || accepts
+        || (rule.answers' '        || false
+        || (rule.answers'
+plant "rows at heads: the answers of a list's change are not read (read_with_heads)" src/seat.rs '        || (rule.answers && answer)' '        || false'
+plant "rows at heads: the fold at tips reads no window row" src/seat.rs 'read_with_heads(HeadsRule::TIP, g.row(q), false, false, true, acc.contains(&q), false)' 'read_with_heads(HeadsRule::TIP, g.row(q), false, false, false, acc.contains(&q), false)'
+plant "rows at heads: a lone act's end rule reads no withdrawal and no window row of its past" src/seat.rs '                            g.in_past(q, x),
+                            acc.contains(&q),' '                            false,
+                            acc.contains(&q),'
+plant "rows at heads: the seats at a window's heads read no withdrawal and no window row (rows_at_heads)" src/seat.rs '            *q,
+            at(q),
+            first_record(q),
+            true,' '            *q,
+            at(q),
+            first_record(q),
+            false,'
+plant "rows at heads: the seats at a row's heads read no withdrawal and no window row (members_at_all)" src/seat.rs '            r,
+            at(q),
+            first_record(q),
+            true,' '            r,
+            at(q),
+            first_record(q),
+            false,'
+plant "place: the seats at a window's heads read only the first record a row names (first_records_by_name)" src/seat.rs '            *q,
+            at(q),
+            first_record(q),' '            *q,
+            at(q),
+            false,'
 if [ "$n" -eq 1 ]; then
   echo "ciris-kernel plants: $caught of $total caught"
 else
