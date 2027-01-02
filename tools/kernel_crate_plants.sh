@@ -2274,6 +2274,20 @@ plant "erasure: a withdrawal that drops nothing cuts the bytes when the row is o
 plant "erasure: a row with no bytes is answered keep without bytes" src/erasure.rs '    } else if (cut || whole) && has_bytes {' '    } else if cut || whole {'
 plant "erasure: a row that is no file row is dropped when offered again" src/erasure.rs '    if whole && file_with_bytes {' '    if whole {'
 plant "erasure: a purge tombstone of the statement plane does not drop the row when offered again" src/erasure.rs '                    Plane::Statement | Plane::Row => whole = true,' '                    Plane::Statement | Plane::Row => {}'
+# one row's shape by family (tests/signers.rs, row_shape.json)
+plant "signers: a cell_id that is not 15 lower-case hexadecimal characters reads as a cell" src/signers.rs '    if !hexed {' '    if false {'
+plant "signers: a location proof finer than 7 is admitted" src/signers.rs '    if stated > LOCATION_PROOF_MAX_RESOLUTION {' '    if false {'
+plant "signers: a location proof's resolution need not be the cell's own" src/signers.rs '    if u64::from(decoded) != stated {' '    if false {'
+plant "signers: a location proof's author is not compared with its subject" src/signers.rs '    if sub.is_none() || iss != sub || author != sub {' '    if sub.is_none() || iss != sub {'
+plant "signers: a capacity score's signer may be its own subject" src/signers.rs '    if subjects.iter().any(|s| signers.contains(s)) {' '    if false {'
+plant "signers: a capacity score need name no grant" src/signers.rs '    if !cites_grant {' '    if false {'
+plant "signers: a row that is no capacity family is read as a capacity score" src/signers.rs '    if !capacity || !is_score {' '    if !is_score {'
+plant "signers: a row type the ownership verbs do not allow is admitted" src/signers.rs '    if inside && !OWNERSHIP_ROW_TYPES.contains(&row_type) {' '    if false {'
+plant "signers: owner_binding outside the ownership family is admitted" src/signers.rs '    if purpose == Some(OWNER_BINDING_PURPOSE) && !inside {' '    if false {'
+plant "signers: an ownership delegation with another purpose is admitted" src/signers.rs '    if inside && row_type == "delegates_to" && purpose != Some(OWNER_BINDING_PURPOSE) {' '    if false {'
+plant "signers: a root grant with no cohort_scope is admitted" src/signers.rs '            None => return Err(ShapeRefusal::GrantUnplaced),' '            None => {}'
+plant "signers: a root grant at another scope than federation is admitted" src/signers.rs '            Some(_) => return Err(ShapeRefusal::GrantNotFederation),' '            Some(_) => {}'
+plant "signers: the bound of a location proof is nine" src/signers.rs 'pub const LOCATION_PROOF_MAX_RESOLUTION: u64 = 7;' 'pub const LOCATION_PROOF_MAX_RESOLUTION: u64 = 9;'
 
 # 0.6.11: the MLS Commit readings (tests/mls_commit.rs)
 plant "mls commit: a Commit stands without realising a removal concluded in its head's past" src/mls.rs '.map(|at| tree.iter().all(|k| at.contains(k)))' '.map(|_| tree.iter().all(|_| true))'
