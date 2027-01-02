@@ -4245,6 +4245,10 @@ plant 'duty adult: a founding record is asked for adult too (duty_adult_founding
             }
             let machine = || {'
 plant 'duty adult: no acceptance is owed (acceptances_owed empty)' src/seat.rs '                let owes = !took && needs_adult(o, k) && accepted(oi, o, k, signed, false);' '                let owes = false && !took && needs_adult(o, k) && accepted(oi, o, k, signed, false);'
+plant 'duty adult: the lock'\''s shortcut counts a second signature as a holder (duty_adult_shortcut)' src/seat/vote.rs '            if self.law.duty_adult == super::AdultLaw::Asked
+                && !(if is_election' '            if self.law.duty_adult == super::AdultLaw::Asked
+                && false
+                && !(if is_election'
 # the relays of the Anonymous Tier (RELAYS.md): the plants of check_onion.py, caught by tests/onion.rs; the name ends with the model's MUT switch
 plant 'hop key: the first half is named by the second'\''s token (tokens_swapped)' src/onion.rs 'Some(h) if h.ml_kem_reuse => HopKeyState::Refused(HopKeyRefusal::MlKem768Reuse),' 'Some(h) if h.ml_kem_reuse => HopKeyState::Refused(HopKeyRefusal::X25519Reuse),'
 plant 'hop key: a reused second half is not read (x25519_ignored)' src/onion.rs 'Some(h) if h.x25519_reuse =>' 'Some(h) if h.x25519_reuse && false =>'
