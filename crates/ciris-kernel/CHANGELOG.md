@@ -1,5 +1,35 @@
 # Changelog — ciris-kernel
 
+## [0.22.1] (2027-01-02)
+
+One mend, reported by Persist on 0.19.1 (CIRISKernel#241). Nothing changes to compile.
+
+### A duty seat that names a further key of a person's list is that person's seat
+
+The text (CC 4.5.4, `v1.0-rc26`): "A person's seat is the seat of the person whose list gave the key that place, unless the row's past has the
+eviction that ends it." A room names a person by the first key of their list, and where a duty seat (`moderate`, `takedown`, `slash`) names
+another key of the list, the person holds the duty all the same.
+
+0.19.1 to 0.22.0 compared the seat's stated name in four places, so the person's own act from such a seat (a takedown, a withhold, a
+slashing, a moderator's lone removal) concluded nothing or was not in force. All four now ask the one reading of whose a seat is: the
+duty-seat membership test, the tips fold, a lone act's signer against the duty's base, and whether a removal is in force.
+
+### What reads differently on rows already stored
+
+- **A lone act by a person whose duty seat names one of their devices now concludes and is in force**, signed by the first key, by the device
+  named, or by another device of the list. Before, it concluded nothing or was read as not in force (`takedown_unauthorised` in a host).
+- **A device taken off the list after the seat was given** no longer acts from it; the person's other keys do. **Taken off before the seat was
+  given** (the eviction is in the seat row's own past), the name is the device's own, as before.
+- No other stored row reads differently: no existing case changed its answer.
+
+### New
+
+- `seat::name_for(c, law, spec, key) -> seat::Name<K>`: the name a producer writes for a key, over the rows held. `Name::Named(k)`: the key
+  itself where it is a first key, is on no list or was taken off its list; else the first key of the list that gave it a person's place.
+  `Name::Wait`: a held row that adds the key does not conclude yet. `Name::CannotSay`: two persons' lists have the key. A host asks it before it
+  writes a founder or a duty holder, so that no host reads a list by a rule of its own (ADOPTING.md, "The name a producer writes for a key").
+- A check over the source (`tests/one_reading.rs`, `check_one_reading.py`) fails where code compares a seat's stated name with a person.
+
 ## [0.22.0] (2027-01-02)
 
 The answers of the Constitution's session of 2027-01-02, built (CIRISConstitution#338; derived from the text of `v1.0-rc26`, the steward may
