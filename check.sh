@@ -102,7 +102,7 @@ shard_set models_a \
   tla rchange keyview key_end trustrows election roomkey selfline winrows lean elnow devlinks two fold \
   epoch root keeps polspec cosignend rkvec tassent rootdescent targets retain nextnames keyplane \
   m_admission m_blind m_blob m_claims m_commit m_config m_consent_state m_copy m_erasure \
-  meshconfig publicrooms publicdoor agebands
+  meshconfig publicrooms publicdoor agebands mailbox
 # (0.20.0 adds meshconfig, publicrooms and agebands here; agebands took about 4 min on the build box, the others are short.)
 # models_b: the old steps took 2637 s on the runner (44 min); the 8 m_* steps are new: on the build box they took 38 s
 # (family_lone_admit), 32 s (key_grant) and under 8 s each for the rest; not yet timed on the runner.
@@ -219,6 +219,7 @@ step "check_act_in_force (whether a duty holder's act is in force)" actinforce p
 step "check_mesh_config (a setting of the mesh, and who may set it)" meshconfig python3 -I models/causal_kernel/check_mesh_config.py
 step "check_public_rooms (a public room: who reads, who is seated, who serves)" publicrooms python3 -I models/causal_kernel/check_public_rooms.py
 step "check_public_door (the seat rule asks public rooms: the joiner at the door, what a record declares)" publicdoor python3 -I models/causal_kernel/check_public_door.py
+step "check_mailbox (who may hold a sealed envelope for a peer that is away, for how long, and from whom)" mailbox python3 -I models/causal_kernel/check_mailbox.py
 step "check_age (the age band and what reads it)" agebands python3 -I models/causal_kernel/check_age.py
 step "check_lock_windows (any other window of a locked room)" lockwin python3 -I models/causal_kernel/check_lock_windows.py
 step "check_counted_voice (a met count is final against its members)" countvoice python3 -I models/causal_kernel/check_counted_voice.py

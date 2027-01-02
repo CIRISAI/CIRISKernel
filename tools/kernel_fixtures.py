@@ -272,6 +272,7 @@ GROUP_CHECKS = {
     "accord_halt.json": ['check_accord_halt'],
     "mesh_config.json": ['check_mesh_config'],
     "public_rooms.json": ['check_public_rooms'],
+    "mailbox.json": ['check_mailbox'],
     "public_door.json": ['check_public_door'],
     "key_end_counts.json": ['check_key_view'],
     "acts.json": ['check_acts'],
@@ -2506,6 +2507,8 @@ def main():
     dump("mesh_config.json", under("mesh_config.json", lambda: CMC.fixture()), out)
     import check_public_rooms as CPR
     dump("public_rooms.json", under("public_rooms.json", lambda: CPR.fixture()), out)
+    import check_mailbox as CMB
+    dump("mailbox.json", under("mailbox.json", lambda: CMB.fixture()), out)
     import check_age as CAG
     dump("age.json", under("age.json", lambda: CAG.fixture()), out)
     import check_public_door as CPD
