@@ -976,6 +976,12 @@ def seat_cases():
     import check_key_in_room as KIR
     for _name, rows, _concl, asks in KIR.CASES:
         record(rows, A.WIN, [(k[0], k[1], "g") for k in asks if isinstance(k, tuple)])
+    # a count that one person's key alone met (#226; PERSONS_AND_DEVICES.md R3d): check_single_act.py's cases, each read for every reader and the one it names
+    import check_single_act as SGA
+    for _name, rows, asks, own in SGA.CASES:
+        # a held row and a landing state their instant as `asserted_at` too (the crate reads that, in the law's ticks), as check_family_lone_admit.py's fixture does
+        rows = [dict(r, asserted_at=r["at"]) if r["kind"] in ("receipt", "landing") and "at" in r else r for r in rows]
+        record(rows, A.WIN, [(a[1], a[2], a[3]) for a in asks if a[0] == "seat"], readers=(own,) if own else ())
     # the reader's line (one self roster per identity, ruled): each case's rows read for its reader (a fresh reader: none)
     for _name, rows, rd, _rid, _want in KPC.LINE_CASES:
         record(rows, A.SEAT, readers=(rd,) if rd is not None else ())
@@ -1054,8 +1060,20 @@ def seat_cases():
     refs = {}
     chain = {"n": CHAIN, "rows": with_refs(rows, refs), "refs": refs, "c": [S.C[r["id"]] for r in S.rows],
              "roster": sorted(ST.Seats(S).roster(AS.OBJ))}
+    # a chain of counted rows, a single voice on each, its key's end naming none of them (#226): every row is void, and the reading is polynomial in the chain. 30 is
+    # read by the model (check_single_act.py); 300 is the cost case the crate reads once (an #[ignore]d test), its answer the same by the rule
+    import check_single_act as SGA
+    single_chains = []
+    for n in (30, 300):
+        rows = SGA.LIST + [SGA.FG] + SGA.chain(n) + [SGA.EV]
+        ids = ["r%d" % i for i in range(1, n + 1)]
+        if n == 30:
+            Sn = CK.concluded(CK.kept(list(rows)), A.WIN)
+            assert all(r in ST.Seats(Sn).stale for r in ids), "the chain of thirty is void in the model"
+        refs = {}
+        single_chains.append({"n": n, "rows": with_refs(rows, refs), "refs": refs, "void": ids})
     assert not problems, problems
-    return {"law": law, "windows": windows, "scenarios": out, "adversary": adversary, "chain": chain,
+    return {"law": law, "windows": windows, "scenarios": out, "adversary": adversary, "chain": chain, "single_chains": single_chains,
             "skipped_other_rules": skipped["rules"], "problems": problems}
 
 

@@ -31,6 +31,8 @@ chosen ones (section 8), then found more of the same kind: the last part of 2b, 
      nobody with it, also where a person's list has its key as a device. Only a row whose past has that list, and neither the agent's seat nor a record of the agent's, is read by
      the list.
 
+     **A statement that is no row of a room** (issue #228, `seat.statement_voice`, `Persons::statement_voice`) is read by the same function, over the statement row's own past: a key that a list has, signing under its own reference, speaks for that person; one with a first record of its own speaks for that name alone; signing as an identity, it speaks for it where that person's list has the key, whatever other list has it. What is left of `seated_key_signs_as_itself` is a key that two other persons' lists have, signing under its own reference (and `own_row` still reads its two rows in their role). The rows the reader holds beyond the row's past are not read by this answer (items 3 and 4 come to items 1 and 2).
+
      A producer MUST NOT sign such a row with a key that a list has, and older producers did, on every row. "A reader that holds one reads it as it reads a statement of the key
      signed as the identity." And "Where the key had an identity of its own before it was bound, what it signs under that identity speaks for that identity alone. It gives no
      authority in anything the person has a seat in." (Both CC 2.6.1.7.) So k's own name speaks for a seat that this name holds, and for none of the person's, and a person who adds

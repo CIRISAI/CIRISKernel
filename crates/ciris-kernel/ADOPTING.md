@@ -3144,6 +3144,29 @@ tables, and the name of the member and of the refusal come with the `rc26` text.
 
 Three points stay open and are not decided here: which band a node other than the minor's own reads for a court order's table; the guardian's statement in a private room, where a roster seats voices; and, with several guardians, whose word a guardian needs to speak for the ward in a public room (`public_speech_ok` takes any one standing guardian).
 
+## A count that one person's key alone met (`seat::Seats::single`, issue #226): what a host passes
+
+CC 2.6.1.7 ("An eviction ends authority and not authorship"): "One count is read as a single act and needs the eviction to reach it. It is the count in which no
+voice but the ended key's is counted, whether it was met at once or landed after a window." `PERSONS_AND_DEVICES.md` R3d has the rule, the Constitution session's
+answers of 2027-01-01 and the scenes; `check_single_act.py` is the model.
+
+Where a person's key came off their list, and that key alone (no other person's voice) met a count, and the removal neither has the count's row in its past nor
+names it in `trusted_through` (or names a row that has it in its past), the row has no authority, and the rows built on it (it in their past) are read as without
+it. A second key of the same person on the row keeps it. The counts are an admission, a removal, a change of a room's policy, its end, a duty's conferral or
+withdrawal, an act of an affiliation's officers, and a family's admission that landed after its window (the proposer's voice alone). Never a founding record, and
+never a change of a person's own list of keys.
+
+What the reading asks of a host:
+- **Nothing new on a row.** It reads the facts the seats already read: the person's list, the removals that landed, `trusted_through`, the row's past.
+- **The reader.** The answer is per reader. `Seats::new(c, law, spec, Some(&own))` reads the reader's own rows as an acknowledgement: a row of the reader's key that is the
+  row, or has it in its past and not the removal, keeps it (answer 3). A host that reads for no reader passes `None` and keeps nothing by it. Only the reader's concluded
+  rows are read here.
+- **The answer.** `Seats::single()` is the set of the rows (indices into the concluded set) read as single acts without authority; they are in `Seats::stale()` too,
+  with the rows built on them. A host that hides a row a reader's `stale` holds already hides these. This changes who is seated in a room only where a removed device alone had
+  met a count: a lone founder who let somebody in, the one officer of an affiliation, a family's lone admission. A host that presents the removal with the rows
+  it keeps in `trusted_through` (the producer's duty, R3c) sees no change for them.
+- **Not read:** a key's own revocation (the key view reads it on the count's voices).
+
 ## A withdrawal goes where its target went (`audience::audiences_owing`, issue #181): what a host passes
 
 A request in a private room to take a key off a voice's list names that key (`AudienceRow::named`) and is placed while the key is a member at the request's head. Its
@@ -3152,6 +3175,19 @@ it is owed to everyone the request is owed to (the key it names and its nodes), 
 the withdrawal nothing to name. No new fact: a host that already presents `is_withdrawal` and `removal_target` gets both, in `audiences` and `audiences_owing`.
 A withdrawal of any row that names a key its target names, and that was refused `named_outside_audience` before, is placed now. Delivery only.
 
+## What a statement under a key's own reference speaks for (`seat::Persons::statement_voice`, `statement_voice_at`, issue #228): what a host sees change
+
+CC 2.6.1.7: "A producer MUST NOT sign any other statement under such a key's own reference. A reader that holds one reads it as it reads a statement of the key signed as the
+identity. Where the key had an identity of its own before it was bound, what it signs under that identity speaks for that identity alone. It gives no authority in anything the
+person has a seat in." The answer is now the function that reads a row of a room naming its signing key (`KEY_IN_ROOM.md` 2a, rule 1), over the statement row's own past. What you
+see change, for `iss == kid`:
+- a key that one person's list has: `SpeaksFor(that person)`, where it was `SeatedKeySignsAsItself`;
+- the same with a first record of its own in the row's past: `SpeaksFor(the key itself)`;
+- a key that two other persons' lists have: `SeatedKeySignsAsItself` (it was `NoVoice`); on one of its two rows, `OwnRow` (it was `NoVoice`);
+and for `iss != kid`, a key that two persons' lists have, signing as one of them: `SpeaksFor(iss)` where it was `NoVoice`. A revoked key, an agent's key and an evicted first key stay
+`NoVoice`; a key signing as an identity it is not a key of stays `KidNotOfIss`. `SeatedKeySignsAsItself` now means only the two-lists case. Where you match this answer in two
+places, match it in both. The rows you hold beyond the statement row's past are not read (`statement_voice_at` reads the row's own past); hand them over as the past only if you
+want them read. A counted row's cosigners are read by `SeatRow::cosigner_author` through the same function, so the two agree.
 ## A dropped row offered again (`erasure::offered_again`): what a node hands in and asks
 
 A node is offered a row, by a peer, a producer or a replay, while it holds a record that the row or its bytes were dropped.

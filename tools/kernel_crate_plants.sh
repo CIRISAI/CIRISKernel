@@ -1843,6 +1843,43 @@ plant "takedown: a notice of another room reaches a row" src/withdraws.rs 'if n.
 plant "takedown: a notice reaches no row but the one it names" src/withdraws.rs '(Some(x), Some(s)) if n.obj()' '(Some(x), Some(s)) if false && n.obj()'
 plant "takedown: every digest of the reached row is cut" src/withdraws.rs 'x.commits_to().iter().filter(|d| s.commits_to().contains(d)).cloned().collect()' 'x.commits_to().to_vec()'
 plant "takedown: a basis requires destruction on receipt whatever it is" src/seat.rs '        Some((_, Some(secs))) => Requires::WithholdThenDelete { secs: *secs },' '        Some((_, Some(_))) => Requires::DestroyOnReceipt,'
+# a count that one person's key alone met (#226; check_single_act.py's plants)
+plant "single act: no count is read as a single act" src/seat.rs 'if !cs.iter().any(|&i| is_key_end(g, g.row(i))) {
+        return out;' 'if true || !cs.iter().any(|&i| is_key_end(g, g.row(i))) {
+        return out;'
+plant "single act: a founding record is read as such a count" src/seat.rs 'if obj == Obj::Row(q.id().clone()) || q.conf() != Some(Conf::Group) {' 'if q.conf() != Some(Conf::Group) {'
+plant "single act: two keys of one person are two voices" src/seat.rs 'if people.len() != 1 {' 'if people.values().map(|v| v.len()).sum::<usize>() != 1 {'
+plant "single act: a count of two persons is read as the act of the first" src/seat.rs 'if people.len() != 1 {' 'if people.is_empty() {'
+plant "single act: every key of the person on the row must keep it" src/seat.rs 'if !keys.iter().any(|k| single_key_keeps(c, law, spec, i, k, &kept, Some(&memo))) {' 'if !keys.iter().all(|k| single_key_keeps(c, law, spec, i, k, &kept, Some(&memo))) {'
+plant "single act: the keys are not asked, the row stands" src/seat.rs 'if !keys.iter().any(|k| single_key_keeps(c, law, spec, i, k, &kept, Some(&memo))) {' 'if false && !keys.iter().any(|k| single_key_keeps(c, law, spec, i, k, &kept, Some(&memo))) {'
+plant "single act: what is built on it counts" src/seat.rs 'stale.extend(single.iter().copied());
+            stale.extend(b);' 'stale.extend(single.iter().copied());
+            let _ = b;'
+plant "single act: the reader's own row is not read" src/seat.rs '.any(|&a| (a == i || g.in_past(i, a)) && !g.in_past(e, a));' '.any(|&a| (a == i || g.in_past(i, a)) && !g.in_past(e, a) && false);'
+plant "single act: an acknowledgement with the removal in its past keeps the row" src/seat.rs '.any(|&a| (a == i || g.in_past(i, a)) && !g.in_past(e, a));' '.any(|&a| (a == i || g.in_past(i, a)) && (true || !g.in_past(e, a)));'
+plant "single act: an admission is not read" src/seat.rs '    } else {
+        SingleKind::Admission' '    } else {
+        return None'
+plant "single act: a removal is not read" src/seat.rs '    } else if sk == SeatKind::Unseat {
+        SingleKind::Removal' '    } else if sk == SeatKind::Unseat {
+        return None'
+plant "single act: a change of the room's policy is not read" src/seat.rs '    } else if scope == Some("record") {
+        SingleKind::Record' '    } else if scope == Some("record") {
+        return None'
+plant "single act: the end of a room is not read" src/seat.rs '    } else if is_dissolve(q) {
+        SingleKind::Dissolve' '    } else if is_dissolve(q) {
+        return None'
+plant "single act: a duty holder's conferral is not read" src/seat.rs '.is_some_and(|w| w.as_ref() == "duty") {
+        SingleKind::Duty' '.is_some_and(|w| w.as_ref() == "duty") {
+        return None'
+plant "single act: an officer's act is not read" src/seat.rs '    Some(if kd == CommunityKind::Affiliation {
+        SingleKind::Officer' '    Some(if kd == CommunityKind::Affiliation {
+        return None'
+plant "single act: a family's admission that landed after its window is not read" src/seat.rs 'if says.as_ref() != "landed" || !family {' 'if true || says.as_ref() != "landed" || !family {'
+plant "single act: a key's own revocation that does not reach the row is not read" src/seat.rs '    !all.is_empty() && !revoked_unreached && act_signs_in(c, law, spec, at, k, false, Some(kept), cache) == all' '    let _ = revoked_unreached;
+    !all.is_empty() && act_signs_in(c, law, spec, at, k, false, Some(kept), cache) == all'
+plant "single act: the ends of the key are not read" src/seat.rs '    !all.is_empty() && !revoked_unreached && act_signs_in(c, law, spec, at, k, false, Some(kept), cache) == all' '    !all.is_empty() && !revoked_unreached'
+plant "single act: an end the reader kept takes the authority all the same" src/seat.rs '    !all.is_empty() && !revoked_unreached && act_signs_in(c, law, spec, at, k, false, Some(kept), cache) == all' '    !all.is_empty() && !revoked_unreached && act_signs_in(c, law, spec, at, k, false, Some(&|_| false), cache) == all'
 # a withdrawal goes where its target went (#181; check_removal_audience.py's plants)
 plant "withdrawal: what its target names is not read" src/audience.rs '    for r in rows.iter().copied().filter(|r| r.is_withdrawal()) {' '    for r in rows.iter().copied().filter(|r| r.is_withdrawal() && false) {'
 plant "withdrawal: every key it names is allowed" src/audience.rs '            .flat_map(|t| t.named().iter().cloned())' '            .flat_map(|_| r.named().iter().cloned())'
@@ -2065,10 +2102,12 @@ plant "seat: a binding whose statement key is its author seats whatever party th
             return None;' '        if kid != a && person.as_ref() != Some(a) {
             return None;'
 plant "seat: a key seated in another identity's self roster founds its own self roster" src/seat.rs 'if pp.near.named(r.signer()).iter().any(|g| g != r.signer()) {' 'if false && pp.near.named(r.signer()).iter().any(|g| g != r.signer()) {'
-plant "statement: a seated key signing as itself speaks for its person" src/seat.rs '        if own_row {' '        if iss == kid { return StatementVoice::SpeaksFor(v); } if own_row {'
-plant "statement: a seated key signing as itself speaks for itself" src/seat.rs '        if own_row {' '        if iss == kid { return StatementVoice::SpeaksFor(kid.clone()); } if own_row {'
-plant "statement: a seated key's own rows are not told apart from its other statements" src/seat.rs '        if own_row {' '        if false && own_row {'
-plant "statement: any identity is admitted as the one a statement signed as" src/seat.rs '            return if &v == iss { StatementVoice::SpeaksFor(iss.clone()) } else { StatementVoice::KidNotOfIss };' '            return if &v == iss || true { StatementVoice::SpeaksFor(iss.clone()) } else { StatementVoice::KidNotOfIss };'
+plant "statement: a key that a list has, signing as itself, is nobody's (up to 0.20.0)" src/seat.rs '            Some(p) => StatementVoice::SpeaksFor(p),' '            Some(_) => StatementVoice::SeatedKeySignsAsItself,'
+plant "statement: a key that a list has, signing as itself, speaks for itself" src/seat.rs '            Some(p) => StatementVoice::SpeaksFor(p),' '            Some(_) => StatementVoice::SpeaksFor(kid.clone()),'
+plant "statement: a seated key's own rows are not told apart from its other statements" src/seat.rs '            _ if own_row => StatementVoice::OwnRow,' '            _ if false && own_row => StatementVoice::OwnRow,'
+plant "statement: any identity is admitted as the one a statement signed as" src/seat.rs '            return if said.as_ref() == Some(iss) {' '            return if said.as_ref() == Some(iss) || true {'
+plant "statement: the key's own lists are not read, as a row of a room reads them" src/seat.rs '        let said = self.voice_naming(&self.near.listed(kid), kid, iss);' '        let said = self.voice(kid).filter(|v| v == iss || iss == kid);'
+plant "statement: the key's own identity is not asked" src/seat.rs '        let said = self.voice_naming(&self.near.listed(kid), kid, iss);' '        let said = self.voice_naming(&Listed::unasked(), kid, iss);'
 plant "seat: a cosigner presented beside a binding's voices is a voice of it" src/seat.rs '    if s == t.signer() || t.to().contains(s) || t.author() == Some(s) {' '    if s == t.signer() || t.to().contains(s) || t.author() == Some(s) || signed_by(t, s) {'
 plant "seat: only the live owner is linked" src/seat.rs '    let mut out = owners_ever(c, law, spec, key);' '    let mut out: BTreeSet<R::Key> = Seats::new(c, law, spec, None).owner(key).into_iter().collect();'
 # whose withdrawal it is (0.7.11; check_acts_by_person.py's target_by_key, own_key_refused, removed_key_takes_back, same_key_always,
@@ -2240,7 +2279,7 @@ plant "seat: a landing of any window is a landed window" src/seat.rs '          
                 return None;'
 plant "window: the day is always read as passed" src/window.rs '&|l, r| l.spans_window(r), law, spec, cut_counts)' '&|_, _| Some(true), law, spec, cut_counts)'
 plant "window: a landing the adapter cannot time is read as passed" src/window.rs 'table_outcome(&x, WindowRow::target_key(p), &seen, &[], false) != "landed"' 'true'
-plant "seat: a later occurrence seats the key again for the rows that have it (CC 2.6.1.7)" src/seat.rs '!end_reaches(c, e.0, at) && !reseated_before(c, law, spec, e, at, k))' '!end_reaches(c, e.0, at))'
+plant "seat: a later occurrence seats the key again for the rows that have it (CC 2.6.1.7)" src/seat.rs '!end_reaches(c, e.0, at) && !reseated_before(c, law, spec, e, at, k) && !kept(e.0))' '!end_reaches(c, e.0, at) && !kept(e.0))'
 plant "window: a voice's lone-path window concludes by self" src/window.rs '            for f in [&mut w.counted, &mut w.concluder] {
                 if f == "self" {' '            for f in [&mut w.counted, &mut w.concluder] {
                 if false {'
@@ -2611,8 +2650,7 @@ plant "acts by person: a lone conferrer's withdrawal before the acceptance ends 
                 && !binding_row(o)' '            false && !voices.is_empty()
                 && !binding_row(o)'
 plant "acts by person: the countersign reads the link to its person from the act's past alone" src/seat.rs '    countersigners_held(pu, law, spec, rows_held.as_deref(), reach).iter().any(|k| {' '    countersigners_held(pu, law, spec, None, reach).iter().any(|k| {'
-plant "acts by person: a key's own revocation voids no act" src/seat.rs '    // a revoked key signs as nobody
-    if !c.concluded(at) || own_revocation_voids(c, at, k) {' '    if !c.concluded(at) {'
+plant "acts by person: a key's own revocation voids no act" src/seat.rs '        None => own_revocation_voids(c, at, k),' '        None => false,'
 plant "acts by person: a revocation spares no act by its moment" src/seat.rs '                !((past || er.revocation_bounded() && act.held_first(er)) && er.revocation_spares(act, past))' '                let _ = past; true'
 plant "acts by person: an instant before the moment holds an act up by itself" src/seat.rs '                !((past || er.revocation_bounded() && act.held_first(er)) && er.revocation_spares(act, past))' '                !er.revocation_spares(act, past)'
 plant "acts by person: an act the reader held first falls" src/seat.rs 'er.revocation_bounded() && act.held_first(er)) &&' 'false && act.held_first(er)) &&'
@@ -2833,7 +2871,7 @@ plant "device list: a change is built on every row in its past" src/seat.rs 'g.r
 plant "device list: a change beside the head named bars one that has seen it" src/seat.rs '(!list || heads.iter().any(|&h| p.past(h, q.id())))' '(!list || true)'
 plant "window: a removal in force only through a landing silences the answer to it" src/window.rs '!on.contains(x) && ks.contains' 'ks.contains'
 plant "acts by person: any withdrawal of an acceptance ends it" src/seat.rs 'wd_of(row.id()).iter().any(|w| sg(w).contains(k))' '{ let _ = k; !wd_of(row.id()).is_empty() }'
-plant "R3a: a removal that does not name an acceptance takes the seat (by the key)" src/seat.rs '    let removed = if room_acceptance(c, law, at) { eviction_seen } else { eviction_unreached };' '    let removed = if false && room_acceptance(c, law, at) { eviction_seen } else { eviction_unreached };'
+plant "R3a: a removal that does not name an acceptance takes the seat (by the key)" src/seat.rs '    let accepting = room_acceptance(c, law, at);' '    let accepting = false && room_acceptance(c, law, at);'
 plant "R3a: an acceptance that has the removal in its past seats" src/seat.rs '    evictions_from(c, law, spec, k, lists)
         .iter()
         .any(|e| c.g.in_past(e.0, at) && !reseated_before(c, law, spec, e, at, k))' '    let _ = (law, spec, at, k, lists, &c.g);

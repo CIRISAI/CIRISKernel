@@ -4004,6 +4004,7 @@ class Seats:
         self.stale = V = (frozenset() if "line_void_unlisted" in MUT else L) | CP.void(S, C, own, checkpoint, rescued=RR, void_heads=RV)     # counted acts built on one that does not count (unless rescued), or behind the reader's line
         V0 = V
         self.open_requests = frozenset()        # the counted changes of a list whose count is not met here (below)
+        self.single = frozenset()               # the counted rows that a single act's end does not reach (single_acts_void), in `stale` too
         self.contested = frozenset()
         if "contested_unread" not in MUT:      # two concurrent widenings spending one acceptance seat nobody
             self.contested = contested_pairs(S, lambda m: m["id"] in V0 or not C.counts(m))
@@ -4035,6 +4036,13 @@ class Seats:
             dead = dead_landing_heads(S, Cs, V) if "undone_head_voids" in MUT else fallen_counts(S, Cs, V)
             if dead:
                 self.stale = V = V | named_on(S, Cs, dead)
+        # a count met by one person's key alone, and an end of that key that does not reach it, is no act: no authority, and what is built on it counts
+        # while it does (single_acts_void; CC 2.6.1.7, the Constitution session's answers of 2027-01-01 on issue #226). MUTATION single_built_unread: the
+        # rows built on it count
+        single = single_acts_void(S, Cs, C, V, own) if roster or not SINGLE_GATE[0] else frozenset()
+        if single:
+            self.single = single
+            self.stale = V = V | single | (frozenset() if "single_built_unread" in MUT else frozenset(x["id"] for x in Cs if S.anc[x["id"]] & single))
         unseats = [u for u in K.sel(Cs, kind="unseat") if C.counts(u) and u["id"] not in V]
 
         def decided(u):
@@ -6549,14 +6557,20 @@ def lists_hold_two(P, past, rid, k):
     return len(persons_named(rows, k)) > 1
 
 
-def author_unreached(S, rid, k, own=frozenset()):
-    """Some end of key k that the reader holds (a landed eviction from a self roster, or a revocation of either form)
-    does not reach row rid (M10.5). `own`: the persons whose lists hold k in the row's past; where there is one, the removal
-    of k from ANOTHER person's list is not read here (the two-lists rule reads it, lists_hold_two; MUTATION other_list_end_read)."""
+def unreached_ends(S, rid, k, own=frozenset()):
+    """The ends of key k the reader holds (a landed eviction from a self roster, or a revocation of either form) that do not reach row rid
+    (M10.5): the ONE list author_unreached and the single act (single_acts_void) read. `own`: the persons whose lists hold k in the row's
+    past; where there is one, the removal of k from ANOTHER person's list is not read here (the two-lists rule reads it, lists_hold_two;
+    MUTATION other_list_end_read)."""
     evs = key_evictions(S, k)
     if own and "other_list_end_read" not in MUT: evs = [e for e in evs if person_key(S.Cs, e.get("obj")) in own]
-    return any(not end_reaches(S, e, rid) for e in key_revocations(S, k)) \
-        or any(not end_reaches(S, e, rid) and not reseated_before(S, e, rid, k) for e in evs)
+    return [e for e in key_revocations(S, k) if not end_reaches(S, e, rid)] \
+        + [e for e in evs if not end_reaches(S, e, rid) and not reseated_before(S, e, rid, k)]
+
+
+def author_unreached(S, rid, k, own=frozenset()):
+    """Some end of key k that the reader holds does not reach row rid (unreached_ends)."""
+    return bool(unreached_ends(S, rid, k, own))
 
 
 def voice_at(S, rid, k):
@@ -6570,19 +6584,20 @@ def voice_at(S, rid, k):
     return rep_of(P, k, room=room, named=None if room is None else named_by(P, rid, k))
 
 
-def author_person_at(S, rid, k):
+def author_person_at(S, rid, k, kept=None):
     """The party of an AUTHORED row (M10.5, ruled by the Constitution session 2026-12-04, as Persist reads a voice): the
     voice k speaks as in rid's past (voice_at), unless some end of k's voice the reader holds does not reach the row
     (author_unreached): then none. A key with no held end passes through unchanged (a key in no roster reads as itself).
     For a GRANT, a vote, a vouch's link. For a REVOCATION of consent use author_revoker_at (M10.6'); for a COUNT over
     persons, person_of (head-wise rule 4). MUTATION end_in_past_only: the ends unread (the row's past alone);
-    softened_revocation_grants: the revocation's reading given to every row (M10.6')."""
+    softened_revocation_grants: the revocation's reading given to every row (M10.6'). `kept(e)`: the reader's own row has the row in its past and not the end e (single_acts_void)."""
     p = voice_at(S, rid, k)
     if p is None or "end_in_past_only" in MUT or "softened_revocation_grants" in MUT: return p
     if lists_hold_two(S.Cs, lambda a, b: a in S.anc.get(b, ()), rid, k): return None
     anc = S.anc[rid]
     own = frozenset(persons_named([q for q in S.Cs if q["id"] in anc or q["id"] == rid], k))
-    return None if author_unreached(S, rid, k, own) else p
+    # `kept`: an end the reader has acknowledged the row before (the single act's reader, single_acts_void); none for every other caller
+    return None if any(not (kept and kept(e)) for e in unreached_ends(S, rid, k, own)) else p
 
 
 def author_revoker_at(S, rid, k):
@@ -6591,6 +6606,115 @@ def author_revoker_at(S, rid, k):
     purpose: that person's later grant from a live key, with the revocation in its past, lifts it. It never grants and
     counts as the person for nothing else. A GRANT by the same key is author_person_at's (none where unreached)."""
     return voice_at(S, rid, k)
+
+
+_SINGLE_BUSY = []     # inside a reading of the single acts: the seats that reading asks for (the evictions it reads) leave it unread
+
+
+SINGLE_GATE = [True]      # the single act is read by the entry points alone (`roster`: Seats(S), Seats(S, own=..)), as the crate reads it (Seats::new, Seats::for_reader); False: in every Seats
+                          # (check_single_act.py's sentence: an inner reading answers alike with and without it)
+
+
+def single_kind(q, by):
+    """What sort of count the counted row q is, for the single act (CC 2.6.1.7, "An eviction ends authority and not authorship": "One count is read as a
+    single act and needs the eviction to reach it"; the Constitution session's answers of 2027-01-01 on issue #226, answers 0 and 4), or None for a row that is
+    none: "admission" (a seat of a room), "removal" (a counted removal), "record" (a change of the room's policy), "dissolve" (its end), "duty" (a duty's
+    conferral or withdrawal), "officer" (an act of an affiliation, counted over its officers). Not one: a founding record (no count is taken at founding, answer 0),
+    a row of a person's own list or a voice's list of room keys (each key is a voice there), an election's acceptance, a lift (its voices are the
+    objections), and a moderator's lone removal of an agent's key (its own end rule). A row whose kind is in `MUT` as `single_<kind>_unread` is read as none."""
+    if q["kind"] != "offer" and q["kind"] != "unseat" or q.get("obj") is None: return None
+    if q.get("obj") == q["id"]: return "admission" if "single_founding_read" in MUT else None
+    if q.get("conf") != "group": return None
+    kd = kind_of(by, q["obj"])
+    if kd is None or kd in SELF_KINDS or is_election(q) or reseats(q, by) or q.get("scope") == "act" or agent_removal(q): return None
+    if kd == "affiliation": k = "officer"
+    elif is_dissolve(q): k = "dissolve"
+    elif q.get("scope") == "record": k = "record"
+    elif q["kind"] == "unseat": k = "removal"
+    elif is_duty(q.get("scope"), declared(by, q["obj"])) or q.get("counted") == "duty": k = "duty"
+    else: k = "admission"
+    return None if ("single_%s_unread" % k) in MUT else k
+
+
+def count_person_keys(q, P, past, by):
+    """{person: the keys of it that voice on the counted row q}: the persons (persons_of, one voice each) of the row's counted base whose keys sign it,
+    with the keys of each that do. The signature of whoever is admitted is no voice (CC 2.6.1.7: "A signature of whoever is admitted or given a duty is no
+    voice for this test"). The base is the body the row counts (counted_body), at the heads it names."""
+    body = counted_body(q, by)
+    if body is None: return {}
+    if q["obj"] == q["id"]:           # (read only under MUTATION single_founding_read: the founding record, whose signers are its count)
+        return {p: {k} for k in signers(q) for p in (person_at_row(P, past, q, k) - {k} or {k})}
+    if "single_first_signer" in MUT: return {q["signer"]: {q["signer"]}}      # MUTATION: the act of its first signer, whoever else signs
+    base = count_base(P, past, q["obj"], q.get("head", ()), body)[1]
+    vs = voices(q, P) - (frozenset(q.get("to", ())) if q["kind"] == "offer" else frozenset())
+    out = {}
+    for k in vs:
+        for p in persons_of(frozenset((k,)), base, P, q["obj"], room=q["obj"], nears=names_on(q)):
+            out.setdefault(p, set()).add(k)
+    return out
+
+
+def kept_by_reader(S, q, own):
+    """THE ACT A READER ACKNOWLEDGED (CC 2.6.1.7, "An act a reader acknowledged while the key had its authority stays as that reader kept it"; the
+    Constitution session's answer 3): a function of an end e that says whether a row of the reader's own (checkpoint.own_row: its key signed it) is the row
+    `q` or has it in its past, with e not in that row's past. The reader `own` is None for a reader that holds no row of its own (it keeps nothing).
+    MUTATION single_reader_unread."""
+    if own is None or "single_reader_unread" in MUT: return None
+    mine = [a for a in S.rows if CP.own_row(S, a, own) and (a["id"] == q["id"] or q["id"] in S.anc.get(a["id"], ()))]
+    return lambda e: any(e["id"] not in S.anc.get(a["id"], ()) or "single_reader_after_end" in MUT for a in mine)
+
+
+def single_count_keeps(S, q, keys, own=None):
+    """THE ONE READING of "is this count met by one person's key alone, and does an end of that key that does not reach it stand" (CC 2.6.1.7; the
+    Constitution session's answers of 2027-01-01 on issue #226, answers 1 and 3): the act stands where ONE of the person's keys on the row keeps its
+    authority there (author_person_at: every end of the key the reader holds reaches the row, or the reader's own row has the row in its past and not the
+    end, kept_by_reader). A second live key of the person on the row holds it. MUTATIONS single_every_key (every key of the person on the row must keep
+    it), single_live_unread (the keys are not asked: the row stands)."""
+    if "single_live_unread" in MUT: return True
+    kept = kept_by_reader(S, q, own)
+    held = [author_person_at(S, q["id"], k, kept) is not None for k in keys]
+    return all(held) if "single_every_key" in MUT else any(held)
+
+
+def single_acts_void(S, Cs, C, V=frozenset(), own=None):
+    """The rows that concluded and have no authority, for the reader `own`, because the count was met by ONE person's key alone and an end of that key
+    the reader holds does not reach the row (CC 2.6.1.7: "One count is read as a single act and needs the eviction to reach it. It is the count in which no
+    voice but the ended key's is counted, whether it was met at once or landed after a window"; the Constitution session's answers of 2027-01-01 on issue
+    #226). The count rows are single_kind's; a family's lone admission that landed after its window is the proposer's alone (the joiner's yes is no voice).
+    Read with the persons and the ends of S: the keys of the person on the row, one of which keeps the row where an end does not reach it
+    (single_count_keeps). Only a row some key of its person has an end to: no such end is held, none is void. The rows built on one are void with it
+    by the caller (they count while it does: a live key of the person signs the same row again and all counts). MUTATION single_act_unread: none is."""
+    if "single_act_unread" in MUT or _SINGLE_BUSY: return frozenset()
+    ended = {k for x in Cs if x["kind"] in ("unseat", "revoke", "open", "landing") for k in
+             (tuple(x.get("to") or ()) + (x["key"],) if x["kind"] == "revoke" else tuple(x.get("to") or ()) + ((x["target"],) if x.get("target") else ()))}
+    if not ended: return frozenset()
+    by = S.by
+    past = lambda a, b: a in S.anc.get(b, ())
+    out = set()
+    _SINGLE_BUSY.append(1)
+    try:
+        for q in Cs:
+            if q["id"] in V or not C.counts(q): continue
+            if q["kind"] == "landing":
+                p = by.get(q.get("of"))
+                if q.get("says") != "landed" or p is None or not family_proposal(p, by) or "single_landing_unread" in MUT: continue
+                keys = {p["signer"], q["signer"]}
+                P = [x for x in Cs if x["id"] in S.anc[q["id"]]]
+                people = {}
+                for k in keys:
+                    for pp in person_at_row(P, past, q, k) - {k} or {k}: people.setdefault(pp, set()).add(k)
+            else:
+                if single_kind(q, by) is None: continue
+                P = [x for x in Cs if x["id"] in S.anc[q["id"]]]
+                people = count_person_keys(q, P, past, by)
+                if "single_by_key" in MUT: people = {k: {k} for ks in people.values() for k in ks}    # MUTATION: two keys of one person are two voices, no single act
+            if len(people) != 1: continue
+            keys = next(iter(people.values()))
+            if not keys & ended: continue
+            if not single_count_keeps(S, q, keys, own): out.add(q["id"])
+    finally:
+        _SINGLE_BUSY.pop()
+    return frozenset(out)
 
 
 _PERSON_IN = {}
@@ -6637,30 +6761,34 @@ def agent_keys(P):
 
 
 def statement_voice(P, kid, iss, own_row=False):
-    """What a statement speaks for, given the identity it signed as (CC 2.6.1.7: "A statement's key MUST be a key of its
-    `iss`"; a key that a live occurrence of an identity binds MUST sign as that identity, under its own `kid`; it signs
-    under its own reference on two rows only, its proof of possession on an occurrence row and its own revocation of
-    itself (on an occurrence row its proof of possession MUST be so signed; its own revocation of itself MAY be, and is then
-    judged with no other row); any other statement such a key signs under its own reference is no voice of anyone; whether an occurrence
-    binds the key is read in that row's own causal past). `P`: the rows of the statement row's own past, the row
-    included; `kid` the statement's key; `iss` the identity it signed as (equal to `kid` where it signed under its own
-    reference); `own_row`: the row is one of those two rows for this key. The answer is (tag, party): ("speaks_for", p);
-    ("kid_not_of_iss", None): `iss` is not `kid` and `kid` does not speak for `iss` over `P`; ("seated_key_signs_as_itself",
-    None): `iss` is `kid`, `kid` speaks for another party, and the row is not one of the two; ("own_row", None): the
-    same on one of the two, read in its role and no voice of that party; ("no_voice", None): `kid` has no voice over `P`
-    (rep_of is none), whatever `iss`. It follows rep_of with no case of its own: an agent's key, a room key, a revoked
-    key and a key of two persons are what rep_of makes them. MUTATIONS as_itself_speaks (an as-itself statement of a
-    seated key speaks for its person), as_itself_own_party (it speaks for the key itself), own_row_unread (the two rows
-    are not told apart), iss_unread (any `iss` is admitted)."""
+    """What a statement speaks for, given the identity it signed as (CC 2.6.1.7: "A statement's key MUST be a key of its `iss`"; a key that a live occurrence of an
+    identity binds MUST sign as that identity, under its own `kid`; it signs under its own reference on two rows only, its proof of possession on an occurrence row and
+    its own revocation of itself). "A producer MUST NOT sign any other statement under such a key's own reference. A reader that holds one reads it as it reads a statement
+    of the key signed as the identity. Where the key had an identity of its own before it was bound, what it signs under that identity speaks for that identity alone.
+    It gives no authority in anything the person has a seat in." (issue #228). So the statement is read by THE SAME function as a row of a room that names its signing key
+    (lists_at_row, KEY_IN_ROOM.md 2a rule 1): by the first of the key's own record in the row's past, a list that names the key there, a record only held, a list only held.
+    `P`: the rows of the statement row's own past, the row included; `kid` the statement's key; `iss` the identity it signed as (equal to `kid` where it signed under its own
+    reference); `own_row`: the row is one of the two rows a seated key signs under its own reference. The answer is (tag, party): ("speaks_for", p): the person whose list
+    has the key, or the key itself (its own identity, or on no list); ("kid_not_of_iss", None): `iss` is not `kid` and `kid` does not speak for `iss` over `P`;
+    ("seated_key_signs_as_itself", None): `iss` is `kid` and two other persons' lists have it, and the row is not one of the two: nobody's; ("own_row", None): a key that speaks for
+    another party (or two) signing as itself on one of the two, read in its role and no voice of that party; ("no_voice", None): `kid` has no voice over `P` (a revoked key, an
+    agent's key, an evicted first key), whatever `iss`. MUTATIONS as_itself_unread (a statement of a key that a list has, signed under its own reference, is nobody's: up to 0.20.0),
+    as_itself_own_party (it speaks for the key itself), own_row_unread (the two rows are not told apart), iss_unread (any `iss` is admitted), statement_by_every_list (no list is left
+    out: a key of one list that names no other keeps the answer, a key of two lists is nobody's whichever `iss`)."""
     v = rep_of(P, kid)
-    if v is None: return ("no_voice", None)
-    if iss != kid:
-        if "iss_unread" in MUT: return ("speaks_for", iss)
-        return ("speaks_for", iss) if v == iss else ("kid_not_of_iss", None)
-    if v == kid: return ("speaks_for", kid)
-    if "as_itself_speaks" in MUT: return ("speaks_for", v)
-    if "as_itself_own_party" in MUT: return ("speaks_for", kid)
+    two = v is None and len(persons_named(P, kid)) > 1 and not key_record_ended(P, kid)
+    if v is None and not two: return ("no_voice", None)
+    if iss != kid and "iss_unread" in MUT: return ("speaks_for", iss)
+    if "statement_by_every_list" in MUT: L, x = P, v
+    else:
+        L, _ = lists_at_row(P, P, kid, iss)
+        x = _past_rep(L, kid) if len(L) < len(P) else v
+    if "as_itself_unread" in MUT and iss == kid and v != kid and not own_row: return ("seated_key_signs_as_itself", None)
+    if x is not None and x == iss: return ("speaks_for", iss)
+    if iss != kid: return ("kid_not_of_iss", None)
     if own_row and "own_row_unread" not in MUT: return ("own_row", None)
+    if "as_itself_own_party" in MUT and x is not None: return ("speaks_for", kid)
+    if x is not None: return ("speaks_for", x)
     return ("seated_key_signs_as_itself", None)
 
 

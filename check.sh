@@ -111,7 +111,7 @@ shard_set models_b \
   agent refpeer inforce roomkeys actsperson quarantine rootseed check elrows dutyseat nodeclaims rosters \
   acts reports namedrows route lockshort charter key_kind fork winperson devlist manifrows deleg recall \
   manifends claims m_family_lone_admit m_half_binding m_kept m_key_grant m_location m_mls m_moderation \
-  m_owner_lane seatend lockwin countvoice deputyact stepdown takedownreach actinforce mls_ended agentdeputy mls_door agentholder
+  m_owner_lane seatend lockwin countvoice deputyact stepdown takedownreach actinforce singleact mls_ended agentdeputy mls_door agentholder
 # models_c: the old steps took 2636 s on the runner (44 min), in many short steps; the 8 m_* steps are new: on the build
 # box each took under 6 s. The whole shard took 31 minutes with 0.18.0. 0.19.0 adds four: keyinroom (3 min on the build box),
 # worlds (6 min: every room of up to three events) and two short ones.
@@ -223,6 +223,7 @@ step "check_lock_classes (the seat model's classes)" lockcls python3 -I models/c
 step "check_seat_end (the end a duty seat's own row states)" seatend python3 -I models/causal_kernel/check_seat_end.py
 step "check_takedown_reach (what a takedown notice reaches, and the table of bases)" takedownreach python3 -I models/causal_kernel/check_takedown_reach.py
 step "check_act_in_force (whether a duty holder's act is in force)" actinforce python3 -I models/causal_kernel/check_act_in_force.py
+step "check_single_act (a count one key alone met, and an end that does not reach it)" singleact python3 -I models/causal_kernel/check_single_act.py
 step "check_mesh_config (a setting of the mesh, and who may set it)" meshconfig python3 -I models/causal_kernel/check_mesh_config.py
 step "check_public_rooms (a public room: who reads, who is seated, who serves)" publicrooms python3 -I models/causal_kernel/check_public_rooms.py
 step "check_file_bytes (what a file row carries, the receipt a node signs, the pulls it owes)" filebytes python3 -I models/causal_kernel/check_file_bytes.py
