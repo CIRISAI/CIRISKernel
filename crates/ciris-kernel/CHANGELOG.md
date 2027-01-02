@@ -44,7 +44,9 @@ The door, the relays and a dropped row (the eight answers of 01:58Z):
 
 - **A Commit's checks come in the text's order**: the group id, the suite, the tree, the sender, the leaf's door, the Adds. An external Commit was read
   first and is now read at the sender's place. None is a refusal at a door: the row is admitted and the member does not apply it.
-- **A vouch stated for longer than 30 days** is `leaf_vouch_presentation_invalid` where the host hands `max_term`.
+- **A vouch stated for longer than 30 days** is `leaf_vouch_presentation_invalid` where the host hands `max_term`. Before a host hands it, it looks at
+  the term its devices' vouches state today: a device whose vouch states a longer term is refused at the next Commit that presents it, until it
+  places a fresh vouch. `None` reads no bound, as 0.21.0 did.
 - **A dropped row offered again is dropped for every row that goes whole**, not for file rows only, and is kept again after a reversal.
 - **Of one owner's relays, the one of lowest rank for the period stays** (`onion::owner_keeps`); the period is `unix_seconds / 3600`, and the rank
   is the first eight bytes, big-endian, of SHA-256 over `onion::LAYER_DEAL_TAG`, the key id and the period. The owner's age removes nobody.
