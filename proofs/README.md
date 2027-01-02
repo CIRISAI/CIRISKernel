@@ -192,12 +192,12 @@ An edge is withdrawn only by its own signer.
 - The rule tables are not read. `formal/derivation/order/` (parent repository; its `witnesses.tsv` is [`data/witnesses.tsv`](../data/witnesses.tsv) here) holds the measure of the tables against this form:
   seventeen cases run through the guard cells in every arrival order, and each family's verdict.
 
-Run: `bash proofs/build.sh`, with Lean 4.14.0 on the path (installed as the top-level README says). It compiles the thirty-four files in order and exits on a compile error,
+Run: `bash proofs/build.sh`, with Lean 4.14.0 on the path (installed as the top-level README says). It compiles the thirty-five files in order and exits on a compile error,
 a `sorry`, or an axiom beyond the three of core Lean.
 
 Then it runs `Audit.lean`, the semantic audit. That file imports the whole stack and asks Lean which axioms every declaration depends on (`collectAxioms`). This covers every declaration, not only the theorems a `#print axioms` line reports. A `sorry` leaves `sorryAx` behind, and an `axiom` declared here names itself, so either fails the build, even in a lemma no printed theorem uses. The audit has a plant every run. `build.sh` writes a module with an unused `sorry` and a minted axiom, audits it with the stack, and fails unless both are refused. `build.sh` also fails on any "declaration uses 'sorry'" the compiler reports. The run line adds `N declarations audited, plant caught`.
 
-Output of the run in this repository: `proofs: 34 files, 763 theorems reported, 5066 declarations audited, plant caught, rc=0`. The nineteen files carried from the parent print 556 (548 at the commit they were carried at, two more since `Reader.lean` states `sibling_by_acknowledgement`, and six since `Settled.lean` states rule 4 from the head the cut names, `countsFrom`); the seven added for the crate (`CutFix`, `SeatWalk`, `SeatCount`, `WindowTable`, `Retained`, `Versions`, `Ops`) print 51; `Repurge.lean` prints 13; `Admission.lean` prints 76; `KeyOfIssuer.lean` prints 16; `DerivedCircle.lean` prints 12; `Held.lean` prints 7; `TipsFold.lean` prints 7; `Persons.lean` prints 18. The kept run in [`../data/runs/`](../data/runs/README.md) has each file's lines (`proofs/<File>.log`). The count is of lines reporting the axioms a declaration depends on (`#print axioms`), one per theorem the files print, not of every lemma.
+Output of the run in this repository: `proofs: 35 files, 827 theorems reported, 5341 declarations audited, plant caught, rc=0`. The nineteen files carried from the parent print 556 (548 at the commit they were carried at, two more since `Reader.lean` states `sibling_by_acknowledgement`, and six since `Settled.lean` states rule 4 from the head the cut names, `countsFrom`); the seven added for the crate (`CutFix`, `SeatWalk`, `SeatCount`, `WindowTable`, `Retained`, `Versions`, `Ops`) print 51; `Repurge.lean` prints 13; `Admission.lean` prints 76; `KeyOfIssuer.lean` prints 16; `DerivedCircle.lean` prints 12; `Held.lean` prints 7; `TipsFold.lean` prints 7; `Persons.lean` prints 18; `TwoRoom.lean` prints 7; `CappedCounter.lean` prints 64 of its 120 theorems. The kept run in [`../data/runs/`](../data/runs/README.md) has each file's lines (`proofs/<File>.log`) for the files of its tree; it was made before `TwoRoom.lean` and `CappedCounter.lean`. The count is of lines reporting the axioms a declaration depends on (`#print axioms`), one per theorem the files print, not of every lemma.
 
 `Repurge.lean` is written for this repository and has no counterpart in the parent or in the crate's gaps.
 
@@ -286,3 +286,92 @@ digests, which is the same assumption. That is SHA-256's collision resistance, w
 is a hypothesis of those theorems. P12 is proved for every permutation, where the model runs twelve. In seven places
 `admission.py` takes the first matching row in the list. The Lean reads any held row instead, so it agrees with the
 model wherever one such row is held (every case of `check_admission.py`) and is independent of order where two are.
+
+## Added for Complete CALM and free termination
+
+`CappedCounter.lean` is written for this repository and has no counterpart in the parent or in the crate's gaps. It
+changes nothing the kernel concludes. It states finality by acknowledgement (`Settled.lean` Part 12, at one head)
+in the terms of two papers, proves it again in those terms, and proves where the reading stops:
+
+- Joseph M. Hellerstein, "Complete CALM: A Unified Criterion for Coordination", arXiv 2602.09435, version 6 of
+  1 December 2026. Section 5.2 and Appendix E.3 give a counter capped at 9 in front of a threshold test at 10.
+  Where every answer must be final, the test alone "cannot emit false without a commitment"; composed after the
+  capped counter, "the pair of stages needs no commitment". The file uses Definitions 1, 2, 5 to 7 and 41,
+  Equation 2, Propositions 8 and 9(2), and the election of Appendix G.1.
+- Conor Power, Paraschos Koutris and Joseph M. Hellerstein, "The Free Termination Property of Queries Over Time",
+  ICDT 2025, arXiv 2502.00222. Definition 3 is a free termination state: a state from which the query's answer is
+  the same in every state it reaches. Appendix B says of the two-phase set that "we can never positively partially
+  free terminate as any element in the {INSERTS} set could always be added to the DELETES set by some future update".
+
+Read for this file: version 6 of the first paper, whole; of the second, sections 1 to 7 and the paragraph of
+Appendix B on the two-phase set.
+
+The kernel's test at a head, `Settled.cutMetAt`, asks whether `t` distinct members say cut on an act. The upstream
+stage is the count of members with a say, and the downstream stage is the threshold test at `t`. The paper's 9 and
+10 are n − a and `t`, where a is the number of members that have acknowledged. The file prints 64 theorems, named
+here as in the namespace `Kernel.CappedCounter`:
+
+| Theorem | What it says |
+|---|---|
+| `legalOut_canon`, `mono_iff_legal`, `guard_test`, `prop9_2`, `const_monoOn` | the first paper's definitions for a function, copied by hand: an output is legal at a canonical state exactly as Appendix E.3 puts it; a function is monotone exactly when its output is legal at every canonical state; the Guard test (Proposition 8); Proposition 9(2); a stage that is constant on a set is monotone on it under any order |
+| `freeTerm_iff_legal`, `freeTerm_up` | for a function, a free termination state is an input at which the output is legal with equality as the order on outputs; with a transitive order on inputs such states are closed upward |
+| `capped_legal` | the lemma both instances use: from an input on, where the upstream stage stays inside a set on which the downstream stage is constant, the answer of the two together is a legal output; nothing else is asked of the upstream stage, and it need not be monotone |
+| `paper_example`; for any cap and threshold `capc_mono`, `tst_not_mono`, `tst_not_legal`, `tst_const`, `tst_monoOn`, `capc_guards`, `capped_mono`, `capped_value`, `capped_counter_legal`; `capc_guards_iff` | the paper's example with 9 and 10, claim by claim in the order of Appendix E.3; the capped counter guards the test exactly when the cap is below the threshold, or the threshold is zero |
+| `cutMet_iff_count` | for members listed without repeats, the kernel's test at a head is the threshold test at `t` applied to the count of members with a say |
+| `say_plus_ack`, `sayCount_le_cap` | in every set that extends `S`, a member that says cut and a member that had acknowledged in `S` are two members (`Settled.ack_never_yes`), so the count is at most n less the acknowledgements `S` holds |
+| `ackCount_mono`, `settledAt_mono`, `settledAt_iff_tst` | acknowledgements only accumulate, and settled is itself a threshold test, at n − t + 1, on their number: that test guards the other |
+| `count_capped_legal`, `count_capped_false`, `count_guards` | above a settled set the count stays below `t`, the test answers false, and that answer is a legal output with equality as the order on answers; on the sets that extend a settled one the count is a sufficient guard for the test (Definition 41) |
+| `say_settled_final_by_cap`, `countsAt_final_by_cap`, `same_statements`, `say_settled_final_by_9_2`, `same_statement_9_2` | `Settled.say_settled_final` and `Settled.countsAt_final` proved again through the cap, and the first once more from Proposition 9(2); the statements are the kernel's, unchanged, so each proof is accepted as a proof of the kernel's theorem |
+| `final_iff_settledAt`, `receipts_needed`, `unsettled_can_cut`, `counts_final_iff_settledAt`, `legal_no_iff_settledAt` | exact at a head: no cut is met in any extension exactly when n − t + 1 members have acknowledged; one short, the members that have not acknowledged meet the count once they vote; the same for "the act counts", and for "no cut is met" as a legal output |
+| `settled_mono_fn`, `settled_counts_final`, `settled_iff_counts_final` | "the act is held and settled" only turns from false to true as rows are added, and it is true exactly when "the act counts at its head" is true in every extension: a node computes the first and never has to take back the second |
+| `freeTerm_counts_iff_settled` | in the second paper's words: a set of rows is a free termination state of "the act counts at its head", with the answer yes, exactly when it holds the act and is settled there |
+| `one_can_cut_needs_all`, `nineteen_ten`, `lone_voice_no_cut` | with one voice enough to cut, no cut is met in any extension exactly when every member has acknowledged, which has the shape of the election of Appendix G.1; the paper's numbers as a head of nineteen where ten cut and ten have acknowledged; where a cut takes two voices or more, one voice never meets the count |
+| `cutMet_is_cutTest`, `votes_mono`, `cutTest_not_mono`, `cutTest_monoOn`, `cutMet_mono_above` | Proposition 9(2) applies as written when the value passed between the stages is the two sets of voices, those that voted to cut and those that acknowledged, each ordered by inclusion: that stage is monotone, and the test on it, not monotone alone, is constant where the blocking members have acknowledged |
+| `blocksAt_self`, `blocksAt_mono`, `from_blocked_final`, `countsFrom_final`, `countsFrom_final_same_members`, `blocksAt_of_subset`, `countsFrom_final_subset` | older heads, under rule 4 read from the head the cut names (`Settled.countsFrom`): the receipts at the act's head cap the count at an older head when the voices that acknowledged block there too, and they do when every member at that head is a member at the act's head still |
+| `Model.cap_attained`, `Model.one_short`, `Model.count_falls` | two heads and five voices, a cut needing two: with two receipts of three, all three members sign a cut, one has a say, the count is one and no cut is met; with one receipt the act counts and two more rows end that; a further receipt lowers the count from one to zero |
+| `Model.counts_not_mono`, `Model.count_not_mono` | over all sets "the act counts" is not monotone when every answer must be final; the count is not monotone either, even on the sets that extend a settled one |
+| `Model.settled_yet_voided`, `Model.not_blocked_at_y` | an act settled at its head is voided, under rule 4 read from the head the cut names, by cuts naming an older head signed by two members of that head that are not members at the act's head; the receipts at the act's head do not block there |
+
+**What it assumes.**
+
+- The papers' definitions are copied by hand, for functions only and at canonical states, which are the states
+  input alone reaches. Tables with several outputs at an input, runs, and commitments as events are left out. The
+  lemmas of Part 1 are a line or two each: they fix the words and are not the paper's theorems proved again. The
+  first paper's acknowledgements speak of "synthesizing Lean proofs for all mathematical arguments"; no public copy
+  was found (searched 2 January 2027, and a search is not proof of absence), so nothing here is checked against
+  them.
+- "Reaches", in Definition 3 of the second paper, is read as "is extended by": any larger set of rows, not only one
+  reached by finitely many insertions.
+- "Exactly when" in the table assumes the members at a head are listed without repeats and that each member that
+  has not acknowledged can still sign a cut (`canStillCut`), as `havail` does in `Settled.final_iff_settled`. That
+  is about keys, not rows, and is not proved. "Enough" needs neither.
+- An acknowledgement is whatever row `isAck` marks, a parameter of the file as it is of `Settled.lean` Part 12,
+  whose say rule reads a voice's rows at a head whatever their order. The text's receipt is a clean one, with no
+  cut of the act by the same key in its own past, and only Part 9 reads it so (the bullet on Part 12 above).
+- A set of rows is any predicate and an extension is any superset, as in `Settled.lean`. Nothing here is about
+  signatures, digests, delivery or the crate.
+
+**What it does not show.**
+
+- That the kernel contradicts either paper. Over all sets "the act counts" is not monotone when every answer must
+  be final (`Model.counts_not_mono`): it does not meet the first paper's criterion as a whole, and nothing here
+  says it does. What a node gives for good is the monotone answer "held and settled".
+- That the kernel is the paper's example. It differs in four ways, each a theorem. The cap is not a property of
+  the upstream stage over all its inputs: it holds above a settled set, and receipts, which are inputs, establish
+  it; one receipt short, the count reaches `t` (`Model.one_short`). The paper's counter is monotone and the
+  kernel's count is not (`Model.count_not_mono`), so Proposition 9(2) applies as written only with the two sets of
+  voices as the value passed on (`cutMet_mono_above`). Two counts are at work where the paper has one: receipts
+  only accumulate, and settled is a threshold test on their number (`settledAt_iff_tst`). The count that is capped
+  is of voices with a say, not of votes: every member may have voted to cut (`Model.cap_attained`), and the cap
+  rests on the one say rule (`Settled.ack_never_yes`).
+- Finality against a cut naming an older head whose members have changed. Receipts at the act's head cap the count
+  there, and at an older head whose members are all members at the act's head still (`countsFrom_final_subset`). A
+  cut naming an older head by members that have left voids a settled act in these definitions
+  (`Model.settled_yet_voided`). [`kernel/KERNEL.md`](../kernel/KERNEL.md) section 3 states this limit, and the
+  reader's line answers it only for a reader that has acknowledged the act's head
+  (`Reader.line_voids_old_fork`, not used in this file). The model shows what the definitions of `Settled.lean`
+  allow. They do not carry the kernel's rule for the rows of a removed key (KERNEL.md section 6: such a row counts
+  only when the removal has it among its ancestors), so the model is not an attack run against the crate.
+- Anything about one `t` differing between heads: one `t` serves every head here, as in `Settled.lean`.
+- Liveness. Members that withhold receipts leave the act provisional.
+- New arithmetic. It is quorum intersection, as the top-level README's Lineage says of the kernel's own.
