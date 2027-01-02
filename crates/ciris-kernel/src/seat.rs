@@ -9715,18 +9715,30 @@ fn in_place<'r, R: SeatRow + 'r>(
 
 /// The place a room's own readings are made in over the concluded set `c` ([`count_place`] over its rows): what a caller that answers for a room passes to
 /// [`person_keys`] (the Commit's leaves, a withdrawn vouch's device). The reference is `seat.count_place` over the state's rows.
-pub fn room_place<R: SeatRow>(c: &Concluded<'_, R>, room: &ObjOf<R>) -> Place<R::Id> {
+pub fn room_place<R: SeatRow>(c: &Concluded<'_, R>, law: &SeatLaw, room: &ObjOf<R>) -> Place<R::Id> {
     let rows: Vec<&R> = c.cs().iter().map(|&q| c.g.row(q)).collect();
-    count_place(&rows, room)
+    count_place(law, &rows, room)
 }
 
-/// **THE ONE READING of the place a count over `obj` reads its persons in**: the room itself where `obj` is a private room, else outside every private room
-/// (a key, or an object no row of `rows` founds, is outside too). A count reads the voices' lists placed in its room (ONE_LIST.md point 2). The reference is `seat.count_place`.
-pub(crate) fn count_place<R: SeatRow>(rows: &[&R], obj: &ObjOf<R>) -> Place<R::Id> {
+/// **THE ONE READING of the place a count over `obj` reads its persons in**: the room itself where `obj` is a private room that has a voice placed in it (a voice's
+/// founding record carrying `room` = `obj`), else outside every private room (a key, an object no row of `rows` founds, a public room, a private room none of whose
+/// voices is placed: that room is read with every list together, as it always was, ONE_LIST.md 5). A count reads the voices' lists placed in its room (point 2).
+/// The reference is `seat.count_place` with `seat.voiced_room`.
+pub(crate) fn count_place<R: SeatRow>(law: &SeatLaw, rows: &[&R], obj: &ObjOf<R>) -> Place<R::Id> {
     let Obj::Row(id) = obj else { return Place::Outside };
-    match rows.iter().find(|q| q.id() == id) {
-        Some(f) if f.private_room() => Place::Room(id.clone()),
-        _ => Place::Outside,
+    let by: BTreeMap<&R::Id, &R> = rows.iter().map(|q| (q.id(), *q)).collect();
+    let get = |i: &R::Id| by.get(i).copied();
+    let private = by.get(id).is_some_and(|f| f.private_room());
+    let voiced = rows.iter().any(|q| {
+        q.room().as_ref() == Some(obj)
+            && q.seat_kind() == SeatKind::Offer
+            && founding(*q)
+            && kind_of(law, &get, &Obj::Row(q.id().clone())) == Some(CommunityKind::Voice)
+    });
+    if private && voiced {
+        Place::Room(id.clone())
+    } else {
+        Place::Outside
     }
 }
 
@@ -14831,7 +14843,7 @@ fn quorum_read<R: SeatRow, S: CutSpec<R>>(
         vot.retain(|k| !q.to().contains(k));
     }
     let rows: Vec<&R> = p.rows().collect();
-    let pp = Persons::over_in(&rows, law, spec, Some(&obj), kv_of::<R, _>(spec), Some(cache), &count_place(&rows, &obj));
+    let pp = Persons::over_in(&rows, law, spec, Some(&obj), kv_of::<R, _>(spec), Some(cache), &count_place(law, &rows, &obj));
     let raised = answer_keys(q, p, &|_| true).1;
     let (base, said) = pp.count(&mem, &raised, Some(&vot), core::slice::from_ref(q.signer()));
     if !base.is_empty() && 2 * said.len() > base.len() {
@@ -17967,7 +17979,7 @@ fn count_under<R: SeatRow, S: CutSpec<R>>(
         // the author is not among the members the majority is taken of, and its own keys are the author: the
         // objections and the members by person, the author apart by person
         let rows: Vec<&R> = p.rows().collect();
-        let pp = Persons::over_in(&rows, law, spec, Some(&obj), kv_of::<R, _>(spec), cache, &count_place(&rows, &obj));
+        let pp = Persons::over_in(&rows, law, spec, Some(&obj), kv_of::<R, _>(spec), cache, &count_place(law, &rows, &obj));
         let (mem, v) = lift_votes(p, law, spec, &pp, &mem, &os, &act_author(p, law, spec, &pp, removal));
         return count_of(pol, is_offer, to, &mem, &v, None, |_| 0);
     }
