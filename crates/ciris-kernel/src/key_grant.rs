@@ -11,7 +11,7 @@
 //! 1. **Shape.** A row that is no key grant (no [`KeyGrantRow::grant`], or no recipient key or voice) is [`KeyGrant::NotAGrant`].
 //! 2. **The voice is seated** (`key_grant_recipient_not_seat`): at `self`, the owner is the voice; at a room, the voice is on the
 //!    roster at the grant's own head, or a key the roster holds is a further key of the voice's list (0.20.0; CC 4.5.4: a seat that
-//!    names such a key is the voice's seat, read in the row's own past by [`seat::persons_in_past`]). A host names the VOICE (the
+//!    names such a key is the voice's seat, read in the row's own past by `seat::persons_in_past`). A host names the VOICE (the
 //!    person, by the first key of the list) in `sub` and the device's key in `recipient_key`, whichever of the two the seat names.
 //! 3. **The recipient key is the voice's at the row** (`key_grant_key_not_of_voice`): the key's person in the row's own past is the voice, or
 //!    where that answers nothing and the key is the voice, [`seat::author_person_at`] is the key.
