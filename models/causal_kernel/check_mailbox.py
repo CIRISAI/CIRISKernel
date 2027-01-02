@@ -158,6 +158,8 @@ FWD = [
     ("who a sender hands a room's body to: the named nodes, not a stranger", base(placed=P("r1", "h1", "h3")), [("h1", "shared_room"), ("h3", "stranger"), ("h2", "contact")], R1,
      "scoped_body", False, {"h1": ("hand", False), "h3": N("stranger_scoped_body"), "h2": N("not_placed")}),
     ("a room with no always-on member: a seat", base(), [("s1", "seat"), ("h1", "contact")], R2, "scoped_body", False, {"s1": ("hand", True), "h1": N("not_serve_seat")}),
+    ("a room's body while a direct link stands: handed to none", base(placed=P("r1", "h1", "h3")), [("h1", "shared_room"), ("h3", "contact")], R1, "scoped_body", True,
+     {"h1": N("direct_link_stands"), "h3": N("direct_link_stands")}),
     ("no peers: none", base(), [], FED, "invitation", False, {}),
 ]
 

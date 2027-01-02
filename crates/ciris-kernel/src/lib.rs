@@ -11,6 +11,7 @@
 //!
 //! | Module | KERNEL.md | What |
 //! |---|---|---|
+//! | [`mailbox`] | CC 5.4.6 | who may hold a sealed envelope for a peer that is away, for how long, and from whom: a serve seat, or a room's two member-owned always-on nodes; the retention; what a stranger hands in; which peers a sender hands an envelope to hold |
 //! | [`age`] | CC 3.2, CC 3.4.11, CC 3.4.13 | the age band of a person on their own node, and what reads it: the owner, the node, the guardians, the co-signature, a public seat, the gate, the bar on a duty seat, an acceptance's statement |
 //! | [`agent_consent`] | CC 4.5.4, CC 3.3.1 | does an agent act in a room under its owner's trace consent: a row, or a key now; the exemptions, the revocations and their answers |
 //! | [`amendment`] | CC 3.1.5, CC 2.7.11, CC 4.3 | an agent's identity amendments: which count, why not, the profile chain |
@@ -121,6 +122,7 @@ pub mod key_grant;
 pub mod layers;
 pub mod line;
 pub mod location;
+pub mod mailbox;
 pub mod manifest;
 pub mod mesh_config;
 pub mod mls;

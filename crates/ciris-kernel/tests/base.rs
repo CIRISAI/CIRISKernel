@@ -30,6 +30,7 @@ mod lib_ops;
 mod location;
 mod lock_stated;
 mod lock_table;
+mod mailbox;
 mod manifest;
 mod manifest_ends;
 mod manifest_rows;
