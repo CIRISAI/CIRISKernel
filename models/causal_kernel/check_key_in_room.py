@@ -993,6 +993,7 @@ def read(rows):
 
 def check(orders=4):
     bad = []
+    del ST.HAD_FIRED[:]
     for name, rows, concl, seats in CASES:
         rng = random.Random(len(name) * 31 + len(rows))
         for o in range(orders):
@@ -1015,6 +1016,8 @@ def check(orders=4):
         for rs in (list(rows), list(rows)[::-1]):
             S, Q = read(rs)
             if (key in ST.person_keys_ever(S, person)) != want: bad.append("%s: person_keys_ever is %s" % (name, not want))
+    # the reading of whether a list HAD a key asks itself again only over fewer rows (KEY_IN_ROOM.md 2e, "Why it ends"): its guard `_HAD_BUSY` never answers here
+    bad += ["the guard of _list_had_in answered for %s: the nested reading did not shrink" % (x,) for x in ST.HAD_FIRED]
     return bad
 
 

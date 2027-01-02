@@ -10274,6 +10274,10 @@ pub(crate) fn ends_of_key<'r, R: SeatRow + 'r>(
 /// that never had a key ends nothing of it, whatever its own count says, and a removal of a key it did not have is no end of it, in the reading of its place as in the
 /// key's eviction. An addition beside the removal is one the removal ends, and a place that a rotation hands on is one the list gave. `rows` are the rows held, `past(a, b)`
 /// says `a` is in `b`'s past. The reference is `seat._list_had_in`; [`list_had`] is the same over a concluded set.
+///
+/// It ends: every nested ask (`seated_ever` over `listed`, which reads `before()`) is over rows that lack `op`, the removal asked of, and are a subset of the rows of the ask
+/// above it, so the rows strictly fall with each nesting (`KEY_IN_ROOM.md` 2e, "Why the reading ends"). The model's guard (`_HAD_BUSY`) never answers, which
+/// `check_key_in_room.py` holds, so this function has none.
 pub(crate) fn removal_had<'r, R: SeatRow + 'r, S: CutSpec<R>>(
     rows: &[&'r R],
     past: &dyn Fn(&R::Id, &R::Id) -> bool,

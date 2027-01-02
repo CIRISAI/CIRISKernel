@@ -6974,7 +6974,9 @@ def _list_had_in(P, by, past, o, k):
     person, seen, todo = by[o["obj"]]["signer"], set(), [k]
     # (a reading of a key's place over these rows that asks for this very one again reads the end as an end: the reading before)
     busy = (o["id"], k, frozenset(q["id"] for q in rows))
-    if busy in _HAD_BUSY: return True
+    if busy in _HAD_BUSY:
+        HAD_FIRED.append(busy[:2])       # (counted, so a check can hold that a case makes the guard fire)
+        return True
     _HAD_BUSY.add(busy)
     try:
         while todo:
@@ -6989,6 +6991,7 @@ def _list_had_in(P, by, past, o, k):
 
 
 _HAD_BUSY = set()
+HAD_FIRED = []
 
 
 def link_rows(P, k, past=None, rid=None, kept=None):

@@ -90,6 +90,13 @@ holds, all of them together: a machine's seat where every one of them says so. A
   (`list_had` is the same function over a concluded set); no caller reads a second copy. The key then counts for its person on a row that names nothing of the list, and is among
   `person_keys_ever`. A removal of a key the list HAD is its end, as before, and so is a removal beside an addition of it (the removal ends it). Where two persons' lists hold the key,
   it speaks for neither (2f's rule for a key of two lists). MUTATION `list_absent_removal_ends` (every removal that names the key is its end, the reading before).
+  **Why the reading ends** (the crate has no guard, the model has one that must never answer). Asking whether a list had a key, for removal `e`, reads only the rows that do not
+  come after `e` and are not `e` (`_list_had_in`: `rows` is the rows less `e`, less what comes after it). Inside it, whether the list SEATED the key (`seated_ever`) reads those rows, and
+  in them asks the same question for each removal `e2` they hold, over the rows less `e2`: every nested ask is over a set that lacks the removal it was asked for, and that set was already
+  a subset of the set of the ask above it. The number of rows strictly falls with each nesting, so the nesting ends, in the model and in the crate (`removal_had` takes `before()`, which
+  leaves out `op`; `seated_ever` reads `rows` or fewer). The model's guard `_HAD_BUSY` (an ask that comes round again over the same rows answers "an end") is for a set that did not fall;
+  it is counted (`HAD_FIRED`), and `check_key_in_room.py` fails if it ever answers, so that the argument is held by the check and not by the guard. No case makes it answer, so the crate
+  needs none and a scene file has nothing to compare.
 - **Whose a seat is, is read at the row that gives it** (section 4).
 
 **2f. Each voice of a count needs a key of its own.** For one answer of one count (an objection, a yes, a ballot), the voices are the most persons that can each be given a
