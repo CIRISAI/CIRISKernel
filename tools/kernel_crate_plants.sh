@@ -51,7 +51,8 @@ near() {  # near <source file>: the test files that read it. They catch nearly e
   case "$1" in
     src/seat.rs) echo seat worlds key_person key_kind founding founding_refusal public_door acts_person duty_seat_device node_claims links mls ;;
     src/seat/vote*) echo seat worlds vote_count vote_grace election_now ;;
-    src/window.rs) echo seat window_person key_person family_lone_admit private_room ;;
+    src/window.rs) echo held_answer seat window_person key_person family_lone_admit private_room ;;
+    src/naming.rs) echo held_answer ;;
     src/mls.rs) echo mls node_claims seat ;;
     src/cut.rs) echo seat key_person causal closure held_view purge public_door ;;
     src/graph.rs|src/derived.rs|src/line.rs|src/head.rs|src/layers.rs) echo seat key_person causal closure held_view purge ;;
@@ -2807,7 +2808,7 @@ plant "device list: a row of the list that a returned row cites is not owed" src
             let Some(x) = get(cid) else { continue };'
 plant "device list: the key records are not owed" src/seat.rs '            && matches!(r.obj(), Some(Obj::Key(ref k)) if k == r.signer() && keys.contains(k))' '            && false'
 plant "device list: a landed one-day change is not owed" src/seat.rs '            packages.push((g.row(lw.opener), alloc::vec![g.row(lw.at)]));' '            let _ = lw;'
-plant "cites: a cited id is a reference on every row, not a waiting row's alone" src/window.rs '(r.win_kind() == Some(WinKind::Receipt) && r.cited().is_some_and(|c| c.contains(id)))' 'r.cited().is_some_and(|c| c.contains(id))'
+plant "cites: a cited id is a reference on every row, not a waiting row's alone" src/window.rs 'held_row: r.win_kind() == Some(WinKind::Receipt),' 'held_row: true,'
 plant "named rows: a trusted row not held is taken as reaching the act" src/seat.rs '        (Some(a), Some(b)) => c.g.in_past(a, b),
         _ => false,
     })
@@ -4745,6 +4746,29 @@ plant "name_for: a key on two lists is named by a guess" src/seat.rs '_ => Name:
 plant "name_for: a change held and not concluded is not waited for" src/seat.rs '    if pending {
         return Name::Wait;' '    if false && pending {
         return Name::Wait;'
+# the five namings that make no row wait, and whether a row is kept (HELD.md; tests/held_answer.rs)
+plant "naming: a content row's predecessor is a parent (prev_is_parent)" src/naming.rs 'Role::Prev | Role::FurtherPrev | Role::Answers => namer.content,' 'Role::Prev | Role::FurtherPrev => false,
+        Role::Answers => namer.content,'
+plant "naming: the message a reply answers is a parent (answers_is_parent)" src/naming.rs 'Role::Prev | Role::FurtherPrev | Role::Answers => namer.content,' 'Role::Prev | Role::FurtherPrev => namer.content,
+        Role::Answers => false,'
+plant "naming: a row an end holds good is a parent (trusted_is_parent)" src/naming.rs 'Role::TrustedThrough => namer.ends_or_keeps,' 'Role::TrustedThrough => false,'
+plant "naming: a row a held row cites is a parent (cites_is_parent)" src/naming.rs 'Role::Cites => namer.held_row,' 'Role::Cites => false,'
+plant "naming: a wide occurrence's head is a parent (occurrence_head_is_parent)" src/naming.rs 'Role::Head => namer.wide_occurrence,' 'Role::Head => false,'
+plant "naming: one exempt role is enough, whatever else the row names the id as (any_role_exempts)" src/naming.rs 'roles.is_empty() || !roles.iter().all(|&r| makes_no_wait(namer, r))' 'roles.is_empty() || !roles.iter().any(|&r| makes_no_wait(namer, r))'
+plant "naming: only an end of a list holds rows good without waiting (list_ends_only)" src/window.rs '            || r.seat_kind() == SeatKind::Unseat' '            || (r.seat_kind() == SeatKind::Unseat && r.scope().is_some_and(|s| s.as_ref() == "self" || s.as_ref() == "key"))'
+plant "naming: a resignation waits for the rows it holds good" src/window.rs '            || r.resigns()' ''
+plant "naming: a keeps row waits for its tips" src/window.rs '            || r.ends_or_keeps(),' ','
+plant "naming: a content row's predecessors are not read" src/window.rs 'if r.content_prev().contains(id) {' 'if false {'
+plant "naming: the message a reply answers is not read" src/window.rs 'if r.replies_to() == Some(id) {' 'if false {'
+plant "naming: a wide occurrence's further head is its head" src/window.rs '    } else if r.head().contains(id) {
+        roles.push(Role::FurtherHeads);' '    } else if r.head().contains(id) {
+        roles.push(Role::Head);'
+plant "kept_of: only the row's own parents are read (one_step_only)" src/held.rs '        todo.extend(ps.iter().cloned());' ''
+plant "kept_of: the bound is not read (bound_unread)" src/held.rs '        if read > bound {' '        if read > bound && read == 0 {'
+plant "kept_of: the greatest id lacking is named, not the least (first_lack)" src/held.rs 'if let Some(least) = lacking.into_iter().next() {' 'if let Some(least) = lacking.into_iter().next_back() {'
+plant "kept_of: a row in a ring of names is kept (ring_kept)" src/held.rs 'Some(i) if !kept.contains(row.id()) => KeptOf::Waits(i.clone()),' 'Some(i) if !kept.contains(row.id()) && kept.contains(i) => KeptOf::Waits(i.clone()),'
+plant "kept_of: every name is walked, not the parents only (every_name_walked)" src/held.rs 'let mut v: Vec<R::Id> = crate::parents(r).cloned().collect();' 'let mut v: Vec<R::Id> = r.names().to_vec();'
+
 # The copy with no break passes the whole suite, or a catch by the whole suite means nothing. Asked once, after every break is taken out again, and
 # only where a break fell through to the whole suite; PLANTS_TREE_TESTED says the TREE was tested, never that the copy is whole.
 if [ "$whole" -gt 0 ]; then

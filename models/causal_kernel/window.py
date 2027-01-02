@@ -1671,20 +1671,72 @@ if __name__ == "__main__":
             "-" if t["needs"] is None else "  ".join("%s:%s" % (h, "holds" if t["holds"][h] else "BROKEN") for h in RULES)))
 
 
+# The five namings that make no row wait (CC 2.7.3; HELD.md): role -> the kind of row on which the role is no parent.
+EXEMPT = {"prev": "content", "further_prev": "content", "answers": "content", "trusted_through": "end", "cites": "held_row", "head": "wide_occurrence"}
+
+
+def naming_is_parent(kinds, roles):
+    """THE one reading of "is this name a parent of the row that names it" (the crate's `naming::is_parent`). `kinds`: which of the four kinds
+    the row is for this rule (`content`, `held_row`, `end`: a row that ends a seat, a key revocation or a `keeps` row, `wide_occurrence`), as the
+    host states them; `roles`: every role the id is named under (`head`, `further_heads`, `prev`, `further_prev`, `target`, `answers`,
+    `trusted_through`, `cites`, any other word for any other role). A name is no parent only where every role it is named under is one of the
+    five for that kind of row; a name under no stated role is a parent.
+    MUTATIONS, one for each naming made a parent again: prev_is_parent, answers_is_parent, trusted_is_parent, cites_is_parent,
+    occurrence_head_is_parent; and any_role_exempts: one exempt role is enough, whatever else the row names the id as."""
+    def exempt(role):
+        if role in ("prev", "further_prev") and "prev_is_parent" in MUT: return False
+        if role == "answers" and "answers_is_parent" in MUT: return False
+        if role == "trusted_through" and "trusted_is_parent" in MUT: return False
+        if role == "cites" and ("cites_is_parent" in MUT): return False
+        if role == "head" and "occurrence_head_is_parent" in MUT: return False
+        return EXEMPT.get(role) in kinds
+    if not roles: return True
+    if "any_role_exempts" in MUT: return not any(exempt(x) for x in roles)
+    return not all(exempt(x) for x in roles)
+
+
+def namer_of(r):
+    """The kinds of row r for the rule, from the facts the row states (the crate's `window::is_parent_of` reads the same):
+    `end`: an unseat of any scope, a resignation, a key revocation, a row of policy `self_roster_evict`, a `keeps` row, or a row that says `ends_or_keeps`;
+    `held_row`: a receipt (the held row of a window); `content`: a row that states `content_prev` or `replies_to`; `wide_occurrence`: a row that
+    states `occ_head`. MUTATIONS revoke_tt_waited: a key's own revocation is no end; list_ends_only: only an end of a list is one (the reading
+    before 0.22.3); cites_on_every_row: every row is a held row."""
+    kinds = set()
+    list_end = r.get("policy") == "self_roster_evict" or (r["kind"] == "revoke" and "revoke_tt_waited" not in MUT) \
+        or (r["kind"] == "unseat" and r.get("scope") in ("self", "key"))
+    any_end = r["kind"] in ("unseat", "keeps") or (r["kind"] == "withdraw" and r.get("resigns")) or r.get("ends_or_keeps")
+    if list_end or (any_end and "list_ends_only" not in MUT): kinds.add("end")
+    if r["kind"] == "receipt" or "cites_on_every_row" in MUT: kinds.add("held_row")
+    if r.get("content_prev") or r.get("replies_to") is not None: kinds.add("content")
+    if r.get("occ_head") is not None: kinds.add("wide_occurrence")
+    return kinds
+
+
+def roles_of(r, n):
+    """Every role row r names id n under, from the fields the row states."""
+    roles = set()
+    if n in (r.get("content_prev") or ()): roles.add("prev")
+    if r.get("replies_to") == n: roles.add("answers")
+    if n in (r.get("tt") or ()): roles.add("trusted_through")
+    if n in (r.get("cites") or ()): roles.add("cites")
+    if r.get("occ_head") == n: roles.add("head")
+    elif n in (r.get("head") or ()): roles.add("further_heads")
+    if r.get("target") == n: roles.add("target")
+    for k in ("of", "obj", "receipt"):
+        if r.get(k) == n: roles.add(k)
+    if n in (r.get("parents") or ()): roles.add("parent")
+    return roles
+
+
 def parents_of(r):
-    """Which of row r's `names` are its parents, from the row alone (the crate's `window::is_parent_of`): every name,
-    except an id that is only there as a row the end holds good (`tt`, of a removal from a self roster or a voice's list:
-    policy `self_roster_evict`, or an unseat of scope `self` or `key`, or a key's own revocation) or as a row a waiting row cites (`cites`). An id that is
-    also a head, the target, the request, an object, or named in `parents` (the ids the row names as an ordinary parent) stays a
-    parent, and a landing's every name is one. The kind of the row's object is its founding row's and may not be held, so
-    it is not read. MUTATIONS revoke_tt_waited: a key's own revocation waits for its `tt` rows; references_are_parents: every name is; cites_on_every_row: `cites` are references on any row, not a waiting row's alone."""
+    """Which of row r's `names` are its parents, from the row alone (the crate's `window::is_parent_of`): each name is asked of
+    naming_is_parent, the one reading, with the row's kinds (namer_of) and the roles it names the id under (roles_of). A landing's every
+    name is a parent. The kind of the row's object is its founding row's and may not be held, so it is not read.
+    MUTATION references_are_parents: every name is."""
     if "references_are_parents" in MUT or r["kind"] == "landing": return r["names"]
-    list_end = r.get("policy") == "self_roster_evict" or (r["kind"] == "revoke" and "revoke_tt_waited" not in MUT) or (r["kind"] == "unseat" and r.get("scope") in ("self", "key")) \
-        or "tt_exempt_everywhere" in MUT         # MUTATION tt_exempt_everywhere: a row of any room, too
-    only_ref = (set(r.get("tt", ())) if list_end else set()) | (set(r.get("cites", ())) if r["kind"] == "receipt" or "cites_on_every_row" in MUT else set())
-    if not only_ref: return r["names"]
-    roles = set(r.get("head", ())) | {r.get(k) for k in ("target", "of", "obj", "receipt")} | set(r.get("parents", ()))
-    return tuple(n for n in r["names"] if n not in only_ref or n in roles)
+    kinds = namer_of(r)
+    if not kinds: return r["names"]
+    return tuple(n for n in r["names"] if naming_is_parent(kinds, roles_of(r, n)))
 
 
 ST.CK.PARENTS_RULE = parents_of

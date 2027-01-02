@@ -304,3 +304,86 @@ fn an_election_read_over_the_concluded_rows_is_found() {
     let text = "    fn a(&self) {\n        let t = self.taken(p);\n    }\n    pub(super) fn b(&self) {\n        let t = p;\n    }\n";
     assert_eq!(without_taken(text, &["a", "b"]), ["b".to_string()]);
 }
+
+/// **One function answers whether a name is a parent of the row that names it** (`models/causal_kernel/HELD.md`; CC 2.7.3): `naming::is_parent`.
+/// A problem for each place of `text` (file `name`) that decides it beside: an `fn is_parent` of a row type that asks neither `is_parent_of` nor
+/// `naming::is_parent`, an `is_parent_of` that does not ask `naming::is_parent`, and a call of `.is_parent(` outside `parents`.
+fn parent_reads(name: &str, text: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let code: String = text.lines().filter(|l| !l.trim_start().starts_with("//")).collect::<Vec<_>>().join("\n");
+    let body = |at: usize| -> &str {
+        let rest = &code[at..];
+        let open = rest.find('{').unwrap_or(0);
+        let (mut depth, mut end) = (0i32, rest.len());
+        for (i, c) in rest[open..].char_indices() {
+            match c {
+                '{' => depth += 1,
+                '}' => {
+                    depth -= 1;
+                    if depth == 0 {
+                        end = open + i;
+                        break;
+                    }
+                }
+                _ => {}
+            }
+        }
+        &rest[open..end]
+    };
+    for (at, _) in code.match_indices("fn is_parent(") {
+        let b = body(at);
+        let the_rule = name == "src/naming.rs";
+        let the_default = name == "src/lib.rs" && b.replace(['{', ' ', '\n'], "") == "true";
+        if !the_rule && !the_default && !b.contains("is_parent_of(") && !b.contains("naming::is_parent(") {
+            out.push(format!("{name}: an `is_parent` decides which names are parents itself"));
+        }
+    }
+    for (at, _) in code.match_indices("fn is_parent_of") {
+        if !body(at).contains("naming::is_parent(") {
+            out.push(format!("{name}: `is_parent_of` does not ask `naming::is_parent`"));
+        }
+    }
+    for (at, _) in code.match_indices(".is_parent(") {
+        let before = &code[..at];
+        let f = before.rfind("fn ").map(|i| before[i + 3..].split(['(', '<']).next().unwrap_or("")).unwrap_or("");
+        if !(name == "src/lib.rs" && f == "parents") {
+            out.push(format!("{name}: `{f}` asks a row's `is_parent` itself: ask `parents`"));
+        }
+    }
+    out
+}
+
+#[test]
+fn whether_a_name_is_a_parent_is_answered_in_one_place() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let (mut files, mut problems, mut rules) = (Vec::new(), Vec::new(), 0);
+    sources(&root.join("src"), &mut files);
+    sources(&root.join("tests"), &mut files);
+    files.sort();
+    for f in &files {
+        let name = f.strip_prefix(root).unwrap().to_string_lossy().replace('\\', "/");
+        if name == "tests/one_reading.rs" {
+            continue;
+        }
+        let text = std::fs::read_to_string(f).unwrap();
+        rules += text.matches("pub fn is_parent(namer: Namer").count();
+        problems.extend(parent_reads(&name, &text));
+    }
+    assert!(problems.is_empty(), "{} problems:\n{}", problems.len(), problems.join("\n"));
+    assert_eq!(rules, 1, "the one rule of parents (`naming::is_parent`) was not found once");
+}
+
+/// The guard itself: a row type that decides its parents by hand is found, and so is an `is_parent_of` that asks nobody; one that asks is not.
+#[test]
+fn a_hand_made_rule_of_parents_is_found() {
+    let by_hand =
+        "impl Row for X {\n    fn is_parent(&self, id: &u32) -> bool {\n        !self.trusted.contains(id)\n    }\n}\n";
+    let asks = "impl Row for X {\n    fn is_parent(&self, id: &u32) -> bool {\n        ciris_kernel::window::is_parent_of(self, id)\n    }\n}\n";
+    let lone =
+        "pub fn is_parent_of<R: WindowRow>(r: &R, id: &R::Id) -> bool {\n    !r.trusted_through().contains(id)\n}\n";
+    let caller = "fn mine<R: Row>(r: &R) -> usize {\n    r.names().iter().filter(|n| r.is_parent(n)).count()\n}\n";
+    assert_eq!(parent_reads("tests/x.rs", by_hand).len(), 1);
+    assert_eq!(parent_reads("tests/x.rs", asks).len(), 0);
+    assert_eq!(parent_reads("src/window.rs", lone).len(), 1);
+    assert_eq!(parent_reads("src/x.rs", caller).len(), 1);
+}

@@ -374,6 +374,10 @@ pub struct TRow {
     pub first: Vec<String>,
     /// The ids the row names as an ordinary parent beside citing or trusting them (`parents`).
     pub parents: Vec<String>,
+    /// A content row's `refs.prev` and `refs.further_prev` (`content_prev`), the message it answers (`replies_to`), a wide occurrence's head (`occ_head`).
+    pub content_prev: Vec<String>,
+    pub replies_to: Option<String>,
+    pub occ_head: Option<String>,
     pub leaves: Option<Vec<String>>,
     pub under: Option<String>,
     pub window: Option<String>,
@@ -565,6 +569,9 @@ impl TRow {
             trusted: strs(&m, "tt"),
             first: strs(&m, "held_first"),
             parents: strs(&m, "parents"),
+            content_prev: strs(&m, "content_prev"),
+            replies_to: opt(&m, "replies_to"),
+            occ_head: opt(&m, "occ_head"),
             leaves: m.get("leaves").filter(|x| matches!(x, J::Arr(_))).map(|x| x.strs()),
             under: opt(&m, "under"),
             window: opt(&m, "window"),
@@ -1130,6 +1137,18 @@ impl WindowRow for TRow {
     }
     fn named_as_parent(&self) -> &[String] {
         &self.parents
+    }
+    fn content_prev(&self) -> &[String] {
+        &self.content_prev
+    }
+    fn replies_to(&self) -> Option<&String> {
+        self.replies_to.as_ref()
+    }
+    fn wide_occurrence_head(&self) -> Option<&String> {
+        self.occ_head.as_ref()
+    }
+    fn ends_or_keeps(&self) -> bool {
+        self.kind == "keeps" || self.f("ends_or_keeps").is_some_and(|x| x.b())
     }
     fn self_revocation(&self) -> Option<(&String, Option<i64>)> {
         ciris_kernel::key_end::KeyEndRow::revocation(self)
