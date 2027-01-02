@@ -648,6 +648,28 @@ pub fn public_seat_ok<K: Ord + Clone, I: Ord>(h: &Held<'_, K, I>, f: &dyn Facts<
     }
 }
 
+/// Whether a person may take a seat in a public room ([`crate::public_rooms::Seat`]): "A person's own node signs an acceptance of a public room's seat
+/// only where their band reads `adult` ([CC 3.4.11]), and their own declaration is enough" (CC 3.4.13), and "A person is placed in a band ... by that
+/// reading and by no single entry". So the seat is open where the reading is `adult`, at any level; "any `adult` entry" is not the rule. It is asked on the
+/// person's own node and it ASKS [`public_seat_ok`], which asks [`band_of`], and works no band out. The answer is a REPORT (`public_seat_band_not_adult`,
+/// to that person's own surface alone), not a refusal of a row: "A signer that declines to sign makes no row, and nothing is refused" (CC 2.7.3). The
+/// duty seat's bar is a different and stricter rule ([`bars_duty_seat`]: it reads every minor entry held, and only an assured `adult` entry lifts it): the
+/// two differ. A room read by its roster asks nothing here (the seat rules are [`crate::seat`]'s). How a guardian speaks for a ward with several guardians
+/// is not read. The reference is `public_rooms.public_seat`; it lives here because no other source names this module.
+pub fn public_seat<K: Ord + Clone, I: Ord>(
+    reading: crate::public_rooms::Reading,
+    h: &Held<'_, K, I>,
+    f: &dyn Facts<K>,
+    own: &K,
+) -> crate::public_rooms::Seat {
+    use crate::public_rooms::{Reading, Seat};
+    if reading != Reading::Anyone || public_seat_ok(h, f, own).is_ok() {
+        Seat::Open
+    } else {
+        Seat::BandNotAdult
+    }
+}
+
 /// What the minor says in a public room is a row the guardian's key signs: the signer is a standing guardian of the minor, read by the statements of the
 /// bindings. Whose word a guardian needs where there are several is open (the rules page, "Asked" 3): any one standing guardian's signature is taken.
 /// The reference is `age.public_speech_ok`.
