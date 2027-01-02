@@ -335,7 +335,6 @@ plant "policy row: window_secs not the length" src/window.rs 'let secs = row.win
 plant "window: the length not scaled to the caller's units" src/window.rs 'let secs = row.window_secs.checked_mul(ticks_per_second).and_then(|t| T::try_from(t).ok());' 'let secs = T::try_from(row.window_secs).ok();'
 plant "window binding: the binding unread: the opener's name names its table" src/window.rs '(fam, f(fam, &obj, founding.and_then(|g| g.scope()).map(|w| w.as_ref()))?)' '{ let _ = (fam, f, &obj, founding); let n = o.window()?; (n.as_ref(), windows(n)?) }'
 plant "window: a local concluder lands" src/window.rs '    if w.concluder == "local" {' '    if false {'
-plant "window: two holders' disagreeing acts resolve" src/window.rs '        if !(one_over(cl) && disagree(cl)) {' '        if true {'
 plant "policy row: a role holder's ballot unread" src/window.rs '([role], Some(1), "ballot") => {' '([role], Some(9), "ballot") => {'
 plant "window binding: a fixed row's other stated policy unread" src/window.rs 'Choice::Fixed if pols.len() == 1 && stated.is_none_or(|s| s == pols[0]) => pols[0].as_str(),' 'Choice::Fixed if pols.len() == 1 => pols[0].as_str(),'
 plant "window binding: a row row's stated policy unread" src/window.rs 'Choice::Row => pols.iter().map(|p| p.as_str()).find(|p| Some(*p) == stated)?,' 'Choice::Row => pols[0].as_str(),'

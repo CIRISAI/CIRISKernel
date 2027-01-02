@@ -668,7 +668,7 @@ fn sha256(data: &[u8]) -> String {
     h.iter().map(|x| format!("{x:08x}")).collect()
 }
 
-/// Over the pinned bytes themselves (`data/governance_policy.json`, sha256 cc93d14b…, policy pin 48f8195b with the election opening gone (CC 4.5.13 at `53f85465`); and
+/// Over the pinned bytes themselves (`data/governance_policy.json`, sha256 bbb91981…, policy pin 55fc802e, the Constitution's `rc26` at `a12d360f`; and
 /// `data/governance_policy_acts.tsv`, sha256 cb84fde2…, 57 acts rows): `law_from_tables` builds the law, and
 /// `spec_from_policy` at 1 000 ticks a second gives a window table for exactly the eight rows that have one, each
 /// as long as its row says in milliseconds, and refuses `accord_halt` on its `local` concluder alone.
@@ -678,10 +678,10 @@ fn the_pinned_tables_give_the_eight_windows() {
     let policy = std::fs::read(format!("{root}/governance_policy.json")).expect("the vendored policy table");
     let acts_bytes = std::fs::read(format!("{root}/governance_policy_acts.tsv")).expect("the vendored acts table");
     assert_eq!(sha256(b"abc"), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
-    assert_eq!(sha256(&policy), "cc93d14b21f8139890f8b7f4479e446f72811bdb0023eb97bd32be53f73fc35c");
+    assert_eq!(sha256(&policy), "bbb919812f8ff194dfceed598f52eedfc897e0ce13015aef99a78804c9a5fec5");
     assert_eq!(sha256(&acts_bytes), "cb84fde2fd831541f7cc2898afffbdc0467f6af7cdae97cb3d521f725e9a5342");
     let pol = parse(std::str::from_utf8(&policy).unwrap());
-    assert_eq!(pol.at("_meta").at("policy_sha256").s()[..8], *"48f8195b");
+    assert_eq!(pol.at("_meta").at("policy_sha256").s()[..8], *"55fc802e");
     // the acts table's rows as the table writes them (its seven columns; `families` read by no law cell)
     let text = String::from_utf8(acts_bytes).unwrap();
     let mut lines = text.lines().filter(|l| !l.starts_with('#') && !l.trim().is_empty());

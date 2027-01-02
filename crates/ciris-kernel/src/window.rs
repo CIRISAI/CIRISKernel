@@ -906,16 +906,11 @@ fn table_outcome<R: WindowRow, S: CutSpec<R>, D>(
             How::Strict => more(1, 2, n),
         }
     };
-    // two holders' acts that disagree resolve nothing (the ruling of 2026-11-28 on moderation_action: concurrent
-    // moderator ballots `for` and `against` are contested, and the window runs on): a clause one holder's act resolves
-    // over a named scope is read only where no other such clause over that scope, with another outcome, is met too
-    let met_once: Vec<&Clause> = w.at_once.iter().filter(|cl| met(cl, false)).collect();
-    let one_over = |cl: &Clause| cl.how == How::One && matches!(cl.over, Base::Scope(_));
-    let disagree = |cl: &Clause| met_once.iter().any(|o| one_over(o) && o.over == cl.over && o.out != cl.out);
-    for cl in met_once.iter().copied() {
-        if !(one_over(cl) && disagree(cl)) {
-            return cl.out.clone();
-        }
+    // the first at-once clause that is met resolves the window. (Until the re-pin to rc26 two holders' ballots that
+    // disagreed resolved nothing: the ruling of 2026-11-28 on moderation_action, a holder's ballot landed or refused at once.
+    // The row no longer says it: no vote of a holder resolves the window, CC 4.5.13.)
+    if let Some(cl) = w.at_once.iter().find(|cl| met(cl, false)) {
+        return cl.out.clone();
     }
     if !elapsed {
         return "open".into();
@@ -2630,9 +2625,9 @@ const NONE: &str = "\u{2014}";
 ///   over `cancel_over`, at once on the self corridor (CC 3.3.6.4), at the close otherwise; `floor_rule` with
 ///   `reverse_path` at the close, left out where `default_at_close` is `landed` too; the self corridor's proposer's
 ///   withdrawal, `refused` at once (CC 3.3.6.4).
-/// - mirror: a strict majority enact of the one answer word with the floor's voices, at once; a `role_at` enact (one
-///   holder of the role, a ballot's words), as ruled 2026-11-28: the holder's `for` landed and `against` refused at
-///   once over [`Base::Scope`] of the role, two that disagree resolving nothing.
+/// - mirror: a strict majority enact of the one answer word with the floor's voices, at once; or no enact (`moderation_action`,
+///   CC 4.5.13 at rc26): a holder of the duty rules by an act outside the window and no vote of a holder resolves it, so the
+///   window is the members' count at the close, `floor_rule` `voted_majority` over a ballot's words. A `role_at` enact is refused.
 /// - `counted.target_silent` `yes`: `silent` `refused`; `counted.target_voice` `yes`: `target_votes`.
 /// - `base`, `stated_census`: the members; [`Base::Stated`] of the census; `active` as the caller says.
 /// - `window_secs`, which `window_class` must give too.
@@ -2944,17 +2939,8 @@ pub fn spec_from_policy<T: TryFrom<u64>>(
                     at_once.push(clause(&aw[0], how, over.clone(), leaf("landed")));
                 }
             }
-            ("role_at", f, k) => {
-                // the ruling of 2026-11-28 (moderation_action): a holder of the role resolves the window by its own
-                // ballot, `for` landed and `against` refused, at once; two holders' ballots that disagree resolve
-                // nothing (`table_outcome`) and the window runs on to the members' count
-                match (er.roles.as_slice(), er.count, c.voices.value.as_str()) {
-                    ([role], Some(1), "ballot") => {
-                        at_once.push(clause(yes_w, How::One, Base::Scope(role.clone()), leaf("landed")));
-                        at_once.push(clause(no_w, How::One, Base::Scope(role.clone()), leaf("refused")));
-                    }
-                    _ => unknown.push("enact_rule"),
-                }
+            ("none", f, k) => {
+                // CC 4.5.13 (rc26): no vote of a holder resolves the window; a holder's ballot is a voice of the count
                 match (f, k, c.voices.value.as_str()) {
                     ("voted_majority", Some(k), "ballot") => at_close.push(clause(
                         yes_w,

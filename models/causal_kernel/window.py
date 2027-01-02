@@ -423,18 +423,17 @@ def spec_from_policy(row, table=None, active=None, seat=None, ticks_per_second=1
             if len(aw) != 1: no("answer_words", "disagrees", "enact_rule")
             else: at_once.append((aw[0], ("more", 1, 2, fr["count"]) if cmp["enact"] == "more_than" else ("atleast", 1, 2, fr["count"]),
                                   over, leaf("landed")))
-        elif er["kind"] == "role_at":
-            # the ruling of 2026-11-28 (moderation_action): a holder of the role resolves the window by its own ballot,
-            # `for` landed and `against` refused, at once (One over the role's holders at the opener's head); two
-            # holders' ballots that disagree resolve nothing (table_outcome) and the window runs on to the members'
-            # count, of which a member's ballot is a voice
-            roles = er.get("roles") or []
-            if len(roles) != 1 or er.get("count") != 1 or voices != "ballot": no("enact_rule", "unknown")
-            else:
-                at_once.append((yes_w, "one", roles[0], leaf("landed")))
-                at_once.append((no_w, "one", roles[0], leaf("refused")))
+        elif er["kind"] == "none":
+            # CC 4.5.13 (rc26; CIRISKernel#182): a holder of `moderate` rules alone by an act of the duty, a withhold or an
+            # approve-to-keep, and that act is no ballot of this window. No vote of a holder resolves it: a holder's ballot
+            # is a member's (a voice of the count, a moderator's too) and the window is the members' count at the close, "a
+            # strict majority of the members who voted, never fewer than two voices". The ruling of 2026-11-28 (a holder's
+            # ballot lands or refuses at once) is no longer asked by any row: the `role_at` enact is gone from the table
             if fr["kind"] == "voted_majority" and voices == "ballot" and isinstance(fr.get("count"), int):
                 at_close.append((yes_w, ("voted", 1, 2, fr["count"], no_w), over, leaf("landed")))
+                if "holder_ballot_resolves" in MUT:           # planted: the superseded ruling, a holder's ballot at once
+                    at_once.append((yes_w, "one", "moderate", leaf("landed")))
+                    at_once.append((no_w, "one", "moderate", leaf("refused")))
             else: no("floor_rule", "unknown")
         else:
             no("enact_rule", "unknown")
@@ -459,9 +458,10 @@ def spec_from_policy(row, table=None, active=None, seat=None, ticks_per_second=1
     return out
 
 
-# the members' moderation window is the row's own table (moderation_action, as the Constitution ruled it on
-# 2026-11-28): a moderator's ballot resolves it at once, two that disagree resolve nothing, and the members' count runs
-# at the close. The reference writes it no more; moderation_fallback, above, is the table before the ruling
+# the members' moderation window is the row's own table (moderation_action, CC 4.5.13 at rc26): the members' count at the
+# close and nothing at once: a holder of `moderate` rules by an act of the duty, outside this window, and no vote of a
+# holder resolves it. (Until the re-pin to rc26 the row said `role_at moderate 1` and a holder's ballot resolved it at
+# once, the ruling of 2026-11-28.) moderation_fallback, above, is the older hand-written table, kept for its scenes
 def _row_table(fam, active=None):
     f = next(x for x in policy_table()["families"] if x["family"] == fam)
     return spec_from_policy(f, policy_table(), active)
@@ -715,14 +715,10 @@ def table_outcome(spec, p, answers, inside, base, elapsed):
             if kind == "atleast": return size > 0 and yes >= max(least, -(-num * size // den))   # nothing is met by nobody
             return size > 0 and yes * den > num * size and yes >= least     # never over an empty base, as seat.met
         return yes >= 1 if how == "one" else size > 0 and 2 * yes > size
-    # two holders' acts that disagree resolve nothing (the ruling of 2026-11-28: concurrent moderator ballots for and
-    # against are contested, and the window runs on): a clause one holder's act resolves over a named scope is read only
-    # where no other such clause over that scope, with another outcome, is met too (MUTATION holders_disagree_unread)
+    # the first at-once clause that is met resolves the window. (Until the re-pin to rc26 two holders' ballots that disagreed
+    # resolved nothing, the ruling of 2026-11-28: the row no longer says a holder's ballot resolves, CC 4.5.13)
     met_once = [(value, how, over, out) for value, how, over, out in spec["at_once"] if count_met(value, how, over)]
-    ones = lambda o: {out for _, how, over, out in met_once if how == "one" and over == o and over not in BASES}
-    for value, how, over, out in met_once:
-        if how == "one" and over not in BASES and len(ones(over)) > 1 and "holders_disagree_unread" not in MUT: continue
-        return out
+    if met_once: return met_once[0][3]
     if not elapsed: return "open"
     # any row the target signed inside the window refuses the lone path, an assent among them (CC 3.3.6.4: "any row of the
     # target refuses"; MUTATION window_assent_no_row: an assent is no such row)
@@ -1460,23 +1456,25 @@ def halt_world():
 
 
 def moderation_action_world():
-    """The members' moderation window as ruled (2026-11-28), the row's own table: m1 and m2 hold `moderate`, m3 and m4
-    are members."""
+    """The members' moderation window, the row's own table (CC 4.5.13 at rc26: a holder of `moderate` rules by an act of the
+    duty outside this window, and no vote of a holder resolves it): m1 and m2 hold `moderate`, m3 and m4 are members.
+    Until the re-pin the row said a holder's ballot lands or refuses at once (the ruling of 2026-11-28)."""
     g = ST.found("g", "m1", ("m1", "m2", "m3", "m4"), {"moderate": ("m1", "m2")}, cosigners=("m2", "m3", "m4"))
     W = secs("moderation_action")
     p = opener("p", "m3", "moderation_action", "g", ("g",))
     b = lambda i, who, says, names=(): answer(i, who, "p", says, names)
-    R = "the ruling of 2026-11-28 on moderation_action"
+    R = "CC 4.5.13 (rc26) on moderation_action"
     land = lambda says, names, who="m4": [receipt("r", who, "p", 0), landing("L", who, "p", "r", says, W, names)]
     cases = [
-        ("a moderator's ballot for resolves the window at once", [g, p, b("x1", "m1", "for")], R + ": for gives landed", "landed"),
-        ("a moderator's ballot against resolves it at once", [g, p, b("n1", "m1", "against")], R + ": against gives refused",
-         "refused"),
-        ("two moderators' ballots disagree: neither resolves, and the window runs on",
-         [g, p, b("x1", "m1", "for"), b("n2", "m2", "against")], R + ": a contested pair resolves nothing", "open"),
+        ("a moderator's ballot for resolves nothing: no vote of a holder resolves the window", [g, p, b("x1", "m1", "for")],
+         R + ": a holder's ballot is a voice of the count", "open"),
+        ("a moderator's ballot against resolves nothing either", [g, p, b("n1", "m1", "against")],
+         R + ": a holder's ballot is a voice of the count", "open"),
+        ("two moderators' ballots disagree: neither resolves, and the window runs on to the members' count",
+         [g, p, b("x1", "m1", "for"), b("n2", "m2", "against")], R + ": two holders' ballots are two voices", "open"),
         ("the same, and the members' count at the close: three for of four who voted",
          [g, p, b("x1", "m1", "for"), b("n2", "m2", "against"), b("x3", "m3", "for"), b("x4", "m4", "for")]
-         + land("landed", ("x1", "n2", "x3", "x4")), R + ": the window runs on to the members' count", "landed"),
+         + land("landed", ("x1", "n2", "x3", "x4")), R + ": the window runs on to the members' count: three for of four who voted", "landed"),
         ("a member's ballot for, alone, resolves nothing", [g, p, b("x3", "m3", "for")], R + ": a member's ballot is only a "
          "voice of the count", "open"),
         ("two members' ballots for, landed at the close", [g, p, b("x3", "m3", "for"), b("x4", "m4", "for")]
@@ -1489,7 +1487,7 @@ def moderation_action_world():
          [g, p, b("x3", "m3", "for"), b("x4", "m4", "for")] + land("landed", ("x3", "x4")) + [b("n1", "m1", "against", ("L",))],
          R + ": a moderator ballot with the landing in its past changes nothing", "landed"),
     ]
-    return "the members' moderation window (ruled: a moderator's ballot resolves; the members count at the close)", cases
+    return "the members' moderation window (rc26: no vote of a holder resolves it; the members count at the close)", cases
 
 
 def overturn_world():

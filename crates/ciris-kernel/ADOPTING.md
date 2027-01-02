@@ -473,7 +473,7 @@ that waits on X, X arrives and it concludes; and rows that conclude nothing with
 ## A window's table from its policy row
 
 `window::spec_from_policy(row, table, active, seat, ticks_per_second)` builds a `WindowSpec` from one row of the Constitution's
-`manifests/governance_policy.json` (`families`; policy pin 48f8195b), so a store never writes a window's table itself.
+`manifests/governance_policy.json` (`families`; policy pin 55fc802e), so a store never writes a window's table itself.
 The caller decodes the row into `window::PolicyRow` unchanged (the crate reads no JSON; `tests/policy_spec.rs` shows
 the decoding), and the table's `min_count` and `window_classes` into `PolicyTable`. `active` is the base `active`
 where the row states no census: `Active::WithinK` (at most `base_law.k` members) or `Active::Census(n)`. `seat` is the
@@ -495,7 +495,7 @@ it with the reference's own tables.
 | `answer_words`, `counted.voices` | objection `assent`/`raised`, or a ballot's `for`/`against`: the clauses' values |
 | `outcome_words`, `default_at_close` | the leaves `landed`, `refused` (CC 3.1.3 `window:{state}`) of every clause; `default` the leaf at the close |
 | `comparison` | `more_than`: `MoreAtLeast(num, den, least)` (`Strict` for 1/2 with at most one voice); `at_least`: `AtLeast(num, den, least)` |
-| `enact_rule` | two_path: the yes word over the base, `landed`, at once (at the close where `irreversible`), least `min_count`; mirror: a strict majority of the one answer word, least the floor's voices, at once; `role_at` (ruled 2026-11-28): the role holder's ballot, `for` `landed` and `against` `refused`, `One` over `Base::Scope(role)`, at once; two holders' that disagree resolve nothing (`window::rule` reads such a pair as met by neither) |
+| `enact_rule` | two_path: the yes word over the base, `landed`, at once (at the close where `irreversible`), least `min_count`; mirror: a strict majority of the one answer word, least the floor's voices, at once; `none` with a `voted_majority` floor (`moderation_action`, CC 4.5.13 at rc26): no clause at once; a holder of `moderate` rules by an act of the duty (a withhold or an approve-to-keep) outside the window and no vote of a holder resolves it, so the window is the members' count at the close. **Until the re-pin to rc26** the row said `role_at` and a holder's ballot `for` landed or `against` refused the window at once (the ruling of 2026-11-28): that reading is gone, and `role_at` is now refused (`enact_rule` unknown). A holder's ballot is a voice of the count; a `for` that names a roster head is an approve-to-keep, and you take it out of the window's answers (`moderation::keep_counts` reads it) |
 | `cancel_rule`, `cancel_over` | the no word, `refused`: a fraction over `base` at the close; `strict_majority_of_others` over `others`, at once (CC 3.3.6.4) |
 | `floor_rule`, `reverse_path` | two_path with `reverse_path`: the yes word at the close, `landed`, left out where `default_at_close` is `landed`; mirror `voted_majority`: a ballot's `for` over those who voted (`MoreOfVoted`) |
 | `enact`, `cancel`, `floor` | checked against their `_rule`: `null` only with `none`, a fraction only with the same fraction |
@@ -508,7 +508,7 @@ it with the reference's own tables.
 | `window_secs`, `window_class` | `secs`, in the caller's instant units: `window_secs` (seconds) times `ticks_per_second` (`1000` for the wire's millisecond `asserted_at`; overflow refused `Unknown`); the class must give the same length; `0` is refused, `NoWindow`. A length the caller's instant type `T` cannot hold is refused (`window_secs`, `Unknown`): a refusal of the crate alone, as `window.py` has no instant type |
 | `at_window`, `landed_means`, `refused_means`, `family`, `cc_ref`, `model`, `status`, `note` | carried; no spec cell (`at_window` is the text's description; the two `_means` say what a leaf means for the row) |
 
-At policy pin 48f8195b (CIRISConstitution rc24 `c44b7c16`) eight rows give a table: `default_content`, `default_standing`,
+At policy pin 55fc802e (CIRISConstitution rc26 `a12d360f`) eight rows give a table: `default_content`, `default_standing`,
 `default_irreversible`, `community_invite`, `self_roster_add`, `self_roster_evict`, `moderation_action` and
 `moderation_overturn`. `accord_halt` is refused on its `local` concluder, and `family_lone_admit` on its `cancel_rule`: the kernel
 builds that window itself, with the family's own length.

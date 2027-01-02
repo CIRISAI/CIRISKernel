@@ -291,7 +291,7 @@ def acts_table(path=None):
 # officers' act under its protocol (the officers ruling, built on persist-gaps).
 # An affiliation's license seat is its body's act under its declared protocol (the ruling: its officers; until the
 # officer body lands, body_of reads its members).
-ACTS = acts_table()     # read by policy_in_force (the refusal), with the binding on (BOUND); policy pin 48f8195b
+ACTS = acts_table()     # read by policy_in_force (the refusal), with the binding on (BOUND); policy pin 55fc802e (rc26 a12d360f)
 
 # The kind of an object (the acts table's `community_kind`, the policy table's `corridor` reading), from its founding row's
 # scope: the scopes named here found an accord or a self roster; every other founding row founds a community. A key

@@ -36,10 +36,10 @@ TABLE = {f["family"]: f for f in POL["families"]}
 BUILT = {"ballot@once", "proposal@others", "holders@count"}
 
 DIFFERS = {
-    "moderation_fallback": "the table before the ruling of 2026-11-28 (a moderator's `answered`, the members' `fallback`, "
-                           "the default `lapsed`); the row's table is moderation_action, a moderator's ballot `for` "
-                           "landed and `against` refused at once, two that disagree resolving nothing, the members' "
-                           "count at the close, the default `refused`. The window adversary table runs both",
+    "moderation_fallback": "the older hand-written table (a moderator's `answered` at once, the members' `fallback`, "
+                           "the default `lapsed`); the row's table is moderation_action (CC 4.5.13 at rc26): nothing at "
+                           "once, no vote of a holder resolves it, the members' count at the close, the default "
+                           "`refused`. The window adversary table runs both",
     "halt_fuse": "refused: the row's concluder is `local` (each node's own fuse, no landing), RULED 2026-11-28; the "
                  "reference now has the same (no landing of it concludes; the halt fires and is no confirming voice); "
                  "its confirmation, a strict majority of the standing holders, is a separate cosigned row, which the "
@@ -240,7 +240,7 @@ MIRROR_SOURCE = {
         "concluder": "no cell; CC 4.5.13: any member lands the fallback",
         "opener": "no cell; a member raising the action (counted scope)",
         "opener_says": "no cell; none",
-        "at_once": "enact_rule role_at moderate 1 -> (answered, one, moderate, answered): the words `answered` have no "
+        "at_once": "a moderator's answer (no enact_rule cell says it; the row's enact_rule is `none`): (answered, one, moderate, answered): the words `answered` have no "
                    "cell (counted.voices `unstated`)",
         "silent": "counted.target_silent `no`",
         "at_close": "floor_rule voted_majority 2 -> (for, (voted, 1, 2, 2, against), all, fallback): ballot "
@@ -652,15 +652,19 @@ def main():
     finally:
         WN.MUT.discard("local_lands")
     print("  plant local_lands: %s" % ("caught by %d rows" % len(hit) if hit else "NOT CAUGHT"))
-    # the ruling on moderation_action: two moderators' ballots that disagree resolve nothing
-    WN.MUT.add("holders_disagree_unread")
+    # CC 4.5.13 (rc26): no vote of a holder resolves the moderation_action window (the ruling of 2026-11-28, a holder's
+    # ballot landing or refusing at once, is the planted break `holder_ballot_resolves`)
+    kept = WN.WINDOWS["moderation_action"]
+    WN.MUT.add("holder_ballot_resolves")
     try:
+        WN.WINDOWS["moderation_action"] = WN._row_table("moderation_action", "within_k")     # the table is built from the row at import
         hit = [t["case"] for t in WN.adversary_table() if t["needs"] is not None and not t["holds"]["recount"]]
     finally:
-        WN.MUT.discard("holders_disagree_unread")
-    print("  plant holders_disagree_unread: %s" % ("caught by %d rows" % len(hit) if hit else "NOT CAUGHT"))
+        WN.MUT.discard("holder_ballot_resolves")
+        WN.WINDOWS["moderation_action"] = kept
+    print("  plant holder_ballot_resolves: %s" % ("caught by %d rows" % len(hit) if hit else "NOT CAUGHT"))
     if not hit:
-        problems.append("plant holders_disagree_unread not caught")
+        problems.append("plant holder_ballot_resolves not caught")
     if not hit:
         problems.append("plant local_lands not caught")
     print("\nPart 6. parity with the crate (review-53)")

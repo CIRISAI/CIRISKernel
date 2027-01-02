@@ -10,8 +10,8 @@ The sections below marked "at `ed588ed0`" were read from the earlier head `ed588
 ## 0. The copy, and the commands to run it again
 
 Copied in this piece: `data/family_model.json`, and from it the derived `data/family_placement.json` and the four tables `src/{audience,signers,kept,erasure}_table.rs`.
-**Not copied in this piece: the three `governance_policy` files.** `rc26`'s `moderation_action` row has Enact `none`, and `window.py` builds `WINDOWS["moderation_action"]` at import from the old `role_at` branch of that row
-(`window.py`, `_row_table("moderation_action", "within_k")`); with the new row the model cannot be imported. They are copied with R1 (section 6), in that piece, so that every pushed state imports and runs.
+**The three `governance_policy` files were copied in the second piece (R1, section 8), not in the first.** `rc26`'s `moderation_action` row has Enact `none`, and `window.py` builds `WINDOWS["moderation_action"]` at import from the old `role_at`
+branch of that row (`_row_table("moderation_action", "within_k")`): with the new row and the old branch the model cannot be imported. So the first push (family model, tables, R2 to R8, R11) left them at `rc24`, and the R1 piece copies them and changes the branch together.
 `constitution/constants.tsv` is not kept in `data/`; the values the crate reads from it (`SHAPED_*`, `LARGE_ROW_BYTES`, `HALT_FUSE_SECS`, `LONE_ADMIT_FLOOR_SECS`, `EMERGENCY_TTL_MS`) do not differ at `a12d360f` (section 2D).
 
 ```
@@ -19,6 +19,11 @@ C=/home/emoore/CIRISConstitution; P=a12d360fee97239bcbd4314709fe98b43b86ea96
 git -C $C show $P:manifests/family_model.json > data/family_model.json        # sha256 5a52fabcec26c58d06bf0294e7f3c2cf28201c1aa5f277226bb59e54840a5148
 python3 -I tools/family_placement.py data/family_model.json --branch rc26 --commit $P --final
 python3 -I tools/family_placement.py --check data/family_model.json --branch rc26 --commit $P      # family_placement: ok
+# the second piece (R1): the three policy files, each a `git show` of the commit
+git -C $C show $P:constitution/governance_policy.tsv          > data/governance_policy.tsv
+git -C $C show $P:manifests/governance_policy.json            > data/governance_policy.json          # _meta.policy_sha256 55fc802e4bf72f53b6097de76fc720c265ae4d3714303e6bfcfabb8650aa3e20
+git -C $C show $P:manifests/governance_policy_vectors.json    > data/governance_policy_vectors.json
+git -C $C diff --quiet $P:constitution/governance_policy_acts.tsv c44b7c16fb0153c7462585fc3b3ae73b111bbe5a:constitution/governance_policy_acts.tsv   # the acts and protocols tables: the same bytes at both commits
 ```
 
 The file is a `git show` of the commit, never a checkout's working file. `--check` without the path, branch and commit also answers `ok`, but only the three-argument form holds the derived file to the source.
@@ -169,7 +174,7 @@ Each has a case where an answer changes and the existing cases keep theirs (`che
 5. **`cosigned_by_key` is required.** For a host: `StandingRow::cosigned_by_key()` has no default; a host states it for every row it presents (a binding the node's key did not sign: false). Before, an impl that said nothing read every binding as cosigned, so an owner the key never agreed to could be in force. Model: `check_conferral_two.half_of` raises `Unstated` for a binding row that states no `half`; every builder of a binding row states it (`half: False`); plant `half_default_unread`, caught by one case. The seat lane states `half: False` (it reads each signature itself). Adapters that must state it: `src/seat.rs` `StandsOn` (states true), `tests/conferral_two.rs` `SRow` and `tests/manifest_ends.rs` `SRow` (both read `half` from the fixture, required for a binding), `tests/manifest_rows.rs` `HRow` (states true: the model's rows there are all cosigned). External hosts: Persist's `PRow` (told 2026-12-28). There is no crate plant for a required method: the compiler refuses an adapter that leaves it out.
    Fixtures to regenerate (done in this tree): `conferral_two.json`, `manifest_ends.json`, `manifest_rows.json`, `policy_spec.json`.
 
-## 4. Rules that change (the maintainer's decisions of 2027-01-01 are in section 7)
+## 4. Rules that change (the maintainer's decisions of 2027-01-01 are sections 6 to 8)
 
 | | Cell | What rc26 says | What the kernel does now |
 |---|---|---|---|
@@ -221,8 +226,42 @@ what the row concludes and is part of that unbuilt reading. (The cell keeps `sel
 (`len`, compared with the row's `manifest_size`) and the codec's token (`codec`, "passed through"), and a host whose decode refuses a blob over the bound states that refusal as the codec token. The bound itself stays with
 Verify. **R10 and R12** stay as in section 4.
 
+## 8. R1, `moderation_action`: the second piece
+
+**The text** (CC 4.5.13 at `a12d360f`, `part_4_composition_governance.md`): "A moderator rules by an act of the duty, a withhold or an approve-to-keep, and a holder's vote resolves no window alone" (end of "A moderator's approve-to-keep");
+"On their absence, the community vote carries ... tallied by a strict majority of the members who voted ... the floor is two voices"; a ballot that names no head "is a member's vote, a moderator's too". The row (`data/governance_policy.tsv`): enact `none`, floor
+`more than 1/2 of those who voted, at least 2 voices`, corridor `community`, note "a holder of `moderate` rules alone by an act of the duty ... and no vote of a holder resolves the window".
+
+**What the kernel already answered for a report (0.15.0, `REPORTS.md`, `moderation.py`).** A moderator's act on a report is a withhold (`withhold_reading`, `report_word`) or an approve-to-keep (`keep_counts`), read by the end of the seat
+(R1, R11, R12 of `REPORTS.md`); the members' vote is `read_vote`, taken from two outcomes of the window table. The reading of the moderator's act is already the new rule: no function of `moderation.py` reads a moderator's ballot as resolving the window. The
+window table the report's vote was read from was the old one.
+
+**Who still asked the old window** (the `role_at` branch of `spec_from_policy`, `WINDOWS["moderation_action"]`), function by function:
+
+| Where | What asked it | Now |
+|---|---|---|
+| `window.py` `spec_from_policy`, mirror branch | `er.kind == "role_at"`: a holder's ballot `for` landed, `against` refused, at once (`One` over the role); the members' count at the close | the branch is gone; `er.kind == "none"` gives the members' count at the close only; a `role_at` enact is refused (`enact_rule` unknown). Planted break `holder_ballot_resolves` puts the old clauses back |
+| `window.py` `rule`, the met-clause loop (`holders_disagree_unread`) | two holders' disagreeing ballots resolve nothing (only the `role_at` clauses could disagree) | removed with its plant: no table has two at-once clauses over one role with different outcomes. The first met clause resolves |
+| `window.py` `moderation_action_world` (9 scenes) and `window_adversary.tsv` lines 69 to 77 | the ruling of 2026-11-28 | rewritten to the rc26 row; two scenes change (below) |
+| `window.py` `WINDOWS["moderation_action"]` | built at import from the row | built from the rc26 row: no clause at once, one clause at the close |
+| `check_policy_spec.py` | the `DIFFERS` and `MIRROR_SOURCE` texts for `moderation_fallback` (the older hand table); the plant `holders_disagree_unread` | texts updated; the plant replaced by `holder_ballot_resolves` (caught by 3 rows) |
+| crate `window.rs` `spec_from_policy` (the `("role_at", f, k)` arm) and `outcome_bound` (`met_once`/`one_over`/`disagree`) | the same two readings | the arm is `("none", f, k)` (members' count at the close); `outcome_bound` returns the first met at-once clause; crate plant "two holders' disagreeing acts resolve" removed |
+| `moderation.py` `read_vote`, crate `moderation.rs` `report_state`, host path (`ADOPTING.md`: "run `window::outcome_bound` twice with the `moderation_action` table") | the table, which is the row's | no code change: the table the host builds from the row is now the members' count only. A holder's `for`/`against` ballot is a voice, not a resolution |
+| `moderation_fallback` (hand-written, `window.py`), and every scene that opens a `moderation_fallback` window (`check_reports`, `check_moderation`, `check_key_in_room`, `check_window_person`, `check_lock_windows`, `check_agent_seat`, `attacks`) | a moderator's `answered` at once (one word, one outcome), the members' `fallback` at the close | not the old ruling: it has one outcome for its one word, and stays as it is. It is not the row's table (the reference check lists it as differing, as before) |
+
+**Scenes whose answer changes** (`moderation_action_world`, `window_adversary.tsv` 69 and 70; all other scenes of the world keep their answers):
+- "a moderator's ballot for resolves the window at once": was `landed`, now `open`;
+- "a moderator's ballot against resolves it at once": was `refused`, now `open`.
+The scene files that carry the windows and the policy (every fixture that lists `WINDOWS` or `policy`) regenerate from the new row: `policy_spec.json`, `window_bound.json`, `seat.json`, `acts.json`, `acts_person.json`, `tables.json`, `law_tables.json`,
+and the fixtures that embed the law (the list in the commit). `window_adversary.tsv` is hand-kept in this tree (it does not reproduce from `adversary_table()`: 22 other lines differ, as before): only lines 69 to 77 were rewritten.
+
+The two readings do not differ in a way the text leaves open, except the one question below.
+
 ## Asked
 
 1. `tools/kernel_vectors.py`'s door check (R11) has no planted break of its own, and the vector sets it checks carry no row that an arm decides between (a withdrawal of a roster row signed `authored`). Shall a
    case be added to the vector generator for a roster withdrawal by its own signer, so that the arms are exercised? Nothing in the tree asks it yet.
+2. CC 4.5.13: "A `for` that names a head is an approve-to-keep and never a vote, also where it does not count as one." In the model the approve-to-keep is a row of its own kind (`approve_keep`) and never an answer of the window; on the wire both are
+   `ballot:moderation_action` rows and the difference is `refs.head`. Which function takes a `for` that names a head out of the answers the window counts: the host's adapter, or a function of the crate? This tree has none (`ADOPTING.md` now
+   says the host does it). Until it is answered a host that hands such a ballot to the window counts a voice that the text says is no vote.
 
