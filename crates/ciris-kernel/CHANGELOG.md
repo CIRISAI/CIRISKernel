@@ -1,6 +1,57 @@
 # Changelog — ciris-kernel
 
-## [0.21.0] (unreleased)
+## [0.22.0] (2027-01-02)
+
+The answers of the Constitution's session of 2027-01-02, built (CIRISConstitution#338; derived from the text of `v1.0-rc26`, the steward may
+overturn any, #328). Each rules page marks its answer as derived, in one place. The tables are still pinned to `rc25`.
+
+### What a host must state, or an agent's deputy act concludes nothing
+
+An agent that acts as a moderator's deputy is read by two facts the host states. Both default to the closed answer, so a host that states
+neither reads every such act as concluding nothing:
+
+- **`cut::CutSpec::deputy_consent`**: the owner's trace consent for the act, seat or none. A host whose row is an `AgentConsentRow` answers
+  `Some(agent_consent::deputy_acts_under(past, law, self))`. A spec that wraps another forwards it.
+- **`cut::CutSpec::joiner_nodes`**: in a public room, now also asked of the key that signs a deputy's act. A key no node announces is
+  `seat::DeputyKey::Unannounced` (`deputy_key_unannounced`, the kernel's own word).
+
+### What a host has to change to compile
+
+| Where | Change |
+|---|---|
+| `mls::vouch_door` | a new last argument `max_term: Option<T>`: `leaf_vouch_max_secs` (2,592,000 s) in the unit of your instants, or `None` to read no bound |
+| `mls::CommitRefusal` | new variants `TreeNotTheRows` and `Leaf(VouchRefusal)`: a `match` with no catch-all needs two arms. The order of the checks changed (below) |
+| `mls::MessageFacts` | new fields `tree_is_rows` and `leaf`. `MessageFacts::passing()` is the base with no refusal: `MessageFacts { external: true, ..MessageFacts::passing() }` |
+| `erasure::offered_again` | its first argument is no longer read: pass what you had (the signature is unchanged) |
+| `public_rooms::Read` | a new variant `NotHeld` (a member's node tells an asker the roster seats that it holds no such row: no refusal, no token; the answer P3 of 2027-01-02, derived): a `match` with no catch-all needs an arm |
+| `public_rooms::Asker` | a new field `seated: bool`: a host fills it from the new `public_rooms::seated(roster, asker_key, owner_of_asker)`. Read only where a member's node holds no such row |
+| `cut::CutSpec::deputy_consent` | new, defaulted `None`. An agent's deputy act is bound by its owner's trace consent, seat or none (D5, derived): a host whose row is an `AgentConsentRow` answers `Some(agent_consent::deputy_acts_under(past, law, self))`. **A host that states none reads an agent's deputy act as concluding nothing** (no default is permissive). A spec that wraps another must forward it (`cut::WithOrder`, `WithRosters` do) |
+| `cut::CutSpec::joiner_nodes` | now also asked of the key that signs a deputy's act in a public room (D8, derived): a host that states none reads every deputy's key there as unannounced, and the act concludes nothing (`seat::DeputyKey::Unannounced`, `deputy_key_unannounced`: the kernel's own word) |
+
+New, nothing to change: `onion::period_of(unix_seconds)`, `onion::PERIOD_SECS`, `onion::LAYER_DEAL_TAG`; the reason
+`mls_commit_tree_not_the_rows`; `public_rooms::seated`; `seat::DeputyKey`; `agent_consent::deputy_acts_under`.
+
+### What reads differently on rows already stored
+
+A deputy's act and a public room (four answers that differ from 0.21.0, #238):
+
+- **D1.** In the members' check of an act signed by a deputy (the lift, the objections, the base they are counted over) the holder whose seat the act counts under is apart as the author is; where the deputy is a member too, both are (the crate's `act_author`, not public). A room of four: M's own act is lifted by two of the three others, and now so is the same act by M's deputy (it took all three).
+- **D5 with D2.** An agent's deputy act concludes only where its owner's grant is in force for it, read in the act's own past, seat or none (`agent_consent::deputy_acts_under`, `CutSpec::deputy_consent`). An act with the end of the owner-binding in its past and no grant of a later owner concludes nothing; the edge stands across that end.
+- **D8.** In a public room a deputy's act counts only from an announced key (`seat::deputy_key_announced`, the one reading the door uses for a joiner).
+- **P3.** A member's node asked for a row it does not hold by an asker the roster seats says so: `public_rooms::Read::NotHeld`.
+
+The door, the relays and a dropped row (the eight answers of 01:58Z):
+
+- **A Commit's checks come in the text's order**: the group id, the suite, the tree, the sender, the leaf's door, the Adds. An external Commit was read
+  first and is now read at the sender's place. None is a refusal at a door: the row is admitted and the member does not apply it.
+- **A vouch stated for longer than 30 days** is `leaf_vouch_presentation_invalid` where the host hands `max_term`. Before a host hands it, it looks at
+  the term its devices' vouches state today: a device whose vouch states a longer term is refused at the next Commit that presents it, until it
+  places a fresh vouch. `None` reads no bound, as 0.21.0 did.
+- **A dropped row offered again is dropped for every row that goes whole**, not for file rows only, and is kept again after a reversal.
+- **Of one owner's relays, the one of lowest rank for the period stays** (`onion::owner_keeps`); the period is `unix_seconds / 3600`, and the rank
+  is the first eight bytes, big-endian, of SHA-256 over `onion::LAYER_DEAL_TAG`, the key id and the period. The owner's age removes nobody.
+
+## [0.21.0] (2027-01-02)
 
 What the lanes corrected after 0.20.0, and the first answers on Edge's store path. The tables are still pinned to `rc25`; the re-pin to `rc26`
 (#182) is a release of its own. Each rule was read at `rc26`, and where the text does not decide a point the answer is the closed reading nearest
@@ -42,6 +93,16 @@ text's names.
   down and a deputy's withhold holds, in an ordinary, a private and a public room. Three more corrections with it: an edge is not voided when the
   roster grows beside a second duty holder; a deputy's lone removal of an agent's key concludes; a deputy key that was revoked no longer acts.
   An agent may be the deputy (`DEPUTY_ACT.md`; 110 cases in the model, 3,744 through the crate).
+- **An agent may hold a conferred duty seat** (CC 4.5.4), in an ordinary, a private and a public room: by its own acceptance and its owner's
+  signature, with its agent seat as the seat's membership condition. It does each lone act of the duty; it is no voice in a conferral, a
+  withdrawal, a recall or a lift; it keeps no room from locking; its seat ends with its owner's binding, its key's revocation, its own
+  withdrawal, a moderator's lone removal of its key, or the end the seat states (`DEPUTY_ACT.md`, "holder"; 73 cases in the model, each through
+  the crate in three arrival orders). Not built: an owner in a minor band, an owner who leaves the room, an agent as a candidate of an election.
+- **A holder whose seat's stated end has landed acts no more.** In 0.20.0 an act that had the landing of its signer's own stated end in its past
+  still concluded where it named a head before the landing, for a person's seat as for an agent's. The seats at an act's heads are now read with
+  the window rows of the act's own past, as with its withdrawals.
+- **A holder's key that revoked itself acts no more from the crate's own reading**, where the revocation is in the act's past. (A host that
+  supplies the key view already refused such an act.)
 - **A key grant minted by a device that was taken off its person's list concludes nothing** (`key_grant_signer_not_sealer`), and a seat that names a
   further key of a person's list is that person's seat for a grant (#234, part A).
 - **A Commit by a leaf that has ended** waits, settles or falls (CC 5.1, #172): it is settled where a standing Commit that realises the end has it
@@ -88,7 +149,10 @@ function would serve it.
 
 ### Not in this release
 
-- An agent as the HOLDER of a conferred moderator's seat: in work.
+- Four answers of the Constitution's session of 2027-01-02 on a deputy's act and on public rooms differ from what this release reads, and are
+  built next (#238): the holder a deputy acts under stands apart in the members' check as the author does; an agent's deputy act needs its owner's
+  trace consent whether or not the agent holds a seat; in a public room a deputy's key must be announced; a seated asker is told that a row is
+  not held, which is no refusal.
 - A further room key that leaves by its own row (#234, parts B and C); a list that removes a key it never had (#222); one act read once (#226);
   the statement voice (#228); a withdrawal's reach (#181); one list per reading (#230); an agent with several keys (#225).
 - The re-pin to `rc26` (#182), with `adult` on a duty acceptance and the rule for a repeated notify or drill (#237).
