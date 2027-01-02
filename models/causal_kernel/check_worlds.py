@@ -515,7 +515,7 @@ HAND = (
 )
 
 
-CRATE_OPEN = {HAND[0]}       # the world of sentences 1 and 6: the crate and the model differ (see `fixture`)
+CRATE_OPEN = set()       # (the world of sentences 1 and 6 was open until the crate read a void seating as the model does, CIRISConstitution#338)
 
 
 def hand_world(s):

@@ -1690,6 +1690,11 @@ plant "key in a room: a person's leaving ends their listed agent's seat too (lea
 plant "four events: a machine's seat in the past of a leaving is a seat of its person (leaving_reads_machine_seat)" src/seat.rs '        .filter(|q| gives(q) && q.scope().is_none_or(|s| s.as_ref() != AGENT))' '        .filter(|q| gives(q))'
 plant "four events: the call group reads a head its line holds void (void_head_read)" src/seat.rs '        if !void.is_empty() && void.len() < heads.len() {' '        if false && !void.is_empty() && void.len() < heads.len() {'
 plant "four events: a leaving in the heads' own past is read by no signer (leaving_in_heads_own_past)" src/seat.rs '    Some(signed_beside(concluded_in(spec.order(), sub), rows, past, law, spec, obj, &sg))' '    Some(signed_beside(concluded_in(spec.order(), sub), rows, past, law, spec, obj, &|w: &R| if at(w) { BTreeSet::new() } else { sg(w) }))'
+plant "four events: a key that signed a void seating is seated as a machine by it (machine_seat_void_read)" src/seat.rs '                // (no shortcut where the key signed the row:' '                if signed_by(q, k) {
+                    out.insert(k.clone());
+                    break;
+                }
+                // (no shortcut where the key signed the row:'
 plant "key in a room: the consent to a machine's seat is read by the lists (machine_consent_by_list)" src/seat.rs '    if row.seat_kind() == SeatKind::Accept && k == row.signer() && row.scope().is_some_and(|s| s.as_ref() == AGENT) {
         return true;
     }' ''

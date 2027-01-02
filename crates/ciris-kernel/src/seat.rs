@@ -14143,10 +14143,8 @@ fn machine_seated_keys<R: SeatRow, S: CutSpec<R>>(
                 if !machine_place(law, spec, &by, &past, q, k) {
                     continue;
                 }
-                if signed_by(q, k) {
-                    out.insert(k.clone());
-                    break;
-                }
+                // (no shortcut where the key signed the row: a row that is void gives no seat, CC 2.7.7 and CC 2.7.8, read over the asking row's own past, so the roster at its
+                // head is read as for any other; the reference reads it always)
             }
             // no end of the stay is read, whatever its shape and whoever signed it: a withdrawal of the seating row, a withdrawal of the
             // key's own acceptance, a resignation (which names no target). A `Withdraw` is read only where it is in the seating row's

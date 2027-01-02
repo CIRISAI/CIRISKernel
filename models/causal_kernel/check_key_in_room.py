@@ -628,6 +628,43 @@ CASES += [
      {("A", "member"): T, ("A", "agent"): T, ("p1", "member"): F, ("p2", "member"): T}),
 ]
 
+# ---- two rules the Constitution answered (CIRISConstitution#338; CC 4.5.4 at rc27, CC 2.7.7, CC 2.7.8) ----------------------------------------------------------------------
+def leaving_world(*events):
+    """One world of check_worlds.py with A's own leaving `res` last: `events` are (event, past) pairs."""
+    return world_rows(False, *events)
+
+
+CASES += [
+    # the leaving whose own past links the key to no list: the seat the admission gave is the key's own there, and the key's leaving ends it (CC 4.5.4, rc27). The four rows of the table
+    ("A's leaving that has the seat and the removal in its past, and not the addition (beside the removal): the seat is A's own there, and A leaves it",
+     leaving_world(("adda", ()), ("em", ()), ("eva", ()), ("res", ("em", "eva"))), {"e_res": T}, {("A", "member"): F, ("p1", "member"): T}),
+    ("the seat alone in its past: the key's own, and the key leaves it", leaving_world(("em", ()), ("res", ("em",))), {"e_res": T}, {("A", "member"): F, ("p1", "member"): T}),
+    ("the seat, the addition and the removal: the seat is p1's, and A's leaving, after the removal, ends nothing of it (it concludes nothing)",
+     leaving_world(("em", ()), ("adda", ()), ("eva", ("adda",)), ("res", ("em", "adda", "eva"))), {"e_res": F}, {("A", "member"): T, ("p1", "member"): T}),
+    ("the seat and the addition: the seat is p1's, A is p1's device, and the leaving is p1's: the seat of every key of p1 ends",
+     leaving_world(("em", ()), ("adda", ()), ("res", ("em", "adda"))), {"e_res": T}, {("A", "member"): F, ("p1", "member"): F}),
+]
+
+
+def asked(removal):
+    """A world of check_worlds.py whose `ea` (the room's machine's seat for A, A on p1's list) names the head `en`, and a row signed by p2 and A (two voices of three) that has all of it in its
+    past. With `removal`, `xag` (the room's count removes A's agent seat, beside `en`, and in the past of `ea`) cut `en`, and `ea` is void: no seat, A is p1's device and the row concludes.
+    Without it nothing cuts the head: the seat stands, A is seated as a machine, and its signature is no voice of p1 (CC 2.7.7, CC 2.7.8, CC 4.5.4)."""
+    po = (("ea", ("em", "en") + (("xag",) if removal else ())), ("em", ()), ("en", ("em",))) + ((("xag", ()),) if removal else ())
+    rows = world_rows(True, *po)
+    past = ("e_ea", "e_en", "e_em") + (("e_xag",) if removal else ())
+    q = CR.admit("asking", "y", ("p2", "A"), ("e_ea",))
+    return rows + [dict(q, names=tuple(dict.fromkeys(tuple(q["names"]) + past + ("Sp", "ad1", "aA"))))]
+
+
+CASES += [
+    ("a row whose past holds the seating of A as a machine and no removal that cut its head: the seat stands, A is seated, and its signature is no voice of p1",
+     asked(False), {"asking": F}, {}),
+    ("the same row where the removal that cut the head is in its past: the seating is void there, A is p1's device, and p2 with A are two voices of three",
+     asked(True), {"asking": T}, {}),
+]
+
+
 ADDZ = ST.offer("adz", "m1", "z", "self", "Sm1", "group", ("am1b",), head=("am1b",), policy="self_roster_add", counted="self", cosigners=("z", "m1b", "AG"))      # m1's list adds z
 ZIN = CR.admit("zi", "z", M, ("ag",))                                              # the room admits z, which no list names, as a member
 ZOWN = ST.offer("rz", "z", ("z",), "self", "@", "self")                              # z's own identity: the founding record of its own list
