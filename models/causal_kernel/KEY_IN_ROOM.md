@@ -272,6 +272,8 @@ Quotations stand at rc26 (CIRISConstitution, `constitution/`). The kernel pins a
 the host's list of ends names the leaf, and a seating of the key after the withdrawal concludes nothing (it concluded before). A scene with a further room key that withdraws its own record or
 its occurrence and is read again after it changes in exactly those answers.
 
-**12d. Asked.**
+**12d. Asked, and answered 2027-01-02 (CIRISConstitution#338, derived from `v1.0-rc26`; the steward may overturn it). Both are as built.**
 1. CC 3.1.3.2 says "Its seat in the voice is ended by the voice's own count or by the key's own withdrawal." It does not say which row the key withdraws. Is it the `identity:occurrence` that seats it, the key's own `key:record`, or either, and does a withdrawal of the `key:record` end the seat and nothing else ("Its liveness as a key ends only by its own revocation")?
+   Answered: "Which row: either, and neither ends the key. As built. The exception is written against the rule of a person's list, where 'a key's own revocation of its own occurrence … evicts nothing' (CC 3.3.6). So the occurrence is the row the exception speaks of first. The key record is 'the seat row of a room key' (CC 2.6.1.11), so its withdrawal ends the seat too."
 2. CC 2.4.1.1 rule 1 lets "the key that signed `T` (`T.attesting_key_id`)" withdraw T. The new key cosigns its own occurrence ("the new key cosigns it", CC 3.1.3.2) and does not sign it first. Does the new key's withdrawal of the occurrence fall under rule 1, or does the sentence "except that a room key MAY also leave by its own withdrawal" admit it by itself?
+   Answered: "By which rule: by that sentence alone. As built. Rule 1 of CC 2.4.1.1 names the key that signed the row, and a further key cosigns its occurrence and does not sign it first. In a person's list the same withdrawal ends nothing."
