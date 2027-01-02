@@ -49,15 +49,12 @@ world("B", WORLD_B, READ_B, [
 
 def rep(rows, place, k):
     S_ = CK.concluded(CK.kept(list(ELW.opened(rows))), KP.RULE)
-    if hasattr(ST, "in_place"):
-        with ST.in_place(place): return ST.person_of(S_, "at", k)
-    return ST.person_of(S_, "at", k)
+    return ST.person_of(S_, "at", k, place)
 
 
 def keys_of(rows, place, person):
     S_ = CK.concluded(CK.kept(list(ELW.opened(rows))), KP.RULE)
-    if hasattr(ST, "in_place"): return sorted(ST.person_keys(S_, person, place))
-    return sorted(ST.person_keys(S_, person))
+    return sorted(ST.person_keys(S_, person, place))
 
 
 def problems():
@@ -71,11 +68,89 @@ def problems():
     return out
 
 
+# POINT 2, a count: a private room C seats the voices of m1, m2, m3 (each a room key of its own); m1 also begins a self, with a device s2 that its list
+# names. The admission of q signed by s2 and m2 is counted over the voices: s2 has no standing in the room, so it is no voice of m1 and the count has one
+# voice of three. (Read with every list together, s2 spoke for m1 in the room.) Signed by m1 and m2, or by m2 and m3, it concludes.
+import check_room_keys as CR  # noqa: E402
+SELF = [KP.found("S", "m1"), KP.add("s2", "S", "s2", ("m1",), ("S",))]
+GP = ST.found("g", "m1", ("m1", "m2", "m3"), {"moderate": ("m1",)}, cosigners=("m2", "m3"), membership="private")
+VOICES = KP.voice_in("vm1", ["m1"], "g") + KP.voice_in("vm2", ["m2"], "g") + KP.voice_in("vm3", ["m3"], "g")
+
+
+def admission(signers):
+    a = CR.admit("aq", "q", signers, ("g",))
+    return dict(a, names=tuple(a["names"]) + ("s2", "vm1", "vm2", "vm3"))
+
+
+COUNT = [("signed by the self's device and one voice: one voice of three", ("s2", "m2"), False),
+         ("signed by the voice's own key and another: two of three", ("m1", "m2"), True),
+         ("signed by two voices: two of three", ("m2", "m3"), True)]
+
+
+def count_problems(plant=None):
+    out = []
+    if plant: ST.MUT.add(plant)
+    try:
+        for name, signers, want in COUNT:
+            rows = [GP] + SELF + VOICES + [admission(signers)]
+            got = bool(CK.concluded(CK.kept(list(ELW.opened(rows))), KP.RULE).C.get("aq"))
+            if got != want: out.append("count in a private room, %s: concludes %s, the text says %s" % (name, got, want))
+    finally: ST.MUT.discard(plant)
+    return out
+
+
+# POINT 3, who is given the room's key: one answer per room (seat.room_key_recipients)
+TSELF = [KP.found("T", "m2"), KP.add("t2", "T", "t2", ("m2",), ("T",))]
+GH = ST.found("h", "m1", ("m1", "m2"), {"moderate": ("m1",)}, cosigners=("m2",))
+GP2 = ST.found("g", "m1", ("m1", "m2"), {"moderate": ("m1",)}, cosigners=("m2",), membership="private")
+VP = KP.voice_in("vm1", ["m1", "m1b"], "g") + KP.voice_in("vm2", ["m2", "m2b"], "g")
+VH = KP.voice_in("vh", ["m1", "m1h"], "g")                         # a voice of m1 placed in room g, which room h is not
+B1, B2 = KP.bind("nb1", "n1", "m1"), KP.bind("nb2", "n2", "m1")
+ALLOWS = lambda node, room: node != "n2"                             # the owner's allow list names the room for n1 and not for n2
+AGENTS = lambda node: ["ag1"] if node == "n1" else []               # n1 serves `self` with an agent
+RECIPIENTS = [
+    ("a private room: the room keys of the voices placed in it; the self's device and every other list left out", [GP2] + SELF + TSELF + VP, "g", {},
+     ["m1", "m1b", "m2", "m2b"]),
+    ("an ordinary room: the keys of the identities' own lists; a voice's key of another room left out", [GH] + SELF + TSELF + VH, "h", {},
+     ["m1", "m2", "s2", "t2"]),
+    ("an ordinary room, nodes of the identity's key: the node whose owner's allow list does not name the room is left out", [GH] + SELF + TSELF + [B1, B2], "h",
+     {"allows": ALLOWS, "agents_on": AGENTS}, ["m1", "m2", "n1", "s2", "t2"]),
+    ("the person's own room (`self`): the keys of its list, its nodes the allow list names, and the agents on them that serve it", SELF + [B1, B2], "S",
+     {"allows": ALLOWS, "agents_on": AGENTS}, ["ag1", "m1", "n1", "s2"]),
+]
+
+
+def recipient_problems(plant=None):
+    out = []
+    if plant: ST.MUT.add(plant)
+    try:
+        for name, rows, room, kw, want in RECIPIENTS:
+            got = ST.room_key_recipients(CK.concluded(CK.kept(list(ELW.opened(rows))), KP.RULE), room, **kw)
+            if got != want: out.append("given the room's key, %s: %s, the text says %s" % (name, got, want))
+    finally: ST.MUT.discard(plant)
+    return out
+
+
+# (planted break, the point it breaks): each must change an answer above
+PLANTS = [("place_unread", "point 1"), ("elsewhere_unread", "point 1"), ("count_place_unread", "point 2"), ("recipients_by_parts", "point 3"),
+          ("recipients_nodes_unfiltered", "point 3"), ("recipients_agents_everywhere", "point 3")]
+
+
+def all_problems(plant=None):
+    if plant: ST.MUT.add(plant)
+    try: return problems() + count_problems() + recipient_problems()
+    finally: ST.MUT.discard(plant)
+
+
 def main():
-    bad = problems()
+    bad = all_problems()
+    caught = 0
+    for plant, point in PLANTS:
+        if all_problems(plant): caught += 1
+        else: bad.append("plant %s (%s) is not caught" % (plant, point))
     for b in bad: print(b)
-    n = sum(len(c[3]) + 1 for c in CASES)
-    print("RESULT: %s: %d readings of the two worlds" % ("ok" if not bad else "%d differ" % len(bad), n))
+    n = sum(len(c[3]) + 1 for c in CASES) + len(COUNT) + len(RECIPIENTS)
+    print("RESULT: %s: %d readings, %d of %d planted breaks caught" % ("ok" if not bad else "%d differ" % len(bad), n, caught, len(PLANTS)))
     return 1 if bad else 0
 
 

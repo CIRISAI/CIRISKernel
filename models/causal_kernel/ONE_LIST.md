@@ -71,3 +71,19 @@ a key counts in every place).
 - A outside: c1 is read as k1 (the voice's device speaks outside the room); keys(k1) has c1.
 - B in C: d1 read as k1; keys(k1) has d1. B in D: the same with c1.
 - B outside: k1, c1 and d1 all read as k1; keys(k1) has all three.
+
+## 8. As built in the model
+
+- `seat.in_place(place)` (a context), `seat.ANY` (no place: every list, as before), `seat.list_place(g)` (a list's place from its founding record's `room`),
+  and `seat.PLACE`, the place being read. `rosters_of`, `machine_placed`, `founded_self` and `lists_naming` read the lists of that place alone.
+- `seat.person_of(S, rid, k, place=ANY)` and `seat.person_keys(S, person, place=ANY)`: the new argument. With none given they read as they did.
+- `seat.elsewhere(P, k)`: a key whose lists and first records are all in other places has no standing in the place read: `rep_of` gives nobody (ONE_LIST.md 5).
+- `seat.count_place(P, obj)` and `seat.count_persons`: a count over a private room reads the voices' rosters placed in that room; every other count reads outside.
+- `seat.room_key_recipients(S, room, allows=None, agents_on=None)`: the third point, one answer per room, from `person_keys` in the room's place, `nodes_of`
+  and the host's two facts (`allows`, `agents_on`, the owner's rows that the seat model does not hold).
+- Planted breaks (each changes an answer of `check_one_list.py`): `place_unread`, `elsewhere_unread` (point 1); `count_place_unread` (point 2);
+  `recipients_by_parts`, `recipients_nodes_unfiltered`, `recipients_agents_everywhere` (point 3).
+
+Callers that should pass a place, and do not yet (each reads every list together, as before): `mls.py` (`person_keys(S, m)` for a leaf's member, and the
+`vouch_unread` reading: the room's place), `audience.persons_over` (`person_keys(S, p)` and `rep_of(P, k)`: the place of the row's room), and
+`check_roster_change.entitled_problems` (`person_keys(S, "g1")`: outside). None is changed in this step: each is a change of answer to make by itself.
