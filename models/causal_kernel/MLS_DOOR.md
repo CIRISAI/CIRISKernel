@@ -109,7 +109,7 @@ A device about to make a Commit, naming the roster heads `heads` and the rows `n
 Each is in `mls_door.MUT` (listed there), and `check_mls_door.py` fails on each.
 
 ## Cases
-`check_mls_door.py`: 101 cases over the room of `check_mls_ended.py`, each in both arrival orders: the seven refusals one by one and in every pair of the order; a vouch at a Commit; the facts of a Commit
+`check_mls_door.py`: 102 cases over the room of `check_mls_ended.py`, each in both arrival orders: the seven refusals one by one and in every pair of the order; a vouch at a Commit; the facts of a Commit
 message and their order (group id, suite, tree, sender, the leaf's door, the Adds); a term over the bound; a device's start that goes, waits, holds and asks (and asks for its line from the rows); a Welcome over a held group; a committer with nothing to do, with a member removed, with a withdrawal (with and without a KeyPackage, spent and answered), and with its own
 leaf lapsed, withdrawn and in force.
 8. **A term over 30 days.** Derived by the Constitution's session, 2027-01-02, CIRISConstitution#338; the steward may overturn it (#328). The text names no token for a vouch whose term is

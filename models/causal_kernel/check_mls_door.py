@@ -108,6 +108,7 @@ KB = CK.row("kb2", "key_package", "b", ("p1c",))
 WB = M.withdraws("wb", "b", "vb")
 W0 = CK.row("p1w", "commit", "a", EC.N + ("addp",), room="f", head=("addp",), prev="p0w", further=("zz",), cites=("kb",), leaves=EC.ALL, asserted_at=5, digest=0)
 P0W = EC.C("p0w", "d3", leaves=None)
+W2 = CK.row("p1x", "commit", "a", EC.N + ("addp",), room="f", head=("addp",), prev="p0x", further=("zz",), cites=("kb",), leaves=EC.ALL, asserted_at=5, digest=0)
 # door 2 (derived by the Constitution's session, 2027-01-02, CIRISConstitution#338; the steward may overturn it, #328): the line. A chain of Commits that stand, the device applied g1
 G0, G1 = EC.C("g0", "a", None, leaves=EC.ALL), EC.C("g1", "a", "g0", leaves=EC.ALL)
 G2 = EC.C("g2", "a", "g1", leaves=EC.ALL)
@@ -123,6 +124,7 @@ DUTY = [
     ("a start applied with no row of the device that acknowledges it holds the sends", [P0N, ADDS, WA], ("p1c",), (True, False, False), [("hold", "p1c")]),
     ("a KeyPackage that names the start is that row", [P0N, ADDS, WA, KB], ("p1c",), (True, False, False), []),
     ("a start that names a row that is not held waits for the least such", [P0W, W0, EC.WEL("ww", "a", "p1w")], (), (True, False, False), [("wait", "p1w", "zz")]),
+    ("a start that names two rows that are not held waits for the least of them", [W2, EC.WEL("wx", "a", "p1x")], (), (True, False, False), [("wait", "p1x", "p0x")]),
     ("its host asks", [P0N, ADDS, WA, KB], ("p1c",), (True, True, False), [("ask", "host")]),
     ("it cannot follow its group's line", [P0N, ADDS, WA, KB], ("p1c",), (True, False, True), [("ask", "line")]),
     ("a Commit it applied took its leaf out", [P0N, ADDS, WA, KB, G], ("p1c", "g"), (True, False, False), [("ask", "removed")]),
