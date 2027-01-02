@@ -280,7 +280,7 @@ ABSENT, LAPSED, ENDED, NOT_BY_MEMBER = "absent", "lapsed", "ended", "not_by_memb
 def _refusals(S, room, roster, t, V, commit, vs, first=False):
     """{vouch id: the set of reasons it is not live} for each vouch `vs` (rows held in V) over the concluded state S, for the members
     `roster` counts as, at `t`: ABSENT (no instant, no term, or not yet begun), LAPSED (its term is over),
-    ENDED (its member is not seated, its device key is revoked or evicted, it is withdrawn, or a later vouch of the device replaces it), NOT_BY_MEMBER (no member named,
+    ENDED (its device key is revoked or evicted, it is withdrawn, or a later vouch of the device replaces it), NOT_BY_MEMBER (no member named, its member is not seated,
     a node's key, a key the room seated as a machine, a device that is not the member's). `first`: stop at the first, in the order these are read
     here (the liveness reading needs only whether there is one). Live is the empty set. The one reading `_live` and the door share."""
     P = list(S.Cs)
@@ -298,7 +298,11 @@ def _refusals(S, room, roster, t, V, commit, vs, first=False):
         if m is None or m in nodes or d in nodes:
             why.add(NOT_BY_MEMBER)
         elif m not in persons and "seat_unread" not in MUT:
-            why.add(ENDED)
+            # door 4 (derived by the Constitution's session, 2027-01-02, CIRISConstitution#338; the steward may overturn it, #328): what ends a vouch is
+            # listed and closed (its term, its withdrawal in the Commit's past, the removal or revocation of a device's key); the end of a seat in the
+            # room is not among them. A key of a person who holds no seat at the head the Commit names is a key that is not the member's.
+            # MUTATION seat_end_is_ended: the reading before
+            why.add(ENDED if "seat_end_is_ended" in MUT else NOT_BY_MEMBER)
         if first and why: continue
         vf, vu = v.get("valid_from"), v.get("valid_until")
         if "term_unread" not in MUT:

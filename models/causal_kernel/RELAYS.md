@@ -50,6 +50,8 @@ That the owner's lineage is the one the owner accepted is a fact the host states
 
 The two reports are independent: a seat with the marker and no valid hop key gets both. A seat is no relay without a valid hop key.
 
+A seat does not stand in place of an owner-binding (derived by the Constitution's session, 2027-01-02, CIRISConstitution#338; the steward may overturn it (#328)). It is a node like any other here and is owner-bound under an accepted lineage: item 1 asks it of "every announced node", and an unowned fresh device is never a relay. `onion::placed` asks the owner-binding and the accepted lineage of a seat as of any node, and answers `unowned` or `lineage_not_accepted` where it lacks them. The result seldom differs (a seat is owned in practice); the reason does. Cases whose answer changed: a seat with no owner, and a seat whose owner's lineage is not the accepted one, are not relays (they were). A seat's relaying now (R7) is unchanged: it reads neither the owner's setting nor the device.
+
 **R6. The marker takes the node out of the deal.**
 > The marker takes the node out of the layer deal, and the absent key makes a stale route through it impossible.
 
@@ -69,6 +71,8 @@ facts the host states. The kernel decides the order in which they are read and t
 
 **R8. A route is three hops, one from each of three layers.**
 > A route has exactly three hops, one from each of three layers.
+
+The guard is the hop of the layer it is dealt to, the two other hops come one from each of the two other layers, and no relay is two hops of one route (derived by the Constitution's session, 2027-01-02, CIRISConstitution#338; the steward may overturn it (#328)). `onion::guards` says, for each candidate, the layer it is dealt to. `onion::walk`, asked with the guard of the route, answers the guard alone for the guard's layer and the candidates of the two other layers for the other two hops; asked with no guard it answers the candidates of each layer as before. A guard dealt to no layer leaves no hop to draw: all three layers are empty. A relay is dealt to one layer, so two hops of different layers are two relays. Cases whose answer changed: each `guards` answer now carries the layer with each node (`[node, layer]`).
 
 **R9. Who is dealt: a relay for the period, at most one per owner, never a steward's cap.**
 > They are also filtered by owner age read from the receipted head, or from the head where no services are named, and by at most one relay per owner.
@@ -176,7 +180,7 @@ whether a node is placed in a seat (the bundle's counts); the shaped links.
 ## 5. Where Edge 47.11.1 and the text differ (findings; nothing here changes an existing answer)
 
 * `OnionConfig.cap_factor` and the deal's cap: the text says "there is no steward cap on who relays". (`onion.cap_factor`
-  is also a key of the mesh-config register at `rc26`.)
+  is also a key of the mesh-config register at `rc26`.) Answered, 2027-01-02 (CIRISConstitution#338; the steward may overturn it, #328): `onion.cap_factor` is a dead key. The kernel's onion functions read it nowhere (`onion::deal` has no cap, and no function of `onion` takes a factor); it stands only as an entry of the mesh-config register (`mesh_config::REGISTRY`), a mirror of the Constitution's closed list of keys, and nothing reads its value for who relays.
 * `is_relay` reads the owner's age as a leg of who is a relay; the text puts owner age among the filters of the other hops.
 * A set that names two dealable relays of one owner is refused whole by Edge; the text filters ("at most one relay per owner").
 * A seat is reported by Edge as the marker or the missing key, one of them; the text names two independent reports.
@@ -200,15 +204,15 @@ whether a node is placed in a seat (the bundle's counts); the shaped links.
 * **Q3.** Derived by the Constitution's session, 2027-01-02, CIRISConstitution#338; the steward may overturn it (#328). The deal
   takes only one relay of an owner: the relay of that owner with the lowest rank for the period; equal ranks, the lower key. The
   deal reads rows only, and the rank is the one order the deal already has, so an owner's relays take turns by period.
-* **Q4.** "Is a serve seat that carries the opt-out marker and a valid hop key a relay for the period?" As built, it is not, and it is reported `seat_opted_out`.
-* **Q5.** "Must a serve seat be owner-bound under an accepted lineage to be a relay, or does its seat stand in place of the owner-binding?" As built, the seat stands in place.
-* **Q6.** "When both halves of a hop key equal a key of the node, is the token `onion_hop_ml_kem_768_reuse`, `onion_hop_x25519_reuse`, or both?" As built, the first half's.
-* **Q7.** "Does a pseudonym key offered as an identity give `federation_rendezvous_key_not_an_identity` or a token of its own?" As built, that token.
-* **Q8.** "In which layer is a guard, and may a relay be two hops of one route?" As built, the guard's layer is not read, and the walk's hops are the other layers' dealt relays.
+* **Q4.** "Is a serve seat that carries the opt-out marker and a valid hop key a relay for the period?" Answered as built, 2027-01-02 (CIRISConstitution#338; the steward may overturn it, #328): as built, it is not, and it is reported `seat_opted_out`.
+* **Q5.** "Must a serve seat be owner-bound under an accepted lineage to be a relay, or does its seat stand in place of the owner-binding?" Answered (R5): the seat does not stand in place; see R5 above.
+* **Q6.** "When both halves of a hop key equal a key of the node, is the token `onion_hop_ml_kem_768_reuse`, `onion_hop_x25519_reuse`, or both?" Answered as built, 2027-01-02 (CIRISConstitution#338; the steward may overturn it, #328): as built, the first half's.
+* **Q7.** "Does a pseudonym key offered as an identity give `federation_rendezvous_key_not_an_identity` or a token of its own?" Answered as built, 2027-01-02 (CIRISConstitution#338; the steward may overturn it, #328): as built, that token.
+* **Q8.** "In which layer is a guard, and may a relay be two hops of one route?" Answered (R8): the layer it is dealt to, and no; see R8 above.
 * **Q9.** Settled by `constants.tsv`, row `phone_relay_default`: a phone on a metered connection is not a relay by default.
-* **Q10.** "Does the owner's setting to relay or not, stated without the marker, take a node out of the deal, or only the marker does?" As built, the setting decides only whether this node relays now (R7); the deal reads the marker.
-* **Q11.** "Is a node listed for referral (CC 5.4.3) any announced node with a route in force, or a relay of item 4?" As built, the former.
-* **Q12.** "What does the exit do with a `rendezvous:route` row whose scope is `self`?" As built, the kernel answers nothing for it; the row is federation-scope by the text.
+* **Q10.** "Does the owner's setting to relay or not, stated without the marker, take a node out of the deal, or only the marker does?" Answered as built, 2027-01-02 (CIRISConstitution#338; the steward may overturn it, #328): as built, the setting decides only whether this node relays now (R7); the deal reads the marker.
+* **Q11.** "Is a node listed for referral (CC 5.4.3) any announced node with a route in force, or a relay of item 4?" Answered as built, 2027-01-02 (CIRISConstitution#338; the steward may overturn it, #328): as built, the former.
+* **Q12.** "What does the exit do with a `rendezvous:route` row whose scope is `self`?" Answered as built, 2027-01-02 (CIRISConstitution#338; the steward may overturn it, #328): as built, the kernel answers nothing for it; the row is federation-scope by the text.
 
 ## 7. Checked
 

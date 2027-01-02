@@ -114,13 +114,18 @@ fn placed_of(j: &J) -> Placed<String, String> {
 }
 
 fn req_of(j: &J) -> Required<String> {
-    Required { people: j.at("people").str_set(), keys: j.at("keys").str_set() }
+    Required {
+        people: j.at("people").str_set(),
+        keys: j.at("keys").str_set(),
+        holds: j.get("holds").map(|h| h.str_set()).unwrap_or_default(),
+    }
 }
 
 fn req_j(r: &Required<String>) -> J {
     J::Obj(BTreeMap::from([
         ("people".to_string(), strs(r.people.iter().cloned())),
         ("keys".to_string(), strs(r.keys.iter().cloned())),
+        ("holds".to_string(), strs(r.holds.iter().cloned())),
     ]))
 }
 
@@ -310,7 +315,14 @@ fn the_words() {
     assert_eq!(Basis::Required.as_str(), "required");
     assert_eq!(Kind::Halt.as_str(), "halt");
     assert_eq!(LeftOut::Uncounted.as_str(), "uncounted");
-    assert!(on_key_plane("ownership:owner:node:v1") && !on_key_plane("chat:msg"));
+    assert!(on_key_plane("key:record") && on_key_plane("identity:occurrence") && on_key_plane("key:revocation"));
+    assert!(on_key_plane("identity:occurrence_revocation") && on_key_plane("key:record:v1"));
+    assert!(
+        !on_key_plane("ownership:owner:node:v1")
+            && !on_key_plane("identity:canonical_binding")
+            && !on_key_plane("chat:msg")
+    );
+    assert!(!on_key_plane("key:") && !on_key_plane("key") && !on_key_plane("key:other"));
     assert!(is_revocation("key:revocation") && !is_revocation("key:record"));
 }
 
@@ -330,7 +342,7 @@ fn every_arrival_order() {
         row("r4", "key:record", "b", &["b"]),
         row("r5", "key:record", "c", &["c"]),
     ];
-    let req = Required { people: BTreeSet::new(), keys: BTreeSet::from(["n1".to_string()]) };
+    let req = Required { people: BTreeSet::new(), keys: BTreeSet::from(["n1".to_string()]), holds: BTreeSet::new() };
     let placed = |_: &TRow| Placed::Placed(Placement::Commons, Audience::Everyone);
     let asked = |_: &String| false;
     let base = moved_closure(&rows, &placed, Peer::Other, &req, &asked);

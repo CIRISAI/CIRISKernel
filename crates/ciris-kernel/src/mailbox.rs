@@ -8,7 +8,7 @@
 //! | may this node hold an envelope for this recipient (C32) | [`may_hold`] |
 //! | until when is it held (C33) | [`hold_secs`] (a number in, a number out), [`held_until`], [`held_at`] |
 //! | what may a peer of this standing hand in (C31, and the carrier half of C38) | [`may_hand_in`] |
-//! | to which peers may a sender hand an envelope to hold (C38) | [`forwarders_for`] (one peer: [`may_hand_to`]) |
+//! | to which peers may a sender hand an envelope to hold, and in which order (C38) | [`forwarders_for`] (one peer: [`may_hand_to`]; the order: [`rank_of`]) |
 //!
 //! **What a host hands in** ([`Facts`]): each one is a kernel answer the host already has, or a fact of a row it verified. A serve seat is a node the
 //! bundle in force names in `serve_nodes` (the reading [`crate::copy::Ties`] takes as `seat_of`); a node's live owner is [`crate::seat::live_owner`]; a
@@ -69,7 +69,7 @@ impl Class {
 pub enum Scope<R> {
     /// Federation-scope targeted delivery: the mailbox is a serve seat.
     Federation,
-    /// A room: the mailbox is two member-owned always-on nodes the room chose.
+    /// A room: the mailbox is every member-owned always-on node the room's replication consent places (two is what the rule asks; no cap).
     Room(R),
 }
 
@@ -139,8 +139,6 @@ impl Refusal {
 pub enum Wait {
     /// A row the room's replication consent needs is not yet held.
     RoomConsentNotHeld,
-    /// The room's consent names more than two always-on nodes (or a grant not yet held may): the text's "two ... chosen by the room" is not yet met.
-    RoomChoseMoreThanTwo,
 }
 
 impl Wait {
@@ -148,7 +146,6 @@ impl Wait {
     pub fn as_str(self) -> &'static str {
         match self {
             Wait::RoomConsentNotHeld => "room_consent_not_held",
-            Wait::RoomChoseMoreThanTwo => "room_chose_more_than_two",
         }
     }
 }
@@ -207,17 +204,11 @@ pub fn may_hold<K: Ord + Clone, R: Ord + Clone>(f: &Facts<'_, K, R>, node: &K, s
     if !cands.contains(node) {
         return Answer::No(Refusal::NotMemberOwnedAlwaysOn);
     }
-    // M5, M6: named by the room's consent, and at most two named
-    let mut named = 0usize;
-    for c in &cands {
-        if (f.named)(room, c) != Naming::No {
-            named += 1;
-        }
-    }
+    // M5, M6: every such node the room's consent names holds; two is what the rule asks and there is no cap (M6, derived by the
+    // Constitution's session, 2027-01-02, CIRISConstitution#338; the steward may overturn it, #328)
     match (f.named)(room, node) {
         Naming::Waits => Answer::Wait(Wait::RoomConsentNotHeld),
         Naming::No => Answer::No(Refusal::NotPlaced),
-        Naming::Yes if named > 2 => Answer::Wait(Wait::RoomChoseMoreThanTwo),
         Naming::Yes => Answer::Yes { last_resort: false },
     }
 }
@@ -297,8 +288,34 @@ pub fn may_hand_to<K: Ord + Clone, R: Ord + Clone, I>(
     }
 }
 
-/// The peers of `peers` (each with its standing) a sender may hand an envelope to hold, each as [`may_hand_to`] answers it. The reference is
-/// `mailbox.forwarders_for`.
+/// Where a forwarder stands in the text's order (M7, derived by the Constitution's session, 2027-01-02, CIRISConstitution#338; the steward
+/// may overturn it, #328): a direct link first, then a consented contact, and a serve seat only as last resort. A direct link to the
+/// recipient is no peer of the list: where it stands it is used before any ([`Rank::Direct`]), and no scoped body is handed to a forwarder
+/// ([`may_hand_to`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Rank {
+    /// The direct link to the recipient, before every forwarder.
+    Direct,
+    /// A consented contact: a peer that has said yes, a contact or a room both receive.
+    Contact,
+    /// A peer of no standing (it carries the sealed asks only).
+    Stranger,
+    /// A serve seat, as last resort.
+    LastResort,
+}
+
+/// The rank of a forwarder of this standing in the text's order. The reference is `mailbox.RANK`.
+pub fn rank_of<I>(standing: &Standing<I>) -> Rank {
+    match standing {
+        Standing::SharedRoom(_) | Standing::Contact(_) => Rank::Contact,
+        Standing::Stranger => Rank::Stranger,
+        Standing::Seat(_) => Rank::LastResort,
+    }
+}
+
+/// The peers of `peers` (each with its standing) a sender may hand an envelope to hold, each as [`may_hand_to`] answers it, in the text's order
+/// ([`rank_of`]; within one rank by node key; never the order the peers are handed in): the host follows the order. While a direct link stands
+/// no scoped body is handed to a forwarder. The reference is `mailbox.forwarders_for`.
 pub fn forwarders_for<K: Ord + Clone, R: Ord + Clone, I>(
     f: &Facts<'_, K, R>,
     peers: &[(K, Standing<I>)],
@@ -306,5 +323,8 @@ pub fn forwarders_for<K: Ord + Clone, R: Ord + Clone, I>(
     kind: Kind,
     direct: bool,
 ) -> Vec<(K, Answer)> {
-    peers.iter().map(|(n, s)| (n.clone(), may_hand_to(f, s, n, scope, kind, direct))).collect()
+    let mut out: Vec<(Rank, K, Answer)> =
+        peers.iter().map(|(n, s)| (rank_of(s), n.clone(), may_hand_to(f, s, n, scope, kind, direct))).collect();
+    out.sort_by(|a, b| (a.0, &a.1).cmp(&(b.0, &b.1)));
+    out.into_iter().map(|(_, n, a)| (n, a)).collect()
 }

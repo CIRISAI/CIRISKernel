@@ -984,7 +984,6 @@ A refusal the crate serves and the text states in words only. Each row is a ques
 | `refused_too_large` | `copy::Reason::Refused` | What is the Constitution's token for this refusal: The link's plane refuses it ([planes::plane])? |
 | `revoked` | `consent_state::NotGranted::Revoked` | What is the Constitution's token for this refusal: Some party's fold is [Stance::Revoked] (an unresolved party's included)? |
 | `rivals` | `seat::Rivals::as_str` | What is the Constitution's token for this refusal: The token? |
-| `room_chose_more_than_two` | `mailbox::Wait::RoomChoseMoreThanTwo` | What is the Constitution's token for this refusal: The room's consent names more than two always-on nodes (or a grant not yet held may): the text's "two ? |
 | `room_consent_not_held` | `mailbox::Wait::RoomConsentNotHeld` | What is the Constitution's token for this refusal: A row the room's replication consent needs is not yet held? |
 | `route_none` | `erasure::Reason::RouteNone` | What is the Constitution's token for this refusal: The family's route is none? |
 | `route_undecided` | `erasure::Reason::RouteUndecided` | What is the Constitution's token for this refusal: The family's route is undecided? |

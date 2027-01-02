@@ -89,9 +89,11 @@ HOLD = [
     ("room: the consent is not yet held: a wait, not a no", base(placed=P("r1", waits=("h1",))), "h1", R1, WAIT("room_consent_not_held")),
     ("room: the consent is held: the wait is over", base(placed=P("r1", "h1")), "h1", R1, H),
     ("room: a wait on one node does not make the other's answer a no", base(placed=P("r1", "h1", waits=("h3",))), "h1", R1, H),
-    ("room: three nodes named, the text's two not yet met: a wait (the first)", base(placed=P("r3", "h1", "h3", "h4")), "h1", R3, WAIT("room_chose_more_than_two")),
-    ("room: three nodes named, a wait (the third)", base(placed=P("r3", "h1", "h3", "h4")), "h4", R3, WAIT("room_chose_more_than_two")),
-    ("room: two named and a third grant not yet held: a wait", base(placed=P("r3", "h1", "h3", waits=("h4",))), "h1", R3, WAIT("room_chose_more_than_two")),
+    # M1 (derived by the Constitution's session, 2027-01-02, CIRISConstitution#338): every always-on member-owned node the room's consent places holds; no cap of two
+    ("room: three nodes named, each holds (the first)", base(placed=P("r3", "h1", "h3", "h4")), "h1", R3, H),
+    ("room: three nodes named, each holds (the third)", base(placed=P("r3", "h1", "h3", "h4")), "h4", R3, H),
+    ("room: two named and a third grant not yet held: the named hold, no wait", base(placed=P("r3", "h1", "h3", waits=("h4",))), "h1", R3, H),
+    ("room: two named and a third grant not yet held: the third waits for its own row", base(placed=P("r3", "h1", "h3", waits=("h4",))), "h4", R3, WAIT("room_consent_not_held")),
     ("room: three nodes owned, two named: each holds", base(placed=P("r3", "h1", "h4")), "h4", R3, H),
     ("room: a node named that no member owns is no one of the three", base(placed=P("r3", "h1", "h3", "x1")), "h1", R3, H),
     ("room with no always-on member: a serve seat holds, as last resort", base(), "s1", R2, LAST),
@@ -151,16 +153,26 @@ HAND = [
     ("a sealed ask while a direct link stands is not a scoped body: handed", base(), "seat", "s1", FED, "invitation", True, ("hand", False)),
     ("a sealed ask to a phone is refused", base(), "contact", "ph", FED, "invitation", False, N("phone")),
 ]
-# (name, world, peers, scope, kind, direct, want {node: answer})
+# (name, world, peers, scope, kind, direct, want [(node, answer)] in the text's order, M7: a consented contact, then a peer of no standing, a serve seat last; ties by node key)
 FWD = [
-    ("who a sender hands a federation ask to: the seats that serve", base(), [("s1", "seat"), ("s2", "seat"), ("ps", "seat"), ("h1", "contact")], FED, "invitation", False,
-     {"s1": ("hand", False), "s2": N("serve_seat_owner_unannounced"), "ps": N("phone"), "h1": N("not_serve_seat")}),
+    ("who a sender hands a federation ask to: the contact first, the seats that serve last", base(), [("s1", "seat"), ("s2", "seat"), ("ps", "seat"), ("h1", "contact")], FED, "invitation", False,
+     [("h1", N("not_serve_seat")), ("ps", N("phone")), ("s1", ("hand", False)), ("s2", N("serve_seat_owner_unannounced"))]),
     ("who a sender hands a room's body to: the named nodes, not a stranger", base(placed=P("r1", "h1", "h3")), [("h1", "shared_room"), ("h3", "stranger"), ("h2", "contact")], R1,
-     "scoped_body", False, {"h1": ("hand", False), "h3": N("stranger_scoped_body"), "h2": N("mailbox_node_not_placed")}),
-    ("a room with no always-on member: a seat", base(), [("s1", "seat"), ("h1", "contact")], R2, "scoped_body", False, {"s1": ("hand", True), "h1": N("not_serve_seat")}),
+     "scoped_body", False, [("h1", ("hand", False)), ("h2", N("mailbox_node_not_placed")), ("h3", N("stranger_scoped_body"))]),
+    ("a room with no always-on member: a seat as last resort, after a contact", base(), [("s1", "seat"), ("h1", "contact")], R2, "scoped_body", False,
+     [("h1", N("not_serve_seat")), ("s1", ("hand", True))]),
     ("a room's body while a direct link stands: handed to none", base(placed=P("r1", "h1", "h3")), [("h1", "shared_room"), ("h3", "contact")], R1, "scoped_body", True,
-     {"h1": N("direct_link_stands"), "h3": N("direct_link_stands")}),
-    ("no peers: none", base(), [], FED, "invitation", False, {}),
+     [("h1", N("direct_link_stands")), ("h3", N("direct_link_stands"))]),
+    ("a sealed ask while a direct link stands is not a scoped body: the forwarders are named, in order", base(), [("s1", "seat"), ("h1", "contact")], FED, "invitation", True,
+     [("h1", N("not_serve_seat")), ("s1", ("hand", False))]),
+    ("a serve seat is last though it is handed in first, and a room body goes to the member's node before it", base(placed=P("r1", "h1", "h3")),
+     [("s1", "seat"), ("h3", "contact"), ("h1", "shared_room")], R1, "scoped_body", False,
+     [("h1", ("hand", False)), ("h3", ("hand", False)), ("s1", N("not_member_owned_always_on"))]),
+    ("peers of one rank are in the order of their keys, whichever order they are handed in", base(placed=P("r1", "h1", "h3")), [("h3", "contact"), ("h1", "contact")], R1, "scoped_body", False,
+     [("h1", ("hand", False)), ("h3", ("hand", False))]),
+    ("a stranger is after a contact and before a seat for a sealed ask", base(), [("s1", "seat"), ("h3", "stranger"), ("h1", "contact")], FED, "invitation", False,
+     [("h1", N("not_serve_seat")), ("h3", N("not_serve_seat")), ("s1", ("hand", False))]),
+    ("no peers: none", base(), [], FED, "invitation", False, []),
 ]
 
 ORDER_NODES = ("h1", "h3", "h4")     # named, if held, by the grants of room r3
@@ -176,9 +188,8 @@ def orders():
             held = list(perm[:i])
             w = base(placed=P("r3", *held))
             for node in ORDER_NODES:
-                # written from the page, not from the model: a node named holds where at most two are named; with three named each waits; one not named is refused
+                # written from the page, not from the model: a node the consent names holds, however many are named; one not named is refused
                 if node not in held: want = N("mailbox_node_not_placed")
-                elif len(held) > 2: want = WAIT("room_chose_more_than_two")
                 else: want = H
                 got = MB.may_hold(w, node, R3)
                 if got != want: bad.append(("order", perm, held, node, got, want))
@@ -223,9 +234,10 @@ def problems():
 
 
 PLANTS = ["phone_holds", "federation_any_node", "seat_unannounced_holds", "class_default_phone", "laptop_always_on", "agent_always_on", "room_any_owner",
-          "no_last_resort", "last_resort_flag_unset", "last_resort_with_member", "room_unplaced_holds", "wait_read_as_no", "more_than_two_holds",
-          "waiting_ignored", "retention_unread", "term_unread", "longer_wins", "retention_day", "until_inclusive", "ask_refused", "stranger_body",
-          "contact_body_refused", "direct_unread", "forwarder_unheld", "forwarder_stranger"]
+          "no_last_resort", "last_resort_flag_unset", "last_resort_with_member", "room_unplaced_holds", "wait_read_as_no", "cap_of_two",
+          "retention_unread", "term_unread", "longer_wins", "retention_day", "until_inclusive", "ask_refused", "stranger_body",
+          "contact_body_refused", "direct_unread", "forwarder_unheld", "forwarder_stranger",
+          "order_given", "order_seat_first", "order_contact_last", "order_no_tie"]
 
 
 def world_json(w):
@@ -252,7 +264,7 @@ def fixture():
         "hand_to": [{"name": n, "world": world_json(w), "standing": st, "node": node, "scope": scope_json(sc), "kind": k, "direct": d, "want": ans(want)}
                     for n, w, st, node, sc, k, d, want in HAND],
         "forwarders": [{"name": n, "world": world_json(w), "peers": [list(p) for p in peers], "scope": scope_json(sc), "kind": k, "direct": d,
-                        "want": {k2: ans(v) for k2, v in sorted(want.items())}} for n, w, peers, sc, k, d, want in FWD],
+                        "want": [[k2, ans(v)] for k2, v in want]} for n, w, peers, sc, k, d, want in FWD],
         "retention_secs": MB.RETENTION_SECS,
     }
 

@@ -8,8 +8,12 @@
 //!   bindings").
 //! - `epoch_grants`: for each minter and room, [`crate::epoch::grants_owed`] over every live key of the room's voices.
 //!
-//! **What stays the host's, with the sentence:** an owner binding of each node addressed to each accepted contact (no sentence says a node
-//! owes its binding to a contact it came after); the seal of an invitation to each live device of the invitee ("An invitation is sealed
+//! - `bindings`: a binding of each of the person's nodes addressed to each accepted contact, unless held ([`bindings_owed`]; O5, derived by
+//!   the Constitution's session, 2027-01-02, CIRISConstitution#338; the steward may overturn it, #328): a node that came after the contact
+//!   owes it as an earlier one does. A device that came after a contact owes its occurrence there as an earlier one does
+//!   ([`occurrences_owed`]).
+//!
+//! **What stays the host's, with the sentence:** the seal of an invitation to each live device of the invitee ("An invitation is sealed
 //! to a key the inviter already holds"; the envelope is no row); the count of a voice's room keys against the person's devices ("The
 //! choice for each device there is whether the device makes a room key"); the bound on grants in a pass; what the host has sent and not
 //! yet read.
@@ -116,6 +120,43 @@ pub fn occurrences_owed<K: Ord + Clone, I: Ord + Clone>(
     Occurrences { owed, waits: waits.into_iter().collect() }
 }
 
+/// A binding of a node held, addressed to a contact.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct BindingHeld<K> {
+    /// The node.
+    pub node: K,
+    /// The contact it is addressed to.
+    pub contact: K,
+}
+
+/// A binding a person's node owes a contact: the node's binding addressed to that contact is not held.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct BindingOwed<K> {
+    /// The node that owes it.
+    pub node: K,
+    /// The contact it is owed to.
+    pub contact: K,
+}
+
+/// O5: each of the person's nodes owes each contact the person has accepted a binding of it addressed to that contact, unless one is held. A
+/// node that came after the contact owes it as an earlier one does: "each device" has no date in it, and a contact's node shows its address
+/// only to a node of a person its own person has said yes to, so it must learn that the new node is that person's. The answer is by contact
+/// then node, and is the same in every order the facts are handed in. The reference is `owed.bindings_owed`.
+pub fn bindings_owed<K: Ord + Clone>(nodes: &[K], contacts: &[K], held: &[BindingHeld<K>]) -> Vec<BindingOwed<K>> {
+    let nodes: BTreeSet<&K> = nodes.iter().collect();
+    let contacts: BTreeSet<&K> = contacts.iter().collect();
+    let have: BTreeSet<(&K, &K)> = held.iter().map(|h| (&h.node, &h.contact)).collect();
+    let mut out = Vec::new();
+    for c in &contacts {
+        for n in &nodes {
+            if !have.contains(&(*n, *c)) {
+                out.push(BindingOwed { node: (*n).clone(), contact: (*c).clone() });
+            }
+        }
+    }
+    out
+}
+
 /// One minter's epochs to ask about in one room: the rows held and the voices seated. Every live key of the roster is asked about.
 pub struct GrantAsk<'g, G: OwedGrant> {
     /// The room.
@@ -144,6 +185,12 @@ pub struct Facts<'g, G: OwedGrant> {
     pub held: Vec<Held<G::Key, G::Id>>,
     /// The epoch mints to ask about.
     pub grants: Vec<GrantAsk<'g, G>>,
+    /// The person's live nodes ([`crate::seat::nodes_of`]) (O5).
+    pub nodes: Vec<G::Key>,
+    /// The contacts the person has accepted (O5).
+    pub contacts: Vec<G::Key>,
+    /// The bindings held, each of a node addressed to a contact (O5).
+    pub bindings_held: Vec<BindingHeld<G::Key>>,
 }
 
 /// The epoch grants of one minter in one room.
@@ -160,6 +207,8 @@ pub struct MinterOwed<G: OwedGrant> {
 pub struct Owed<G: OwedGrant> {
     /// The rows of the device list a peer is owed, ascending.
     pub device_list: Vec<G::Id>,
+    /// The bindings of the person's nodes owed to each accepted contact (O5).
+    pub bindings: Vec<BindingOwed<G::Key>>,
     /// The occurrence rows to sign.
     pub occurrences: Occurrences<G::Key, G::Id>,
     /// The epoch grants, by (room, minter).
@@ -184,6 +233,7 @@ pub fn owed<G: OwedGrant>(f: &Facts<'_, G>) -> Owed<G> {
     epoch_grants.sort_by(|a, b| (&a.community, &a.minter).cmp(&(&b.community, &b.minter)));
     Owed {
         device_list: f.device_list.iter().cloned().collect(),
+        bindings: bindings_owed(&f.nodes, &f.contacts, &f.bindings_held),
         occurrences: occurrences_owed(&f.devices, &f.places, &f.held),
         epoch_grants,
     }

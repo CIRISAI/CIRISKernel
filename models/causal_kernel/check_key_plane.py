@@ -45,6 +45,8 @@ S_TWO = {"owner": {"n1": "a1"}, "person": {"n1": "pc", "a1": "pa"}, "keys": {"pa
 
 REQ = {"people": ["pa"], "keys": ["a1", "a2", "n1", "n2"]}
 NOREQ = {"people": [], "keys": ["n9"]}
+# a peer that holds the record of the key "rk", a row the key "sk" signed and a row that names the key "nk" (K3, a fact about the peer)
+HOLDS = {"people": [], "keys": ["n9"], "holds": ["rk", "sk", "nk"]}
 PEER = "peer"
 SEAT = "serve_seat"
 EVERY = ["everyone"]
@@ -58,51 +60,67 @@ def case(name, fn, args, want):
 
 # ---- 1. required_identities (A53)
 case("req: the node, its live owner, the person, the person's live keys and nodes", "required_identities", ["n1", S1],
-     {"people": ["pa"], "keys": ["a1", "a2", "n1", "n2"]})
+     {"people": ["pa"], "keys": ["a1", "a2", "n1", "n2"], "holds": []})
 case("req: a node with no owner and no person requires itself alone", "required_identities", ["n9", S_NOOWNER],
-     {"people": [], "keys": ["n9"]})
+     {"people": [], "keys": ["n9"], "holds": []})
 case("req: a live owner that is no device of a person is required", "required_identities", ["n1", S_OWNERONLY],
-     {"people": [], "keys": ["n1", "o1"]})
+     {"people": [], "keys": ["n1", "o1"], "holds": []})
 case("req: a node's own key that acts for a person brings the person", "required_identities", ["n9", S_NODEPERSON],
-     {"people": ["pb"], "keys": ["bd", "bn", "n9"]})
+     {"people": ["pb"], "keys": ["bd", "bn", "n9"], "holds": []})
 case("req: the person of the node and the person of its owner are both read", "required_identities", ["n1", S_TWO],
-     {"people": ["pa", "pc"], "keys": ["a1", "c1", "cn", "n1"]})
+     {"people": ["pa", "pc"], "keys": ["a1", "c1", "cn", "n1"], "holds": []})
 
 # ---- required_row (copy's `required`)
 case("row: a key record naming a required key is required", "required_row", [row("k1", REC, "n1", ["n1"]), REQ], True)
 case("row: a key record of a stranger is not", "required_row", [row("k2", REC, "s", ["s"]), REQ], False)
-case("row: a revocation is required whoever it names", "required_row", [row("v1", REV, "s", ["s"]), REQ], True)
-case("row: an occurrence revocation is a revocation", "required_row", [row("v2", OCCREV, "s", ["s"]), REQ], True)
+# K3 (derived by the Constitution's session, 2027-01-02, CIRISConstitution#338): a revocation is required only of a peer that holds the
+# key's record, a row the key signed, or a row that names it
+case("row: a revocation of a key the peer holds a record of is required", "required_row", [row("v1", REV, "s", ["rk"]), HOLDS], True)
+case("row: a revocation of a key the peer holds a row of, signed by it, is required", "required_row", [row("v1", REV, "s", ["sk"]), HOLDS], True)
+case("row: a revocation of a key a row the peer holds names is required", "required_row", [row("v1", REV, "s", ["nk"]), HOLDS], True)
+case("row: a revocation of a key the peer holds nothing of is not required", "required_row", [row("v1", REV, "s", ["s"]), HOLDS], False)
+case("row: a revocation naming a required identity is not required for that alone", "required_row", [row("v1", REV, "s", ["n1"]), REQ], False)
+case("row: an occurrence revocation is a revocation, required of a holder", "required_row", [row("v2", OCCREV, "s", ["rk"]), HOLDS], True)
+case("row: an occurrence revocation of a key nothing is held of is not required", "required_row", [row("v2", OCCREV, "s", ["s"]), REQ], False)
 case("row: an occurrence naming the person is required", "required_row", [row("o1", OCC, "s", ["pa"]), REQ], True)
-case("row: an ownership row naming a device key is required", "required_row", [row("w1", OWN, "s", ["a2"]), REQ], True)
+# K2: the key plane is the key record, the occurrence and the revocation; an owner-binding is not of it
+case("row: an owner-binding naming a device key is off the key plane", "required_row", [row("w1", OWN, "s", ["a2"]), REQ], False)
 case("row: a row off the key plane is left to its audience", "required_row", [row("c1", CHAT, "s", ["n1"]), REQ], False)
 case("row: the signer alone makes no row required", "required_row", [row("k3", REC, "a1", ["s"]), REQ], False)
-case("row: an identity family is the key plane", "required_row", [row("i1", "identity:canonical_binding:{canonical_hash}", "s", ["n1"]), REQ], True)
+case("row: identity:canonical_binding is off the key plane", "required_row", [row("i1", "identity:canonical_binding", "s", ["n1"]), REQ], False)
+case("row: a family that only shares a prefix is off the key plane", "required_row", [row("i2", "key:other", "s", ["n1"]), REQ], False)
+case("row: a key record with a version tail is the key plane", "required_row", [row("i3", "key:record:v1", "s", ["n1"]), REQ], True)
 
 # ---- 2. moves_unasked (B15, B17)
 case("mv: to a serve seat a key row placed for everyone moves", "moves_unasked", [row("k1", REC, "s", ["s"]), EVERY, SEAT, NOREQ, False], ["moves", "serve_seat"])
 case("mv: to another node it moves where it names a required identity", "moves_unasked", [row("k1", REC, "s", ["n1"]), EVERY, PEER, REQ, False], ["moves", "required"])
 case("mv: a key row that names none of them waits on a pull", "moves_unasked", [row("k2", REC, "s", ["s"]), EVERY, PEER, REQ, False], ["not_required"])
 case("mv: a federation-scope row is not moved because of its tier", "moves_unasked", [row("k2", OCC, "s", ["s"]), EVERY, PEER, NOREQ, False], ["not_required"])
-case("mv: a revocation always moves", "moves_unasked", [row("v1", REV, "s", ["s"]), EVERY, PEER, NOREQ, False], ["moves", "revocation"])
-case("mv: an occurrence revocation always moves", "moves_unasked", [row("v2", OCCREV, "s", ["s"]), EVERY, PEER, NOREQ, False], ["moves", "revocation"])
+case("mv: a revocation moves to a peer that holds the key's record", "moves_unasked", [row("v1", REV, "s", ["rk"]), EVERY, PEER, HOLDS, False], ["moves", "revocation"])
+case("mv: an occurrence revocation moves to a peer that holds a row the key signed", "moves_unasked", [row("v2", OCCREV, "s", ["sk"]), EVERY, PEER, HOLDS, False], ["moves", "revocation"])
+case("mv: a revocation does not move unasked to a peer that holds nothing of the key", "moves_unasked", [row("v1", REV, "s", ["s"]), EVERY, PEER, NOREQ, False], ["not_required"])
+case("mv: an occurrence revocation does not move unasked to a peer that holds nothing of the key", "moves_unasked", [row("v2", OCCREV, "s", ["s"]), EVERY, PEER, REQ, False], ["not_required"])
+case("mv: a revocation asked for moves", "moves_unasked", [row("v1", REV, "s", ["s"]), EVERY, PEER, NOREQ, True], ["moves", "asked"])
 case("mv: a row asked for moves", "moves_unasked", [row("k2", REC, "s", ["s"]), EVERY, PEER, REQ, True], ["moves", "asked"])
 case("mv: a row placed for keys is the audience's", "moves_unasked", [row("k1", REC, "s", ["n1"]), ["keys", ["n1"]], PEER, REQ, False], ["by_audience", "audience"])
 case("mv: a row off the key plane is the audience's", "moves_unasked", [row("c1", CHAT, "s", ["s"]), EVERY, PEER, NOREQ, False], ["by_audience", "off_plane"])
 case("mv: a placement that waits on a row is a wait", "moves_unasked", [row("k1", REC, "s", ["s"]), ["wait", "h1"], PEER, NOREQ, False], ["wait", "h1"])
 case("mv: a row that states no scope waits on a bundle", "moves_unasked", [row("o1", OCC, "s", ["s"]), ["wait_bundle"], PEER, NOREQ, False], ["wait_bundle"])
-case("mv: a family the table does not place concludes nothing", "moves_unasked", [row("o2", OWN, "s", ["n1"]), ["undecided", "ownership:x"], PEER, REQ, False], ["unplaced", "undecided"])
+case("mv: a family the table does not place concludes nothing", "moves_unasked", [row("o2", OCC, "s", ["n1"]), ["undecided", "identity:x"], PEER, REQ, False], ["unplaced", "undecided"])
 case("mv: a refused placement concludes nothing", "moves_unasked", [row("o3", OCC, "s", ["n1"]), ["refused", "placement_not_allowed"], SEAT, REQ, False], ["unplaced", "placement_not_allowed"])
-case("mv: an ownership row naming a device moves", "moves_unasked", [row("w1", OWN, "s", ["a2"]), EVERY, PEER, REQ, False], ["moves", "required"])
+case("mv: an owner-binding is the audience's, off the key plane", "moves_unasked", [row("w1", OWN, "s", ["a2"]), EVERY, PEER, REQ, False], ["by_audience", "off_plane"])
+case("mv: identity:canonical_binding is the audience's, off the key plane", "moves_unasked", [row("i1", "identity:canonical_binding", "s", ["n1"]), EVERY, PEER, REQ, False], ["by_audience", "off_plane"])
 case("mv: a serve seat is not narrowed for a revocation either", "moves_unasked", [row("v1", REV, "s", ["s"]), EVERY, SEAT, NOREQ, False], ["moves", "serve_seat"])
 
 # ---- 3. signer_joins (B18)
 case("join: the signer of a row that moved joins", "signer_joins", [row("k1", REC, "s", ["n1"]), REQ], ["s"])
 case("join: a signer already required does not join again", "signer_joins", [row("k1", REC, "a1", ["n1"]), REQ], [])
-case("join: a row naming the person brings every party it names, after the signer", "signer_joins", [row("c1", OCC, "s", ["pa", "x", "y"]), REQ], ["s", "x", "y"])
+# K5 (derived by the Constitution's session, 2027-01-02, CIRISConstitution#338): the signer's rows join; another party a row names does not
+case("join: a row naming the person brings its signer and no party it names", "signer_joins", [row("c1", OCC, "s", ["pa", "x", "y"]), REQ], ["s"])
 case("join: a row naming only a key brings no other party", "signer_joins", [row("k1", REC, "s", ["n1", "x"]), REQ], ["s"])
-case("join: a party already required is not added", "signer_joins", [row("c1", OCC, "s", ["pa", "n2", "x"]), REQ], ["s", "x"])
+case("join: a party already required is not added, a party not required is not either", "signer_joins", [row("c1", OCC, "s", ["pa", "n2", "x"]), REQ], ["s"])
 case("join: a signer that names itself is added once", "signer_joins", [row("c2", OCC, "s", ["pa", "s"]), REQ], ["s"])
+case("join: a consent that names a contact brings the signer, not the contact", "signer_joins", [row("c3", OCC, "s", ["pa", "contact"]), REQ], ["s"])
 
 # ---- closure: the required set grows as rows move, every arrival order
 CL = [row("r1", OCC, "a", ["n1"]), row("r2", REC, "a", ["a"]), row("r3", REC, "b", ["a"]), row("r4", REC, "b", ["b"]),
@@ -111,12 +129,18 @@ CL_PLACED = {r["id"]: EVERY for r in CL}
 for k, order in enumerate(itertools.permutations(CL)):
     case("closure: arrival order %d (the chain r4 <- r3 <- r2 <- r1 and a row that never moves)" % k, "moved_closure",
          [list(order), CL_PLACED, PEER, {"people": [], "keys": ["n1"]}, []],
-         [["r1", "r2", "r3", "r4"], {"people": [], "keys": ["a", "b", "n1"]}])
+         [["r1", "r2", "r3", "r4"], {"people": [], "keys": ["a", "b", "n1"], "holds": ["a", "b", "n1"]}])
 CL2 = [row("r1", REC, "s", ["s"]), row("r2", REC, "t", ["s"])]
 for k, order in enumerate(itertools.permutations(CL2)):
     case("closure: a row asked for brings its signer, in order %d" % k, "moved_closure",
          [list(order), {r["id"]: EVERY for r in CL2}, PEER, {"people": [], "keys": ["n1"]}, ["r1"]],
-         [["r1", "r2"], {"people": [], "keys": ["n1", "s", "t"]}])
+         [["r1", "r2"], {"people": [], "keys": ["n1", "s", "t"], "holds": ["s", "t"]}])
+# K3: a row that moved is a row the peer holds: a revocation of its signer (or of a key it names) then moves with it
+CL3 = [row("r1", REC, "s", ["n1"]), row("v1", REV, "x", ["s"]), row("v2", REV, "x", ["zz"])]
+for k, order in enumerate(itertools.permutations(CL3)):
+    case("closure: a revocation of the signer of a row that moved moves after it, in order %d" % k, "moved_closure",
+         [list(order), {r["id"]: EVERY for r in CL3}, PEER, {"people": [], "keys": ["n1"]}, []],
+         [["r1", "v1"], {"people": [], "keys": ["n1", "s", "x"], "holds": ["n1", "s", "x"]}])
 
 # ---- 4. first_frame (A59, B48)
 
@@ -249,13 +273,13 @@ def fixture():
 
 
 PLANTS = [
-    "plane_key_only",
+    "plane_key_only", "plane_prefixes",
     "req_no_self", "req_no_owner", "req_no_person", "req_no_person_keys", "req_no_person_nodes", "req_owner_person_unread",
-    "rr_off_plane", "rr_revocation_unread", "rr_signer_counts", "rr_people_only",
+    "rr_off_plane", "rr_revocation_all", "rr_revocation_holds_unread", "rr_signer_counts", "rr_people_only",
     "mv_off_plane_narrowed", "mv_keys_as_everyone", "mv_wait_as_no", "mv_bundle_as_everyone", "mv_undecided_as_everyone",
-    "mv_seat_narrowed", "mv_revocation_narrowed", "mv_asked_ignored", "mv_everyone_moves",
-    "join_no_signer", "join_named_never", "join_named_always", "join_named_by_keys", "join_known_again", "join_named_first",
-    "closure_once",
+    "mv_seat_narrowed", "mv_revocation_everyone", "mv_asked_ignored", "mv_everyone_moves",
+    "join_no_signer", "join_named_people", "join_known_again",
+    "closure_once", "closure_holds_unread",
     "fr_arrival_order", "fr_uncounted_in", "fr_cites_of_uncounted", "fr_halt_rank1", "fr_records_rank0", "fr_bindings_first",
     "fr_cited_twice", "fr_other_cited_in", "fr_any_family", "fr_no_tie_by_id", "fr_halt_by_id",
     "lm_no_claim_gate", "lm_waiting_asked", "lm_held_asked", "lm_complete_listed", "lm_unordered", "lm_owed_unread", "lm_wait_any",
