@@ -1068,7 +1068,7 @@ class Root:
         for b in bs:
             for c in bs:
                 if not self._cut(b, c): continue
-                oc = {self.owner(k, at) for k in self.counting_voices(c, at is None)}
+                oc = {self.owner(k, at) for k in self.counting_voices(c, at is None and "double_signer_c_unsettled" not in MUT)}
                 out.setdefault(frozenset(b["prev"]), set()).update(
                     self.owner(k, at) for k in self.counting_voices(b, at is None) if self.owner(k, at) in oc)
         # a holder's two rotations at one head (the Constitution's ruling, 0.5.2): siblings each rotating the same old

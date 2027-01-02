@@ -1504,6 +1504,18 @@ CASES += [
     ("recovery2", "T12: the grant with t = 2: not settled, rc counts",
      [B0, REC, AMS3], (RV("h3"),), (GR("g", "am", "uX", "room", ("h1", "h2")), CUT("g", 2), RCPT("p", "h4", "g")), RD(anchor="b0", acks=("rc", "am")),
      {"heads": ("am", "rc"), "holders": {"h1", "h2", "h3b", "h4"}}),
+    # -- rule 6 reads the settled act on BOTH successors. Five holders; h1 is revoked with a bound (b0), so its statement on a successor of b0 counts only where a settled act was counted
+    # over that successor. x (adds h6) and y (removes h2) are counted without h1 and each has a settled act (dx over x, dy over y, each with a receipt from a holder who signed neither), so h1's
+    # statements on both stand (`counting_voices`), and h1 (with h2 and h3, who signed both) is a double signer at b0: no say in a count there. A grant of h1, h4 and h5 (three of the five) is
+    # then short. (The same where only y's voice is read unsettled, the side a reader asks second, is the planted break `double_signer_c_unsettled`: h1 keeps its say and the grant resolves.)
+    ("recovery2", "R6-1: two successors of b0, each with a settled act, h1 revoked with a bound b0 signing both: h1 is a double signer at b0 and a grant of h1 h4 h5 (three of five) "
+                  "does not resolve",
+     [B0_5, nxt("x", "b0", H5 + ("h6",), ("h1", "h2", "h3", "h4")), nxt("y", "b0", ("h1", "h3", "h4", "h5"), ("h1", "h2", "h3", "h5")),
+      nxt("dx", "x", H5 + ("h6",), ("h2", "h3", "h4", "h5"), version=2), nxt("dy", "y", ("h1", "h3", "h4", "h5"), ("h3", "h4", "h5"), version=2)],
+     (RV("h1", bound="b0"),),
+     (CUT("dx", 6), RCPT("p1", "h1", "dx"), CUT("dy", 4), RCPT("p2", "h1", "dy"), GR("g", "b0", "uA", "room", ("h1", "h4", "h5"))),
+     RD(anchor="b0", acks=("x", "y", "z")),
+     {"heads": ("b0",), "grant": {"g": (False, "grant_voices_not_in_force")}}),
 ]
 
 CASES = [(r, n, resign(bs), rv, gs, rd, w) for r, n, bs, rv, gs, rd, w in CASES]
@@ -1658,7 +1670,7 @@ PLANTS = ("rule5_unread", "rotation_first_only", "rotation_all_or_none", "bound_
           "double_rotation_say", "double_signer_tips_unread", "double_signer_halt_by_key", "halt_at_fold",
           "double_rotation_consent_dropped", "subscope_unread", "subscope_widens",
           "recovered_holder_unread", "revoked_statement_voiced", "revocation_past_unread", "rotation_keeps_key", "recovery_removes_rotator", "majority_recovery_unread", "acknowledged_first_unread", "held_first_spares", "spared_voice_base_unread",
-          "settled_act_unread", "settled_any_counted", "receipts_short_by_one", "receipt_of_ended_counted", "receipt_by_signer_counted")
+          "settled_act_unread", "double_signer_c_unsettled", "settled_any_counted", "receipts_short_by_one", "receipt_of_ended_counted", "receipt_by_signer_counted")
 
 
 def answer(bs, rv, gs, rd, want):

@@ -36,6 +36,12 @@ if [ -n "${PLANTS_SINCE:-}" ]; then
   python3 -I "$root/tools/kernel_plants_since.py" "$PLANTS_SINCE" > "$only" || exit 1
   echo "plants new or changed since $PLANTS_SINCE: $(wc -l < "$only")"
 fi
+# PLANTS_ONLY_FILE: names to run (one to a line; a path from the root of the tree, or a whole one): only those plants run, as with PLANTS_SINCE (which it replaces where both are set)
+if [ -n "${PLANTS_ONLY_FILE:-}" ]; then
+  case "$PLANTS_ONLY_FILE" in /*) only="$PLANTS_ONLY_FILE" ;; *) only="$root/$PLANTS_ONLY_FILE" ;; esac
+  [ -f "$only" ] || { echo "PLANTS_ONLY_FILE=$PLANTS_ONLY_FILE: no such file"; exit 1; }
+  echo "plants named in $PLANTS_ONLY_FILE: $(wc -l < "$only")"
+fi
 # PLANTS_SKIP_FILE: names already run (one to a line), left out of this run; a path from the root of the tree, or a whole one. No such file: nothing left out
 skip="${PLANTS_SKIP_FILE:-}"; case "$skip" in /*|"") ;; *) skip="$root/$skip" ;; esac
 if [ -n "$skip" ] && [ -f "$skip" ]; then echo "plants already run and left out ($PLANTS_SKIP_FILE): $(wc -l < "$skip")"; else skip=""; fi
@@ -49,34 +55,48 @@ mine() {  # true when the next plant in the list belongs to this shard
 near() {  # near <source file>: the test files that read it. They catch nearly every break planted in it, and run in seconds
   local t
   case "$1" in
-    src/seat.rs) echo seat worlds key_person key_kind founding founding_refusal public_door acts_person duty_seat_device node_claims links mls ;;
+    src/seat.rs) echo seat worlds key_person key_kind founding founding_refusal public_door acts_person duty_seat_device node_claims links mls removal_audience agent_deputy admission ;;
     src/seat/vote*) echo seat worlds vote_count vote_grace election_now ;;
-    src/window.rs) echo held_answer seat window_person key_person family_lone_admit private_room ;;
+    src/window.rs) echo held_answer seat window_person key_person family_lone_admit private_room agent_deputy ;;
     src/naming.rs) echo held_answer ;;
-    src/mls.rs) echo mls node_claims seat ;;
+    src/mls.rs) echo mls node_claims seat mls_commit ;;
     src/cut.rs) echo seat key_person causal closure held_view purge public_door ;;
     src/graph.rs|src/derived.rs|src/line.rs|src/head.rs|src/layers.rs) echo seat key_person causal closure held_view purge ;;
-    src/standing.rs) echo manifest_ends manifest_rows ;;
+    src/standing.rs) echo manifest_ends manifest_rows conferral_two ;;
     src/ops.rs|src/ranked.rs) echo lib_ops fast_paths ;;
     src/erasure_table.rs) echo erasure ;;
     src/blob.rs) echo blob file_bytes ;;
     src/key_end.rs) echo key_end token_reasons ;;
     src/accord_halt.rs) echo accord_halt token_reasons ;;
     src/suites.rs) echo root_suites ;;
+    src/epoch.rs) echo epoch owed ;;
+    src/owed.rs) echo owed ;;
+    src/audience.rs) echo audience removal_audience owed ;;
+    src/agent_consent.rs) echo agent_consent agent_deputy ;;
     *) for t in "$root/crates/ciris-kernel/tests/$(basename "$1" .rs)"*.rs; do t="$(basename "$t" .rs)"; grep -qx "mod $t;" "$root"/crates/ciris-kernel/tests/*.rs && echo "$t"; done ;;
   esac
 }
 # What a run on the copy shows: 0, everything passes; 1, a test fails, or ends in the middle; 2, nothing was tested (no build, no such program)
-suite() {  # suite [test file]...: the tests of the copy, all of them where none is named. A file is a `mod` of one of the programs (Cargo.toml)
-  local t g a=() only=()
+suite() {  # suite [test file]...: the tests of the copy, all of them where none is named. A file is a `mod` of one of the programs (Cargo.toml), or a program of its own (`[[test]]`): that one runs whole
+  local t g a=() only=() progs=() rc=0 ran=0
+  : > "$work/log"
   for t in "$@"; do
     g="$(cd "$work/crates/ciris-kernel/tests" && grep -lx "mod $t;" ./*.rs | head -1)"
-    [ -n "$g" ] || { echo "error: tests/$t.rs is in no test program" > "$work/log"; return 2; }
+    if [ -z "$g" ]; then
+      grep -qx "name = \"$t\"" "$work/crates/ciris-kernel/Cargo.toml" || { echo "error: tests/$t.rs is in no test program" > "$work/log"; return 2; }
+      progs+=(--test "$t"); continue
+    fi
     g="$(basename "$g" .rs)"; case " ${a[*]-} " in *" $g "*) ;; *) a+=(--test "$g") ;; esac
     only+=("$t::")
   done
-  [ $# -eq 0 ] || a+=(-- "${only[@]}")
-  (cd "$work/crates/ciris-kernel" && cargo test --offline --release -q "${a[@]}") > "$work/log" 2>&1 && return 0
+  [ $# -eq 0 ] || [ ${#only[@]} -eq 0 ] || a+=(-- "${only[@]}")
+  if [ $# -eq 0 ] || [ ${#a[@]} -gt 0 ]; then
+    ran=1; (cd "$work/crates/ciris-kernel" && cargo test --offline --release -q "${a[@]}") >> "$work/log" 2>&1 || rc=1
+  fi
+  if [ ${#progs[@]} -gt 0 ] && [ $rc -eq 0 ]; then
+    ran=1; (cd "$work/crates/ciris-kernel" && cargo test --offline --release -q "${progs[@]}") >> "$work/log" 2>&1 || rc=1
+  fi
+  [ $rc -eq 0 ] && return 0
   grep -q "^test result: FAILED\|process didn't exit successfully" "$work/log" && return 1
   return 2
 }

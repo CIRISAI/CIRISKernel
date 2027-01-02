@@ -59,6 +59,11 @@ DOOR = [
     ("a vouch for another leaf key", VS, "v1", dict(leaf=False), REF(LEAF)),
     ("a vouch under a key that is not the member's", VS + [v("vx", "d9", "p1", "f", 0, 99)], "vx", {}, REF(MEM)),
     ("a node key never vouches", VS + [EC.MC.INF, EC.MC.ADDIN, v("vn", "nn", "p1", "f", 0, 99)], "vn", {}, REF(MEM)),
+    # a NODE's key (a key the room seats as a node: its seat is the room's own, `i` the infrastructure community of check_mls.py): the vouch for the room `i` that names it as the
+    # member, or is signed by it, is refused as not the member's (CC 3.1.4: "a node key never vouches"), in each half of the test (the member is a node; the device is a node; both)
+    ("a node key never vouches for itself in the room that seats it", VS + [EC.MC.INF, EC.MC.ADDIN, v("vi", "nn", "nn", "i", 0, 99)], "vi", dict(room="i"), REF(MEM)),
+    ("a vouch that names a node's key as the member is refused", VS + [EC.MC.INF, EC.MC.ADDIN, v("vj", "d9", "nn", "i", 0, 99)], "vj", dict(room="i"), REF(MEM)),
+    ("a vouch signed by a node's key for a member of the room is refused", VS + [EC.MC.INF, EC.MC.ADDIN, v("vk", "nn", "a", "i", 0, 99)], "vk", dict(room="i"), REF(MEM)),
     ("ended is named before the other room", VS + [v("vg", "d1", "p1", "g", 0, 5)], "vg", dict(t=9), REF(END)),
     ("ended is named before the wrong leaf", VS, "v1", dict(t=99, leaf=False), REF(END)),
     ("ended is named before the wrong member", VS + [v("vx", "d9", "p1", "f", 0, 5)], "vx", dict(t=9), REF(END)),
