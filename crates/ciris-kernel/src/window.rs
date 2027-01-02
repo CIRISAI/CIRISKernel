@@ -616,10 +616,11 @@ fn voice_of_key_at_row<R: WindowRow, S: CutSpec<R>>(
     let by: BTreeMap<&R::Id, &R> = rows.iter().map(|q| (q.id(), *q)).collect();
     // (the ends of `k` itself alone: a list's later changes are built on the removals of other keys, [`seat::ends_of_key`])
     let get = |i: &R::Id| by.get(i).copied();
+    let had = seat::had_over(rows, law, spec, k);
     let rs: Vec<&R> = rows
         .iter()
         .copied()
-        .filter(|q| q.self_revocation().is_none() && (!seat::ends_of_key(&get, *q, k) || past(q.id(), r.id())))
+        .filter(|q| q.self_revocation().is_none() && (!seat::ends_of_key(&get, *q, k, &had) || past(q.id(), r.id())))
         .collect();
     // a key that a row in `r`'s own past has seated in this room as a machine signs `r` as itself (`KEY_KIND.md` 5b): the seating is
     // read like an end, at the row's past and nowhere else, so a seating that arrives later takes no voice from a row already signed
@@ -713,7 +714,8 @@ fn table_outcome<R: WindowRow, S: CutSpec<R>, D>(
     let at_row: core::cell::RefCell<BTreeMap<Vec<R::Id>, alloc::rc::Rc<seat::Persons<'_, R>>>> = Default::default();
     // the persons a voice of key `k` on row `rid` reads: every row held but the ends of `k` itself that the row does not have in its past
     let persons_at = |rid: &R::Id, k: &R::Key| -> alloc::rc::Rc<seat::Persons<'_, R>> {
-        let unseen = ends.iter().filter(|e| seat::ends_of_key(&get, **e, k) && !(x.past)(e.id(), rid));
+        let had = seat::had_over(x.rows, x.law, x.spec, k);
+        let unseen = ends.iter().filter(|e| seat::ends_of_key(&get, **e, k, &had) && !(x.past)(e.id(), rid));
         let key: Vec<R::Id> = unseen.map(|e| e.id().clone()).collect();
         if let Some(h) = at_row.borrow().get(&key) {
             return h.clone();

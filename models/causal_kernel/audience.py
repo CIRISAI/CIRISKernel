@@ -454,6 +454,15 @@ def place(row, roster, person, joins=NO_JOINS, families=None, may_name=frozenset
     if placement == "commons":
         return ("placed", placement, EVERYONE)
     if placement == "self_collective":
+        # AN AGENT'S ROW is placed in the self of the owner whose binding is in the row's own past (AGENT_KEYS.md part 3, derived 2027-01-02, CIRISConstitution#338): the
+        # owner's keys and its person's, never a later owner's; and once that binding has ended the agent's key is no longer among those the row is for. The row states
+        # `agent_owner` (owner, ended) where the seat lane gives one (seat.agent_owner_at_row); with none, as before. MUTATIONS agent_owner_unread (the fact is not read),
+        # agent_end_unread (the agent's key stays in the audience after the end), agent_owner_person_unread (the owner's person is not read)
+        ao = row.get("agent_owner")
+        if ao is not None and "agent_owner_unread" not in MUT:
+            po = person.voice(ao[0])
+            owner = {ao[0]} | (frozenset(person.keys(po)) if po is not None and "agent_owner_person_unread" not in MUT else frozenset())
+            return ("placed", placement, frozenset(owner) | named | (me if not ao[1] or "agent_end_unread" in MUT else frozenset()))
         p = person.voice(row["signer"])
         return ("placed", placement, me | (frozenset(person.keys(p)) if p is not None else frozenset()) | named)
     if placement == "addressed" and as_self:

@@ -215,15 +215,6 @@ pub fn covers_class<C: AsRef<str>>(classes: &[C], class: &str) -> bool {
     })
 }
 
-/// The old name of [`covers_class`].
-#[deprecated(
-    since = "0.6.15",
-    note = "renamed covers_class (the replication-class vocabulary); a consent scope uses consent_state::scope_covers"
-)]
-pub fn covers<C: AsRef<str>>(classes: &[C], class: &str) -> bool {
-    covers_class(classes, class)
-}
-
 // `a` is `b` or in its past
 fn upto<R: Row>(c: &Concluded<'_, R>, a: usize, b: usize) -> bool {
     a == b || c.g.in_past(a, b)

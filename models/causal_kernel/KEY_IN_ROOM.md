@@ -31,6 +31,8 @@ chosen ones (section 8), then found more of the same kind: the last part of 2b, 
      nobody with it, also where a person's list has its key as a device. Only a row whose past has that list, and neither the agent's seat nor a record of the agent's, is read by
      the list.
 
+     **A statement that is no row of a room** (issue #228, `seat.statement_voice`, `Persons::statement_voice`) is read by the same function, over the statement row's own past: a key that a list has, signing under its own reference, speaks for that person; one with a first record of its own speaks for that name alone; signing as an identity, it speaks for it where that person's list has the key, whatever other list has it. What is left of `seated_key_signs_as_itself` is a key that two other persons' lists have, signing under its own reference (and `own_row` still reads its two rows in their role). The rows the reader holds beyond the row's past are not read by this answer (items 3 and 4 come to items 1 and 2).
+
      A producer MUST NOT sign such a row with a key that a list has, and older producers did, on every row. "A reader that holds one reads it as it reads a statement of the key
      signed as the identity." And "Where the key had an identity of its own before it was bound, what it signs under that identity speaks for that identity alone. It gives no
      authority in anything the person has a seat in." (Both CC 2.6.1.7.) So k's own name speaks for a seat that this name holds, and for none of the person's, and a person who adds
@@ -84,6 +86,23 @@ holds, all of them together: a machine's seat where every one of them says so. A
   one the list gave, so its void of a rotation ends the key that was rotated into.
 - **A reading that leaves a key's ends out leaves out that key's alone.** The next change of a list names the last removal as its head, so a reading without any removal loses every
   device added after one: "A device added today can therefore sign a row written yesterday" (CC 2.6.1.7).
+  **A removal of a key the list did not have is no end of that key, so that reading keeps it.** "Three may revoke a key, and no other. ... The roster that seats it revokes it by its
+  count, and that ends the seat" (CC 2.4.1.1, rc26): a list that removes a key it never had ends nothing, and the addition after it names that removal as the list's newest change, so
+  a reading without it loses the addition and the device (issue 222). `seat.ends_of_key` asks `seat._list_had_in`, the one reading of whether the list had the key when the removal came
+  (`list_had` is the same function over a concluded set); no caller reads a second copy. The key then counts for its person on a row that names nothing of the list, and is among
+  `person_keys_ever`. A removal of a key the list HAD is its end, as before, and so is a removal beside an addition of it (the removal ends it). Where two persons' lists hold the key,
+  it speaks for neither (2f's rule for a key of two lists). MUTATION `list_absent_removal_ends` (every removal that names the key is its end, the reading before).
+  **Why the reading ends** (the crate passes rows and nothing else; the model's guard answers in two cases, and the page says where). Asking whether a list had a key, for removal `e`,
+  reads only the rows that do not come after `e` and are not `e` (`_list_had_in`: `rows` is the rows less `e`, less what comes after it). Inside it, whether the list SEATED the key
+  (`seated_ever`) reads those rows, and in them asks the same question for each removal `e2` they hold, over the rows less `e2`. In the CRATE every nested ask is over rows it was handed
+  (`removal_had` takes `before()`, which leaves out `op`; `seated_ever` reads `rows` or fewer), so the rows strictly fall with each nesting and the nesting ends: it has no guard.
+  In the MODEL the proof did not hold as first written: `seats_of` reads the key lane through `KEY_VIEW`, the harness's view over every row held, and that view asks the list again
+  for the same removal and the same rows. The model's guard `_HAD_BUSY` (an ask that comes round again over the same rows answers "an end", the reading before) answers in exactly two
+  cases of `check_key_in_room.py`, each a removal of m1's device by that device's own act with the device taken off the list since ("the same, and m1 has taken that device off the list
+  since", and "and with that device off the list since"; the pair `('xc', 'm1c')`), and in no other. The check holds the set of answers to that pair (`HAD_FIRED`), so a new case that
+  makes the guard answer fails it. The crate has no such path: a host's key view is a fact it hands in. **A host's `KeyView` must answer from facts fixed before the read, and must not call
+  the kernel again over rows that hold the removal being asked of** (`ADOPTING.md`). The crate replays both cases from `seat.json` (the scenarios of this check, read under the window rule)
+  and answers as the model does, so the guard's answer is the answer the smaller read gives there.
 - **Whose a seat is, is read at the row that gives it** (section 4).
 
 **2f. Each voice of a count needs a key of its own.** For one answer of one count (an objection, a yes, a ballot), the voices are the most persons that can each be given a
@@ -240,4 +259,75 @@ key of the list votes and leaves there" (CC 4.5.4); a key of the person that the
 person took off the list before the grant mints nothing, though the seat stays the person's; a removal beside the grant, or after it, leaves it standing.
 Every other answer of `key_grant` is as before.
 
-Nothing is still asked.
+Asked after the lane of a further key that leaves: section 12.
+
+## 12. A further room key that leaves by its own withdrawal
+
+Quotations stand at rc26 (CIRISConstitution, `constitution/`). The kernel pins an older edition; a sentence here is checked against rc26 only.
+
+**12a. The text.**
+- CC 3.1.3.2, a voice and its keys: "A voice's keys are a roster of its own, kept as the key roster of a self is kept, except that a room key MAY also leave by its own withdrawal."
+- CC 3.1.3.2, a private room seats voices: "Its seat in the voice is ended by the voice's own count or by the key's own withdrawal. Its liveness as a key ends only by its own revocation."
+- CC 3.1.3.2, a room key is not seated again: "In a private room a room key whose seat has ended is not seated again. This holds of every end of the seat, a resignation included."
+  And: "A seating of such a key concludes nothing, `membership_room_key_ended`."
+- CC 3.3.6.4, of a person's list: "a seat in a self roster ends only by the roster's count". So a key of a person's list that withdraws its own row keeps its seat.
+- CC 2.4.1.1, a withdrawal: "An act under the target that the withdrawal has among its ancestors stands. One that has the withdrawal in its own past does not count."
+  The seat ends by ancestry and never at an instant.
+
+**12b. The rule.** A room key of a voice, first or further, that withdraws a row of its own ends its own seat in that voice.
+1. **B, the occurrence.** The row is the `identity:occurrence` that seats it. The model read this already (`ender_parts`, `roster_seat_offer`): nobody else's withdrawal of that row ends the seat.
+2. **C, the key's own record.** The row is the key's own `key:record` (a `registered` offer the key signed over itself). The Constitution ruled this on 2026-11-30 (G41); its text is owed (12d).
+   It ends the seat only; "Its liveness as a key ends only by its own revocation."
+3. **Where it reads.** A row that has the withdrawal in its past is nobody's for that key (`person_of`); a row beside it stays the voice's. `person_keys` drops the key.
+   A reader that holds the withdrawal owes the key's leaf a removal from the room's group, as for an eviction held (`seat.key_evicted_at`, which asks `key_list_ends`); a later
+   row of the key in the group's Commits is read as after an eviction (MLS_ENDED_LEAF.md).
+4. **Not seated again.** A seating of that key by a row that has the withdrawal in its past concludes nothing; beside the withdrawal it concludes, as beside an eviction. A new key is added as before.
+5. **Not a person's list.** The same withdrawal by a key of a person's list ends nothing.
+6. **One reading.** `seat.own_record_seat` says that a withdrawal is the key's own withdrawal of its own record; `seat.voice_own_ends_in` lists the ends (by the occurrence or by the record);
+   `ender_parts` (the seat), `key_list_ends` (the host's list) and `_revoked_before` (the finality) ask them. Planted breaks: `own_record_unread`,
+   `own_record_self_read`, `own_end_unread`, `own_end_final_unread` (check_key_person.py, cases "KL").
+
+**12c. What changes for a stored row.** A host that read a further key's own withdrawal as no end now has: C, the key leaves; B, the same as before in `person_of` and `person_keys`, but
+the host's list of ends names the leaf, and a seating of the key after the withdrawal concludes nothing (it concluded before). A scene with a further room key that withdraws its own record or
+its occurrence and is read again after it changes in exactly those answers.
+
+**12d. Asked, and answered 2027-01-02 (CIRISConstitution#338, derived from `v1.0-rc26`; the steward may overturn it). Both are as built.**
+1. CC 3.1.3.2 says "Its seat in the voice is ended by the voice's own count or by the key's own withdrawal." It does not say which row the key withdraws. Is it the `identity:occurrence` that seats it, the key's own `key:record`, or either, and does a withdrawal of the `key:record` end the seat and nothing else ("Its liveness as a key ends only by its own revocation")?
+   Answered: "Which row: either, and neither ends the key. As built. The exception is written against the rule of a person's list, where 'a key's own revocation of its own occurrence … evicts nothing' (CC 3.3.6). So the occurrence is the row the exception speaks of first. The key record is 'the seat row of a room key' (CC 2.6.1.11), so its withdrawal ends the seat too."
+2. CC 2.4.1.1 rule 1 lets "the key that signed `T` (`T.attesting_key_id`)" withdraw T. The new key cosigns its own occurrence ("the new key cosigns it", CC 3.1.3.2) and does not sign it first. Does the new key's withdrawal of the occurrence fall under rule 1, or does the sentence "except that a room key MAY also leave by its own withdrawal" admit it by itself?
+   Answered: "By which rule: by that sentence alone. As built. Rule 1 of CC 2.4.1.1 names the key that signed the row, and a further key cosigns its occurrence and does not sign it first. In a person's list the same withdrawal ends nothing."
+## 13. A duty seat that names a further key (2027-01-02, CIRISKernel#241)
+
+A room names a person by the first key of their list, and a producer MUST name them so. Where a duty seat (`moderate`, `takedown`, `slash`) names a further key of a person's
+list, the person holds the duty. The rule is the Constitution's, CC 4.5.4, "A seat that names a further key of a person's list (normative)", at the tag v1.0-rc26:
+
+"A room names a person by the first key of their list (CC 3.3.6.4), and a producer MUST name them so. A reader that meets a further key there reads the seat in two steps. *Its
+kind.* A first record of the key in the row's past decides, as above. With none there, the seat is a person's where that past has the addition that gave the key a person's place
+on a list (CC 2.4.1.1), and no eviction that ends the place (CC 3.3.6.4). Otherwise the first records the reader holds decide, and where it holds none, such an addition it holds.
+So no later addition makes a machine's seat a person's. *Whose it is.* A person's seat is the seat of the person whose list gave the key that place, unless the row's past has the
+eviction that ends it. No later eviction changes that, and no record the key signs later as itself does. The evicted key gives no voice for the seat and is owed nothing by it, and
+another key of the list votes and leaves there. So an eviction from a list adds no member to a room and takes none from it. Where the row has the eviction in its past, the name is
+the key's own, and the seat is read as above. A seat that names the first key of a list is the person's at every row, before that key's eviction and after it."
+
+So a person's lone takedown, withhold, slashing and lone removal of an agent's key from such a seat, signed by their first key or by any live device of the list, concludes and is
+in force exactly as from a seat that names the first key. A receipt of such an act is kept by another duty holder, whichever of their keys their seat names, and never by the same
+person's other key. Where the seat row's own past has the device's eviction, or a first record of the device's own, the name is the device's own: the person has nothing by it, and the
+device acts for itself. A device taken off the list after the seat leaves the seat the person's: the first key and the other devices act, and the evicted one does not.
+
+**What was built.** One reading of whose a seat is, asked by every place that holds a seat and a person: in the model `seat.seat_person` (over `_member_rep`, the list read from its
+own rows and never from the room's seats); in the crate `seat::persons_of_seats` and `Persons::member`. It is asked where a duty seat stands on a member (the seat's person, not its
+stated name, is the member), where a duty seat follows the folded roster at several tips, where a lone act's signer is one of the keys the duty's base names (`seat.acts_for`,
+`seat::acts_by`: a key that a seat names acts by the name only where the seat is its own), and in the end rule of a lone act (`removal_in_force`: the remover's standing now and at the
+head the act names, the receipts that keep it, who is a holder other than the remover). `check_duty_seat_device.py` holds it (the cases of the text above, in every arrival order; the
+plants `duty_seat_by_name`, `removal_standing_by_name`, `remover_receipt_by_name`, `seat_eviction_unread`, `seat_goes_with_key`, `seat_name_acts`), the crate replays it
+(`tests/duty_seat_device.rs`), and `check_one_reading.py` and `tests/one_reading.rs` fail where code reads the stated key of a seat and is not on their list, each line with its reason.
+
+**What was mended.** Kernel 0.19.1 and 0.20.0 read such a seat by its stated name: the person's lone act from it was read as not in force (in the model it did not conclude either), and a
+person's receipt from such a seat kept nothing. Not yet asked: a seat that is given before the row that adds the device to the list is held (the list told later), read at the seat
+row's own past alone.
+
+**The scene of the report, and what a producer writes.** The scene behind CIRISKernel#241 is a case of the check and of the replay: a room founded by the device, its map naming the device for
+`moderate`, `takedown` and `slash`, the person's first key named nowhere in the room. The person's first key and the device both act and are in force. For a producer, `seat.name_for`
+(model) and `seat::name_for(&concluded, &law, &spec, &key) -> Name<Key>` (crate) answer what to write for a key from the same reading: the key itself where it is a first key, is on no list or
+was taken off its list; the first key of the list that gave it a person's place; a wait where a held row that adds it does not conclude; and "cannot say" where two persons' lists have it.
+

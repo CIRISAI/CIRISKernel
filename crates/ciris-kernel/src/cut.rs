@@ -50,6 +50,21 @@ pub trait CutSpec<R: Row> {
     fn joiner_nodes(&self, _key: &R::Key) -> Vec<crate::public_rooms::JoinerNode> {
         Vec::new()
     }
+    /// Whether the act `past.row()`, signed by an agent's key as a deputy under its edge, acts under its owner's trace consent (D5 of the
+    /// Constitution's session, 2027-01-02, CIRISConstitution#338, derived): an act signed by an agent's key as a deputy concludes only where its
+    /// owner's grant is in force for it, whether or not the key holds a seat in the room. The one reading is [`crate::agent_consent::acts_under`],
+    /// asked as a deputy's; a host whose row is an [`crate::agent_consent::AgentConsentRow`] answers
+    /// `Some(crate::agent_consent::deputy_acts_under(past, law, self))`. Default `None`: the host states no reading, and an agent's deputy act concludes
+    /// nothing (no default is permissive, as in [`crate::agent_consent`]); a person's key as a deputy never asks it. `seat.py` `deputy_agent_consent`.
+    fn deputy_consent(&self, _past: &crate::layers::Past<'_, '_, R>, _law: &crate::seat::SeatLaw) -> Option<bool> {
+        None
+    }
+    /// The rows the reader holds BESIDE a row's own past that end an agent's added key (an eviction, the withdrawal of its binding, a revocation of a key),
+    /// for the reading of who an added key signs as (`AGENT_KEYS.md` K4: an end that is beside a row and does not reach it takes the row's authority).
+    /// Default: none, so an end counts only where it is in the row's own past.
+    fn held_agent_ends(&self) -> &[R] {
+        &[]
+    }
     /// The trust root this node reads, for a stalled recovery ([`crate::seat::recovery_verdict`]); None (the
     /// default): such a recovery is undecided, and concludes nothing.
     #[allow(clippy::type_complexity)]
@@ -412,6 +427,12 @@ impl<R: Row, S: CutSpec<R>> CutSpec<R> for WithOrder<'_, S, R::Id> {
     fn joiner_nodes(&self, key: &R::Key) -> Vec<crate::public_rooms::JoinerNode> {
         self.inner.joiner_nodes(key)
     }
+    fn deputy_consent(&self, past: &crate::layers::Past<'_, '_, R>, law: &crate::seat::SeatLaw) -> Option<bool> {
+        self.inner.deputy_consent(past, law)
+    }
+    fn held_agent_ends(&self) -> &[R] {
+        self.inner.held_agent_ends()
+    }
     fn target_assents(&self, policy: &str) -> bool {
         self.inner.target_assents(policy)
     }
@@ -480,6 +501,125 @@ impl<R: Row, S: CutSpec<R>> CutSpec<R> for WithOrder<'_, S, R::Id> {
     }
 }
 
+/// A spec for the reading of an agent's deputy act under its owner's consent ([`crate::agent_consent::deputy_acts_under`]): every method is the inner
+/// spec's, each one delegated, the defaulted ones too, but [`CutSpec::deputy_consent`], which says the act is asked: the set the reading reads holds
+/// the act itself (an owner is read at a concluded row), so the act's own standing is not asked again of itself.
+pub struct DeputyAsked<'s, S> {
+    /// The spec every answer but the asking of the act's consent is the inner one's.
+    pub inner: &'s S,
+}
+
+impl<R: Row, S: CutSpec<R>> CutSpec<R> for DeputyAsked<'_, S> {
+    type Slot = <S as CutSpec<R>>::Slot;
+    type Say = <S as CutSpec<R>>::Say;
+    fn key_slot(&self, k: &R::Key) -> Self::Slot {
+        self.inner.key_slot(k)
+    }
+    fn on_slots(&self, r: &R) -> BTreeSet<Self::Slot> {
+        self.inner.on_slots(r)
+    }
+    fn cuts_of(&self, r: &R) -> BTreeSet<Self::Slot> {
+        self.inner.cuts_of(r)
+    }
+    fn says(&self, r: &R) -> Self::Say {
+        self.inner.says(r)
+    }
+    fn need(&self, r: &R) -> usize {
+        self.inner.need(r)
+    }
+    fn rejects(&self, r: &R) -> Vec<R::Id> {
+        self.inner.rejects(r)
+    }
+    fn is_voice_for(&self, cosign: &R, cut: &R) -> bool {
+        self.inner.is_voice_for(cosign, cut)
+    }
+    #[allow(clippy::type_complexity)]
+    fn trust_root(&self) -> Option<&dyn crate::root::RootView<R::Id, R::Key, crate::seat::Obj<R::Id, R::Key>>> {
+        self.inner.trust_root()
+    }
+    fn key_view(&self) -> Option<&dyn crate::key_end::KeyView<R::Id, R::Key>> {
+        self.inner.key_view()
+    }
+    fn links(&self) -> Option<&crate::seat::Links<'_, R>> {
+        self.inner.links()
+    }
+    fn joiner_nodes(&self, key: &R::Key) -> Vec<crate::public_rooms::JoinerNode> {
+        self.inner.joiner_nodes(key)
+    }
+    fn deputy_consent(&self, _past: &crate::layers::Past<'_, '_, R>, _law: &crate::seat::SeatLaw) -> Option<bool> {
+        Some(true)
+    }
+    fn held_agent_ends(&self) -> &[R] {
+        self.inner.held_agent_ends()
+    }
+    fn target_assents(&self, policy: &str) -> bool {
+        self.inner.target_assents(policy)
+    }
+    fn election_counts(
+        &self,
+        c: &crate::layers::Concluded<'_, R>,
+        law: &crate::seat::SeatLaw,
+        ai: usize,
+        p: &[usize],
+        untaken: &alloc::collections::BTreeSet<R::Id>,
+    ) -> bool {
+        self.inner.election_counts(c, law, ai, p, untaken)
+    }
+    fn election_stands(
+        &self,
+        c: &crate::layers::Concluded<'_, R>,
+        law: &crate::seat::SeatLaw,
+        void: &alloc::collections::BTreeSet<usize>,
+        untaken: &alloc::collections::BTreeSet<R::Id>,
+    ) -> Option<alloc::collections::BTreeSet<usize>> {
+        self.inner.election_stands(c, law, void, untaken)
+    }
+    fn room_locked(
+        &self,
+        c: &crate::layers::Concluded<'_, R>,
+        law: &crate::seat::SeatLaw,
+        obj: &crate::seat::Obj<R::Id, R::Key>,
+        untaken: &alloc::collections::BTreeSet<R::Id>,
+    ) -> bool {
+        self.inner.room_locked(c, law, obj, untaken)
+    }
+    fn landing_stands(
+        &self,
+        c: &crate::layers::Concluded<'_, R>,
+        law: &crate::seat::SeatLaw,
+        l: usize,
+        cut_counts: &dyn Fn(usize) -> bool,
+    ) -> bool {
+        self.inner.landing_stands(c, law, l, cut_counts)
+    }
+    fn landing_stands_in(
+        &self,
+        c: &crate::layers::Concluded<'_, R>,
+        law: &crate::seat::SeatLaw,
+        l: usize,
+        memo: &crate::seat::RosterMemo<R::Id, R::Key>,
+        cut_counts: &dyn Fn(usize) -> bool,
+    ) -> bool {
+        self.inner.landing_stands_in(c, law, l, memo, cut_counts)
+    }
+    fn family_lone_stands(
+        &self,
+        c: &crate::layers::Concluded<'_, R>,
+        law: &crate::seat::SeatLaw,
+        l: usize,
+        memo: &crate::seat::LoneMemo<R::Id>,
+        cut_counts: &dyn Fn(usize) -> bool,
+    ) -> bool {
+        self.inner.family_lone_stands(c, law, l, memo, cut_counts)
+    }
+    fn roster_memo(&self) -> Option<&crate::seat::RosterMemo<R::Id, R::Key>> {
+        self.inner.roster_memo()
+    }
+    fn order(&self) -> &[(R::Id, R::Id)] {
+        self.inner.order()
+    }
+}
+
 /// A spec with a memo of the device lists read ([`crate::seat::RosterMemo`]): every other method is the inner spec's, each one
 /// delegated, the defaulted ones too (one left out would silently change answers). The inner spec is held as a trait object, so a
 /// reading that wraps the spec it was given is one type however deep it nests.
@@ -540,6 +680,12 @@ impl<R: Row, Slot: Ord + Clone, Say: Ord + Clone> CutSpec<R> for WithRosters<'_,
     }
     fn joiner_nodes(&self, key: &R::Key) -> Vec<crate::public_rooms::JoinerNode> {
         self.inner.joiner_nodes(key)
+    }
+    fn deputy_consent(&self, past: &crate::layers::Past<'_, '_, R>, law: &crate::seat::SeatLaw) -> Option<bool> {
+        self.inner.deputy_consent(past, law)
+    }
+    fn held_agent_ends(&self) -> &[R] {
+        self.inner.held_agent_ends()
     }
     fn target_assents(&self, policy: &str) -> bool {
         self.inner.target_assents(policy)

@@ -34,6 +34,11 @@ const LISTED: &[(&str, &str, &str)] = &[
     ("seat.rs", "person_by_list", "whose a seat is: a base is read by the list"),
     (
         "seat.rs",
+        "persons_of_seats",
+        "THE answer to whose a seat is (`KEY_IN_ROOM.md` 13): the lists are read from their own rows, and a seat's person at the row that gives it",
+    ),
+    (
+        "seat.rs",
         "seats_read",
         "whose seats a leaving ends (`leaves`, THE answer to it): whose a seat is, as a base reads it",
     ),
@@ -151,4 +156,149 @@ fn who_a_key_is_in_a_room_is_answered_in_one_place() {
 fn a_hand_made_reading_is_found() {
     let found = calls("fn a() {\n    // Persons::over(rows)\n}\npub fn b() {\n    let p = Persons::over(rows);\n}\nmod tests {\n    fn c() { Persons::over(rows) }\n}\n");
     assert_eq!(found.keys().collect::<Vec<_>>(), ["b"]);
+}
+
+/// The method names of the block that begins at `from` in `text` (a trait or an impl): each line `    fn name` up to the block's closing brace.
+fn methods(text: &str, from: usize) -> Vec<String> {
+    let mut out = Vec::new();
+    for line in text[from..].lines().skip(1) {
+        if line == "}" {
+            break;
+        }
+        if let Some(rest) = line.strip_prefix("    fn ") {
+            out.push(rest.split(['(', '<']).next().unwrap_or("").to_string());
+        }
+    }
+    out
+}
+
+/// The methods of `CutSpec` that each spec in `text` wrapping another leaves to the trait's default, as "Wrapper: method".
+fn unforwarded(text: &str) -> Vec<String> {
+    let Some(at) = text.find("pub trait CutSpec") else { return vec!["the trait was not found".to_string()] };
+    let of_trait = methods(text, at);
+    let mut out = Vec::new();
+    for (i, _) in text.match_indices("\nimpl<") {
+        let head = text[i + 1..].lines().next().unwrap_or("");
+        let Some(j) = head.find("CutSpec<R> for ") else { continue };
+        let name: String = head[j + 15..].chars().take_while(|c| c.is_alphanumeric() || *c == '_').collect();
+        let have = methods(text, i + 1);
+        out.extend(of_trait.iter().filter(|m| !have.contains(m)).map(|m| format!("{name}: {m}")));
+    }
+    out
+}
+
+/// A spec that wraps a host's spec states every fact as the host does: it names each method of `CutSpec`, the defaulted ones too. A method it
+/// left out would answer the trait's default, which is the closed answer for some facts and the open one for others, whatever the host stated.
+#[test]
+fn a_wrapping_spec_names_every_method_of_the_trait() {
+    let text = std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/cut.rs")).unwrap();
+    let left = unforwarded(&text);
+    assert!(left.is_empty(), "left to the trait's default:\n{}", left.join("\n"));
+    assert!(text.matches("CutSpec<R> for ").count() >= 3, "the wrapping specs were not found");
+}
+
+/// The guard itself: a wrapper that leaves one method out is found.
+#[test]
+fn a_method_left_to_the_default_is_found() {
+    let text = "pub trait CutSpec<R> {\n    fn a(&self);\n    fn b(&self) {\n    }\n}\nimpl<R, S: CutSpec<R>> CutSpec<R> for Wrap<'_, S> {\n    fn a(&self) {\n    }\n}\n";
+    assert_eq!(unforwarded(text), ["Wrap: b"]);
+}
+
+/// The functions that read the stated key of a live seat (`r.k`), each with what it does with it. A seat's stated name is not a person: where a seat names a further key of a
+/// person's list it is that person's seat ("A person's seat is the seat of the person whose list gave the key that place, unless the row's past has the eviction that ends it",
+/// CC 4.5.4), so no code compares that name with a person's key by itself; the ones that do hand it to the one reading (`Persons::member`, [`persons_of_seats`]) are
+/// the first group. The rest answer by name, each for its reason. A read that is on no line of this list fails, so a new comparison has to be looked at, and a line that
+/// no code needs any more fails too.
+const SEAT_NAMES: &[(&str, &str, &str)] = &[
+    // by whose the seat is
+    ("seat.rs", "member", "a duty seat follows the folded roster: its holder by whose the seat is (`whose_seat`), or the agent fold by name"),
+    ("seat.rs", "stands_as", "whose a seat is, asked by the caller's `Persons::member`: the remover's standing"),
+    ("seat.rs", "removal_in_force", "the remover's standing: each seat by whose it is (`Persons::member` of x's own past), never by its stated name"),
+    // by name: the seats of a name, for a caller that asks a name
+    ("seat.rs", "stands", "the host's ask: does this key stand in this scope (hosts write the first key of a list)"),
+    ("seat.rs", "holders", "the names of the seats of a scope: the caller reads them by person (`Persons::base`, `acts_by`)"),
+    ("seat.rs", "kinds_of", "a seat's kinds, asked of a name: the row that gives it says"),
+    ("seat.rs", "stands_within", "the host's ask by key, at a time"),
+    ("seat.rs", "stands_at_instant", "the host's ask by key, at an instant"),
+    ("seat.rs", "holders_at", "the names of the seats covered at an instant"),
+    ("seat.rs", "common_of", "the names of the seats of one tip, for the fold"),
+    ("seat.rs", "line_seats", "the names of the seats of one line, for the fold"),
+    ("seat.rs", "one", "the one name a scope has, for a scope that has one holder"),
+    ("seat.rs", "roster_keys", "a roster split into its persons and its machines, by name (a machine's seat is its name's)"),
+    ("seat.rs", "changes_of", "the names a roster row adds and takes off: a roster is a set of names"),
+    ("seat.rs", "contested_out", "the names a counted removal cuts, for the voices it takes"),
+    // by name, machines and owners: a machine's seat and an owner's are the key's own
+    ("seat.rs", "agent_keys", "an agent's or a node's key: a machine is its own name"),
+    ("seat.rs", "agent_places", "a machine's place: the name"),
+    ("seat.rs", "deferral_seat", "an agent's seat of a key: a machine is its own name"),
+    ("seat.rs", "owner_rows_by", "an owner-binding names the owner's key (its statement key), no room's duty seat"),
+    ("seat.rs", "owner_confers", "an owner's seat over a key's object: the owner's own key"),
+    ("seat.rs", "ender", "a node's or key's owner who steps down: the owner's own key"),
+];
+
+/// The stated keys of live seats read in `text` (`r.k`, `x.k`, `rec.k`), by the function they stand in.
+fn seat_key_reads(text: &str) -> BTreeMap<String, usize> {
+    let mut out: BTreeMap<String, usize> = BTreeMap::new();
+    let mut at = String::from("(none)");
+    for line in text.lines() {
+        if line.starts_with("mod tests") {
+            break;
+        }
+        let code = line.trim_start();
+        if code.starts_with("//") {
+            continue;
+        }
+        let code = code.split("//").next().unwrap_or(code);
+        let mut head = code;
+        for p in ["pub(crate) ", "pub(super) ", "pub(in crate::seat) ", "pub "] {
+            head = head.strip_prefix(p).unwrap_or(head);
+        }
+        if let Some(rest) = head.strip_prefix("fn ") {
+            at = rest.chars().take_while(|c| c.is_alphanumeric() || *c == '_').collect();
+        }
+        for who in ["r.k", "x.k", "rec.k"] {
+            let mut from = 0;
+            while let Some(i) = code[from..].find(who) {
+                let (b, e) = (from + i, from + i + who.len());
+                let before_ok =
+                    code[..b].chars().next_back().is_none_or(|c| !(c.is_alphanumeric() || c == '_' || c == '.'));
+                let after_ok = code[e..].chars().next().is_none_or(|c| !(c.is_alphanumeric() || c == '_'));
+                if before_ok && after_ok {
+                    *out.entry(at.clone()).or_default() += 1;
+                }
+                from = e;
+            }
+        }
+    }
+    out
+}
+
+#[test]
+fn a_seats_stated_name_is_no_person() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let (mut files, mut problems, mut used) = (Vec::new(), Vec::new(), Vec::new());
+    sources(&root, &mut files);
+    files.sort();
+    for f in &files {
+        let name = f.strip_prefix(&root).unwrap().to_string_lossy().replace('\\', "/");
+        for (func, n) in seat_key_reads(&std::fs::read_to_string(f).unwrap()) {
+            match SEAT_NAMES.iter().position(|(file, x, _)| *file == name && *x == func) {
+                Some(i) => used.push(i),
+                None => problems.push(format!("{name}: {func} reads the stated key of a seat {n} time(s): a seat that names a further key of a person's list is that person's")),
+            }
+        }
+    }
+    for (i, (file, func, _)) in SEAT_NAMES.iter().enumerate() {
+        if !used.contains(&i) {
+            problems.push(format!("{file}: {func} is on the list and reads no seat's stated key"));
+        }
+    }
+    assert!(problems.is_empty(), "{} problems:\n{}", problems.len(), problems.join("\n"));
+}
+
+/// The guard itself: a comparison of a seat's stated key is found, in a comment it is not.
+#[test]
+fn a_comparison_of_a_seats_stated_name_is_found() {
+    let found = seat_key_reads("fn a() {\n    // r.k == m\n}\npub fn b() {\n    rs.iter().filter(|r| r.k == m);\n    let t = x.kind;\n}\nmod tests {\n    fn c() { r.k }\n}\n");
+    assert_eq!(found.into_iter().collect::<Vec<_>>(), [("b".to_string(), 1)]);
 }

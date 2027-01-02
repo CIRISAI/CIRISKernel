@@ -75,6 +75,7 @@ fn world() -> Vec<TRow> {
 fn a_spec_that_answers_nothing_of_the_election_is_named() {
     let mut law = law_of(fixture("seat.json").at("law"));
     law.lock = LockLaw::AsText;
+    law.duty_adult = ciris_kernel::seat::AdultLaw::NotRead; // about something else; check_duty_adult.py asks it
     law.early_close = EarlyClose::On;
     let rows = world();
     // the wired spec concludes the acceptance: the world is a real one

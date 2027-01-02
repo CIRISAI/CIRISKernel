@@ -36,7 +36,7 @@ The lists give the stronger checks.
 | `seat::seat_rule` (the counts), and `seat::group_count`, the code of those counts, which `seat_rule` calls. `group_count` is correct given members equal to `seat::count_members` and voices equal to `seat::voices` (its `# Contract`); `SeatCount`'s `yes U signed mem named` counts over a list, which equals the Rust's set count when the list has no duplicates and holds every voice; `wsum` is over `Nat`, and the Rust sums in `u128` | `SeatCount.no_key_admits_itself`, `yes_mono`, `met_mono`, `unanimous_two_removes_nobody`, `unanimous_others_remove`, `duty_withdrawal_needs_two`, `weighted_mono`; `count_is_final_against_members`, `one_signature_never_removes` | | Lean |
 | `seat::met` | `SeatCount.met_mono`, `strict_one_voice`; `Duty.majority_iff` | | Lean |
 | `seat::members_at`, `members_in`, `members_in_scopes`, `count_members`, `seat::conclude` (`members_at` read once per heads, object and scope within one pass) | `membersAt_function`, `counted_over_named_head` (RosterHead) | | Lean |
-| `seat::left_in_past` | `leaving_binds_by_past` (RosterHead) | | Lean |
+| `seat::left_in_past_by` | `leaving_binds_by_past` (RosterHead) | | Lean |
 | `seat::voices` | the cosignature rule of `Harden.lean` | | Lean |
 | `window::rule`, `outcome` | `dishonest_never_stands`, `stands_is_table_over_all_not_late`, `quorum_closed_final` (Recount); `WindowTable.before_close`, `at_once_ignores_close`, `default_needs_close`, `landings_agree` | | Lean |
 | `head::View::counts_at`, `settled`, `missing`, `receipts`, `carried` | `ack_blocking_quorum`, `say_settled_final`, `countsAt_final`, `countsAt_local`, `symmetric_say_forced`, `say4_closed`, `later_head_changes_nothing` (Settled) | `Purge` | Lean, TLA+ |

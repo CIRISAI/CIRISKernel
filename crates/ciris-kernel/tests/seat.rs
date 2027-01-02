@@ -101,6 +101,7 @@ fn seat_scenarios() {
         }
         if let Some(l) = sc.get("law") {
             own.law.lock = if l.at("lock").s() == "not_read" { seat::LockLaw::NotRead } else { seat::LockLaw::AsText };
+            own.law.duty_adult = adult_of(l);
             own.law.early_close =
                 if l.at("early_close").s() == "off" { seat::EarlyClose::Off } else { seat::EarlyClose::On };
         }
@@ -307,4 +308,45 @@ fn a_chain_of_lone_removals_is_read_in_time() {
     if std::env::var_os("KERNEL_NO_TIME_BOUND").is_none() {
         assert!(secs < 60.0, "{secs:.1} s for the chain");
     }
+}
+
+/// A chain of counted rows, one on another, a single voice on each, and the end of that voice's key naming none of them (issue #226; fixture `single_chains`): every one is read as a
+/// single act and has no authority, and the reading is polynomial in the chain.
+fn read_single_chain(ch: &J, w: &World) -> f64 {
+    let refs: BTreeMap<String, String> =
+        ch.at("refs").obj().iter().map(|(k, v)| (k.clone(), v.s().to_string())).collect();
+    let rows = rows_with_refs(ch.at("rows").arr(), &refs);
+    let t = std::time::Instant::now();
+    let c = conclude(kept(&rows, |_| true), |p| w.rule("window", p), None);
+    let q = Seats::new(&c, &w.law, &DictCut, None);
+    let stale = sorted_ids(q.stale().iter().map(|&i| &c.g.row(i).id));
+    let mut want = ch.at("void").strs();
+    want.sort();
+    assert_eq!(stale, want, "a chain of {}: the rows with no authority", ch.at("n").i());
+    t.elapsed().as_secs_f64()
+}
+
+#[test]
+fn a_chain_of_single_acts_is_void_and_read_in_time() {
+    let fx = fixture("seat.json");
+    let w = World { law: law_of(fx.at("law")), windows: windows_of(fx.at("windows")) };
+    let ch = &fx.at("single_chains").arr()[0];
+    let secs = read_single_chain(ch, &w);
+    eprintln!("  a chain of {} single acts: {secs:.2} s", ch.at("n").i());
+    if std::env::var_os("KERNEL_NO_TIME_BOUND").is_none() {
+        assert!(secs < 60.0, "{secs:.1} s for the chain");
+    }
+}
+
+/// THE COST CASE: three hundred single acts one on another. Run it once with `cargo test --release --test seat a_long_chain_of_single_acts -- --ignored --nocapture` and
+/// note the seconds it prints next to the thirty of the test above: the reading is polynomial if the three hundred take about a hundred times the thirty at most (the rows' pasts
+/// grow with the chain, so the persons of each are built over a longer past; the memo of persons by past, `Persons::over_in`, is what keeps it from being a cube).
+#[test]
+#[ignore = "a cost case: run once and time it"]
+fn a_long_chain_of_single_acts_is_read_in_time() {
+    let fx = fixture("seat.json");
+    let w = World { law: law_of(fx.at("law")), windows: windows_of(fx.at("windows")) };
+    let ch = &fx.at("single_chains").arr()[1];
+    let secs = read_single_chain(ch, &w);
+    eprintln!("  a chain of {} single acts: {secs:.2} s", ch.at("n").i());
 }

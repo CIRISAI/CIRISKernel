@@ -33,6 +33,7 @@ fn world(grace: Option<i64>) -> Vec<TRow> {
 fn seated(grace: Option<i64>) -> bool {
     let mut law = law_of(fixture("seat.json").at("law"));
     law.lock = LockLaw::AsText;
+    law.duty_adult = ciris_kernel::seat::AdultLaw::NotRead; // about something else; check_duty_adult.py asks it
     law.early_close = EarlyClose::Off;
     law.ticks_per_second = 1000;
     let spec = ElectCut;

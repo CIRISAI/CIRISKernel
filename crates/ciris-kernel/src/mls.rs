@@ -948,7 +948,8 @@ where
             return e.clone();
         }
         let (c, room) = (self.c, self.room);
-        let mut out: BTreeSet<usize> = seat::key_evictions(c, self.law, self.spec, d).into_iter().collect();
+        let mut out: BTreeSet<usize> =
+            seat::key_list_ends_of(c, self.law, self.spec, d).into_iter().map(|e| e.0).collect();
         out.extend(seat::key_revocations(c, d));
         for &v in c.cs() {
             let r = c.g.row(v);

@@ -64,6 +64,7 @@ fn room(n: usize) -> Vec<TRow> {
 fn run(n: usize, lock: LockLaw) -> (u64, bool, bool) {
     let mut law = law_of(fixture("seat.json").at("law"));
     law.lock = lock;
+    law.duty_adult = ciris_kernel::seat::AdultLaw::NotRead; // about something else; check_duty_adult.py asks it
     law.early_close = EarlyClose::On;
     let spec = ElectCut;
     let rows = room(n);
