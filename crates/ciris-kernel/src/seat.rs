@@ -6850,6 +6850,11 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
                 // (an acceptance by one of an agent's added keys is the agent's own where the add stands in its past: the one reading, `agent::agent_keys_at_row`)
                 let crows: Vec<&R> = c.cs().iter().map(|&i| g.row(i)).collect();
                 let any_add = crows.iter().any(|q| q.agent_add().is_some());
+                // (in a private room each room key of an agent is a voice of its own: an added key accepts no duty conferred on another key of the agent)
+                let private_of = |o: &R| match o.obj() {
+                    Some(Obj::Row(i)) => crows.iter().any(|q| q.id() == &i && q.private_room()),
+                    _ => false,
+                };
                 let bound = |oi: usize, k: &R::Key| {
                     let Some(ws) = owners.get(&Obj::Key(k.clone())) else { return false };
                     let one = ws.iter().all(|(w, _)| *w == ws[0].0);
@@ -6859,7 +6864,8 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
                             let ar = g.row(a);
                             ar.seat_kind() == SeatKind::Accept
                                 && ar.of() == Some(o.id())
-                                && (ar.signer() == k || (any_add && agent::signs_as_agent(law, &crows, k, ar)))
+                                && (ar.signer() == k
+                                    || (any_add && !private_of(o) && agent::signs_as_agent(law, &crows, k, ar)))
                         }))
                         .collect();
                     // the duty is tied to the binding: the binding is in the CONFERRAL's own past (a new binding
@@ -12276,8 +12282,12 @@ impl<'r, R: SeatRow + 'r> Persons<'r, R> {
         row: Option<&R>,
     ) -> Self {
         self.at = row.and_then(|r| r.asserted());
-        // an agent's added keys, read at the row by its id: an end the reader holds beside it that names it in `trusted_through` reaches it
-        if let Some(r) = row {
+        // IN A PRIVATE ROOM each room key of an agent is a voice of its own (CC 3.3.6): an added key signs there as itself (`seat.rep_of`)
+        let private = near.iter().any(|q| Obj::Row(q.id().clone()) == *room && q.private_room());
+        if private && near.iter().any(|q| q.agent_add().is_some()) {
+            let keys: BTreeSet<R::Key> = near.iter().filter_map(|q| q.agent_add().map(|a| a.key.clone())).collect();
+            self.rowed = Some(Rc::new(keys.into_iter().map(|k| (k.clone(), Some(k))).collect()));
+        } else if let Some(r) = row {
             let held = spec.held_agent_ends();
             if near.iter().any(|q| q.agent_add().is_some()) || held.iter().any(|q| q.agent_add().is_some()) {
                 let all: Vec<&R> = near.iter().copied().chain(held.iter()).chain(core::iter::once(r)).collect();

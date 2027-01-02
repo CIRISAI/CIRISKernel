@@ -4560,7 +4560,7 @@ plant 'an added key: its own statement over the class agent is no word of its ki
 plant 'an added key: it reads as the agent in no voice' src/seat.rs 'if let Some((a, term)) = self.added.get(k) {' 'if let Some((a, term)) = self.added.get(k).filter(|_| false) {'
 plant 'an added key: the persons read no add among the rows' src/seat.rs '&& (own.iter().chain(links).any(|q| q.agent_add().is_some())' '&& false && (own.iter().chain(links).any(|q| q.agent_add().is_some())'
 plant 'an added key: an end held beside the row that names it in trusted_through does not reach it' src/seat/agent.rs 'match counts_as(&s, row.id(), k, row.asserted()) {' 'match counts_in(&s, None, s.past(row.id()).0, None, k, row.asserted()) {'
-plant 'an added key: a conferred seat acceptance by it is not the agent own' src/seat.rs '|| (any_add && agent::signs_as_agent(law, &crows, k, ar)))' '|| false)'
+plant 'an added key: a conferred seat acceptance by it is not the agent own' src/seat.rs '|| (any_add && !private_of(o) && agent::signs_as_agent(law, &crows, k, ar)))' '|| false)'
 
 # an agent's key as a holder of a duty seat (tests/agent_holder.rs)
 plant "agent holder: a holder's key revoked by itself still acts" src/seat.rs '            && !e.revocation_spares(r, true)
@@ -4711,6 +4711,10 @@ plant 'an agent'\''s row: the audience is the signer'\''s own keys' src/audience
 plant 'an agent'\''s row: its key stays in the audience after the binding'\''s end' src/audience.rs 'if ao.ended {' 'if false {'
 plant 'an agent'\''s row: the owner is not in the audience' src/audience.rs 'keys.insert(ao.owner.clone());' 'let _ = ao.owner;'
 plant 'an agent'\''s row: the owner'\''s person is not in the audience' src/audience.rs 'if let Some(p) = (person.voice)(ao.owner) {' 'if let Some(p) = (person.voice)(ao.owner).filter(|_| false) {'
+
+plant 'an added key: in a private room it signs as the agent' src/seat.rs 'let private = near.iter().any(|q| Obj::Row(q.id().clone()) == *room && q.private_room());' 'let private = false && near.iter().any(|q| Obj::Row(q.id().clone()) == *room && q.private_room());'
+plant 'an added key: in a private room its acceptance of a duty conferred on the agent stands' src/seat.rs '|| (any_add && !private_of(o) &&' '|| (any_add &&'
+plant 'an added key: its signature on an owner-binding is the agent statement on it' src/seat/agent.rs '|| q.cosigners().contains(&agent);' '|| !q.cosigners().is_empty();'
 
 if [ "$n" -eq 1 ]; then
   echo "ciris-kernel plants: $caught of $total caught"

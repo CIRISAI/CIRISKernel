@@ -72,6 +72,15 @@ case("acceptance: an added key accepts, the add not in the row's past", W3 + [AD
 case("acceptance: an added key accepts, the add evicted in the row's past", W3 + [ADD(), EVICT(), CS.CRA, ACC("AK", "dAK", "ev")], {"cr": T}, [("AG", "review", F)])
 case("acceptance: an added key accepts, the owner not cosigning", W3 + [ADD(), CS.CRA, dict(ACC("AK", "dAK"), cosigners=())], {"cr": T}, [("AG", "review", F)])
 case("acceptance: a key no add names accepts", W3 + [ADD(), CS.CRA, ACC("AX", "dAK")], {"cr": T}, [("AG", "review", F)])
+# ---- 2b. the two limits (the Constitution's answers of 2027-01-02, CIRISConstitution#338) -------------------------------------------------------------------------------
+# in a private room each room key of an agent is a voice of its own: an added key does not accept a duty conferred on another key of the agent
+PRIV3 = [ST.found("g", "p1", ("p1", "p2", "p3"), {"moderate": ("p1", "p2")}, cosigners=("p2", "p3"), membership="private")] + W3[1:]
+case("private room: an added key accepts a duty conferred on the agent's first key: another voice, the seat does not stand", PRIV3 + [ADD(), CS.CRA, ACC("AK", "dAK")], {"cr": T}, [("AG", "review", F)])
+case("private room: the first key accepts it, as before", PRIV3 + [CS.CRA, ACC()], {"cr": T}, [("AG", "review", T)])
+# an added key's signature on an owner-binding is not the agent's statement on it: only the first key's is (CC 3.3.6: the binding stands on the first key's cosignature)
+BIND2 = dict(ST.offer("oag2", "OW", "OW", "owner", "AG", "self", ("rag",), cosigners=("AK",)), cosigned=False)
+ADD2 = ST.R("dAK2", "add", "OW", ("rag", "oag2"), agent="AG", key="AK", cls="agent", own=True, binding="oag2", head="rag")
+case("binding: a second binding signed by an added key and not the first key: an add under it counts for nothing", W3 + [ADD(), BIND2, ADD2, NAME(CS.lone("x", "AK", "AG2", ("cm",)), "dAK2")] if False else D + [ADD(), BIND2, ADD2, LONE("AK", "dAK2")], {"cm": T, "x": F})
 # ---- 3. K11, a removal of the agent's seat reaches every key that signs as it -------------------------------------------------------------------------------------------
 RM = lambda names=(): NAME(CS.lone("rm", "p1", "AG", ("cm",)), *names)
 D3 = W3 + [AG2, CS.aconfer("cm", "moderate", ("p1", "p2"), ("ag2",)), ADD()]
@@ -213,7 +222,7 @@ def fixture(with_refs):
     return {"source": "models/causal_kernel/check_agent_keys_rooms.py", "cases": out}
 
 
-SEAT_PLANTS = ("added_key_unread", "agent_keys_of_unread") + tuple(sorted(ST.AGENT_PLANTS - {"add_beside"}))         # add_word_unread and agent_person_unread are check_agent_keys_seat.py's
+SEAT_PLANTS = ("added_key_unread", "agent_keys_of_unread", "agent_private_unread", "cosign_added_unread") + tuple(sorted(ST.AGENT_PLANTS - {"add_beside"}))         # add_word_unread and agent_person_unread are check_agent_keys_seat.py's
 RULE_PLANTS = ()
 
 

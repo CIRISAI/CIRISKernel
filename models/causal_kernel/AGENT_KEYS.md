@@ -170,11 +170,12 @@ As built, where the text does not say (each is marked here and nowhere else):
 - **The owner's device** is read by the persons reading (`person_in`); the crate passes the persons' voice.
 - With no `add` among the rows nothing is read: every answer is what it was.
 
-## Asked (for the Constitution, word for word)
+## Answered (the Constitution's session, 2027-01-02 06:06Z, CIRISConstitution#338; derived from `v1.0-rc26`, the steward may overturn any)
 
-1. "Where an added key of an agent signs the agent's own acceptance of a duty seat conferred on the agent, and the agent's owner cosigns it, does the duty seat stand as it does when the agent's first key signs it?"
-2. "Is the agent's own statement on an owner-binding its signature as the binding's signer or a cosigner, or a member the binding states?"
-3. "A row of an added key has, beside it and not in its past, the owner's eviction of the key, which does not name the row. Does the row count for the agent?" (built as: it does not, K4.)
+All three questions posted are answered "as built"; this is the one place they are marked.
+1. The acceptance. Asked: "Where an added key of an agent signs the agent's own acceptance of a duty seat conferred on the agent, and the agent's owner cosigns it, does the duty seat stand as it does when the agent's first key signs it?" Answered: "Yes, as built, where the acceptance has the add in its past and stands against each end of it." Limit: **in a private room** "each room key of an agent is a voice of its own, admitted and removed by itself" (CC 3.3.6), so a duty conferred on one key of the agent is accepted by that key, and an added key does not accept it (`rep_of` reads an added key as itself in a private room; case "private room: an added key accepts..." and plants `agent_private_unread`, crate "in a private room").
+2. The agent's own statement on a binding. Asked: "Is the agent's own statement on an owner-binding its signature as the binding's signer or a cosigner, or a member the binding states?" Answered: "Its signature, as built: a statement of its own over the binding's payload. No member states it." Limit: **which key**: "The owner's binding stands on the first key's cosignature" (CC 3.3.6), so an added key's signature on a binding is not the agent's statement on it (`agent_rows` reads the agent's FIRST key only; case "binding: a second binding signed by an added key..." and plants `cosign_added_unread`, crate "its signature on an owner-binding").
+3. A held eviction beside a row. Asked: "A row of an added key has, beside it and not in its past, the owner's eviction of the key, which does not name the row. Does the row count for the agent?" Answered: "It does not count, as built." (CC 3.3.6: "The eviction is an end of the add, has the row nowhere in its past and does not name it.")
 
 ## Part 3: a former owner's record (derived, 2027-01-02, CIRISConstitution#338; the steward may overturn it, #328)
 

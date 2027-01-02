@@ -2034,7 +2034,7 @@ def is_agent_key(P, k):
 #   a key record            an offer of scope `registered` that the key signed (word_of: its own word that it is `agent` or `node`)
 #   the binding's end       a withdrawal of the binding
 #   an end of a key         a `revoke` row (key, tt: the rows it holds good), signed by the key or by its owner under a binding the row names
-# MUTATIONS: added_key_unread (_rep reads no add), add_word_unread (an add is no word of its key's kind), agent_person_unread (the owner is read by key,
+# MUTATIONS: cosign_added_unread (an added key's signature on a binding is the agent's statement), added_key_unread (_rep reads no add), add_word_unread (an add is no word of its key's kind), agent_person_unread (the owner is read by key,
 # not by person).
 
 AGENT_PLANTS = frozenset(("class_unread", "statement_unread", "any_author", "two_owners_unread", "first_key_end_unread", "ends_in_past_only", "tt_unread",
@@ -2044,12 +2044,14 @@ AGENT_PLANTS = frozenset(("class_unread", "statement_unread", "any_author", "two
 def agent_rows(P):
     """The rows of P in the vocabulary of agent_keys.py."""
     out = []
+    added = {q["key"] for q in P if q["kind"] == "add"}      # (the agent's own statement on a binding is its FIRST key's: an added key's is none, CC 2.6.1.4, CC 3.3.6)
     for q in P:
         k, nm = q["kind"], tuple(q.get("names", ()))
         base = {"id": q["id"], "by": q["signer"], "names": nm}
         if k == "offer" and q.get("scope") == "owner" and q.get("obj") is not None:
             for o in q.get("to", ())[:1]:
-                out.append(dict(base, kind="bind", agent=q["obj"], owner=o, leaf=q.get("target_kind"), cosign=bool(q.get("cosigned")) or q["signer"] == q["obj"] or q["obj"] in q.get("cosigners", ()), until=q.get("until")))
+                out.append(dict(base, kind="bind", agent=q["obj"], owner=o, leaf=q.get("target_kind"), cosign=bool(q.get("cosigned")) or q["signer"] == q["obj"] or q["obj"] in q.get("cosigners", ())
+                                or ("cosign_added_unread" in MUT and any(c in added for c in (q["signer"],) + tuple(q.get("cosigners", ())))), until=q.get("until")))
         elif k == "offer" and word_of(q) is not None and q.get("scope") in ("registered",) or k == "offer" and q.get("obj") == q["id"] and word_of(q) is not None:
             kinds = word_of(q)[1]
             out.append(dict(base, kind="rec", key=word_of(q)[0], says="agent" if "agent" in kinds else "node" if "node" in kinds else None))
@@ -6924,6 +6926,11 @@ def rep_of(P, k, member=False, room=None, near=None, named=None, seat=None, act=
         finally:
             if "links_read_within" not in MUT: LINKS.pop()
     x = _PERSON_IN[key][1]
+    # IN A PRIVATE ROOM each room key of an agent is a voice of its own, admitted and removed by itself (CC 3.3.6): an added key signs there as itself, and is no
+    # acceptance or act of another key of the agent. MUTATION agent_private_unread: the added key signs as the agent there too
+    if room is not None and x is not None and x != k and "agent_private_unread" not in MUT and any(q["kind"] == "add" for q in P) \
+            and private_room({q["id"]: q for q in P}, room) and agent_of_added(P, k) == x:
+        x = k
     # the VOICE of such a key is the key itself. The BASE is still read by the list (`member`): a seat that key holds in a person's place
     # counts as its person's, one member with the person's own seat, and the person speaks for it under another key. So the key casts
     # no vote of its own for that seat, and its person has one voice, never two (ruled on CIRISConstitution#224: every count by person).
