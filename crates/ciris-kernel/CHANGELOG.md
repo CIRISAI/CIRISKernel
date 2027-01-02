@@ -1,6 +1,6 @@
 # Changelog — ciris-kernel
 
-## [0.21.0] (unreleased)
+## [0.21.0] (2027-01-02)
 
 What the lanes corrected after 0.20.0, and the first answers on Edge's store path. The tables are still pinned to `rc25`; the re-pin to `rc26`
 (#182) is a release of its own. Each rule was read at `rc26`, and where the text does not decide a point the answer is the closed reading nearest
