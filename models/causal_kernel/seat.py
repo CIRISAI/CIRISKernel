@@ -2020,6 +2020,94 @@ def is_agent_key(P, k):
     return "agent" in machine_kinds(P, k)
 
 
+# ---- an agent's ADDED KEYS (AGENT_KEYS.md, K1 to K13; CC 3.3.6) ------------------------------------------------------------------------------
+# The owner of an agent adds a further key of it by one row (kind `add`: agent, key, cls, own, binding, head, until) and ends one by another (kind
+# `evict`: agent, key, tt). Nothing else states a class, so with no `add` among the rows no key is added and nothing below reads anything. The rules are
+# agent_keys.py's (the page's model, checked by check_agent_keys.py); THIS is the one reading the seat readings ask. It maps the rows of P into that model's
+# vocabulary and asks it, so there is one algorithm and one place that says which row is which:
+#   an owner-binding        an offer of scope `owner` over the agent's key, naming its owner in `to`; `cosigned` (the agent's own statement on it, default
+#                           False: the add then waits), `until` (its stated end), `target_kind` (its leaf)
+#   a key record            an offer of scope `registered` that the key signed (word_of: its own word that it is `agent` or `node`)
+#   the binding's end       a withdrawal of the binding
+#   an end of a key         a `revoke` row (key, tt: the rows it holds good), signed by the key or by its owner under a binding the row names
+# MUTATIONS: added_key_unread (_rep reads no add), add_word_unread (an add is no word of its key's kind), agent_person_unread (the owner is read by key,
+# not by person).
+
+def agent_rows(P):
+    """The rows of P in the vocabulary of agent_keys.py."""
+    out = []
+    for q in P:
+        k, nm = q["kind"], tuple(q.get("names", ()))
+        base = {"id": q["id"], "by": q["signer"], "names": nm}
+        if k == "offer" and q.get("scope") == "owner" and q.get("obj") is not None:
+            for o in q.get("to", ())[:1]:
+                out.append(dict(base, kind="bind", agent=q["obj"], owner=o, leaf=q.get("target_kind"), cosign=bool(q.get("cosigned")), until=q.get("until")))
+        elif k == "offer" and word_of(q) is not None and q.get("scope") in ("registered",) or k == "offer" and q.get("obj") == q["id"] and word_of(q) is not None:
+            kinds = word_of(q)[1]
+            out.append(dict(base, kind="rec", key=word_of(q)[0], says="agent" if "agent" in kinds else "node" if "node" in kinds else None))
+        elif k == "withdraw" and q.get("target") is not None:
+            out.append(dict(base, kind="unbind", binding=q["target"], names=nm or (q["target"],)))
+        elif k == "revoke":
+            out.append(dict(base, kind="revoke", key=q["key"], tt=tuple(q.get("tt", ()))))
+        elif k == "add":
+            out.append(dict(base, kind="add", agent=q["agent"], key=q["key"], cls=q.get("cls"), own=bool(q.get("own")), binding=q["binding"], head=q.get("head"),
+                            until=q.get("until")))
+        elif k == "evict":
+            out.append(dict(base, kind="evict", agent=q["agent"], key=q["key"], tt=tuple(q.get("tt", ()))))
+        else:
+            out.append(dict(base, kind="x", at=q.get("at")))
+    return out
+
+
+def _agent_ask(P, rows, person, fn):
+    import agent_keys as AK
+    was, AK.person = AK.person, person
+    try: return fn(AK, AK.Held(rows))
+    finally: AK.person = was
+
+
+def agent_counts(P, x, person=None):
+    """WHOSE a row x signed by a key of an added place is (AGENT_KEYS.md K4 to K8): ("agent", A), ("no",) or ("wait", row). `P`: the rows held, x among them;
+    `person`: the person a key is the device of (default: each key its own)."""
+    rows = agent_rows(P)
+    return _agent_ask(P, rows, person or (lambda k: k), lambda AK, S: AK.counts(S, S.by[x["id"]]))
+
+
+def agent_of_added(P, k):
+    """The agent whose identity key k signs as over the rows of P (the row's own past): a row of k that names every tip of P would count as the agent's, or
+    None. Read by person (K1: the owner signs from any live device)."""
+    by = {q["id"]: q for q in P}
+    named = {n for q in P for n in q.get("names", ())}
+    tips = tuple(sorted(i for i in by if i not in named))
+    probe = {"id": "\0probe", "kind": "x", "signer": k, "names": tips}
+    person = (lambda q: q) if "agent_person_unread" in MUT else (lambda q: person_in(P, q) or q)
+    r = agent_counts(list(P) + [probe], probe, person)
+    return r[1] if r[0] == "agent" else None
+
+
+def agent_keys_at_row(P, a, rid, person=None):
+    """THE KEYS THAT COUNT AS AGENT `a` AT THE ROW `rid` (by the row's own past): the keys whose row at `rid` would be the agent's. Its first key, unless an
+    end of it stands against the row; each added key of it whose add is in the row's past and stands against every end of the add, of the binding it
+    names and of the key, the row held good by each (an end holds a row good that is in its past or that it names in `trusted_through`); an eviction
+    beats a concurrent add; a change of owner silences every one; a key added to two agents, both standing there, is neither's. What a deputy, a duty seat,
+    a consent and a removal that name the agent reach. Everything else asks this."""
+    person = person or ((lambda q: q) if "agent_person_unread" in MUT else (lambda q: person_in(P, q) or q))
+    rows = agent_rows(P)
+    out = set()
+    def fn(AK, S):
+        if rid not in S.by: return None
+        r0 = S.by[rid]
+        try:
+            if AK.by_live_key(S, r0, a): out.add(a)
+            for d in S.of("add", agent=a):
+                S.by[rid] = dict(r0, by=d["key"])
+                if AK.counts(S, S.by[rid]) == ("agent", a): out.add(d["key"])
+        finally: S.by[rid] = r0
+        return None
+    _agent_ask(P, rows, person, fn)
+    return frozenset(out)
+
+
 def founding_entries(r, P=()):
     """A founding record's `duty_holders` entries read by the text (CC 4.5.4 "What the five lines give"): (held, dropped),
     `held` a map from each duty the record names to the keys that hold it (a listed member that signed the record; an
@@ -6868,6 +6956,11 @@ def _listed(P, k):
 
 def _rep(P, k):
     if key_record_ended(P, k) and "revoked_voice_kept" not in MUT: return None     # MUTATION: a revoked key keeps its voice
+    # an agent's ADDED key reads as the agent's identity over the rows of P, which are the row's own past (AGENT_KEYS.md K4 to K8, agent_of_added). Only
+    # where a row of P is an add: no other row states one. MUTATION added_key_unread: none does
+    if "added_key_unread" not in MUT and any(q["kind"] == "add" for q in P):
+        a = agent_of_added(P, k)
+        if a is not None: return a
     # a machine's key (CC 4.5.4: "in no count and in no base of any count"; CC 3.2: "Infrastructure does not vote"; CC 2.6.1.7: never bound under a person) is out
     # before the map: never the voice of the person whose list names it, an agent's or a node's alike. It stays its own key, and is no voice of its
     # own because no count's base holds a machine (a clause one holder's act resolves still reads an agent holder's act). MUTATIONS agent_speaks,
@@ -9031,6 +9124,8 @@ def word_of(q):
     states one, which is the record of its first key; an owner-binding over the key that the key cosigned (in this reference: signed) whose
     `target_kind` is `node` or `agent`, live or ended. Only a row the key itself signed is its word. MUTATIONS typing_signer_unread (any key's row
     over it), binding_kind_unread (a binding's target_kind is not read), any_binding_types (every owner-binding over a key says `agent`)."""
+    if q["kind"] == "add":                              # AGENT_KEYS.md K3: the added key's OWN statement over an occurrence of class `agent` that names it
+        return (q["key"], frozenset({"agent"})) if q.get("cls") == "agent" and q.get("own") and "add_word_unread" not in MUT else None
     if q["kind"] != "offer": return None
     ident = frozenset(q.get("identity") or ()) & NOT_PERSON
     if q.get("obj") == q["id"]:                         # the first record of a list: the record of its first key

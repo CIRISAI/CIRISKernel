@@ -125,11 +125,19 @@ names the agent's identity as both": an add whose occurrence key is the first ke
 begins again under a new first key. What it kept is its owner's `self` content, which the owner gives to the new agent": the former owner's
 record (G7 part 3, question 8) and not a rule about keys.
 
-**The join (not built).** The model is stand-alone. The one place the readings of `seat.py` ask whose a row is, is `rep_of` (and its
-crate twin): `_rep(P, k)` returns `None` for an agent's key today ("KP5: never for its owner") and the key itself for a key with no
-list. An added key that stands in the row's own past (K4 to K8, read over `P`, which already is that past) would return the agent's
-identity there, and `lists_at_row`, `own_key_each`, `statement_voice` and the vote and room readings follow. What it needs first: new
-facts on the row (`SeatRow`: the class an occurrence states, the occurrence key, the identity, whether the owner authored it, the
-binding and first key record it names), a new kind of row in `seat.py`'s tables for the add and for the owner's eviction, and one
-reading of "stands against each end" beside `key_end::counts_by`. Each of these touches the one cached reading every count uses, so it
-wants the full `seat` checks run on it (they go through `grace-sched`), and the build of the crate, before anything else is built on it.
+**The join (model built in `seat.py`; the crate is not).** The stand-alone model's rules above are the page; `seat.py` is the one reading, and
+`check_agent_keys_seat.py` writes every case of `check_agent_keys.py` again in `seat.py`'s rows and requires both to agree (45 cases, and every
+subset of the two-owner world). These functions are now the answer:
+
+| question | function in `seat.py` | what it does |
+|---|---|---|
+| the row kinds | `add` (agent, key, cls, own, binding, head, until) and `evict` (agent, key, tt) | the owner's add and eviction. Nothing else states a class, so with no `add` among the rows nothing below reads anything (K2's default: a row that states no class adds nobody). |
+| the keys that count as agent A at a row | `agent_keys_at_row(P, a, rid)` | the one function: the first key unless an end stands against the row, and each added key whose add counts for a row of it at `rid`. Everything else asks it. |
+| whose a row of an added key is | `agent_counts(P, x)` | `("agent", A)`, `("no",)` or `("wait", row)`, read by `agent_keys.counts` over `agent_rows(P)`. |
+| a key's identity in a row | `_rep(P, k)` (so `rep_of`) | a key with a standing add in `P`, which is the row's own past, reads as the agent's identity (`agent_of_added`); nothing else in `rep_of` changes. `statement_voice` waits for #228. |
+| a key's kind (K3) | `word_of` (so `kinds_in`, `kinds_at`, `kinds_at_in`) | the added key's own statement over a class `agent` row is its word. |
+
+The rules are `agent_keys.py`'s and stay there; `agent_rows` only maps `seat.py`'s rows into that model's (an `owner` offer is a binding,
+with the agent's cosign as `cosigned`; a `registered` offer or a first record is a key record; a withdrawal of a binding is its end), so
+there is one algorithm. The crate (`seat::agent_keys` and the `SeatRow` facts) is not written: it waits on the build result of the earlier
+pieces.

@@ -1,0 +1,113 @@
+#!/usr/bin/env python3
+"""The cases of check_agent_keys.py read through seat.py's functions as well as through the stand-alone model (AGENT_KEYS.md, "At rc26"). Each case's
+rows are written again as seat.py's rows (an `owner` offer, a `registered` key record, a withdrawal, `add`, `evict`, `revoke`) and asked of
+`seat.agent_counts` (whose a row of an added key is) and `seat.agent_keys_at_row` (the keys that count as the agent at a row); both must give the
+stand-alone answer on every case. `seat._rep` (rep_of's key reading) must read a standing added key as the agent's identity over the row's own past."""
+import os, sys
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import check_agent_keys as C  # noqa: E402
+import agent_keys as M  # noqa: E402
+import seat as S  # noqa: E402
+
+PLANTS = ("add_word_unread", "added_key_unread", "agent_person_unread")
+
+
+def seat_rows(rows):
+    """The stand-alone rows in seat.py's vocabulary."""
+    out = []
+    for r in rows:
+        k, nm = r["kind"], tuple(r.get("names", ()))
+        if k == "rec":
+            out.append(S.R(r["id"], "offer", r["by"], nm, to=(r["key"],), scope="registered", obj=r["key"], conf="self", identity=(r["says"],) if r["says"] else ()))
+        elif k == "bind":
+            out.append(S.R(r["id"], "offer", r["by"], nm, to=(r["owner"],), scope="owner", obj=r["agent"], conf="self", target_kind=r["leaf"],
+                           cosigned=r["cosign"], until=r.get("until")))
+        elif k == "unbind":
+            out.append(S.R(r["id"], "withdraw", r["by"], nm, target=r["binding"]))
+        else:
+            out.append(S.R(r["id"], k, r["by"], nm, **{a: b for a, b in r.items() if a not in ("id", "kind", "by", "names")}))
+    return out
+
+
+def asked(rows, who="x", person=None):
+    P = seat_rows(rows)
+    by = {q["id"]: q for q in P}
+    return S.agent_counts(P, by[who], person or ((lambda k: k) if "agent_person_unread" in S.MUT else M.person))
+
+
+def keys_at(rows, who="x", a="a", person=None):
+    P = seat_rows(rows)
+    person = person or ((lambda k: k) if "agent_person_unread" in S.MUT else M.person)
+    return S.agent_keys_at_row(P, a, who, person)
+
+
+def problems():
+    bad = []
+    both = [(n, r, w) for n, r, w, _ in C.CASES] + [(n, r, wt) for n, r, wt, _ in C.TWO]
+    for name, rows, want in both:
+        got = asked(rows)
+        if got != want: bad.append((name, "seat.agent_counts", got, want))
+        if any(r["id"] == "x" for r in rows) and any(r["kind"] == "x" and r["id"] == "x" for r in rows):
+            got = "k" in keys_at(rows) if not any(r["id"] == "xz" for r in rows) else None
+            if got is not None and got != (want == C.A): bad.append((name, "seat.agent_keys_at_row", got, want == C.A))
+    for name, rows, wt, wz in C.TWO:
+        got = asked(rows, "xz")
+        if got != wz: bad.append((name, "seat.agent_counts kz", got, wz))
+        got = "kz" in keys_at(rows, "xz")
+        if got != (wz == C.A): bad.append((name, "seat.agent_keys_at_row kz", got, wz == C.A))
+    return bad
+
+
+def rep_cases():
+    """_rep over the rows of a row's own past: a standing added key reads as the agent; a key no add names reads as itself or nobody as before."""
+    bad = []
+    rows = seat_rows(C.BASE + [C.x("x", "d")])
+    past = [q for q in rows if q["id"] in ("ra", "t", "d")]
+    if S._rep(past, "k") != "a": bad.append(("_rep of a standing added key", S._rep(past, "k"), "a"))
+    if S._rep([q for q in rows if q["id"] in ("ra", "t")], "k") == "a": bad.append(("_rep with no add in the past", "a", "not a"))
+    ended = seat_rows(C.BASE + [C.unbind("ub", "o", "t", "d")])
+    if S._rep(ended, "k") == "a": bad.append(("_rep after the binding's end", "a", "not a"))
+    # every subset of the two-owner world: seat.py's answer is the stand-alone model's, for the owner's row and the other side's
+    allr, n = C.WORLD + [C.OWN, C.RIVAL, C.SELF], 0
+    for m in range(1 << len(allr)):
+        rows = [r for i, r in enumerate(allr) if m >> i & 1]
+        ids = {r["id"] for r in rows}
+        for who in ("x", "xz"):
+            if who in ids:
+                want = C.asked(rows, who)
+                got = asked(rows, who)
+                if got != want: bad.append(("two-owner world subset", sorted(ids), who, got, want))
+        n += 1
+    # K3: the added key's own statement over a class `agent` row is its word that it is a machine's key, read by the one kind reading (kinds_in, kinds_at_in)
+    want = {"k": frozenset({"agent"}), "o": frozenset()}
+    for who, w in want.items():
+        got = S.kinds_in(rows, who)
+        if got != w: bad.append(("kind of " + who + " through kinds_in", got, w))
+    got = S.kinds_at_in(rows, "x", "k")
+    if got != want["k"]: bad.append(("kind of k at a row of its own through kinds_at_in", got, want["k"]))
+    other = seat_rows([C.RA, C.T, C.add("d", "o", "t", cls="phone"), C.x("x", "d")])
+    if S.kinds_in(other, "k"): bad.append(("kind of a key added as another class", S.kinds_in(other, "k"), frozenset()))
+    silent = seat_rows([C.RA, C.T, C.add("d", "o", "t", own=False), C.x("x", "d")])
+    if S.kinds_in(silent, "k"): bad.append(("kind of a key that made no statement", S.kinds_in(silent, "k"), frozenset()))
+    return bad
+
+
+def main():
+    bad = problems() + rep_cases()
+    for b in bad[:20]: print("DIFF", b)
+    missed = 0
+    for p in PLANTS:
+        S.MUT.add(p)
+        try: hit = problems() + rep_cases()
+        finally: S.MUT.discard(p)
+        print("  plant %-22s %s" % (p, "caught: " + str(hit[0][0]) if hit else "NOT CAUGHT"))
+        missed += not hit
+    n = len(C.CASES) + len(C.TWO)
+    print("RESULT: %s: %d cases through seat.py and the stand-alone model, %d of %d planted breaks caught"
+          % ("ok" if not bad and not missed else "%d problems" % (len(bad) + missed), n, len(PLANTS) - missed, len(PLANTS)))
+    return 1 if bad or missed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
