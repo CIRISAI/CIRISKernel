@@ -117,6 +117,9 @@ Sources (all under models/):
               a record's declaration, the joiner rule, the live listings, an item and a reply, a viewer's link, a holding claim, the seat, the
               publisher, a leaving; each case as the model answers it (the function, its arguments, the answer). tests/public_rooms.rs replays it
               through public_rooms.
+    file_bytes causal_kernel/check_file_bytes.py (CC 3.1.3.3, CC 3.1.3.4, CC 6.1.5.3; FILE_BYTES.md): whether a file row carries its bytes rightly, the node's own
+              drop of a blob, the receipt this node signs for a held file row, and the held file rows it still owes a pull for; each case's rows,
+              the facts of the host and the answer. tests/file_bytes.rs replays it through blob.
     public_door causal_kernel/check_public_door.py (CIRISConstitution#338, answers 4 and 5; CC 4.4.3.6): where the seat rule asks public_rooms: the joiner rule
               at the admission door (the acceptance of a key on a node with a federation-scope owner-binding, the host's facts of the key), a
               founding record that states private seating and a public reading, a later version that states another subkind; each case's rows, the
@@ -272,6 +275,7 @@ GROUP_CHECKS = {
     "accord_halt.json": ['check_accord_halt'],
     "mesh_config.json": ['check_mesh_config'],
     "public_rooms.json": ['check_public_rooms'],
+    "file_bytes.json": ['check_file_bytes'],
     "public_door.json": ['check_public_door'],
     "key_end_counts.json": ['check_key_view'],
     "acts.json": ['check_acts'],
@@ -2506,6 +2510,8 @@ def main():
     dump("mesh_config.json", under("mesh_config.json", lambda: CMC.fixture()), out)
     import check_public_rooms as CPR
     dump("public_rooms.json", under("public_rooms.json", lambda: CPR.fixture()), out)
+    import check_file_bytes as CFB
+    dump("file_bytes.json", under("file_bytes.json", lambda: CFB.fixture()), out)
     import check_age as CAG
     dump("age.json", under("age.json", lambda: CAG.fixture()), out)
     import check_public_door as CPD
