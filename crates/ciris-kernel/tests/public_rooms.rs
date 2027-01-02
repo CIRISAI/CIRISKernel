@@ -259,13 +259,15 @@ fn answer(fn_name: &str, a: &[J]) -> J {
                     let keys = |_: &String| BTreeSet::new();
                     let person = PersonsOf { voice: &voice, keys: &keys };
                     let p = row.as_ref().map(|r| placed(r, w));
-                    let who = Asker { key: &asker, owner: owner.as_ref(), person: &person };
+                    let seated_ = seated(&roster, &asker, owner.as_ref());
+                    let who = Asker { key: &asker, owner: owner.as_ref(), person: &person, seated: seated_ };
                     let got = ask_row(reading, &room, row.as_ref().zip(p.as_ref()), &who, node_serves.is_ok());
                     if fn_name == "ask_row" {
                         return match got {
                             Read::OnAsk => list(&["read", "on_ask"]),
                             Read::ByAudience => list(&["read", "audience"]),
                             Read::No(why) => list(&["refused", why.as_str()]),
+                            Read::NotHeld => list(&["not_held"]),
                         };
                     }
                     // `may_read` is `ask_row` for a row the node holds

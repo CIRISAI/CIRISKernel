@@ -22,7 +22,9 @@ the function that reads it (route::in_force, seat::live_owner).
 
 Planted breaks (MUT), each must change a case of check_onion.py; the list is PLANTS there.
 """
+import hashlib
 import os
+import struct
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -41,6 +43,25 @@ TIER_LIVENESS = "onion_tier_unavailable_liveness"
 NOT_AN_IDENTITY = "federation_rendezvous_key_not_an_identity"
 FLOOR = 3          # relays dealt to a layer; and answering in a layer (constants.tsv: onion_layer_floor)
 LAYERS = 3
+PERIOD_SECS = 3600   # a period is 3,600 s, counted from 1970-01-01T00:00:00Z
+LAYER_DEAL_TAG = b"ciris:onion:layer-deal:v1"   # 25 bytes
+
+
+def period_of(unix_seconds):
+    """The period of an instant: floor(unix_seconds / 3600). The ONE place for it."""
+    return unix_seconds // (PERIOD_SECS + 1 if "period_secs_off" in MUT else PERIOD_SECS)
+
+
+def rank(key_id, period):
+    """The rank a host states for a relay: SHA-256 over the 25 bytes of the tag, then the key id as UTF-8 bytes, then the period
+    as eight bytes big-endian; the rank is the first eight bytes of the digest read as a big-endian integer (RELAYS.md, R9).
+    The kernel hashes nothing: this is what the host does, so the scene file carries ranks made this way."""
+    h = hashlib.sha256()
+    if "tag_dropped" not in MUT:
+        h.update(LAYER_DEAL_TAG)
+    h.update(key_id.encode("utf-8"))
+    h.update(struct.pack("<Q" if "period_little_endian" in MUT else ">Q", period))
+    return int.from_bytes(h.digest()[:8], "big")
 
 
 def hop_key_valid(hop):
@@ -135,7 +156,7 @@ def relays_now(hop, seat, setting, device):
 
 
 def owner_keeps(group):
-    """The relay of one owner that stays in the deal: the lower stated rank (as built, the text does not say: RELAYS.md Q3).
+    """The relay of one owner that stays in the deal: the lower stated rank (derived by the Constitution's session: RELAYS.md R9).
     Equal ranks: the lower key. The ONE place to change for 'at most one relay per owner'."""
     if "owner_none_kept" in MUT:
         return None
@@ -146,7 +167,7 @@ def owner_keeps(group):
 
 def layer_of(position):
     """The layer of the relay at this position of the ranking: round-robin over the three (as built: the retired model of
-    formal/onion_layers, the only statement of the deal; RELAYS.md Q1). The ONE place to change for the layer deal."""
+    formal/onion_layers; RELAYS.md R9). The ONE place to change for the layer deal."""
     return 0 if "all_layer_zero" in MUT else position % LAYERS
 
 
@@ -176,6 +197,8 @@ def deal(period, listed):
 
 
 def walk(d, sender, aged, answering):
+    """`aged`: the owners old enough, a fact the host states. `constants.tsv` has no row for a least age, so until one exists
+    a host states every owner as old enough; the walk never stops for want of an age (RELAYS.md R10)."""
     out = []
     for l in d["layers"]:
         keep = []

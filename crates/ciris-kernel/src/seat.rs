@@ -2743,12 +2743,38 @@ fn act_author<'a, R: SeatRow, S: CutSpec<R>>(
     pers: &Persons<'_, R>,
     x: &R,
 ) -> Vec<R::Key> {
-    let mut ks = alloc::vec![x.signer().clone()];
+    let mut ks = author_keys(p, law, spec, pers, x, x.signer());
+    // a deputy's act counts under the seat it hangs from (CC 4.5.4), a delegation "attenuates, never expands" (CC 4.5.5): the holder whose seat the act
+    // counts under is apart as the author is, its devices with it (D1, derived by the Constitution's session, 2027-01-02, CIRISConstitution#338; the
+    // steward may overturn it, #328). Where the deputy is a member too, both are apart. `seat.py` `deputy_holder` (`act_author`)
+    if x.under_edge().is_some() {
+        let by: BTreeMap<&R::Id, &R> = p.rows().map(|q| (q.id(), q)).collect();
+        if let Some(h) = deputy_top_signer(law, &by, x) {
+            for k in author_keys(p, law, spec, pers, x, &h) {
+                if !ks.contains(&k) {
+                    ks.push(k);
+                }
+            }
+        }
+    }
+    ks
+}
+
+/// The keys key `k` counts as in the act `x`'s own past: itself, and its person's (the first key and the member key).
+fn author_keys<'a, R: SeatRow, S: CutSpec<R>>(
+    p: &Past<'_, 'a, R>,
+    law: &SeatLaw,
+    spec: &S,
+    pers: &Persons<'_, R>,
+    x: &R,
+    k: &R::Key,
+) -> Vec<R::Key> {
+    let mut ks = alloc::vec![k.clone()];
     if !pers.keys() {
-        for k in person_at_row(p, law, spec, x, x.signer()) {
-            if k != *x.signer() {
-                ks.push(pers.member(&k));
-                ks.push(k);
+        for j in person_at_row(p, law, spec, x, k) {
+            if j != *k {
+                ks.push(pers.member(&j));
+                ks.push(j);
             }
         }
     }
@@ -5156,6 +5182,40 @@ pub(crate) fn public_consent<'r, R: SeatRow + 'r, S: CutSpec<R>>(
     match reads(&record_version(g, true), &[]) {
         Ok(reading) => acceptance_counts(reading, &spec.joiner_nodes(key)) == Acceptance::Counts,
         Err(_) => false,
+    }
+}
+
+/// Why a deputy's act counts for nothing in a public room, besides the reasons of `deputy_act_counts`: the kernel's own word, until the text names one
+/// (D8 of the Constitution's session, 2027-01-02, CIRISConstitution#338, derived: "No sentence says it of a deputy and no token names it. Both are
+/// owed."). `seat.py` `deputy_act_reason`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DeputyKey {
+    /// `deputy_key_unannounced`: the key that signs the act has no occurrence on a node with a live federation-scope owner-binding. "The room's rows are
+    /// served to strangers, and an unannounced joiner's rows could not be" (CC 4.4.3.6) holds of every key that signs a row a public room serves.
+    Unannounced,
+}
+
+impl DeputyKey {
+    /// The token.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            DeputyKey::Unannounced => "deputy_key_unannounced",
+        }
+    }
+}
+
+/// Whether the key that signs a deputy's act is announced where the room is public: [`public_consent`], the one reading the door asks of a joiner's
+/// acceptance, asked of the act's signer (D8, derived). A room that is not public asks nothing of the key. `seat.py` `deputy_act_reason` (`public_consent`).
+pub(crate) fn deputy_key_announced<'r, R: SeatRow + 'r, S: CutSpec<R>>(
+    spec: &S,
+    get: &dyn Fn(&R::Id) -> Option<&'r R>,
+    obj: &ObjOf<R>,
+    key: &R::Key,
+) -> Result<(), DeputyKey> {
+    if public_consent(spec, get, obj, key) {
+        Ok(())
+    } else {
+        Err(DeputyKey::Unannounced)
     }
 }
 
@@ -13402,10 +13462,14 @@ fn members_at_all<R: SeatRow, S: CutSpec<R>>(
     // a row names. The reference is `seat._with_first_records`
     let first_record =
         |q: usize| !void.contains(g.row(q).id()) && hm.get(g.row(q).id()).and_then(|h| g.idx(h)).is_some_and(at);
+    // the window rows of the row's own past that the heads' pasts lack are read with them (`seat.py` `_windows_beside`): an election's
+    // acceptance counts only where the landing that closes its ballot window is held, and the end a seat's own row states closes by a held
+    // row and its landing, an end as a holder's withdrawal is: read in every row that has it in its past, whatever head that row names
+    // (CC 4.5.13; [`seat_end_closed`]). Without them a holder whose seat's stated end had landed in its act's own past still acted
     let read = |q: usize| {
         at(q)
             || first_record(q)
-            || g.row(q).seat_kind() == SeatKind::Withdraw
+            || matches!(g.row(q).seat_kind(), SeatKind::Withdraw | SeatKind::WindowHeld | SeatKind::WindowLanded)
             || acc.contains(g.row(q).id())
             || ans.contains(g.row(q).id())
     };
@@ -15123,6 +15187,16 @@ fn holder_or_deputy<R: SeatRow, S: CutSpec<R>>(
     duty: &str,
     cache: Option<&MembersAt<R>>,
 ) -> bool {
+    // a key whose own revocation is in the act's past speaks for nobody, a holder's as a deputy's (`seat.py` `rep_for_act` reads the end of the key's
+    // record in the act's past; CC 2.4.1.1): the act of a revoked key concludes nothing. The revocation of a moment the act is before spares it
+    if p.rows().any(|e| {
+        e.key_revocation() == Some(r.signer())
+            && e.signer() == r.signer()
+            && p.past(e.id(), r.id())
+            && !e.revocation_spares(r, true)
+    }) {
+        return false;
+    }
     lone_holder(p, law, spec, r.signer(), r.id(), obj, heads, duty, cache)
         || (r.under_edge().is_some() && deputy_act_counts(p, law, spec, r, obj, heads, duty, cache))
 }
@@ -15169,18 +15243,16 @@ pub(crate) fn deputy_act_counts<R: SeatRow, S: CutSpec<R>>(
     };
     let who =
         |k: &R::Key, rid: &R::Id, base: BTreeSet<R::Key>| acts_for_in(p, law, spec, k, rid, obj, &base, false, cache);
+    // in a public room a deputy's act counts only from a key that is announced: "The room's rows are served to strangers, and an unannounced joiner's rows
+    // could not be" (CC 4.4.3.6) holds of every key that signs a row the room serves (D8, derived by the Constitution's session, 2027-01-02,
+    // CIRISConstitution#338: no sentence says it of a deputy and no token names it; the steward may overturn it, #328). The one reading the door uses for a
+    // joiner ([`public_consent`], the host's facts of the key: [`CutSpec::joiner_nodes`]); a room that is not public counts every key.
+    // `deputy_key_unannounced`, the kernel's own word. `seat.py` `deputy_act_reason`
+    if deputy_key_announced(spec, &|i: &R::Id| p.get(i), obj, r.signer()).is_err() {
+        return false; // `deputy_key_unannounced`
+    }
     if !who(r.signer(), r.id(), first.to().iter().cloned().collect()) {
         return false; // `deputy_not_the_signer`
-    }
-    // the deputy's own key is not revoked by itself with the revocation in the act's past: a revoked key speaks for nobody (`seat.py` `rep_for_act`
-    // reads the end of the key's record in the act's past; CC 2.4.1.1). The act of a key whose revocation states a moment it spares stands
-    if p.rows().any(|e| {
-        e.key_revocation() == Some(r.signer())
-            && e.signer() == r.signer()
-            && p.past(e.id(), r.id())
-            && !e.revocation_spares(r, true)
-    }) {
-        return false; // `deputy_key_revoked`
     }
     for (i, e) in chain.iter().enumerate() {
         let accepted = p
@@ -15215,7 +15287,19 @@ pub(crate) fn deputy_act_counts<R: SeatRow, S: CutSpec<R>>(
     // the seat the top edge hangs from is live at the head the act names: its delegator holds the edge's scope there
     let Some(scope) = top.scope() else { return false };
     let holds = members_at_with(p, law, spec, obj, heads, scope.as_ref(), cache);
-    acts_for_in(p, law, spec, top.signer(), r.id(), obj, &holds, false, cache) // else `deputy_under_not_held`
+    if !acts_for_in(p, law, spec, top.signer(), r.id(), obj, &holds, false, cache) {
+        return false; // `deputy_under_not_held`
+    }
+    // an act signed by an AGENT's key (a key that a row in the act's past registers as an agent's) as a deputy is bound by its owner's trace consent, seat or
+    // none (D5 and D2, derived by the Constitution's session, 2027-01-02, CIRISConstitution#338; the steward may overturn them, #328): it concludes only where
+    // the owner's grant is in force for it, read in the act's own past by the one reading ([`crate::agent_consent::acts_under`], asked as a deputy's); where an
+    // owner-binding ended in its past and no grant of a later owner is cited it concludes nothing (`deputy_owner_consent`), the edge itself standing. A
+    // person's key as a deputy is untouched. A host that states no reading ([`CutSpec::deputy_consent`]) reads an agent's deputy act as concluding nothing.
+    // `seat.py` `deputy_agent_consent`
+    if registered_agents(law, p.rows().filter(|q| q.id() != r.id())).contains(r.signer()) {
+        return spec.deputy_consent(p, law).unwrap_or(false);
+    }
+    true
 }
 
 /// The key whose seat a deputy's act `r` stands on: the signer of the top edge of the chain it hangs from (its delegator), where the chain of

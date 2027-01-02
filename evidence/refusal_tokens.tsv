@@ -106,11 +106,11 @@ census_return_recipient_not_seat	concludes_nothing	6.1.9	kernel	missing
 census_share_duplicate_token	concludes_nothing	3.1.3	kernel	missing	causal_kernel/arrival.py:106:g3	
 census_share_index_invalid	refusal	3.1.3	kernel	missing		
 census_share_pair_incomplete	refusal	3.1.3	kernel	missing		
-code_node_key_mismatch	refusal	2.6.8	kernel	link::CodeRefusal::NodeKeyMismatch	causal_kernel/link.py:20; causal_kernel/check_link.py:115:aset	
-code_owner_binding_not_for_node	refusal	2.6.8	kernel	link::CodeRefusal::OwnerBindingNotForNode	causal_kernel/link.py:24; causal_kernel/check_link.py:135:aset	
-code_owner_mismatch	refusal	2.6.8	kernel	link::CodeRefusal::OwnerMismatch	causal_kernel/link.py:23; causal_kernel/check_link.py:132:aset	
-code_route_carries_no_transit_key	refusal	2.6.8	kernel	link::CodeRefusal::RouteCarriesNoTransitKey	causal_kernel/link.py:22; causal_kernel/check_link.py:120:aset	
-code_route_signer_mismatch	refusal	2.6.8	kernel	link::CodeRefusal::RouteSignerMismatch	causal_kernel/link.py:21; causal_kernel/check_link.py:118:aset	
+code_node_key_mismatch	refusal	2.6.8	kernel	link::CodeRefusal::NodeKeyMismatch	causal_kernel/link.py:20; causal_kernel/check_link.py:119:aset	
+code_owner_binding_not_for_node	refusal	2.6.8	kernel	link::CodeRefusal::OwnerBindingNotForNode	causal_kernel/link.py:24; causal_kernel/check_link.py:139:aset	
+code_owner_mismatch	refusal	2.6.8	kernel	link::CodeRefusal::OwnerMismatch	causal_kernel/link.py:23; causal_kernel/check_link.py:136:aset	
+code_route_carries_no_transit_key	refusal	2.6.8	kernel	link::CodeRefusal::RouteCarriesNoTransitKey	causal_kernel/link.py:22; causal_kernel/check_link.py:124:aset	
+code_route_signer_mismatch	refusal	2.6.8	kernel	link::CodeRefusal::RouteSignerMismatch	causal_kernel/link.py:21; causal_kernel/check_link.py:122:aset	
 community_locked	concludes_nothing	4.5.13	kernel	seat::KeepsWhy::CommunityLocked		served for a keeps row (seat::KeepsWhy); the seat rule's own lock refusal (seat::seat_rule_with) still says yes or no only
 conferral_outside_charter_scope	concludes_nothing	4.4.3.19	kernel	missing		
 consent_for_key_not_delegated	refusal	3.4.7	kernel	missing		
@@ -125,8 +125,8 @@ deferral_response_unlicensed	concludes_nothing	3.1.9.3	kernel	missing		the crate
 deferral_response_unseated	concludes_nothing	3.1.9.3	kernel	missing		the crate folds it into identity_amendment_unauthorized (amendment::Why::Unauthorized); the response row's own reason is not served
 delegation_term_required	refusal	2.4.1	kernel	missing		
 deputy_depth_exceeded	concludes_nothing	4.5.5	kernel	untyped seat::deputy_act_counts	causal_kernel/seat.py:2674:deputy_chain	
-deputy_sub_delegation_not_granted	concludes_nothing	4.5.5	kernel	untyped seat::deputy_act_counts	causal_kernel/seat.py:2712:deputy_act_reason	
-deputy_under_not_held	concludes_nothing	4.5.4	kernel	untyped seat::deputy_act_counts	causal_kernel/seat.py:2725:deputy_act_reason	
+deputy_sub_delegation_not_granted	concludes_nothing	4.5.5	kernel	untyped seat::deputy_act_counts	causal_kernel/seat.py:2720:deputy_act_reason	
+deputy_under_not_held	concludes_nothing	4.5.4	kernel	untyped seat::deputy_act_counts	causal_kernel/seat.py:2733:deputy_act_reason	
 dial_hint_malformed	refusal	2.6.1.11	transport			Verify's, not the kernel's: The body of a hint of a known type is bytes of the row, not a rule over signed rows. The kernel is told the row is Invalid.
 duty_acceptance_adult_unstated	concludes_nothing	4.5.4	kernel	seat::OwedWhy::AdultUnstated		
 duty_conferral_counted_required	concludes_nothing	4.5.4	kernel	missing		
@@ -160,7 +160,7 @@ federation_addressed_not_recipient	refusal	2.1	kernel	missing
 federation_community_consensus_protocol_violation	refusal	3.2	kernel	missing		
 federation_delegated_scope_unauthorized	refusal	3.4.7	kernel	missing		
 federation_malformed_row	refusal	2.6.1.8	transport			
-federation_rendezvous_key_not_an_identity	refusal	3.1.4	kernel	string onion::NOT_AN_IDENTITY	causal_kernel/onion.py:41	
+federation_rendezvous_key_not_an_identity	refusal	3.1.4	kernel	string onion::NOT_AN_IDENTITY	causal_kernel/onion.py:43	
 federation_set_semantics_unsorted	detail|refusal	2.6.1.11|2.6.1.2	transport			
 federation_trace_dimension_invalid	refusal	3.4.5	kernel	missing		
 federation_withdraws_not_admitted	refusal	2.4.1.1	kernel	withdraws::Refusal::NotAdmitted	causal_kernel/conferral_end.py:492:refused; causal_kernel/withdraws.py:109	
@@ -251,14 +251,14 @@ key_record_bad_attestation_evidence	refusal	4.2.2.1	kernel	missing
 key_record_bad_pq_custody	refusal	4.2.2.1	kernel	missing		
 key_record_out_of_window	refusal	2.4.1.1	kernel	key_end::WellFormedWhy::OutOfWindow	causal_kernel/key_end.py:87:WF_WHY; causal_kernel/check_token_reasons.py:29:rec	
 key_revocation_no_standing	concludes_nothing	2.4.1.1	kernel	untyped signers::may_sign		signers::Answer is typed now, but its NotTheSigner serves `not_the_signer` for every family; the text's word is for the revocation family only (CC 2.4.1.1)
-kid_not_of_iss	refusal	2.6.1.7	kernel	seat::StatementVoice::KidNotOfIss	causal_kernel/seat.py:6647:statement_voice; causal_kernel/check_key_person.py:1810:author_answer; causal_kernel/check_key_person.py:2478:_ra_cases	
-leaf_vouch_absent	refusal	5.1	kernel	mls::VouchRefusal::Absent	causal_kernel/mls_door.py:59	
-leaf_vouch_ended	refusal	5.1	kernel	mls::VouchRefusal::Ended	causal_kernel/mls_door.py:59	
-leaf_vouch_not_by_member	refusal	5.1	kernel	mls::VouchRefusal::NotByMember	causal_kernel/mls_door.py:60	
-leaf_vouch_other_leaf	refusal	5.1	kernel	mls::VouchRefusal::OtherLeaf	causal_kernel/mls_door.py:59	
-leaf_vouch_other_room	refusal	5.1	kernel	mls::VouchRefusal::OtherRoom	causal_kernel/mls_door.py:59	
-leaf_vouch_presentation_invalid	refusal	5.1	kernel	mls::VouchRefusal::PresentationInvalid	causal_kernel/mls_door.py:59	
-leaf_vouch_suite_retired	refusal	5.1	kernel	mls::VouchRefusal::SuiteRetired	causal_kernel/mls_door.py:60	
+kid_not_of_iss	refusal	2.6.1.7	kernel	seat::StatementVoice::KidNotOfIss	causal_kernel/seat.py:6685:statement_voice; causal_kernel/check_key_person.py:1810:author_answer; causal_kernel/check_key_person.py:2478:_ra_cases	
+leaf_vouch_absent	refusal	5.1	kernel	mls::VouchRefusal::Absent	causal_kernel/mls_door.py:65	
+leaf_vouch_ended	refusal	5.1	kernel	mls::VouchRefusal::Ended	causal_kernel/mls_door.py:65	
+leaf_vouch_not_by_member	refusal	5.1	kernel	mls::VouchRefusal::NotByMember	causal_kernel/mls_door.py:66	
+leaf_vouch_other_leaf	refusal	5.1	kernel	mls::VouchRefusal::OtherLeaf	causal_kernel/mls_door.py:65	
+leaf_vouch_other_room	refusal	5.1	kernel	mls::VouchRefusal::OtherRoom	causal_kernel/mls_door.py:65	
+leaf_vouch_presentation_invalid	refusal	5.1	kernel	mls::VouchRefusal::PresentationInvalid	causal_kernel/mls_door.py:65	
+leaf_vouch_suite_retired	refusal	5.1	kernel	mls::VouchRefusal::SuiteRetired	causal_kernel/mls_door.py:66	
 lease_ended	detail	2.7.11	text-only			a detail of another refusal that no code of the crate gives
 legal_hold_lifted	hard_case	3.1.9.4	text-only			a hard case: a record kind the substrate emits, not a refusal
 legal_hold_violation_attempt	hard_case	3.1.9.4	text-only			a hard case: a record kind the substrate emits, not a refusal
@@ -270,18 +270,18 @@ lifts_on_own_end	refusal	2.4.1.1	kernel	untyped seat::removal_in_force
 lineage_head_lags_roster	report	3.2	kernel	missing		
 link_required	refusal	5.3.3.10	transport			
 machine_key_under_person	detail	2.6.1.7	text-only			a detail of another refusal that no code of the crate gives
-membership_acceptance_mismatch	concludes_nothing	3.1.3.2	kernel	seat::Refusal::AcceptanceMismatch#token	causal_kernel/arrival.py:36:membership; causal_kernel/seat.py:8159:family_lone_reason; causal_kernel/seat.py:10103:admission	
-membership_acceptance_unannounced	concludes_nothing	4.4.3.6	kernel	public_rooms::Acceptance::Unannounced	causal_kernel/seat.py:10071:taken_back	
-membership_acceptance_unresolved	hold	3.1.3.2	kernel	seat::Refusal::AcceptanceUnresolved#token	causal_kernel/seat.py:10128:admission; causal_kernel/seat.py:10138:widening_enabled; causal_kernel/seat.py:10178:proposal_state	
-membership_acceptance_withdrawn	concludes_nothing	3.1.3.2	kernel	seat::Refusal::AcceptanceWithdrawn#token	causal_kernel/seat.py:8151:family_lone_reason; causal_kernel/seat.py:10114:admission; causal_kernel/check_family_lone_admit.py:172:case	
+membership_acceptance_mismatch	concludes_nothing	3.1.3.2	kernel	seat::Refusal::AcceptanceMismatch#token	causal_kernel/arrival.py:36:membership; causal_kernel/seat.py:8210:family_lone_reason; causal_kernel/seat.py:10154:admission	
+membership_acceptance_unannounced	concludes_nothing	4.4.3.6	kernel	public_rooms::Acceptance::Unannounced	causal_kernel/seat.py:10122:taken_back	
+membership_acceptance_unresolved	hold	3.1.3.2	kernel	seat::Refusal::AcceptanceUnresolved#token	causal_kernel/seat.py:10179:admission; causal_kernel/seat.py:10189:widening_enabled; causal_kernel/seat.py:10229:proposal_state	
+membership_acceptance_withdrawn	concludes_nothing	3.1.3.2	kernel	seat::Refusal::AcceptanceWithdrawn#token	causal_kernel/seat.py:8202:family_lone_reason; causal_kernel/seat.py:10165:admission; causal_kernel/check_family_lone_admit.py:172:case	
 membership_binding_ack_unresolved	hold	4.5.5	kernel	missing		
-membership_declined	concludes_nothing	3.1.3.2	kernel	seat::Refusal::Declined#token	causal_kernel/arrival.py:38:membership; causal_kernel/seat.py:8150:family_lone_reason; causal_kernel/seat.py:10114:admission	
+membership_declined	concludes_nothing	3.1.3.2	kernel	seat::Refusal::Declined#token	causal_kernel/arrival.py:38:membership; causal_kernel/seat.py:8201:family_lone_reason; causal_kernel/seat.py:10165:admission	
 membership_founding_member_unsigned	concludes_nothing	4.5.4	kernel	untyped seat::lone_founding		
 membership_not_a_community	refusal	3.1.3.2	kernel	public_rooms::DeclarationRefusal::NotACommunity	causal_kernel/public_rooms.py:55	
 membership_private_refused	refusal	3.1.3.2	kernel	public_rooms::DeclarationRefusal::PrivateRefused; seat::FoundingRefusal::MembershipPrivateRefused#token	causal_kernel/public_rooms.py:54; causal_kernel/seat.py:2089:founding_refusal; causal_kernel/check_public_door.py:144:legacy	
-membership_proposal_expired	concludes_nothing	3.1.3.2	kernel	seat::Refusal::ProposalExpired#token	causal_kernel/seat.py:8152:family_lone_reason; causal_kernel/seat.py:10116:admission; causal_kernel/check_family_lone_admit.py:177:case	
-membership_proposal_unresolved	hold	3.1.3.2	kernel	seat::Refusal::ProposalUnresolved#token	causal_kernel/seat.py:10105:admission; causal_kernel/check_public_door.py:238:problems	
-membership_reply_conflict	concludes_nothing	3.1.3.2	kernel	seat::Refusal::ReplyConflict#token	causal_kernel/arrival.py:32:membership; causal_kernel/seat.py:10115:admission; causal_kernel/check_family_lone_admit.py:169:case	
+membership_proposal_expired	concludes_nothing	3.1.3.2	kernel	seat::Refusal::ProposalExpired#token	causal_kernel/seat.py:8203:family_lone_reason; causal_kernel/seat.py:10167:admission; causal_kernel/check_family_lone_admit.py:177:case	
+membership_proposal_unresolved	hold	3.1.3.2	kernel	seat::Refusal::ProposalUnresolved#token	causal_kernel/seat.py:10156:admission; causal_kernel/check_public_door.py:238:problems	
+membership_reply_conflict	concludes_nothing	3.1.3.2	kernel	seat::Refusal::ReplyConflict#token	causal_kernel/arrival.py:32:membership; causal_kernel/seat.py:10166:admission; causal_kernel/check_family_lone_admit.py:169:case	
 membership_room_key_ended	concludes_nothing	3.1.3.2	kernel	untyped seat::room_key_ended		
 membership_supersede_cannot_add	concludes_nothing	3.1.3.2	kernel	missing		
 missing_encryption_pubkeys	detail	3.4.4	text-only			a detail of another refusal that no code of the crate gives
@@ -292,17 +292,17 @@ namespace_family_unregistered	refusal	3.1.7	kernel	missing
 namespace_private_use_not_federatable	refusal	3.1.7	kernel	missing		
 namespace_vocab_value_unregistered	refusal	3.1.7	transport			Verify's, not the kernel's: The closed set is read from the registry row, not from a signed row; the crate pins only the family tables (plus a few closed words such as RoomProtocol).
 no_file_row	refusal	3.1.3.3	kernel	blob::Refusal::NoFileRow	causal_kernel/blob.py:353:may_offer; causal_kernel/check_blob.py:116:inst	
-no_row	detail	2.7.11	text-only		causal_kernel/seat.py:10634:law_from_tables	a detail of another refusal that no code of the crate gives
+no_row	detail	2.7.11	text-only		causal_kernel/seat.py:10685:law_from_tables	a detail of another refusal that no code of the crate gives
 not_implemented	detail	2.6.1.13	kernel	suites::Why::NotImplemented#name	trust_root/root.py:174:suite_door; trust_root/check_root_suites.py:130:sets	
 not_in_force	detail	2.6.1.13	kernel	suites::Why::NotInForce#name	trust_root/root.py:174:suite_door; trust_root/check_root_suites.py:132:sets	
 novel_context	hard_case	3.1.9.4	text-only			a hard case: a record kind the substrate emits, not a refusal
 occurrence_mixes_person_and_machine	concludes_nothing	3.3.6	kernel	missing		
 occurrence_transport_not_node	refusal	3.3.6.2	kernel	missing		
 onion_cover_not_final	refusal	5.4.6	transport			
-onion_hop_ml_kem_768_reuse	refusal	3.3.6.2	kernel	onion::HopKeyRefusal::MlKem768Reuse	causal_kernel/onion.py:35	
-onion_hop_x25519_reuse	refusal	3.3.6.2	kernel	onion::HopKeyRefusal::X25519Reuse	causal_kernel/onion.py:36	
-onion_tier_unavailable_floor	report	5.4.6	kernel	onion::Unavailable::Floor	causal_kernel/onion.py:39	the relays of the Anonymous Tier are a kernel answer since the relays lane (Edge's ask): which seat is reported and whether the tier is available are rules over signed rows (CC 5.4.6)
-onion_tier_unavailable_liveness	report	5.4.6	kernel	onion::Unavailable::Liveness	causal_kernel/onion.py:40	the relays of the Anonymous Tier are a kernel answer since the relays lane (Edge's ask): which seat is reported and whether the tier is available are rules over signed rows (CC 5.4.6)
+onion_hop_ml_kem_768_reuse	refusal	3.3.6.2	kernel	onion::HopKeyRefusal::MlKem768Reuse	causal_kernel/onion.py:37	
+onion_hop_x25519_reuse	refusal	3.3.6.2	kernel	onion::HopKeyRefusal::X25519Reuse	causal_kernel/onion.py:38	
+onion_tier_unavailable_floor	report	5.4.6	kernel	onion::Unavailable::Floor	causal_kernel/onion.py:41	the relays of the Anonymous Tier are a kernel answer since the relays lane (Edge's ask): which seat is reported and whether the tier is available are rules over signed rows (CC 5.4.6)
+onion_tier_unavailable_liveness	report	5.4.6	kernel	onion::Unavailable::Liveness	causal_kernel/onion.py:42	the relays of the Anonymous Tier are a kernel answer since the relays lane (Edge's ask): which seat is reported and whether the tier is available are rules over signed rows (CC 5.4.6)
 own_receipt_pending	hold	3.1.3.3	kernel	blob::Pending::OwnReceipt	causal_kernel/blob.py:12; causal_kernel/blob.py:368:receipt; causal_kernel/blob.py:444:may_receive	
 owner_binding_not_an_affiliation	concludes_nothing	3.2	kernel	standing::Detail::NotAnAffiliation	causal_kernel/check_conferral_two.py:249:owner_of_acceptance; causal_kernel/check_conferral_two.py:660:_bh	
 owner_binding_other_key	concludes_nothing	3.1.2.1	kernel	manifest::Token::OwnerBindingOtherKey; manifest::OwnerOf::OtherKey; standing::Nobody::OwnerBindingOtherKey	causal_kernel/manifest.py:88; causal_kernel/manifest.py:115:grant_end; causal_kernel/manifest.py:496:grant_lines	
@@ -358,9 +358,9 @@ seal_v1_refused	refusal	5.3.3.10	transport
 seat_dial_hints_missing	detail	2.6.1.11	text-only			a detail of another refusal that no code of the crate gives
 seat_not_node	detail	2.6.1.11	text-only			a detail of another refusal that no code of the crate gives
 seat_not_withdrawable_by_conferrer	concludes_nothing	4.5.4	kernel	missing		
-seat_opted_out	detail|report	2.6.1.11|3.3.6.2	kernel	onion::SeatReport::OptedOut	causal_kernel/onion.py:37	
+seat_opted_out	detail|report	2.6.1.11|3.3.6.2	kernel	onion::SeatReport::OptedOut	causal_kernel/onion.py:39	
 seat_record_ended	detail	2.6.1.11	text-only			a detail of another refusal that no code of the crate gives
-seat_without_hop_key	report	5.4.6	kernel	onion::SeatReport::WithoutHopKey	causal_kernel/onion.py:38	the relays of the Anonymous Tier are a kernel answer since the relays lane (Edge's ask): which seat is reported and whether the tier is available are rules over signed rows (CC 5.4.6)
+seat_without_hop_key	report	5.4.6	kernel	onion::SeatReport::WithoutHopKey	causal_kernel/onion.py:40	the relays of the Anonymous Tier are a kernel answer since the relays lane (Edge's ask): which seat is reported and whether the tier is available are rules over signed rows (CC 5.4.6)
 sender_no_receipt	refusal	3.1.3.3	kernel	blob::Refusal::SenderNoReceipt	causal_kernel/blob.py:444:may_receive; causal_kernel/check_blob.py:141:inst	
 sender_receipt_pending	hold	3.1.3.3	kernel	missing		
 serve_seat_owner_unannounced	refusal	5.4.6	kernel	mailbox::Refusal::SeatOwnerUnannounced	causal_kernel/mailbox.py:18; causal_kernel/check_mailbox.py:73:WAIT	

@@ -111,7 +111,7 @@ shard_set models_b \
   agent refpeer inforce roomkeys actsperson quarantine rootseed check elrows dutyseat nodeclaims rosters \
   acts reports namedrows route lockshort charter key_kind fork winperson devlist manifrows deleg recall \
   manifends claims m_family_lone_admit m_half_binding m_kept m_key_grant m_location m_mls m_moderation \
-  m_owner_lane seatend lockwin dutyadult countvoice deputyact stepdown takedownreach actinforce mls_ended agentdeputy mls_door
+  m_owner_lane seatend lockwin dutyadult countvoice deputyact stepdown takedownreach actinforce mls_ended agentdeputy mls_door agentholder
 # models_c: the old steps took 2636 s on the runner (44 min), in many short steps; the 8 m_* steps are new: on the build
 # box each took under 6 s. The whole shard took 31 minutes with 0.18.0. 0.19.0 adds four: keyinroom (3 min on the build box),
 # worlds (6 min: every room of up to three events) and two short ones.
@@ -237,6 +237,7 @@ step "check_duty_adult (a person's acceptance of a duty seat states adult; the a
 step "check_counted_voice (a met count is final against its members)" countvoice python3 -I models/causal_kernel/check_counted_voice.py
 step "check_deputy_act (a deputy's act counts under its seat)" deputyact python3 -I models/causal_kernel/check_deputy_act.py
 step "check_agent_deputy (an agent as a moderator's deputy: an ordinary, a private and a public room)" agentdeputy python3 -I models/causal_kernel/check_agent_deputy.py
+step "check_agent_holder (an agent's key as a holder of a duty seat: an ordinary, a private and a public room)" agentholder python3 -I models/causal_kernel/check_agent_holder.py
 step "check_stepdown (a second guardian steps down)" stepdown python3 -I models/causal_kernel/check_stepdown.py
 step "check_lock_worlds (ordinary rosters, locked)" lockwld python3 -I models/causal_kernel/check_lock_worlds.py
 step "poll_count (the count of a choice)"  pollcount python3 -I models/causal_kernel/poll_count.py

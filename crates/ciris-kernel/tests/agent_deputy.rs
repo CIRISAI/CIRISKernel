@@ -15,7 +15,7 @@ use ciris_kernel::seat::{self, seat_rule, Obj, SeatLaw, Seats};
 use ciris_kernel::window::{self, WindowSpec};
 use ciris_kernel::withdraws;
 use common::*;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 fn node(n: &J) -> JoinerNode {
     JoinerNode {
@@ -34,7 +34,12 @@ fn node(n: &J) -> JoinerNode {
 
 #[test]
 fn an_agent_is_a_moderators_deputy() {
-    let fx = fixture("agent_deputy.json");
+    replay("agent_deputy.json", "an agent as a moderator's deputy (check_agent_deputy.py)");
+}
+
+/// The cases of fixture `file`, each in three arrival orders; `what` is the line the run reports.
+pub fn replay(file: &str, what: &str) {
+    let fx = fixture(file);
     let mut law: SeatLaw = seat_law(&fx);
     // the model reads these worlds with the early close off (an election here is never decided early)
     law.early_close = seat::EarlyClose::Off;
@@ -65,7 +70,7 @@ fn an_agent_is_a_moderators_deputy() {
                 }
                 _ => {}
             }
-            let spec = DictCut;
+            let spec = ElectCut;
             let c = conclude(
                 kept(&rs, |_| true),
                 |p| window::rule(p, &table, &law, &spec).unwrap_or_else(|| seat_rule(p, &law, &spec, &|_| true)),
@@ -143,7 +148,9 @@ fn an_agent_is_a_moderators_deputy() {
                         cmp(got == want.b(), format!("{} on the roster: crate {got}", a[1].s()));
                     }
                     "locked" => {
-                        let got = q.holders("duty", &room, None).is_empty();
+                        // the kernel's own answer (`seat.py` `room_locked`: no person holds a duty, and an agent's key holds none as a
+                        // person), asked as a host asks it: nothing is worked out here from the holders
+                        let got = seat::room_locked_in(&c, &law, &spec, &room, &BTreeSet::new());
                         cmp(got == want.b(), format!("the room is locked: crate {got}"));
                     }
                     k => panic!("an ask {k}"),
@@ -152,7 +159,44 @@ fn an_agent_is_a_moderators_deputy() {
         }
     }
     JOINER_NODES.with(|m| m.borrow_mut().clear());
-    report("an agent as a moderator's deputy (check_agent_deputy.py)", cases, bad);
+    report(what, cases, bad);
     assert!(cases >= 1000);
     assert_eq!(bad, 0);
+}
+
+/// A host that states no reading of an agent's consent ([`ciris_kernel::cut::CutSpec::deputy_consent`], default `None`) reads an agent's deputy act as
+/// concluding nothing (no default is permissive: D5), and a person's key as a deputy never asks it. Case A03 (an agent, no seat, an act under M's edge that cites
+/// its owner's grant) under `DictCut`, which states none: the act concludes nothing; under `ElectCut`, which asks the one reading: it concludes.
+#[test]
+fn a_host_that_states_no_consent_reads_an_agents_deputy_act_as_nothing() {
+    let fx = fixture("agent_deputy.json");
+    let mut law: SeatLaw = seat_law(&fx);
+    law.early_close = seat::EarlyClose::Off;
+    let windows = windows_of(fixture("seat.json").at("windows"));
+    let table = |w: &String| windows.get(w).cloned();
+    let case = fx.at("cases").arr().iter().find(|c| c.at("id").s() == "A03").expect("case A03");
+    let refs: BTreeMap<String, String> =
+        case.at("refs").obj().iter().map(|(k, v)| (k.clone(), v.s().to_string())).collect();
+    let rows = rows_with_refs(case.at("rows").arr(), &refs);
+    let said = |spec: &dyn Fn(&[TRow]) -> bool| spec(&rows);
+    let under_dict = said(&|rs: &[TRow]| {
+        let spec = DictCut;
+        let c = conclude(
+            kept(rs, |_| true),
+            |p| window::rule(p, &table, &law, &spec).unwrap_or_else(|| seat_rule(p, &law, &spec, &|_| true)),
+            None,
+        );
+        c.g.idx(&"a".to_string()).is_some_and(|i| c.concluded(i))
+    });
+    let under_elect = said(&|rs: &[TRow]| {
+        let spec = ElectCut;
+        let c = conclude(
+            kept(rs, |_| true),
+            |p| window::rule(p, &table, &law, &spec).unwrap_or_else(|| seat_rule(p, &law, &spec, &|_| true)),
+            None,
+        );
+        c.g.idx(&"a".to_string()).is_some_and(|i| c.concluded(i))
+    });
+    assert!(!under_dict, "a host that states no consent reading: the agent's deputy act concludes nothing");
+    assert!(under_elect, "a host that asks the one reading: the act counts under its owner's grant");
 }
