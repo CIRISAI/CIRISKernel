@@ -600,7 +600,7 @@ pub fn agent_owner_at_row<R: SeatRow>(
             return None;
         }
         let bid = *owners.values().next()?.iter().min()?;
-        let Some((_, owner, _, _, _)) = s.bind(bid) else { return None };
+        let (_, owner, _, _, _) = s.bind(bid)?;
         return Some((owner.clone(), !s.unbinds(bid, owner).is_empty()));
     }
     None
