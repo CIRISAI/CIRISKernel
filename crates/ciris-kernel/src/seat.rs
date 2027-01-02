@@ -7064,7 +7064,7 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
     pub fn stale(&self) -> &BTreeSet<usize> {
         &self.stale
     }
-    /// The counted rows that one person's key alone met and an end of that key does not reach ([`single_acts_void`]; R3d of `PERSONS_AND_DEVICES.md`),
+    /// The counted rows that one person's key alone met and an end of that key does not reach (`single_acts_void`; R3d of `PERSONS_AND_DEVICES.md`),
     /// for this reader: no authority, and in [`Seats::stale`] with the rows built on them.
     pub fn single(&self) -> &BTreeSet<usize> {
         &self.single
@@ -10485,11 +10485,22 @@ fn single_key_keeps<R: SeatRow, S: CutSpec<R>>(
     !all.is_empty() && !revoked_unreached && act_signs_in(c, law, spec, at, k, false, Some(kept), cache) == all
 }
 
+/// The sorts of count the single act reads (CC 2.6.1.7), as [`single_kind`] names them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum SingleKind {
+    Admission,
+    Removal,
+    Record,
+    Dissolve,
+    Duty,
+    Officer,
+}
+
 /// What sort of count row `q` is, for the single act (CC 2.6.1.7; the Constitution session's answers of 2027-01-01 on issue #226, answers 0 and 4), or `None`
 /// for a row that is none: `admission`, `removal`, `record` (a change of the room's policy), `dissolve`, `duty` (a conferral or withdrawal) or `officer` (an act
 /// of an affiliation). Not one: a founding record (no count is taken at founding), a row of a person's own list or a voice's list of room keys (each key is
 /// a voice there), an election's acceptance, a lift, and a moderator's lone removal of an agent's key. The Python twin is `seat.single_kind`.
-fn single_kind<R: SeatRow>(law: &SeatLaw, by: &BTreeMap<&R::Id, &R>, q: &R) -> Option<&'static str> {
+fn single_kind<R: SeatRow>(law: &SeatLaw, by: &BTreeMap<&R::Id, &R>, q: &R) -> Option<SingleKind> {
     let sk = q.seat_kind();
     if sk != SeatKind::Offer && sk != SeatKind::Unseat {
         return None;
@@ -10512,17 +10523,17 @@ fn single_kind<R: SeatRow>(law: &SeatLaw, by: &BTreeMap<&R::Id, &R>, q: &R) -> O
     }
     let decl = declared::<R>(by, &obj);
     Some(if kd == CommunityKind::Affiliation {
-        "officer"
+        SingleKind::Officer
     } else if is_dissolve(q) {
-        "dissolve"
+        SingleKind::Dissolve
     } else if scope == Some("record") {
-        "record"
+        SingleKind::Record
     } else if sk == SeatKind::Unseat {
-        "removal"
+        SingleKind::Removal
     } else if scope.is_some_and(|s| law.is_duty(s, &decl)) || q.counted().is_some_and(|w| w.as_ref() == "duty") {
-        "duty"
+        SingleKind::Duty
     } else {
-        "admission"
+        SingleKind::Admission
     })
 }
 
@@ -10552,7 +10563,7 @@ fn count_person_keys<R: SeatRow, S: CutSpec<R>>(
         vs.retain(|k| !r.to().contains(k));
     }
     // (no key of the count has an end held: the row is no single act, and the persons of its past are not read)
-    if !vs.iter().any(|k| ended(k)) {
+    if !vs.iter().any(ended) {
         return out;
     }
     let rows: Vec<&R> = p.rows().collect();
@@ -12657,7 +12668,7 @@ impl<'r, R: SeatRow + 'r> Persons<'r, R> {
     /// occurrence row its proof of possession MUST be so signed, and its own revocation of itself MAY be. "A producer MUST NOT sign any other statement under such a key's
     /// own reference. A reader that holds one reads it as it reads a statement of the key signed as the identity. Where the key had an identity of its own before it was
     /// bound, what it signs under that identity speaks for that identity alone. It gives no authority in anything the person has a seat in." (CC 2.6.1.7; issue #228.) So it is
-    /// read by THE SAME function as a row of a room that names its signing key ([`lists_at_row`] through [`Persons::voice_naming`]): by the key's own record in the row's past,
+    /// read by THE SAME function as a row of a room that names its signing key (`lists_at_row` through `Persons::voice_naming`): by the key's own record in the row's past,
     /// a list that names it there, a record only held, a list only held. [`StatementVoice::SeatedKeySignsAsItself`] is what is left: a key that two other persons' lists have,
     /// signing under its own reference. Whether an occurrence binds the key is read in that row's own causal past: `self` is built over the statement row's past, the row
     /// included. A revoked key, an agent's key and an evicted first key have no voice whatever `iss`. The reference is `seat.statement_voice`.
