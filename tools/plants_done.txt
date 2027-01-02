@@ -1,0 +1,164 @@
+E7 read from any standing now
+a record whose end is its own instant is kept
+a remover seated again revives its removal
+a targeted row names keys off the roster
+acts by person: a lone removal stands under its signer own seat alone
+acts by person: the removal of a key that speaks for nobody stands
+added back: a Commit's vouch is no leaf once any eviction of its device is held
+agent deputy: a deputy's act opens no window
+agent removal: a family's receipts are the duty holders' alone (family_receipt_unread)
+an acceptance edge admits every class
+an edge row's malformed classes are admitted
+at tips a duty seat does not follow the folded roster
+blob: a small file is asked as a blob
+closure: rows are asked once, in the order given (closure_once)
+config: an owner's row naming no owner-binding as its head counts
+config: an owner's row naming only another row than its bindings is read as headed
+deputy: the holder is not apart in the members' check (deputy_holder_counted)
+disclosure set: a row whose set is held wants one (ds_has_unread)
+erasure: a dropped row offered again is kept
+erasure: a purge tombstone of the statement plane does not drop the row when offered again
+erasure: a row with no bytes is answered keep without bytes
+erasure: a tombstone of the bytes plane drops the whole row when offered again
+erasure: a withdrawal that cuts the bytes is unread when the row is offered again
+erasure: a withdrawal that drops nothing cuts the bytes when the row is offered again
+erasure: only a file row is dropped when offered again (files_only)
+erasure: the signer's own node is dropped by its withdrawal when the row is offered again
+file bytes: a row withdrawn, taken down or lapsed signs no none
+file bytes: on an equal instant the here wins
+file bytes: the budget is unread
+first frame: the halts are ordered by id, not by ancestry (fr_halt_by_id)
+grants owed: a due rotation is not the reason
+grants owed: a key asked twice is answered twice
+grants owed: a key reached in another voice counts as the voice holding it
+grants owed: a key that is not of the voice is asked
+grants owed: a key whose row waits is owed again
+grants owed: a minter with no epoch key is asked anyway
+grants owed: a new member is granted every earlier epoch
+grants owed: a rotation is never due
+grants owed: a voice that is not seated is any voice
+grants owed: a waiting key is said to hold
+grants owed: a waiting row is not named
+grants owed: an epoch a key holds is granted again
+grants owed: an epoch past the window is granted
+grants owed: retain ages epochs out
+grants owed: the current epoch is not named
+grants owed: the current epoch is owed though a rotation is due
+grants owed: the current epoch is owed to nobody but a holder
+grants owed: the current epoch is read from any signer
+grants owed: the epochs of an answer descend
+grants owed: the keys are answered in the order asked
+grants owed: the minter's own key is owed its epochs
+grants owed: the window counts from the last row of the mint
+hop key: a reused first half is not read (ml_kem_ignored)
+invitation expiry: a proposal with an end or an instant unstated is valid (expiry_required_unread, asserted_missing_valid)
+invitation expiry: an end more than 30 days after the instant is valid (expiry_cap_unread)
+keeps: one voice remaining is held to the community's floor of two
+key grant: a device of a person who is not seated may mint
+key grant: only a key the roster holds may mint
+key_grant: the voice is not read at the roster
+link: a key record waits on its own key's records (self_record_cycle)
+link: a node answers for no key of its own (same_key_unread)
+link: a refusal that waits is read as standing (refusal_wait_unread)
+link: a voice signed by a third key passes (voice_signer_unread)
+link: the route row's signer is not read (route_signer_unread)
+list memo: a landing is kept without the rows it is judged in
+mailbox: M4 a node with no occurrence row is not always-on (class_default_phone)
+mailbox: M5 a consent not yet held is a no (wait_read_as_no)
+mailbox: M9 a stranger hands in a scoped body (stranger_body)
+manifest adapter: the grant's count is not read
+manifest: a short count is a met count
+manifest: voices not in force read as scope not in force
+mls commit: a KeyPackage is spent by a Commit that does not stand
+mls commit: a call key from a held Commit that does not stand
+mls ended: a Commit of a call realises the end in the room's group
+mls ended: a Commit that names its own sender's end and no return stands
+mls ended: a stale Commit falls though nobody has realised the end
+mls ended: a stale Commit realises the end of another leaf
+mls ended: a waiting Commit is a head
+mls ended: a withdrawal of the vouch for another room is an end here
+mls ended: an ask is answered by a Commit that is out
+mls ended: an end in the Commit's own past makes it stale too
+mls ended: settled asks a realiser of every end the Commit lacks
+mls ended: the ends are not read (as shipped up to 0.16.0)
+mls ended: the line of a reader's start is read on below it
+mls ended: the revocation of a device's key is no end of its leaf
+mls ended: the sender's seat is read at the head the Commit names
+mls ended: the withdrawal of a vouch is no end of its leaf
+mls ended: what is built on a Commit that is out stands
+mls ended: what is built on a waiting Commit stands
+mls m13': an answer counts only in C's past
+mls m13': an own row does not answer the ask
+mls: a member not seated at the head keeps its leaves
+mls: a node key is a leaf
+mls: a vouch under a key that is not the member's counts
+moves unasked: a serve seat is narrowed too (mv_seat_narrowed)
+node claims: a device's withdrawal of a binding ends it only if it is the author
+node claims: the owner's revocation of the node key reads the link in the revocation's own past alone
+onion exit: a pseudonym key offered as an identity is kept (pseudonym_allowed)
+onion guards: the sender is its own guard (guard_sender)
+onion now: the owner's on does not override a phone (setting_on_phone)
+onion period: the tag of the layer deal is another word (tag_dropped)
+onion placed: a seat's marker is not read (seat_marker_ok)
+owed: a first key with its pair row is owed none
+owed: a first key with no pair row is owed an occurrence
+owed: a half-voiced occurrence is owed again
+owed: an occurrence held for another contact counts
+owed: an occurrence held for another device counts
+owed: an occurrence omits the device's own voice
+owed: one key of a voice only is asked
+owed: the binding cited is the greatest
+owed: the device list is not carried
+owed: the devices are taken in the order stated
+owed: the occurrences are not carried
+public rooms: any asker is told a member's node holds no such row (unseated_told_not_held)
+public seat: any adult entry held lets the person in, whatever the reading (seat_any_adult_entry)
+release_concurrent_kept: an end concurrent with a release does not cut it
+removal audience: a withdrawal of an answer is not owed
+required row: a row off the key plane is required (rr_off_plane)
+root: a count not met on a predecessor is Invalid
+root: a withdrawal at a head not held counts nothing
+root: a withdrawal at an Invalid head waits
+root: a withdrawal at an unanchored reader counts nothing
+root: a withdrawal whose head count is not met counts nothing
+session: a claim that does not run forward folds
+session: a held_since that is not the claim's place keeps it
+session: a lease of any length folds
+session: a lease of exactly a day is refused
+session: a renewal after the superseded claim ended keeps the place
+session: a renewal by another key keeps the place
+session: a renewal of a row not held is read as a fresh claim
+session: a renewal of a row that concluded nothing folds
+session: a superseded claim stays live after its successor begins
+session: the highest key wins a tie of places
+signers: a capacity score need name no grant
+signers: a capacity score's signer may be its own subject
+signers: a cell_id that is not 15 lower-case hexadecimal characters reads as a cell
+signers: a location proof finer than 7 is admitted
+signers: a root grant at another scope than federation is admitted
+signers: a root grant with no cohort_scope is admitted
+signers: a row that is no capacity family is read as a capacity score
+signers: a row type the ownership verbs do not allow is admitted
+signers: an ownership delegation with another purpose is admitted
+signers: owner_binding outside the ownership family is admitted
+standing: the detail names no group
+the root: a contested join's token unread
+the root: a detail given as the name
+the root: a holder ended gives a receipt toward a settled act
+the root: a receipt by a signer of the act counts
+the root: a recovery grant's resolution unread
+the root: a settled act is one with n - t receipts, not n - t + 1
+the root: a settled act spares nobody
+the root: a settler's target not checked (a dummy target)
+the root: a spent commitment concludes
+the root: an act with no t stated is settled
+the root: owners from every held row (r116 K2)
+the root: recovery commitments unread
+the root: rule 6 does not ask the settled act
+the window rows of a row's own past not read with its heads (a seat's stated end that landed in the act's past)
+the withdrawals of a row's past not read with its heads (H4)
+withdrawal: a row that is no withdrawal is given them too
+withdrawal: a target that was refused gives its names too
+withdrawal: every key it names is allowed
+withdrawal: the withdrawal of the request itself is not owed
+withdrawal: what its target names is not read
