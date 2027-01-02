@@ -693,6 +693,85 @@ impl<'a, R: Row, S: HeldSpec<R>> Held<'a, R, S> {
     }
 }
 
+/// The answer of [`kept_of`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum KeptOf<I> {
+    /// Every parent the row names is stored, and theirs, all the way back: the row is kept.
+    Kept,
+    /// The row waits: the least id, at any depth, that a row of the walk names as a parent and the host has not stored. Rows that name each
+    /// other in a ring are never kept (ids are digests, so stored rows do not): where no id is lacking, the least id of the rows of the walk
+    /// that are not kept.
+    Waits(I),
+    /// The walk would read more than the bound of stored rows: the host waits and says nothing of the row.
+    Bound,
+}
+
+/// Whether row `row` is KEPT over the rows a host has stored (CC 2.7.3, "A row waits for what it names"; `models/causal_kernel/HELD.md`):
+/// every parent it names ([`crate::parents`], the one place that reads what a row waits for) is stored and kept, all the way back. It is
+/// [`Held::holds`] for a store that keeps no bit of its own: over the same rows both give the same answer.
+///
+/// `lookup` gives the stored row with an id, or `None`; it is asked once for each id of the walk. `bound` is the most stored rows the walk
+/// reads, the row itself not counted. Names that are no parents are not walked and not waited for. Whether the row is well formed alone is
+/// the host's door and is not read here.
+///
+/// Cost: one lookup for each id in the row's past, once each, and memory for those ids. A store does better to keep one bit a row from
+/// [`Admitted`] (the rows an admission keeps); this function is for the store that has not. The reference is `held_answer.kept_of`.
+pub fn kept_of<R, B, L>(row: &R, lookup: L, bound: usize) -> KeptOf<R::Id>
+where
+    R: Row,
+    B: core::borrow::Borrow<R>,
+    L: Fn(&R::Id) -> Option<B>,
+{
+    let parents_of = |r: &R| -> Vec<R::Id> {
+        let mut v: Vec<R::Id> = crate::parents(r).cloned().collect();
+        v.sort_unstable();
+        v.dedup();
+        v
+    };
+    let mut seen: BTreeMap<R::Id, Vec<R::Id>> = BTreeMap::new();
+    let mut lacking: BTreeSet<R::Id> = BTreeSet::new();
+    let first = parents_of(row);
+    let mut todo: Vec<R::Id> = first.clone();
+    seen.insert(row.id().clone(), first);
+    let mut read = 0usize;
+    while let Some(n) = todo.pop() {
+        if seen.contains_key(&n) || lacking.contains(&n) {
+            continue;
+        }
+        let Some(r) = lookup(&n) else {
+            lacking.insert(n);
+            continue;
+        };
+        read += 1;
+        if read > bound {
+            return KeptOf::Bound;
+        }
+        let ps = parents_of(r.borrow());
+        todo.extend(ps.iter().cloned());
+        seen.insert(n, ps);
+    }
+    if let Some(least) = lacking.into_iter().next() {
+        return KeptOf::Waits(least);
+    }
+    // no id is lacking: the rows of the walk are kept unless they name each other in a ring (the least fixed point)
+    let mut kept: BTreeSet<&R::Id> = BTreeSet::new();
+    loop {
+        let before = kept.len();
+        for (i, ps) in &seen {
+            if !kept.contains(i) && ps.iter().all(|p| kept.contains(p)) {
+                kept.insert(i);
+            }
+        }
+        if kept.len() == before {
+            break;
+        }
+    }
+    match seen.keys().find(|i| !kept.contains(i)) {
+        Some(i) if !kept.contains(row.id()) => KeptOf::Waits(i.clone()),
+        _ => KeptOf::Kept,
+    }
+}
+
 /// Where a [`Held`] and the whole fold disagreed.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Mismatch<I> {

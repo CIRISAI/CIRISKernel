@@ -18,11 +18,14 @@ trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/crates"
 cp -a "$root/crates/ciris-kernel" "$work/crates/ciris-kernel"
 cp -a "$root/data" "$work/data"
+# tests/refusal_tokens.rs reads evidence/. From 0.21.0 to 0.22.2 the copy had none, so its whole suite failed with no break planted, and a break
+# that no near test caught fell through to the whole suite and was printed as caught.
+cp -a "$root/evidence" "$work/evidence"
 export CARGO_TARGET_DIR="$work/target"
 # no wall-clock bound in this run (tests/seat.rs's chain test): shards run side by side on a loaded machine, and a
 # plant counts as caught only by a wrong answer
 export KERNEL_NO_TIME_BOUND=1 CARGO_PROFILE_RELEASE_LTO=off CARGO_INCREMENTAL=0
-caught=0; total=0; seen=0
+caught=0; total=0; seen=0; whole=0; stage=""
 shard="${PLANTS_SHARD:-1/1}"
 k="${shard%/*}"; n="${shard#*/}"
 case "$k$n" in *[!0-9]*|"") echo "PLANTS_SHARD=$shard: want k/n"; exit 1 ;; esac
@@ -33,7 +36,12 @@ if [ -n "${PLANTS_SINCE:-}" ]; then
   python3 -I "$root/tools/kernel_plants_since.py" "$PLANTS_SINCE" > "$only" || exit 1
   echo "plants new or changed since $PLANTS_SINCE: $(wc -l < "$only")"
 fi
-listed() { [ -z "$only" ] || grep -Fxq -- "$1" "$only"; }  # true for a plant this run is asked for
+# PLANTS_SKIP_FILE: names already run (one to a line), left out of this run; a path from the root of the tree, or a whole one. No such file: nothing left out
+skip="${PLANTS_SKIP_FILE:-}"; case "$skip" in /*|"") ;; *) skip="$root/$skip" ;; esac
+if [ -n "$skip" ] && [ -f "$skip" ]; then echo "plants already run and left out ($PLANTS_SKIP_FILE): $(wc -l < "$skip")"; else skip=""; fi
+listed() {  # true for a plant this run is asked for
+  { [ -z "$only" ] || grep -Fxq -- "$1" "$only"; } && { [ -z "$skip" ] || ! grep -Fxq -- "$1" "$skip"; }
+}
 mine() {  # true when the next plant in the list belongs to this shard
   seen=$((seen + 1))
   [ $(( (seen - 1) % n )) -eq $((k - 1)) ]
@@ -43,7 +51,8 @@ near() {  # near <source file>: the test files that read it. They catch nearly e
   case "$1" in
     src/seat.rs) echo seat worlds key_person key_kind founding founding_refusal public_door acts_person duty_seat_device node_claims links mls ;;
     src/seat/vote*) echo seat worlds vote_count vote_grace election_now ;;
-    src/window.rs) echo seat window_person key_person family_lone_admit private_room ;;
+    src/window.rs) echo held_answer seat window_person key_person family_lone_admit private_room ;;
+    src/naming.rs) echo held_answer ;;
     src/mls.rs) echo mls node_claims seat ;;
     src/cut.rs) echo seat key_person causal closure held_view purge public_door ;;
     src/graph.rs|src/derived.rs|src/line.rs|src/head.rs|src/layers.rs) echo seat key_person causal closure held_view purge ;;
@@ -73,8 +82,14 @@ suite() {  # suite [test file]...: the tests of the copy, all of them where none
 }
 passes() {  # passes <source file>: the near tests are asked first, and the whole suite only where they pass
   local t; t="$(near "$1")"
+  stage=near
   if [ -n "$t" ]; then suite $t || return; fi
+  stage=whole
   suite
+}
+failing() {  # the tests the last run names as failed (cargo's list), or that a program ended in the middle
+  local f; f="$(grep -E '^    [A-Za-z0-9_:]+$' "$work/log" | sort -u | head -4 | tr -s ' \n' ' ')"
+  [ -n "$f" ] && echo "$f" || echo "(no test named: a test program ended in the middle)"
 }
 conforms() {
   KERNEL_CRATE_DIR="$work/crates/ciris-kernel" bash "$root/tools/kernel_conformance.sh" > "$work/log" 2>&1 && return 0
@@ -86,10 +101,13 @@ broken() {  # broken <how it is asked> <name> <file> <old> <new>: one break in t
   cp "$f" "$f.orig"
   python3 -I -c 'import sys; p,a,b=sys.argv[1:4]; s=open(p).read(); assert a in s, a; open(p,"w").write(s.replace(a,b,1))' "$f" "$4" "$5" || { echo "plant $name: text not found"; exit 1; }
   total=$((total + 1))
+  stage=""
   "$how" "$3"
   case $? in
     0) echo "NOT CAUGHT  $name" ;;
-    1) caught=$((caught + 1)); echo "caught      $name" ;;
+    1) caught=$((caught + 1)); echo "caught      $name"
+       # a catch by the whole suite names its tests, and is checked against the copy with no break at the end
+       if [ "$stage" = whole ]; then whole=$((whole + 1)); echo "  by the whole suite: $(failing)"; fi ;;
     *) echo "NOT TESTED  $name: $(grep -m 1 '^error' "$work/log")" ;;
   esac
   mv "$f.orig" "$f"
@@ -2790,7 +2808,7 @@ plant "device list: a row of the list that a returned row cites is not owed" src
             let Some(x) = get(cid) else { continue };'
 plant "device list: the key records are not owed" src/seat.rs '            && matches!(r.obj(), Some(Obj::Key(ref k)) if k == r.signer() && keys.contains(k))' '            && false'
 plant "device list: a landed one-day change is not owed" src/seat.rs '            packages.push((g.row(lw.opener), alloc::vec![g.row(lw.at)]));' '            let _ = lw;'
-plant "cites: a cited id is a reference on every row, not a waiting row's alone" src/window.rs '(r.win_kind() == Some(WinKind::Receipt) && r.cited().is_some_and(|c| c.contains(id)))' 'r.cited().is_some_and(|c| c.contains(id))'
+plant "cites: a cited id is a reference on every row, not a waiting row's alone" src/window.rs 'held_row: r.win_kind() == Some(WinKind::Receipt),' 'held_row: true,'
 plant "named rows: a trusted row not held is taken as reaching the act" src/seat.rs '        (Some(a), Some(b)) => c.g.in_past(a, b),
         _ => false,
     })
@@ -4728,6 +4746,35 @@ plant "name_for: a key on two lists is named by a guess" src/seat.rs '_ => Name:
 plant "name_for: a change held and not concluded is not waited for" src/seat.rs '    if pending {
         return Name::Wait;' '    if false && pending {
         return Name::Wait;'
+# the five namings that make no row wait, and whether a row is kept (HELD.md; tests/held_answer.rs)
+plant "naming: a content row's predecessor is a parent (prev_is_parent)" src/naming.rs 'Role::Prev | Role::FurtherPrev | Role::Answers => namer.content,' 'Role::Prev | Role::FurtherPrev => false,
+        Role::Answers => namer.content,'
+plant "naming: the message a reply answers is a parent (answers_is_parent)" src/naming.rs 'Role::Prev | Role::FurtherPrev | Role::Answers => namer.content,' 'Role::Prev | Role::FurtherPrev => namer.content,
+        Role::Answers => false,'
+plant "naming: a row an end holds good is a parent (trusted_is_parent)" src/naming.rs 'Role::TrustedThrough => namer.ends_or_keeps,' 'Role::TrustedThrough => false,'
+plant "naming: a row a held row cites is a parent (cites_is_parent)" src/naming.rs 'Role::Cites => namer.held_row,' 'Role::Cites => false,'
+plant "naming: a wide occurrence's head is a parent (occurrence_head_is_parent)" src/naming.rs 'Role::Head => namer.wide_occurrence,' 'Role::Head => false,'
+plant "naming: one exempt role is enough, whatever else the row names the id as (any_role_exempts)" src/naming.rs 'roles.is_empty() || !roles.iter().all(|&r| makes_no_wait(namer, r))' 'roles.is_empty() || !roles.iter().any(|&r| makes_no_wait(namer, r))'
+plant "naming: only an end of a list holds rows good without waiting (list_ends_only)" src/window.rs '            || r.seat_kind() == SeatKind::Unseat' '            || (r.seat_kind() == SeatKind::Unseat && r.scope().is_some_and(|s| s.as_ref() == "self" || s.as_ref() == "key"))'
+plant "naming: a resignation waits for the rows it holds good" src/window.rs '            || r.resigns()' ''
+plant "naming: a keeps row waits for its tips" src/window.rs '            || r.ends_or_keeps(),' ','
+plant "naming: a content row's predecessors are not read" src/window.rs 'if r.content_prev().contains(id) {' 'if false {'
+plant "naming: the message a reply answers is not read" src/window.rs 'if r.replies_to() == Some(id) {' 'if false {'
+plant "naming: a wide occurrence's further head is its head" src/window.rs '    } else if r.head().contains(id) {
+        roles.push(Role::FurtherHeads);' '    } else if r.head().contains(id) {
+        roles.push(Role::Head);'
+plant "kept_of: only the row's own parents are read (one_step_only)" src/held.rs '        todo.extend(ps.iter().cloned());' ''
+plant "kept_of: the bound is not read (bound_unread)" src/held.rs '        if read > bound {' '        if read > bound && read == 0 {'
+plant "kept_of: the greatest id lacking is named, not the least (first_lack)" src/held.rs 'if let Some(least) = lacking.into_iter().next() {' 'if let Some(least) = lacking.into_iter().next_back() {'
+plant "kept_of: a row in a ring of names is kept (ring_kept)" src/held.rs 'Some(i) if !kept.contains(row.id()) => KeptOf::Waits(i.clone()),' 'Some(i) if !kept.contains(row.id()) && kept.contains(i) => KeptOf::Waits(i.clone()),'
+plant "kept_of: every name is walked, not the parents only (every_name_walked)" src/held.rs 'let mut v: Vec<R::Id> = crate::parents(r).cloned().collect();' 'let mut v: Vec<R::Id> = r.names().to_vec();'
+
+# The copy with no break passes the whole suite, or a catch by the whole suite means nothing. Asked once, after every break is taken out again, and
+# only where a break fell through to the whole suite; PLANTS_TREE_TESTED says the TREE was tested, never that the copy is whole.
+if [ "$whole" -gt 0 ]; then
+  suite || { echo "the copy with no break fails the whole suite: $(failing): the $whole catches by the whole suite above mean nothing"; exit 1; }
+  echo "the copy with no break passes the whole suite ($whole catches were by the whole suite)"
+fi
 if [ "$n" -eq 1 ]; then
   echo "ciris-kernel plants: $caught of $total caught"
 else

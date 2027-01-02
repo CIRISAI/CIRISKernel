@@ -3351,3 +3351,55 @@ A room names a person by the first key of their list, and a producer MUST name t
 `Name::Named(k)`: write `k`, which is the key itself where it is a first key, is on no list, or was taken off its list, and the first key of the list that gave it a person's
 place otherwise. `Name::Wait`: a held row that adds the key to a person's list does not conclude yet; write nothing until it does. `Name::CannotSay`: two persons' lists have the key;
 the rows do not say, and the host asks its person. A seat that names a further key is read as its person's all the same (`KEY_IN_ROOM.md` 12); the answer here is for what the host writes.
+
+## What a row waits for, and whether a row is kept (`naming::is_parent`, `window::is_parent_of`, `held::kept_of`, CIRISKernel#247): what a host states and asks
+
+The rule is CC 2.7.3 (`models/causal_kernel/HELD.md` quotes it whole): "A row waits for what it names. Five namings make no row wait." A name under one of the five only is no parent: the row does not wait for it, and it is not in the row's past.
+
+**Which names are parents.** One function decides it, and a host's `Row::is_parent` asks it and builds no reading of its own:
+
+```rust
+// the rule itself, over facts the host states
+pub fn naming::is_parent(namer: naming::Namer, roles: &[naming::Role]) -> bool
+pub struct naming::Namer { pub content: bool, pub held_row: bool, pub ends_or_keeps: bool, pub wide_occurrence: bool }
+pub enum naming::Role { Head, FurtherHeads, Prev, FurtherPrev, Target, Answers, TrustedThrough, Cites, Other }
+
+// the same for a row type that states the fields of a window row: it gathers the kind and the roles and asks the rule
+pub fn window::is_parent_of<R: WindowRow>(r: &R, id: &R::Id) -> bool
+
+impl Row for MyRow {
+    fn is_parent(&self, id: &Self::Id) -> bool { ciris_kernel::window::is_parent_of(self, id) }
+}
+```
+
+The default of `Row::is_parent` is unchanged: every name is a parent.
+
+**What `is_parent_of` reads, and what a host must state to get the text's answer.** Four facts are new on `WindowRow`, each with a default that gives the answer of 0.22.2:
+
+| naming of CC 2.7.3 | read from | default | a host states |
+|---|---|---|---|
+| `refs.prev`, `refs.further_prev` on a content row | `WindowRow::content_prev(&self) -> &[Self::Id]` | empty: the names are parents | on a content row (a message, a file placement, a reaction, an edit, a retraction), the ids under `refs.prev` and `refs.further_prev`; on no other row |
+| `refs.answers` on a content row | `WindowRow::replies_to(&self) -> Option<&Self::Id>` | `None`: the name is a parent | on a content row, the id under `refs.answers`. It is not `SeatRow::answers`, the proposal a membership acceptance answers, which stays a parent |
+| `refs.head` on an `identity:occurrence` placed wider than a family or a room | `WindowRow::wide_occurrence_head(&self) -> Option<&Self::Id>` | `None`: the head is a parent | on such an occurrence, the id under `refs.head`; `None` on every other row. A further head is a parent |
+| `refs.trusted_through` on a row that ends a seat, a key revocation or a `keeps` row | `SeatRow::trusted_through`, on a row that is a `SeatKind::Unseat`, says `resigns()`, `key_revocation()` or `self_revocation()`, has the policy `self_roster_evict`, or says `WindowRow::ends_or_keeps(&self) -> bool` | `ends_or_keeps` is `false` | `true` on a `membership:keeps` row, and on a row that ends a seat which the row type states in none of the other ways |
+| `refs.also.cites` on a held row | `WindowRow::cited`, on a `WinKind::Receipt` | as before | nothing new |
+
+A name the row also states under another role (a head, the target, the row it is `of`, its object, `named_as_parent`, the ids of `SeatRow::cites` on a row that is no held row) stays a parent. So does every name of a landing.
+
+**What reads differently on rows already stored** (the tables are pinned to a text that has had the five namings since `v1.0-rc24`; the crate was narrower):
+
+- A host that states nothing new: a removal from a room's seat (an unseat of a scope other than `self` or `key`), a resignation, and a revocation of a key by its owner, each naming a row ONLY under `refs.trusted_through` that the host does not hold, WAITED before and are KEPT now. Where the host does hold that row, it is no longer in the removal's past; what the removal holds good is read by its name, as it always was for an end of a list.
+- A host that states the new facts as well: a reply or a reaction no longer waits for the message it answers; a revised file no longer waits for its earlier version; a wide `identity:occurrence` no longer waits for its head; a `keeps` row no longer waits for its tips. None of these is in the row's past any more: a rule that read one through the past reads less. One such rule is known: an end of a key reaches a row it holds good "with that row's past" (`seat::end_reaches`), so an earlier version of a trusted content row is reached only where the end names it too (`check_held_answer.py`, part 5).
+- No row that was kept starts to wait, with one exception the text decides: an end that names one row both under `refs.trusted_through` and under `refs.also.cites` (`SeatRow::cites`). `cites` on a row that is no held row is a parent, so that row is waited for.
+
+**Whether a row is kept.**
+
+```rust
+pub enum held::KeptOf<I> { Kept, Waits(I), Bound }
+pub fn held::kept_of<R, B, L>(row: &R, lookup: L, bound: usize) -> held::KeptOf<R::Id>
+where R: Row, B: core::borrow::Borrow<R>, L: Fn(&R::Id) -> Option<B>
+```
+
+`lookup` gives a stored row by id, owned or borrowed (`|id| store.get(id)`). The walk follows parents only (`ciris_kernel::parents`), reads each stored row once and stops past `bound` stored rows. `Kept`: every parent is stored, all the way back. `Waits(id)`: the least id, at any depth, that is named as a parent and is not stored; ask again when it arrives. `Bound`: the walk is longer than the bound; the host waits and the answer says nothing of the row.
+
+It gives the answer of `Held::holds` over the same rows (`tests/held_answer.rs`, generated worlds in every order asked). Its cost is one lookup for each id in the row's past, each time it is asked. A store does better to keep one bit a row from what `Held::admit` returns (`Admitted`: the rows an admission keeps) and to read that bit; `kept_of` is for the store that keeps none.
