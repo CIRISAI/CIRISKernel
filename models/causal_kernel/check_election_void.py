@@ -86,14 +86,14 @@ def holder(S, reader=None):
     return Q.holders("moderate", OBJ)
 
 
-def check(name, rows, fl, out):
+def check(name, rows, fl, out, voted=False):
     """The property over one world; appends to `out` the problems and the counts."""
     with FX.flags(**dict({"early": "on"}, **fl)):
         S = concluded(rows)
         tag, d = ST.election_now(S, OBJ)
         out["worlds"] += 1
         if tag != "open": out["notopen"] += 1; return
-        votes = [ballot("b" + k, k, "C" if "C" in d["electorate"] else sorted(d["electorate"])[0], of=d["id"], names=tuple(r["id"] for r in rows if r["id"].startswith("l"))) for k in sorted(d["electorate"])]
+        votes = [] if voted else [ballot("b" + k, k, "C" if "C" in d["electorate"] else sorted(d["electorate"])[0], of=d["id"], names=tuple(r["id"] for r in rows if r["id"].startswith("l"))) for k in sorted(d["electorate"])]
         S = concluded(rows + votes)
         tag, d = ST.election_now(S, OBJ)
         if tag != "open" or d["winner"] is None or not (d["early"] or d["landings"]): out["nowinner"] += 1; return
@@ -144,6 +144,15 @@ LINE_FINDINGS = ('generated k1:AB@g k2:ABC@g k3:ABC@k1', 'generated k1:AB@g k2:A
                  'generated k1:ABC@g k2:ABC@g k3:ABC@k1', 'generated k1:ABC@g k2:ABC@g k3:ABC@k2', 'generated k1:ABC@g k2:ABC@k1 k3:ABC@g')
 
 
+def earlier_election_world():
+    """Piece 3: an acceptance of an EARLIER election that the seats set aside (check_election_close.py G21: it names a head older than the room's newest change): its own
+    election is over and the room is still locked. What the answer is: the new election reads the newest change (`rm`) and names no void or stale head, its winner's acceptance (`ec2`)
+    concludes and stands beside the older one, and B holds the duty for every reader. (A self-forked acceptance that is void by its own past is the same reading: `taken` drops it.)"""
+    import check_election_close as CC
+    g21 = next(c for c in CC.CASES if c[0] == "G21")
+    return "a stale acceptance of an earlier election (G21): the new election's winner is seated", FX.name_landings(g21[2])
+
+
 def voted_worlds():
     """The named worlds of the scene, and each with every person of its electorate voting for C (or the first): the worlds `check_election_now.py` reads too, and the crate replays."""
     for name, rows in list(worlds())[:len(SCENES) + len(CONFERRALS)]:
@@ -168,6 +177,8 @@ def run(plant=None, only_scenes=False):
         for name, rows in worlds():
             if only_scenes and name.startswith("generated"): continue
             check(name, rows, {}, out)
+        nm, rw = earlier_election_world()
+        check(nm, rw, {}, out, voted=True)
     return out
 
 

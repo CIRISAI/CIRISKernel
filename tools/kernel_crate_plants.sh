@@ -1649,8 +1649,8 @@ plant "key in a room: nor in the base of a window (both_seats_out_of_base)" src/
             machines.remove(&k);
         }' ''
 plant "key in a room: an objection is read at the lift that names it, not at its own row (vote_read_at_count)" src/seat.rs '        let near: Vec<&R> = p.rows().filter(|q| p.past(q.id(), c.id())).collect();
-        Some((pp.vote(' '        let near: Vec<&R> = p.rows().collect();
-        Some((pp.vote('
+        Some((pp.vote_own(' '        let near: Vec<&R> = p.rows().collect();
+        Some((pp.vote_own('
 plant "key in a room: a ballot is read at the acceptance, not at its own row (vote_read_at_count)" src/seat/vote/count.rs '        p.iter().copied().filter(|&q| self.c.g.in_past(q, x)).map(|q| self.row(q)).collect()' '        let _ = x;
         p.iter().map(|&q| self.row(q)).collect()'
 plant "key in a room: an objection its person took back is a voice of the lift (withdrawn_objection_counts)" src/seat.rs '            if !p.rows().any(|w| back(&w)) && !v.iter()' '            let _ = &back;
@@ -3129,7 +3129,7 @@ plant 'blob: a holder is listed to a party that may not read its report' src/blo
 plant 'blob: a none at a later instant does not end a listed report' src/blob.rs '!mine.iter().any(|n| !n.here() && !n.withdrawn() && n.instant() >= c.instant())' 'true'
 plant 'seat: the end rule is not read for a content withhold' src/seat.rs '} else if lone_act_in_force(c, law, spec, flag, own, "moderate") {' '} else if true {'
 plant 'seat: a lifted content withhold is not lifted' src/seat.rs '    if !lifts_of(c, &q, flag).is_empty() {' '    if false && !lifts_of(c, &q, flag).is_empty() {'
-plant 'moderation: a flag its signer withdrew still holds the item' src/moderation.rs 'x.flag_withdraws() == Some(f.id()) && same_person(pp, x.signer(), f.signer())' 'false && x.flag_withdraws() == Some(f.id()) && same_person(pp, x.signer(), f.signer())'
+plant 'moderation: a flag its signer withdrew still holds the item' src/moderation.rs 'x.flag_withdraws() == Some(f.id()) && withdrawal_is_its_persons(c, law, q.spec(), w, fi)' 'false && x.flag_withdraws() == Some(f.id()) && withdrawal_is_its_persons(c, law, q.spec(), w, fi)'
 plant 'moderation: a lifted withhold shows the item plain' src/moderation.rs '    if !lifts.is_empty() {' '    if false && !lifts.is_empty() {'
 plant 'moderation: a vote against is not read for an item' src/moderation.rs '*v == Vote::Against || (*v == Vote::Uncarried && closed)' '(*v == Vote::Uncarried && closed)'
 plant 'moderation: one class of consent serves every withhold' src/moderation.rs 'read.needs.iter().all(|k| consented(c, same_author, viewer, item, k))' 'read.needs.iter().any(|k| consented(c, same_author, viewer, item, k))'
@@ -3915,6 +3915,28 @@ plant "election: the heads, the set and the electorate of the answer are read ov
         let p = taken.as_slice();
         let Some(gi) = self.community(p, obj) else { return Err(NoElection::NoCommunity) };'
 plant "election: the early close reads the concluded rows for the electorate (early_over_concluded)" src/seat/vote/count.rs '                self.taken(rows).into_iter().filter(|&q| !is_election(self.law, self.row(q))).collect();' '                rows.iter().copied().filter(|&q| !is_election(self.law, self.row(q))).collect();'
+# CIRISKernel#248 and #249: who takes a withhold back (its person, read at the act; the withdrawal a statement of authority read at its own row), and the members' lift read from the rows (a vote read in the past of the row it is on)
+plant "moderation: a withhold's withdrawal is read by the lists as they stand at the end (withdraw_by_end_state)" src/moderation.rs 'x.flag_withdraws() == Some(f.id()) && withdrawal_is_its_persons(c, law, q.spec(), w, fi)' 'x.flag_withdraws() == Some(f.id()) && crate::seat::same_person(pp, x.signer(), f.signer())'
+plant "moderation: a withdrawal by a key whose eviction does not reach it counts (withdrawal_eviction_unread)" src/seat.rs '    !eviction_unreached(c, law, spec, wi, c.g.row(wi).signer(), None) && theirs.iter().any(|k| mine.contains(k))' '    theirs.iter().any(|k| mine.contains(k))'
+plant "moderation: a lay-down or a resignation by a key whose eviction does not reach it counts (same_person_at_eviction_unread)" src/seat.rs '    !theirs.is_empty() && !eviction_unreached(c, law, spec, at, a, None) && {' '    !theirs.is_empty() && {'
+plant "moderation: a lay-down is compared by key (same_person_by_key)" src/seat.rs '    if r.seat_kind() != SeatKind::Withdraw || !same_person_at(c, law, spec, ri, r.signer(), key) {' '    if r.seat_kind() != SeatKind::Withdraw || r.signer() != key {'
+plant "moderation: an objection is read by the lists as they stand, not in its own past (vote_persons_end_state)" src/seat.rs '        if self.keys {
+            return self.vote(near, law, spec, row, base);
+        }
+        let k = row.signer();' '        if true {
+            return self.vote(near, law, spec, row, base);
+        }
+        let k = row.signer();'
+plant "moderation: the lift's author is not apart (author_by_signer)" src/seat.rs '    let author = act_author(&pa, law, spec, &pp, a);
+    let mut base = BTreeSet::new();' '    let author: Vec<R::Key> = Vec::new();
+    let mut base = BTreeSet::new();'
+plant "moderation: an objection its person took back counts (objection_withdrawn_counts)" src/seat.rs '        if back {
+            continue;
+        }
+        let (b, v) = lift_votes(&p, law, spec, &pp, &mem, &[o], &author);' '        if false && back {
+            continue;
+        }
+        let (b, v) = lift_votes(&p, law, spec, &pp, &mem, &[o], &author);'
 plant "deputy: a withdrawn edge counts (deputy_withdrawal_unread)" src/seat.rs '        if acts_for_in(p, law, spec, w.signer(), w.id(), obj, &ends, false, cache) {' '        if false && acts_for_in(p, law, spec, w.signer(), w.id(), obj, &ends, false, cache) {'
 plant "deputy: the seat need not be live at the head (deputy_seat_live_unread)" src/seat.rs '    if !acts_for_in(p, law, spec, top.signer(), r.id(), obj, &holds, false, cache) {' '    if false && !acts_for_in(p, law, spec, top.signer(), r.id(), obj, &holds, false, cache) {'
 # a guardian's step-down (issue 229; models/causal_kernel/check_stepdown.py): the owner's seat is read by the one owner reading and its re-binding rule
@@ -3963,7 +3985,7 @@ plant "reports: a keep by a member who is no moderator counts" src/moderation.rs
 plant "reports: cannot say removes the item (cannot_say_removes)" src/moderation.rs '                ReportWord::Lifted | ReportWord::CannotSay => Item::Gated,' '                ReportWord::Lifted => Item::Gated,
                 ReportWord::CannotSay => Item::Removed,'
 
-plant "reports: a lay-down is read only for the key that signed it (lay_down_by_key)" src/seat.rs '                || lays_down(&by, pp, r, key, obj)' '                || (false && lays_down(&by, pp, r, key, obj))'
+plant "reports: a lay-down is read only for the key that signed it (lay_down_by_key)" src/seat.rs '                || lays_down(c, law, q.spec, &by, i, key, obj)' '                || (false && lays_down(c, law, q.spec, &by, i, key, obj))'
 plant "reports: an act stands on the signing key's seat, whichever key holds it (seat_of_signer)" src/seat.rs '    if holds.contains(&signer) {' '    if true || holds.contains(&signer) {'
 plant "reports: a recalled and seated again moderator never counts again (reseat_unread)" src/seat.rs '&& !seated_after(&p, obj, key, c.g.row(e).id(), seats)) {' '&& true) {'
 

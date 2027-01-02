@@ -61,6 +61,8 @@ const LISTED: &[(&str, &str, &str)] = &[
     ("seat.rs", "persons_of", "for a host: the persons behind keys, by the lists"),
     ("seat.rs", "statement_voice_at", "for a host: what a statement's key speaks for, in no room"),
     ("seat.rs", "quorum_read", "a person's own list counts keys"),
+    ("seat.rs", "lift_read", "the members' lift read from the rows: each objection is read by `vote_own`, as a ballot is"),
+    ("seat.rs", "vote_own", "a vote read in the past of the row it is on: the one reading of a vote's voice"),
     ("seat.rs", "count_under", "a lift's voices, each read at its own row before they are counted"),
     ("seat.rs", "seat_rule_with", "whether the key that begins a list is on another's: about the lists"),
     ("seat/vote.rs", "holder_stands", "whether a holder has a key left: about the lists"),
@@ -303,4 +305,59 @@ fn an_elections_answer_is_read_over_the_changes_the_roster_takes() {
 fn an_election_read_over_the_concluded_rows_is_found() {
     let text = "    fn a(&self) {\n        let t = self.taken(p);\n    }\n    pub(super) fn b(&self) {\n        let t = p;\n    }\n";
     assert_eq!(without_taken(text, &["a", "b"]), ["b".to_string()]);
+}
+
+/// Rule 5 (CIRISKernel#249): the members' lift is built from the rows in one place. A struct literal of an `Objection`, or of the lift's `LiftFacts`, is written in `lift_facts` alone: no
+/// other code builds an objection's person, or the lift's members, from signers. Returns the functions of `text` that build one and are not `lift_facts`.
+fn lift_built_elsewhere(text: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut at = String::from("(none)");
+    for line in text.lines() {
+        if line.starts_with("mod tests") {
+            break;
+        }
+        let code = line.trim_start();
+        if code.starts_with("//") {
+            continue;
+        }
+        let mut head = code;
+        for p in ["pub(crate) ", "pub(super) ", "pub(in crate::seat) ", "pub "] {
+            head = head.strip_prefix(p).unwrap_or(head);
+        }
+        if let Some(rest) = head.strip_prefix("fn ") {
+            at = rest.chars().take_while(|c| c.is_alphanumeric() || *c == '_').collect();
+        }
+        let literal = (code.contains("Objection {") || code.contains("LiftFacts {"))
+            && !code.starts_with("pub struct")
+            && !code.starts_with("struct")
+            && !code.starts_with("impl")
+            && !code.contains("-> ")
+            && !code.contains("Option<LiftFacts");
+        if literal && at != "lift_facts" {
+            out.push(at.clone());
+        }
+    }
+    out
+}
+
+#[test]
+fn the_members_lift_is_built_from_the_rows_in_one_place() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let (mut files, mut problems) = (Vec::new(), Vec::new());
+    sources(&root, &mut files);
+    files.sort();
+    for f in &files {
+        let name = f.strip_prefix(&root).unwrap().to_string_lossy().replace('\\', "/");
+        for func in lift_built_elsewhere(&std::fs::read_to_string(f).unwrap()) {
+            problems.push(format!("{name}: {func} builds an Objection or the lift's facts from signers: ask `moderation::lift_facts`"));
+        }
+    }
+    assert!(problems.is_empty(), "{} problems:\n{}", problems.len(), problems.join("\n"));
+}
+
+/// The guard itself: a literal outside `lift_facts` is found, inside it is not.
+#[test]
+fn an_objection_built_from_a_signer_is_found() {
+    let text = "pub fn lift_facts() {\n    let o = Objection { by: k };\n}\nfn other() {\n    let o = Objection { by: k };\n}\n";
+    assert_eq!(lift_built_elsewhere(text), ["other".to_string()]);
 }

@@ -2457,7 +2457,7 @@ yours (see above) and you gather the Commits of a group.
   has no member-to-device link and its leaf is not live. `members_at` and `leaf_vouch_live` are unchanged (the vouch is in
   the head's past there).
 - **The party of an authored row: `seat::author_person_at`, `seat::author_revoker_at` or `seat::person_at` (0.6.20, M10.5,
-  M10.6, M10.6').** `seat::author_person_at(c, at, law, spec, k) -> Option<Key>` is the party of a GRANT (or vote, or a
+  M10.6, M10.6').** `seat::author_person_at(c, at, law, spec, k) -> Option<Key>` is the party of a GRANT (or a
   vouch's member-to-device link) the key `k` SIGNED, and what `consent::Reading::person` must give for
   `consent_state::party_of`. It is the voice `k` speaks as over the concluded rows in `at`'s past, `at` included
   (`Persons::over(..).voice(k)`, as Persist reads it: the person's genesis key; `k` itself for a key of no roster, an agent's
@@ -2475,6 +2475,10 @@ yours (see above) and you gather the Commits of a group.
   `author_revoker_at`. Call `seat::person_at` for a COUNT over persons: it keeps its head-wise rule 4 (an eviction
   concurrent with the row cuts the key only for a row that has every head the eviction names in its past); counts are
   unchanged.
+  **Which reading to ask (CIRISKernel#248, #249).** A vote or an objection is no statement of authority: ask the COUNT's own reading, never pick a person yourself. For the members'
+  lift of an act, ask `moderation::lift_facts`: it gives the members, the author (the holder where a deputy acted) and each objection's person, read as a ballot's voice is
+  (`Persons::vote_own`, "A vote is read in the past of the row it is on", CC 2.6.1.7); the instants (`first_held`) are the only facts left to the host. A statement of authority
+  (a receipt, a consent, a withdrawal, a delegation, a grant) -> `seat::author_person_at`. A consent revocation -> `seat::author_revoker_at`.
 - **A Commit of a leaf that has ended (0.17.0, CC 5.1; `models/causal_kernel/MLS_ENDED_LEAF.md`).** `branch_standing(_from)` answers `Err(CommitWait::Row(id))` or
   `Err(CommitWait::Unrealised(ends))`, and `commit_head(_from)` a `GroupHead { head, waiting }`. What a host does with each:
   - `Row(id)`: fetch the row. It is always said first.

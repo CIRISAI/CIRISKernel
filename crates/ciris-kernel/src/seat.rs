@@ -10288,8 +10288,8 @@ fn person_over<R: SeatRow, S: CutSpec<R>>(
 /// ancestors nor named by the end's [`SeatRow::trusted_through`] (or in the past of a row it names: the `prev` chain). Then
 /// `None`. A key with no held end passes through unchanged. No instant.
 ///
-/// Which to call: THIS for the party of a GRANT or a vote a key signed (a consent grant's party,
-/// [`crate::consent::Reading::person`]; a leaf vouch's member-to-device link, [`crate::mls::members_for_commit`]);
+/// Which to call: THIS for the party of a GRANT a key signed, and for a statement of authority (a receipt, a consent, a withdrawal, a delegation; CC 2.6.1.7) (a consent grant's party,
+/// [`crate::consent::Reading::person`]; a leaf vouch's member-to-device link, [`crate::mls::members_for_commit`]). NOT for a vote or an objection: a vote is read by the count's own reading (`Persons::vote_own`; for the members' lift, [`crate::moderation::lift_facts`]);
 /// [`author_revoker_at`] for a consent REVOCATION (M10.6'); [`person_at`] for a COUNT over persons, which keeps its head-wise
 /// rule 4 and is unchanged. A grant the end does not reach counts for no one. The reference is `seat.author_person_at`.
 pub fn author_person_at<R: SeatRow + crate::key_end::KeyEndRow, S: CutSpec<R>>(
@@ -12616,7 +12616,7 @@ impl<'r, R: SeatRow + 'r> Persons<'r, R> {
         if b.contains(&x) {
             return Some(x);
         }
-        b.iter().find(|m| self.seat_of(m) == x).cloned()
+        b.iter().find(|m| self.seat_of(m) == x).map(Clone::clone)
     }
 
     /// The voice of key `k` on a row that states the author `named`, by these persons: for a caller that reads the machines of the room itself ([`PersonsCore::voice_naming`]).

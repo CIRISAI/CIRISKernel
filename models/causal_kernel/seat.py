@@ -6621,7 +6621,7 @@ def author_person_at(S, rid, k):
     """The party of an AUTHORED row (M10.5, ruled by the Constitution session 2026-12-04, as Persist reads a voice): the
     voice k speaks as in rid's past (voice_at), unless some end of k's voice the reader holds does not reach the row
     (author_unreached): then none. A key with no held end passes through unchanged (a key in no roster reads as itself).
-    For a GRANT, a vote, a vouch's link. For a REVOCATION of consent use author_revoker_at (M10.6'); for a COUNT over
+    For a GRANT, a statement of authority (receipt, consent, withdrawal, delegation: CC 2.6.1.7), a vouch's link; NOT a vote (a vote is read by person_for / persons_of with `near`, the row's own past: CIRISKernel#249). For a REVOCATION of consent use author_revoker_at (M10.6'); for a COUNT over
     persons, person_of (head-wise rule 4). MUTATION end_in_past_only: the ends unread (the row's past alone);
     softened_revocation_grants: the revocation's reading given to every row (M10.6')."""
     p = voice_at(S, rid, k)
@@ -7250,7 +7250,7 @@ def person_for(k, base, P, by=None, obj=None, room=None, near=None, named=None):
     persons `base` counts as; else None (no voice). Over a self roster, k itself where it is in base."""
     if "persons_unread" in MUT or keys_counted(P, obj): return k if k in base else None
     # a vote is read in the past of the row it is on (CC 2.6.1.7, see persons_of): over `near`, the row's own past, where it is given
-    Pv = P if near is None or "vote_persons_end_state" in MUT else near
+    Pv = P if near is None or "vote_persons_end_state" in MUT else _np(near)         # (the rows less the election's acceptances: a person is its self roster's, never a seat's)
     return seat_voice(k, as_persons(base, P, obj, room, near), Pv, room, near, named)
 
 
@@ -7295,7 +7295,7 @@ def persons_of(vs, base, P, obj=None, room=None, near=None, nears=None, less=fro
     b = as_persons(base, P, obj, room, near)
     # a vote is read in the past of the row it is on (CC 2.6.1.7: "It counts unless that row has the eviction in its past, so an eviction never changes a count made without it"): where the row's own
     # past is given (`nears`), the person its key speaks for is read over THAT past, not over the rows as they stand at the count. MUTATION vote_persons_end_state: over P, as before
-    pairs = ((seat_voice(v, b, P if n is None or "vote_persons_end_state" in MUT else [q for q in P if any(q is x or q["id"] == x["id"] for x in n)], room, near if n is None else n, nm), v)
+    pairs = ((seat_voice(v, b, P if n is None or "vote_persons_end_state" in MUT else _np([q for q in P if any(q is x or q["id"] == x["id"] for x in n)]), room, near if n is None else n, nm), v)
              for v in vs for n, nm in (nears or {}).get(v, ((near, None),)))
     return own_key_each((x, v) for x, v in pairs if x is not None and x not in less)
 

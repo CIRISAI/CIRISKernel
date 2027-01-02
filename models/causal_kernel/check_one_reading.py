@@ -12,6 +12,9 @@ It reads the SOURCE of the model and fails where
   4. an election's answer is read over the concluded rows directly: each function of ELECTION_READERS must ask `taken` (the one set of changes the room's roster takes for
      every reader, CIRISKernel#245), and `election_now` may name `S.Cs` only as the argument of `taken`.
 
+  5. the members' lift is built from signers: an objection (`"object"`, an answer that objects) is read in `moderation.py` by `lift_facts` alone, which reads each by `seat.persons_of`
+     (the function a ballot's voice is read by), so no other function of the model builds an objection's person, or the lift's members, from a signer (CIRISKernel#249).
+
     python3 -I check_one_reading.py      exit 1 on any call that is neither
 """
 import ast, os, sys
@@ -127,8 +130,18 @@ def election_reads(path):
     return bad
 
 
+def objection_readers(path):
+    """The functions of moderation.py that name the word `object`: only `lift_facts` may (rule 5)."""
+    tree = ast.parse(open(path).read())
+    out = []
+    for fn in (n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef)):
+        if any(isinstance(c, ast.Constant) and c.value == "object" for c in ast.walk(fn)) and fn.name != "lift_facts":
+            out.append("moderation.py: %s reads an objection (`object`) and is not lift_facts: a lift's voices are read in one place, by persons_of" % fn.name)
+    return out
+
+
 def main():
-    bad, seen, n = election_reads(os.path.join(HERE, "seat.py")), set(), 0
+    bad, seen, n = election_reads(os.path.join(HERE, "seat.py")) + objection_readers(os.path.join(HERE, "moderation.py")), set(), 0
     used = set()
     for f in FILES:
         p = os.path.join(HERE, f)
