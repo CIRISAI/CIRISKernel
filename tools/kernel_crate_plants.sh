@@ -4550,6 +4550,32 @@ plant "accord halt: the token of the halt is another word" src/accord_halt.rs 'A
 plant "onion period: a period is one second longer (period_secs_off)" src/onion.rs '    unix_seconds / PERIOD_SECS' '    unix_seconds / (PERIOD_SECS + 1)'
 plant "onion period: the tag of the layer deal is another word (tag_dropped)" src/onion.rs 'b"ciris:onion:layer-deal:v1";' 'b"ciris:onion:layer-deal:v2";'
 
+# the checks of a Commit message in the order the text states them, and a vouch's term (MLS_DOOR.md, Asked 5 and 8): caught by tests/mls_commit.rs
+plant "commit door: the tree of the message is not read (tree_unread)" src/mls.rs '    if !f.tree_is_rows {' '    if false && !f.tree_is_rows {'
+plant "commit door: the leaf's door is not read (leaf_door_unread)" src/mls.rs '    if let Some(v) = f.leaf {' '    if let Some(v) = f.leaf.filter(|_| false) {'
+plant "commit door: an external Commit is named before the group id (external_first)" src/mls.rs '    if !f.group_is_rows {
+        return Err(CommitRefusal::GroupNotTheRows);' '    if f.external {
+        return Err(CommitRefusal::External);
+    }
+    if !f.group_is_rows {
+        return Err(CommitRefusal::GroupNotTheRows);'
+plant "commit door: the leaf's door is named after the Adds (leaf_last)" src/mls.rs '    if let Some(v) = f.leaf {
+        return Err(CommitRefusal::Leaf(v));
+    }
+    if !f.adds_cited {
+        return Err(CommitRefusal::AddNotCited);
+    }' '    if !f.adds_cited {
+        return Err(CommitRefusal::AddNotCited);
+    }
+    if let Some(v) = f.leaf {
+        return Err(CommitRefusal::Leaf(v));
+    }'
+plant "vouch door: a term over the bound is read (term_bound_unread)" src/mls.rs '                if u > f && u - f > m {' '                if false && u > f && u - f > m {'
+plant "vouch door: a term of exactly the bound is refused (term_bound_closed)" src/mls.rs '                if u > f && u - f > m {' '                if u > f && u - f >= m {'
+plant "vouch door: a term over the bound is named absent (term_bound_absent)" src/mls.rs '                if u > f && u - f > m {
+                    why.insert(VouchRefusal::PresentationInvalid);' '                if u > f && u - f > m {
+                    why.insert(VouchRefusal::Absent);'
+
 if [ "$n" -eq 1 ]; then
   echo "ciris-kernel plants: $caught of $total caught"
 else
