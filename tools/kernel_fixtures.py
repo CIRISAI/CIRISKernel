@@ -117,6 +117,9 @@ Sources (all under models/):
               a record's declaration, the joiner rule, the live listings, an item and a reply, a viewer's link, a holding claim, the seat, the
               publisher, a leaving; each case as the model answers it (the function, its arguments, the answer). tests/public_rooms.rs replays it
               through public_rooms.
+    key_plane causal_kernel/check_key_plane.py (KEY_PLANE.md): what a node hands and takes on the key plane: the identities a node requires, whether a key-plane row moves
+              unasked, the signers that join, the first frame, the lists a store lacks, the rows that want a disclosure set; each case as the model answers
+              it (the function, its arguments, the answer). tests/key_plane.rs replays it through key_plane.
     public_door causal_kernel/check_public_door.py (CIRISConstitution#338, answers 4 and 5; CC 4.4.3.6): where the seat rule asks public_rooms: the joiner rule
               at the admission door (the acceptance of a key on a node with a federation-scope owner-binding, the host's facts of the key), a
               founding record that states private seating and a public reading, a later version that states another subkind; each case's rows, the
@@ -272,6 +275,7 @@ GROUP_CHECKS = {
     "accord_halt.json": ['check_accord_halt'],
     "mesh_config.json": ['check_mesh_config'],
     "public_rooms.json": ['check_public_rooms'],
+    "key_plane.json": ['check_key_plane'],
     "public_door.json": ['check_public_door'],
     "key_end_counts.json": ['check_key_view'],
     "acts.json": ['check_acts'],
@@ -2508,6 +2512,8 @@ def main():
     dump("public_rooms.json", under("public_rooms.json", lambda: CPR.fixture()), out)
     import check_age as CAG
     dump("age.json", under("age.json", lambda: CAG.fixture()), out)
+    import check_key_plane as CKP
+    dump("key_plane.json", under("key_plane.json", lambda: CKP.fixture()), out)
     import check_public_door as CPD
     dump("public_door.json", under("public_door.json", lambda: dict(CPD.fixture(with_refs), law=key_person_cases()["law"])), out)
     import check_charter as CHC
