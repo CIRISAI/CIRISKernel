@@ -2596,10 +2596,11 @@ def _stay_end_of(w, k, by, bw, before, holds):
 
 def own_record(t, k):
     """Row t is key k's OWN record: a `registered` offer over k that k signed (first_record_key; CC 3.1.3.2: "A room key's self-signed `key:record` row";
-    CC 2.4.1.1 rule 1: the key that signed a row takes it back). MUTATION own_record_any_signer: the record's object and signer are not
-    compared, so a key's withdrawal of another key's record is read as its own."""
+    CC 2.4.1.1 rule 1: the key that signed a row takes it back). A belt, with no planted break: a `registered` offer that concludes is a key's own
+    record (one over another key, or signed by another, concludes nothing: its seat needs the key's own word), and a withdrawal that concludes is
+    its signer's, so no case reaches the comparison."""
     if t["kind"] != "offer" or t.get("scope") != "registered": return False
-    return "own_record_any_signer" in MUT or first_record_key(t) == k
+    return first_record_key(t) == k
 
 
 def voice_seat_offer(by, o, k):

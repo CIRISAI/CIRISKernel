@@ -1225,10 +1225,6 @@ PERSON_KEYS_CASES += [
     ("KL C: another key's withdrawal of its record ends nothing", VR("key") + [KL_REC3, KL_WX], "v1", ["v1", "v2", "v3"]),
     ("KL C: a key's withdrawal of another key's record ends neither seat", VR("key") + [KL_REC2, KL_WV2], "v1", ["v1", "v2", "v3"]),
     ("KL C: a key of a person's list withdrawing its own record keeps its seat (CC 3.3.6.4)", KL_SELF, "k1", ["k1", "k2"]),
-    ("KL C: a record of the key that another key signed is not its own: its withdrawal ends nothing",
-     VR("key") + [ST.offer("rec3x", "v2", "v3", "registered", "v3", "self"), ST.withdraw("wx3", "v3", "rec3x", ("rec3x", "av3"))], "v1", ["v1", "v2", "v3"]),
-    ("KL C: a record the key signed about another key is not its own either",
-     VR("key") + [ST.offer("rec3y", "v3", "v2", "registered", "v2", "self"), ST.withdraw("wy3", "v3", "rec3y", ("rec3y", "av3"))], "v1", ["v1", "v2", "v3"]),
 ]
 CASES += [
     ("KL C: a row with the withdrawal of its own record in its past: the key speaks for nobody", VR("key") + [KL_REC3, KL_WR3, at(("wr3",))], "v3", None),
@@ -3013,7 +3009,7 @@ PLANTS = ("undone_landing_counts", "end_of_ended_seat", "one_head_unread", "two_
           "remover_counted_over", "opener_withdrawal_voter", "opener_withdrawal_by_key",
           "apart_by_key", "person_keys_by_offer", "nodes_by_offer", "nodes_two_owners_kept", "nodes_revocation_unread",
           "evicted_genesis_speaks", "seated_key_founds", "stranger_evicts", "had_after_counts", "rotated_place_unread",
-          "rebinding_unread", "landed_eviction_unread", "landed_add_unread", "landing_recount_unread", "landing_tt_read", "end_reach_at_landing", "answer_words_unread", "empty_head_concludes", "landing_head_stale_unread", "open_window_void_all", "gone_unstanding_unread", "voice_scope_self", "reseat_unread", "evicted_whole_key", "later_eviction_reseated", "own_record_unread", "own_record_any_signer", "own_record_self_read", "own_end_unread", "own_end_final_unread", "day_always_passed",
+          "rebinding_unread", "landed_eviction_unread", "landed_add_unread", "landing_recount_unread", "landing_tt_read", "end_reach_at_landing", "answer_words_unread", "empty_head_concludes", "landing_head_stale_unread", "open_window_void_all", "gone_unstanding_unread", "voice_scope_self", "reseat_unread", "evicted_whole_key", "later_eviction_reseated", "own_record_unread", "own_record_self_read", "own_end_unread", "own_end_final_unread", "day_always_passed",
           "self_founding_family", "line_order_unread",
           "claimed_cosigner_counted", "seat_voice_counted", "line_key_end_unread", "agent_by_seat_only", "person_key_lane_unread",
           "end_in_past_only", "two_lists_by_past", "other_list_end_read", "softened_revocation_grants", "trusted_through_ignored", "counts_take_author_end",

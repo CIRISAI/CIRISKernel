@@ -250,7 +250,7 @@ Quotations stand at rc26 (CIRISConstitution, `constitution/`). The kernel pins a
 4. **Not seated again.** A seating of that key by a row that has the withdrawal in its past concludes nothing; beside the withdrawal it concludes, as beside an eviction. A new key is added as before.
 5. **Not a person's list.** The same withdrawal by a key of a person's list ends nothing.
 6. **One reading.** `seat.own_record_seat` says that a withdrawal is the key's own withdrawal of its own record; `seat.voice_own_ends_in` lists the ends (by the occurrence or by the record);
-   `ender_parts` (the seat), `key_list_ends` (the host's list) and `_revoked_before` (the finality) ask them. Planted breaks: `own_record_unread`, `own_record_any_signer`,
+   `ender_parts` (the seat), `key_list_ends` (the host's list) and `_revoked_before` (the finality) ask them. Planted breaks: `own_record_unread`,
    `own_record_self_read`, `own_end_unread`, `own_end_final_unread` (check_key_person.py, cases "KL").
 
 **11c. What changes for a stored row.** A host that read a further key's own withdrawal as no end now has: C, the key leaves; B, the same as before in `person_of` and `person_keys`, but
