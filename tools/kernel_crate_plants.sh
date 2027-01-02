@@ -4067,7 +4067,7 @@ plant "age: the subject's withdrawal of an assessor's adult entry is unread (sub
 plant "age: a recant is unread (recant_unread)" src/age.rs 'sg == f.person_of(&r.signer) ||' '(sg == f.person_of(&r.signer) && !x.recant) ||'
 plant "age: a withdrawal dated after the instant counts (t_unread_withdrawal)" src/age.rs 'x.target == r.id && x.at <= t' 'x.target == r.id'
 plant "age: an entry dated after the instant counts (t_unread_entry)" src/age.rs '&& r.at <= t && !retracted(h, f, r, t)' '&& !retracted(h, f, r, t)'
-plant "age: the coarse token `minor` is no band (coarse_token_unread)" src/age.rs '"under_13" | "minor" => Some(Band::Under13),' '"under_13" => Some(Band::Under13),'
+plant 'age: the coarse token minor is no band (coarse_token_unread)' src/age.rs '"under_13" | "minor" => Some(Band::Under13),' '"under_13" => Some(Band::Under13),'
 plant "age: a witness that holds no assure:age counts (assessor_unchecked)" src/age.rs '_ => f.is_assessor(&r.signer) && sg != r.subject && r.signer != r.subject,' '_ => sg != r.subject && r.signer != r.subject,'
 plant "age: a witness that is the subject counts (assessor_is_subject_ok)" src/age.rs '_ => f.is_assessor(&r.signer) && sg != r.subject && r.signer != r.subject,' '_ => f.is_assessor(&r.signer),'
 plant "age: another person's declaration is the subject's (self_any_signer)" src/age.rs 'Level::SelfDeclared => sg == r.subject,' 'Level::SelfDeclared => true,'
