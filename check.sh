@@ -30,7 +30,7 @@ case "${1:-}" in
   *) echo "usage: ./check.sh [--list | --plan]   (CHECK_SHARD=<name> runs only that shard)"; exit 2 ;;
 esac
 shard="${CHECK_SHARD:-}"
-shard_names="key_person seat_table heads models_a models_b models_c"
+shard_names="key_person seat_table heads models_a models_b models_c worlds"
 if [ -n "$shard" ]; then
   case " $shard_names " in *" $shard "*) ;; *) echo "CHECK_SHARD=$shard: want one of: $shard_names"; exit 2 ;; esac
 fi
@@ -118,9 +118,14 @@ shard_set models_b \
 shard_set models_c \
   agcons refgath content onechat call_groups signpres agentseat resign consent rmerge elclose rmaud cut \
   accord_halt ties manifest audience rootplace loneacts presenter readeralike contactend lonesil amend \
-  readmit lockwld verifyjoin time ranked purge pollcount parents locktab lockcls famtable diverge \
-  conferral authdev m_planes m_recall_union m_regime m_revision m_revoke_all m_signers m_study \
-  m_withdraws keyinroom onereading shapes worlds planted kvectors
+  readmit lockwld verifyjoin time ranked purge pollcount parents locktab lockcls famtable diverge conferral \
+  authdev m_planes m_recall_union m_regime m_revision m_revoke_all m_signers m_study m_withdraws onereading \
+  shapes planted kvectors
+# worlds: the two longest steps of what was models_c, apart since the run of 2027-01-02 on the runner, where models_c was cut at its
+# 120 minutes with 38 of its 52 steps passed and none failed: check_worlds took 2372 s there and check_key_in_room 1467 s (64 minutes
+# together); the 36 others that ran took 3339 s (56 minutes), and 14 had not finished.
+shard_set worlds \
+  keyinroom worlds
 
 skipped=0
 declare -A SEEN
