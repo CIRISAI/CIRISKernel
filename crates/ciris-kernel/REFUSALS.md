@@ -891,6 +891,7 @@ A refusal the crate serves and the text states in words only. Each row is a ques
 | `descent_undecided` | `erasure::Reason::DescentUndecided` | What is the Constitution's token for this refusal: The family's descends_on_withdrawal cell is undecided: a withdrawal drops nothing? |
 | `device_policy` | `onion::NotNow::DevicePolicy` | What is the Constitution's token for this refusal: A phone by default, not on Wi-Fi while charging on a connection that is not metered? |
 | `digest_mismatch` | `blob::FetchFailure::DigestMismatch` | What is the Constitution's token for this refusal: The bytes arrived whole and their digest is not the one the row cites? |
+| `direct_link_stands` | `mailbox::Refusal::DirectLinkStands` | What is the Constitution's token for this refusal: A scoped body, while a direct link to the recipient stands? |
 | `edge_not_an_act` | `standing::Nobody::EdgeNotAnAct` | What is the Constitution's token for this refusal: The deputy edge it names (via) is a held row that is no act? |
 | `ended` | `consent_state::NotGranted::Ended` | What is the Constitution's token for this refusal: The target ended (any party's fold is [Stance::Ended])? |
 | `family_ambiguous` | `audience::Refusal::FamilyAmbiguous` | What is the Constitution's token for this refusal: Two family patterns tie on the row's family? |
@@ -955,7 +956,9 @@ A refusal the crate serves and the text states in words only. Each row is a ques
 | `not_covered` | `consent_state::NotGranted::NotCovered` | What is the Constitution's token for this refusal: No party blocks, some person fold is [Stance::Granted], but no basis row's scope covers want? |
 | `not_granted` | `consent_state::NotGranted::None` | What is the Constitution's token for this refusal: No party blocks and no person fold is [Stance::Granted]: unspecified? |
 | `not_held` | `trust_rows::Unhonoured::NotHeld#word` | What is the Constitution's token for this refusal: The licence row is not held? |
+| `not_member_owned_always_on` | `mailbox::Refusal::NotMemberOwnedAlwaysOn` | What is the Constitution's token for this refusal: A room, and no member of it owns this always-on node? |
 | `not_read` | `seat::KeepsWhy::NotRead` | What is the Constitution's token for this refusal: an affiliation and any other room are not read by this row? |
+| `not_serve_seat` | `mailbox::Refusal::NotServeSeat` | What is the Constitution's token for this refusal: Federation scope, and the node is no serve seat? |
 | `not_signed_by_named_key` | `seat::RecoveryWhy::NotSignedByNamedKey` | What is the Constitution's token for this refusal: the widening is not signed by the key the grant names? |
 | `not_stalled` | `seat::RecoveryWhy::NotStalled` | What is the Constitution's token for this refusal: the room's founders number more than M: it is live? |
 | `not_the_grantee` | `standing::Nobody::NotTheGrantee` | What is the Constitution's token for this refusal: An act standing directly on an acceptance (a root edge) signed by a key that is not the grant's grantee ([Role::Grantee] under the grant's role): a deputy that names the acceptance itself? |
@@ -978,6 +981,8 @@ A refusal the crate serves and the text states in words only. Each row is a ques
 | `refused_too_large` | `copy::Reason::Refused` | What is the Constitution's token for this refusal: The link's plane refuses it ([planes::plane])? |
 | `revoked` | `consent_state::NotGranted::Revoked` | What is the Constitution's token for this refusal: Some party's fold is [Stance::Revoked] (an unresolved party's included)? |
 | `rivals` | `seat::Rivals::as_str` | What is the Constitution's token for this refusal: The token? |
+| `room_chose_more_than_two` | `mailbox::Wait::RoomChoseMoreThanTwo` | What is the Constitution's token for this refusal: The room's consent names more than two always-on nodes (or a grant not yet held may): the text's "two ? |
+| `room_consent_not_held` | `mailbox::Wait::RoomConsentNotHeld` | What is the Constitution's token for this refusal: A row the room's replication consent needs is not yet held? |
 | `route_none` | `erasure::Reason::RouteNone` | What is the Constitution's token for this refusal: The family's route is none? |
 | `route_undecided` | `erasure::Reason::RouteUndecided` | What is the Constitution's token for this refusal: The family's route is undecided? |
 | `scope_unknown` | `audience::Refusal::ScopeUnknown` | What is the Constitution's token for this refusal: The row states no cohort scope the table knows? |
@@ -987,6 +992,7 @@ A refusal the crate serves and the text states in words only. Each row is a ques
 | `signer_is_subject` | `signers::Refusal::SignerIsSubject` | What is the Constitution's token for this refusal: The family's cell has not_subject and the signer is the subject? |
 | `stalled_recovery_needs_bundle` | `seat::RecoveryWhy::NeedsBundle` | What is the Constitution's token for this refusal: no trust root is read, so the widening is undecided (it concludes nothing)? |
 | `standing_guardian_unstated` | `age::Refusal::StandingGuardianUnstated` | What is the Constitution's token for this refusal: A binding beside a standing guardian that lacks that guardian's statement? |
+| `stranger_scoped_body` | `mailbox::Refusal::StrangerScopedBody` | What is the Constitution's token for this refusal: A scoped body offered by a stranger? |
 | `study_blob_not_the_rows` | `study::Finding::BlobNotTheRows` | What is the Constitution's token for this refusal: study_blob_not_the_rows? |
 | `study_record_fails` | `study::Finding::RecordFails` | What is the Constitution's token for this refusal: study_record_fails? |
 | `study_record_not_json` | `study::Finding::RecordNotJson` | What is the Constitution's token for this refusal: study_record_not_json? |

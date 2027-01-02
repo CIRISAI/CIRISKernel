@@ -363,7 +363,7 @@ seat_record_ended	detail	2.6.1.11	text-only			a detail of another refusal that n
 seat_without_hop_key	report	5.4.6	kernel	onion::SeatReport::WithoutHopKey	causal_kernel/onion.py:38	the relays of the Anonymous Tier are a kernel answer since the relays lane (Edge's ask): which seat is reported and whether the tier is available are rules over signed rows (CC 5.4.6)
 sender_no_receipt	refusal	3.1.3.3	kernel	blob::Refusal::SenderNoReceipt	causal_kernel/blob.py:444:may_receive; causal_kernel/check_blob.py:141:inst	
 sender_receipt_pending	hold	3.1.3.3	kernel	missing		
-serve_seat_owner_unannounced	refusal	5.4.6	kernel	missing	causal_kernel/mailbox.py:18; causal_kernel/check_mailbox.py:73:WAIT	
+serve_seat_owner_unannounced	refusal	5.4.6	kernel	mailbox::Refusal::SeatOwnerUnannounced	causal_kernel/mailbox.py:18; causal_kernel/check_mailbox.py:73:WAIT	
 serve_transit_pair_rotation_before_rebind	concludes_nothing	5.3.4	kernel	missing	causal_kernel/arrival.py:79:w11	
 session_claim_out_of_window	refusal	3.1.3.1	kernel	missing	causal_kernel/session.py:76:_lease	
 session_renewal_mismatch	concludes_nothing	3.1.3.1	kernel	missing	causal_kernel/session.py:56:fold; causal_kernel/session.py:85:_renewal	

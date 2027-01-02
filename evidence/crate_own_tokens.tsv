@@ -90,3 +90,9 @@ onion::Exit	vocab		what the exit of a route may hand the store (CC 5.4.6): an an
 onion::Why	name-owed		CC 5.4.6 states in words which node is a relay for a period (owner-bound, announced, with a hop key, not opted out); only `seat_without_hop_key` is a token
 onion::NotNow	name-owed		CC 5.4.6 states in words when a placed relay does not relay now (its owner's device policy, no valid hop key, opted out); no token
 signers::ShapeRefusal	name-owed		CC 3.3.3, CC 2.4.1.2 and CC 3.1.1 state the shape of a location proof, a capacity score and an ownership row in words; only `hard_case:location_proof_resolution_violation` is a token, and hosts serve `edition2_payload_invalid` for the rest today
+key_plane::Basis	vocab		why a key-plane row moves to a peer unasked (KEY_PLANE.md): the ground of a yes, not a refusal
+key_plane::Kind	vocab		what an item of the first frame is (an accord, a bundle, a halt, a record): a class word, not a refusal
+key_plane::LeftOut	vocab		why a held item is not in the first frame (KEY_PLANE.md): the frame's own selection, not a refusal of a row
+mailbox::Class	vocab		a node's `device_class` (CC 3.3.7, CC 6.1.5.3): a value, not a refusal
+mailbox::Refusal	name-owed		CC 5.4.6 states in words who may hold a room's sealed envelopes (a member's always-on node placed by the room's own replication consent, never a phone) and from whom; only `serve_seat_owner_unannounced` is a token
+mailbox::Wait	name-owed		CC 5.4.6 states in words that a room's mailbox is two nodes chosen by the room under its replication consent; a wait for that consent, or on a room that chose more, has no token
