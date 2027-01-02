@@ -6013,7 +6013,7 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
                 SeatKind::Withdraw => {
                     if let Some(t) = r.target() {
                         wd.entry(t).or_default().push(r);
-                        if r.scope().is_none() && by.get(t).is_some_and(|q| own_record(q, r.signer())) {
+                        if r.scope().is_none() && by.get(t).is_some_and(|q| own_record(*q, r.signer())) {
                             rec_wd.push(r);
                         }
                     }
@@ -9713,7 +9713,7 @@ fn voice_seat_offer<'r, R: SeatRow + 'r>(
 /// none here (CC 3.1.3.2: "Its seat in the voice is ended by the voice's own count or by the key's own withdrawal"). The reference is `seat.own_record_seat`.
 fn own_record_seat<'r, R: SeatRow + 'r>(law: &SeatLaw, get: &dyn Fn(&R::Id) -> Option<&'r R>, w: &R, o: &R) -> bool {
     w.scope().is_none()
-        && w.target().and_then(|t| get(t)).is_some_and(|t| own_record(t, w.signer()))
+        && w.target().and_then(get).is_some_and(|t| own_record(t, w.signer()))
         && voice_seat_offer(law, get, o, w.signer())
 }
 
