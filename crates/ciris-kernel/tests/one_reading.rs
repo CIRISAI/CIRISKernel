@@ -238,7 +238,9 @@ fn a_persons_keys_asked_with_no_reader_are_listed() {
         for (func, what) in calls_of(&std::fs::read_to_string(f).unwrap(), &["person_keys("]) {
             match READER_UNSTATED.iter().position(|(file, x, _)| *file == name && *x == func) {
                 Some(i) => used.push(i),
-                None => problems.push(format!("{name}: {func} asks a person's keys with no reader ({})", what.join(" "))),
+                None => {
+                    problems.push(format!("{name}: {func} asks a person's keys with no reader ({})", what.join(" ")))
+                }
             }
         }
     }
