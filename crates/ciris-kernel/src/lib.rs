@@ -134,6 +134,7 @@ pub mod moderation;
 pub mod one_chat;
 pub mod onion;
 pub mod ops;
+pub mod owed;
 pub mod planes;
 pub mod poll;
 pub mod public_rooms;

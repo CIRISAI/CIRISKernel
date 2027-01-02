@@ -51,6 +51,8 @@ near() {  # near <source file>: the test files that read it. They catch nearly e
     src/ops.rs|src/ranked.rs) echo lib_ops fast_paths ;;
     src/erasure_table.rs) echo erasure ;;
     src/blob.rs) echo blob file_bytes ;;
+    src/key_end.rs) echo key_end token_reasons ;;
+    src/accord_halt.rs) echo accord_halt token_reasons ;;
     src/suites.rs) echo root_suites ;;
     *) for t in "$root/crates/ciris-kernel/tests/$(basename "$1" .rs)"*.rs; do t="$(basename "$t" .rs)"; grep -qx "mod $t;" "$root"/crates/ciris-kernel/tests/*.rs && echo "$t"; done ;;
   esac
@@ -128,13 +130,13 @@ plant "a withdrawal of the offer that seats a key in a self roster ends the seat
 plant "a withdrawal of a self roster's seating is no later row of its signer (B13)" src/seat.rs 'if xr.scope().is_some_and(|s| s.as_ref() == "record") {' 'if xr.scope().is_some_and(|s| s.as_ref() == "record") || (xr.seat_kind() == SeatKind::Withdraw && xr.target().and_then(|t| g.idx(t)).is_some_and(|t| roster_seat_offer(law, &|i: &R::Id| g.idx(i).map(|j| g.row(j)), g.row(t), xr.signer()))) {'
 plant "(2): a device's own withdrawal of its seat on its person's list is an earlier end of the list's count" src/seat.rs 'if law.is_some_and(|l| roster_seat_offer(l,' 'if false && law.is_some_and(|l| roster_seat_offer(l,'
 plant "CC 3.1.3.2: a room key's own withdrawal ends no seat (room_key_stays)" src/seat.rs 'Some(CommunityKind::Voice) => !o.to().contains(who),' 'Some(CommunityKind::Voice) => true,'
-plant "KEY_IN_ROOM 11: a key of a person's list ends its seat by withdrawing its own record (own_record_self_read)" src/seat.rs 'kind_of(law, get, &ob) == Some(CommunityKind::Voice))' 'matches!(kind_of(law, get, &ob), Some(CommunityKind::Voice | CommunityKind::SelfRoster)))'
-plant "KEY_IN_ROOM 11: a room key's own withdrawal of its own record is no end of its seat (own_record_unread)" src/seat.rs '.is_some_and(|t| own_record(t, w.signer()))' '.is_some_and(|_| false)'
-plant "KEY_IN_ROOM 11: the seat's end by the record is not offered to the seat walk (rec_wd)" src/seat.rs 'rec_wd.push(r);' ''
-plant "KEY_IN_ROOM 11: withdrawal_ends reads only the offer a withdrawal names (own_record_seat unread there)" src/seat.rs '        || own_record_seat(law, &|i: &R::Id| by.get(i).copied(), w, o))' '        || false)'
-plant "KEY_IN_ROOM 11: the host's list of ends names no own withdrawal (own_end_unread)" src/seat.rs 'if w.seat_kind() != SeatKind::Withdraw || !lv(w).contains(k) {' 'if true {'
-plant "KEY_IN_ROOM 11: key_evicted_at reads the landed evictions only (key_list_ends_of)" src/seat.rs 'let held = key_list_ends_of(evs, law, spec, k);' 'let held = key_evictions_of(evs, law, spec, k);'
-plant "KEY_IN_ROOM 11: a room key is seated again after its own withdrawal (own_end_final_unread)" src/seat.rs '}) || (voice && {' '}) || (false && voice && {'
+plant "KEY_IN_ROOM 12: a key of a person's list ends its seat by withdrawing its own record (own_record_self_read)" src/seat.rs 'kind_of(law, get, &ob) == Some(CommunityKind::Voice))' 'matches!(kind_of(law, get, &ob), Some(CommunityKind::Voice | CommunityKind::SelfRoster)))'
+plant "KEY_IN_ROOM 12: a room key's own withdrawal of its own record is no end of its seat (own_record_unread)" src/seat.rs '.is_some_and(|t| own_record(t, w.signer()))' '.is_some_and(|_| false)'
+plant "KEY_IN_ROOM 12: the seat's end by the record is not offered to the seat walk (rec_wd)" src/seat.rs 'rec_wd.push(r);' ''
+plant "KEY_IN_ROOM 12: withdrawal_ends reads only the offer a withdrawal names (own_record_seat unread there)" src/seat.rs '        || own_record_seat(law, &|i: &R::Id| by.get(i).copied(), w, o))' '        || false)'
+plant "KEY_IN_ROOM 12: the host's list of ends names no own withdrawal (own_end_unread)" src/seat.rs 'if w.seat_kind() != SeatKind::Withdraw || !lv(w).contains(k) {' 'if true {'
+plant "KEY_IN_ROOM 12: key_evicted_at reads the landed evictions only (key_list_ends_of)" src/seat.rs 'let held = key_list_ends_of(evs, law, spec, k);' 'let held = key_evictions_of(evs, law, spec, k);'
+plant "KEY_IN_ROOM 12: a room key is seated again after its own withdrawal (own_end_final_unread)" src/seat.rs '}) || (voice && {' '}) || (false && voice && {'
 plant "a person ends with its revoked genesis key" src/seat.rs '            [g] => Some(g.clone()),' '            [g] if !self.revoked.contains(g) => Some(g.clone()),'
 plant "acts: an affiliation's stated path unread" src/seat.rs '    if !matches!(word, Some("affiliation_member_action" | "cosigned_act")) {' '    if true {'
 plant "acts: a purge read as a standing act" src/seat.rs 'CommunityKind::Accord if sc == Some("selection") =>' 'CommunityKind::Accord if false =>'
@@ -146,7 +148,7 @@ plant "a cut at an older head is not read"              src/head.rs 'self.counts
 plant "one say unread on a cut at an older head"       src/head.rs 'let rc = if self.say { self.say_receipts(a) } else { BTreeMap::new() };' 'let rc: BTreeMap<K, Vec<I>> = BTreeMap::new();'
 plant "a cut at a concurrent head reaches the act"     src/head.rs 'if !self.later(&act.head, &c.head) || !self.conc(&c.id, a) {' 'if c.head == act.head || !self.conc(&c.id, a) {'
 plant "a key's end read inclusively"                   src/lib.rs 'until.is_none_or(|u| *t < u)' 'until.is_none_or(|u| *t <= u)'
-plant "a record whose end is its own instant is kept"    src/key_end.rs 'x.from >= u || u - x.from > ceil' 'x.from > u || u - x.from > ceil'
+plant "a record whose end is its own instant is kept"    src/key_end.rs 'if x.from >= u {' 'if x.from > u {'
 plant "route: a row known to be older is asked for what lies below it" src/route.rs 'match past.in_past(u.id(), v.id()) {' 'match past.in_past(u.id(), v.id()) { Err(i) => Err(i),'
 plant "route: a binding without the key's own statement is read"         src/route.rs '&& r.voices().contains(key) && r.of() == Some(key)' '&& r.of() == Some(key)'
 plant "route: only the signer's statement is read (Q4)"                  src/route.rs 'r.voices().contains(key) && r.of()' 'r.signer() == key && r.of()'
@@ -1017,7 +1019,7 @@ plant "officers_by_key: two keys of one person are two officers" src/seat.rs '  
 plant "release_end_read: a release falls with its author's standing" src/seat.rs '        if release {
             if end_never_revived(c, law, &by, i, duty, &counts) {' '        if false {
             if end_never_revived(c, law, &by, i, duty, &counts) {'
-plant "release_concurrent_kept: an end concurrent with a release does not cut it" src/seat.rs 'k == r.signer() && ob == obj && sc.is_none_or(|s| s == scope || roster_word(s))' 'false && k == r.signer() && ob == obj && sc.is_none_or(|s| s == scope || roster_word(s))'
+plant "release_concurrent_kept: an end concurrent with a release does not cut it" src/seat.rs '*k == who && ob == obj && sc.is_none_or(|s| s == scope || roster_word(s))' 'false && *k == who && ob == obj && sc.is_none_or(|s| s == scope || roster_word(s))'
 plant "root_seat_stored: a lapsed root seat held from its conclusion" src/seat.rs '            if o.conf() == Some(Conf::Root) && !root_seat(spec, o, &root_rows, &root_past) {' '            if false && o.conf() == Some(Conf::Root) {'
 plant "founder_raw_head: is_founder read at the heads the row states" src/seat.rs '    let heads: Vec<R::Id> = {
         let room = room_in(&p, obj);' '    let heads: Vec<R::Id> = if !p.row().head().is_empty() {
@@ -1821,8 +1823,8 @@ plant "who got a key: a forward is not read" src/epoch.rs '.filter(|g| by_minter
 plant "who got a key: a row by a key that is off is read" src/epoch.rs '.filter(|g| by_minter(**g) || g.signer().is_some_and(entitled)).peekable();' '.filter(|_| true).peekable();'
 plant "who got a key: a row that concluded nothing is a row of the mint" src/epoch.rs '    by_minter(g) || g.concluded()' '    by_minter(g) || g.concluded() || true'
 plant "who got a key: a mint nobody entitled signed is the current one" src/epoch.rs '&& m.rows.iter().any(|g| by_minter(*g) || g.signer().is_some_and(entitled)))' '&& !m.rows.is_empty())'
-plant "key grant: only a key the roster holds may mint" src/key_grant.rs 'Some(Obj::Key(p)) => seated.contains(&p),' 'Some(Obj::Key(p)) => seated.contains(&p) && false,'
-plant "key grant: a device of a person who is not seated may mint" src/key_grant.rs 'Some(Obj::Key(p)) => seated.contains(&p),' 'Some(Obj::Key(p)) => seated.contains(&p) || true,'
+plant "key grant: only a key the roster holds may mint" src/key_grant.rs 'Some(Obj::Key(p)) => self.voice_seated(at, room, &seated, &p),' 'Some(Obj::Key(p)) => self.voice_seated(at, room, &seated, &p) && false,'
+plant "key grant: a device of a person who is not seated may mint" src/key_grant.rs 'Some(Obj::Key(p)) => self.voice_seated(at, room, &seated, &p),' 'Some(Obj::Key(p)) => self.voice_seated(at, room, &seated, &p) || true,'
 plant "key grant: another device signs in a device's name" src/key_grant.rs 'if own { pk.into_iter().filter(|k| k == m).collect() }' 'if own { pk.into_iter().filter(|k| self.same(at, k, m)).collect() }'
 # the item's own room (#177; check_reports.py's item_room_unread)
 plant "reports: a withhold placed in another room than the item's counts" src/moderation.rs 'r.content_flag() && r.flag_item() == Some(item) && over_room(r, item_room)' 'r.content_flag() && r.flag_item() == Some(item)'
@@ -2195,10 +2197,10 @@ plant "k06-fix-s F9: a deciding row of another group decides a contested pair" s
 plant "k06-fix-s F9: a contested deciding row decides" src/seat.rs '                        && !contested.contains(&m)' '                        && (!contested.contains(&m) || true)'
 
 # 0.6.10 A1: the leaves of a room's MLS group
-plant "mls: a node key is a leaf" src/mls.rs '        if !persons.contains(m) || nodes.contains(m) || nodes.contains(d) {' '        if !persons.contains(m) {'
-plant "mls: a member not seated at the head keeps its leaves" src/mls.rs '        if !persons.contains(m) || nodes.contains(m) || nodes.contains(d) {' '        if nodes.contains(m) || nodes.contains(d) {'
+plant "mls: a node key is a leaf" src/mls.rs '                Some(m) if nodes.contains(m) || nodes.contains(d) => why |= W_NOT_BY_MEMBER,' '                Some(m) if false && (nodes.contains(m) || nodes.contains(d)) => why |= W_NOT_BY_MEMBER,'
+plant "mls: a member not seated at the head keeps its leaves" src/mls.rs '                Some(m) if !persons.contains(m) => why |= W_ENDED,' '                Some(m) if false && !persons.contains(m) => why |= W_ENDED,'
 plant "mls: a lapsed vouch is a leaf" src/mls.rs '        if !covers_at(Some(from), Some(until), &t) {' '        if false && !covers_at(Some(from), Some(until), &t) {'
-plant "mls: a vouch under a key that is not the member's counts" src/mls.rs '        } else if !keys.entry(m.clone()).or_insert_with(|| seat::person_keys(c, law, spec, m)).contains(d) {' '        } else if false && !keys.entry(m.clone()).or_insert_with(|| seat::person_keys(c, law, spec, m)).contains(d) {'
+plant "mls: a vouch under a key that is not the member's counts" src/mls.rs '                if !keys.entry(m.clone()).or_insert_with(|| seat::person_keys(c, law, spec, m)).contains(d) {' '                if false && !keys.entry(m.clone()).or_insert_with(|| seat::person_keys(c, law, spec, m)).contains(d) {'
 plant "mls: a withdrawn vouch stays live" src/mls.rs '        if key_end::revoked_at(c, d, Some(t)) || withdrawn(vc, v, who, ends) {' '        if key_end::revoked_at(c, d, Some(t)) {'
 plant "mls: a superseded vouch stays live" src/mls.rs '        if vouches.iter().any(|&w| {' '        if false && vouches.iter().any(|&w| {'
 plant "mls: a vouch live in the room is read where no member is seated" src/mls.rs '    let roster = seat::live_roster(c, law, spec, room);' '    let roster = seat::live_roster(c, law, spec, room).into_iter().chain(c.cs().iter().map(|&i| c.g.row(i).signer().clone())).collect();'
@@ -2333,7 +2335,60 @@ plant "mls ended: a waiting Commit is a head" src/mls.rs '                    ti
 plant "mls ended: every waiting Commit is a tip" src/mls.rs 'is_some_and(|i| !named.contains(&i))' 'is_some_and(|i| named.contains(&i) || true)'
 plant "mls ended: a waiting Commit says it does not stand" src/mls.rs '            Some(w) => Err(CommitWait::Unrealised(w.iter().map(|&e| self.c.g.row(e).id().clone()).collect())),' '            Some(_) => Ok(false),'
 plant "mls ended: the line of a reader's start is read on below it" src/mls.rs '        if base.only_start(r.id()) {' '        if false {'
-plant "mls ended: an ask is answered by a Commit that is out" src/mls.rs 'filter(|&q| ended.stands(&mut base, c.g.row(q).id()) == Ok(true)).collect();' 'filter(|&q| base.stands(c.g.row(q).id()) == Ok(true)).collect();'
+plant "mls ended: an ask is answered by a Commit that is out" src/mls.rs 'filter(|&q| ended.stands(base, c.g.row(q).id()) == Ok(true)).collect();' 'filter(|&q| base.stands(c.g.row(q).id()) == Ok(true)).collect();'
+# what a person owes, and which key is owed which epoch (tests/owed.rs, owed.json)
+plant "grants owed: a voice that is not seated is any voice" src/epoch.rs 'roster.iter().find(|v| v.voice == voice)' 'roster.iter().find(|_| true)'
+plant "grants owed: a key that is not of the voice is asked" src/epoch.rs 'if !seated.keys.contains(&key) {' 'if false {'
+plant "grants owed: the minter's own key is owed its epochs" src/epoch.rs '        if key == *minter {' '        if false {'
+plant "grants owed: a minter with no epoch key is asked anyway" src/epoch.rs '        if kept.is_empty() {' '        if false {'
+plant "grants owed: an epoch a key holds is granted again" src/epoch.rs 'for m in kept.iter().filter(|m| !reached(m, &key)) {' 'for m in kept.iter() {'
+plant "grants owed: a key whose row waits is owed again" src/epoch.rs '            if waiting(m, &key) {' '            if false {'
+plant "grants owed: a row that concluded nothing reaches its key" src/epoch.rs 'g.recipient() == Some(k) && g.concluded() && !g.waits())' 'g.recipient() == Some(k) && !g.waits())'
+plant "grants owed: a voice holds nothing through the minter's own key" src/epoch.rs '            seated.voice == *minter
+                || seated.keys.contains(minter)
+                || seated.keys.iter()' '            seated.keys.iter()'
+plant "grants owed: a key reached in another voice counts as the voice holding it" src/epoch.rs '|| seated.keys.iter().any(|x| *x != key && reached(m, x))' '|| roster.iter().flat_map(|v| v.keys.iter()).any(|x| *x != key && reached(m, x))'
+plant "grants owed: a new member is granted every earlier epoch" src/epoch.rs 'if holds(m) || (Some(m.epoch) == current && !rotate) {' 'if true {'
+plant "grants owed: the current epoch is owed to nobody but a holder" src/epoch.rs 'if holds(m) || (Some(m.epoch) == current && !rotate) {' 'if holds(m) {'
+plant "grants owed: the current epoch is owed though a rotation is due" src/epoch.rs 'if holds(m) || (Some(m.epoch) == current && !rotate) {' 'if holds(m) || Some(m.epoch) == current {'
+plant "grants owed: a rotation is never due" src/epoch.rs 'let rotate = cur.as_ref().is_some_and(|m| rotation_due(m, &entitled));' 'let rotate = false;'
+plant "grants owed: the current epoch is read from any signer" src/epoch.rs '.filter(|m| m.minter == *minter && m.rows.iter().any(|g| by_minter(*g) || g.signer().is_some_and(entitled)))' '.filter(|m| m.minter == *minter)'
+plant "grants owed: the current epoch is not named" src/epoch.rs 'let current = cur.as_ref().map(|m| m.epoch);' 'let current = None;'
+plant "grants owed: an epoch past the window is granted" src/epoch.rs 'let past = archive == Archive::RotateForward && now.saturating_sub(first) > EPOCH_KEY_RETENTION_MS;' 'let past = false;'
+plant "grants owed: an epoch exactly at the window's end is past it" src/epoch.rs 'now.saturating_sub(first) > EPOCH_KEY_RETENTION_MS' 'now.saturating_sub(first) >= EPOCH_KEY_RETENTION_MS'
+plant "grants owed: the newest epoch ages out" src/epoch.rs '            Some(m.epoch) == current || !past' '            !past'
+plant "grants owed: retain ages epochs out" src/epoch.rs 'archive == Archive::RotateForward && now.saturating_sub(first)' 'now.saturating_sub(first)'
+plant "grants owed: the window counts from the last row of the mint" src/epoch.rs '.min().unwrap_or(i64::MIN);' '.max().unwrap_or(i64::MIN);'
+plant "grants owed: the keys are answered in the order asked" src/epoch.rs '    ask.sort();
+' ''
+plant "grants owed: a key asked twice is answered twice" src/epoch.rs '    ask.dedup();
+' ''
+plant "grants owed: the epochs of an answer descend" src/epoch.rs '                epochs.push(m.epoch);' '                epochs.insert(0, m.epoch);'
+plant "grants owed: a waiting row is not named" src/epoch.rs '.filter(|g| g.waits()).map(|g| g.id().clone())' '.filter(|g| !g.waits()).map(|g| g.id().clone())'
+plant "grants owed: a due rotation is not the reason" src/epoch.rs '} else if rotate && kept.iter().any(' '} else if false && kept.iter().any('
+plant "grants owed: a waiting key is said to hold" src/epoch.rs 'if waited > 0 { Why::Waits } else { Why::Holds }' 'if false { Why::Waits } else { Why::Holds }'
+plant "grants owed: the text's token for a key not of its voice" src/epoch.rs 'Why::KeyNotOfVoice => "key_grant_key_not_of_voice"' 'Why::KeyNotOfVoice => "key_not_of_voice"'
+plant "grants owed: the text's token for a voice not seated" src/epoch.rs 'Why::NotSeat => "key_grant_recipient_not_seat"' 'Why::NotSeat => "recipient_not_seat"'
+plant "owed: a first key with no pair row is owed an occurrence" src/owed.rs '            if d.first && !d.pair_row {' '            if false {'
+plant "owed: a first key with its pair row is owed none" src/owed.rs '            if d.first && !d.pair_row {' '            if d.first {'
+plant "owed: an occurrence held for another contact counts" src/owed.rs 'h.device == d.key && h.contact == *contact' 'h.device == d.key'
+plant "owed: an occurrence held for another device counts" src/owed.rs 'h.device == d.key && h.contact == *contact' 'h.contact == *contact'
+plant "owed: a half-voiced occurrence is owed again" src/owed.rs '            if !mine.is_empty() {' '            if false {'
+plant "owed: the binding cited is the greatest" src/owed.rs 'if p.binding < **b {' 'if p.binding > **b {'
+plant "owed: an occurrence omits the device's own voice" src/owed.rs 'with: if d.first { None } else { Some(d.key.clone()) },' 'with: None,'
+plant "owed: the devices are taken in the order stated" src/owed.rs '    ds.sort_by(|a, b| a.key.cmp(&b.key));
+' ''
+plant "owed: the minters are answered in the order stated" src/owed.rs '    epoch_grants.sort_by(|a, b| (&a.community, &a.minter).cmp(&(&b.community, &b.minter)));
+' ''
+plant "owed: one minter only is asked" src/owed.rs '        .grants
+        .iter()
+        .map(|a| {' '        .grants
+        .iter()
+        .take(1)
+        .map(|a| {'
+plant "owed: one key of a voice only is asked" src/owed.rs 'v.keys.iter().map(|k| (v.voice.clone(), k.clone()))' 'v.keys.iter().take(1).map(|k| (v.voice.clone(), k.clone()))'
+plant "owed: the device list is not carried" src/owed.rs '        device_list: f.device_list.iter().cloned().collect(),' '        device_list: Vec::new(),'
+plant "owed: the occurrences are not carried" src/owed.rs '        occurrences: occurrences_owed(&f.devices, &f.places, &f.held),' '        occurrences: Occurrences { owed: Vec::new(), waits: Vec::new() },'
 
 # 0.6.11: the MLS Commit readings (tests/mls_commit.rs)
 plant "mls commit: a Commit stands without realising a removal concluded in its head's past" src/mls.rs '.map(|at| tree.iter().all(|k| at.contains(k)))' '.map(|_| tree.iter().all(|_| true))'
@@ -2401,12 +2456,12 @@ plant "mls m13': arm (a) does not read the rows the reader signed after a Commit
 plant "mls m13': the ack of C is not read" src/mls.rs 'let acknowledged = !own(ci) &&' 'let acknowledged = false &&'
 plant "mls m13': the ask is not read" src/mls.rs ' || asked(ci)' ''
 plant "mls m13': an ask by any signer counts" src/mls.rs 'let signed = |r: &R| me.contains(r.signer());' 'let signed = |_r: &R| true;'
-plant "mls m13': one ask serves a second re-add in C's past" src/mls.rs '&& (c.g.in_past(e, ci) || standing.contains(&e))' '&& standing.contains(&e)'
-plant "mls m13': an answer counts only in C's past" src/mls.rs '&& (c.g.in_past(e, ci) || standing.contains(&e))' '&& c.g.in_past(e, ci)'
-plant "mls m13': an own row does not answer the ask" src/mls.rs 'let b3 = !mine.iter().any(|&y| {
-                        let r = c.g.row(y);
-                        (r.is_commit() || r.is_welcome() || r.is_key_package()) && c.g.in_past(a, y)
-                    });' 'let b3 = true;'
+plant "mls m13': one ask serves a second re-add in C's past" src/mls.rs '&& (within.is_some_and(|ci| c.g.in_past(e, ci)) || standing.contains(&e))' '&& standing.contains(&e)'
+plant "mls m13': an answer counts only in C's past" src/mls.rs '&& (within.is_some_and(|ci| c.g.in_past(e, ci)) || standing.contains(&e))' '&& within.is_some_and(|ci| c.g.in_past(e, ci))'
+plant "mls m13': an own row does not answer the ask" src/mls.rs 'let b3 = c.cs().iter().copied().filter(|&y| me.contains(c.g.row(y).signer())).any(|y| {
+        let r = c.g.row(y);
+        (r.is_commit() || r.is_welcome() || r.is_key_package()) && c.g.in_past(a, y)
+    });' 'let b3 = false;'
 plant "mls m13': only a standing own row answers the ask" src/mls.rs '(r.is_commit() || r.is_welcome() || r.is_key_package()) && c.g.in_past(a, y)' '(r.is_commit() || r.is_welcome() || r.is_key_package()) && c.g.in_past(a, y) && standing.contains(&y)'
 plant "mls m13': an acceptance is no ask" src/mls.rs '(r.is_acceptance() && signed(r))' 'false'
 # 0.6.11: location proofs, H3 containment, geographic admission (tests/location.rs)
@@ -2552,7 +2607,7 @@ plant "acts by person: a resignation concludes only for a signer that is itself 
         m.contains(r.signer())'
 plant "acts by person: an acceptance counts only when signed by the invited key itself" src/seat.rs '                if ar.seat_kind() != SeatKind::Accept || !sg(ar).contains(k) {' '                if ar.seat_kind() != SeatKind::Accept || ar.signer() != k {'
 plant "acts by person: a receipt counts only when signed by the duty holder's own key" src/seat.rs '            if !qs.iter().any(|k| duty.contains(k)) {' '            if !duty.contains(qr.signer()) {'
-plant "acts by person: a lone removal stands under its signer own seat alone" src/seat.rs '    let m_own: R::Key = sgs(xr).into_iter().find(|k| k != xr.signer()).unwrap_or_else(|| xr.signer().clone());' '    let m_own: R::Key = xr.signer().clone();'
+plant "acts by person: a lone removal stands under its signer own seat alone" src/seat.rs '    let m_own: R::Key = sgx_own.into_iter().find(|k| *k != who_k).unwrap_or_else(|| who_k.clone());' '    let m_own: R::Key = xr.signer().clone();'
 plant "acts by person: the countersign must be signed by the official's own key" src/seat.rs '        None => acts_for(pu, law, spec, k, base, o),' '        None => base.contains(k),'
 plant "acts by person: the conferrer's withdrawal of its offer is read by its signing key alone" src/seat.rs '                && voices.is_subset(&sg(w))' '                && voices.is_subset(&BTreeSet::from([w.signer().clone()]))'
 plant "acts by person: a lone conferrer's withdrawal before the acceptance ends nothing" src/seat.rs '            !voices.is_empty()
@@ -2759,7 +2814,7 @@ plant "seat: a stranger's signature is a voice of the batch" src/seat.rs 'let ow
 plant "D12c: the founding row's withdrawal ends the first key's seat" src/seat.rs '        Some(Obj::Row(i)) if &i == o.id() => matches!(kind_of(law, get, &Obj::Row(i)), Some(CommunityKind::SelfRoster)),' '        Some(Obj::Row(i)) if &i == o.id() => false,'
 plant "acts by person: a link held beside the act is not read" src/seat.rs '    if !(cs.iter().any(beside) || (bare && cs.iter().any(added))) {' '    if true {'
 plant "acts by person: a reviewer linked to the author later keeps the review in force" src/seat.rs '    !who.is_disjoint(&named)' '    !who.is_disjoint(&named) && false'
-plant "acts by person: the removal of a key that speaks for nobody stands" src/seat.rs '    let nobody = sgs(xr).is_empty();' '    let nobody = false;'
+plant "acts by person: the removal of a key that speaks for nobody stands" src/seat.rs '    let nobody = sgx_own.is_empty();' '    let nobody = false;'
 plant "key check: a final count does not keep the seats it was counted over" src/key_end.rs ' || (seat && c.g.in_past(i, fi));' ';'
 plant "key check: a replaced key loses the seats it signed" src/key_end.rs '        return (seat && crate::seat::signed_by(xr, old)).then_some(true);' '        let _ = (seat, old);
         return None;'
@@ -2835,10 +2890,22 @@ plant "a key own roster of keys is read as a room: a node or an agent own foundi
 # CC 3.3.6.4 "A device added back": a key's rows stand only where every eviction is behind a standing return in the row's own past
 # caught by: tests/mls_commit.rs (R4.a, R5.a: a KeyPackage naming the return is served, counts), tests/mls.rs
 plant "added back: a KeyPackage is not served once any eviction of its key is held" src/mls.rs '    if seat::key_evicted_at(c, law, spec, pr.id(), pr.signer()) || key_end::revoked_at(c, pr.signer(), None) {' '    if seat::key_evicted(c, law, spec, pr.signer()) || key_end::revoked_at(c, pr.signer(), None) {'
-plant "added back: a Commit's vouch is no leaf once any eviction of its device is held" src/mls.rs '                || seat::key_evicted_for(c, vc, law, spec, r.id(), d)
-            {' '                || seat::key_evicted(c, law, spec, d)
-            {'
-plant "added back: a vouch is no leaf at a head once any eviction of its device is held" src/mls.rs '        if !own && !vouch_link && seat::key_evicted_for(c, vc, law, spec, r.id(), d) {' '        if !own && !vouch_link && seat::key_evicted(c, law, spec, d) {'
+plant "added back: a Commit's vouch is no leaf once any eviction of its device is held" src/mls.rs '                if seat::key_evicted_for(c, vc, law, spec, r.id(), d) {
+                    why |= W_ENDED;
+                }
+            } else {' '                if seat::key_evicted(c, law, spec, d) {
+                    why |= W_ENDED;
+                }
+            } else {'
+plant "added back: a vouch is no leaf at a head once any eviction of its device is held" src/mls.rs '                if seat::key_evicted_for(c, vc, law, spec, r.id(), d) {
+                    why |= W_ENDED;
+                }
+            }
+            if first && why != 0 {' '                if seat::key_evicted(c, law, spec, d) {
+                    why |= W_ENDED;
+                }
+            }
+            if first && why != 0 {'
 plant "added back: a Welcome's KeyPackage is read without the return in its own past" src/mls.rs 'seat::key_evicted_for(&sub, c, law, spec, kp.id(), d)' 'seat::key_evicted(&sub, law, spec, d)'
 plant "added back: an eviction ends a key's row whatever return follows" src/seat.rs '        Some(ej) => !reseated_before(rows, law, spec, &(ej, e.1.clone(), e.2.clone()), ai, k),' '        Some(_) => true,'
 plant "added back: a seating before the eviction seats the key again" src/seat.rs '    counted.chain(lone).any(|q| (q == at || g.in_past(q, at)) && g.in_past(*ei, q))' '    counted.chain(lone).any(|q| (q == at || g.in_past(q, at)) && (g.in_past(*ei, q) || g.in_past(q, *ei)))'
@@ -3076,7 +3143,9 @@ plant 'study: an end is a record' src/study.rs 'Claim::Ended(h) => (Answer::Ende
 plant 'study: the findings are not ordered by token' src/study.rs 'then(a.1.as_str().cmp(b.1.as_str()))' 'then(core::cmp::Ordering::Equal)'
 plant 'epoch: a removal concurrent with a mint is covered' src/epoch.rs 'Ok(false) => return Ok(false),' 'Ok(false) => {}'
 plant 'key_grant: a removal beside the grant cuts it' src/seat.rs 'person_kept(c, at, law, spec, k, &|_, _| true)' 'person_kept(c, at, law, spec, k, &|g, s| !evicted_from(c, law, spec, at, g, s, k))'
-plant 'key_grant: the voice is not read at the roster' src/key_grant.rs 'Ok(m) if !m.contains(sub) => return Res::Nothing(RECIPIENT_NOT_SEAT),' 'Ok(m) if m.is_empty() => return Res::Nothing(RECIPIENT_NOT_SEAT),'
+plant 'key_grant: the voice is not read at the roster' src/key_grant.rs 'm.contains(k) || seat::persons_in_past' 'm.is_empty() || seat::persons_in_past'
+plant 'key_grant: a seat that names a further key of the voice seats nobody' src/key_grant.rs '|| seat::persons_in_past(self.c, at, self.law, self.spec, room, m).contains(k)' '|| false'
+plant 'key_grant: a minter off its person list still mints' src/key_grant.rs 'if !ours && !listed {' 'if false {'
 plant 'key_grant: the recipient key is not read as of the voice' src/key_grant.rs 'if !of_voice {' 'if false {'
 plant 'key_grant: the author fallback is not read' src/key_grant.rs 'if !of_voice && p.is_none() && rk == sub {' 'if false {'
 plant 'key_grant: the signer own end is not read' src/key_grant.rs 'if ks.iter().any(|k| self.counts(gi, k)) {' 'if true {'
@@ -3874,7 +3943,7 @@ plant "reports: cannot say removes the item (cannot_say_removes)" src/moderation
                 ReportWord::CannotSay => Item::Removed,'
 
 plant "reports: a lay-down is read only for the key that signed it (lay_down_by_key)" src/seat.rs '                || lays_down(&by, pp, r, key, obj)' '                || (false && lays_down(&by, pp, r, key, obj))'
-plant "reports: an act stands on the signing key's seat, whichever key holds it (seat_of_signer)" src/seat.rs '    if holds.contains(r.signer()) {' '    if true || holds.contains(r.signer()) {'
+plant "reports: an act stands on the signing key's seat, whichever key holds it (seat_of_signer)" src/seat.rs '    if holds.contains(&signer) {' '    if true || holds.contains(&signer) {'
 plant "reports: a recalled and seated again moderator never counts again (reseat_unread)" src/seat.rs '&& !seated_after(&p, obj, key, c.g.row(e).id(), seats)) {' '&& true) {'
 
 # the life of a halt (ACCORD_HALT.md): the plants of check_accord_halt.py; tests/accord_halt.rs holds the crate to its cases
@@ -4074,7 +4143,7 @@ plant "age: the subject's withdrawal of an assessor's adult entry is unread (sub
 plant "age: a recant is unread (recant_unread)" src/age.rs 'sg == f.person_of(&r.signer) ||' '(sg == f.person_of(&r.signer) && !x.recant) ||'
 plant "age: a withdrawal dated after the instant counts (t_unread_withdrawal)" src/age.rs 'x.target == r.id && x.at <= t' 'x.target == r.id'
 plant "age: an entry dated after the instant counts (t_unread_entry)" src/age.rs '&& r.at <= t && !retracted(h, f, r, t)' '&& !retracted(h, f, r, t)'
-plant "age: the coarse token `minor` is no band (coarse_token_unread)" src/age.rs '"under_13" | "minor" => Some(Band::Under13),' '"under_13" => Some(Band::Under13),'
+plant 'age: the coarse token minor is no band (coarse_token_unread)' src/age.rs '"under_13" | "minor" => Some(Band::Under13),' '"under_13" => Some(Band::Under13),'
 plant "age: a witness that holds no assure:age counts (assessor_unchecked)" src/age.rs '_ => f.is_assessor(&r.signer) && sg != r.subject && r.signer != r.subject,' '_ => sg != r.subject && r.signer != r.subject,'
 plant "age: a witness that is the subject counts (assessor_is_subject_ok)" src/age.rs '_ => f.is_assessor(&r.signer) && sg != r.subject && r.signer != r.subject,' '_ => f.is_assessor(&r.signer),'
 plant "age: another person's declaration is the subject's (self_any_signer)" src/age.rs 'Level::SelfDeclared => sg == r.subject,' 'Level::SelfDeclared => true,'
@@ -4466,6 +4535,23 @@ plant "mailbox: M11 a stranger is handed a scoped body to hold (forwarder_strang
 
 /// The peers of'
 plant "mailbox: M11 the listing reads no direct link (forwarders_direct_unread)" src/mailbox.rs 'may_hand_to(f, s, n, scope, kind, direct)' 'may_hand_to(f, s, n, scope, kind, false)'
+# an agent's key as a moderator's deputy (DEPUTY_ACT.md, "An agent as a deputy"): tests/agent_deputy.rs
+plant 'agent deputy: a deputy'\''s edge is re-counted on growth' src/seat.rs '    if lone && r.under().is_some() {
+        let by: BTreeMap<&R::Id, &R> = c.cs()' '    if false && lone && r.under().is_some() {
+        let by: BTreeMap<&R::Id, &R> = c.cs()'
+plant 'agent deputy: a deputy'\''s act stands on its own signer'\''s seat, not its delegator'\''s (force)' src/seat.rs 'let who_k: R::Key = deputy_top_signer(law, by, xr).unwrap_or_else(|| xr.signer().clone());' 'let who_k: R::Key = xr.signer().clone();'
+plant 'agent deputy: a deputy'\''s release is cut by its own signer'\''s end, not its delegator'\''s' src/seat.rs 'let who = deputy_top_signer(law, by, r).unwrap_or_else(|| r.signer().clone());' 'let who = r.signer().clone();'
+plant 'agent deputy: a deputy'\''s keep stands on its own signer'\''s seat' src/seat.rs 'let signer = deputy_top_signer(law, &by, r).unwrap_or_else(|| r.signer().clone());' 'let signer = r.signer().clone();'
+plant 'agent deputy: a revoked deputy key still acts' src/seat.rs '            && !e.revocation_spares(r, true)' '            && false'
+plant 'agent deputy: a deputy'\''s act opens no window' src/window.rs '&& seat::deputy_act_counts(p, law, spec, r, &obj, r.head(), scope, None)' '&& false'
+# the reasons of the yes-or-no functions, as the text's tokens (tests/token_reasons.rs)
+plant "key record: an end at the start is named out of window" src/key_end.rs 'return Err(WellFormedWhy::EndNotAfterStart);' 'return Err(WellFormedWhy::OutOfWindow);'
+plant "key record: a rotation without the old key's signature is named out of window" src/key_end.rs 'return Err(WellFormedWhy::SignatureMissing);' 'return Err(WellFormedWhy::OutOfWindow);'
+plant "key record: the token of the window is another word" src/key_end.rs 'WellFormedWhy::OutOfWindow => "key_record_out_of_window",' 'WellFormedWhy::OutOfWindow => "end_not_after_start",'
+plant "key record: an end omitted where required stands" src/key_end.rs 'if x.end == EndRule::Required {' 'if false {'
+plant "key record: an end over the ceiling stands" src/key_end.rs 'if u - x.from > ceil {' 'if false {'
+plant "accord halt: a standing halt does not refuse an admitted unit's effect" src/accord_halt.rs 'matches!(self, HaltState::ToLatch | HaltState::Stands(_)).then_some(AdmissionWhy::Halted)' 'matches!(self, HaltState::ToLatch).then_some(AdmissionWhy::Halted)'
+plant "accord halt: the token of the halt is another word" src/accord_halt.rs 'AdmissionWhy::Halted => "admission_halted",' 'AdmissionWhy::Halted => "halted",'
 
 if [ "$n" -eq 1 ]; then
   echo "ciris-kernel plants: $caught of $total caught"
@@ -4534,3 +4620,46 @@ plant "link: a key record waits on its own key's records (self_record_cycle)" sr
             }' '            if false {
                 continue;
             }'
+# 2027-01-01: the Welcome and Commit door (tests/mls_commit.rs, mls_door.json)
+plant "door: a presentation that is not well formed is read" src/mls.rs '    if !presented.presentation_ok {' '    if false && !presented.presentation_ok {'
+plant "door: a vouch that states no suite of the text is read" src/mls.rs '            if !matches!(r.vouch_suite(), Some(SUITE_CLASSICAL | SUITE_COMPOSITE)) {' '            if false && !matches!(r.vouch_suite(), Some(SUITE_CLASSICAL | SUITE_COMPOSITE)) {'
+plant "door: a vouch not yet begun or with no term is not absent" src/mls.rs '            if bits & W_ABSENT != 0 {' '            if false && bits & W_ABSENT != 0 {'
+plant "door: a vouch that has ended is read" src/mls.rs '            if bits & (W_LAPSED | W_ENDED) != 0 {' '            if false && bits & (W_LAPSED | W_ENDED) != 0 {'
+plant "door: a vouch under a key that is not the member's is read" src/mls.rs '            if bits & W_NOT_BY_MEMBER != 0 {' '            if false && bits & W_NOT_BY_MEMBER != 0 {'
+plant "door: a vouch for another room is read" src/mls.rs '            if r.vouch_room().as_ref() != Some(room) {' '            if false && r.vouch_room().as_ref() != Some(room) {'
+plant "door: a vouch for another leaf key is read" src/mls.rs '            if !presented.leaf_is_entry {' '            if false && !presented.leaf_is_entry {'
+plant "door: the last refusal is named, not the first" src/mls.rs '    match why.iter().next() {' '    match why.iter().next_back() {'
+plant "door: a vouch for a 0x004D leaf that ends after the stop is read" src/mls.rs '            if r.vouch_suite() == Some(SUITE_CLASSICAL) && stop.zip(' '            if false && r.vouch_suite() == Some(SUITE_CLASSICAL) && stop.zip('
+plant "door: a vouch presented before its valid_from is lapsed, not absent" src/mls.rs '                        why |= if t < from { W_ABSENT } else { W_LAPSED };' '                        why |= W_LAPSED;'
+plant "door: a member not seated is absent, not ended" src/mls.rs '                Some(m) if !persons.contains(m) => why |= W_ENDED,' '                Some(m) if !persons.contains(m) => why |= W_ABSENT,'
+plant "commit door: an external Commit is read" src/mls.rs '    if f.external {' '    if false && f.external {'
+plant "commit door: a group id that is not the row's is read" src/mls.rs '    if !f.group_is_rows {' '    if false && !f.group_is_rows {'
+plant "commit door: a suite that is not the row's is read" src/mls.rs '    if !f.suite_is_rows {' '    if false && !f.suite_is_rows {'
+plant "commit door: an Add that is not cited is read" src/mls.rs '    if !f.adds_cited {' '    if false && !f.adds_cited {'
+plant "device duty: a start whose rows are not held is applied" src/mls.rs '            Some(n) => out.insert(Duty::Wait { start: s.clone(), row: n.clone() }),' '            Some(_) => out.insert(Duty::Go(s.clone())),'
+plant "device duty: the wait names the greatest row not held" src/mls.rs '.filter(|n| !held(n)).min() {' '.filter(|n| !held(n)).max() {'
+plant "device duty: a start whose rows are held is not applied" src/mls.rs '            None => out.insert(Duty::Go(s.clone())),' '            None => false,'
+plant "device duty: a start nobody acknowledges does not hold the sends" src/mls.rs '            if !acked.contains(&ci) {' '            if false && !acked.contains(&ci) {'
+plant "device duty: a Commit that took its leaf out asks for nothing" src/mls.rs '        if facts.applied.iter().any(|x| took_out(c, x, me)) {' '        if false && facts.applied.iter().any(|x| took_out(c, x, me)) {'
+plant "device duty: the host's ask is not read" src/mls.rs '        if facts.host_asks {' '        if false && facts.host_asks {'
+plant "device duty: a line it cannot follow asks for nothing" src/mls.rs '        if facts.cannot_follow {' '        if false && facts.cannot_follow {'
+plant "device duty: a device that holds no seat asks" src/mls.rs '    if facts.seated && open.is_empty() {' '    if open.is_empty() {'
+plant "device duty: a device with a withdrawal not answered asks again" src/mls.rs '    if facts.seated && open.is_empty() {' '    if facts.seated {'
+plant "device duty: a withdrawal not answered is not said" src/mls.rs '    for &a in &open {' '    for &a in open.iter().take(0) {'
+plant "committer duty: a lapsed leaf may not send its Update" src/mls.rs '    } else if mine.contains(&W_LAPSED) {' '    } else if false && mine.contains(&W_LAPSED) {'
+plant "committer duty: a leaf whose vouch ended in any way may send an Update" src/mls.rs '    } else if mine.contains(&W_LAPSED) {' '    } else if !mine.is_empty() {'
+plant "committer duty: no leaf is removed" src/mls.rs '    let removes: BTreeSet<R::Key> = plan.tree.difference(&seen).cloned().collect();' '    let removes: BTreeSet<R::Key> = BTreeSet::new();'
+plant "committer duty: the withdrawals are not named" src/mls.rs '        cites.insert(c.g.row(w).id().clone());' '        let _ = w;'
+plant "committer duty: a device that asked is not added again" src/mls.rs '        adds.entry(d.clone()).or_default();' '        let _ = d;'
+plant "committer duty: a device that holds no seat is added" src/mls.rs '        if !seated || ask_answered(c, core::slice::from_ref(d), w, &commits, &standing, None) {' '        if ask_answered(c, core::slice::from_ref(d), w, &commits, &standing, None) {'
+plant "committer duty: a withdrawal answered is named again" src/mls.rs '        if !seated || ask_answered(c, core::slice::from_ref(d), w, &commits, &standing, None) {' '        if !seated {'
+plant "committer duty: a KeyPackage that is not served is named" src/mls.rs '                && key_package_served(c, law, spec, who, room, plan.commits, r.id())' '                && true'
+plant "committer duty: a withdrawal by a key that did not sign the vouch is named" src/mls.rs ' || !withdrawals(c, vi, who).contains(&w) {' ' || false {'
+plant "committer duty: the withdrawals are not in the past the leaves are read in" src/mls.rs '    let named: Vec<R::Id> = plan.names.iter().chain(cites.iter()).cloned().collect();' '    let named: Vec<R::Id> = plan.names.to_vec();'
+
+if [ "$n" -eq 1 ]; then
+  echo "ciris-kernel plants: $caught of $total caught"
+else
+  echo "ciris-kernel plants: $caught of $total caught (shard $k of $n; $seen plants in all)"
+fi
+[ $total -gt 0 ] && [ $caught -eq $total ]

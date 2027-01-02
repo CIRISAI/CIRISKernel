@@ -470,7 +470,7 @@ any other arrival.
   digest), so this is the caller's duty wherever its wire carries an id instead of a digest.
 - **The first key of a rotation chain** (`key_end::first_key(c, k, ret, roster)`, the same inputs as `successor`): the key `k` descends from by concluded rotations, which names a stored secret ("the first key of the peer's occurrence"); a key no rotation enters is its own. It is `None` where the rows do not show one descent (two predecessors, a rotation held but not its predecessor's successor: voided, a fork, the closing-void rule; a cycle): **a reader MAY refuse a session where it is `None`** (or where no route is in force for the signing key). `roster` is `seat::self_roster_ends`, as for `successor`.
 - **A key that becomes the person's (ruled).** A device's statement on its own `identity:occurrence` is read by its ROLE, the occurrence key ("its own statement over the payload is the second voice"): it needs possession and coverage only (a held, self-signed record of that key covering the instant), not proof that the key is the person's. Order for a store: (1) the door admits the occurrence with both statements, the device's by role; the device's own `key:record` stays held and unpresented; (2) the store presents the add and the crate concludes it; (3) on that conclusion the device is a key of the person, and the held record and the device's later statements under the person's identity are re-asked and admitted. The device's key must never count as a voice of the person before the roster counted its add. The same for a successor key on its rotation record and a further room key on the occurrence that seats it in a voice (ruled 2026-11-30: the occurrence cites the held record under `refs.also.cites`; present the occurrence WITHOUT that record among its `names()`, and admit the record only once the add concluded; WIRE_MAP.md 6.4, G36).
-- **Room keys at scope `key`: limits of private rooms in 0.5.2 (L-RK1 and L-RK4 since read as the text has them)** (WIRE_MAP.md 6.4; the Constitution's reasons). A store writes no rule for any of them: it presents the rows as the map states, and the crate's answer stands. (L-RK1, G42) A re-add of an evicted room key in its voice concludes; it needs the voice's own live keys to count it, so the holder is re-admitting its own key: wrong by the text, harmless to anyone else. A person's self roster (scope `self`) is not touched by the fix. (L-RK2, G40) An add under an agent's one-key voice concludes; whoever holds that key already is the voice, so a second key gains persistence, not reach. (L-RK4, G41) A room key, first or further, leaves its voice by its own withdrawal of the `identity:occurrence` that seats it or of its own `key:record` (a `registered` Offer it signed over itself); the seat ends for every row that has the withdrawal in its past, and no row beside it. Your list of the key endings a room's group owes (built from `seat::key_evicted_at`) names the key from the withdrawal on, as for an eviction, so take its leaf out of the group; a seating of the key after the withdrawal concludes nothing (the text: "every end of the seat"). A key of a person's list that withdraws its own record keeps its seat. The text does not say which row the key withdraws, so the crate reads both (`KEY_IN_ROOM.md` 11d). Presentation, no limit (L-RK3, G40): a node's room key record is a `registered` Offer naming `node`, never a founding; an agent's first room key record is its one-key voice's founding.
+- **Room keys at scope `key`: limits of private rooms in 0.5.2 (L-RK1 and L-RK4 since read as the text has them)** (WIRE_MAP.md 6.4; the Constitution's reasons). A store writes no rule for any of them: it presents the rows as the map states, and the crate's answer stands. (L-RK1, G42) A re-add of an evicted room key in its voice concludes; it needs the voice's own live keys to count it, so the holder is re-admitting its own key: wrong by the text, harmless to anyone else. A person's self roster (scope `self`) is not touched by the fix. (L-RK2, G40) An add under an agent's one-key voice concludes; whoever holds that key already is the voice, so a second key gains persistence, not reach. (L-RK4, G41) A room key, first or further, leaves its voice by its own withdrawal of the `identity:occurrence` that seats it or of its own `key:record` (a `registered` Offer it signed over itself); the seat ends for every row that has the withdrawal in its past, and no row beside it. Your list of the key endings a room's group owes (built from `seat::key_evicted_at`) names the key from the withdrawal on, as for an eviction, so take its leaf out of the group; a seating of the key after the withdrawal concludes nothing (the text: "every end of the seat"). A key of a person's list that withdraws its own record keeps its seat. The text does not say which row the key withdraws, so the crate reads both (`KEY_IN_ROOM.md` 12d). Presentation, no limit (L-RK3, G40): a node's room key record is a `registered` Offer naming `node`, never a founding; an agent's first room key record is its one-key voice's founding.
 - **Liveness.** `seat::infra_live(c, law, spec, obj, at)` gives an infrastructure room's `Liveness` at held row
   `at`: `Live`, or `Stalled { active, m }` (fewer than M + 1 active founders, the count the seat rule reads).
 
@@ -1422,6 +1422,16 @@ epoch seal already reads this through `epoch::mint_covers`. A reader's own line 
 sealer signs alone (0.11.1): beside the signing key's revocation it stands where you held it first and it is dated before the moment
 stated, beside a rotation where you held it first. Answer `SeatRow::held_first(end)` on the grant for both ends, and give the grant its
 `KeyEndRow::instant`: a grant that states none stands only in the past of a revocation.
+
+**Which name a grant to a seated device states (0.20.0).** `sub` (the voice) is the PERSON, by the first key of their list, in a public room and in a
+private one (CC 4.4.3.16: "Each row is addressed to the voice and names its key in `recipient_key`"), and `recipient_key` is the device's key. It is so
+whichever key the room's seat names. A producer names the first key in a seat ("a producer MUST name them so", CC 4.5.4), but a seat that names a
+further key of the person's list is read as the person's seat, so the voice is seated there too (`ConcludesNothing(key_grant_recipient_not_seat)` before
+0.20.0). Naming the device as the voice concludes nothing (`key_grant_key_not_of_voice`): the device is a key of the voice and never the voice.
+A device the person took off their list before the grant, or a seat given after that removal, is no key of the voice's, as before.
+The same holds for a minter (epoch): a key the roster holds for a person's seat mints while it is on that person's list, and the person's other keys mint for
+themselves, though the room's seat names only one device. A device its person took off the list, in the grant's own past, mints nothing (`key_grant_signer_not_sealer`), and a
+grant of it with the removal beside it stands. Nothing to pass: the seat and list rows of the past are all it reads.
 
 ## An owner binding that names a group (`standing`, `seat`, 0.9.0): what Persist supplies
 
@@ -2507,6 +2517,26 @@ yours (see above) and you gather the Commits of a group.
   answer is a wait, the row it names may be another of the missing ones.
   0.17.0: the same rule word for word, for `CommitWait`, `GroupHead::waiting` and the `_from` readings too (`check_call_groups.py`). An end is the room's and is always given; what
   realises it is a Commit of the group asked about.
+- **The Welcome and Commit door (CC 5.1; `models/causal_kernel/MLS_DOOR.md`; EDGE_PATH.md row G2).** Four functions a host asks at the door of a group, each of the readings
+  above and worked out beside none. The kernel reads no MLS bytes and compares none: the host states the byte comparisons and the well-formedness of a presentation as facts.
+  - **`mls::vouch_door(&c, &law, &spec, &who, &room, &Presented { vouch, presentation_ok, leaf_is_entry }, At::Instant(t) | At::Commit(&id), stop) -> VouchDoor<Id>`**:
+    `Read(id)` where the presented vouch is in force for a leaf of the room, or `Refused(VouchRefusal)`, the FIRST of `leaf_vouch_presentation_invalid`,
+    `leaf_vouch_absent`, `leaf_vouch_ended`, `leaf_vouch_other_room`, `leaf_vouch_other_leaf`, `leaf_vouch_not_by_member`, `leaf_vouch_suite_retired` (`VouchRefusal::as_str`; the
+    enum's `Ord` is that order), or `Waits(id)` for a Commit not held. `presentation_ok`: the array's length 1, 8 or 32, the leaf key's width under the suite, one entry
+    disclosed, the leaf key not the signer's. `leaf_is_entry`: the leaf key the LeafNode carries is the entry's. `At::Commit`: read at the Commit's instant with ends read only
+    where they are in its past. `stop`: the instant 0x004D stops, where the release states one. A new row method: `LeafVouchRow::vouch_suite()` (default none: a presentation that is not valid).
+  - **`mls::commit_door(&MessageFacts { external, group_is_rows, suite_is_rows, adds_cited }) -> Result<(), CommitRefusal>`**: the first of `mls_commit_external`,
+    `mls_commit_group_not_the_rows`, `mls_commit_suite_not_the_rows`, `mls_commit_add_not_cited`. The text gives no token for these: the names are the crate's own, owed by the text.
+  - **`mls::device_duty(&c, &law, &spec, &who, &room, &me, &DeviceFacts { applied, seated, host_asks, cannot_follow }) -> BTreeSet<Duty<Id>>`**: per start (`welcome_starts`)
+    `Wait { start, row }` (the least row its Commit names in `refs.prev` or `refs.further_prev` that is not held; the Welcome is not refused), `Go(start)`, `Hold(start)` (applied, and no row
+    of the device acknowledges it: place the KeyPackage row first); `Ask(Removed | Host | Line)` where the device holds its seat and has no withdrawal of its own unanswered;
+    `Asked(id)` for such a withdrawal. `Line` and the rule that a held group gives way to a Welcome are not the kernel's (MLS_DOOR.md, Asked).
+  - **`mls::committer_duty(&c, &law, &spec, &who, &room, &Plan { me, heads, names, t, tree, commits, suite }) -> Result<CommitterDuty<Key, Id>, Wait<Id>>`**: `own` (`Commit`;
+    `Update` where its own vouch lapsed and nothing else ended it; `None`), `removes` (the leaves of `tree` no leaf the Commit may carry, read in the rows it names and the
+    withdrawals of `cites`), `adds` (each device that asked and holds its seat, with the KeyPackages of it held, served and of `suite`; pick one; none: remove only), `cites` (the
+    withdrawals the Commit names under `refs.also.cites`). New: `mls::leaves_before` (what `members_for_commit` reads, for a Commit that is not yet a row).
+  The vouch readings and the start readings were cut open to serve these and changed no answer: one function finds the ways a vouch is not in force (the door and liveness share it),
+  one finds an ask and whether it is answered (a reader's start and the duty share it).
 - **`mls::commit_delta(&c, &law, &spec, &who, &room, &commit) -> Result<Delta, Wait<Id>>`**: `delta` from the Commit it extends
   (`prev`; none is the empty group) to the Commit; a Commit that does not stand has one too; `Wait` on that Commit's own unheld names. A node holding a key under the
   epoch of the earlier Commit refuses it while `removes` is not empty.
@@ -3233,3 +3263,68 @@ presents a removal of a device as `Kind::Evicts`: its `route::in_force` then goe
 
 With these, check that the adapter presents `identity:occurrence_revocation` as `Kind::Evicts` and loads it for the route: a row presented
 as `Kind::Other` ends nothing.
+## The relays of the Anonymous Tier (`onion`): what Edge asks and what it states
+
+Edge decides today which nodes relay for the tier (`relay_decision`, `on_relays`, `is_relay`, `hop_key_valid`, `pick_route`,
+`enable_anonymous_mode`); Persist's `ask/relay.rs` lists referral candidates. Each of those is one function of `onion`, and the
+rules page is `models/causal_kernel/RELAYS.md`, each rule with the sentence of the text. The kernel has no clock, hashes nothing
+and compares no bytes: what it is given below, the host states.
+
+| Ask | Function | The answer means |
+|---|---|---|
+| is this hop key valid | `onion::hop_key_valid(Option<HopKey>)` | `Valid`; `Absent` (no key: not yet capable, not placed); `Refused(r)`: `r.as_str()` is `onion_hop_ml_kem_768_reuse` or `onion_hop_x25519_reuse`, and the node carries no valid hop key |
+| may this node be a relay for the period | `onion::placed(&Node)` | `Relay`; `Not(why)`; `Wait(row)`, ask again when the row is held. `reports` are a serve seat's: `seat_opted_out`, `seat_without_hop_key`, independent of each other |
+| does this node relay packets now | `onion::relays_now(hop, seat, setting, device)` | `Ok`, or `NotNow::{NoValidHopKey, OptedOut, DevicePolicy}`; the hop key first, a seat always after it |
+| who is dealt to each layer | `onion::deal(period, &[Listed])` | three sets, at most one relay for each owner; `withheld` are the relays left out for that rule |
+| the candidates of a walk | `onion::walk`, `onion::guards`, `onion::cover_exit` | sets: the host draws uniformly and keeps its guard |
+| may anonymous mode be enabled | `onion::availability(&Deal, answering)` | `unavailable` is `None`, or `Floor` then `Liveness`; the counts are the client's |
+| a transit identity whose route is this row (A55) | `onion::transit_route` | `Is`, `IsNot`, or a wait (the route's row, or records that disagree) |
+| a node listed for referral (E47) | `onion::referral_listed` | the route in force and announced; that the node offers relay and reports a free slot are Edge's live facts |
+| what the exit may hand the store | `onion::exit_accepts` | `Store`, `Refused` (`federation_rendezvous_key_not_an_identity`), `NotUsed` (a `rendezvous:route` row whose node holds no serve seat), `Nothing` (a cover packet) |
+
+**Facts to state.** The route row in force is `route::in_force`'s answer (with the pin for a seat), never read again; whether that
+row is announced (its scope is not `self`); the hop key's two reuse facts (each half equal to a half of another key of the node:
+the transit pair, the row's `encryption_pubkeys`, the transport x25519 and ed25519, the signer's pinned keys); the opt-out marker;
+whether the node is in anonymous mode; its owner, `seat::live_owner`; whether the owner's lineage is the one the owner accepted;
+the owner's setting and the device (Wi-Fi, charging, metered: `constants.tsv`, `phone_relay_default`); for each relay its rank for
+the period (the text's is `H(key_id || period)`: the host hashes), whether it answers (the sender's own probes) and whether its
+owner has the least age; the period as a number (`floor(unix / 3600)`).
+
+**What changes for Edge.** The deal has no steward cap (the text: "there is no steward cap on who relays"); a set naming two
+relays of one owner is no longer refused whole: the relay of lower rank stays; a seat's two reports are both given; owner age is
+a filter of the walk's other hops, not a leg of who is a relay. **Three points are open** (CIRISConstitution#338), each the one
+place in the crate to change: which relay of an owner stays (`onion::owner_keeps`), the layer deal (`onion::layer_of`, with the hash,
+the period's length and its origin, which the host states), and the least owner age (the host's `aged` fact).
+- **An agent's deputy act, in each of the three rooms** (`models/causal_kernel/DEPUTY_ACT.md`, "An agent as a deputy"). In an ordinary room, a private room and a public room the host passes the same things. The edge is a duty-scoped offer by M (`Conf::Seat`) whose `under()` names M's seat row; the agent's own key signs the acceptance; the agent's act is signed by that key and names the edge, the acceptance, the agent's own record and owner-binding, and fills `under_edge()` from `refs.also.under`. Three things to know: (1) where the agent's key is also on a person's device list, its own record must be among the rows the act names, or the key is read as the person's device and the act is the person's; (2) the act is in force on the seat the edge hangs from (`act_in_force`, `keep_counts`, `item_state` read the delegator), so no standing of the agent's own need exist; (3) in a public room the host states facts (`joiner_nodes`) only for a key that takes a seat; a deputy's key that takes none needs none, and a `CutSpec` that wraps another must delegate `joiner_nodes`. In a private room the agent's act names its edge in `refs.also.under` and no owner-binding: that is a node's row.
+
+## What a person owes, and which key is owed which epoch (`epoch::grants_owed`, `owed::owed`): what a host hands in and asks
+
+Rules: `models/causal_kernel/OWED.md`. Lines B53 (Edge) and E52 (Persist) of `EDGE_PATH.md`.
+
+**Which epochs is a live key owed (Edge's `voice_room` and `grant_key`).** Implement `OwedGrant` (an `EpochGrant` that also gives
+`asserted_at` and whether the row `waits` on a row not held) over every held grant row of the room, whoever signed it, concluded or
+not. State the voices seated in the room with their live keys (`VoiceKeys`, read through `seat::person_keys`), the archive mode
+(`Archive::RotateForward` is the default) and `now`. Ask
+`epoch::grants_owed(&rows, &room, &minter, &roster, &targets, archive, now)`. For each (voice, key) asked, in that order, each once:
+`KeyOwed::Owed(epochs)` (ascending; wrap each to the key), or `KeyOwed::Nothing(why)`. `Why::as_str` gives the text's tokens
+`key_grant_recipient_not_seat` and `key_grant_key_not_of_voice`, and the crate's words `minter`, `no_mint`, `holds`, `waits`,
+`rotation_first`, `no_earlier`. Also `rotate` (a rotation of the current mint is due: mint the next epoch, `epoch::next_epoch`, to
+every live key first), `current` and `waits` (rows to read again).
+
+- A key is owed an epoch its voice holds, and the current epoch where no rotation is due. It is owed no epoch it holds, and none whose
+  row waits. It is owed none past the archive window (30 days, `EPOCH_KEY_RETENTION_MS`) except the current.
+- **Host's own, not the kernel's:** at most 256 grants in a pass (no row of the constants table bounds it), the record of grants sent
+  and not yet read (they are no row), the wrap and its bytes, and the counting of waits.
+- Drop Edge's extra epoch for a key held "in the earlier shape", and its grant of the current epoch when a rotation is due (the text
+  says the minter rotates first).
+
+**What a person owes (Persist's `owed_by`).** Build `owed::Facts` (the person's live devices, the places a live binding is addressed
+to, the occurrence rows held, the mints to ask about, and the ids `seat::device_list_owed` gave) and ask `owed::owed(&facts)`: one
+`Owed` with `device_list`, `occurrences` and `epoch_grants`. Sign each `occurrences.owed` row (the person signs; `with` is the device
+whose own voice the row waits for). Wait on `occurrences.waits`. Do each `epoch_grants[..].answer` as above.
+
+- **Stays the host's:** an owner binding for each node to each accepted contact, the seal of an invitation, and the count of a voice's
+  room keys against the person's devices (each device chooses whether to make a room key). Persist's `OwedAct::AddressedBinding`,
+  `InvitationSeal` and `RoomSeat` stay Persist's read; the text does not rule them.
+- Not read: a holder's forward (the text says MAY), and a scheduled rotation (no schedule is stated).
+- The acceptances owed for duty seats are another lane's; `owed::Owed` is where their part is added.

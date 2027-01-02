@@ -38,7 +38,7 @@ admission_none	kernel
 admission_owner_row_not_self	kernel		
 admission_receipt_missing	kernel		
 admission_unit_malformed	kernel		
-agent_manifest_unverified	kernel		
+agent_manifest_unverified	app		the stop rests on missing manifest, missing signature, signer outside the pinned set, key record held in part or a failed signature check: bytes, a signature check and the agent's own pin; the kernel holds no key material and is not asked; the agent reports the stop itself
 aggregate_source_duplicate	text-only		a detail of another refusal that no code of the crate gives
 aggregation_meta_dominated	kernel		
 aggregation_meta_multiplicity	kernel		
@@ -72,22 +72,22 @@ binding_xwing_member	text-only		a detail of another refusal that no code of the 
 blind_member_sealed	kernel		
 body_number_unrepresentable	transport		
 build_manifest_descriptor_mismatch	kernel		
-build_manifest_duplicate_function	kernel		
-build_manifest_empty_functions	kernel		
+build_manifest_duplicate_function	storage		the kernel decodes nothing and hashes nothing: the host reads the blob bytes and hands in the codec's token, which manifest::Token::Codec passes through into the refusal of the row (manifest::stands, manifest::stands_held); the kernel has no function that decides the fault itself; the text gives no order between the lines of this table
+build_manifest_empty_functions	storage		the kernel decodes nothing and hashes nothing: the host reads the blob bytes and hands in the codec's token, which manifest::Token::Codec passes through into the refusal of the row (manifest::stands, manifest::stands_held); the kernel has no function that decides the fault itself; the twin for files is manifest::Token::EmptyFiles (file_manifest_empty_files), the table of functions has no such variant; blob bytes, not a row rule; the text gives no order between the lines of this table
 build_manifest_equivocation	kernel		
-build_manifest_float	kernel		
-build_manifest_functions_root_mismatch	kernel		
-build_manifest_malformed	kernel		
-build_manifest_missing_member	kernel		
-build_manifest_not_a_map	kernel		
-build_manifest_not_deterministic	kernel		
-build_manifest_oversize	kernel		
+build_manifest_float	storage		the kernel decodes nothing and hashes nothing: the host reads the blob bytes and hands in the codec's token, which manifest::Token::Codec passes through into the refusal of the row (manifest::stands, manifest::stands_held); the kernel has no function that decides the fault itself; the text gives no order between the lines of this table
+build_manifest_functions_root_mismatch	storage		recomputing a Merkle root over the function table is a hash over bytes; the kernel hashes nothing, and it takes the codec token from the host (manifest::Token::Codec); the text gives no order between this line and the blob table
+build_manifest_malformed	storage		the kernel decodes nothing and hashes nothing: the host reads the blob bytes and hands in the codec's token, which manifest::Token::Codec passes through into the refusal of the row (manifest::stands, manifest::stands_held); the kernel has no function that decides the fault itself; the text gives no order between the lines of this table
+build_manifest_missing_member	storage		the kernel decodes nothing and hashes nothing: the host reads the blob bytes and hands in the codec's token, which manifest::Token::Codec passes through into the refusal of the row (manifest::stands, manifest::stands_held); the kernel has no function that decides the fault itself; the text gives no order between the lines of this table
+build_manifest_not_a_map	storage		the kernel decodes nothing and hashes nothing: the host reads the blob bytes and hands in the codec's token, which manifest::Token::Codec passes through into the refusal of the row (manifest::stands, manifest::stands_held); the kernel has no function that decides the fault itself; the text gives no order between the lines of this table
+build_manifest_not_deterministic	storage		the kernel decodes nothing and hashes nothing: the host reads the blob bytes and hands in the codec's token, which manifest::Token::Codec passes through into the refusal of the row (manifest::stands, manifest::stands_held); the kernel has no function that decides the fault itself; a byte-encoding test; the text gives no order between the lines of this table
+build_manifest_oversize	storage		the kernel decodes nothing and hashes nothing: the host reads the blob bytes and hands in the codec's token, which manifest::Token::Codec passes through into the refusal of the row (manifest::stands, manifest::stands_held); the kernel has no function that decides the fault itself; the text gives no order between the lines of this table
 build_manifest_project_not_granted	kernel		
 build_manifest_scope_not_granted	kernel		
 build_manifest_superseded	kernel		
-build_manifest_unknown_member	kernel		
+build_manifest_unknown_member	storage		the kernel decodes nothing and hashes nothing: the host reads the blob bytes and hands in the codec's token, which manifest::Token::Codec passes through into the refusal of the row (manifest::stands, manifest::stands_held); the kernel has no function that decides the fault itself; the text gives no order between the lines of this table
 build_manifest_withdrawn	kernel		
-build_manifest_wrong_format	kernel		
+build_manifest_wrong_format	storage		the kernel decodes nothing and hashes nothing: the host reads the blob bytes and hands in the codec's token, which manifest::Token::Codec passes through into the refusal of the row (manifest::stands, manifest::stands_held); the kernel has no function that decides the fault itself; the text gives no order between the lines of this table
 build_row_other_head	kernel		
 build_row_stands_on_nothing	kernel		
 bytes_in_row	kernel		
@@ -101,7 +101,7 @@ census_composite_signer_not_seat	kernel
 census_expected_active_mismatch	kernel		
 census_partial_period_closed	kernel		
 census_partial_signer_not_seat	kernel		
-census_return_expired	kernel		
+census_return_expired	storage		The row carries expires_at = the period's end; the refusal is a comparison of the node's own clock with it at the time of offer, as for a statement ahead of the clock. The crate takes no clock. A host that wants a typed answer can hand in a flag 'offered after expires_at'.
 census_return_recipient_not_seat	kernel		
 census_share_duplicate_token	kernel		
 census_share_index_invalid	kernel		
@@ -127,7 +127,7 @@ delegation_term_required	kernel
 deputy_depth_exceeded	kernel	seat::deputy_act_counts	
 deputy_sub_delegation_not_granted	kernel	seat::deputy_act_counts	
 deputy_under_not_held	kernel	seat::deputy_act_counts	
-dial_hint_malformed	kernel		
+dial_hint_malformed	transport		Verify's, not the kernel's: The body of a hint of a known type is bytes of the row, not a rule over signed rows. The kernel is told the row is Invalid.
 duty_acceptance_adult_unstated	kernel		
 duty_conferral_counted_required	kernel		
 duty_holders_after_founding	kernel		
@@ -152,7 +152,7 @@ fedcode_nodes_not_user	app		a code a person pastes or scans: their surface refus
 fedcode_payload_too_large	app		a code a person pastes or scans: their surface refuses it
 fedcode_prefix	app		a code a person pastes or scans: their surface refuses it
 fedcode_trailing_bytes	app		a code a person pastes or scans: their surface refuses it
-fedcode_transport_is_federation_key	kernel		
+fedcode_transport_is_federation_key	app		The code is unsigned and is no row (CC 2.6.8); the rule compares halves of key bytes in a code. The text says each rule of the code is enforced at the encoder and at the decoder.
 fedcode_truncated	app		a code a person pastes or scans: their surface refuses it
 fedcode_version	app		a code a person pastes or scans: their surface refuses it
 federation_accord_dimension_requires_accord_holder	kernel		
@@ -165,19 +165,19 @@ federation_set_semantics_unsorted	transport
 federation_trace_dimension_invalid	kernel		
 federation_withdraws_not_admitted	kernel		
 file_head_not_the_producers	kernel		
-file_manifest_duplicate_path	kernel		
+file_manifest_duplicate_path	storage		the kernel decodes nothing and hashes nothing: the host reads the blob bytes and hands in the codec's token, which manifest::Token::Codec passes through into the refusal of the row (manifest::stands, manifest::stands_held); the kernel has no function that decides the fault itself; the text gives no order between the lines of this table
 file_manifest_empty_files	kernel		
-file_manifest_float	kernel		
-file_manifest_malformed	kernel		
-file_manifest_missing_member	kernel		
-file_manifest_not_a_map	kernel		
-file_manifest_not_bound_to_head	kernel		
-file_manifest_not_deterministic	kernel		
-file_manifest_oversize	kernel		
-file_manifest_path_not_relative	kernel		
-file_manifest_unknown_member	kernel		
-file_manifest_unsorted	kernel		
-file_manifest_wrong_format	kernel		
+file_manifest_float	storage		the kernel decodes nothing and hashes nothing: the host reads the blob bytes and hands in the codec's token, which manifest::Token::Codec passes through into the refusal of the row (manifest::stands, manifest::stands_held); the kernel has no function that decides the fault itself; the text gives no order between the lines of this table
+file_manifest_malformed	storage		the kernel decodes nothing and hashes nothing: the host reads the blob bytes and hands in the codec's token, which manifest::Token::Codec passes through into the refusal of the row (manifest::stands, manifest::stands_held); the kernel has no function that decides the fault itself; the text gives no order between the lines of this table
+file_manifest_missing_member	storage		the kernel decodes nothing and hashes nothing: the host reads the blob bytes and hands in the codec's token, which manifest::Token::Codec passes through into the refusal of the row (manifest::stands, manifest::stands_held); the kernel has no function that decides the fault itself; the text gives no order between the lines of this table
+file_manifest_not_a_map	storage		the kernel decodes nothing and hashes nothing: the host reads the blob bytes and hands in the codec's token, which manifest::Token::Codec passes through into the refusal of the row (manifest::stands, manifest::stands_held); the kernel has no function that decides the fault itself; the text gives no order between the lines of this table
+file_manifest_not_bound_to_head	storage		the chunk digests recompute the root of the sealing head and their count is its tree_size: a hash over bytes; EDGE_PATH E39 (and K43 note) leave the compare to Persist with at most a host flag; the kernel presents a manifest only while the host says it binds; the text gives no order with file_head_not_the_producers
+file_manifest_not_deterministic	storage		the kernel decodes nothing and hashes nothing: the host reads the blob bytes and hands in the codec's token, which manifest::Token::Codec passes through into the refusal of the row (manifest::stands, manifest::stands_held); the kernel has no function that decides the fault itself; a byte-encoding test; the text gives no order between the lines of this table
+file_manifest_oversize	storage		the kernel decodes nothing and hashes nothing: the host reads the blob bytes and hands in the codec's token, which manifest::Token::Codec passes through into the refusal of the row (manifest::stands, manifest::stands_held); the kernel has no function that decides the fault itself; the text gives no order between the lines of this table
+file_manifest_path_not_relative	storage		the kernel decodes nothing and hashes nothing: the host reads the blob bytes and hands in the codec's token, which manifest::Token::Codec passes through into the refusal of the row (manifest::stands, manifest::stands_held); the kernel has no function that decides the fault itself; the text gives no order between the lines of this table
+file_manifest_unknown_member	storage		the kernel decodes nothing and hashes nothing: the host reads the blob bytes and hands in the codec's token, which manifest::Token::Codec passes through into the refusal of the row (manifest::stands, manifest::stands_held); the kernel has no function that decides the fault itself; the text gives no order between the lines of this table
+file_manifest_unsorted	storage		the kernel decodes nothing and hashes nothing: the host reads the blob bytes and hands in the codec's token, which manifest::Token::Codec passes through into the refusal of the row (manifest::stands, manifest::stands_held); the kernel has no function that decides the fault itself; the text gives no order between the lines of this table
+file_manifest_wrong_format	storage		the kernel decodes nothing and hashes nothing: the host reads the blob bytes and hands in the codec's token, which manifest::Token::Codec passes through into the refusal of the row (manifest::stands, manifest::stands_held); the kernel has no function that decides the fault itself; the text gives no order between the lines of this table
 fold_source_count_exceeded	storage		
 founding_duty_holder_agent_owner_unsigned	kernel		
 founding_duty_holder_node	kernel		
@@ -203,7 +203,7 @@ grant_other_grantee	kernel
 grant_withdrawn	kernel		
 grantee_has_no_owner	kernel		
 group_dissolved	kernel	seat::seat_rule_with	
-group_id_not_of_founding	kernel		
+group_id_not_of_founding	transport		Verify's, not the kernel's: The id is `group-` plus the base64url of a SHA-256 digest over an encoding; the kernel has no crypto (same as the MLS group ids, which are the caller's). A host can hand in a flag `id matches the founding` if the kernel is to order it with the other founding refusals.
 hard_case:admin_action	text-only		a hard case: a record kind the substrate emits, not a refusal
 hard_case:community_consensus_protocol_change	text-only		a hard case: a record kind the substrate emits, not a refusal
 hard_case:community_consensus_protocol_violation	text-only		a hard case: a record kind the substrate emits, not a refusal
@@ -239,7 +239,7 @@ holder_not_accord_holder	text-only		a detail of another refusal that no code of 
 holder_not_genesis_key	text-only		a detail of another refusal that no code of the crate gives
 holders_seats_overlap	text-only		a detail of another refusal that no code of the crate gives
 iat_mismatch	kernel		
-iat_missing	kernel		
+iat_missing	transport		Verify's, not the kernel's: The kernel is handed a pair (key, iat); a claim absent from the header is a fault of the frame that Verify reads before the pair exists.
 identity_amendment_unauthorized	kernel		
 invalid_kem_key	text-only		a detail of another refusal that no code of the crate gives
 iss_not_holder	kernel		
@@ -254,7 +254,7 @@ key_revocation_no_standing	kernel	signers::may_sign	signers::Answer is typed now
 kid_not_of_iss	kernel		
 leaf_vouch_absent	kernel		
 leaf_vouch_ended	kernel		
-leaf_vouch_not_by_member	kernel	mls::leaf_vouch_live	
+leaf_vouch_not_by_member	kernel		
 leaf_vouch_other_leaf	kernel		
 leaf_vouch_other_room	kernel		
 leaf_vouch_presentation_invalid	kernel		
@@ -285,12 +285,12 @@ membership_reply_conflict	kernel
 membership_room_key_ended	kernel	seat::room_key_ended	
 membership_supersede_cannot_add	kernel		
 missing_encryption_pubkeys	text-only		a detail of another refusal that no code of the crate gives
-missing_version_segment	kernel		
+missing_version_segment	transport		Verify's, not the kernel's: A check of a dimension name against the registry's version_segment pattern; EDGE_PATH E08 puts the registry with Verify. The crate's audience::family_of treats {version} as any one segment and folds a name of the wrong segment count into FamilyUnknown.
 mls_welcome_unopened	transport		
-namespace_dimension_case_malformed	kernel		
+namespace_dimension_case_malformed	transport		Verify's, not the kernel's: A byte-class check of a name segment ([a-z0-9][a-z0-9_.-]*), no row or fact read.
 namespace_family_unregistered	kernel		
 namespace_private_use_not_federatable	kernel		
-namespace_vocab_value_unregistered	kernel		
+namespace_vocab_value_unregistered	transport		Verify's, not the kernel's: The closed set is read from the registry row, not from a signed row; the crate pins only the family tables (plus a few closed words such as RoomProtocol).
 no_file_row	kernel		
 no_row	text-only		a detail of another refusal that no code of the crate gives
 not_implemented	kernel		
@@ -316,11 +316,11 @@ public_room_row_not_placed	kernel
 public_seat_band_not_adult	kernel		whether a person's band allows a seat in a public room is a rule over signed rows (the band by `age::band_of`), so the kernel answers it (`age::public_seat`); the node signs none and reports it to that person's own surface, which is the app's
 purge_not_settled	kernel		
 purge_retraction_inadmissible	kernel		
-purge_selection_count_mismatch	kernel		
+purge_selection_count_mismatch	storage		The live count of a purge's selection per table is the store's fact, not a row; the kernel would only compare two numbers.
 purge_selection_digest_mismatch	kernel		
 purge_tombstoned	kernel		
 purge_unauthorised	kernel		
-receipt_no_instant	kernel		
+receipt_no_instant	transport		Verify's, not the kernel's: A receipt is a statement registered in a service's log; its claims are read by Verify. The kernel takes no clock and reads no receipt.
 receipt_quorum_mismatch	text-only		a detail of another refusal that no code of the crate gives
 recovery_behind_head	kernel		
 recovery_changes_other_seat	kernel		
@@ -367,10 +367,10 @@ serve_seat_owner_unannounced	kernel
 serve_transit_pair_rotation_before_rebind	kernel		
 session_claim_out_of_window	kernel		
 session_renewal_mismatch	kernel		
-statement_invalid	kernel		
+statement_invalid	transport		Verify's, not the kernel's: EDGE_PATH E17: whether one statement is Valid, Waiting or Invalid is Verify's. The kernel is handed statements whose signatures were checked.
 statement_kid_not_iss	kernel		
 statement_no_role	kernel		
-statement_not_genesis_bundle	kernel		
+statement_not_genesis_bundle	transport		Verify's, not the kernel's: EDGE_PATH E07: the list of signed object types is Verify's; the kernel reads bundles already decoded.
 stream_accountable_pool_below_quorum	transport		
 stream_head_after_seal	transport		
 stream_head_epoch_regressed	transport		
@@ -383,7 +383,7 @@ stream_head_room_mismatch	transport
 subject_outside_audience	kernel		
 suite_refused	kernel		
 takedown_unauthorised	kernel		
-trace_field_shape_violation	kernel		
+trace_field_shape_violation	storage		The shape is the Agent's artifact (per-level fields, types, string and list bounds), pinned by hash and vendored by each substrate; wire shape is the implementer's. A check of bytes against a schema file, not a rule over signed rows.
 trace_run_kind_mock	kernel		
 trace_signer_not_agent	kernel		
 transparency_members_partial	text-only		a detail of another refusal that no code of the crate gives
@@ -410,5 +410,5 @@ valid_until_not_after_asserted_at	kernel
 version_prev_mismatch	kernel		
 vote_variance	text-only		a hard case: a record kind the substrate emits, not a refusal
 wait_row	kernel		
-widening_binding_not_held	kernel		
+widening_binding_not_held	app		The text says both checks are the cosigner's own and no door refuses a widening for them, since no rule of standing reads a binding; a binding is no row.
 write_author_has_no_wrap_target	storage		

@@ -225,13 +225,28 @@ back, and never a key the room has seated as a machine. On a person's own list o
 Answered after 0.19.0: the order of rule 1 for a row that names the signing key itself, which is the order of CC 4.5.4 for a seat; and a record signed while a list has the key begins
 no name, for a seat as for a row.
 
-Asked after the lane of a further key that leaves: section 11.
+## 11. A key grant to a voice whose seat names a further key (0.20.0)
 
-## 11. A further room key that leaves by its own withdrawal
+A grant is addressed to the voice and names a key of it: "Each row is addressed to the voice and names its key in `recipient_key`" (CC 4.4.3.16), and in a private room
+"the recipients are the room keys of the seated voices" (same). So the host states the PERSON (the voice, by the first key of the list) in `sub` and the device's key in
+`recipient_key`, whichever key the seat names. "A room names a person by the first key of their list, and a producer MUST name them so. A reader that meets a further key there
+reads the seat in two steps" (CC 4.5.4): "A person's seat is the seat of the person whose list gave the key that place, unless the row's past has the eviction that ends it."
+So a seat that names the device seats the voice (`key_grant._voice_seated`, by `seat.as_persons` in the grant's own past); before 0.20.0 the grant read the roster's keys as
+they stood, and concluded nothing (`key_grant_recipient_not_seat`) for the person, and nothing (`key_grant_key_not_of_voice`) for the device. The device is never the voice.
+Read at the grant's own past: an eviction of the device in the SEAT's own past makes the seat the device's own (the person is not seated by it); an eviction after the seat
+leaves the seat the person's and ends the device's place, so a wrap to it is `key_grant_key_not_of_voice`. The minter of an epoch is read so too (`key_grant._live_in_seat`): "the epoch's minter, an active member occurrence at `asserted_at`" (CC 3.3.2). A key the roster holds
+for a person's seat mints while its place on that person's list stands in the grant's past, since "The evicted key gives no voice for the seat and is owed nothing by it, and another
+key of the list votes and leaves there" (CC 4.5.4); a key of the person that the roster does not hold mints for itself where the person is seated by any of their keys. A device the
+person took off the list before the grant mints nothing, though the seat stays the person's; a removal beside the grant, or after it, leaves it standing.
+Every other answer of `key_grant` is as before.
+
+Asked after the lane of a further key that leaves: section 12.
+
+## 12. A further room key that leaves by its own withdrawal
 
 Quotations stand at rc26 (CIRISConstitution, `constitution/`). The kernel pins an older edition; a sentence here is checked against rc26 only.
 
-**11a. The text.**
+**12a. The text.**
 - CC 3.1.3.2, a voice and its keys: "A voice's keys are a roster of its own, kept as the key roster of a self is kept, except that a room key MAY also leave by its own withdrawal."
 - CC 3.1.3.2, a private room seats voices: "Its seat in the voice is ended by the voice's own count or by the key's own withdrawal. Its liveness as a key ends only by its own revocation."
 - CC 3.1.3.2, a room key is not seated again: "In a private room a room key whose seat has ended is not seated again. This holds of every end of the seat, a resignation included."
@@ -240,9 +255,9 @@ Quotations stand at rc26 (CIRISConstitution, `constitution/`). The kernel pins a
 - CC 2.4.1.1, a withdrawal: "An act under the target that the withdrawal has among its ancestors stands. One that has the withdrawal in its own past does not count."
   The seat ends by ancestry and never at an instant.
 
-**11b. The rule.** A room key of a voice, first or further, that withdraws a row of its own ends its own seat in that voice.
+**12b. The rule.** A room key of a voice, first or further, that withdraws a row of its own ends its own seat in that voice.
 1. **B, the occurrence.** The row is the `identity:occurrence` that seats it. The model read this already (`ender_parts`, `roster_seat_offer`): nobody else's withdrawal of that row ends the seat.
-2. **C, the key's own record.** The row is the key's own `key:record` (a `registered` offer the key signed over itself). The Constitution ruled this on 2026-11-30 (G41); its text is owed (11d).
+2. **C, the key's own record.** The row is the key's own `key:record` (a `registered` offer the key signed over itself). The Constitution ruled this on 2026-11-30 (G41); its text is owed (12d).
    It ends the seat only; "Its liveness as a key ends only by its own revocation."
 3. **Where it reads.** A row that has the withdrawal in its past is nobody's for that key (`person_of`); a row beside it stays the voice's. `person_keys` drops the key.
    A reader that holds the withdrawal owes the key's leaf a removal from the room's group, as for an eviction held (`seat.key_evicted_at`, which asks `key_list_ends`); a later
@@ -253,11 +268,10 @@ Quotations stand at rc26 (CIRISConstitution, `constitution/`). The kernel pins a
    `ender_parts` (the seat), `key_list_ends` (the host's list) and `_revoked_before` (the finality) ask them. Planted breaks: `own_record_unread`,
    `own_record_self_read`, `own_end_unread`, `own_end_final_unread` (check_key_person.py, cases "KL").
 
-**11c. What changes for a stored row.** A host that read a further key's own withdrawal as no end now has: C, the key leaves; B, the same as before in `person_of` and `person_keys`, but
+**12c. What changes for a stored row.** A host that read a further key's own withdrawal as no end now has: C, the key leaves; B, the same as before in `person_of` and `person_keys`, but
 the host's list of ends names the leaf, and a seating of the key after the withdrawal concludes nothing (it concluded before). A scene with a further room key that withdraws its own record or
 its occurrence and is read again after it changes in exactly those answers.
 
-**11d. Asked.**
+**12d. Asked.**
 1. CC 3.1.3.2 says "Its seat in the voice is ended by the voice's own count or by the key's own withdrawal." It does not say which row the key withdraws. Is it the `identity:occurrence` that seats it, the key's own `key:record`, or either, and does a withdrawal of the `key:record` end the seat and nothing else ("Its liveness as a key ends only by its own revocation")?
 2. CC 2.4.1.1 rule 1 lets "the key that signed `T` (`T.attesting_key_id`)" withdraw T. The new key cosigns its own occurrence ("the new key cosigns it", CC 3.1.3.2) and does not sign it first. Does the new key's withdrawal of the occurrence fall under rule 1, or does the sentence "except that a room key MAY also leave by its own withdrawal" admit it by itself?
-

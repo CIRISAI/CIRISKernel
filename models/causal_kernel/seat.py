@@ -972,6 +972,10 @@ def recount_on_growth(S, q, o=None, void=frozenset(), other=None):
                            else it stands.
     MUTATION recount_unread: no re-count read."""
     if "recount_unread" in MUT: return True
+    # a deputy's edge seats nobody (CC 4.5.5: "A deputy acts under its delegator's seat and holds no seat of its own"; CC 4.5.4), so there is no body for growth to
+    # re-count it over: it counts where the seat it hangs from is live, asked of the act (deputy_act_reason). MUTATION deputy_edge_recount: it is re-counted as
+    # a lone conferral, and a room with a second duty holder loses it (and every act under it) to any roster growth concurrent with it
+    if "deputy_edge_recount" not in MUT and q["kind"] == "offer" and deputy_edge(q, S.by): return True
     o = q.get("obj") if o is None else o
     # a person's device list and a voice's list of room keys: no row gives way because its signer signed something newer
     # elsewhere (D16); two changes at one head, each with its own majority, are both in (D11). Rooms keep the re-count.
@@ -4862,7 +4866,14 @@ def remover_keys(S, x):
     """The keys a lone act's signer acts as: itself, and the person it speaks for in the act's own past (person_set).
     MUTATION remover_by_key: the signer alone."""
     if "remover_by_key" in MUT: return frozenset((x["signer"],))
-    return person_set(rows_for_act(S, x["id"]), x["signer"], lambda a, b: a in S.anc.get(b, ()), x["id"])
+    k = x["signer"]
+    # a deputy's act stands on the seat it hangs from (CC 4.5.4: "A deputy's act counts under the seat it hangs from"; CC 4.5.13: "A lone removal stands on the
+    # `moderate` seat live at the head it names"): the keys it acts as are the delegator's, whose seat the top edge of its chain hangs from, and the deputy has no
+    # standing of its own to end. MUTATION deputy_force_unread: the deputy's own keys (it holds nothing, so its act is never in force)
+    if x.get("under_edge") is not None and "deputy_force_unread" not in MUT:
+        seat, chain, why = deputy_chain(x, S.by)
+        if why is None: k = chain[-1]["signer"]
+    return person_set(rows_for_act(S, x["id"]), k, lambda a, b: a in S.anc.get(b, ()), x["id"])
 
 
 def standing_ends(S, x, standing, unseats, not_ends=frozenset()):

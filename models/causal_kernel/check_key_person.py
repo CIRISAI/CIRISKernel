@@ -1206,7 +1206,7 @@ PERSON_KEYS_CASES += [
 ]
 
 
-# KEY_IN_ROOM.md section 11 (lane-leaves): a FURTHER room key leaves its voice by its own withdrawal, CC 3.1.3.2: "Its seat in the voice is ended by the voice's own
+# KEY_IN_ROOM.md section 12 (lane-leaves): a FURTHER room key leaves its voice by its own withdrawal, CC 3.1.3.2: "Its seat in the voice is ended by the voice's own
 # count or by the key's own withdrawal", and of every end: "In a private room a room key whose seat has ended is not seated again. This holds of every
 # end of the seat, a resignation included." The withdrawal is of the occurrence that seats the key (B) or of the key's own `key:record` (C, ruled
 # 2026-11-30); nobody else's withdrawal ends it, and a person's list (scope `self`) keeps its seat ("a seat in a self roster ends only by the roster's count").
@@ -2761,7 +2761,7 @@ def _len_fx():
 
 _len_fx()
 
-# KEY_IN_ROOM.md section 11: the host's list of ends of a room's group (key_evicted_at) names a further key's own withdrawal, of the occurrence or of its record
+# KEY_IN_ROOM.md section 12: the host's list of ends of a room's group (key_evicted_at) names a further key's own withdrawal, of the occurrence or of its record
 for _w, _rows in (("C", VR("key") + [KL_REC3, KL_WR3]), ("B", VR("key") + [KL_WO3])):
     _wid = "wr3" if _w == "C" else "wo3"
     LANDED_FX.append(("KL %s: key_evicted_at: a room key that left by its own withdrawal: a row after it is ended" % _w, _rows + [R("x1", "note", "v3", (_wid,))],
