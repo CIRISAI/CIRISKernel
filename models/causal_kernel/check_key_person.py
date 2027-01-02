@@ -1206,6 +1206,40 @@ PERSON_KEYS_CASES += [
 ]
 
 
+# KEY_IN_ROOM.md section 11 (lane-leaves): a FURTHER room key leaves its voice by its own withdrawal, CC 3.1.3.2: "Its seat in the voice is ended by the voice's own
+# count or by the key's own withdrawal", and of every end: "In a private room a room key whose seat has ended is not seated again. This holds of every
+# end of the seat, a resignation included." The withdrawal is of the occurrence that seats the key (B) or of the key's own `key:record` (C, ruled
+# 2026-11-30); nobody else's withdrawal ends it, and a person's list (scope `self`) keeps its seat ("a seat in a self roster ends only by the roster's count").
+KL_REC2 = ST.offer("rec2", "v2", "v2", "registered", "v2", "self")
+KL_REC3 = ST.offer("rec3", "v3", "v3", "registered", "v3", "self")
+KL_WR3 = ST.withdraw("wr3", "v3", "rec3", ("rec3", "av3"))                  # C: v3 withdraws its own record, the seat in its past
+KL_WO3 = ST.withdraw("wo3", "v3", "av3", ("av3",))                           # B: v3 withdraws the occurrence that seats it
+KL_WX = ST.withdraw("wx", "v2", "rec3", ("rec3", "av3"))                     # another key withdraws v3's record
+KL_WV2 = ST.withdraw("wv2", "v3", "rec2", ("rec2", "av2", "av3"))            # v3 withdraws v2's record
+KL_SELF = [S, A2, ST.offer("rc2", "k2", "k2", "registered", "k2", "self"), ST.withdraw("wsx", "k2", "rc2", ("rc2", "a2"))]   # a person's list
+def kl_readd(k, wid, heads=("av3",)):
+    return dict(add("rv", "V", k, ("v1", "v2"), heads, "key"), names=tuple(heads) + ((wid,) if wid else ()))
+PERSON_KEYS_CASES += [
+    ("KL C: a further room key withdraws its own key:record: it is no key of the voice", VR("key") + [KL_REC3, KL_WR3], "v1", ["v1", "v2"]),
+    ("KL B: a further room key withdraws the occurrence that seats it: the same", VR("key") + [KL_WO3], "v1", ["v1", "v2"]),
+    ("KL C: another key's withdrawal of its record ends nothing", VR("key") + [KL_REC3, KL_WX], "v1", ["v1", "v2", "v3"]),
+    ("KL C: a key's withdrawal of another key's record ends neither seat", VR("key") + [KL_REC2, KL_WV2], "v1", ["v1", "v2", "v3"]),
+    ("KL C: a key of a person's list withdrawing its own record keeps its seat (CC 3.3.6.4)", KL_SELF, "k1", ["k1", "k2"]),
+]
+CASES += [
+    ("KL C: a row with the withdrawal of its own record in its past: the key speaks for nobody", VR("key") + [KL_REC3, KL_WR3, at(("wr3",))], "v3", None),
+    ("KL C: a row beside the withdrawal: the voice's (ancestry, never instantly)", VR("key") + [KL_REC3, KL_WR3, at(("av3",))], "v3", "v1"),
+    ("KL C: and the voice's other keys speak as before", VR("key") + [KL_REC3, KL_WR3, at(("wr3",))], "v2", "v1"),
+    ("KL B: a row with the withdrawal of the occurrence in its past: nobody's", VR("key") + [KL_WO3, at(("wo3",))], "v3", None),
+]
+COUNT_CASES += [
+    ("KL C: the voice re-adds the key after its own withdrawal of its record: nothing (every end of the seat)",
+     VR("key") + [KL_REC3, KL_WR3, kl_readd("v3", "wr3")], "rv", False),
+    ("KL B: the same after its withdrawal of the occurrence: nothing", VR("key") + [KL_WO3, kl_readd("v3", "wo3")], "rv", False),
+    ("KL C: a new key added after the withdrawal concludes", VR("key") + [KL_REC3, KL_WR3, kl_readd("v4", "wr3")], "rv", True),
+    ("KL C: a re-add beside the withdrawal (not in its past) concludes, as beside an eviction", VR("key") + [KL_REC3, KL_WR3, kl_readd("v3", None)], "rv", True),
+]
+
 # 0.5.2 (the Constitution's ruling of 2026-11-30, text owed): "An agent's voice seats no further key by its own count."
 # An agent's voice is a founding row of scope `key` whose `identity` says `agent` (the mark a `registered` offer
 # carries): any add under it concludes nothing. A person's voice adds as before, and the agent's one key is read as
@@ -2727,6 +2761,16 @@ def _len_fx():
 
 _len_fx()
 
+# KEY_IN_ROOM.md section 11: the host's list of ends of a room's group (key_evicted_at) names a further key's own withdrawal, of the occurrence or of its record
+for _w, _rows in (("C", VR("key") + [KL_REC3, KL_WR3]), ("B", VR("key") + [KL_WO3])):
+    _wid = "wr3" if _w == "C" else "wo3"
+    LANDED_FX.append(("KL %s: key_evicted_at: a room key that left by its own withdrawal: a row after it is ended" % _w, _rows + [R("x1", "note", "v3", (_wid,))],
+                      "evicted_at", "x1", "v3", None, False, True))
+    LANDED_FX.append(("KL %s: key_evicted_at: a row beside the withdrawal is ended too (the reader holds the end, as for an eviction)" % _w,
+                      _rows + [R("x2", "note", "v3", ("av3",))], "evicted_at", "x2", "v3", None, False, True))
+    LANDED_FX.append(("KL %s: key_evicted_at: the voice's other key is not ended" % _w, _rows + [R("x3", "note", "v2", (_wid,))], "evicted_at", "x3", "v2", None,
+                      False, False))
+
 
 def landed_fx(c):
     _, rows, read, rid, key, iss, own, _ = c
@@ -2962,7 +3006,7 @@ PLANTS = ("undone_landing_counts", "end_of_ended_seat", "one_head_unread", "two_
           "remover_counted_over", "opener_withdrawal_voter", "opener_withdrawal_by_key",
           "apart_by_key", "person_keys_by_offer", "nodes_by_offer", "nodes_two_owners_kept", "nodes_revocation_unread",
           "evicted_genesis_speaks", "seated_key_founds", "stranger_evicts", "had_after_counts", "rotated_place_unread",
-          "rebinding_unread", "landed_eviction_unread", "landed_add_unread", "landing_recount_unread", "landing_tt_read", "end_reach_at_landing", "answer_words_unread", "empty_head_concludes", "landing_head_stale_unread", "open_window_void_all", "gone_unstanding_unread", "voice_scope_self", "reseat_unread", "evicted_whole_key", "later_eviction_reseated", "day_always_passed",
+          "rebinding_unread", "landed_eviction_unread", "landed_add_unread", "landing_recount_unread", "landing_tt_read", "end_reach_at_landing", "answer_words_unread", "empty_head_concludes", "landing_head_stale_unread", "open_window_void_all", "gone_unstanding_unread", "voice_scope_self", "reseat_unread", "evicted_whole_key", "later_eviction_reseated", "own_record_unread", "own_record_any_signer", "own_record_self_read", "own_end_unread", "own_end_final_unread", "day_always_passed",
           "self_founding_family", "line_order_unread",
           "claimed_cosigner_counted", "seat_voice_counted", "line_key_end_unread", "agent_by_seat_only", "person_key_lane_unread",
           "end_in_past_only", "two_lists_by_past", "other_list_end_read", "softened_revocation_grants", "trusted_through_ignored", "counts_take_author_end",

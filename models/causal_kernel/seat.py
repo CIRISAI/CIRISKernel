@@ -2594,6 +2594,30 @@ def _stay_end_of(w, k, by, bw, before, holds):
     return out
 
 
+def own_record(t, k):
+    """Row t is key k's OWN record: a `registered` offer over k that k signed (first_record_key; CC 3.1.3.2: "A room key's self-signed `key:record` row";
+    CC 2.4.1.1 rule 1: the key that signed a row takes it back). MUTATION own_record_any_signer: the record's object and signer are not
+    compared, so a key's withdrawal of another key's record is read as its own."""
+    if t["kind"] != "offer" or t.get("scope") != "registered": return False
+    return "own_record_any_signer" in MUT or first_record_key(t) == k
+
+
+def voice_seat_offer(by, o, k):
+    """Offer o seats key k over a voice (a community whose roster is room keys); over a person's list too, where MUTATION own_record_self_read."""
+    kinds = ("voice", "self") if "own_record_self_read" in MUT else ("voice",)
+    return o["kind"] == "offer" and k in o["to"] and o.get("obj") in by and community(by, o["obj"]) and kind_of(by, o["obj"]) in kinds
+
+
+def own_record_seat(by, w, o):
+    """Withdrawal w ends the voice seat o (voice_seat_offer) by being its signer's own withdrawal of its own record (own_record): the
+    record, not the offer, being what it names. Ender_parts' `tgt` (the seat's end for person_of and the counts) and voice_own_ends_in (the host's
+    list, the finality of the seat) ask it, and the withdrawal of the offer itself is read where they read it. A withdrawal that names
+    a scope lays down a seat and ends none here. MUTATION own_record_unread: the record is no end of the seat."""
+    t = by.get(w.get("target"))
+    k = w["signer"]
+    return "own_record_unread" not in MUT and w.get("scope") is None and t is not None and own_record(t, k) and voice_seat_offer(by, o, k)
+
+
 def end_scope(by, w):
     """The roster seat a key's own end of its stay (stay_ends) ends: the scope the withdrawal names, or else the scope
     of the offer it withdraws (through an acceptance, the offer accepted, or a standing acceptance's own)."""
@@ -3897,7 +3921,7 @@ def ender_parts(S, RE0=frozenset(), by_arrival=False):
         el = [o for o in Cs if is_election(o)]
         key = {o["id"]: (o.get("obj"), o.get("of"), frozenset(o.get("set", ()))) for o in el}
         for o in el: twins[o["id"]] = {x["id"] for x in el if key[x["id"]] == key[o["id"]]}
-    tgt = lambda w, o: w["target"] == o["id"] or o["id"] in rs.get(w["id"], ()) or (
+    tgt = lambda w, o: w["target"] == o["id"] or o["id"] in rs.get(w["id"], ()) or own_record_seat(S.by, w, o) or (
         w["target"] in twins.get(o["id"], ()) and bool(signs(w) & set(o["to"])))
     # a seat the duty holders of a community place (lone or counted) is not ended by its conferrer's withdrawal after the
     # acceptance: duty holders are equals (CC 4.5.4 (iv); CC 2.7.5 "any bound voice ends the relation alone"; the
@@ -6440,6 +6464,36 @@ def first_key_of(by, obj):
     return f["signer"] if kind_of(by, obj) == "self" else (tuple(f.get("to") or ()) or (None,))[0]
 
 
+def voice_own_ends_in(P, by, before, k):
+    """The ends of key k's seat in a voice by its OWN withdrawal (CC 3.1.3.2: "Its seat in the voice is ended by the voice's own count or by the
+    key's own withdrawal"), among the concluded rows P, each as a row the way an eviction is one (`id`, `obj` the voice, `scope` the seat's):
+    the withdrawal w of an offer that seats k over a voice (w.target, or its own record, own_record_seat) that k's own signing ends (leavers,
+    roster_seat_offer: nobody else's withdrawal of it ends it), the offer in w's past (`before(a, w)`). The one reading of such an end: the
+    host's list of ends (key_own_ends) and the finality of a room key's seat (_revoked_before) both ask it. MUTATION own_end_unread: none."""
+    if "own_end_unread" in MUT: return []
+    out = []
+    for w in P:
+        if w["kind"] != "withdraw" or k not in leavers(by, before, w, P)[0]: continue
+        for o in P:
+            if voice_seat_offer(by, o, k) and before(o, w) and w.get("scope") in (None, o["scope"]) and (
+                    (w.get("target") == o["id"] and not roster_seat_offer(by, o, w["signer"])) or own_record_seat(by, w, o)):
+                out.append(dict(w, obj=o["obj"], scope=o["scope"], to=(k,)))
+                break
+    return out
+
+
+def key_own_ends(S, k):
+    """voice_own_ends_in over the concluded set S, by ancestry."""
+    return voice_own_ends_in(S.Cs, S.by, lambda x, y: bool(S.C.get(x["id"])) and x["id"] in S.anc.get(y["id"], ()), k)
+
+
+def key_list_ends(S, k):
+    """The ends of key k that the list it is on gives, for the host's list of what a room's group owes (CC 3.3.6.4, CC 3.1.3.2): the landed
+    evictions (key_evictions) and a room key's own withdrawal (key_own_ends). The one reading of "this key's seat was ended by its list
+    or by itself" for a leaf, a vouch, a KeyPackage and a Commit's sender."""
+    return list(key_evictions(S, k)) + key_own_ends(S, k)
+
+
 def reseated_before(S, e, rid, k):
     """A later occurrence seats key k again for row rid after the eviction e (CC 2.6.1.7: "A later occurrence of the identity
     that binds the key, in the row's own past, seats it for that row"): a concluded row seating k over e's roster in its scope
@@ -6471,7 +6525,7 @@ def key_evicted_at(S, rid, k, evs=None):
     evictions to read (default every one held); a reader of a Commit's past passes those held in it. The one reading for a
     vouch's leaf, a KeyPackage's service and a Welcome's device; `key_evictions` stays the whole-key answer (rule 4 of
     person_of reads it with reseated_before). MUTATION evicted_whole_key: any held eviction ends the key whatever follows."""
-    evs = key_evictions(S, k) if evs is None else evs
+    evs = key_list_ends(S, k) if evs is None else evs
     if "evicted_whole_key" in MUT: return bool(evs)
     return any(not reseated_before(S, e, rid, k) for e in evs)
 
@@ -9223,7 +9277,9 @@ def _revoked_before(r, P, past):
             # person's self roster (MUTATION voice_key_reseats: a voice re-seats an evicted key)
             voice = r["scope"] == "key" and kind_of(by, r["obj"]) == "voice" and "voice_key_reseats" not in MUT
             return any(q["kind"] == "unseat" and (q["scope"] in FINAL or voice) and set(q["cuts"]) & set(r.get("on", ()))
-                       for q in P)
+                       for q in P) or (voice and "own_end_final_unread" not in MUT and any(     # its own withdrawal is an end of the seat, the text's "every end"
+                           past(e["id"], r["id"]) for k in r["to"] for e in voice_own_ends_in(P, by, lambda a, w: a["id"] in by and past(a["id"], w["id"]), k)
+                           if e["obj"] == r["obj"]))
         obj, seats = r["obj"], [(k, r["scope"]) for k in r["to"]]
     if "room_key_unread" in MUT or not private_room(by, obj): return False     # MUTATION: room-key finality unread
     each = all if "batch_by_key" in MUT else any                 # MUTATION batch_by_key: one barred key does not bar the batch
