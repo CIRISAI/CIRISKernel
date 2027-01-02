@@ -1,0 +1,99 @@
+what	class	text_token	reason
+named_outside_audience	rename	subject_outside_audience	2.1: "A row naming a key outside its audience concludes nothing": the same refusal (audience::Refusal::NamedOutsideAudience)
+family_unknown	rename	namespace_family_unregistered	3.1.7: a family with no registry row is refused: the same refusal, read from the family table (audience, blind and erasure serve it)
+not_placed	rename	public_room_row_not_placed	3.2: the same refusal of a request for a row that is not placed in the public room
+acceptance_adult_unstated	rename	duty_acceptance_adult_unstated	4.5.4: an acceptance by a person that does not state it is adult takes no duty seat: the same refusal
+planes::Refusal	message		a message for a person, not a token (CC 5.4.3 words it so); the crate serves it as text
+age::Band	vocab		the age bands of CC 3.4.13: a value, not a refusal
+age::Level	vocab		the levels of an age statement: a value, not a refusal
+amendment::Answer	vocab		the answer of an amendment count: a state, not a refusal
+amendment::State	vocab		the state of a profile chain: a state, not a refusal
+audience::Placement	vocab		the placements of a row: a value, not a refusal
+audience::DETAIL_COHORT_SCOPE	vocab		a detail word of the audience reading, served with a refusal: a value
+blob::Verdict	vocab		the verdict word `go` of an offer: an answer, not a refusal
+conferral::Rule	vocab		the model's own names for the rules of a conferral end (E1..E8): the models name them, the text does not
+content::Rule	vocab		the model's own names for the rules of a content row (E, K, W, T lines): the models name them, the text does not
+content::RevisionHead	vocab		the answer of a revision chain: a state, not a refusal
+copy::Route	vocab		the route a copy takes: a value, not a refusal
+manifest::Kind	vocab		the family words of a manifest row: values, not refusals
+manifest::WaitPart	vocab		what a wait waits for: a value that goes with a wait, not a refusal
+manifest::OwnerOf	vocab		the answer of an owner reading: `ok` or the wait for a binding; the refusals of it are the text's
+moderation::LANDED	vocab		a word of the moderation reading: a value
+public_rooms::Reading	vocab		who reads a public room: a value, not a refusal
+public_rooms::Link	vocab		the state of a link: a value, not a refusal
+public_rooms::Publisher	vocab		who may publish in a public room: a value
+route::Answer	vocab		the answer of a route reading: a state, not a refusal
+seat::AGENT	vocab		a seat word: a value
+seat::NODE	vocab		a seat word: a value
+seat::OFFICER	vocab		a seat word: a value
+seat::DEFERRAL_SCOPE	vocab		a scope word the text names as a scope, not a refusal
+seat::DeferralSeat	vocab		the seat a deferral is read under: a value
+seat::ProposalState	vocab		the state of a proposal: a state, not a refusal
+seat::RoomProtocol	vocab		the protocol a room declares: a value
+seat::StatementVoice	vocab		whose voice a statement is: a value
+seat::lone_act_duty	vocab		a duty word: a value
+seat::removing_standing	vocab		a standing word: a value
+seat::shape_word	vocab		a word of the shape of an act: a value
+seat::vote::lock_class	vocab		the classes of a row a lock stops: values
+seat::vote::window_class	vocab		the classes of a window: values
+suites::Kind	vocab		the kinds of a suite: values
+window::LoneAdmission	vocab		the answer of a family's lone admission: a state; the refusals inside it are `window::LoneReason`
+window::Why	vocab		why a window has no length: a state word, not a refusal
+withdraws::Refusal	vocab		`kept` and `wait`: answers of a withdrawal reading; the refusal of it is the text's `federation_withdraws_not_admitted`
+age::Refusal	name-owed		CC 3.4.13 and 4.5.4 state the gate in words (who must sign, when a widening needs every guardian); no token
+audience::Refusal	name-owed		CC 3.1.3 and 2.1 state each refusal of the audience reading in words (a follows row that names no head, that is wider, ...); no token
+blob::FetchFailure	name-owed		CC 5.4.3 states what a fetcher does with a blob that is too large, over its ceiling, of another digest or no longer admitted: in words; no token
+blob::Refusal	name-owed		CC 5.4.3 states the size refusals in words; no token
+blob::Pending	name-owed		CC 3.1.3.3 names three waits (`wait_row`, `own_receipt_pending`, `sender_receipt_pending`); a wait for consent or for a tree blob is in words only
+copy::Reason	name-owed		CC 3.1.3.3 and 4.5.3 state why a copy is not made in words; no token
+erasure::Reason	name-owed		CC 4.5.3 states why a row is or is not erased in words (`purge_tombstoned` and `purge_not_settled` are the text's; these are the steps before them)
+standing::Nobody	name-owed		CC 3.1.2.1 names five reasons an acceptance stands on nothing; the rest of this type is in words
+study::Door	name-owed		CC 3.1.5 states the door of a study row in words; no token
+study::Finding	name-owed		CC 3.1.5 states what a study record may not be in words; no token
+window::LoneReason	name-owed		CC 3.1.3.2 states why a lone admission concludes nothing in words; only `membership_proposal_expired`, `membership_declined`, `membership_reply_conflict` and `membership_acceptance_withdrawn` have tokens
+seat::Refusal	name-owed		`membership_proposal_expiry_invalid`: CC 3.1.3.2 states that a proposal's expiry must be valid, in words; no token
+seat::FoundingRefusal	name-owed		`cohort_subkind_after_founding`: CC 4.5.4 names `duty_holders_after_founding` for a duty map; a cohort's sub-kind after founding is in words only
+trust_rows::Unhonoured	name-owed		CC 4.4.3.34 names `licence_issuer_not_trusted` and `licence_class_not_trusted` (reports); the other reasons a licence is not honoured are in words
+seat::vote::election_wiring	vocab		the words of an election's wiring (`election_counts`, `election_stands`): states of the reading, not refusals
+recovery_changes_more	rename	recovery_changes_other_seat	2.6.1.11: a recovery changes more than its holder's key-record citation and commitment: the same detail
+counts	vocab		the word of a counted acceptance: an answer, not a refusal
+consent_state::NotGranted	name-owed		CC C1.8 states when a consent is not granted (ended, revoked, expired, not covered) in words; no token
+held::Refused	crate-only		the refusal of the crate's own store (a held graph) to admit a row: a repeat or a row not well formed alone; the text states it as the door's, with no token for the store
+held_view::CheckpointError	crate-only		why a saved view of the crate's own store is not read back; the text has no such object
+ops::Tie	crate-only		two different rows share the extreme of a set; a reading of the crate's own, the text names no token
+seat::OwnerSplit	name-owed		CC 3.1.8.1 (a count's traces must all name one owner) and CC 3.2 ("two owners is none") state it in words; no token
+seat::Rivals	name-owed		two founding rows held under one id: stated in words; no token
+seat::Liveness	vocab		the states live and stalled of an infrastructure room (CC 3.2): values, not refusals
+seat::vote::RoomWait	crate-only		why a room's answer waits (no head named, or heads not held); the text states the heads of a question in words
+seat::vote::NoElection	vocab		why a room has no election to read: an answer word, not a refusal
+signers::Refusal	name-owed		CC 2.4.1.1 (`key_revocation_no_standing` for one family) and CC 3.4.7 (the signer a family's cell admits) state the rest in words; no token
+signers::Answer	vocab		`admitted` and `undecided`: answers, not refusals; the refusal inside is `signers::Refusal`
+tables::LawWhy	crate-only		why a cell of the policy table stops the law: the table is the text's input, the cell reading is the crate's
+root::Why	name-owed		CC 4.2.1, 4.2.1.1 and 3.1.3 state when a grant, a halt, a rebind or a withdrawal does not count in words; no token (the tokens of the list that this type also serves are the text's)
+cycle	vocab		a bundle that names itself through its predecessors: a reading word, the fold's guard
+void	vocab		the reading of a void bundle where the text gives a report only for a contest (`genesis_join_contested`)
+waiting	vocab		the verdict of a bundle that waits on a predecessor not held: a wait, no token (CC 2.6.1.11 order of verification, step 3)
+erasure::PurgeWhy	name-owed		CC 4.5.3 states that a purge head must be in force in words; no token
+seat::RecoveryWhy	name-owed		CC 3.2 states the reasons a recovery widening does not stand in words; no token (the grant's reasons are root::Why's)
+seat::RootReadingWhy	name-owed		CC 3.1.2.1 and 4.2.1 state the reasons a root grant does not seat in words; no token
+trust_rows::NotInForce	name-owed		CC 4.4.3.34 states that a licence stated before its past, or whose link is withdrawn, is not honoured, in words; no token (CC 2.4.1.3 names the other two)
+seat::KeepsWhy	name-owed		CC 3.1.3.2 and 4.5.13 state when a keeps row does not count in words; two of its tokens (`community_locked`, `keeps_cites_no_end`) are the text's, the rest are the crate's own words for the places the function said no without a token
+erasure::Again	vocab		the answer of `offered_again` for a dropped row offered again (CC 3.1.3.4, CC 4.5.3): keep, keep without its bytes, drop: an answer, not a refusal
+blob::NotOwed	vocab		why a node owes no pull for a held file row's bytes (CC 3.1.3.3): a state of the node's own duty, not a refusal of a row
+blob::ReportState	vocab		the state a custody report names (CC 3.1.3.3): `here` is a state, not a refusal
+link::Ground	vocab		what shows a person's address to another (CC 5.4.6, "Who may be shown an address"): the ground of a yes, not a refusal
+link::Want	vocab		the row a dial still waits for (CC 2.6.8): a wait names its row, not a refusal
+onion::Exit	vocab		what the exit of a route may hand the store (CC 5.4.6): an answer, not a refusal
+onion::Why	name-owed		CC 5.4.6 states in words which node is a relay for a period (owner-bound, announced, with a hop key, not opted out); only `seat_without_hop_key` is a token
+onion::NotNow	name-owed		CC 5.4.6 states in words when a placed relay does not relay now (its owner's device policy, no valid hop key, opted out); no token
+signers::ShapeRefusal	name-owed		CC 3.3.3, CC 2.4.1.2 and CC 3.1.1 state the shape of a location proof, a capacity score and an ownership row in words; only `hard_case:location_proof_resolution_violation` is a token, and hosts serve `edition2_payload_invalid` for the rest today
+key_plane::Basis	vocab		why a key-plane row moves to a peer unasked (KEY_PLANE.md): the ground of a yes, not a refusal
+key_plane::Kind	vocab		what an item of the first frame is (an accord, a bundle, a halt, a record): a class word, not a refusal
+key_plane::LeftOut	vocab		why a held item is not in the first frame (KEY_PLANE.md): the frame's own selection, not a refusal of a row
+mailbox::Class	vocab		a node's `device_class` (CC 3.3.7, CC 6.1.5.3): a value, not a refusal
+mailbox::Refusal	name-owed		CC 5.4.6 states in words who may hold a room's sealed envelopes (a member's always-on node placed by the room's own replication consent, never a phone) and from whom; only `serve_seat_owner_unannounced` is a token
+mailbox::Wait	name-owed		CC 5.4.6 states in words that a room's mailbox is two nodes chosen by the room under its replication consent; a wait for that consent, or on a room that chose more, has no token
+epoch::Why	vocab		the reasons a key is owed no epoch: answer states, not refusals (the two the text names, key_grant_recipient_not_seat and key_grant_key_not_of_voice, are its tokens)
+end_not_after_start	crate-only		2.6.2: "an equal end covers nothing": the text states the rule in words and names no token for a key record whose end is at or before its start (key_end::WellFormedWhy)
+signature_missing	crate-only		2.6.1.8: a key record is signed by its own key and, for a rotation, by the old key: the text names no token for the break (key_end::WellFormedWhy)
+mls::CommitRefusal	name-owed		CC 5.1 states four checks of a Commit message in words (an external Commit, the group id, the suite, each Add's KeyPackage); no token

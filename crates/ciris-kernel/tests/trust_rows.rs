@@ -2,6 +2,7 @@
 //! `models/causal_kernel/check_trust_rows.py` (fixture `trust_rows.json`), under the Constitution's rulings (a) to (d)
 //! of 2026-11-27, with the rows as listed and in reverse.
 
+#![allow(deprecated)] // the string twins are held to the same answers as the typed ones: one reading, two shapes
 use crate::common;
 use ciris_kernel::layers::{conclude, kept};
 use ciris_kernel::seat::{for_reader, seat_rule, Obj, Seats};

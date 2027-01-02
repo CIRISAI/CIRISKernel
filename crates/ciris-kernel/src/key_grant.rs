@@ -10,7 +10,9 @@
 //!
 //! 1. **Shape.** A row that is no key grant (no [`KeyGrantRow::grant`], or no recipient key or voice) is [`KeyGrant::NotAGrant`].
 //! 2. **The voice is seated** (`key_grant_recipient_not_seat`): at `self`, the owner is the voice; at a room, the voice is on the
-//!    roster at the grant's own head.
+//!    roster at the grant's own head, or a key the roster holds is a further key of the voice's list (0.20.0; CC 4.5.4: a seat that
+//!    names such a key is the voice's seat, read in the row's own past by [`seat::persons_in_past`]). A host names the VOICE (the
+//!    person, by the first key of the list) in `sub` and the device's key in `recipient_key`, whichever of the two the seat names.
 //! 3. **The recipient key is the voice's at the row** (`key_grant_key_not_of_voice`): the key's person in the row's own past is the voice, or
 //!    where that answers nothing and the key is the voice, [`seat::author_person_at`] is the key.
 //! 4. **A proven key speaks for the sealer and counts** (`key_grant_signer_not_sealer`). The proven keys are the signer and its
@@ -204,6 +206,12 @@ impl<R: KeyGrantRow, S: CutSpec<R>> Ctx<'_, '_, R, S> {
         seat::members_at_row(self.c, self.law, self.spec, id, room).map_err(|Wait(x)| x)
     }
 
+    // the voice `k` is seated at row `at`: the roster `m` holds it, or a key of it is a further key of the voice's list (`seat.as_persons` in the
+    // row's own past). `model key_grant._voice_seated`
+    fn voice_seated(&self, at: usize, room: &ObjOf<R>, m: &BTreeSet<R::Key>, k: &R::Key) -> bool {
+        m.contains(k) || seat::persons_in_past(self.c, at, self.law, self.spec, room, m).contains(k)
+    }
+
     // leg 4: the proven keys that speak for the sealer, read at row `at`
     fn speaks(&self, gi: usize, at: usize, g: &GrantFacts<'_, R>) -> Result<Vec<R::Key>, WaitOn<R::Id, R::Digest>> {
         let pk = self.proven(gi);
@@ -213,12 +221,25 @@ impl<R: KeyGrantRow, S: CutSpec<R>> Ctx<'_, '_, R, S> {
                 match g.room {
                     Some(room) => {
                         let seated = self.members(at, room).map_err(WaitOn::Row)?;
-                        if !seated.contains(m) {
+                        if seated.contains(m) {
+                            // the roster holds it; where that seat is a person's (a seat that names a further key of their list, CC 4.5.4) the
+                            // key mints only while its place on that list stands: "The evicted key gives no voice for the seat and is owed nothing by
+                            // it", and a key that is off the list is no "active member occurrence" (CC 3.3.2). `model key_grant._live_in_seat`
+                            let mine = core::iter::once(m.clone()).collect::<BTreeSet<R::Key>>();
+                            let x = seat::persons_in_past(self.c, at, self.law, self.spec, room, &mine);
+                            let ours = x.len() == 1 && x.contains(m);
+                            let listed = seat::person_in_past(self.c, at, self.law, self.spec, m)
+                                .is_some_and(|p| matches!(&p, Obj::Key(p) if x.contains(p)));
+                            if !ours && !listed {
+                                return Ok(Vec::new());
+                            }
+                        } else {
                             // a minter the roster does not hold under its own key: a live key there of a person or voice it does
                             // hold ("an active member occurrence", CC 3.3.2), which signs its own grants. No other key of the voice
-                            // speaks in its name, so one that is off the list writes none for it
+                            // speaks in its name, so one that is off the list writes none for it. The voice is seated as a grant's
+                            // voice is (`voice_seated`)
                             let own = match seat::person_in_past(self.c, at, self.law, self.spec, m) {
-                                Some(Obj::Key(p)) => seated.contains(&p),
+                                Some(Obj::Key(p)) => self.voice_seated(at, room, &seated, &p),
                                 _ => false,
                             };
                             return Ok(if own { pk.into_iter().filter(|k| k == m).collect() } else { Vec::new() });
@@ -299,8 +320,12 @@ impl<R: KeyGrantRow, S: CutSpec<R>> Ctx<'_, '_, R, S> {
             }
             Some(room) => match self.members(gi, room) {
                 Err(x) => return Res::Wait(WaitOn::Row(x)),
-                Ok(m) if !m.contains(sub) => return Res::Nothing(RECIPIENT_NOT_SEAT),
-                Ok(_) => {}
+                Ok(m) => {
+                    // a seat that names a further key of the voice's list is the voice's seat (CC 4.5.4). `model key_grant._voice_seated`
+                    if !self.voice_seated(gi, room, &m, sub) {
+                        return Res::Nothing(RECIPIENT_NOT_SEAT);
+                    }
+                }
             },
         }
         let p = seat::person_in_past(self.c, gi, self.law, self.spec, rk);

@@ -285,6 +285,27 @@ pub fn may_erase<R: WithdrawRow, P: Past<R::Id>>(
     }
 }
 
+/// Why a `steward_purge` does not count ([`purge_counted_why`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PurgeWhy {
+    /// `purge_head_not_in_force`: the bundle its `refs.head` names is not one of the reader's bundles in force. The
+    /// crate's own word: the text states it in words (CC 4.5.3).
+    HeadNotInForce,
+    /// The root's reason: `genesis_bundle_not_anchored`, `rebind_bundle_void`, `rebind_bundle_not_in_line`,
+    /// `rebind_count_short` ([`Root::rebind_counts_why`]).
+    Root(crate::root::Why),
+}
+
+impl PurgeWhy {
+    /// The token.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            PurgeWhy::HeadNotInForce => "purge_head_not_in_force",
+            PurgeWhy::Root(w) => w.as_str(),
+        }
+    }
+}
+
 /// A record the node holds about a row it is offered again ([`offered_again`]).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Record<I> {
@@ -359,6 +380,25 @@ pub fn offered_again<I: PartialEq>(file_with_bytes: bool, has_bytes: bool, recor
 /// count, as [`Root::rebind_counts`] reads it). `Ok` where it counts; else the root's reason: `genesis_bundle_not_anchored`,
 /// `purge_head_not_in_force`, `rebind_bundle_void`, `rebind_bundle_not_in_line`, `rebind_count_short`. A head that is in force
 /// beside a concurrent head not in its line is refused by the line check (fail closed).
+pub fn purge_counted_why<B, G>(
+    root: &Root<'_, B, G>,
+    head: &B::Id,
+    signers: &[B::Key],
+    rd: &Reader<B::Id, B::Key>,
+) -> Result<(), PurgeWhy>
+where
+    B: RootBundle,
+    G: RootGrant<Id = B::Id, Key = B::Key, Word = B::Word>,
+{
+    let hs = root.heads(rd).ok_or(PurgeWhy::Root(crate::root::Why::GenesisBundleNotAnchored))?;
+    if !hs.contains(head) {
+        return Err(PurgeWhy::HeadNotInForce);
+    }
+    root.rebind_counts_why(head, signers, rd).map_err(PurgeWhy::Root)
+}
+
+/// [`purge_counted_why`] as the token string: one reading, two shapes.
+#[deprecated(note = "use purge_counted_why: one reading, typed")]
 pub fn purge_counted<B, G>(
     root: &Root<'_, B, G>,
     head: &B::Id,
@@ -369,9 +409,5 @@ where
     B: RootBundle,
     G: RootGrant<Id = B::Id, Key = B::Key, Word = B::Word>,
 {
-    let hs = root.heads(rd).ok_or("genesis_bundle_not_anchored")?;
-    if !hs.contains(head) {
-        return Err("purge_head_not_in_force");
-    }
-    root.rebind_counts(head, signers, rd)
+    purge_counted_why(root, head, signers, rd).map_err(PurgeWhy::as_str)
 }

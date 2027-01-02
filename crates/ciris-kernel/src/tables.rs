@@ -53,6 +53,20 @@ pub enum LawWhy {
     Unstated,
 }
 
+impl LawWhy {
+    /// The cause's token: the crate's own words; the policy table is the text's input, and it names no token for a
+    /// cell it cannot read.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            LawWhy::Unknown => "unknown",
+            LawWhy::Duplicate => "duplicate",
+            LawWhy::NoRow => "no_policy_row",
+            LawWhy::Disagrees => "disagrees",
+            LawWhy::Unstated => "unstated",
+        }
+    }
+}
+
 /// A cell that stops the tables giving the law: the table (`policy`, `protocols`, `acts`), the row (a family, a
 /// protocol kind, or `act|scope|kind`), the cell, and why.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -65,6 +79,13 @@ pub struct LawRefusal {
     pub cell: &'static str,
     /// Why.
     pub why: LawWhy,
+}
+
+impl LawRefusal {
+    /// The refusal's token: the cause's ([`LawWhy::as_str`]).
+    pub fn as_str(&self) -> &'static str {
+        self.why.as_str()
+    }
 }
 
 /// The families whose counted voices the Constitution has ruled, though the table leaves their `voice` or

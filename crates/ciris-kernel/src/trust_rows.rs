@@ -589,24 +589,49 @@ fn owner<R: TrustRow>(r: &R) -> ObjOf<R> {
 }
 
 /// An acceptance edge row as admitted: not an edge (`None`), refused at admission (with the reason), or the edge.
-fn edge_of<R: TrustRow>(r: &R) -> Option<Result<Accepts<ObjOf<R>, R::Word>, &'static str>> {
+fn edge_of<R: TrustRow>(r: &R) -> Option<Result<Accepts<ObjOf<R>, R::Word>, EdgeWhy>> {
     if !r.is_delegates_to() || r.bears().is_none_or(|b| b.as_ref() != BEARS) {
         return None;
     }
     let dst = r.accepts_dst()?;
     let e = Accepts { src: owner(r), dst, classes: r.trust_classes().map(|c| c.to_vec()), depth: 0 };
-    if let Some(why) = e.refusal() {
-        return Some(Err(why));
+    if e.refusal_why().is_some() {
+        return Some(Err(EdgeWhy::ClassesMalformed));
     }
     match r.trust_depth().unwrap_or(0) {
         d @ 0..=5 => Some(Ok(Accepts { depth: d as u32, ..e })),
-        _ => Some(Err(DEPTH_OUT_OF_RANGE)),
+        _ => Some(Err(EdgeWhy::DepthOutOfRange)),
+    }
+}
+
+/// Why an acceptance edge row is refused at admission ([`refusal_why`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum EdgeWhy {
+    /// `trust_accepts_classes_malformed` (CC 4.4.3.34).
+    ClassesMalformed,
+    /// `trust_accepts_depth_out_of_range` (CC 4.4.3.34): `trust_depth` outside 0 to 5.
+    DepthOutOfRange,
+}
+
+impl EdgeWhy {
+    /// The token.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            EdgeWhy::ClassesMalformed => crate::trust::CLASSES_MALFORMED, // CC 4.4.3.34
+            EdgeWhy::DepthOutOfRange => DEPTH_OUT_OF_RANGE,               // CC 4.4.3.34
+        }
     }
 }
 
 /// The admission's refusal of acceptance edge row `r`, or `None` (an edge, or no `delegates_to` bearing [`BEARS`]).
-pub fn refusal<R: TrustRow>(r: &R) -> Option<&'static str> {
+pub fn refusal_why<R: TrustRow>(r: &R) -> Option<EdgeWhy> {
     edge_of(r).and_then(|e| e.err())
+}
+
+/// [`refusal_why`] as the token string: one reading, two shapes.
+#[deprecated(note = "use refusal_why: one reading, typed")]
+pub fn refusal<R: TrustRow>(r: &R) -> Option<&'static str> {
+    refusal_why(r).map(EdgeWhy::as_str)
 }
 
 /// An edge's own term (`asserted_at <= now < valid_until`) covers the CALLER's instant `now`: every edge carries a
@@ -666,6 +691,31 @@ pub fn edges_of<R: TrustRow + Dated, S: CutSpec<R>>(
     out
 }
 
+/// Why a licence row concludes nothing in its authority's fold ([`standing_why`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NotInForce {
+    /// [`NOT_AUTHORITY`] (`licensure_delegator_not_authority`, CC 2.4.1.3): the emitter has no standing for its authority.
+    NotAuthority,
+    /// [`AUTHORITY_LOCKED`] (`licensure_authority_locked`, CC 2.4.1.3): a locked community's own licence.
+    AuthorityLocked,
+    /// [`LINK_WITHDRAWN`]: a withdrawal the reader holds, concurrent with the licence, holds it out of force.
+    LinkWithdrawn,
+    /// [`INSTANT_BEFORE_PAST`]: the licence states an instant earlier than a row it cites.
+    InstantBeforeItsPast,
+}
+
+impl NotInForce {
+    /// The token.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            NotInForce::NotAuthority => NOT_AUTHORITY,       // CC 2.4.1.3
+            NotInForce::AuthorityLocked => AUTHORITY_LOCKED, // CC 2.4.1.3
+            NotInForce::LinkWithdrawn => LINK_WITHDRAWN,
+            NotInForce::InstantBeforeItsPast => INSTANT_BEFORE_PAST,
+        }
+    }
+}
+
 /// A licence stating an instant earlier than a row it cites: a row cannot claim to predate what it names.
 pub const INSTANT_BEFORE_PAST: &str = "licensure_instant_before_its_past";
 
@@ -675,10 +725,10 @@ fn issuance<R: TrustRow + Dated, S: CutSpec<R>>(
     seats: &Seats<'_, '_, R, S>,
     i: usize,
     idx: &[usize],
-) -> Option<&'static str> {
+) -> Option<NotInForce> {
     let c = seats.c();
     let r = c.g.row(i);
-    let Some(a) = r.licence_authority() else { return Some(NOT_AUTHORITY) };
+    let Some(a) = r.licence_authority() else { return Some(NotInForce::NotAuthority) };
     let t = r.asserted_at();
     let (law, spec) = (seats.law(), seats.spec());
     let (sub, with) = judged(c, i, idx);
@@ -699,13 +749,13 @@ fn issuance<R: TrustRow + Dated, S: CutSpec<R>>(
                 return None;
             }
             if !at.stands(r.signer(), "license", &a, None) {
-                return Some(AUTHORITY_LOCKED);
+                return Some(NotInForce::AuthorityLocked);
             }
         }
     }
     // a license seat, within its term at the licence's instant: no instant meets no term ([`Seats::stands_within`])
     if !at.stands(r.signer(), "license", &a, None) || !at.stands_within(r.signer(), "license", &a, None, t.as_ref()) {
-        return Some(NOT_AUTHORITY);
+        return Some(NotInForce::NotAuthority);
     }
     None
 }
@@ -736,24 +786,24 @@ fn own_licence<R: TrustRow + Dated, S: CutSpec<R>>(seats: &Seats<'_, '_, R, S>, 
 /// [`INSTANT_BEFORE_PAST`]. Then every end the reader holds is read over the reader's rows: a licence that stood and is
 /// cut so is [`LINK_WITHDRAWN`], or [`AUTHORITY_LOCKED`] where the end locks its community; one that fails only under
 /// an amendment of the record the reader holds is judged under it: [`NOT_AUTHORITY`].
-pub fn standing<R: TrustRow + Dated, S: CutSpec<R>>(
+pub fn standing_why<R: TrustRow + Dated, S: CutSpec<R>>(
     seats: &Seats<'_, '_, R, S>,
     i: usize,
     own: Option<&R::Key>,
-) -> Option<&'static str> {
+) -> Option<NotInForce> {
     let c = seats.c();
     let r = c.g.row(i);
     // the instant's lower bound is the licence's OWN past alone: the reader's ends cut, they never set it
     if let Some(t) = r.asserted_at() {
         let anc = c.g.ancestors(i);
         if (0..c.g.len()).any(|j| anc.has(j) && c.g.row(j).asserted_at().is_some_and(|u| u > t)) {
-            return Some(INSTANT_BEFORE_PAST);
+            return Some(NotInForce::InstantBeforeItsPast);
         }
     }
     // an authority act behind the reader's line over the authority's body concludes nothing for that reader
     if let Some(a) = r.licence_authority().filter(|a| matches!(a, Obj::Row(_))) {
         if behind_line(c, own, i, &a) {
-            return Some(NOT_AUTHORITY);
+            return Some(NotInForce::NotAuthority);
         }
     }
     if let Some(why) = issuance(seats, i, &ended_for_reader(seats, i, false, own)) {
@@ -763,17 +813,27 @@ pub fn standing<R: TrustRow + Dated, S: CutSpec<R>>(
         // the body's OWN licence (its quorum's, not a seat holder's or the authority's key's) is a counted act of the
         // body: while it has one officer it needs the countersign, read by seat::countersigned over the reader's rows
         None if own_licence(seats, i, &ended_for_reader(seats, i, false, own)) && !countersigned(seats, i) => {
-            Some(NOT_AUTHORITY)
+            Some(NotInForce::NotAuthority)
         }
         None => None,
-        Some(AUTHORITY_LOCKED) => Some(AUTHORITY_LOCKED),
+        Some(NotInForce::AuthorityLocked) => Some(NotInForce::AuthorityLocked),
         // an amendment cuts nothing: it changes the rule the licence is judged under, so a licence that fails under
         // the amended record (and stands with every other end the reader holds) is judged so: testimony
         Some(_) if issuance(seats, i, &ended_for_reader_with(seats, i, true, false, own)).is_none() => {
-            Some(NOT_AUTHORITY)
+            Some(NotInForce::NotAuthority)
         }
-        Some(_) => Some(LINK_WITHDRAWN),
+        Some(_) => Some(NotInForce::LinkWithdrawn),
     }
+}
+
+/// [`standing_why`] as the token string: one reading, two shapes.
+#[deprecated(note = "use standing_why: one reading, typed")]
+pub fn standing<R: TrustRow + Dated, S: CutSpec<R>>(
+    seats: &Seats<'_, '_, R, S>,
+    i: usize,
+    own: Option<&R::Key>,
+) -> Option<&'static str> {
+    standing_why(seats, i, own).map(NotInForce::as_str)
 }
 
 /// Why a reader does not honour a licence.
@@ -790,6 +850,14 @@ pub enum Unhonoured {
     /// Its authority is dissolved: a licence that stood at issuance (its standing and its class over its own past)
     /// stands and reads `lapsed` for every later use.
     Lapsed,
+}
+
+impl Unhonoured {
+    /// The reason's token: [`Unhonoured::word`], one reading under the name the other enums use. `licence_class_not_trusted`
+    /// is the text's (CC 4.4.3.34); the others are the crate's words.
+    pub fn as_str(self) -> &'static str {
+        self.word()
+    }
 }
 
 impl Unhonoured {
@@ -833,8 +901,8 @@ pub fn read_licence<R: TrustRow + Dated, S: CutSpec<R>>(
     // (the issuance judgement first, over the licence's own past: its standing, then its class; only a licence that
     // stood then reads `lapsed`)
     if is_community(seats, &auth) && seats.dissolved(&auth) {
-        if let Some(why) = standing(seats, i, own) {
-            return Err(Unhonoured::Standing(why));
+        if let Some(why) = standing_why(seats, i, own) {
+            return Err(Unhonoured::Standing(why.as_str()));
         }
         let anc = c.g.ancestors(i);
         let idx: Vec<usize> = (0..c.g.len()).filter(|&j| anc.has(j)).collect();
@@ -849,8 +917,8 @@ pub fn read_licence<R: TrustRow + Dated, S: CutSpec<R>>(
     if !charters(seats, supplied, now).declares(&auth, cls) {
         return Err(Unhonoured::ClassNotTrusted);
     }
-    if let Some(why) = standing(seats, i, own) {
-        return Err(Unhonoured::Standing(why));
+    if let Some(why) = standing_why(seats, i, own) {
+        return Err(Unhonoured::Standing(why.as_str()));
     }
     if !reaches(&edges_of(seats, now, own), reader, cls, HOP_CAP, &auth) {
         return Err(Unhonoured::NotReached);

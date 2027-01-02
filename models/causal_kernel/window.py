@@ -931,6 +931,10 @@ def rule(r, P, past):
         if k == "open" and "window_opener_old_head" not in ST.MUT \
                 and ST.newer_head_in_past(r.get("head", ()), None, P, past, r["obj"], ST.signers(r)): return False
         scope = ST.removing_standing({q["id"]: q for q in P}, r["obj"]) if w.get("opener") == "moderate" else w.get("opener", w["counted"])
+        # a deputy's act opens the window on the seat it hangs from (CC 4.5.4: "A deputy does every act a holder does alone, within the scope of its edge"): its
+        # signer holds no seat, so the opener's seat is asked of the act (seat.deputy_act_reason), as the seat rule asks it. MUTATION deputy_opener_unread
+        if w.get("opener") == "moderate" and "deputy_opener_unread" not in MUT and r.get("under_edge") is not None \
+                and ST.deputy_act_reason(r, P, past, r["obj"], r.get("head", ()), scope) is None: return True
         # over a list of keys any counted signer of the opener that is on the list opens it: who is presented as its signer changes nothing (`proposers`). MUTATION
         # opened_by_presented: the presented signer alone
         if "opened_by_presented" not in MUT and ST.keys_counted(P, r["obj"]) and proposers(r) & ST.members_at(P, past, r["obj"], r["head"], scope): return True

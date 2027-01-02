@@ -8,7 +8,7 @@ The text is the Constitution at `origin/rc26`, CC 4.5.13 ("What the lock reaches
 
     the ballot window and a candidate's grace=exempt; the members' fallback on a report=exempt; any other window of the room=stopped
 
-"What the lock reaches" reads the same at rc24 and at rc26 for these sentences. Nothing here changes at the re-pin.
+"What the lock reaches" reads the same at rc24 and at rc26 for these sentences. The cell of `window:{state}` in `data/lock_table.tsv` is the kernel's own, and it carries these sentences as they are (see below).
 
 ## The sentences
 
@@ -47,9 +47,11 @@ at the heads it names, and a room with no duty holder has none. So the former ho
 the withhold stays. The session: the sentence "will read 'stays held unless the members lift that act'". No planted break of its own: a break of it is a
 break of `lone_holder`, whose plants are in `check_lone_acts.py`.
 
-**The cell the re-pin changes:** the row `window:{state}` of `data/lock_table.tsv` (`by_act`) must read the members' check on a holder's act as
-exempt, and "any other window of the room=stopped" must name the four. The model reads the class in `window_class` meanwhile; `LOCK_FAMILY` maps
-`other_window` to the cell's "any other window of the room" (stopped, as the file has it now) and has no entry for `check_window`.
+**The cell** is the kernel's own (`data/lock_table.tsv`, which the Constitution vendors), the row `window:{state}`, `by_act`: "the ballot window and a candidate's grace=exempt; the
+members' fallback on a report=exempt; the members' check on a holder's act=exempt; the end a seat's row states=exempt; any other window of the room=stopped". Each phrase has a
+class in `LOCK_FAMILY` and in the crate's `LOCK_CLASSES`: `window_row`, `fallback_window`, `check_window`, `seat_end_window` (the end a seat's row or a deputy's edge states:
+`window_class`, `stopped_window`) and `other_window` (the four stopped windows). `check_lock_classes.py` holds every phrase to a class and every class to the file; a phrase no class
+names is caught; the planted break `lock_seat_end_window_stopped` turns the new class.
 
 ## How the window rows reach the lock
 

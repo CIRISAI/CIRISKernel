@@ -1213,6 +1213,15 @@ fn rule_with<R: WindowRow, S: CutSpec<R>>(
             Some(o) => o,
             None => &w.counted,
         };
+        // a deputy's act opens the window on the seat it hangs from (CC 4.5.4: "A deputy does every act a holder does alone, within the scope of its
+        // edge"): its signer holds no seat, so the opener's seat is asked of the act, as the seat rule asks it. `window.py` `rule`, MUTATION
+        // `deputy_opener_unread`
+        if w.opener.as_deref() == Some("moderate")
+            && r.under_edge().is_some()
+            && seat::deputy_act_counts(p, law, spec, r, &obj, r.head(), scope, None)
+        {
+            return Some(Ok(true));
+        }
         let (ms, none) = (members_in(&rows, &past, law, spec, &obj, r.head(), scope), BTreeSet::new());
         // any counted signer of the opener seated there opens it: who is presented as its signer changes nothing (G2)
         let any = proposers(r).iter().any(|k| k != r.signer() && ms.contains(k))
@@ -2230,12 +2239,18 @@ impl<I> LoneAdmission<I> {
         }
     }
 
-    /// The reason's token of a [`LoneAdmission::Nothing`].
-    pub fn reason(&self) -> Option<&'static str> {
+    /// The reason of a [`LoneAdmission::Nothing`].
+    pub fn reason_why(&self) -> Option<&LoneReason> {
         match self {
-            LoneAdmission::Nothing(r) => Some(r.as_str()),
+            LoneAdmission::Nothing(r) => Some(r),
             _ => None,
         }
+    }
+
+    /// [`LoneAdmission::reason_why`] as the token string: one reading, two shapes.
+    #[deprecated(note = "use LoneAdmission::reason_why: one reading, typed")]
+    pub fn reason(&self) -> Option<&'static str> {
+        self.reason_why().map(|r| r.as_str())
     }
 }
 
@@ -2605,6 +2620,13 @@ pub struct PolicyRefusal {
     pub cell: &'static str,
     /// Why.
     pub why: Why,
+}
+
+impl PolicyRefusal {
+    /// The refusal's token: the cause's word ([`Why::word`]).
+    pub fn as_str(&self) -> &'static str {
+        self.why.word()
+    }
 }
 
 const NONE: &str = "\u{2014}";
