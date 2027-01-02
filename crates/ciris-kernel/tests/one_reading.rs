@@ -302,3 +302,33 @@ fn a_comparison_of_a_seats_stated_name_is_found() {
     let found = seat_key_reads("fn a() {\n    // r.k == m\n}\npub fn b() {\n    rs.iter().filter(|r| r.k == m);\n    let t = x.kind;\n}\nmod tests {\n    fn c() { r.k }\n}\n");
     assert_eq!(found.into_iter().collect::<Vec<_>>(), [("b".to_string(), 1)]);
 }
+
+/// The times the body of `fn <name>` in `src` reads the signer of the acting row `r` (`r.signer()`), comments left out.
+fn signer_reads(src: &str, name: &str) -> usize {
+    let Some(at) = src.find(&format!("fn {name}")) else { return 0 };
+    let body = &src[at..];
+    let end = body.find("\n}\n").unwrap_or(body.len());
+    body[..end].lines().filter(|l| !l.trim_start().starts_with("//")).map(|l| l.matches("r.signer()").count()).sum()
+}
+
+/// An agent's consent is read for THE AGENT THE SIGNER SIGNS AS at the row ([`ciris_kernel::seat::agent_counts`]; CC 3.3.6, "What an added key signs": "the key needs no
+/// owner-binding of its own"), never for the signing key: `acts_under_in` reads the acting row's signer twice: as the answer of a key that is no added key, and to tell an added key from the agent's first key.
+#[test]
+fn an_agents_consent_is_read_for_the_agent_the_signer_signs_as() {
+    let src =
+        std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/agent_consent.rs")).unwrap();
+    assert_eq!(
+        signer_reads(&src, "acts_under_in"),
+        2,
+        "acts_under_in reads the signer of the row beside the one answer of whose the row is (as the key that is no added key, and to tell an added key)"
+    );
+    assert!(src.contains("cx.signs_as(i)"), "acts_under_in no longer asks whose the row is");
+}
+
+/// The guard itself: a consent read for the row's signer is found (the control), a comment is not.
+#[test]
+fn a_consent_read_for_the_signer_is_found() {
+    let bad =
+        "fn acts_under_in() {\n    // r.signer() in a comment\n    let k = r.signer();\n    let s = r.signer();\n}\n";
+    assert_eq!(signer_reads(bad, "acts_under_in"), 2);
+}

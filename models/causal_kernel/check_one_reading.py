@@ -101,8 +101,29 @@ def seat_key_reads(path):
     return out
 
 
+def signer_reads(tree, name):
+    """How many times the function `name` reads the signer of the acting row: `r["signer"]`."""
+    out = 0
+    for n in ast.walk(tree):
+        if isinstance(n, ast.FunctionDef) and n.name == name:
+            out += sum(1 for m in ast.walk(n) if isinstance(m, ast.Subscript) and isinstance(m.slice, ast.Constant) and m.slice.value == "signer"
+                       and isinstance(m.value, ast.Name) and m.value.id == "r")
+    return out
+
+
+def consent_problems():
+    """An agent's consent is read for THE AGENT THE SIGNER SIGNS AS at the row (agent_consent.signs_as, by seat.agent_counts; CC 3.3.6 "What an added key signs"), never for the
+    signing key: acts_under reads r["signer"] once (the key that is no added key) and asks signs_as. The control: a function that reads it twice is found."""
+    tree = ast.parse(open(os.path.join(HERE, "agent_consent.py")).read())
+    out = []
+    if signer_reads(tree, "acts_under") != 1: out.append("agent_consent.acts_under reads the signer of the row beside the one answer of whose the row is")
+    if "signs_as(S, r)" not in open(os.path.join(HERE, "agent_consent.py")).read(): out.append("agent_consent.acts_under no longer asks signs_as")
+    if signer_reads(ast.parse('def acts_under(S, rid):\n    k = r["signer"]\n    j = r["signer"]\n'), "acts_under") != 2: out.append("the control (a consent read for the signer) is not found")
+    return out
+
+
 def main():
-    bad, seen, n = [], set(), 0
+    bad, seen, n = consent_problems(), set(), 0
     used = set()
     for f in FILES:
         p = os.path.join(HERE, f)

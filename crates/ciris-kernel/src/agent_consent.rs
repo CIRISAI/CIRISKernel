@@ -342,6 +342,8 @@ struct Cx<'c, 'a, R: AgentConsentRow, S: CutSpec<R>> {
     // the owner-bindings read, by key and the row read at (None: over every row held)
     // and the class asked (`None`: the general owner; `Some(room)`: the owner in that room, OWNERS.md)
     owners: RefCell<BTreeMap<(KeyOf<R>, Option<usize>, Option<Obj<IdOf<R>, KeyOf<R>>>), Binding<R>>>,
+    // the owner of the agent at the row an ADDED key signs, by [`seat::agent_owner_at_row`] (the binding that stands in the row's own past): (agent, row, owner)
+    added_owner: RefCell<Option<(KeyOf<R>, usize, KeyOf<R>)>>,
 }
 
 // the party of a consent row is the person its signer is at that row ([`seat::person_at`]); `counts` and `owner` are not read by
@@ -399,6 +401,43 @@ impl<'c, 'a, R: AgentConsentRow, S: CutSpec<R>> Cx<'c, 'a, R, S> {
         self.c.g.row(i)
     }
 
+    /// Whose the row `i` is, by the one function of whose a row is ([`seat::agent_counts`], over the row's own past and the row): `No` where no add of an agent
+    /// is held in that past (the signer is then itself). The reference is `agent_consent.signs_as`.
+    fn signs_as(&self, i: usize) -> seat::AgentCount<KeyOf<R>, IdOf<R>> {
+        match self.added_rows(i) {
+            Some(rows) => seat::agent_counts(self.law, &rows, self.c.g.row(i).id(), &self.person_fn(i)),
+            None => seat::AgentCount::No,
+        }
+    }
+
+    /// The rows the agent's keys are read over at row `i`: its own past and the row; `None` where no add of an agent is held in that past.
+    fn added_rows(&self, i: usize) -> Option<Vec<&R>> {
+        let g = &self.c.g;
+        let mut rows: Vec<&R> = g.past(i, false).into_iter().map(|q| g.row(q)).collect();
+        // the ends the reader holds beside the row take its authority where they do not reach it (K4): as the room's reading of an added key gets them
+        let held = self.spec.held_agent_ends();
+        if !rows.iter().any(|q| q.agent_add().is_some()) {
+            return None;
+        }
+        rows.extend(held.iter());
+        rows.push(g.row(i));
+        Some(rows)
+    }
+
+    fn person_fn(&self, i: usize) -> impl Fn(&KeyOf<R>) -> KeyOf<R> + '_ {
+        move |k: &KeyOf<R>| match seat::person_at(self.c, i, self.law, self.spec, k) {
+            Some(Obj::Key(p)) => p,
+            _ => k.clone(),
+        }
+    }
+
+    /// The owner of the agent at row `i` where an added key signs it ([`seat::agent_owner_at_row`]): AGENT_KEYS.md K5, "A stays the agent's name, and its added keys speak for it
+    /// while the binding stands". The reference is `agent_consent.acts_under`.
+    fn added_owner_at(&self, i: usize) -> Option<KeyOf<R>> {
+        let rows = self.added_rows(i)?;
+        seat::agent_owner_at_row(self.law, &rows, self.c.g.row(i).id(), &self.person_fn(i)).map(|(o, _)| o)
+    }
+
     fn id_of(&self, i: usize) -> IdOf<R> {
         self.row(i).id().clone()
     }
@@ -412,6 +451,11 @@ impl<'c, 'a, R: AgentConsentRow, S: CutSpec<R>> Cx<'c, 'a, R, S> {
     // read in row `at`'s own causal past ([`seat::owner_at_rows`], [`seat::owner_at_rows_in`]), or over every row held
     // ([`seat::live_binding`], [`seat::live_binding_in`]); never from a row that did not conclude
     fn owner_binding(&self, key: &KeyOf<R>, at: Option<usize>, room: Option<&Obj<IdOf<R>, KeyOf<R>>>) -> Binding<R> {
+        if let (Some(i), None, Some((a, r, o))) = (at, room, self.added_owner.borrow().as_ref()) {
+            if i == *r && key == a {
+                return Some((o.clone(), BTreeSet::new()));
+            }
+        }
         let memo = (key.clone(), at, room.cloned());
         if let Some(v) = self.owners.borrow().get(&memo) {
             return v.clone();
@@ -729,11 +773,23 @@ fn acts_under_in<R: AgentConsentRow, S: CutSpec<R>>(
     row: &IdOf<R>,
     deputy: bool,
 ) -> ActsUnder<IdOf<R>, KeyOf<R>> {
-    let cx = Cx { c, law, spec, owners: RefCell::new(BTreeMap::new()) };
+    let cx = Cx { c, law, spec, owners: RefCell::new(BTreeMap::new()), added_owner: RefCell::new(None) };
     let g = &c.g;
     let Some(i) = g.idx(row) else { return ActsUnder::Waits(Missing::Row(row.clone())) };
     let r = cx.row(i);
-    let k = r.signer();
+    // whose the row is: the agent its signer signs as at the row (CC 3.3.6, "What an added key signs": "the key needs no owner-binding of its own"), by the one
+    // answer [`seat::agent_counts`]; the consent, the seat, the grants and the removal read below are that agent's. A key that is no added key is itself
+    let agent = match cx.signs_as(i) {
+        seat::AgentCount::Wait(w) => return ActsUnder::Waits(Missing::Row(w)),
+        seat::AgentCount::Agent(a) => a,
+        seat::AgentCount::No => r.signer().clone(),
+    };
+    if &agent != r.signer() {
+        if let Some(o) = cx.added_owner_at(i) {
+            *cx.added_owner.borrow_mut() = Some((agent.clone(), i, o));
+        }
+    }
+    let k = &agent;
     let fact = |fact: Fact| ActsUnder::Waits(Missing::Fact { fact, row: row.clone() });
     if stated(r.family()).is_none() {
         return fact(Fact::Family);
@@ -830,7 +886,7 @@ pub fn may_act<R: AgentConsentRow, S: CutSpec<R>>(
     room: &IdOf<R>,
     heads: &[IdOf<R>],
 ) -> MayAct<IdOf<R>, KeyOf<R>> {
-    let cx = Cx { c, law, spec, owners: RefCell::new(BTreeMap::new()) };
+    let cx = Cx { c, law, spec, owners: RefCell::new(BTreeMap::new()), added_owner: RefCell::new(None) };
     let g = &c.g;
     if !cx.agent_seat(key, room, heads, c.cs()) {
         return match cx.removal_of(key, room) {

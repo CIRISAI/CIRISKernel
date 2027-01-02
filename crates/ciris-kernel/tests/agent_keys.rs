@@ -130,7 +130,8 @@ fn an_added_key_acts_as_its_agent_in_a_room() {
             .collect();
         HELD_ENDS.with(|h| h.set(Box::leak(held.into_boxed_slice())));
         for rs in orders(&rows) {
-            let spec = DictCut;
+            // a deputy's act is bound by its owner's trace consent (D5): the host states the one reading of it, as the deputy tests do
+            let spec = ElectCut;
             let c = conclude(
                 kept(&rs, |_| true),
                 |p| window::rule(p, &table, &law, &spec).unwrap_or_else(|| seat_rule(p, &law, &spec, &|_| true)),

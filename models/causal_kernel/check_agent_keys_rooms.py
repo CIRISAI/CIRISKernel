@@ -22,6 +22,7 @@ import seat as ST  # noqa: E402
 import agent_keys as AK  # noqa: E402
 import check_agent_seat as CS  # noqa: E402
 import check_agent_deputy as CD  # noqa: E402
+import agent_consent as AC  # noqa: E402
 
 CK = ST.CK
 T, F = True, False
@@ -125,8 +126,8 @@ DEVICT = lambda i="ev", by="o9", tt=(): ST.R(i, "evict", by, ("dAK",), agent="AG
 DUN = lambda i="ub", by="o9": ST.withdraw(i, by, "bAG", ("bAG",))
 
 
-def dact(i="a", signer="AK", *names, **kw):
-    r = CD.act("quarantine:withhold", i, signer="AG", edge_id="e1", target="p4")
+def dact(i="a", signer="AK", *names, cited=True, **kw):
+    r = CD.act("quarantine:withhold", i, signer="AG", edge_id="e1", target="p4", cited=cited)
     return dict(r, signer=signer, names=tuple(r["names"]) + tuple(names), **kw)
 
 
@@ -146,7 +147,7 @@ dep("deputy: the owner withdraws the binding, the end beside the act", [DADD(), 
 dep("deputy: the first key revoked by its owner under the binding: the added key's act counts",
     [DADD(), ST.R("rv", "revoke", "o9", ("bAG",), key="AG", tt=()), dact("a", "AK", "dAK", "rv")], T)
 dep("deputy: the first key revokes itself, naming nothing: the binding falls with it", [DADD(), ST.R("rv", "revoke", "AG", ("rag",), key="AG", tt=()), dact("a", "AK", "dAK", "rv")], F)
-BO = ST.offer("bO", "o9", "o9", "owner", "AG", "self", ("rag",), cosigned=True)            # a binding of the same owner, signed by the owner with the agent's cosign
+BO = ST.offer("bO", "AG", "o9", "owner", "AG", "self", ("rag",), cosigners=("o9",))            # a second binding of the same owner, signed by the agent's first key and cosigned by the owner (as bAG is; the row was written signed by the owner and never stood)
 DO = ST.R("dO", "add", "o9", ("rag", "bO"), agent="AG", key="AK", cls="agent", own=True, binding="bO", head="rag")
 dep("deputy: a binding signed by its owner: the first key revokes itself, naming nothing: the binding falls", [BO, DO, ST.R("rv", "revoke", "AG", ("rag",), key="AG", tt=()), dact("a", "AK", "dO", "rv")], F)
 dep("deputy: the same, naming the binding", [BO, DO, ST.R("rv", "revoke", "AG", ("rag",), key="AG", tt=("bO",)), dact("a", "AK", "dO", "rv")], T)
@@ -159,6 +160,17 @@ dep("deputy: a key that another agent also holds, both adds in the act's past", 
     ST.R("dAK2", "add", "o8", ("rag2", "bAG2"), agent="AG2", key="AK", cls="agent", own=True, binding="bAG2", head="rag2"),
     DADD(), dact("a", "AK", "dAK", "dAK2")], F)
 dep("deputy: a key that is no agent's key signs the act", [dact("a", "p2", "dAK")], F)
+N_SEAT = len(DEP)         # the cases above read who counts as the agent (the seat layer); they are asked again with the consent not asked (D5 would otherwise mask a break of that layer)
+# the consent of an agent is read for the agent a key signs as at the row, never for the signing key (CC 3.3.6 "What an added key signs": "the key needs no owner-binding of its own")
+dep("deputy: an added key, the owner's grant cited and in force: the act counts (the consent is the agent's)", [DADD(), dact("a", "AK", "dAK")], T)
+dep("deputy: an added key, no grant cited: nothing (deputy_owner_consent)", [DADD(), dact("a", "AK", "dAK", cited=False)], F)
+dep("deputy: the first key, no grant cited: nothing (the control of the one above)", [CD.qw(cited=False)], F)
+dep("deputy: an added key, the grant recanted in the act's past: nothing", [DADD(), CD.RECANT, dact("a", "AK", "dAK", "rc")], F)
+dep("deputy: the first key, the grant recanted in the act's past: nothing (the control of the one above)", [CD.RECANT, CD.qw(names=("rc",))], F)
+dep("deputy: an added key, the binding withdrawn and a later owner's grant beside the first owner's: the first owner's only is cited: nothing",
+    [DADD(), CD.WB] + CD.LATER + [dact("a", "AK", "dAK", "wb", "bAG2")], F)
+dep("deputy: an added key of the first owner's, the later owner's grant cited after the binding moved: the add is silenced, the key is itself: nothing",
+    [DADD(), CD.WB] + CD.LATER + [dict(dact("a", "AK", "dAK", "wb", "bAG2", "gr2", cited=False), cites=("gr2",), room="g")], F)
 
 
 def dans(rows, arrive=False):
@@ -175,6 +187,12 @@ def problems(collect=None):
     for name, rows, w in DEP:
         got = dans(rows)
         if got != w: bad.append((name, got, w))
+    ST.MUT.add("deputy_consent_unread")
+    try:
+        for name, rows, w in DEP[:N_SEAT]:
+            got = dans(rows)
+            if got != w: bad.append((name + " (consent not asked)", got, w))
+    finally: ST.MUT.discard("deputy_consent_unread")
     return bad
 
 
@@ -223,7 +241,7 @@ def fixture(with_refs):
 
 
 SEAT_PLANTS = ("added_key_unread", "agent_keys_of_unread", "agent_private_unread", "cosign_added_unread") + tuple(sorted(ST.AGENT_PLANTS - {"add_beside"}))         # add_word_unread and agent_person_unread are check_agent_keys_seat.py's
-RULE_PLANTS = ()
+RULE_PLANTS = ("consent_by_signer",)         # the consent of an agent read for the signing key and not for the agent it signs as (agent_consent.signs_as): the deputy cases of an added key
 
 
 def main():
@@ -233,7 +251,7 @@ def main():
     for b in bad[:20]: print("DIFF", b)
     missed = 0
     for p in SEAT_PLANTS + RULE_PLANTS:
-        mod = ST if p in SEAT_PLANTS else AK
+        mod = ST if p in SEAT_PLANTS else AC if p == "consent_by_signer" else AK
         mod.MUT.add(p)
         try: hit = problems()
         finally: mod.MUT.discard(p)

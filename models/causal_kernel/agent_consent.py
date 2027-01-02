@@ -189,6 +189,8 @@ def owner_binding(S, key, at=None, room=GENERAL):
     """{"owner", "bindings"} of `key` in `room`'s class, read in row `at`'s own causal past (seat.owner_at_rows), or over every row held
     (at None: seat.live_binding_in / live_binding); None where no one owner is read (none held, two, withdrawn). Never from a row that
     did not conclude."""
+    if (key, at, room) in _AGENT_OWNER:
+        return _AGENT_OWNER[(key, at, room)]
     def read():
         if "kowner_unconcluded" in MUT:
             return ST.live_binding(CK.State(list(S.rows), {r["id"]: True for r in S.rows}), key, room=room)
@@ -366,11 +368,49 @@ def unheld(S, ids):
     return min(miss) if miss else None
 
 
+def signs_as(S, r):
+    """THE AGENT A ROW'S SIGNER SIGNS AS at the row (CC 3.3.6, "What an added key signs (normative)": "What the key signs is the agent's wherever a rule asks whose a row
+    is, and the key needs no owner-binding of its own"; "a seat, a consent or a removal that names the agent reaches every key that signs as it"; AGENT_KEYS.md K11):
+    ("agent", A), ("wait", row) or ("no",), the answer of THE ONE function of whose a row is (seat.agent_counts), asked over the row's own past. A key that is no added
+    key of any agent at the row is read as itself. MUTATION consent_by_signer: the consent is read for the signing key, not for the agent it signs as."""
+    if "consent_by_signer" in MUT:
+        return ("no",)
+    P = [S.by[i] for i in S.anc.get(r["id"], ()) if i in S.by]
+    if not any(q["kind"] == "add" for q in P):
+        return ("no",)                           # (no added key is held in the row's past: the signer is itself)
+    return ST.agent_counts(P + [r], r)
+
+
+_AGENT_OWNER = {}      # (agent, row, class): the owner of the agent at a row an added key signs, read by seat.agent_owner_at_row (acts_under)
+
+
 def acts_under(S, rid, deputy=False):
+    """The ONE reading of an agent's consent for the row `rid` (see the module). The agent it is read for is the one the signer signs as at the row (signs_as)."""
+    r = S.by.get(rid)
+    if r is not None:
+        who = signs_as(S, r)
+        if who[0] == "agent" and who[1] != r["signer"] and "added_owner_by_key" not in MUT:
+            # an added key signs: the agent's owner at the row is the owner of the binding that stands in the row's own past (AGENT_KEYS.md K5: "The end of A's first key is none of
+            # these. A stays the agent's name, and its added keys speak for it while the binding stands"), not the owner the agent's first key reads while it has an end held
+            P = [S.by[i] for i in S.anc.get(rid, ()) if i in S.by] + [r]
+            ao = ST.agent_owner_at_row(P, rid)
+            if ao is not None:
+                _AGENT_OWNER[(who[1], rid, GENERAL)] = {"owner": ao[0], "bindings": []}
+                try: return _acts_under(S, rid, deputy)
+                finally: _AGENT_OWNER.pop((who[1], rid, GENERAL), None)
+    return _acts_under(S, rid, deputy)
+
+
+def _acts_under(S, rid, deputy=False):
     r = S.by.get(rid)
     if r is None:
         return _wait(rid)
     k, room, heads = r["signer"], r.get("room"), r.get("head")
+    who = signs_as(S, r)
+    if who[0] == "wait":
+        return _wait(who[1])
+    if who[0] == "agent":
+        k = who[1]                               # the consent, the seat, the grants and the removal are the agent's
     if r.get("family") in UNSET and "family_unset_acts" not in MUT:
         return _wait("fact:family:" + rid)
     if room in UNSET:
