@@ -146,9 +146,7 @@ def may_try(rows, key=N, key_state="live", pinned=None):
         return []
     ids = []
     for p in placements(rows, key):
-        a = at_placement(rows, key, p, key_state)
-        if a[0] not in ("undecided", "contested") and "may_try_all" not in MUT:
-            continue
+        # (every placement is read: with no route in force anywhere, a placement that is not undecided or contested has no row left)
         _, _, status, maybe = _scan(rows, key, p, key_state)
         for i, st in status.items():
             ok = st[0] in ("left", "unknown") or (st[0] == "replaced" and "may_try_replaced" in MUT) or (st[0] == "maybe" and "may_try_evicted" in MUT)

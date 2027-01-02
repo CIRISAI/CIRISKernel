@@ -4717,7 +4717,6 @@ plant 'route placement: an undecided placement holds back the candidates of anot
 plant 'route placement: a route may be tried where another is in force' src/route.rs '|| !candidates(rows, key, key_state, None, past).is_empty() {' '|| false {'
 plant 'route placement: a row an eviction may end is tried' src/route.rs '&& !sc.maybe.contains_key(i)' '&& true'
 plant 'route placement: a row known to be replaced is tried' src/route.rs 'matches!(st, Stand::Left | Stand::Unknown(_))' 'matches!(st, Stand::Left | Stand::Unknown(_) | Stand::Replaced)'
-plant 'route placement: every placement may be tried' src/route.rs 'if !matches!(in_force_at(rows, key, key_state, &p), Answer::Undecided(_) | Answer::Contested(_)) {' 'if false {'
 plant 'route placement: a row that states no placement is read at every placement' src/route.rs '!binds(*r, key) || r.placement() == Some(place)' '!binds(*r, key) || r.placement().is_none_or(|p| p == place)'
 plant 'route placement: a seat has no candidate' src/route.rs 'Answer::Pinned(i) => group(rows, &[i]),' 'Answer::Pinned(_) => Vec::new(),'
 plant 'route placement: a revoked key has a route at a placement' src/route.rs 'pub fn in_force_at<R: RouteRow>(rows: &[&R], key: &R::Key, key_state: KeyState, place: &str) -> Answer<R::Id> {

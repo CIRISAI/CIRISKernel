@@ -481,6 +481,7 @@ fn a_key_linked_to_a_bound_key() {
 // ---- which route, placement by placement, and what a reader dials (CC 3.3.6.2; `route_place.json`) -------------------------------------------------------------
 
 type Cand = (String, Vec<String>, Vec<String>, Option<i64>);
+type Placed = (Vec<(String, Vec<String>)>, Vec<Cand>, Vec<Cand>);
 
 fn cands(c: &[Candidate<String, String>]) -> Vec<Cand> {
     c.iter().map(|x| (x.destination.clone(), x.beside.iter().cloned().collect(), x.rows.clone(), x.at)).collect()
@@ -501,12 +502,7 @@ fn want_cands(j: &J) -> Vec<Cand> {
 }
 
 /// Every reading of one held set: the route at each placement, the candidates and what may be tried.
-fn placed(
-    rows: &[&RRow],
-    key: KeyState,
-    pinned: Option<Pin<&String>>,
-    places: &[&str],
-) -> (Vec<(String, Vec<String>)>, Vec<Cand>, Vec<Cand>) {
+fn placed(rows: &[&RRow], key: KeyState, pinned: Option<Pin<&String>>, places: &[&str]) -> Placed {
     let n = "N".to_string();
     let none = |_: &String, _: &String| Ok(false);
     let at = places.iter().map(|p| enc(&in_force_at(rows, &n, key, p))).collect();

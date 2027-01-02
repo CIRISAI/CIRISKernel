@@ -707,9 +707,7 @@ pub fn may_try<R: RouteRow, P: Past<R::Id>>(
     }
     let mut ids: Vec<R::Id> = Vec::new();
     for p in placements(rows, key) {
-        if !matches!(in_force_at(rows, key, key_state, &p), Answer::Undecided(_) | Answer::Contested(_)) {
-            continue;
-        }
+        // (every placement is read: with no route in force anywhere, a placement that is not undecided or contested has no row left)
         let sc = scan_at(rows, key, &p);
         for (i, st) in &sc.status {
             if matches!(st, Stand::Left | Stand::Unknown(_)) && !sc.maybe.contains_key(i) {
