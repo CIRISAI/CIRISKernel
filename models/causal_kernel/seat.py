@@ -6793,7 +6793,7 @@ def rep_of(P, k, member=False, room=None, near=None, named=None, seat=None, act=
     # itself stays nobody's. `named`: the author the row names (`author`, the wire's `iss`): a row that names somebody else than its signer signs as is kept and is nobody's
     # (KEY_IN_ROOM.md 2a, rule 1; MUTATION named_author_unread). By which lists that is read: lists_at_row
     if room is not None and (not member or "seated_key_own_seat" in MUT) and x != k and (
-            x is not None or (len(_named_anywhere(P, k)) > 1 and not key_record_ended(P, k))) and machine_here(P, P_in if near is None else near, room, k): x = k
+            x is not None or (not _ELSEWHERE_BUSY and not (PLACE[-1] is not ANY and elsewhere(P, k)) and len(_named_anywhere(P, k)) > 1 and not key_record_ended(P, k))) and machine_here(P, P_in if near is None else near, room, k): x = k
     elif room is not None and not member:
         L, named = lists_at_row(P, P_in if near is None else near, k, named, act)
         if len(L) < len(P): x = _past_rep(L, k)
@@ -6890,12 +6890,20 @@ def _member_rep(P, k, room=None):
     return k
 
 
+_ELSEWHERE_BUSY = []
+
+
 def elsewhere(P, k):
     """Key k has a list or a founding record of its own in a place other than the one being read, and none in this one: no standing here
     (CC 3.1.3.2: "the key has standing in that room only"). Never where no place is read."""
-    if PLACE[-1] is ANY or "place_unread" in MUT or "elsewhere_unread" in MUT: return False
-    with in_place(ANY):
-        return bool(rosters_of(P, k)) or founded_self(P, k)
+    if PLACE[-1] is ANY or "place_unread" in MUT or "elsewhere_unread" in MUT or _ELSEWHERE_BUSY: return False
+    # (the lists are read from the seats of the rows, and a count inside that build asks again, over the same rows, without end: inside it a key is
+    # read as its own, as before. The crate's guard is the same, a reading that is busy.)
+    _ELSEWHERE_BUSY.append(True)
+    try:
+        with in_place(ANY):
+            return bool(rosters_of(P, k)) or founded_self(P, k)
+    finally: _ELSEWHERE_BUSY.pop()
 
 
 def _names_listed(P, k):
@@ -7838,7 +7846,7 @@ def room_key_recipients(S, room, allows=None, agents_on=None):
     recipients_agents_everywhere: the agents on self's nodes go with every room's key."""
     P = list(S.Cs)
     by = {q["id"]: q for q in P}
-    place = None if "recipients_by_parts" in MUT else (room if private_room(by, room) else None)
+    place = None if "recipients_by_parts" in MUT else (room if voiced_room(by, P, room) else None)
     if "recipients_by_parts" in MUT: place = ANY
     with in_place(place):
         if kind_of(by, room) == "self":                          # a person's own room: the person whose list it is
@@ -7887,7 +7895,13 @@ def count_place(P, obj):
     from where the row is placed, never from the name."""
     if "place_unread" in MUT or "count_place_unread" in MUT: return ANY
     if obj is None: return ANY
-    return obj if private_room({q["id"]: q for q in P}, obj) else None
+    return obj if voiced_room({q["id"]: q for q in P}, P, obj) else None
+
+
+def voiced_room(by, P, obj):
+    """`obj` is a private room that has a voice placed in it: a voice's founding record carrying `room` = obj. A private room none of whose voices is
+    placed (the room of a world that seats identity keys, as before) is read with every list together, as it always was (ONE_LIST.md 5, asked)."""
+    return private_room(by, obj) and any(KINDS.get(q.get("scope")) == "voice" and q.get("room") == obj for q in P)
 
 
 def act_author(P, past, obj, x):

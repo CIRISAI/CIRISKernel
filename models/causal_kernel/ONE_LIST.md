@@ -74,6 +74,12 @@ a key counts in every place).
 
 ## 8. As built in the model
 
+Place is read only where the room has a voice placed in it (`seat.voiced_room`: a private room and a voice's founding record carrying `room` = the room). A
+private room none of whose voices is placed (the worlds of `check_key_in_room.py` seat identity keys in a private room) is read with every list together,
+as it always was: reading it by place made 424 readings of that check answer differently, each for the same reason (a device key of a self's list, which
+objects or signs in the room, is then nobody's). Asked, second question: in a private room with NO voice placed in it, is a self's device key a voice of
+its person (as every earlier case says), or nobody's (as point 1 reads it once a voice is placed)? The reading built picks nothing: as before.
+
 - `seat.in_place(place)` (a context), `seat.ANY` (no place: every list, as before), `seat.list_place(g)` (a list's place from its founding record's `room`),
   and `seat.PLACE`, the place being read. `rosters_of`, `machine_placed`, `founded_self` and `lists_naming` read the lists of that place alone.
 - `seat.person_of(S, rid, k, place=ANY)` and `seat.person_keys(S, person, place=ANY)`: the new argument. With none given they read as they did.
