@@ -354,6 +354,7 @@ GROUP_CHECKS = {
     "roster_change.json": ['check_roster_change'],
     "self_line.json": ['check_self_line'],
     "election_now.json": ['check_election_now'],
+    "moderation_voices.json": ['check_moderation_voices'],
     "epoch.json": ['check_epoch'],
     "room_keys.json": ['check_room_keys'],
 }
@@ -2639,6 +2640,9 @@ def main():
     # the election as it stands, for a member's node (0.16.2): check_election_now.py's worlds
     import check_election_now as CEN
     dump("election_now.json", under("election_now.json", lambda: CEN.fixture(with_refs)), out)
+    # who takes a withhold back, and whose voice an objection is (CIRISKernel#248, #249): check_moderation_voices.py's cases
+    import check_moderation_voices as CMV
+    dump("moderation_voices.json", under("moderation_voices.json", lambda: CMV.fixture(with_refs)), out)
     # a room's content epochs (0.5.2): check_epoch.py's cases
     import check_epoch as CEP
     dump("epoch.json", under("epoch.json", lambda: CEP.fixture()), out)

@@ -713,7 +713,7 @@ where
     R: ModerationRow + crate::seat::SeatRow,
     S: crate::cut::CutSpec<R>,
 {
-    use crate::seat::{row_counts, same_person};
+    use crate::seat::{row_counts, withdrawal_is_its_persons};
     let f = c.g.row(fi);
     let ws: Vec<usize> = c
         .cs()
@@ -721,7 +721,7 @@ where
         .copied()
         .filter(|&w| {
             let x = c.g.row(w);
-            x.flag_withdraws() == Some(f.id()) && same_person(pp, x.signer(), f.signer())
+            x.flag_withdraws() == Some(f.id()) && withdrawal_is_its_persons(c, law, q.spec(), w, fi)
         })
         .collect();
     let keeps: Vec<usize> = ws.iter().copied().filter(|&w| row_counts(c, law, q, pp, w, key, obj, own)).collect();

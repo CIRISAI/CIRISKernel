@@ -16,6 +16,7 @@ mod key_grant;
 mod key_grant_heads;
 mod mls;
 mod moderation;
+mod moderation_voices;
 mod one_chat;
 mod private_room;
 mod quarantine;

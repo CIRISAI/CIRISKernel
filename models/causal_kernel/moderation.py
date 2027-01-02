@@ -379,6 +379,17 @@ def same_person(S, a, b, room):
     return bool(one(a) & one(b))
 
 
+def same_person_at(S, x, a, b, room):
+    """Key `a`, which signed the held row `x`, and key `b` are one person AT `x` (CIRISKernel#248): `a` read as a statement of authority is read (seat.author_person_at: kept where every
+    held eviction of it reaches `x`), `b` as the voice it speaks as in `x`'s own past (seat.voice_at); a key the room seats as a machine stays itself (voice_at reads it with the
+    room). What a lay-down, a resignation and the seat they end are compared by, so that a device taken off a list after the row does not change whose row it was.
+    MUTATION same_person_by_end_state: the lists as they stand at the end (`same_person`)."""
+    if "same_person_by_end_state" in MUT: return same_person(S, a, b, room)
+    if a is None or b is None: return False
+    pa = ST.author_person_at(S, x["id"], a)
+    return pa is not None and pa == ST.voice_at(S, x["id"], b)
+
+
 def seat_key(S, act, room):
     """The key whose `moderate` seat over `room` the lone act `act` (a withhold, a keep) stands on: its signer's own where that key holds the duty at
     the head the act names, else the key the signer speaks for that holds it there (a moderator's act is its person's from any live device:
@@ -396,15 +407,15 @@ def lays_down(S, q, key, room):
     member seat): signed by any device of the person, of an offer (or the founding row) that seats a key of theirs or of an acceptance one of
     their keys signed. It ends the person's seat whichever device signed it and whichever of their keys it seats, as `act_in_force` reads it
     (`standing_ends`). MUTATION lay_down_by_key: only the key that signed it."""
-    if q["kind"] != "withdraw" or "lay_down_by_key" in MUT or not same_person(S, q["signer"], key, room):
+    if q["kind"] != "withdraw" or "lay_down_by_key" in MUT or not same_person_at(S, q, q["signer"], key, room):
         return False
     t = S.by.get(q.get("target"))
     if t is None or ST.end_scope(S.by, q) not in ("moderate", "duty", "member"):
         return False
     if t["kind"] == "accept":
         o = S.by.get(t["of"]) if t.get("of") is not None else t
-        return o is not None and o.get("obj") == room and same_person(S, t["signer"], key, room)
-    return t["kind"] == "offer" and t.get("obj") == room and any(same_person(S, k, key, room) for k in t["to"])
+        return o is not None and o.get("obj") == room and same_person_at(S, t, t["signer"], key, room)
+    return t["kind"] == "offer" and t.get("obj") == room and any(same_person_at(S, t, k, key, room) for k in t["to"])
 
 
 def seat_ends(S, key, room, own=None):
@@ -416,7 +427,7 @@ def seat_ends(S, key, room, own=None):
     for q in S.Cs:
         if not Q.cut.counts(q) or q["id"] in Q.stale:      # a recall that is contested, cut or behind the reader's line ends nothing
             continue
-        if ST.resigns(q) and q.get("obj") == room and same_person(S, q["signer"], key, room):
+        if ST.resigns(q) and q.get("obj") == room and same_person_at(S, q, q["signer"], key, room):
             out.append(q["id"])
         elif any(o == room and sc in ("moderate", "duty", "member") and k == key for k, sc, o in ST.ends_of(q, S.by)):
             out.append(q["id"])
@@ -447,9 +458,17 @@ def row_counts(S, x, act, room, own, withdrawal=False):
 
 
 def _withdrawals(S, f):
-    """The withdrawals of the withhold `f`: its signer's person signs them, from any live device (a signer may always withdraw their own row)."""
-    return [w for w in S.Cs if w["kind"] == "flag_withdraw" and w.get("target") == f["id"]
-            and same_person(S, w["signer"], f["signer"], f.get("obj"))]
+    """The withdrawals of the withhold `f` that its person makes (CIRISKernel#248): the withhold is its PERSON's act, read AT THE ACT (seat.act_author: "Nothing that
+    happens to the key afterwards makes the act somebody else's"), and a withdrawal is a statement of authority (CC 2.6.1.7: "A statement signed as the identity keeps its
+    authority where every other held, concluded eviction of its key reaches it, or is followed by a place on the roster that the statement has in its past. Any other is
+    no receipt, consent, withdrawal, delegation or grant of the identity"): it counts where its signer, read at the withdrawal's own row (seat.author_person_at), is the person
+    who made the withhold. A key the room seats as a machine stays itself (voice_at reads it with the room). MUTATION withdraw_by_end_state: the two keys are read as persons
+    over every concluded row, by the lists as they stand at the end (`same_person`), as before."""
+    if "withdraw_by_end_state" in MUT:
+        return [w for w in S.Cs if w["kind"] == "flag_withdraw" and w.get("target") == f["id"] and same_person(S, w["signer"], f["signer"], f.get("obj"))]
+    # (`seat.withdrawal_by_author`, THE one answer to "may this key take that row back": the target's signer read at the target, the withdrawal's at the withdrawal. The
+    # holder a deputy's act counts under is no author of its withdrawal: M's release of its deputy's withhold concludes nothing, D9)
+    return [w for w in S.Cs if w["kind"] == "flag_withdraw" and w.get("target") == f["id"] and ST.withdrawal_by_author(S, w["id"])]
 
 
 def counting_withdrawals(S, f, own=None):

@@ -3287,6 +3287,55 @@ pub fn same_person<R: SeatRow>(pp: &Persons<'_, R>, a: &R::Key, b: &R::Key) -> b
     pp.acts_as(a) == pp.acts_as(b)
 }
 
+/// The keys `k` speaks as in row `at`'s own past: its person's keys there, and itself ([`person_at_row`]). A row's person is fixed by its past.
+fn person_keys_at<R: SeatRow, S: CutSpec<R>>(
+    c: &Concluded<'_, R>,
+    law: &SeatLaw,
+    spec: &S,
+    at: usize,
+    k: &R::Key,
+) -> BTreeSet<R::Key> {
+    let anc = in_past_of(&c.g, c.cs().iter().copied(), at);
+    let p = Past::new(&c.g, at, &anc);
+    person_at_row(&p, law, spec, c.g.row(at), k)
+}
+
+/// Key `a`, which signed row `at`, and key `b` are one person AT that row (CIRISKernel#248): `a` read as a statement of authority is read
+/// ([`act_signs`]: kept where every held eviction of it reaches the row, CC 2.6.1.7), `b` as the person it speaks for in the row's own past; a key
+/// the room seats as a machine stays itself. What a lay-down, a resignation and the seat they end are compared by, so that a device taken off a
+/// list after the row does not change whose row it was. `moderation.py` `same_person_at`.
+pub fn same_person_at<R: SeatRow, S: CutSpec<R>>(
+    c: &Concluded<'_, R>,
+    law: &SeatLaw,
+    spec: &S,
+    at: usize,
+    a: &R::Key,
+    b: &R::Key,
+) -> bool {
+    let theirs = act_signs(c, law, spec, at, a);
+    // (a key whose eviction does not reach the row signs it as itself in `act_signs`: as a statement of authority it is no one's, CC 2.6.1.7)
+    !theirs.is_empty() && !eviction_unreached(c, law, spec, at, a, None) && {
+        let base = person_keys_at(c, law, spec, at, b);
+        theirs.iter().any(|k| base.contains(k))
+    }
+}
+
+/// Whether the withdrawal `wi` of the withhold `fi` is its person's (CIRISKernel#248): the withhold is its person's act, read AT THE ACT ([`person_at_row`]:
+/// "Nothing that happens to the key afterwards makes the act somebody else's"), and a withdrawal is a statement of authority (CC 2.6.1.7): it counts where
+/// its signer, read at the withdrawal's own row ([`act_signs`]), is the person who made the withhold. The holder a deputy's act counts under is no author of
+/// its withdrawal (D9). `moderation.py` `_withdrawals`.
+pub fn withdrawal_is_its_persons<R: SeatRow, S: CutSpec<R>>(
+    c: &Concluded<'_, R>,
+    law: &SeatLaw,
+    spec: &S,
+    wi: usize,
+    fi: usize,
+) -> bool {
+    let theirs = act_signs(c, law, spec, wi, c.g.row(wi).signer());
+    let mine = person_keys_at(c, law, spec, fi, c.g.row(fi).signer());
+    !eviction_unreached(c, law, spec, wi, c.g.row(wi).signer(), None) && theirs.iter().any(|k| mine.contains(k))
+}
+
 /// The key whose `moderate` seat over `obj` the lone act `act` (by index: a withhold, an approve-to-keep) stands on: its signer's own where that
 /// key holds the duty at the heads the act names, else the key the signer speaks for that holds it there (a moderator's act is its person's from
 /// any live device). What [`seat_ends`] and [`row_counts`] are asked about. `moderation.py` `seat_key`.
@@ -3313,8 +3362,18 @@ pub fn seat_key<R: SeatRow, S: CutSpec<R>>(
 /// seat): signed by any device of the person, of an offer (or the founding row) that seats a key of theirs, or of an acceptance one of their keys
 /// signed. It ends the person's seat whichever device signed it and whichever of their keys it seats, as [`lone_act_in_force`] reads it.
 /// `moderation.py` `lays_down`.
-fn lays_down<R: SeatRow>(by: &BTreeMap<&R::Id, &R>, pp: &Persons<'_, R>, r: &R, key: &R::Key, obj: &ObjOf<R>) -> bool {
-    if r.seat_kind() != SeatKind::Withdraw || !same_person(pp, r.signer(), key) {
+#[allow(clippy::too_many_arguments)]
+fn lays_down<R: SeatRow, S: CutSpec<R>>(
+    c: &Concluded<'_, R>,
+    law: &SeatLaw,
+    spec: &S,
+    by: &BTreeMap<&R::Id, &R>,
+    ri: usize,
+    key: &R::Key,
+    obj: &ObjOf<R>,
+) -> bool {
+    let r = c.g.row(ri);
+    if r.seat_kind() != SeatKind::Withdraw || !same_person_at(c, law, spec, ri, r.signer(), key) {
         return false;
     }
     let Some(t) = r.target().and_then(|t| by.get(t)).copied() else { return false };
@@ -3327,9 +3386,13 @@ fn lays_down<R: SeatRow>(by: &BTreeMap<&R::Id, &R>, pp: &Persons<'_, R>, r: &R, 
                 Some(of) => by.get(of).copied(),
                 None => Some(t),
             };
-            o.is_some_and(|o| o.obj().as_ref() == Some(obj)) && same_person(pp, t.signer(), key)
+            let Some(ti) = c.g.idx(t.id()) else { return false };
+            o.is_some_and(|o| o.obj().as_ref() == Some(obj)) && same_person_at(c, law, spec, ti, t.signer(), key)
         }
-        SeatKind::Offer => t.obj().as_ref() == Some(obj) && t.to().iter().any(|k| same_person(pp, k, key)),
+        SeatKind::Offer => {
+            let Some(ti) = c.g.idx(t.id()) else { return false };
+            t.obj().as_ref() == Some(obj) && t.to().iter().any(|k| same_person_at(c, law, spec, ti, k, key))
+        }
         _ => false,
     }
 }
@@ -3343,7 +3406,7 @@ pub fn seat_ends<R: SeatRow, S: CutSpec<R>>(
     c: &Concluded<'_, R>,
     law: &SeatLaw,
     q: &Seats<'_, '_, R, S>,
-    pp: &Persons<'_, R>,
+    _pp: &Persons<'_, R>,
     key: &R::Key,
     obj: &ObjOf<R>,
 ) -> Vec<usize> {
@@ -3360,14 +3423,14 @@ pub fn seat_ends<R: SeatRow, S: CutSpec<R>>(
                 && r.target().is_none()
                 && r.resigns()
                 && r.obj().as_ref() == Some(obj)
-                && same_person(pp, r.signer(), key);
+                && same_person_at(c, law, q.spec, i, r.signer(), key);
             resigns
                 || ends_of(Some(law), &by, r).iter().any(|(k, sc, o)| {
                     o.as_ref() == Some(obj)
                         && matches!(*sc, Some("moderate") | Some("duty") | Some("member"))
                         && *k == key
                 })
-                || lays_down(&by, pp, r, key, obj)
+                || lays_down(c, law, q.spec, &by, i, key, obj)
         })
         .collect()
 }
