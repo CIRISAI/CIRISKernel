@@ -1149,6 +1149,29 @@ impl WindowRow for TRow {
     }
 }
 
+impl ciris_kernel::seat::AnswerRow for TRow {
+    fn answer_kind(&self) -> Option<ciris_kernel::seat::AnswerKind> {
+        use ciris_kernel::seat::AnswerKind;
+        if self.kind == "ballot" {
+            Some(AnswerKind::Ballot)
+        } else if self.kind.starts_with("content_class:") || self.kind == "approve_keep" {
+            Some(AnswerKind::Decision)
+        } else {
+            None
+        }
+    }
+    fn withdraws_answer(&self) -> Option<&String> {
+        if matches!(self.kind.as_str(), "withdraw" | "flag_withdraw" | "withdraws") {
+            match self.f("target") {
+                Some(J::Str(t)) => Some(t),
+                _ => None,
+            }
+        } else {
+            None
+        }
+    }
+}
+
 impl KeyEndRow for TRow {
     type T = i64;
     fn record(&self) -> Option<Record<'_, String, i64>> {

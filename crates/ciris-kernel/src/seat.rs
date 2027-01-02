@@ -3128,6 +3128,119 @@ pub fn act_in_force<R: SeatRow, S: CutSpec<R>>(
     }
 }
 
+/// What a held answer of a report is (CC 4.5.13 at rc27): a member's vote, or a moderator's decision (a withhold, an approve-to-keep; or a deputy's).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AnswerKind {
+    /// A member's ballot on the report: held off by a key of a person seated at the head the report names.
+    Ballot,
+    /// A moderator's withhold or approve-to-keep, or a deputy's decision that states the edge it acts under ([`SeatRow::under_edge`]): held off by a key of a holder of
+    /// `moderate` there, or of that holder's deputy.
+    Decision,
+}
+
+/// A row as [`waits_for`] reads it: whether it is an answer of a report. Every default fails closed (a row is no answer).
+pub trait AnswerRow: SeatRow {
+    /// The row is an answer that names a report: a ballot, or a decision. Whether it names THE report is read from its names. Default: no.
+    fn answer_kind(&self) -> Option<AnswerKind> {
+        None
+    }
+    /// The row is a withdrawal of an answer (a `withdraws` of a ballot or of a content flag: [`crate::moderation::ModerationRow::flag_withdraws`]): the row it withdraws.
+    /// A row whose [`SeatRow::seat_kind`] is [`SeatKind::Withdraw`] is read too. Default: none.
+    fn withdraws_answer(&self) -> Option<&Self::Id> {
+        None
+    }
+}
+
+/// The held answers a report's undefended reading waits for (COUNT_WAITS.md; CC 4.5.13 at rc27: "A report is not undefended while the reader holds such an answer that its
+/// signer has not withdrawn"). `c`: the concluded view; `waiting`: the held rows that did not conclude (a host that runs [`crate::held::Held`] hands in the rows it holds
+/// that wait, [`crate::held::Held::waiting`]). An answer is waited for where it names `report`, its signer's key is, by the rows `c` holds (the live keys, [`person_keys`]),
+/// a key of a person seated at the head the report names (a ballot), or of a holder of `moderate` there or of that holder's deputy (a decision: the delegate of an accepted
+/// deputy's edge whose top delegator holds `moderate`), and its signer (or another live key of the same person) has not withdrawn it. A row by any other key makes no wait.
+/// No window ends the wait: the answer concludes (it is then in `c` and counted), or its signer withdraws it. Ask it at the undefended reading alone, through
+/// [`report_outcome`]. The ids, ascending. The reference is `count_waits.waits_for`.
+pub fn waits_for<R: AnswerRow + crate::key_end::KeyEndRow, S: CutSpec<R>>(
+    c: &Concluded<'_, R>,
+    law: &SeatLaw,
+    spec: &S,
+    report: &R::Id,
+    waiting: &[&R],
+) -> Vec<R::Id> {
+    let g = &c.g;
+    let Some(i) = g.idx(report) else { return Vec::new() };
+    let r = g.row(i);
+    let Some(obj) = r.obj() else { return Vec::new() };
+    let anc: Vec<usize> = in_past_of(g, c.cs().iter().copied(), i);
+    let p = Past::new(g, i, &anc);
+    let persons = |scope: &str| -> Vec<BTreeSet<R::Key>> {
+        members_at(&p, law, spec, &obj, r.head(), scope).iter().map(|k| person_keys(c, law, spec, k)).collect()
+    };
+    let (base, holders) = (persons("member"), persons("moderate"));
+    let union = |v: &[BTreeSet<R::Key>]| -> BTreeSet<R::Key> { v.iter().flatten().cloned().collect() };
+    let (base_keys, holder_keys) = (union(&base), union(&holders));
+    let by: BTreeMap<&R::Id, &R> = g.rows().iter().map(|x| (x.id(), *x)).collect();
+    let all_persons: Vec<&BTreeSet<R::Key>> = base.iter().chain(holders.iter()).collect();
+    let mut out: Vec<R::Id> = Vec::new();
+    for w in waiting {
+        let Some(kind) = w.answer_kind() else { continue };
+        if !w.names().iter().any(|n| n == report) {
+            continue;
+        }
+        let k = w.signer();
+        let voice = match kind {
+            AnswerKind::Ballot => base_keys.contains(k),
+            AnswerKind::Decision => {
+                holder_keys.contains(k)
+                    || w.under_edge().is_some_and(|e| {
+                        by.get(e).is_some_and(|edge| {
+                            edge.to().contains(k)
+                                && c.cs().iter().any(|&j| {
+                                    let a = g.row(j);
+                                    a.seat_kind() == SeatKind::Accept
+                                        && a.of() == Some(edge.id())
+                                        && edge.to().contains(a.signer())
+                                })
+                                && deputy_top_signer(law, &by, w).is_some_and(|h| holder_keys.contains(&h))
+                        })
+                    })
+            }
+        };
+        if !voice {
+            continue;
+        }
+        let withdrawn = g.rows().iter().copied().chain(waiting.iter().copied()).any(|x| {
+            (x.withdraws_answer() == Some(w.id())
+                || (x.seat_kind() == SeatKind::Withdraw && (x.target() == Some(w.id()) || x.names().contains(w.id()))))
+                && (x.signer() == k || all_persons.iter().any(|ks| ks.contains(x.signer()) && ks.contains(k)))
+        });
+        if !withdrawn {
+            out.push(w.id().clone());
+        }
+    }
+    out.sort();
+    out.dedup();
+    out
+}
+
+/// What a report reads at its undefended reading, with the held answers it waits for ([`waits_for`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Outcome<I> {
+    /// The state the report reads, unchanged: read from the votes and decisions that concluded.
+    State(crate::moderation::ReportState),
+    /// No outcome: no vote was counted, no decision answers, and these held answers are waited for: no tombstone is written and no gate is set.
+    NoOutcome(Vec<I>),
+}
+
+/// The state of a report with the held answers it waits for: `state` is what the count gave (over the rows that concluded); where it is
+/// [`crate::moderation::ReportState::Removed`] (the undefended reading) and `waits` ([`waits_for`]) is not empty, the report has no outcome (CC 4.5.13 at rc27). Any other
+/// state is read from a vote or a decision that concluded, and is unchanged. A host asks this before it acts on `Removed`. The reference is `count_waits.outcome`.
+pub fn report_outcome<I: Clone>(state: crate::moderation::ReportState, waits: &[I]) -> Outcome<I> {
+    if state == crate::moderation::ReportState::Removed && !waits.is_empty() {
+        Outcome::NoOutcome(waits.to_vec())
+    } else {
+        Outcome::State(state)
+    }
+}
+
 /// [`act_in_force`] for a lone act read under the duty `duty`, whatever the row's kind: the end rule (E1 to E8), the members' lift, and
 /// the rest as for a quarantine, a slashing verdict or a takedown. A moderator's content withhold (a `content_class:{class}` row, CC 4.5.13)
 /// is read under `moderate` ([`content_withhold`]). The Python twin is `seat.act_in_force(.., duty)`.
@@ -15291,7 +15404,7 @@ pub(crate) fn deputy_act_counts<R: SeatRow, S: CutSpec<R>>(
 /// reaches none. "A deputy's act counts under the seat it hangs from" (CC 4.5.4), and "a lone removal stands on the `moderate` seat live at the head it
 /// names" (CC 4.5.13), so the keys such an act stands on are its delegator's, and the deputy has no standing of its own to end. `seat.py`
 /// `remover_keys` (`deputy_chain`).
-fn deputy_top_signer<R: SeatRow>(law: &SeatLaw, by: &BTreeMap<&R::Id, &R>, r: &R) -> Option<R::Key> {
+pub(crate) fn deputy_top_signer<R: SeatRow>(law: &SeatLaw, by: &BTreeMap<&R::Id, &R>, r: &R) -> Option<R::Key> {
     let mut at = by.get(r.under_edge()?).copied();
     let mut top: Option<&R> = None;
     let mut n = 0usize;

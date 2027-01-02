@@ -111,6 +111,19 @@ def check():
     return bad
 
 
+def fixture(with_refs):
+    """The cases for the crate (tests/count_waits.rs): the kept rows (arrived in the order given), the rows held that wait, the ids concluded, the report, the waits and the
+    state today and with the function."""
+    out = []
+    for nm, rows, vote, waits, today, now in CASES:
+        S, waiting = scene(rows)
+        refs = {}
+        wrows = [w for w, _ in waiting]
+        out.append({"name": nm, "rows": with_refs(S.rows, refs), "waiting": with_refs(wrows, refs), "refs": refs, "concluded": sorted(r["id"] for r in S.rows if S.C.get(r["id"])),
+                    "report": "rp", "room": ROOM, "waits": waits, "today": today, "now": now})
+    return out
+
+
 def answers():
     return [reading(rows, vote) for _n, rows, vote, *_ in CASES]
 

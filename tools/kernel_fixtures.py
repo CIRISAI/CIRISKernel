@@ -298,6 +298,7 @@ GROUP_CHECKS = {
     "mls_door.json": ['check_mls_door'],
     "location.json": ['check_location'],
     "moderation.json": ['check_moderation', 'check_reports'],
+    "count_waits.json": ['check_count_waits'],
     "accord_halt.json": ['check_accord_halt'],
     "mesh_config.json": ['check_mesh_config'],
     "public_rooms.json": ['check_public_rooms'],
@@ -2249,6 +2250,13 @@ def moderation_cases():
     return out
 
 
+def count_waits_cases():
+    """check_count_waits.py's cases (COUNT_WAITS.md): the held answers a report's undefended reading waits for."""
+    import check_count_waits as CCW
+    assert not CCW.check()
+    return {"cases": CCW.fixture(with_refs)}
+
+
 def reports_cases():
     """check_reports.py's cases (REPORTS.md R1 to R10): the item's state at one reader over a report's rows, each report with its window's
     opening instant, vote, keep and the rows (landing, keep) a report in its past is a new matter of. The rows concluded are the model's."""
@@ -2521,6 +2529,7 @@ def main():
 
     dump("location.json", under("location.json", lambda: location_cases()), out)
     dump("moderation.json", under("moderation.json", lambda: moderation_cases()), out)
+    dump("count_waits.json", under("count_waits.json", lambda: count_waits_cases()), out)
     dump("key_end_counts.json", under("key_end_counts.json", lambda: key_view_cases()), out)
     dump("acts.json", under("acts.json", lambda: acts_cases()), out)
     dump("policy_spec.json", under("policy_spec.json", lambda: policy_spec_cases()), out)

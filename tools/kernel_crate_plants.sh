@@ -4734,6 +4734,21 @@ plant "act answer: a takedown notice is no act (act_kind_not_act)" src/seat.rs '
 plant "act answer: act_in_force of a row that is no act is no longer whether it concluded" src/seat.rs '        ActAnswer::NotAnAct => c.g.idx(act).is_some_and(|i| c.concluded(i)),' '        ActAnswer::NotAnAct => false,'
 plant "act answer: a row that is not held is no act" src/seat.rs '    let Some(i) = c.g.idx(act) else { return ActAnswer::NotInForce };' '    let Some(i) = c.g.idx(act) else { return ActAnswer::NotAnAct };'
 
+# the held answers a report's undefended reading waits for (tests/count_waits.rs, count_waits.json): COUNT_WAITS.md
+plant "count waits: an answer that names no report of the count is waited for (target_unread)" src/seat.rs '        if !w.names().iter().any(|n| n == report) {' '        if false && !w.names().iter().any(|n| n == report) {'
+plant "count waits: a ballot holds the report off by any key (ballot_any_key)" src/seat.rs '            AnswerKind::Ballot => base_keys.contains(k),' '            AnswerKind::Ballot => true,'
+plant "count waits: a decision holds it off by any member of the base (decision_any_member)" src/seat.rs '                holder_keys.contains(k)
+                    || w.under_edge()' '                base_keys.contains(k)
+                    || w.under_edge()'
+plant "count waits: a deputy's decision makes no wait (deputy_unread)" src/seat.rs '|| w.under_edge().is_some_and(|e| {' '|| w.under_edge().filter(|_| false).is_some_and(|e| {'
+plant "count waits: a key the held rows list no more still makes a wait (removed_unread)" src/seat.rs '.map(|k| person_keys(c, law, spec, k)).collect()' '.map(|k| person_keys_ever(c, law, spec, k)).collect()'
+plant "count waits: an answer its signer withdrew is still waited for (withdrawn_unread)" src/seat.rs '        if !withdrawn {' '        if withdrawn || true {'
+plant "count waits: a withdrawal by another key ends the wait (withdrawn_any)" src/seat.rs '(x.signer() == k || all_persons' '(true || all_persons'
+plant "count waits: a stranger's row makes a wait (stranger_waited)" src/seat.rs '        if !voice {
+            continue;' '        if !voice && false {
+            continue;'
+plant "count waits: the report reads removed while an answer is held (state_removes)" src/seat.rs '    if state == crate::moderation::ReportState::Removed && !waits.is_empty() {' '    if false && state == crate::moderation::ReportState::Removed && !waits.is_empty() {'
+
 if [ "$n" -eq 1 ]; then
   echo "ciris-kernel plants: $caught of $total caught"
 else

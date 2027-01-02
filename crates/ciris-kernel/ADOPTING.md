@@ -3312,6 +3312,24 @@ change: which relay of an owner stays (`onion::owner_keeps`: the lowest rank for
 `aged` fact states every owner).
 - **An agent's deputy act, in each of the three rooms** (`models/causal_kernel/DEPUTY_ACT.md`, "An agent as a deputy"). In an ordinary room, a private room and a public room the host passes the same things. The edge is a duty-scoped offer by M (`Conf::Seat`) whose `under()` names M's seat row; the agent's own key signs the acceptance; the agent's act is signed by that key and names the edge, the acceptance, the agent's own record and owner-binding, and fills `under_edge()` from `refs.also.under`. Three things to know: (1) where the agent's key is also on a person's device list, its own record must be among the rows the act names, or the key is read as the person's device and the act is the person's; (2) the act is in force on the seat the edge hangs from (`act_in_force`, `keep_counts`, `item_state` read the delegator), so no standing of the agent's own need exist; (3) in a public room the host states facts (`joiner_nodes`) only for a key that takes a seat; a deputy's key that takes none needs none, and a `CutSpec` that wraps another must delegate `joiner_nodes`. In a private room the agent's act names its edge in `refs.also.under` and no owner-binding: that is a node's row.
 
+## A report and a held answer that does not conclude yet (`seat::waits_for`, `seat::report_outcome`): what a host hands in and asks
+
+Rules: `models/causal_kernel/COUNT_WAITS.md` (the Constitution's answer of 2027-01-02, CIRISConstitution#338; CC 4.5.13 at rc27). **Before you act on `ReportState::Removed`** (the
+undefended reading, a state you act on for good), ask whether a held answer is waited for.
+
+- **Hand in** the concluded view `c` (`Concluded`, as for every seat question), the `SeatLaw`, your `CutSpec`, the report's id, and `waiting`: the rows you hold that did not conclude
+  because a row they name is not held (`held::Held::waiting` gives their ids; hand in the rows). Your row type implements `seat::AnswerRow`: `answer_kind()` is `Ballot` for a member's
+  ballot on a report and `Decision` for a moderator's withhold or approve-to-keep (or a deputy's, which states its edge, `SeatRow::under_edge`); `withdraws_answer()` is the row a
+  `withdraws` of an answer names (a row whose `seat_kind()` is `Withdraw` is read too).
+- **Ask** `seat::waits_for(&c, &law, &spec, &report, &waiting) -> Vec<Id>`: the held answers that make the report wait: each names the report; its signer's key is, by the rows `c` holds
+  (their live keys), a key of a person seated at the head the report names (a ballot), or of a holder of `moderate` there or of that holder's deputy (a decision); and its signer (or
+  another key of the same person) has not withdrawn it. A key no held row links to such a person makes no wait. No window ends the wait: the answer concludes, or its signer withdraws it.
+- **Then** `seat::report_outcome(state, &waits) -> Outcome`: `Outcome::NoOutcome(ids)` where the count gave `Removed` and `waits` is not empty (no tombstone is written, no gate is set, the
+  item is not removed), else `Outcome::State(state)`: a keep or a gate read from a vote that concluded is unchanged. This is additive: `ReportState` has no new variant and every existing
+  match compiles; the new function is the one you ask before you act on `Removed`. A held answer is counted once it concludes.
+- **For Persist, in two lines:** ask `waits_for` over the held answers naming the report when the report reads `Removed`; while it is not empty, write no tombstone and set no gate, and ask
+  again when a row arrives, an answer concludes or its signer withdraws it. The cost the text states: a seated member can keep an undefended item from removal by an answer that never concludes.
+
 ## What a person owes, and which key is owed which epoch (`epoch::grants_owed`, `owed::owed`): what a host hands in and asks
 
 Rules: `models/causal_kernel/OWED.md`. Lines B53 (Edge) and E52 (Persist) of `EDGE_PATH.md`.

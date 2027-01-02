@@ -13,6 +13,7 @@ mod charter;
 mod consent;
 mod contact_end;
 mod copy;
+mod count_waits;
 mod key_grant;
 mod key_grant_heads;
 mod mls;
