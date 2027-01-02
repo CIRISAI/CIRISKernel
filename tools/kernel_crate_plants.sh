@@ -3996,8 +3996,8 @@ plant "deputy: a host that states no consent reading is read as consenting" src/
 plant "deputy: a person's key as a deputy is asked for an owner's consent" src/seat.rs '    if registered_agents(law, p.rows().filter(|q| q.id() != r.id())).contains(r.signer()) {' '    if true || registered_agents(law, p.rows().filter(|q| q.id() != r.id())).contains(r.signer()) {'
 plant "deputy: the consent of an agent's deputy act is asked of its seat (deputy_seat_asked)" src/agent_consent.rs '    if !deputy && !cx.agent_seat(k, &room, heads, &past) {' '    if !cx.agent_seat(k, &room, heads, &past) {'
 plant "deputy: a public room's deputy key need not be announced (deputy_announced_unread)" src/seat.rs '    if deputy_key_announced(spec, &|i: &R::Id| p.get(i), obj, r.signer()).is_err() {' '    if false && deputy_key_announced(spec, &|i: &R::Id| p.get(i), obj, r.signer()).is_err() {'
-plant "public rooms: a seated asker is refused for a row the node does not hold (seated_told_refused)" src/public_rooms.rs '        return if node_serves && asker.seated { Read::NotHeld } else { stranger() };' '        return stranger();'
-plant "public rooms: any asker is told a member's node holds no such row (unseated_told_not_held)" src/public_rooms.rs '        return if node_serves && asker.seated { Read::NotHeld } else { stranger() };' '        return if node_serves { Read::NotHeld } else { stranger() };'
+plant "public rooms: a seated asker is refused for a row the node does not hold (seated_told_refused)" src/public_rooms.rs '        return if told_not_held { Read::NotHeld } else { stranger() };' '        return stranger();'
+plant "public rooms: any asker is told a member's node holds no such row (unseated_told_not_held)" src/public_rooms.rs '        return if told_not_held { Read::NotHeld } else { stranger() };' '        return if node_serves { Read::NotHeld } else { stranger() };'
 # CIRISKernel#245: what an election's answer is read over is the changes the room's roster takes for every reader (`Ctx::taken`): the concluded rows less the changes void by their own past
 plant "election: the answer is read over the concluded rows, the void by their own past among them (taken_void_unread)" src/seat/vote.rs '        p.iter().copied().filter(|&q| !self.untaken.contains(self.row(q).id()) && !void.contains(&q)).collect()' '        p.iter().copied().filter(|&q| !self.untaken.contains(self.row(q).id())).collect()'
 plant "election: the heads, the set and the electorate of the answer are read over the concluded rows (now_over_concluded)" src/seat/vote/count.rs '        let taken = self.taken(p);
@@ -4228,12 +4228,12 @@ plant 'public seat: a person with no entry takes the seat (seat_no_entry_ok)' sr
 plant 'public seat: any adult entry held lets the person in, whatever the reading (seat_any_adult_entry)' src/age.rs '    if reading != Reading::Anyone || public_seat_ok(h, f, own).is_ok() {' '    if reading != Reading::Anyone || public_seat_ok(h, f, own).is_ok() || h.entries.iter().any(|e| &e.subject == own && e.band == Band::Adult) {'
 plant 'public seat: a room read by its roster asks the band too (seat_private_asked)' src/age.rs '    if reading != Reading::Anyone || public_seat_ok(h, f, own).is_ok() {' '    if public_seat_ok(h, f, own).is_ok() {'
 plant 'public seat: no band is read, every person of a public room is in (seat_band_unread)' src/age.rs '    if reading != Reading::Anyone || public_seat_ok(h, f, own).is_ok() {' '    if true {'
-plant 'public rooms: a member'\''s node answers a held row placed elsewhere with not_audience (elsewhere_told_apart)' src/public_rooms.rs '    if receives(audience, asker.key, asker.person, asker.owner) {
-        Read::ByAudience
+plant 'public rooms: a member'\''s node answers a held row placed elsewhere with not_audience (elsewhere_told_apart)' src/public_rooms.rs '    } else if told_not_held {
+        Read::NotHeld
     } else {
         stranger()
-    }' '    if receives(audience, asker.key, asker.person, asker.owner) {
-        Read::ByAudience
+    }' '    } else if told_not_held {
+        Read::NotHeld
     } else {
         Read::No(NotRead::NotAudience)
     }'
@@ -4243,6 +4243,8 @@ plant 'public rooms: a node outside the roster answers a request with not_audien
 plant 'public rooms: any key publishes a public room'\''s stream (publisher_any)' src/public_rooms.rs '        (Reading::Anyone, false) => Publisher::NotMember,' '        (Reading::Anyone, false) => Publisher::Allowed,'
 plant 'public rooms: a viewer'\''s leaving forces a new key (viewer_leave_rotates)' src/public_rooms.rs '        Leaver::Viewer => reading != Reading::Anyone,' '        Leaver::Viewer => true,'
 plant 'public rooms: a member'\''s removal forces nothing in a public room (member_leave_free)' src/public_rooms.rs '        Leaver::Member => true,' '        Leaver::Member => reading != Reading::Anyone,'
+plant 'public rooms: a seated asker of a room read by its roster is told a row held for another audience is not theirs (other_audience_told_apart)' src/public_rooms.rs '    } else if told_not_held {' '    } else if false {'
+plant 'public rooms: a seated asker of a public room is told not_held, not public_room_row_not_placed (public_seated_told_not_held)' src/public_rooms.rs 'let told_not_held = node_serves && asker.seated && !public;' 'let told_not_held = node_serves && asker.seated;'
 # the age band and what reads it (AGE_BANDS.md): one plant for each rule of src/age.rs, each a planted break of check_age.py or the crate's own form of one, caught by tests/age.rs (the plant's name ends with the model's name for the break).
 plant "age: a person's own adult is read as nothing (self_adult_never)" src/age.rs 'if sb == Some(Band::Adult) && !f.ward_stands(own) {' 'if false && sb == Some(Band::Adult) && !f.ward_stands(own) {'
 plant "age: a ward's own adult raises the band (ward_adult_raises)" src/age.rs 'if sb == Some(Band::Adult) && !f.ward_stands(own) {' 'if sb == Some(Band::Adult) {'

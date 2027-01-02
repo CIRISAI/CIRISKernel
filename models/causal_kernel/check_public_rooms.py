@@ -43,6 +43,7 @@ ROSTER = row("ro1", "group:roster", signer="alice", scope="community", room="r1"
 VOTE = row("v1", "vote:c1", signer="bob", scope="community", room="r1", names=["r1"])
 REMOVAL = row("m1", "moderation:removal", signer="alice", scope="community", room="r1", names=["r1"])
 REPORT = row("rp1", "duty:report", signer="eve", scope="self", room="r1", named=["alice"], names=["r1"])   # filed privately with a duty holder
+ADDR2 = row("a3", "ownership:owner:node:v1", signer="alice", scope="addressed", room="r2", named=["alice"])   # a private room's row, held for another audience
 ADDR = row("a1", "ownership:owner:node:v1", signer="alice", scope="addressed", room="r1", named=["alice"])
 EVE_POST = row("e1", "chat:msg", signer="eve", scope="community", room="r1", names=["r1"])
 EVE_REPLY = row("e2", "topical_relation:replies_to", signer="eve", scope="federation", names=["p1"])
@@ -113,8 +114,15 @@ case("ask: a row whose placement is refused, asked by a stranger of a member's n
 case("ask: a row the node does not hold: the same answer (CC 3.2)", lambda: ask(PUB, None, "n_eve", "n_bob"), NP)
 # P3 (the Constitution's session, 2027-01-02, derived): an asker the roster seats is told that the member's node holds no such row, and that is no refusal
 NH = PR.NOT_HELD
-case("ask: a row the node does not hold, asked by an asker the roster seats of a member's node: the node says it holds none, no refusal (P3)", lambda: ask(PUB, None, "n_alice", "n_bob"), NH)
-case("ask: the same, the asker another member's node: the same", lambda: ask(PUB, None, "n_bob", "n_alice"), NH)
+# ONE ANSWER (2027-01-02, CIRISConstitution#338, derived): "A seated asker gets one answer for a row the node does not hold and for a row it holds for another audience." In a
+# public room it is `public_room_row_not_placed` "for every asker" (CC 3.2); in a room read by its roster it is the P3 answer, `not_held`: no refusal
+case("ask: a row the node does not hold, asked by an asker the roster seats of a member's node in a public room: the one answer for every asker, `public_room_row_not_placed`", lambda: ask(PUB, None, "n_alice", "n_bob"), NP)
+case("ask: the same, the asker another member's node: the same", lambda: ask(PUB, None, "n_bob", "n_alice"), NP)
+case("ask: a row held for another audience, asked by an asker the roster seats of a member's node in a public room: the same answer as a row not held", lambda: ask(PUB, ADDR, "n_bob", "n_alice"), NP)
+case("ask: a private room's row held for another audience, asked by an asker the roster seats: the answer for a row not held, `not_held`", lambda: ask(PRIV, ADDR2, "n_bob", "n_alice"), NH)
+case("ask: the same asked by a key it is addressed to: read, as before", lambda: ask(PRIV, ADDR2, "n_alice", "n_bob"), ("read", "audience"))
+case("ask: the same asked by one the roster does not seat: `not_audience`, as for a row not held", lambda: ask(PRIV, ADDR2, "n_eve", "n_bob"), NA)
+case("ask: the same asked of a node of an outsider by a seated asker: that node's answer", lambda: ask(PRIV, ADDR2, "n_bob", "n_eve"), NA)
 case("ask: the same for a room read by its roster: the member is told the node holds none, not that they are not in the audience (P3)", lambda: ask(PRIV, None, "n_bob", "n_alice"), NH)
 case("ask: a room read by its roster, a row the node does not hold, the asker no member: not_audience, as before", lambda: ask(PRIV, None, "n_eve", "n_alice"), NA)
 case("ask: a seated asker, a node of an outsider asked: not a member's node, so that node's one answer", lambda: ask(PUB, None, "n_alice", "n_eve"), NM)
@@ -252,7 +260,7 @@ case("declare: a later version that states the same subkind stands",
 
 # ---- the sweep
 NODES = ("n_alice", "n_bob", "n_eve")
-ROOMS = ((PUB, (POST, ROSTER, ADDR)), (PRIV, (POST2,)))
+ROOMS = ((PUB, (POST, ROSTER, ADDR)), (PRIV, (POST2, ADDR2)))
 
 
 def sweep():
@@ -271,6 +279,10 @@ def sweep():
             # a stranger's request: the answer for a held row placed elsewhere is the answer for a row not held, at every node
             if PR.ask_row(rec, (), rw, node, serving, W) != PR.ask_row(rec, (), None, node, serving, W):
                 bad = "a request for a held row placed elsewhere is answered otherwise than a row not held"
+        # ONE ANSWER: a row held for another audience is answered as a row not held, at every node, by every asker it is not read by
+        if PR.ask_row(rec, (), rw, node, serving, W)[0] != "read" and not (rec is PUB and rw in (POST, ROSTER)):
+            if PR.ask_row(rec, (), rw, node, serving, W) != PR.ask_row(rec, (), None, node, serving, W):
+                bad = "a row held for another audience is answered otherwise than a row not held"
         if rec is PRIV and asked is True and not member:
             bad = "a private room's row read by an outsider"
         if rec is PUB and rw is ADDR and asked is True and not member:
@@ -350,7 +362,7 @@ PLANTS = ["membership_latest", "reads_pair_defaulted", "reads_later_subkind", "r
           "item_any_signer", "item_any_scope", "reply_shown_to_all", "reply_trust_unread",
           "stream_viewer_granted", "viewer_ask_any_node", "viewer_sends_media", "viewer_relayed",
           "holding_in_room", "holding_any_node", "seat_no_entry_ok", "seat_any_adult_entry", "seat_private_asked", "seat_as_refusal", "publisher_any",
-          "elsewhere_told_apart", "unheld_told_apart", "unplaced_told_apart", "node_told_apart",
+          "elsewhere_told_apart", "other_audience_told_apart", "public_seated_told_not_held", "unheld_told_apart", "unplaced_told_apart", "node_told_apart",
           "viewer_leave_rotates", "member_leave_free",
           "decl_private_unread", "decl_later_unread", "decl_not_community_unread", "decl_later_moves", "decl_later_subkind_moves", "decl_pair_unread"]
 

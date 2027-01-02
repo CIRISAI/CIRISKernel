@@ -168,7 +168,7 @@ def ask_row(rec, later, row, asker, serving, W):
     family, whatever its placement, is read by anyone), read_content_only (only the content and the roster are read on ask),
     elsewhere_told_apart (a member's node answers a held row placed elsewhere with `not_audience`), unheld_told_apart (a member's
     node answers a row it does not hold with `not_audience`), unplaced_told_apart (a member's node answers an unplaced row with the
-    roster's `not_placed`), node_told_apart (a node outside the roster answers a row placed elsewhere with `not_audience`)."""
+    roster's `not_placed`), node_told_apart (a node outside the roster answers a row placed elsewhere with `not_audience`), other_audience_told_apart (a member's node tells a seated asker of a room read by its roster the row it holds for another audience is not theirs: `not_audience`), public_seated_told_not_held (a public room's member node tells a seated asker of a row it does not hold `not_held`, not `public_room_row_not_placed`)."""
     rd = reads(rec, later)
     if isinstance(rd, tuple):
         return ("refused", rd[1])
@@ -187,7 +187,7 @@ def ask_row(rec, later, row, asker, serving, W):
         # Constitution's session, 2027-01-02, CIRISConstitution#338, derived; the steward may overturn it, #328): "A member told that they are not in the audience
         # would read it as their removal", so `not_audience` is no answer to them. An asker the roster does not seat gets the one answer as before. MUTATIONS
         # seated_told_refused (as before), unseated_told_not_held (any asker)
-        if member and ("unseated_told_not_held" in MUT or (seated(rec, asker, W) and "seated_told_refused" not in MUT)): return NOT_HELD
+        if member and ("unseated_told_not_held" in MUT or (seated(rec, asker, W) and "seated_told_refused" not in MUT and (not public or "public_seated_told_not_held" in MUT))): return NOT_HELD
         return stranger(NOT_AUDIENCE if "unheld_told_apart" in MUT else None)
     p = _placement(row, W)
     if p[0] != "placed":
@@ -208,6 +208,11 @@ def ask_row(rec, later, row, asker, serving, W):
         return ("refused", NOT_AUDIENCE)
     if "node_told_apart" in MUT and public and not member:
         return ("refused", NOT_AUDIENCE)
+    # ONE ANSWER (the Constitution's session, 2027-01-02, CIRISConstitution#338, derived): "A seated asker gets one answer for a row the node does not hold and for a
+    # row it holds for another audience." In a room read by its roster that answer is the one for a row not held (`not_held`), so a member is not told of an
+    # audience that holds the row; in a public room it is `public_room_row_not_placed` for every asker (above). MUTATION other_audience_told_apart
+    if member and not public and seated(rec, asker, W) and "other_audience_told_apart" not in MUT:
+        return NOT_HELD
     return stranger(None)
 
 

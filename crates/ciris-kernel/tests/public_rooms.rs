@@ -371,3 +371,42 @@ fn the_tokens() {
     assert_eq!(NotRead::NotPlaced.as_str(), "not_placed");
     assert_eq!(NotRead::NotAudience.as_str(), "not_audience");
 }
+
+/// ONE ANSWER (CIRISConstitution#338, derived): a row the node holds for another audience is answered as a row it does not hold, for every asker it is
+/// not read by, in either reading, at a member's node and at another. No answer to an asker tells the two apart.
+#[test]
+fn no_answer_tells_a_row_held_for_another_audience_from_one_not_held() {
+    let row = CRow {
+        id: "a3".into(),
+        family: "ownership:owner:node:v1".into(),
+        scope: "addressed".into(),
+        room: Some("r".into()),
+        signer: "alice".into(),
+        named: vec!["alice".into()],
+        names: vec![],
+        concluded: true,
+    };
+    let room = "r".to_string();
+    let placed = Placed::Placed(Placement::Addressed, ciris_kernel::audience::Audience::Keys(BTreeSet::from(["alice".to_string()])));
+    let voice = |_: &String| None;
+    let keys = |_: &String| BTreeSet::new();
+    let person = PersonsOf { voice: &voice, keys: &keys };
+    let asker_key = "bob".to_string();
+    let mut n = 0;
+    for reading in [Reading::Anyone, Reading::Roster] {
+        for node_serves in [true, false] {
+            for seated in [true, false] {
+                let asker = Asker { key: &asker_key, owner: None, person: &person, seated };
+                let held = ask_row(reading, &room, Some((&row, &placed)), &asker, node_serves);
+                let none = ask_row::<CRow>(reading, &room, None, &asker, node_serves);
+                assert_eq!(held, none, "{reading:?} served {node_serves} seated {seated}");
+                n += 1;
+            }
+        }
+    }
+    assert_eq!(n, 8);
+    // and the one answer of a public room is the text's token, for a seated asker too
+    let asker = Asker { key: &asker_key, owner: None, person: &person, seated: true };
+    assert_eq!(ask_row::<CRow>(Reading::Anyone, &room, None, &asker, true), Read::No(NotRead::PublicRoomRowNotPlaced));
+    assert_eq!(ask_row::<CRow>(Reading::Roster, &room, None, &asker, true), Read::NotHeld);
+}

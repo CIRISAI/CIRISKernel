@@ -139,6 +139,22 @@ Each rule has its words, its quotation, its CC number, and the model function wi
 - A room read by its roster keeps its own words: a row it does not hold is `not_audience`, as a row the asker is not in the audience of is.
 - The sweep holds it in every world (a stranger's request for a held row placed elsewhere equals the request for a row not held, at every node). Planted breaks: `elsewhere_told_apart`, `unheld_told_apart`, `unplaced_told_apart`, `node_told_apart` (the model; the same names in the crate).
 
+**P10. One answer for a row not held and for a row held for another audience.** "A seated asker gets one answer for a row the node does not hold and for a row it holds for another audience" (the Constitution's session, 2027-01-02, CIRISConstitution#338, derived; the steward may overturn it, #328). For a public room the text has it under the room's own name: "A member's node asked for a row that is not placed in the room refuses the request, `public_room_row_not_placed`. It gives the same answer for a row it does not hold" (CC 3.2); "Keep that name there, for every asker." For a room read by its roster: "every other roster is never enumerable outside its cohort" (CC 2.7.8), "and an answer that tells the two apart says that the node's owner sits in another audience that holds the row." The sentence of the next text (CC 2.7.5): a "node asked for a row that it holds for another audience answers as it does for a row it does not hold."
+- Every answer an asker can get for one row (`ask_row`), before and after:
+  | asker and row | before | now |
+  | a public room, a member's node, any asker outside the row's audience: row not held | `public_room_row_not_placed`; for a seated asker `not_held` | `public_room_row_not_placed` for every asker |
+  | the same, row held and placed elsewhere | `public_room_row_not_placed` | the same |
+  | the same, row unplaced | `public_room_row_not_placed` | the same |
+  | a public room, a node that is not a member's, row not held / held elsewhere / unplaced | `public_room_not_a_member_node` | the same |
+  | a room read by its roster, a member's node, a seated asker: row not held | `not_held` | the same |
+  | the same, row held for another audience | `not_audience` | `not_held` |
+  | the same, asker not seated: row not held or held for another audience | `not_audience` | the same |
+  | a room read by its roster, a row held whose placement is refused | `not_placed` | the same (asked below) |
+  | any room, an asker in the row's audience | read | the same |
+- What a host sees change: in a public room, a seated asker's request for a row the node does not hold no longer gets the answer `not_held` but the refusal `public_room_row_not_placed`; in a room read by its roster, a seated asker's request for a row held for another audience gets `not_held`, not the refusal `not_audience`. No token is new and no signature changed.
+- The sweep holds it in every world (a row held for another audience is answered as a row not held, at every node, by every asker it is not read by), and a test of the crate asks it of every reading, node and asker. Planted breaks: `other_audience_told_apart`, `public_seated_told_not_held` (the model; the same names in the crate).
+- Asked: in a room read by its roster a row that is held but whose placement is refused or waits is answered `not_placed`, which a seated asker's `not_held` for a row not held does not equal. Does "a row it holds for another audience" reach a row the node holds unplaced, so that a seated asker is told `not_held` of it too? Built as before (`not_placed`) until the text says.
+
 ## 3. The two invariants, checked
 
 `../tla/PublicRooms.tla`: two rooms, two persons who may join and one outsider, three row kinds (`content`, `roster`, `vote`), every order of founding, invitation, announcement, acceptance, removal, posting, push, ask, and a later record. The small run (`PublicRooms.cfg`) has 596,708 distinct states, diameter 25. The large run (`PublicRooms_large.cfg`) has three persons and one outsider and two row kinds (`content`, `vote`; the roster row is in the small run): 14,245,048 distinct states, diameter 30, a few minutes on this machine. Both end `No error has been found`.
