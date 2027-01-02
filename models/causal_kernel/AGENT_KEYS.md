@@ -59,7 +59,7 @@ An agent is named by its first key, `A`. Its owner `O` adds a further key `K` by
     removal that `acts_under` reads are the agent's, on the seated path and as a deputy's. Where an added key signs, the agent's owner at the row is `agent_owner_at_row` (the binding
     that stands in the row's own past: K5). A key that is no added key at the row is read as itself. Checked by `check_agent_consent.py` (the added key's cases beside the first key's,
     `consent_by_signer`) and `check_agent_keys_rooms.py` (the deputy cases; the seat-layer cases again with the consent not asked, so that the consent does not mask a break of that layer).
-    Open: the plant `first_key_end_unread` is caught by no case of `check_agent_keys_rooms.py` (the consent denies every case in which it would count), in either mode.
+    The plant `first_key_end_unread` (an end of the first key is not read for the binding) is caught by the duty cases whose binding is signed by the owner and cosigned by the first key (`obo`, as CC 2.6.1.4 writes it): where the first key itself signs the binding its statement is the signature, read once, so no case of that form can separate the plant.
 13. **K12 An added key is an agent's** wherever a rule asks for the kind: in no count, no voter, no owner, no founder.
 
 ## Cases the check must hold

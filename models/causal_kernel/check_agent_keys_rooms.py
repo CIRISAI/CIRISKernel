@@ -60,6 +60,15 @@ case("duty: the owner ends the binding, the end in the row's past", D + [ADD(), 
 case("duty: the owner ends the binding, the end beside the row", D + [ADD(), ORV("orv"), LONE("AK", "dAK")], {"cm": T, "x": F})
 case("duty: the agent's first key revoked by its owner under the binding: the added key goes on",
      D + [ADD(), ST.R("rv", "revoke", "OW", ("oag",), key="AG", tt=()), LONE("AK", "dAK", "rv")], {"cm": T, "x": T})
+# the binding as the text writes it (CC 2.6.1.4, "The owner: an adult person, and any live key of their roster signs... that key's own statement over the same payload is the first-binding cosign"): signed by the
+# owner, cosigned by the agent's first key. The end of the first key that does not reach the binding ends it, because the binding stands on that key's statement (AGENT_KEYS.md K5); where the binding is
+# signed by the first key itself (`oag`) that statement is the signature and is read once, so only this form separates a break that leaves the first key's end unread (`first_key_end_unread`)
+OBO = ST.offer("obo", "OW", "OW", "owner", "AG", "self", ("rag",), cosigners=("AG",))
+case("duty: the binding signed by the owner, the first key revokes itself naming nothing, the revocation in the row's past: the binding falls with it",
+     D + [OBO, ADD(binding="obo"), ST.R("rv", "revoke", "AG", ("rag",), key="AG", tt=()), LONE("AK", "dAK", "rv")], {"cm": T, "x": F})
+case("duty: the same, the revocation naming the binding in `trusted_through`: the binding stands",
+     D + [OBO, ADD(binding="obo"), ST.R("rv", "revoke", "AG", ("rag",), key="AG", tt=("obo",)), LONE("AK", "dAK", "rv")], {"cm": T, "x": T})
+case("duty: the binding signed by the owner, no end: the added key goes on (the control)", D + [OBO, ADD(binding="obo"), LONE("AK", "dAK")], {"cm": T, "x": T})
 case("duty: the added key is added to a second agent too, both adds in the row's past", D + [
     CS.RAG2, ST.offer("oag2b", "AG2", "OV", "owner", "AG2", "self", ("rag2",), cosigners=("OV",)),
     ST.R("dAK2", "add", "OV", ("rag2", "oag2b"), agent="AG2", key="AK", cls="agent", own=True, binding="oag2b", head="rag2"),
