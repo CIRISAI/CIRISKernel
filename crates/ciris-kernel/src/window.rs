@@ -617,14 +617,17 @@ fn voice_of_key_at_row<R: WindowRow, S: CutSpec<R>>(
     // (the ends of `k` itself alone: a list's later changes are built on the removals of other keys, [`seat::ends_of_key`])
     let get = |i: &R::Id| by.get(i).copied();
     let had = seat::had_over(rows, law, spec, k);
+    // a key that a row in `r`'s own past has seated in this room as a machine signs `r` as itself (`KEY_KIND.md` 5b): the seating is
+    // read like an end, at the row's past and nowhere else, so a seating that arrives later takes no voice from a row already signed
+    let near: Vec<&R> = rows.iter().copied().filter(|q| q.id() == r.id() || past(q.id(), r.id())).collect();
+    // the row's own acknowledgement of the changes in its past voids what a reader that kept a removal there voids (`seat::ballot_void`)
+    let void = seat::ballot_void(&near, law, spec);
     let rs: Vec<&R> = rows
         .iter()
         .copied()
         .filter(|q| q.self_revocation().is_none() && (!seat::ends_of_key(&get, *q, k, &had) || past(q.id(), r.id())))
+        .filter(|q| !void.contains(q.id()))
         .collect();
-    // a key that a row in `r`'s own past has seated in this room as a machine signs `r` as itself (`KEY_KIND.md` 5b): the seating is
-    // read like an end, at the row's past and nowhere else, so a seating that arrives later takes no voice from a row already signed
-    let near: Vec<&R> = rows.iter().copied().filter(|q| q.id() == r.id() || past(q.id(), r.id())).collect();
     let at_r = seat::Persons::over(&rs, law, spec, Some(obj), kv).seen(&near, law, spec, obj, Some(r));
     at_r.voice(k).ok_or_else(|| k.clone())
 }
@@ -716,7 +719,10 @@ fn table_outcome<R: WindowRow, S: CutSpec<R>, D>(
     let persons_at = |rid: &R::Id, k: &R::Key| -> alloc::rc::Rc<seat::Persons<'_, R>> {
         let had = seat::had_over(x.rows, x.law, x.spec, k);
         let unseen = ends.iter().filter(|e| seat::ends_of_key(&get, **e, k, &had) && !(x.past)(e.id(), rid));
-        let key: Vec<R::Id> = unseen.map(|e| e.id().clone()).collect();
+        let mut key: Vec<R::Id> = unseen.map(|e| e.id().clone()).collect();
+        // the row's own acknowledgement of the changes in its past (`seat::ballot_void`): the persons are those of the rows less them
+        let near: Vec<&R> = x.rows.iter().copied().filter(|q| q.id() == rid || (x.past)(q.id(), rid)).collect();
+        key.extend(seat::ballot_void(&near, x.law, x.spec));
         if let Some(h) = at_row.borrow().get(&key) {
             return h.clone();
         }

@@ -7239,7 +7239,7 @@ _BALLOT_VOID = {}
 def ballot_void(near):
     """THE CHANGES VOID IN A ROW'S OWN PAST BY ITS OWN ACKNOWLEDGEMENT (READER_KEYS.md, counts): "Any row a member signs over the group acknowledges the counted changes in that row's past"
     (CC 2.7.8), so a vote is read there as a reader that kept a removal in that past reads it: for each counted eviction of a self roster in `near` (the row's own past, and the row), the
-    changes void for EVERY key that signed it (reader_void over `near`), and all of those together. A past that holds no eviction voids nothing, so a change made without an eviction is
+    changes void for ANY key that signed it (reader_void over `near`), all of those together. A past that holds no eviction voids nothing, so a change made without an eviction is
     never changed by one ("an eviction never changes a count made without it", CC 2.6.1.7). No reader is stated: this is the reading of every reader of the count."""
     key = tuple(sorted(str(q["id"]) for q in near))
     if key not in _BALLOT_VOID:
@@ -7250,7 +7250,7 @@ def ballot_void(near):
             S = CK.State(list(near), {q["id"]: True for q in near})
             for e in ends:
                 ks = sorted(signers(e), key=repr)
-                if ks: out |= set.intersection(*[set(reader_void(S, w)) for w in ks])
+                for w in ks: out |= set(reader_void(S, w))
         _BALLOT_VOID[key] = frozenset(out)
     return _BALLOT_VOID[key]
 
@@ -10081,16 +10081,6 @@ def count_met(r, P, past, table=None):
         got = [_count_under(dict(r, **g), P, past, by, table) for g in f["all"]]
         return any(got) if f["any"] else all(got)
     return _count_under(dict(r, **f), P, past, by, table)
-
-
-def count_met_as(S, r, reader=None):
-    """Whether counted row `r` is met over the rows S holds, read FOR A READER (READER_KEYS.md, counts; CIRISConstitution#338 on CIRISKernel#232): each voice is read (1) in its own row's past, where that
-    row's acknowledgement of the changes in its past voids what a reader that kept the removal voids (ballot_void), and (2) for the reader asking, by the changes void for it by its line
-    (reading_as). With no reader (None) the answer is (1) alone, the answer of every reader of the count that kept nothing of the list. An election reads no reader at all (`_alike`, CC 4.5.13:
-    one result on every node), and a count of keys (a self roster's, a weighted record's) reads no person."""
-    P = [q for q in S.Cs if q["id"] in S.anc[r["id"]]]
-    with reading_as(S, None if "count_reader_unread" in MUT else reader):
-        return bool(count_met(r, P, lambda x, y: x in S.anc[y]))
 
 
 def _count_under(r, P, past, by, table=None, again=None):

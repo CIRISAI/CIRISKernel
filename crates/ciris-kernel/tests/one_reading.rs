@@ -32,6 +32,7 @@ const LISTED: &[(&str, &str, &str)] = &[
     ("seat.rs", "signs_machine", "its half for a machine, asked of the row's own room"),
     ("seat.rs", "machine_seated_in", "THE answer to whether a room has seated a key as a machine"),
     ("seat.rs", "seen", "THE constructor of a reading in a room"),
+    ("seat.rs", "vote", "THE constructor of a vote on a row of its own: its own acknowledgement read over the rows it leaves (`ballot_void`)"),
     ("seat.rs", "person_by_list", "whose a seat is: a base is read by the list"),
     (
         "seat.rs",
@@ -494,4 +495,44 @@ fn a_composition_by_parts_is_found() {
         "fn a() {\n    // person_keys(c); nodes_of(c)\n}\nfn b() {\n    let k = person_keys(c);\n    let n = nodes_of(c);\n}\nmod tests {\n    fn c() { person_keys(x); nodes_of(x) }\n}\n",
     );
     assert_eq!(found, ["b"]);
+}
+
+/// (file, function): where a row's own acknowledgement of the changes in its past is read (`seat::ballot_void`, CIRISConstitution#338 on CIRISKernel#232): a voice in a room is read in the past of the
+/// row it is on, less what that row's acknowledgement of a removal in that past voids. Every count asks it where it builds the persons of a row: `Persons::of_row` (a counted row), `Persons::vote` (a
+/// ballot, a decline, an objection, a row of an election's window), the lift's count, and the window's two readings of a voice on a row of its own. A place that builds the persons of a voice on a row
+/// and is not here reads the list as the rows alone give it, and two counts of one row could differ.
+const ACKNOWLEDGED: &[(&str, &str)] = &[
+    ("seat.rs", "of_row"),
+    ("seat.rs", "vote"),
+    ("seat.rs", "count_under"),
+    ("window.rs", "voice_of_key_at_row"),
+    ("window.rs", "table_outcome"),
+];
+
+#[test]
+fn a_rows_own_acknowledgement_is_read_where_a_voice_is_read_in_its_past() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let (mut files, mut found) = (Vec::new(), Vec::new());
+    sources(&root, &mut files);
+    files.sort();
+    for f in &files {
+        let name = f.strip_prefix(&root).unwrap().to_string_lossy().replace('\\', "/");
+        for (func, _) in calls_of(&std::fs::read_to_string(f).unwrap(), &["ballot_void("]) {
+            found.push((name.clone(), func));
+        }
+    }
+    let want: Vec<(String, String)> = ACKNOWLEDGED.iter().map(|(a, b)| ((*a).to_string(), (*b).to_string())).collect();
+    for f in &found {
+        assert!(want.contains(f), "{}: {} asks `ballot_void`, and is not on the list of places that read a voice in its row's past", f.0, f.1);
+    }
+    for w in &want {
+        assert!(found.contains(w), "{}: {} is on the list and does not ask `ballot_void`", w.0, w.1);
+    }
+}
+
+/// The guard itself: a call is found by the function it stands in, and a comment is no call.
+#[test]
+fn a_call_of_the_rows_acknowledgement_is_found() {
+    let found = calls_of("fn a() {\n    // ballot_void(x)\n}\nfn b() {\n    let v = ballot_void(x);\n}\n", &["ballot_void("]);
+    assert_eq!(found.keys().collect::<Vec<_>>(), ["b"]);
 }

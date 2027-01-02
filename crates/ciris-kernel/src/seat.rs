@@ -6025,6 +6025,7 @@ fn persons_of_seats<'c, R: SeatRow, S: CutSpec<R>>(
         given,
         at: None,
         rowed: None,
+        src: None,
         _rows: core::marker::PhantomData,
     }
 }
@@ -13062,6 +13063,8 @@ pub struct Persons<'r, R: SeatRow> {
     at: Option<i64>,
     // the added keys read at the row: each key of an add among the rows, to the agent it signs as there, or to none
     rowed: Option<Rc<BTreeMap<R::Key, Option<R::Key>>>>,
+    // the rows these persons are over, the room and the place read, for a vote on a row of its own ([`Persons::vote`]): its own acknowledgement is read over them ([`ballot_void`])
+    src: Option<Rc<(Vec<&'r R>, Option<ObjOf<R>>, Place<R::Id>)>>,
     _rows: core::marker::PhantomData<&'r R>,
 }
 
@@ -13274,6 +13277,7 @@ impl<'r, R: SeatRow + 'r> Persons<'r, R> {
             given,
             at: None,
             rowed: None,
+            src: obj.map(|o| Rc::new((rows.to_vec(), Some(o.clone()), place.clone()))),
             _rows: core::marker::PhantomData,
         }
     }
@@ -13293,7 +13297,16 @@ impl<'r, R: SeatRow + 'r> Persons<'r, R> {
         cache: Option<&MembersAt<R>>,
         place: &Place<R::Id>,
     ) -> Self {
-        Self::over_in(near, law, spec, Some(room), kv_of::<R, _>(spec), cache, place).seen(near, law, spec, room, row)
+        // the row's own acknowledgement of the changes in its past voids what a reader that kept a removal there voids ([`ballot_void`]; the reference is `seat.rep_of`, which reads it first)
+        let void = ballot_void(near, law, spec);
+        let read: Vec<&'r R>;
+        let rows: &[&'r R] = if void.is_empty() {
+            near
+        } else {
+            read = near.iter().copied().filter(|q| !void.contains(q.id())).collect();
+            &read
+        };
+        Self::over_in(rows, law, spec, Some(room), kv_of::<R, _>(spec), cache, place).seen(near, law, spec, room, row)
     }
 
     /// These persons as the row whose past is `near` sees them in `room` ([`Persons::of_row`]): for a reader that holds more than that past.
@@ -13373,6 +13386,25 @@ impl<'r, R: SeatRow + 'r> Persons<'r, R> {
         }
         if signs_machine(near, law, spec, row, k) {
             return None;
+        }
+        // the row's own acknowledgement of the changes in its past voids what a reader that kept a removal there voids ([`ballot_void`]; the reference is `seat.rep_of`, which reads it first): these
+        // persons are read again over the rows less those changes
+        if let Some(src) = self.src.as_ref() {
+            let void = ballot_void(near, law, spec);
+            if !void.is_empty() {
+                let less: Vec<&'r R> = src.0.iter().copied().filter(|q| !void.contains(q.id())).collect();
+                let again = Persons::over_in(&less, law, spec, src.1.as_ref(), kv_of::<R, _>(spec), None, &src.2);
+                return again.vote_in(near, law, spec, row, base);
+            }
+        }
+        self.vote_in(near, law, spec, row, base)
+    }
+
+    /// [`Persons::vote`] over these persons as they are.
+    fn vote_in<S: CutSpec<R>>(&self, near: &[&R], law: &SeatLaw, spec: &S, row: &R, base: &BTreeSet<R::Key>) -> Option<R::Key> {
+        let k = row.signer();
+        if self.keys {
+            return base.contains(k).then(|| k.clone());
         }
         let past = if row.author() == Some(k) { listed_by(near, law, spec, k) } else { Listed::unasked() };
         self.seat_by(&self.base(base), &|core| match row.author() {
@@ -14809,6 +14841,31 @@ pub fn reader_void<R: SeatRow, S: CutSpec<R>>(
     .into_iter()
     .map(|i| c.g.row(i).id().clone())
     .collect()
+}
+
+/// **The changes void in a row's own past by its own acknowledgement** (CC 2.7.8, "Any row a member signs over the group acknowledges the counted changes in that row's past"; CC 2.6.1.7, "A vote is read in
+/// the past of the row it is on. It counts unless that row has the eviction in its past, so an eviction never changes a count made without it"; CIRISConstitution#338 on CIRISKernel#232). `near` is the
+/// row's own past, and the row: for each eviction of a self roster in it, the changes void for ANY key that signed it ([`reader_void`] over `near`), all of those together. A past that holds no
+/// eviction voids nothing. No reader is stated: this is the reading of every reader of the count. The ONE function the reading of a voice in a room asks ([`Persons::of_row`], and the lift's count). The
+/// reference is `seat.ballot_void`.
+pub(crate) fn ballot_void<R: SeatRow, S: CutSpec<R>>(near: &[&R], law: &SeatLaw, spec: &S) -> BTreeSet<R::Id> {
+    let ends: Vec<&&R> = near
+        .iter()
+        .filter(|q| {
+            q.seat_kind() == SeatKind::Unseat && q.policy().is_some_and(|w| w.as_ref() == "self_roster_evict")
+        })
+        .collect();
+    if ends.is_empty() {
+        return BTreeSet::new();
+    }
+    let sub = concluded_in(spec.order(), near.iter().copied());
+    let mut out: BTreeSet<R::Id> = BTreeSet::new();
+    for e in ends {
+        for w in signers(*e) {
+            out.extend(reader_void(&sub, law, spec, &w));
+        }
+    }
+    out
 }
 
 /// The rows as they conclude for reader `own` (the ruling of 2026-11-27, the reader-line exclusion): the changes
@@ -18987,6 +19044,9 @@ fn count_under<R: SeatRow, S: CutSpec<R>>(
         // the author is not among the members the majority is taken of, and its own keys are the author: the
         // objections and the members by person, the author apart by person
         let rows: Vec<&R> = p.rows().collect();
+        // the row's own acknowledgement of the changes in its past is read here as in every count ([`ballot_void`])
+        let void = ballot_void(&rows, law, spec);
+        let rows: Vec<&R> = rows.into_iter().filter(|q| !void.contains(q.id())).collect();
         let pp =
             Persons::over_in(&rows, law, spec, Some(&obj), kv_of::<R, _>(spec), cache, &count_place(law, &rows, &obj));
         let (mem, v) = lift_votes(p, law, spec, &pp, &mem, &os, &act_author(p, law, spec, &pp, removal));

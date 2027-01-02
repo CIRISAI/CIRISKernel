@@ -228,8 +228,29 @@ def parts_problems():
     return bad
 
 
+# THE ROW'S OWN ACKNOWLEDGEMENT (READER_KEYS.md, Counts): a voice in a room is read in the past of the row it is on, less what that row's acknowledgement of a removal in that past voids
+# (`ballot_void`). The one place that asks it is `rep_of`, which every count's reading of a voice goes through, and `rep_of` alone calls `_rep_of`: a count that read the list another way
+# would read the rows alone.
+def acknowledgement_problems(path):
+    tree = ast.parse(open(path).read())
+    stack, bad = [], []
+
+    def walk(n):
+        named = isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))
+        if named: stack.append(n.name)
+        if isinstance(n, ast.Call):
+            f = n.func
+            name = f.id if isinstance(f, ast.Name) else f.attr if isinstance(f, ast.Attribute) else None
+            if name in ("ballot_void", "_rep_of") and (stack[0] if stack else "<module>") not in ("rep_of", "ballot_void", "_rep_of"):
+                bad.append("seat.py:%d %s calls %s: a voice in a room is read by rep_of, which reads the row's own acknowledgement" % (n.lineno, stack[0] if stack else "<module>", name))
+        for c in ast.iter_child_nodes(n): walk(c)
+        if named: stack.pop()
+    walk(tree)
+    return bad
+
+
 def main():
-    bad, seen, n = consent_problems() + election_reads(os.path.join(HERE, "seat.py")) + parts_problems(), set(), 0
+    bad, seen, n = consent_problems() + election_reads(os.path.join(HERE, "seat.py")) + parts_problems() + acknowledgement_problems(os.path.join(HERE, "seat.py")), set(), 0
     used = set()
     for f in FILES:
         p = os.path.join(HERE, f)

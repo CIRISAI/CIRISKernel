@@ -751,3 +751,60 @@ fn a_persons_keys_read_for_a_reader() {
     assert!(cases >= 60);
     assert_eq!(bad, 0);
 }
+
+/// A COUNT reads each voice in its own row's past, where that row's acknowledgement of the changes in its past voids what a reader that kept a removal voids
+/// (`seat::ballot_void`), and for the reader asking (`for_reader`): CIRISConstitution#338 on CIRISKernel#232, `READER_KEYS.md` (Counts), `check_reader_keys.py`
+/// (fixture `reader_keys.json`, `counts` and `elections`), the rows as listed and in reverse. An election reads no reader (CC 4.5.13).
+#[test]
+fn a_count_reads_a_voice_in_its_own_past_and_for_a_reader() {
+    let fx = fixture("reader_keys.json");
+    let law = seat_law(&fx);
+    let (mut cases, mut bad) = (0usize, 0usize);
+    for case in fx.at("counts").arr() {
+        let refs: BTreeMap<String, String> =
+            case.at("refs").obj().iter().map(|(k, v)| (k.clone(), v.s().to_string())).collect();
+        let rows = rows_with_refs(case.at("rows").arr(), &refs);
+        let rid = case.at("row").s().to_string();
+        for reversed in [false, true] {
+            let mut rs = rows.clone();
+            if reversed {
+                rs.reverse();
+            }
+            let c = conclude(kept(&rs, |_| true), |p| seat_rule(p, &law, &DictCut, &|_| true), None);
+            for r in case.at("readers").arr() {
+                let reader = r.at("reader").opt_s();
+                let want = r.at("met").b();
+                let (rc, _) = ciris_kernel::seat::for_reader(&c, &law, &DictCut, reader.as_ref());
+                let got = rc.g.idx(&rid).is_some_and(|i| stands(&rc, &law, &DictCut, i));
+                cases += 1;
+                if got != want {
+                    bad += 1;
+                    eprintln!("  {}: reader {reader:?}: concluded {got}, model {want}", case.at("name").s());
+                }
+            }
+        }
+    }
+    for case in fx.at("elections").arr() {
+        let refs: BTreeMap<String, String> =
+            case.at("refs").obj().iter().map(|(k, v)| (k.clone(), v.s().to_string())).collect();
+        let rows = rows_with_refs(case.at("rows").arr(), &refs);
+        let rid = case.at("row").s().to_string();
+        let want = case.at("met").b();
+        for reversed in [false, true] {
+            let mut rs = rows.clone();
+            if reversed {
+                rs.reverse();
+            }
+            let c = conclude(kept(&rs, |_| true), |p| seat_rule(p, &law, &DictCut, &|_| true), None);
+            let got = c.g.idx(&rid).is_some_and(|i| stands(&c, &law, &DictCut, i));
+            cases += 1;
+            if got != want {
+                bad += 1;
+                eprintln!("  {}: concluded {got}, model {want}", case.at("name").s());
+            }
+        }
+    }
+    report("a count reads a voice in its own past and for a reader (check_reader_keys.py)", cases, bad);
+    assert!(cases >= 40);
+    assert_eq!(bad, 0);
+}

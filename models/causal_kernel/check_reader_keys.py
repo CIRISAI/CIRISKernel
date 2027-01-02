@@ -10,11 +10,11 @@ Cases, each a hand-written answer read in every order of the rows (all orders up
   - a later change that names all of today's heads, carried by two keys, brings the list to one head: every reader reads it alike
 
 COUNTS (CIRISConstitution#338 on CIRISKernel#232, READER_KEYS.md "Counts"): a count reads each voice (1) in its own row's past, where that row's acknowledgement of the changes in its past voids what a
-reader that kept a removal voids (seat.ballot_void), and (2) for the reader asking (seat.count_met_as, reading_as). With no reader stated it is (1) alone. The scene is pz's: a first device taken off, and
+reader that kept a removal voids (seat.ballot_void), and (2) for the reader asking (seat.reader_state: the rows concluded again for it). With no reader stated it is (1) alone. The scene is pz's: a first device taken off, and
 another key added alone by it at the early head, voting. Cases: the row's past holds the removal (nobody's, for every reader); it does not (the person's, and nobody's for a reader that kept the removal:
 two nodes differ); pz taken off by the two keys left (nobody's); an election (no reader is read: CC 4.5.13); a count of keys (no person is read).
 
-Planted breaks (seat.MUT / audience.MUT), each caught by a case: reader_keys_unread, reader_void_roster_unread, reader_audience_unread, ballot_ack_unread, count_reader_unread.
+Planted breaks (seat.MUT / audience.MUT), each caught by a case: reader_keys_unread, reader_void_roster_unread, reader_audience_unread, ballot_ack_unread, reader_exclusion_unread.
 
     python3 -I check_reader_keys.py      exit 1 on any difference
 """
@@ -31,6 +31,7 @@ import seat as ST  # noqa: E402
 import audience as AU  # noqa: E402
 
 CK = ST.CK
+ST.LAW_LOCK[0] = "not_read"      # law.lock: these worlds test the count on a roster; the lock has its own checks (check_election.py)
 S1 = K.found("S1", "p1")
 A1B = K.add("a1b", "S1", "p1b", ("p1", "p1b"), ("S1",))
 A1C = K.add("a1c", "S1", "p1c", ("p1", "p1b"), ("a1b",))
@@ -73,8 +74,8 @@ COUNT_CASES = [
      ("az",), ("pz", "p2", "p3"), {None: True, "zz": True, "p2": True, "p1b": False, "p1c": False, "pz": True}),
     ("the same row signed by p1's own key instead of pz: every reader alike",
      ("az",), ("p1", "p2", "p3"), {r: True for r in READERS}),
-    ("pz taken off by the two keys left, and the row after that: pz is nobody's (a reader whose own line is pz's addition, the early head, reads that line)",
-     ("ev2",), ("pz", "p2", "p3"), {None: False, "zz": False, "p2": False, "p1b": False, "p1c": False, "pz": True}),
+    ("pz taken off by the two keys left, and the row after that: pz is nobody's for every reader, the one whose own line is pz's addition too",
+     ("ev2",), ("pz", "p2", "p3"), {None: False, "zz": False, "p2": False, "p1b": False, "p1c": False, "pz": False}),
 ]
 
 
@@ -100,7 +101,7 @@ def election_met(names, reader):
 def count_met(rows, names, signers, reader):
     rows = list(rows) + ([EV2] if "ev2" in names else [])
     S = CK.concluded(CK.kept(rows + [admit("adm", signers, names)]), K.RULE)
-    return ST.count_met_as(S, S.by["adm"], reader)
+    return bool(ST.reader_state(S, reader).C.get("adm"))            # the rows concluded again for the reader (reader_state): an admission stands for it or does not
 
 
 def keys(rows, person, reader):
@@ -151,7 +152,7 @@ def problems():
     return bad, n
 
 
-PLANTS = ((ST, ("reader_keys_unread", "reader_void_roster_unread", "ballot_ack_unread", "count_reader_unread")), (AU, ("reader_audience_unread",)))
+PLANTS = ((ST, ("reader_keys_unread", "reader_void_roster_unread", "ballot_ack_unread", "reader_exclusion_unread")), (AU, ("reader_audience_unread",)))
 
 
 def fixture(with_refs):
@@ -161,7 +162,19 @@ def fixture(with_refs):
         refs = {}
         out.append({"name": name, "rows": with_refs(rows, refs), "refs": refs, "person": person,
                     "readers": [{"reader": rd, "keys": sorted(w)} for rd, w in want.items()]})
-    return {"source": "models/causal_kernel/check_reader_keys.py", "cases": out}
+    counts = []
+    for name, names, signers, want in COUNT_CASES:
+        rows = list(COUNT_WORLD) + ([EV2] if "ev2" in names else []) + [admit("adm", signers, names)]
+        refs = {}
+        counts.append({"name": name, "rows": with_refs(rows, refs), "refs": refs, "row": "adm",
+                       "readers": [{"reader": rd, "met": w} for rd, w in want.items()]})
+    elections = []
+    for names, w in ((("lm", "ead2", "eevg", "eaz"), False), (("lm", "ead2", "eaz"), True)):
+        refs = {}
+        rows = list(K.ELW.opened(election_rows(names)))
+        elections.append({"name": "pz's ballot names %s: %s, for every reader" % (", ".join(names[1:]), "the person's" if w else "nobody's"),
+                          "rows": with_refs(rows, refs), "refs": refs, "row": "ec", "met": w})
+    return {"source": "models/causal_kernel/check_reader_keys.py", "cases": out, "counts": counts, "elections": elections}
 
 
 def main():
