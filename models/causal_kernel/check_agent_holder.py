@@ -150,7 +150,8 @@ D.CASES_HOLDER = CASES
 PLANTS = [(p, r) for p, r in (
     ("agent_duty_owner_unread", "an agent holds a duty by its owner's signature"), ("owner_acceptance_unread", "the owner may sign the agent's acceptance"),
     ("duty_no_member", "a duty seat needs the roster seat (the agent seat)"), ("agent_owner_end_unread", "the binding's end ends the duty seat"),
-    ("lone_any", "a lone conferral needs the lone holder"), ("agent_by_seat_only", "an agent is known by its seat"))]
+    ("lone_any", "a lone conferral needs the lone holder"), ("agent_by_seat_only", "an agent is known by its seat"),
+    ("windows_beside_unread", "a seat's stated end that landed in the act's own past is read, whatever head the act names"))]
 
 
 def main():

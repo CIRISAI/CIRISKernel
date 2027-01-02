@@ -238,8 +238,12 @@ plant "a count over another room concludes (H2)"       src/seat.rs '            
                         return false;
                     }' ''
 plant "a lone removal read before the newest-heads rule (H4)" src/seat.rs 'if newer_head_in_past_g(p, law, &obj, r.head(), &cache.current_void(), &landed, &force, false)' 'if !(!is_offer && lone_removal(r, p, law, spec, Some(cache))) && newer_head_in_past_g(p, law, &obj, r.head(), &cache.current_void(), &landed, &force, false)'
-plant "the withdrawals of a row's past not read with its heads (H4)" src/seat.rs '            || g.row(q).seat_kind() == SeatKind::Withdraw
-            || acc.contains(g.row(q).id())' '            || acc.contains(g.row(q).id())'
+plant "the withdrawals of a row's past not read with its heads (H4)" src/seat.rs '            || matches!(g.row(q).seat_kind(), SeatKind::Withdraw | SeatKind::WindowHeld | SeatKind::WindowLanded)
+            || acc.contains(g.row(q).id())' '            || matches!(g.row(q).seat_kind(), SeatKind::WindowHeld | SeatKind::WindowLanded)
+            || acc.contains(g.row(q).id())'
+plant "the window rows of a row's own past not read with its heads (a seat's stated end that landed in the act's past)" src/seat.rs '            || matches!(g.row(q).seat_kind(), SeatKind::Withdraw | SeatKind::WindowHeld | SeatKind::WindowLanded)
+            || acc.contains(g.row(q).id())' '            || g.row(q).seat_kind() == SeatKind::Withdraw
+            || acc.contains(g.row(q).id())'
 plant "a holder's own acceptance in a row's past not read (acceptances, (a))" src/seat.rs '            || acc.contains(g.row(q).id())
             || ans.contains(g.row(q).id())' '            || ans.contains(g.row(q).id())'
 plant "an ended offer completed by an acceptance (acceptances, bound 2)" src/seat.rs '        if stands {
@@ -1786,7 +1790,7 @@ plant "place: a list with several first records takes its kind from the one with
                 Some(h) => cs' '            match hm.get(o.id()).filter(|_| false) {
                 Some(h) => cs'
 plant "place: the seats at a row's heads read only the first record a row names (first_records_by_name)" src/seat.rs '            || first_record(q)
-            || g.row(q).seat_kind() == SeatKind::Withdraw' '            || g.row(q).seat_kind() == SeatKind::Withdraw'
+            || matches!(g.row(q).seat_kind(), SeatKind::Withdraw | SeatKind::WindowHeld | SeatKind::WindowLanded)' '            || matches!(g.row(q).seat_kind(), SeatKind::Withdraw | SeatKind::WindowHeld | SeatKind::WindowLanded)'
 plant "place: a list change's standing reads only the first record it names (first_records_by_name)" src/seat.rs 'rows.iter().copied().filter(|&x| anc.contains(&x) || first_record(x)).collect()' 'rows.iter().copied().filter(|&x| anc.contains(&x)).collect()'
 plant "place: a member whose seat is an agent's place is counted in a window's base" src/seat.rs '        machines.extend(seats.roster_keys(obj, true));' ''
 plant "place: a key whose place on a list is a machine's is counted in a window over the list" src/seat.rs '                out.extend(seats.placed(own.as_ref().map_or(*scope, |w| w.as_ref()), obj, false));' ''
