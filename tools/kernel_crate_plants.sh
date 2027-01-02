@@ -1854,28 +1854,28 @@ plant "single act: what is built on it counts" src/seat.rs 'stale.extend(single.
 plant "single act: the reader's own row is not read" src/seat.rs '.any(|&a| (a == i || g.in_past(i, a)) && !g.in_past(e, a));' '.any(|&a| (a == i || g.in_past(i, a)) && !g.in_past(e, a) && false);'
 plant "single act: an acknowledgement with the removal in its past keeps the row" src/seat.rs '.any(|&a| (a == i || g.in_past(i, a)) && !g.in_past(e, a));' '.any(|&a| (a == i || g.in_past(i, a)) && (true || !g.in_past(e, a)));'
 plant "single act: an admission is not read" src/seat.rs '    } else {
-        "admission"' '    } else {
+        SingleKind::Admission' '    } else {
         return None'
 plant "single act: a removal is not read" src/seat.rs '    } else if sk == SeatKind::Unseat {
-        "removal"' '    } else if sk == SeatKind::Unseat {
+        SingleKind::Removal' '    } else if sk == SeatKind::Unseat {
         return None'
 plant "single act: a change of the room's policy is not read" src/seat.rs '    } else if scope == Some("record") {
-        "record"' '    } else if scope == Some("record") {
+        SingleKind::Record' '    } else if scope == Some("record") {
         return None'
 plant "single act: the end of a room is not read" src/seat.rs '    } else if is_dissolve(q) {
-        "dissolve"' '    } else if is_dissolve(q) {
+        SingleKind::Dissolve' '    } else if is_dissolve(q) {
         return None'
 plant "single act: a duty holder's conferral is not read" src/seat.rs '.is_some_and(|w| w.as_ref() == "duty") {
-        "duty"' '.is_some_and(|w| w.as_ref() == "duty") {
+        SingleKind::Duty' '.is_some_and(|w| w.as_ref() == "duty") {
         return None'
 plant "single act: an officer's act is not read" src/seat.rs '    Some(if kd == CommunityKind::Affiliation {
-        "officer"' '    Some(if kd == CommunityKind::Affiliation {
+        SingleKind::Officer' '    Some(if kd == CommunityKind::Affiliation {
         return None'
 plant "single act: a family's admission that landed after its window is not read" src/seat.rs 'if says.as_ref() != "landed" || !family {' 'if true || says.as_ref() != "landed" || !family {'
-plant "single act: a key's own revocation that does not reach the row is not read" src/seat.rs '    !all.is_empty() && !revoked_unreached && act_signs_in(c, law, spec, at, k, false, kept, cache) == all' '    let _ = revoked_unreached;
-    !all.is_empty() && act_signs_in(c, law, spec, at, k, false, kept, cache) == all'
-plant "single act: the ends of the key are not read" src/seat.rs '    !all.is_empty() && !revoked_unreached && act_signs_in(c, law, spec, at, k, false, kept, cache) == all' '    !all.is_empty() && !revoked_unreached'
-plant "single act: an end the reader kept takes the authority all the same" src/seat.rs '    !all.is_empty() && !revoked_unreached && act_signs_in(c, law, spec, at, k, false, kept, cache) == all' '    !all.is_empty() && !revoked_unreached && act_signs_in(c, law, spec, at, k, false, &|_| false, cache) == all'
+plant "single act: a key's own revocation that does not reach the row is not read" src/seat.rs '    !all.is_empty() && !revoked_unreached && act_signs_in(c, law, spec, at, k, false, Some(kept), cache) == all' '    let _ = revoked_unreached;
+    !all.is_empty() && act_signs_in(c, law, spec, at, k, false, Some(kept), cache) == all'
+plant "single act: the ends of the key are not read" src/seat.rs '    !all.is_empty() && !revoked_unreached && act_signs_in(c, law, spec, at, k, false, Some(kept), cache) == all' '    !all.is_empty() && !revoked_unreached'
+plant "single act: an end the reader kept takes the authority all the same" src/seat.rs '    !all.is_empty() && !revoked_unreached && act_signs_in(c, law, spec, at, k, false, Some(kept), cache) == all' '    !all.is_empty() && !revoked_unreached && act_signs_in(c, law, spec, at, k, false, Some(&|_| false), cache) == all'
 # a withdrawal goes where its target went (#181; check_removal_audience.py's plants)
 plant "withdrawal: what its target names is not read" src/audience.rs '    for r in rows.iter().copied().filter(|r| r.is_withdrawal()) {' '    for r in rows.iter().copied().filter(|r| r.is_withdrawal() && false) {'
 plant "withdrawal: every key it names is allowed" src/audience.rs '            .flat_map(|t| t.named().iter().cloned())' '            .flat_map(|_| r.named().iter().cloned())'
