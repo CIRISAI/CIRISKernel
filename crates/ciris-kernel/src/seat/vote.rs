@@ -562,7 +562,8 @@ pub fn room_answer<R: SeatRow + KeyEndRow, S: CutSpec<R>>(
             .acceptances_owed(room)
             .into_iter()
             .filter(|o| {
-                c.g.idx(&o.row).is_some_and(|x| hs.as_ref().is_none_or(|h| h.iter().any(|&y| y == x || c.g.in_past(x, y))))
+                c.g.idx(&o.row)
+                    .is_some_and(|x| hs.as_ref().is_none_or(|h| h.iter().any(|&y| y == x || c.g.in_past(x, y))))
             })
             .collect()
     } else {

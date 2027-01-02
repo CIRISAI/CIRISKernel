@@ -6629,7 +6629,7 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
                     && cut.counts(a)
                     && !own_void(a, o, k)
                     && !offer_withdrawn_before(a, o)
-                    && !(adult && !ar.states_adult())
+                    && (!adult || ar.states_adult())
             })
         };
         // a roster merge states the roster outright: a member or duty seat placed in its past that it does not state

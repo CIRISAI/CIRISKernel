@@ -4232,7 +4232,7 @@ plant 'duty adult: the statement is never asked (duty_adult_unread)' src/seat.rs
                 || law.duty_adult != AdultLaw::Asked
                 || o.seat_kind() != SeatKind::Offer'
 plant 'duty adult: a second signature on a conferral takes a duty seat (duty_adult_second_signature)' src/seat.rs '            let signed = signed && !adult;' '            let signed = signed || adult && false;'
-plant 'duty adult: an acceptance row that states nothing takes the seat (duty_adult_row_unread)' src/seat.rs '                    && !(adult && !ar.states_adult())' '                    && !(adult && !ar.states_adult() && false)'
+plant 'duty adult: an acceptance row that states nothing takes the seat (duty_adult_row_unread)' src/seat.rs '                    && (!adult || ar.states_adult())' '                    && (!adult || ar.states_adult() || true)'
 plant 'duty adult: an election'\''s acceptance that states nothing seats the winner (duty_adult_election_unread)' src/seat.rs '                return o.states_adult() && !own_void(oi, o, k);' '                return (o.states_adult() || true) && !own_void(oi, o, k);'
 plant 'duty adult: an agent'\''s acceptance is asked for adult too (duty_adult_agent_asked)' src/seat.rs '                && !machine()
         };' '                && !(machine() && false)
