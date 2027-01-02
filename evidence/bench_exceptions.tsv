@@ -1,0 +1,282 @@
+function	reason
+agent_consent::acts_under	not benched yet: no generator of its worst case in tests/cost.rs; it is a read over rows whose cost is that of the rows it reads
+agent_consent::deputy_acts_under	not benched yet: no generator of its worst case in tests/cost.rs; it is a read over rows whose cost is that of the rows it reads
+agent_consent::may_act	not benched yet: no generator of its worst case in tests/cost.rs; it is a read over rows whose cost is that of the rows it reads
+amendment::profile	not benched yet: no generator of its worst case in tests/cost.rs; it is a read over rows whose cost is that of the rows it reads
+audience::audiences	not benched yet: no generator of its worst case in tests/cost.rs; it is a read over rows whose cost is that of the rows it reads
+audience::audiences_owing	not benched yet: no generator of its worst case in tests/cost.rs; it is a read over rows whose cost is that of the rows it reads
+blob::custody_for	not benched yet: a read over the holding claims of one file; no generator of many claims in tests/cost.rs
+blob::kept_by_other_row	not benched yet: a read over the holding claims of one file; no generator of many claims in tests/cost.rs
+blob::may_offer	not benched yet: a read over the holding claims of one file; no generator of many claims in tests/cost.rs
+blob::may_offer_under	not benched yet: a read over the holding claims of one file; no generator of many claims in tests/cost.rs
+blob::may_offer_unwithheld	not benched yet: a read over the holding claims of one file; no generator of many claims in tests/cost.rs
+blob::may_receive	not benched yet: a read over the holding claims of one file; no generator of many claims in tests/cost.rs
+blob::arrived_for	not benched yet: a read over the holding claims of one file; no generator of many claims in tests/cost.rs
+blob::receipt_due	not benched yet: a read over the holding claims of one file; no generator of many claims in tests/cost.rs
+charter::declared	not benched yet: no generator of its worst case in tests/cost.rs; it is a read over rows whose cost is that of the rows it reads
+charter::charters	not benched yet: no generator of its worst case in tests/cost.rs; it is a read over rows whose cost is that of the rows it reads
+conferral::answers	not benched yet: no generator of its worst case in tests/cost.rs; it is a read over rows whose cost is that of the rows it reads
+config::config_value	not benched yet: no generator of its worst case in tests/cost.rs; it is a read over rows whose cost is that of the rows it reads
+consent::conclude_rule	not benched yet: a read of the consent rows of one person; no generator of many grants in tests/cost.rs
+consent::voice	not benched yet: a read of the consent rows of one person; no generator of many grants in tests/cost.rs
+consent::federation_of	not benched yet: a read of the consent rows of one person; no generator of many grants in tests/cost.rs
+consent::placed	not benched yet: a read of the consent rows of one person; no generator of many grants in tests/cost.rs
+consent::waits	not benched yet: a read of the consent rows of one person; no generator of many grants in tests/cost.rs
+consent::ownership_ends	not benched yet: a read of the consent rows of one person; no generator of many grants in tests/cost.rs
+consent::person_ends	not benched yet: a read of the consent rows of one person; no generator of many grants in tests/cost.rs
+consent::may_withdraw	not benched yet: a read of the consent rows of one person; no generator of many grants in tests/cost.rs
+consent::withdrawn	not benched yet: a read of the consent rows of one person; no generator of many grants in tests/cost.rs
+consent::in_term	not benched yet: a read of the consent rows of one person; no generator of many grants in tests/cost.rs
+consent::winners	not benched yet: a read of the consent rows of one person; no generator of many grants in tests/cost.rs
+consent::in_force	not benched yet: a read of the consent rows of one person; no generator of many grants in tests/cost.rs
+consent::grants_in_force	not benched yet: a read of the consent rows of one person; no generator of many grants in tests/cost.rs
+consent::peer_set	not benched yet: a read of the consent rows of one person; no generator of many grants in tests/cost.rs
+consent::bilateral	not benched yet: a read of the consent rows of one person; no generator of many grants in tests/cost.rs
+consent::may_send	not benched yet: a read of the consent rows of one person; no generator of many grants in tests/cost.rs
+consent::send_grants	not benched yet: a read of the consent rows of one person; no generator of many grants in tests/cost.rs
+consent::replication_set	not benched yet: a read of the consent rows of one person; no generator of many grants in tests/cost.rs
+consent_state::stance_fold	not benched yet: no generator of its worst case in tests/cost.rs; it is a read over rows whose cost is that of the rows it reads
+consent_state::stance_fold_with_basis	not benched yet: no generator of its worst case in tests/cost.rs; it is a read over rows whose cost is that of the rows it reads
+consent_state::consent_read	not benched yet: no generator of its worst case in tests/cost.rs; it is a read over rows whose cost is that of the rows it reads
+consent_state::consent_read_why	not benched yet: no generator of its worst case in tests/cost.rs; it is a read over rows whose cost is that of the rows it reads
+contact_end::contact	not benched yet: no generator of its worst case in tests/cost.rs; it is a read over rows whose cost is that of the rows it reads
+content::answers	not benched yet: no generator of its worst case in tests/cost.rs; it is a read over rows whose cost is that of the rows it reads
+content::answers_named	not benched yet: no generator of its worst case in tests/cost.rs; it is a read over rows whose cost is that of the rows it reads
+content::changed	not benched yet: no generator of its worst case in tests/cost.rs; it is a read over rows whose cost is that of the rows it reads
+content::changed_named	not benched yet: no generator of its worst case in tests/cost.rs; it is a read over rows whose cost is that of the rows it reads
+content::revision_head	not benched yet: no generator of its worst case in tests/cost.rs; it is a read over rows whose cost is that of the rows it reads
+copy::owner_confers_reads	not benched yet: no generator of its worst case in tests/cost.rs; it is a read over rows whose cost is that of the rows it reads
+cut::new	not benched yet: no generator of its worst case in tests/cost.rs; it is a read over rows whose cost is that of the rows it reads
+cut::new_without	not benched yet: no generator of its worst case in tests/cost.rs; it is a read over rows whose cost is that of the rows it reads
+derived::wins	not benched yet: no generator of its worst case in tests/cost.rs; it is a read over rows whose cost is that of the rows it reads
+derived::slot	not benched yet: no generator of its worst case in tests/cost.rs; it is a read over rows whose cost is that of the rows it reads
+derived::slot_spoken	not benched yet: no generator of its worst case in tests/cost.rs; it is a read over rows whose cost is that of the rows it reads
+derived::counts	not benched yet: no generator of its worst case in tests/cost.rs; it is a read over rows whose cost is that of the rows it reads
+derived::live_edges	not benched yet: no generator of its worst case in tests/cost.rs; it is a read over rows whose cost is that of the rows it reads
+derived::means	not benched yet: no generator of its worst case in tests/cost.rs; it is a read over rows whose cost is that of the rows it reads
+derived::tally	not benched yet: no generator of its worst case in tests/cost.rs; it is a read over rows whose cost is that of the rows it reads
+derived::fold_default	not benched yet: no generator of its worst case in tests/cost.rs; it is a read over rows whose cost is that of the rows it reads
+derived::claims	not benched yet: no generator of its worst case in tests/cost.rs; it is a read over rows whose cost is that of the rows it reads
+derived::claims_withdrawn	not benched yet: no generator of its worst case in tests/cost.rs; it is a read over rows whose cost is that of the rows it reads
+epoch::current	not benched yet: no generator of its worst case in tests/cost.rs; it is a read over rows whose cost is that of the rows it reads
+epoch::seal_under	not benched yet: no generator of its worst case in tests/cost.rs; it is a read over rows whose cost is that of the rows it reads
+epoch::seal_under_entitled	not benched yet: no generator of its worst case in tests/cost.rs; it is a read over rows whose cost is that of the rows it reads
+epoch::current_entitled	not benched yet: no generator of its worst case in tests/cost.rs; it is a read over rows whose cost is that of the rows it reads
+held::differential	not benched yet: no generator of its worst case in tests/cost.rs; it is a read over rows whose cost is that of the rows it reads
+held::differential_foreign	not benched yet: no generator of its worst case in tests/cost.rs; it is a read over rows whose cost is that of the rows it reads
+key_end::conclude_rule	not benched yet: a per-key read of its key records; no generator of many key ends in tests/cost.rs
+key_end::conclude_rule_with_seat	not benched yet: a per-key read of its key records; no generator of many key ends in tests/cost.rs
+key_end::live	not benched yet: a per-key read of its key records; no generator of many key ends in tests/cost.rs
+key_end::ended	not benched yet: a per-key read of its key records; no generator of many key ends in tests/cost.rs
+key_end::counts	not benched yet: a per-key read of its key records; no generator of many key ends in tests/cost.rs
+key_end::counts_by	not benched yet: a per-key read of its key records; no generator of many key ends in tests/cost.rs
+key_end::voided	not benched yet: a per-key read of its key records; no generator of many key ends in tests/cost.rs
+key_end::closing_voids	not benched yet: a per-key read of its key records; no generator of many key ends in tests/cost.rs
+key_end::ends	not benched yet: a per-key read of its key records; no generator of many key ends in tests/cost.rs
+key_end::key_ends	not benched yet: a per-key read of its key records; no generator of many key ends in tests/cost.rs
+key_end::revoked_at	not benched yet: a per-key read of its key records; no generator of many key ends in tests/cost.rs
+key_end::revoked_in	not benched yet: a per-key read of its key records; no generator of many key ends in tests/cost.rs
+key_end::revoked_among	not benched yet: a per-key read of its key records; no generator of many key ends in tests/cost.rs
+key_end::counts_for	not benched yet: a per-key read of its key records; no generator of many key ends in tests/cost.rs
+key_end::own_row	not benched yet: a per-key read of its key records; no generator of many key ends in tests/cost.rs
+key_end::retained	not benched yet: a per-key read of its key records; no generator of many key ends in tests/cost.rs
+key_end::bytes_retained	not benched yet: a per-key read of its key records; no generator of many key ends in tests/cost.rs
+key_end::live_at	not benched yet: a per-key read of its key records; no generator of many key ends in tests/cost.rs
+key_end::ended_at	not benched yet: a per-key read of its key records; no generator of many key ends in tests/cost.rs
+key_end::retained_at	not benched yet: a per-key read of its key records; no generator of many key ends in tests/cost.rs
+key_end::successor	not benched yet: a per-key read of its key records; no generator of many key ends in tests/cost.rs
+key_end::first_key	not benched yet: a per-key read of its key records; no generator of many key ends in tests/cost.rs
+key_end::record_in_force	not benched yet: a per-key read of its key records; no generator of many key ends in tests/cost.rs
+key_end::revocation_in_force	not benched yet: a per-key read of its key records; no generator of many key ends in tests/cost.rs
+key_end::greatest_end	not benched yet: a per-key read of its key records; no generator of many key ends in tests/cost.rs
+key_grant::concludes	not benched yet: no generator of its worst case in tests/cost.rs; it is a read over rows whose cost is that of the rows it reads
+key_grant::in_force_at	not benched yet: no generator of its worst case in tests/cost.rs; it is a read over rows whose cost is that of the rows it reads
+key_plane::moved_closure	not benched yet: no generator of its worst case in tests/cost.rs; it is a read over rows whose cost is that of the rows it reads
+layers::kept	not benched yet: no generator of its worst case in tests/cost.rs; it is a read over rows whose cost is that of the rows it reads
+layers::arrive	not benched yet: no generator of its worst case in tests/cost.rs; it is a read over rows whose cost is that of the rows it reads
+line::counted_acts	not benched yet: no generator of its worst case in tests/cost.rs; it is a read over rows whose cost is that of the rows it reads
+line::own_line	not benched yet: no generator of its worst case in tests/cost.rs; it is a read over rows whose cost is that of the rows it reads
+line::own_line_with	not benched yet: no generator of its worst case in tests/cost.rs; it is a read over rows whose cost is that of the rows it reads
+line::settle	not benched yet: no generator of its worst case in tests/cost.rs; it is a read over rows whose cost is that of the rows it reads
+line::settle_with	not benched yet: no generator of its worst case in tests/cost.rs; it is a read over rows whose cost is that of the rows it reads
+line::settle_except	not benched yet: no generator of its worst case in tests/cost.rs; it is a read over rows whose cost is that of the rows it reads
+line::void	not benched yet: no generator of its worst case in tests/cost.rs; it is a read over rows whose cost is that of the rows it reads
+line::void_with	not benched yet: no generator of its worst case in tests/cost.rs; it is a read over rows whose cost is that of the rows it reads
+line::void_except	not benched yet: no generator of its worst case in tests/cost.rs; it is a read over rows whose cost is that of the rows it reads
+location::in_force	not benched yet: no generator of its worst case in tests/cost.rs; it is a read over rows whose cost is that of the rows it reads
+location::admits_member	not benched yet: no generator of its worst case in tests/cost.rs; it is a read over rows whose cost is that of the rows it reads
+manifest::ends	not benched yet: no generator of its worst case in tests/cost.rs; it is a read over rows whose cost is that of the rows it reads
+mls::seated_before	not benched yet: a read of the rows of one room's commits; no generator of a long commit chain in tests/cost.rs
+mls::leaf_vouch_live	not benched yet: a read of the rows of one room's commits; no generator of a long commit chain in tests/cost.rs
+mls::members_at	not benched yet: a read of the rows of one room's commits; no generator of a long commit chain in tests/cost.rs
+mls::members_for_commit	not benched yet: a read of the rows of one room's commits; no generator of a long commit chain in tests/cost.rs
+mls::vouches_for_commit	not benched yet: a read of the rows of one room's commits; no generator of a long commit chain in tests/cost.rs
+mls::leaves_before	not benched yet: a read of the rows of one room's commits; no generator of a long commit chain in tests/cost.rs
+mls::delta	not benched yet: a read of the rows of one room's commits; no generator of a long commit chain in tests/cost.rs
+mls::branch_standing	not benched yet: a read of the rows of one room's commits; no generator of a long commit chain in tests/cost.rs
+mls::commit_head	not benched yet: a read of the rows of one room's commits; no generator of a long commit chain in tests/cost.rs
+mls::commit_delta	not benched yet: a read of the rows of one room's commits; no generator of a long commit chain in tests/cost.rs
+mls::key_package_spent_by	not benched yet: a read of the rows of one room's commits; no generator of a long commit chain in tests/cost.rs
+mls::key_package_served	not benched yet: a read of the rows of one room's commits; no generator of a long commit chain in tests/cost.rs
+mls::key_package_spent	not benched yet: a read of the rows of one room's commits; no generator of a long commit chain in tests/cost.rs
+mls::welcome_counts	not benched yet: a read of the rows of one room's commits; no generator of a long commit chain in tests/cost.rs
+mls::commit_stands_alone	not benched yet: a read of the rows of one room's commits; no generator of a long commit chain in tests/cost.rs
+mls::welcome_starts	not benched yet: a read of the rows of one room's commits; no generator of a long commit chain in tests/cost.rs
+mls::branch_standing_from	not benched yet: a read of the rows of one room's commits; no generator of a long commit chain in tests/cost.rs
+mls::commit_head_from	not benched yet: a read of the rows of one room's commits; no generator of a long commit chain in tests/cost.rs
+mls::commit_delta_from	not benched yet: a read of the rows of one room's commits; no generator of a long commit chain in tests/cost.rs
+mls::vouch_door	not benched yet: a read of the rows of one room's commits; no generator of a long commit chain in tests/cost.rs
+mls::device_duty	not benched yet: a read of the rows of one room's commits; no generator of a long commit chain in tests/cost.rs
+mls::committer_duty	not benched yet: a read of the rows of one room's commits; no generator of a long commit chain in tests/cost.rs
+moderation::consented	not benched yet: a read over the reports of one room; no generator of n ballots in tests/cost.rs
+moderation::held_for	not benched yet: a read over the reports of one room; no generator of n ballots in tests/cost.rs
+moderation::in_force	not benched yet: a read over the reports of one room; no generator of n ballots in tests/cost.rs
+moderation::flag_readings	not benched yet: a read over the reports of one room; no generator of n ballots in tests/cost.rs
+moderation::objection_after_release	not benched yet: a read over the reports of one room; no generator of n ballots in tests/cost.rs
+moderation::withhold_reading	not benched yet: a read over the reports of one room; no generator of n ballots in tests/cost.rs
+moderation::keep_counts	not benched yet: a read over the reports of one room; no generator of n ballots in tests/cost.rs
+moderation::word_of	not benched yet: a read over the reports of one room; no generator of n ballots in tests/cost.rs
+moderation::report_word	not benched yet: a read over the reports of one room; no generator of n ballots in tests/cost.rs
+moderation::report_counts	not benched yet: a read over the reports of one room; no generator of n ballots in tests/cost.rs
+moderation::item_state	not benched yet: a read over the reports of one room; no generator of n ballots in tests/cost.rs
+moderation::item_answer	not benched yet: a read over the reports of one room; no generator of n ballots in tests/cost.rs
+moderation::item_held_for	not benched yet: a read over the reports of one room; no generator of n ballots in tests/cost.rs
+one_chat::chat	not benched yet: no generator of its worst case in tests/cost.rs; it is a read over rows whose cost is that of the rows it reads
+quarantine::new	not benched yet: no generator of its worst case in tests/cost.rs; it is a read over rows whose cost is that of the rows it reads
+refused_peer::new	not benched yet: no generator of its worst case in tests/cost.rs; it is a read over rows whose cost is that of the rows it reads
+route::ever_bound	not benched yet: no generator of its worst case in tests/cost.rs; it is a read over rows whose cost is that of the rows it reads
+route::linked_bound	not benched yet: no generator of its worst case in tests/cost.rs; it is a read over rows whose cost is that of the rows it reads
+route::in_force	not benched yet: no generator of its worst case in tests/cost.rs; it is a read over rows whose cost is that of the rows it reads
+seat::protocol_record	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::protocol_of	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::counted_body	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::stalled_recovery_why	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::stalled_recovery	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::stalled_recovery_waits	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::declared_count	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::keeps_counts_why	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::keeps_counts	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::root_reading_why	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::root_reading	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::act_in_force	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::lone_act_in_force	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::content_withhold	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::lifts_of	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::persons_over	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::seat_key	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::seat_ends	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::row_counts	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::affiliation_path_at	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::countersigned	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::recovery_verdict_why	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::recovery_verdict	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::founding_reading	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::founding_entries	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::name_for	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::new	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::for_reader	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::deferral_seat_at	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::key_record_ended	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::own_row	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::seat_lane_ends_ok	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::registered_ends	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::takes_up	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::agent_keys	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::place_reading	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::kinds_at	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::statement_voice_at	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::person_at	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::author_person_at	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::author_revoker_at	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::withdrawal_by_author	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::key_ends_before	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::withdrawal_by_author_kept	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::key_evicted	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::key_evicted_at	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::person_keys	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::nodes_of	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::owners_ever	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::linked_keys	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::person_keys_ever	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::nodes_ever_of	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::device_list_owed	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::next_change_names	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::live_owner	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::live_owner_in	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::live_owner_in_unstated	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::live_binding_in	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::live_binding	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::owner_at_rows	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::owner_at_rows_in	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::one_owner	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::live_binding_at	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::live_holders	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::live_roster	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::owner_confers	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::members_at_row	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::of	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::rule	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::over	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::machine_seated_in	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::persons_of	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::members_at	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::members_in	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::members_in_scopes	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::left_in_past_by	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::left_in_past	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::stay_ended_in_past_by	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::stay_ended_in_past	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::voices	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::answer_keys	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::quorum_standing	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::stands	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::voices_with	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::lift_voices	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::final_by_ack	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::self_roster_ends	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::merge_concludes	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::seat_rule	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::seat_rule_why	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::widening_enabled	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::proposal_state	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::infra_live	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::conclude	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::count_members	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::count_left_by	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::count_left	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::is_founder	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::still_met	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::authority_gate_at	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::roster_change	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::roster_changes	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::roster_removals	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::room_removals	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::vote::room_answer	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::vote::election_counts	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::vote::election_stands	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::vote::election_now	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::vote::election_view_stop	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::vote::room_locked_in	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::vote::election_wiring	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+seat::vote::room_locked_in_full	not benched separately: a read through a Concluded, so its cost is that of layers::conclude and the seat reading over the same rows (tests/cost.rs, a chain of lone admissions); the device list with n changes (CIRISKernel#203) has no generator yet
+session::folded	not benched yet: no generator of its worst case in tests/cost.rs; it is a read over rows whose cost is that of the rows it reads
+standing::owner_of	not benched yet: no generator of its worst case in tests/cost.rs; it is a read over rows whose cost is that of the rows it reads
+standing::answers	not benched yet: no generator of its worst case in tests/cost.rs; it is a read over rows whose cost is that of the rows it reads
+study::read	not benched yet: no generator of its worst case in tests/cost.rs; it is a read over rows whose cost is that of the rows it reads
+trust_rows::edges_of	not benched yet: no generator of its worst case in tests/cost.rs; it is a read over rows whose cost is that of the rows it reads
+trust_rows::standing_why	not benched yet: no generator of its worst case in tests/cost.rs; it is a read over rows whose cost is that of the rows it reads
+trust_rows::standing	not benched yet: no generator of its worst case in tests/cost.rs; it is a read over rows whose cost is that of the rows it reads
+trust_rows::read_licence	not benched yet: no generator of its worst case in tests/cost.rs; it is a read over rows whose cost is that of the rows it reads
+window::unwithdrawn	not benched separately: a read through a Concluded over the window rows; the chain of lone admissions in tests/cost.rs reads window::lone_admission
+window::unwithdrawn_in	not benched separately: a read through a Concluded over the window rows; the chain of lone admissions in tests/cost.rs reads window::lone_admission
+window::rule	not benched separately: a read through a Concluded over the window rows; the chain of lone admissions in tests/cost.rs reads window::lone_admission
+window::rule_why	not benched separately: a read through a Concluded over the window rows; the chain of lone admissions in tests/cost.rs reads window::lone_admission
+window::rule_bound	not benched separately: a read through a Concluded over the window rows; the chain of lone admissions in tests/cost.rs reads window::lone_admission
+window::rule_bound_why	not benched separately: a read through a Concluded over the window rows; the chain of lone admissions in tests/cost.rs reads window::lone_admission
+window::outcome	not benched separately: a read through a Concluded over the window rows; the chain of lone admissions in tests/cost.rs reads window::lone_admission
+window::landing_stands	not benched separately: a read through a Concluded over the window rows; the chain of lone admissions in tests/cost.rs reads window::lone_admission
+window::self_roster_stands	not benched separately: a read through a Concluded over the window rows; the chain of lone admissions in tests/cost.rs reads window::lone_admission
+window::outcome_bound	not benched separately: a read through a Concluded over the window rows; the chain of lone admissions in tests/cost.rs reads window::lone_admission
+window::family_lone_stands	not benched separately: a read through a Concluded over the window rows; the chain of lone admissions in tests/cost.rs reads window::lone_admission
+withdraws::takedowns	not benched yet: no generator of its worst case in tests/cost.rs; it is a read over rows whose cost is that of the rows it reads
+withdraws::taken_down	not benched yet: no generator of its worst case in tests/cost.rs; it is a read over rows whose cost is that of the rows it reads

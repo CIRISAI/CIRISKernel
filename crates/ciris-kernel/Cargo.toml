@@ -42,3 +42,9 @@ path = "tests/base.rs"
 [[test]]
 name = "mls_commit"
 path = "tests/mls_commit.rs"
+
+# the costs of the public functions at growing sizes (criterion 4 of the 1.0 freeze); every test is #[ignore]:
+# cargo test --release --test cost -- --ignored --nocapture
+[[test]]
+name = "cost"
+path = "tests/cost.rs"

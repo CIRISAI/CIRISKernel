@@ -1,0 +1,18 @@
+function	shape	sizes_ms	growth	date	machine
+epoch::grants_owed	n members and n epochs (n squared grant rows), every key asked	10=0.039,30=0.151,100=2.991,300=86.146	3.06	2027-01-02	Linux x86_64, 4 cores
+audience::family_in	a table of n patterns of four segments, 200 names asked (ms for the 200)	10=0.024,100=0.216,1000=2.503,10000=23.529	0.97	2027-01-02	Linux x86_64, 4 cores
+epoch::mints	n members and n epochs (n squared grant rows), every key asked	10=0.008,30=0.054,100=0.695,300=6.982	2.10	2027-01-02	Linux x86_64, 4 cores
+epoch::next_epoch	n members and n epochs (n squared grant rows), every key asked	10=0.003,30=0.005,100=0.058,300=0.720	2.29	2027-01-02	Linux x86_64, 4 cores
+epoch::rotation_due	one mint of n rows, n entitled keys	10=0.000,100=0.000,1000=0.001,10000=0.013	1.17	2027-01-02	Linux x86_64, 4 cores
+owed::occurrences_owed	n devices, n contacts, none held (n squared rows owed)	10=0.014,30=0.085,100=0.948,300=10.198	2.16	2027-01-02	Linux x86_64, 4 cores
+audience::family_in (before issue 116, as kept in this bench)	a table of n patterns of four segments, 200 names asked (ms for the 200)	10=0.245,100=2.474,1000=24.921,10000=205.610	0.92	2027-01-02	Linux x86_64, 4 cores
+audience::family_of	the 200 names of the real table, each asked (ms for all)	1=1.015	-	2027-01-02	Linux x86_64, 4 cores
+session::holder	n claims by n keys	10=0.002,100=0.030,1000=0.746,10000=47.841	1.81	2027-01-02	Linux x86_64, 4 cores
+session::holder (renewals)	one claim renewed n times in a chain	10=0.002,100=0.041,1000=1.321,10000=99.580	1.88	2027-01-02	Linux x86_64, 4 cores
+owed::occurrences_owed (held)	n devices, n contacts, every row held	10=0.022,30=0.989,100=152.187,300=31373.342	4.85	2027-01-02	Linux x86_64, 4 cores
+layers::conclude	a chain of n lone admissions, each removed again	10=1045.973,20=33616.995	5.01	2027-01-02	Linux x86_64, 4 cores
+window::lone_admission	a chain of n lone admissions, each removed again	10=496.640,20=8380.464	4.08	2027-01-02	Linux x86_64, 4 cores
+seat::Seats::holders	a chain of n lone admissions, each removed again	10=362.566,20=6144.850	4.08	2027-01-02	Linux x86_64, 4 cores
+layers::conclude	a chain of n lone admissions	10=250.169,20=7158.575,30=54995.603	5.03	2027-01-02	Linux x86_64, 4 cores
+window::lone_admission	a chain of n lone admissions	10=170.622,20=1872.466,30=9622.691	4.04	2027-01-02	Linux x86_64, 4 cores
+seat::Seats::holders	a chain of n lone admissions	10=69.110,20=971.834,30=4975.039	4.03	2027-01-02	Linux x86_64, 4 cores
