@@ -3987,7 +3987,7 @@ plant 'public rooms: any node serves the room'\''s rows (read_ask_any_node)' src
 plant 'public rooms: a node that holds the row serves it (serve_any_holder)' src/public_rooms.rs '    if owner_of_node.is_some_and(|o| roster.contains(o)) {
         Ok(())' '    if owner_of_node.is_some_and(|o| roster.contains(o)) || _held {
         Ok(())'
-plant 'public rooms: a public row is read by nobody outside its audience (read_public_no_ask)' src/public_rooms.rs 'if reading == Reading::Anyone && in_room(room, row, placed) {' 'if false && reading == Reading::Anyone && in_room(room, row, placed) {'
+plant 'public rooms: a public row is read by nobody outside its audience (read_public_no_ask)' src/public_rooms.rs 'if public && in_room(room, row, placed) {' 'if false && public && in_room(room, row, placed) {'
 plant 'public rooms: a public row is read on ask at any node (read_ask_any_node, may_read)' src/public_rooms.rs 'return if node_serves { Read::OnAsk } else { Read::No(NotRead::NotAMembersNode) };' 'return Read::OnAsk;'
 plant 'public rooms: every row that names the room is the room'\''s (read_every_row)' src/public_rooms.rs 'matches!(placed, Placed::Placed(Placement::TargetedRoom, _)) && row.room() == Some(room)' 'matches!(placed, Placed::Placed(..)) && row.room() == Some(room)'
 plant 'public rooms: only the content and the roster are read on ask (read_content_only)' src/public_rooms.rs 'matches!(placed, Placed::Placed(Placement::TargetedRoom, _)) && row.room() == Some(room)' 'matches!(placed, Placed::Placed(Placement::TargetedRoom, _)) && row.room() == Some(room) && (row.family().starts_with("chat:") || row.family().starts_with("group:"))'
@@ -4036,9 +4036,22 @@ plant 'public rooms: a viewer'\''s frames are relayed (viewer_relayed)' src/publ
         ViewerLeg::Relay => Link::ServedDown,'
 plant 'public rooms: a public room'\''s holding claim is placed at the room'\''s scope (holding_in_room)' src/public_rooms.rs 'placement: if reading == Reading::Anyone { Placement::Commons } else { Placement::TargetedRoom },' 'placement: Placement::TargetedRoom,'
 plant 'public rooms: a holding claim counts from any node (holding_any_node)' src/public_rooms.rs '        counts: holder_owner_on_roster,' '        counts: true,'
-plant 'public rooms: a person with no age entry takes a seat (seat_no_entry_ok)' src/public_rooms.rs '    if reading != Reading::Anyone || own_entries.iter().any(|e| e.adult) {' '    if true {'
-plant 'public rooms: a person'\''s own declaration of adult is not enough (seat_self_unread)' src/public_rooms.rs '    if reading != Reading::Anyone || own_entries.iter().any(|e| e.adult) {' '    if reading != Reading::Anyone || own_entries.iter().any(|e| e.adult && !e.own_declaration) {'
-plant 'public rooms: a room read by its roster asks for the entry too (seat_private_asked)' src/public_rooms.rs '    if reading != Reading::Anyone || own_entries.iter().any(|e| e.adult) {' '    if own_entries.iter().any(|e| e.adult) {'
+plant 'public seat: a person with no entry takes the seat (seat_no_entry_ok)' src/age.rs '    if reading != Reading::Anyone || public_seat_ok(h, f, own).is_ok() {' '    if reading != Reading::Anyone || public_seat_ok(h, f, own).is_ok() || !h.entries.iter().any(|e| &e.subject == own) {'
+plant 'public seat: any adult entry held lets the person in, whatever the reading (seat_any_adult_entry)' src/age.rs '    if reading != Reading::Anyone || public_seat_ok(h, f, own).is_ok() {' '    if reading != Reading::Anyone || public_seat_ok(h, f, own).is_ok() || h.entries.iter().any(|e| &e.subject == own && e.band == Band::Adult) {'
+plant 'public seat: a room read by its roster asks the band too (seat_private_asked)' src/age.rs '    if reading != Reading::Anyone || public_seat_ok(h, f, own).is_ok() {' '    if public_seat_ok(h, f, own).is_ok() {'
+plant 'public seat: no band is read, every person of a public room is in (seat_band_unread)' src/age.rs '    if reading != Reading::Anyone || public_seat_ok(h, f, own).is_ok() {' '    if true {'
+plant 'public rooms: a member'\''s node answers a held row placed elsewhere with not_audience (elsewhere_told_apart)' src/public_rooms.rs '    if receives(audience, asker.key, asker.person, asker.owner) {
+        Read::ByAudience
+    } else {
+        stranger()
+    }' '    if receives(audience, asker.key, asker.person, asker.owner) {
+        Read::ByAudience
+    } else {
+        Read::No(NotRead::NotAudience)
+    }'
+plant 'public rooms: a member'\''s node answers a row it does not hold with not_audience (unheld_told_apart)' src/public_rooms.rs '    let Some((row, placed)) = held else { return stranger() };' '    let Some((row, placed)) = held else { return Read::No(NotRead::NotAudience) };'
+plant 'public rooms: a member'\''s node answers an unplaced row with not_placed (unplaced_told_apart)' src/public_rooms.rs '        return if public { stranger() } else { Read::No(NotRead::NotPlaced) };' '        return Read::No(NotRead::NotPlaced);'
+plant 'public rooms: a node outside the roster answers a request with not_audience (node_told_apart)' src/public_rooms.rs '            (true, false) => NotRead::NotAMembersNode,' '            (true, false) => NotRead::NotAudience,'
 plant 'public rooms: any key publishes a public room'\''s stream (publisher_any)' src/public_rooms.rs '        (Reading::Anyone, false) => Publisher::NotMember,' '        (Reading::Anyone, false) => Publisher::Allowed,'
 plant 'public rooms: a viewer'\''s leaving forces a new key (viewer_leave_rotates)' src/public_rooms.rs '        Leaver::Viewer => reading != Reading::Anyone,' '        Leaver::Viewer => true,'
 plant 'public rooms: a member'\''s removal forces nothing in a public room (member_leave_free)' src/public_rooms.rs '        Leaver::Member => true,' '        Leaver::Member => reading != Reading::Anyone,'
@@ -4115,15 +4128,6 @@ plant 'public door: a room'\''s founders are asked the joiner rule for their fou
 plant 'public door: every room is read as its roster'\''s by the joiner rule (public_consent_unread)' src/seat.rs '    match reads(&record_version(g, true), &[]) {
         Ok(reading) => acceptance_counts(' '    match reads(&record_version(g, true), &[]).map(|_| crate::public_rooms::Reading::Roster) {
         Ok(reading) => acceptance_counts('
-plant 'public door: a room whose record is refused counts every consent (public_consent_refused_counts)' src/seat.rs '        Err(_) => false,
-    }
-}
-
-/// Offer `o` is an admission' '        Err(_) => true,
-    }
-}
-
-/// Offer `o` is an admission'
 plant 'public door: the host'\''s facts of the key are not asked (joiner_any_node)' src/seat.rs 'acceptance_counts(reading, &spec.joiner_nodes(key)) == Acceptance::Counts' 'acceptance_counts(reading, &[crate::public_rooms::JoinerNode { live: true, owner_binding: true, placed: Some(crate::audience::Placement::Commons) }]) == Acceptance::Counts'
 plant 'public door: a founding record that states private seating and a public reading stands (declaration_pair_unread)' src/seat.rs '        declaration(&record_version(r, true), None)' '        Declared::Stands'
 plant 'public door: a later version that states another subkind concludes (declaration_later_unread)' src/seat.rs '        declaration(&record_version(r, false), Some(&record_version(first, true)))' '        Declared::Stands'

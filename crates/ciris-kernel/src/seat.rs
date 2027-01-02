@@ -15730,10 +15730,11 @@ pub enum Refusal {
     /// `membership_reply_conflict`: both a live acceptance and a live decline by the key to one proposal in the
     /// widening's past (a reply its key withdrew in that past is not read).
     ReplyConflict,
-    /// `acceptance_not_counted`: in a public room (its first record states `cohort_subkind: public`) the acceptance is from a key with no
-    /// occurrence on a node with a live federation-scope owner-binding (CC 4.4.3.6; `public_consent`). The text names no token; this one
-    /// is the module's ([`crate::public_rooms::Acceptance::NotCounted`]). Not retryable by the rows of the proposal: the host's facts change it.
-    AcceptanceNotCounted,
+    /// `membership_acceptance_unannounced`: in a public room (its first record states `cohort_subkind: public`) the acceptance is from a key with no
+    /// occurrence on a node with a live federation-scope owner-binding (CC 4.4.3.6; `public_consent`: "An acceptance from any other key is not
+    /// counted"). The acceptance row is KEPT, and never refused: the widening that cites it concludes nothing ([`crate::public_rooms::Acceptance::Unannounced`]).
+    /// Not retryable by the rows of the proposal: the host's facts change it. Formerly `AcceptanceNotCounted`.
+    AcceptanceUnannounced,
 }
 
 impl Refusal {
@@ -15748,7 +15749,7 @@ impl Refusal {
             Refusal::ReplyConflict => "membership_reply_conflict",
             Refusal::AcceptanceWithdrawn => "membership_acceptance_withdrawn",
             Refusal::ProposalExpiryInvalid => "membership_proposal_expiry_invalid",
-            Refusal::AcceptanceNotCounted => crate::public_rooms::Acceptance::NotCounted.as_str(),
+            Refusal::AcceptanceUnannounced => crate::public_rooms::Acceptance::Unannounced.as_str(),
         }
     }
 }
@@ -15973,7 +15974,7 @@ pub(crate) fn admission_over<R: SeatRow, S: CutSpec<R>>(
     }
     // a public room: the joiner's acceptance counts only from an announced key (`public_consent`)
     if !public_consent(spec, &|i: &R::Id| g.idx(i).map(|j| g.row(j)), &obj, a.signer()) {
-        return Err(Refusal::AcceptanceNotCounted);
+        return Err(Refusal::AcceptanceUnannounced);
     }
     Ok(())
 }

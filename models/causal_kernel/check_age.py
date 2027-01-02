@@ -448,10 +448,9 @@ case("seat 10: a guardian's binding stands, their own `adult`: no seat (a ward's
      G12N + [B1, me("sM", "M", "adult", 2)], (seat("M"), NOSEAT), (band("M"), N))
 case("seat 11: a government `adult` with their own `adult` beside it: the seat is open", [gov("g1", "T", "adult", 1), me("s1", "T", "adult", 2)],
      (seat("T"), SEAT), (ask("assured_level", "T"), "government"))
-case("seat 12: the duty seat's bar is not the seat's rule: their own `adult` opens a public seat and lifts no duty bar"
-     " only where an assured `adult` is there (a minor entry held, replaced, still bars)",
+case("seat 12: an assured `adult` over a replaced assured minor entry opens the public seat and lifts the duty bar too",
      [prov("p1", "T", "13_15", 1), prov("p2", "T", "adult", 5), me("s1", "T", "adult", 6)], (seat("T"), SEAT), (bars("T"), F))
-case("seat 13: the two rules differ: a replaced minor entry still bars a duty seat, where a person whose own reading is `adult` takes the public seat",
+case("seat 13: the two rules differ: a replaced own minor entry still bars a duty seat, where the person whose reading is `adult` takes the public seat",
      [me("s1", "T", "13_15", 1), me("s2", "T", "adult", 3)], (seat("T"), SEAT), (bars("T"), T))
 case("what the minor says there is a row the guardian signs", PG, (ask("public_speech_ok", "M", "G1"), T))
 case("the minor's own key does not sign it", PG, (ask("public_speech_ok", "M", "M"), F))

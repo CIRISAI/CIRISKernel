@@ -9993,7 +9993,8 @@ def public_consent(by, obj, key):
     the seat rule asks: the answer is `public_rooms.acceptance_counts`, asked of the room's FIRST record (`by[obj]`: its
     `membership` and `cohort_subkind`; a later version is read by nobody), with the host's facts of the key (JOINER_NODES). A room
     whose first record does not declare it public: every consent counts, as before. MUTATIONS public_consent_unread (the answer
-    is not asked: every consent counts), public_consent_refused_counts (a refused record's consents count)."""
+    is not asked: every consent counts). A refused record's consents counting was a planted break with no case: none can flip
+    (check_public_door.py, FINDINGS), so it is taken out."""
     g = by.get(obj)
     if g is None or "public_consent_unread" in MUT: return True
     import public_rooms as PR
@@ -10001,7 +10002,7 @@ def public_consent(by, obj, key):
     host = JOINER_NODES[-1]
     nodes, W = host(key) if host is not None else ((), {})
     ans = PR.acceptance_counts(rec, (), key, nodes, W)       # True | False | ("refused", token): a refused record is nobody's
-    return ans is True or ("public_consent_refused_counts" in MUT and isinstance(ans, tuple))
+    return ans is True     # a refused record (a tuple) counts nothing; a break that made it count can flip no answer (check_public_door.py, FINDINGS)
 
 
 def admission(r, P, past, k, a):
