@@ -697,3 +697,57 @@ fn a_voice_is_an_agents_where_every_first_record_says_so() {
     let q = Seats::new(&c, &law, &DictCut, None);
     assert!(q.holders("key", &Obj::Row("vB".to_string()), None).contains("rk:b1"));
 }
+
+/// Which keys are a person's, read FOR A READER (CC 3.3.6.4, `READER_KEYS.md`): `seat::person_keys_for` with a reader, and the persons `audience` reads
+/// (`Persons::over_read`), against `check_reader_keys.py` (fixture `reader_keys.json`), the rows as listed and in reverse. With no reader the answer is
+/// `seat::person_keys`'s, the answer of today.
+#[test]
+fn a_persons_keys_read_for_a_reader() {
+    use ciris_kernel::seat::{person_keys_for, Persons, Place};
+    let fx = fixture("reader_keys.json");
+    let law = seat_law(&fx);
+    let (mut cases, mut bad) = (0usize, 0usize);
+    for case in fx.at("cases").arr() {
+        let refs: BTreeMap<String, String> =
+            case.at("refs").obj().iter().map(|(k, v)| (k.clone(), v.s().to_string())).collect();
+        let rows = rows_with_refs(case.at("rows").arr(), &refs);
+        let person = case.at("person").s().to_string();
+        for reversed in [false, true] {
+            let mut rs = rows.clone();
+            if reversed {
+                rs.reverse();
+            }
+            let c = conclude(kept(&rs, |_| true), |p| seat_rule(p, &law, &DictCut, &|_| true), None);
+            for r in case.at("readers").arr() {
+                let reader = r.at("reader").opt_s();
+                let want: BTreeSet<String> = r.at("keys").strs().into_iter().collect();
+                let got = person_keys_for(&c, &law, &DictCut, &person, &Place::Any, reader.as_ref());
+                cases += 1;
+                if got != want {
+                    bad += 1;
+                    eprintln!("{}: reader {reader:?}: {got:?}, model {want:?}", case.at("name").s());
+                }
+                // the persons the audience reads: the voice of each key of the person is the person
+                let pp = Persons::over_read(
+                    &c,
+                    &law,
+                    &DictCut,
+                    None,
+                    ciris_kernel::key_end::none(),
+                    &Place::Any,
+                    reader.as_ref(),
+                );
+                for k in &want {
+                    cases += 1;
+                    if pp.voice(k).as_ref() != Some(&person) && k != &person {
+                        bad += 1;
+                        eprintln!("{}: reader {reader:?}: the voice of {k} is not {person}", case.at("name").s());
+                    }
+                }
+            }
+        }
+    }
+    report("a person's keys read for a reader (check_reader_keys.py)", cases, bad);
+    assert!(cases >= 60);
+    assert_eq!(bad, 0);
+}

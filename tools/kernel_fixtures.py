@@ -179,6 +179,7 @@ Sources (all under models/):
               table, each read in both orders of the claims. tests/session.rs replays it through session::holder.
     owed      causal_kernel/check_owed.py: which epochs a live key is owed and what a person owes (EDGE_PATH.md B53, E52; OWED.md):
               its case tables, each read in both orders. tests/owed.rs replays it through epoch::grants_owed and owed::owed.
+    reader_keys causal_kernel/check_reader_keys.py: which keys are a person's, read for a reader (CC 3.3.6.4; READER_KEYS.md): its cases. tests/key_person.rs replays it through seat::person_keys_for.
     route_row causal_kernel/route_row.py: the route row in force for a node key (CC 3.3.6.2, CC 5.3.4): its case
               table, and (route_row_worlds) every history of up to three rows check_route_row.py builds.
               tests/route.rs replays both through route::in_force.
@@ -269,6 +270,7 @@ GROUP_CHECKS = {
     "family_lone_admit.json": ['check_family_lone_admit'],
     "author_device.json": ['check_author_device'],
     "agent_deputy.json": ['check_agent_deputy'],
+    "reader_keys.json": ['check_reader_keys'],
     "agent_keys.json": ['check_agent_keys_seat', 'check_agent_keys_rooms', 'check_agent_owner_row'],
     "agent_holder.json": ['check_agent_holder'],
     "links.json": ['check_links'],
@@ -1538,6 +1540,14 @@ def agent_holder_cases():
     return out
 
 
+def reader_keys_cases():
+    """check_reader_keys.py's cases: which keys are a person's, read for a reader (seat.person_keys with `reader`)."""
+    import check_reader_keys as RK
+    out = RK.fixture(with_refs)
+    out.update(seat_law_json())
+    return out
+
+
 def author_device_cases():
     """check_author_device.py's worlds: a landing by the author's second device, with and without the link held."""
     import check_author_device as AD
@@ -2543,6 +2553,7 @@ def main():
     dump("family_lone_admit.json", under("family_lone_admit.json", lambda: family_lone_admit_cases()), out)
     dump("author_device.json", under("author_device.json", lambda: author_device_cases()), out)
     dump("agent_deputy.json", under("agent_deputy.json", lambda: agent_deputy_cases()), out)
+    dump("reader_keys.json", under("reader_keys.json", lambda: reader_keys_cases()), out)
     dump("agent_keys.json", under("agent_keys.json", lambda: agent_keys_cases()), out)
     dump("agent_holder.json", under("agent_holder.json", lambda: agent_holder_cases()), out)
     dump("links.json", under("links.json", lambda: links_cases()), out)

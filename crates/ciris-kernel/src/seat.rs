@@ -11760,7 +11760,22 @@ pub fn person_keys<R: SeatRow + crate::key_end::KeyEndRow, S: CutSpec<R>>(
     person: &R::Key,
     place: &Place<R::Id>,
 ) -> BTreeSet<R::Key> {
-    let rows: Vec<&R> = c.cs().iter().map(|&q| c.g.row(q)).collect();
+    person_keys_for(c, law, spec, person, place, None)
+}
+
+/// [`person_keys`] read FOR A READER (CC 3.3.6.4; `READER_KEYS.md`): `reader` is the key of the reader whose acknowledgements read the lists: its own signed rows acknowledge the changes in their
+/// past, and a change void for it by its line ([`reader_void`]) adds no key to a list and removes none. `None`: the lists as the rows alone give them, exactly as [`person_keys`]. The reference is
+/// `seat.person_keys` with `reader`.
+pub fn person_keys_for<R: SeatRow + crate::key_end::KeyEndRow, S: CutSpec<R>>(
+    c: &Concluded<'_, R>,
+    law: &SeatLaw,
+    spec: &S,
+    person: &R::Key,
+    place: &Place<R::Id>,
+    reader: Option<&R::Key>,
+) -> BTreeSet<R::Key> {
+    let void = reader.map(|o| reader_void(c, law, spec, o)).unwrap_or_default();
+    let rows: Vec<&R> = c.cs().iter().map(|&q| c.g.row(q)).filter(|q| !void.contains(q.id())).collect();
     let pp = Persons::over_placed(&rows, law, spec, None, kv_of::<R, _>(spec), place);
     let mut cand: BTreeSet<R::Key> =
         pp.near.rosters.iter().filter(|(_, gs)| gs.contains(person)).map(|(k, _)| k.clone()).collect();
@@ -13014,6 +13029,22 @@ impl<'r, R: SeatRow + 'r> Persons<'r, R> {
         place: &Place<R::Id>,
     ) -> Self {
         Self::over_in(rows, law, spec, obj, kv, None, place)
+    }
+
+    /// [`Persons::over_placed`] read FOR A READER (CC 3.3.6.4): the persons over the concluded rows of `c` less the changes void for reader `reader` by its line ([`reader_void`]); `None`: as
+    /// [`Persons::over_placed`] over every concluded row. What `audience`'s persons for a reader's own surface are built from. The reference is `audience.persons_over` with `reader`.
+    pub fn over_read<'c, S: CutSpec<R>>(
+        c: &'c Concluded<'r, R>,
+        law: &SeatLaw,
+        spec: &S,
+        obj: Option<&ObjOf<R>>,
+        kv: &dyn crate::key_end::KeyView<R::Id, R::Key>,
+        place: &Place<R::Id>,
+        reader: Option<&R::Key>,
+    ) -> Persons<'r, R> {
+        let void = reader.map(|o| reader_void(c, law, spec, o)).unwrap_or_default();
+        let rows: Vec<&'r R> = c.cs().iter().map(|&q| c.g.row(q)).filter(|q| !void.contains(q.id())).collect();
+        Self::over_placed(&rows, law, spec, obj, kv, place)
     }
 
     /// [`Persons::over`], what it reads of `rows` kept in `cache` (it reads `rows` alone: every count over the same past
@@ -14583,6 +14614,30 @@ fn ack_void<R: SeatRow, S: CutSpec<R>>(
     out
 }
 
+/// **The changes void for reader `own` by its line** (CC 3.3.6.4: "A node acknowledges a change of a key roster once it is in force for that node"; a change that names an
+/// earlier head "moves no reader that has acknowledged a later bind"): the reader's own signed rows acknowledge the changes in their past, and a sibling of the line is void for it. The one
+/// reading that [`for_reader`] and [`person_keys_for`] ask. The reference is `seat.reader_void`.
+pub fn reader_void<R: SeatRow, S: CutSpec<R>>(
+    c: &Concluded<'_, R>,
+    law: &SeatLaw,
+    spec: &S,
+    own: &R::Key,
+) -> BTreeSet<R::Id> {
+    let hm = head_map(law, c.cs().iter().map(|&i| c.g.row(i)));
+    line::void_except_p(
+        c,
+        &StrictSeatLine { law, spec, hm: &hm },
+        &|a, b| head_id_in_past(c, &hm, a, b),
+        Some(own),
+        |_| true,
+        |_| false,
+        &|a: usize| ack_void(c, law, spec, a, None),
+    )
+    .into_iter()
+    .map(|i| c.g.row(i).id().clone())
+    .collect()
+}
+
 /// The rows as they conclude for reader `own` (the ruling of 2026-11-27, the reader-line exclusion): the changes
 /// void for it by its line are left out of every counting row's fold and heads, so a count that stands for this
 /// reader and not for a reader with no row concludes, and one refused for it does not (CC 2.7.9: "A reader's own
@@ -14599,21 +14654,7 @@ pub fn for_reader<'a, R: SeatRow, S: CutSpec<R>>(
     own: Option<&R::Key>,
 ) -> (Concluded<'a, R>, BTreeSet<R::Id>) {
     let rv: BTreeSet<R::Id> = match own {
-        Some(own) => {
-            let hm = head_map(law, c.cs().iter().map(|&i| c.g.row(i)));
-            line::void_except_p(
-                c,
-                &StrictSeatLine { law, spec, hm: &hm },
-                &|a, b| head_id_in_past(c, &hm, a, b),
-                Some(own),
-                |_| true,
-                |_| false,
-                &|a: usize| ack_void(c, law, spec, a, None),
-            )
-            .into_iter()
-            .map(|i| c.g.row(i).id().clone())
-            .collect()
-        }
+        Some(own) => reader_void(c, law, spec, own),
         None => BTreeSet::new(),
     };
     let pairs = held_pairs(c);
