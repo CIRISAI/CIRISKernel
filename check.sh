@@ -102,7 +102,7 @@ shard_set models_a \
   tla rchange keyview key_end trustrows election roomkey selfline winrows lean elnow devlinks two fold \
   epoch root keeps polspec cosignend rkvec tassent rootdescent targets retain nextnames keyplane \
   m_admission m_blind m_blob m_claims m_commit m_config m_consent_state m_copy m_erasure m_offered_again m_row_shape m_session m_owed tokenreasons \
-  meshconfig publicrooms publicdoor agebands reftokens relays link filebytes keyplanerules mailbox
+  meshconfig publicrooms publicdoor agebands reftokens relays link filebytes keyplanerules mailbox routeplace
 # (0.20.0 adds meshconfig, publicrooms and agebands here; agebands took about 4 min on the build box, the others are short.)
 # models_b: the old steps took 2637 s on the runner (44 min); the 8 m_* steps are new: on the build box they took 38 s
 # (family_lone_admit), 32 s (key_grant) and under 8 s each for the rest; not yet timed on the runner.
@@ -202,6 +202,7 @@ step "check_conferral_end (an end)"      conferral python3 -I models/causal_kern
 step "check_conferral_content (tips)"    content   python3 -I models/causal_kernel/check_conferral_content.py
 step "check_conferral_two (two records)" two       python3 -I models/causal_kernel/check_conferral_two.py
 step "check_route_row (a node key's route)" route    python3 -I models/causal_kernel/check_route_row.py
+step "check_route_place (which route, placement by placement)" routeplace python3 -I models/causal_kernel/check_route_place.py
 step "check_amendment (an agent's profile)" amend    python3 -I models/causal_kernel/check_amendment.py
 step "check_delegation (a chain)"         deleg     python3 -I models/causal_kernel/check_delegation.py
 step "check_duty_seats (on a member)"     dutyseat  python3 -I models/causal_kernel/check_duty_seats.py

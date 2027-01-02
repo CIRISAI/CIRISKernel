@@ -146,16 +146,22 @@ plant "route: a row known to be older is asked for what lies below it" src/route
 plant "route: a binding without the key's own statement is read"         src/route.rs '&& r.voices().contains(key) && r.of() == Some(key)' '&& r.of() == Some(key)'
 plant "route: only the signer's statement is read (Q4)"                  src/route.rs 'r.voices().contains(key) && r.of()' 'r.signer() == key && r.of()'
 plant "route: the bundle's row for a pinned seat is not read"            src/route.rs 'if let Some(pin) = pinned {' 'if let Some(pin) = pinned.filter(|_| false) {'
-plant "route: a lapsed key's binding is in force"                        src/route.rs 'if key_state != KeyState::Live {' 'if false {'
+plant "route: a lapsed key's binding is in force"                        src/route.rs 'if key_state != KeyState::Live {
+        return Answer::None;
+    }
+    let sc = scan(' 'if false {
+        return Answer::None;
+    }
+    let sc = scan('
 plant "route: a revocation is read as a lapse (Q7)"                      src/route.rs 'if key_state == KeyState::Revoked {' 'if false {'
 plant "route: any withdrawal takes a binding out"                        src/route.rs 'w.concludes() || withdraws::admits(&AsWithdraw(w), &AsWithdraw(*x), past, &who).is_ok()' 'true'
 plant "route: a concluded withdrawal by another key is not read"         src/route.rs 'w.concludes() || withdraws::admits(&AsWithdraw(w), &AsWithdraw(*x), past, &who).is_ok()' 'withdraws::admits(&AsWithdraw(w), &AsWithdraw(*x), past, &who).is_ok()'
-plant "route: a withdrawal takes nothing out"                            src/route.rs '!u.expired() && !gone.contains(u.id())' '!u.expired()'
-plant "route: a binding past its end is in force"                        src/route.rs '!u.expired() && !gone.contains(u.id())' '!gone.contains(u.id())'
+plant "route: a withdrawal takes nothing out"                            src/route.rs 'if gone.contains(u.id()) {' 'if false {'
+plant "route: a binding past its end is in force"                        src/route.rs 'if u.expired() {' 'if false {'
 plant "route: a binding in another's past only through other rows stands" src/route.rs 'past.in_past(u.id(), v.id())' 'Ok(false)'
 plant "route: a withdrawn or ended binding replaces nothing"             src/route.rs 'filter(|v| v.id() != u.id())' 'filter(|v| v.id() != u.id() && !v.expired() && !gone.contains(v.id()))'
 plant "route: a contest is settled by the least id"                      src/route.rs 'if unreplaced.len() > 1 {' 'if unreplaced.len() > 2 {'
-plant "route: a past that cannot tell is read as no"                     src/route.rs 'Err(i) => need = need.or(Some(i)),' 'Err(_) => {}'
+plant "route: a past that cannot tell is read as no"                     src/route.rs 'need = need.or(Some(i.clone()));' 'let _ = i.clone();'
 plant "route: an eviction ends nothing"                                  src/route.rs 'filter(|e| e.kind() == Kind::Evicts && e.of() == Some(key))' 'filter(|e| e.kind() == Kind::Evicts && e.of() == Some(key) && false)'
 plant "route: a binding concurrent with an eviction stands"              src/route.rs 'Ok(true) => continue,' 'Ok(true) => continue, Ok(false) if behind(past, b, e) != Ok(true) => continue,'
 plant "route: an eviction ends a binding that has it in its past"        src/route.rs 'let reach = if fin && under_pair { Ok(false) } else { behind(past, e, b) };' 'let reach = if fin && under_pair { Ok(false) } else { behind(past, e, b).map(|_| false) };'
@@ -4698,6 +4704,25 @@ plant "committer duty: a withdrawal answered is named again" src/mls.rs '       
 plant "committer duty: a KeyPackage that is not served is named" src/mls.rs '                && key_package_served(c, law, spec, who, room, plan.commits, r.id())' '                && true'
 plant "committer duty: a withdrawal by a key that did not sign the vouch is named" src/mls.rs ' || !withdrawals(c, vi, who).contains(&w) {' ' || false {'
 plant "committer duty: the withdrawals are not in the past the leaves are read in" src/mls.rs '    let named: Vec<R::Id> = plan.names.iter().chain(cites.iter()).cloned().collect();' '    let named: Vec<R::Id> = plan.names.to_vec();'
+
+# which route is in force placement by placement, and what a reader dials (ROUTE_PLACEMENT.md): one plant for each rule, caught by tests/route
+plant 'route placement: the rows of every placement are read together' src/route.rs '|| r.placement() == Some(place)).collect();' '|| true).collect();'
+plant 'route placement: a name at another placement replaces' src/route.rs 'binds(r, self.key) && r.placement() == Some(self.place)' 'binds(r, self.key)'
+plant 'route placement: a supersession at another placement replaces nothing' src/route.rs 'r.placement().is_some_and(|p| p != place)' 'false'
+plant 'route placement: a head not held is not waited for' src/route.rs 'if Some(n) != target {' 'if false {'
+plant 'route placement: a target not held is waited for' src/route.rs 'if Some(n) != target {' 'if true {'
+plant 'route placement: the earliest stated instant is tried first' src/route.rs 'b.at.cmp(&a.at).then_with' 'a.at.cmp(&b.at).then_with'
+plant 'route placement: rows that state other keys beside the destination are one candidate' src/route.rs 'r.beside().iter().cloned().collect());' 'BTreeSet::new());'
+plant 'route placement: an undecided placement holds back the candidates of another' src/route.rs '            Answer::InForce(i) => Some(i),' '            Answer::InForce(i) if placements(rows, key).iter().all(|q| !matches!(in_force_at(rows, key, key_state, q), Answer::Undecided(_) | Answer::Contested(_))) => Some(i),'
+plant 'route placement: a route may be tried where another is in force' src/route.rs '|| !candidates(rows, key, key_state, None, past).is_empty() {' '|| false {'
+plant 'route placement: a row an eviction may end is tried' src/route.rs '&& !sc.maybe.contains_key(i)' '&& true'
+plant 'route placement: a row known to be replaced is tried' src/route.rs 'matches!(st, Stand::Left | Stand::Unknown(_))' 'matches!(st, Stand::Left | Stand::Unknown(_) | Stand::Replaced)'
+plant 'route placement: every placement may be tried' src/route.rs 'if !matches!(in_force_at(rows, key, key_state, &p), Answer::Undecided(_) | Answer::Contested(_)) {' 'if false {'
+plant 'route placement: a row that states no placement is read at every placement' src/route.rs '!binds(*r, key) || r.placement() == Some(place)' '!binds(*r, key) || r.placement().is_none_or(|p| p == place)'
+plant 'route placement: a seat has no candidate' src/route.rs 'Answer::Pinned(i) => group(rows, &[i]),' 'Answer::Pinned(_) => Vec::new(),'
+plant 'route placement: a revoked key has a route at a placement' src/route.rs 'pub fn in_force_at<R: RouteRow>(rows: &[&R], key: &R::Key, key_state: KeyState, place: &str) -> Answer<R::Id> {
+    if key_state != KeyState::Live {' 'pub fn in_force_at<R: RouteRow>(rows: &[&R], key: &R::Key, key_state: KeyState, place: &str) -> Answer<R::Id> {
+    if false {'
 
 if [ "$n" -eq 1 ]; then
   echo "ciris-kernel plants: $caught of $total caught"
