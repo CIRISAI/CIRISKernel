@@ -9,6 +9,8 @@ The world: P has three devices p1 (the first), p1b and p1c (S1, a1b, a1c); a rem
 of a community, or a family of one) and the room's rows are signed by p1. A removal that "names nothing" has none of the room's rows in its past and
 none in `trusted_through`. Q, R and T are keys of no list.
 
+The single reading is read by the entry points alone (Seats(S), Seats(S, own=..): `roster`), as the crate reads it, and every case answers alike with it read in every Seats (`seat.SINGLE_GATE`).
+
 Each case is a hand-written answer, read in the order given, in reverse and in seeded orders of arrival: one answer each.
 
     python3 -I check_single_act.py      exit 1 on any difference
@@ -214,6 +216,12 @@ def main():
         want = [a[-1] if a[0] == "seat" else a[2] for a in asks]
         got = answers(rows, asks, own)
         if got != want: problems.append("%s: got %s, expected %s" % (name, got, want))
+        # the single reading is read by the entry points alone (as the crate reads it, Seats::new and Seats::for_reader): an inner reading, a Seats built inside another reading
+        # (roster=False), reads none, and the answers are alike with it read in every Seats (ST.SINGLE_GATE)
+        ST.SINGLE_GATE[0] = False
+        try: everywhere = answers(rows, asks, own)
+        finally: ST.SINGLE_GATE[0] = True
+        if everywhere != got: problems.append("%s: read in every Seats the answers are %s, at the entry points alone %s" % (name, everywhere, got))
         for p in orders(rows):
             n_orders += 1
             if answers([rows[0]] + list(p), asks, own, arrive=True) != got:
