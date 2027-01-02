@@ -143,11 +143,40 @@ def layer_problems():
     return out, n
 
 
+# ---- Part 5: a rule that reads a named row THROUGH THE PAST reads less once the name is no parent (CC 2.7.3: "not in the past of the row that
+# names it, whether the reader holds it or not"). What an end of a key reaches (seat.end_reaches_in, R3 of PERSONS_AND_DEVICES.md) is the rows in
+# the end's past, and the rows it names in `trusted_through` with what is in THEIR past. A trusted content row's earlier version is in its past
+# only where the row names it as a parent: a row type that states `content_prev` states that it is not, and the end then reaches the tip alone.
+# "A producer names beside it the rows behind it that it holds good" (rc26). (name, rows, end, row asked, reached)
+T1 = R("t1", "note")
+REACH = [
+    ("an end holds a tip good: the tip is reached", [T1, R("t", "note", ("t1",)), R("e", "revoke", ("t",), tt=("t",), key="k")], "e", "t", True),
+    ("the tip's earlier version, named as a parent (no content facts stated): reached through the tip's past",
+     [T1, R("t", "note", ("t1",)), R("e", "revoke", ("t",), tt=("t",), key="k")], "e", "t1", True),
+    ("the tip's earlier version, named under prev on a content row: not in the tip's past, so not reached",
+     [T1, R("t", "note", ("t1",), content_prev=("t1",)), R("e", "revoke", ("t",), tt=("t",), key="k")], "e", "t1", False),
+    ("the same, with the earlier version named by the end itself: reached",
+     [T1, R("t", "note", ("t1",), content_prev=("t1",)), R("e", "revoke", ("t", "t1"), tt=("t", "t1"), key="k")], "e", "t1", True),
+]
+
+
+def reach_problems():
+    out = []
+    for name, rows, e, rid, want in REACH:
+        by = {r["id"]: r for r in rows}
+        past = lambda a, b: a in CK.ancestors(by, b)
+        got = ST.end_reaches_in(by, past, by[e], rid, by[e]["tt"])
+        if got != want:
+            out.append("%s: reached %r, expected %r" % (name, got, want))
+    return out, len(REACH)
+
+
 def problems():
     a, n1 = naming_problems()
     b, n2 = case_problems()
     c, n3 = layer_problems()
-    return a + b + c, n1 + n2 + n3
+    d, n4 = reach_problems()
+    return a + b + c + d, n1 + n2 + n3 + n4
 
 
 def fixture():
@@ -169,7 +198,7 @@ def main():
         for p in plants:
             mut.add(p)
             try:
-                hit = naming_problems()[0] + case_problems()[0]
+                hit = naming_problems()[0] + case_problems()[0] + reach_problems()[0]
             finally:
                 mut.discard(p)
             print("plant %-28s %s" % (p, "changes a case" if hit else "NOT CAUGHT"))

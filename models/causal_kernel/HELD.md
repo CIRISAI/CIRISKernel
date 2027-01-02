@@ -51,6 +51,24 @@ The crate's function was narrower than the text it is pinned to from the day it 
 
 A host says a content row by stating `content_prev` or `replies_to`; it states them on no other row.
 
+## What reads differently on rows already stored
+
+- **A host that states nothing new.** A removal from a room's seat (an unseat of a scope other than `self` or `key`), a resignation, and a revocation of a key by its owner, each naming a row only under `refs.trusted_through` that the host does not hold, waited before and are kept now. Where the host holds that row, it is no longer in the removal's past; what the removal holds good is read by its name.
+- **A host that states the new facts.** A reply or a reaction no longer waits for the message it answers, a revised file for its earlier version, a wide occurrence for its head, a `keeps` row for its tips; and none of these is in the row's past.
+- **No row that was kept starts to wait**, with one exception the text decides: an end that names one row both under `refs.trusted_through` and under `refs.also.cites`. `cites` on a row that is no held row is a parent, so the row is waited for. Before, the crate read it as a reference.
+
+## Rules that read a named row through the past
+
+"A row named only under one of these five is not in the past of the row that names it, whether the reader holds it or not." Each rule that reads a content row's predecessor or the message it answers was looked up in the model and the crate:
+
+| rule | how it reads the row | once the name is no parent |
+|---|---|---|
+| the content fold of a room, what the tips hold good (`content::answers`: `held_good`; CC 3.1.3.2) | by name: it follows `ContentRow::prev` over the rows held, and drops a predecessor not held | the same answer |
+| the head of a file's revisions (`content::revision_head`, `revision.py`) | by name: the rows that name each other under `prev`; a `prev` not held makes the ANSWER wait, which is the rule's own wait and no wait of the row | the same answer |
+| a withdrawal's standing and reach (`withdraws`) | the target and the heads, which are parents; no predecessor and no answered message | the same answer |
+| what an end of a key reaches (`seat.end_reaches_in`, the crate's `seat::end_reaches`; CC 2.4.1.1: "a row it names in `trusted_through` with that row's past") | through the past of each row the end holds good | it reads less: an earlier version of a trusted content row is reached only where the end names it too. The text decides it ("a producer names beside it the rows behind it that it holds good", rc26), so the rule is not changed; `check_held_answer.py` part 5 pins the four cases |
+| a reply or a reaction | no rule of the crate or the model reads the message a content row answers | nothing to change |
+
 ## Is this row kept
 
 `held::kept_of(row, lookup, bound)` (model `held_answer.kept_of`): over the rows a host has stored (`lookup` gives a stored row by id), walking parents only (`ciris_kernel::parents`):
@@ -63,4 +81,4 @@ It is `held::Held::holds` for a store that keeps no bit of its own: over the sam
 
 ## Cases (`check_held_answer.py`)
 
-Each of the five namings alone (no parent), each with a second role that makes it a parent again, a row that is no content row naming a predecessor (a parent), and two scenes of a store: a file row F that names a held row C where C names a row M not stored (F waits on M); a revised file whose earlier version (`prev`) is not stored (it does not wait).
+Each of the five namings alone (no parent), each with a second role that makes it a parent again, the same role on a row of another kind (a parent), a row that is no content row naming a predecessor (a parent), the bound, a ring of names, what an end reaches through a tip's past, and two scenes of a store: a file row F that names a held row C where C names a row M not stored (F waits on M); a revised file whose earlier version (`prev`) is not stored (it does not wait).

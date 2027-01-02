@@ -172,10 +172,11 @@ pub trait Row {
     fn signer(&self) -> &Self::Key;
     /// Whether `id`, one of [`names`](Row::names), is a PARENT of this row: a row that must be held before this one is
     /// read, and in its past. Default: every id it names. On the wire `names` carries every id a row names under any
-    /// role, flattened; for a change of a device list or a voice's list, an id that is only there as a row the end
-    /// holds good (`trusted_through`) or a row a waiting row cites is no parent and is not waited for. A row type that
-    /// reads those fields implements this with [`window::is_parent_of`]; the layers, [`Held`](held::Held) and
-    /// [`HeldView`](held_view::HeldView) all read the parents through [`parents`].
+    /// role, flattened; an id named only under one of the five namings that make no row wait (CC 2.7.3: a content row's
+    /// `prev`, `further_prev` and `answers`, the `trusted_through` of an end or a `keeps` row, the `cites` of a held row, a
+    /// wide occurrence's `head`) is no parent and is not waited for. One function decides it, [`naming::is_parent`]; a row
+    /// type that reads the fields of a window row implements this with [`window::is_parent_of`], which asks it. The layers,
+    /// [`Held`](held::Held), [`HeldView`](held_view::HeldView) and [`held::kept_of`] all read the parents through [`parents`].
     fn is_parent(&self, _id: &Self::Id) -> bool {
         true
     }

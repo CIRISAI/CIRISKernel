@@ -127,8 +127,40 @@ def election_reads(path):
     return bad
 
 
+def parent_reads(sources):
+    """Whether a name is a parent of the row that names it is decided in one place (HELD.md; CC 2.7.3): window.naming_is_parent. `sources`: file name ->
+    text. A problem for each place that decides it beside: a second rule handed to the layers (`PARENTS_RULE = ` anything but window's `parents_of`),
+    a `parents_of` that does not ask `naming_is_parent`, and a function other than `naming_is_parent` that reads the table of the five namings."""
+    bad = []
+    for f, text in sorted(sources.items()):
+        tree = ast.parse(text)
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Assign) and any(isinstance(t, (ast.Name, ast.Attribute)) and getattr(t, "id", getattr(t, "attr", None)) == "PARENTS_RULE"
+                                                    for t in node.targets):
+                v = node.value
+                ok = (isinstance(v, ast.Constant) and v.value is None) or (f == "window.py" and isinstance(v, ast.Name) and v.id == "parents_of")
+                if not ok: bad.append("%s:%d sets the rule of parents itself: window.parents_of is the one" % (f, node.lineno))
+        inner = {id(y) for x in ast.walk(tree) if isinstance(x, ast.FunctionDef) and x.name == "naming_is_parent" for y in ast.walk(x)}
+        for fn in [x for x in ast.walk(tree) if isinstance(x, ast.FunctionDef) and (id(x) not in inner or x.name == "naming_is_parent")]:
+            names = {x.id for x in ast.walk(fn) if isinstance(x, ast.Name)} | {x.attr for x in ast.walk(fn) if isinstance(x, ast.Attribute)}
+            if fn.name == "parents_of" and "naming_is_parent" not in names:
+                bad.append("%s:%d parents_of does not ask naming_is_parent" % (f, fn.lineno))
+            if "EXEMPT" in names and fn.name != "naming_is_parent" and any(isinstance(x, ast.FunctionDef) and x.name == "naming_is_parent" for x in ast.walk(tree)):
+                bad.append("%s:%d %s reads the table of the five namings: ask naming_is_parent" % (f, fn.lineno, fn.name))
+    return bad
+
+
+PARENT_CONTROL = {"window.py": "EXEMPT = {}\ndef naming_is_parent(k, r): return EXEMPT\ndef parents_of(r): return [n for n in r['names'] if n not in r.get('tt', ())]\n"
+                               "def mine(r): return EXEMPT.get('prev')\n",
+                  "other.py": "import causal_kernel as CK\nCK.PARENTS_RULE = lambda r: r['names']\n"}
+
+
 def main():
     bad, seen, n = election_reads(os.path.join(HERE, "seat.py")), set(), 0
+    srcs = {f: open(os.path.join(HERE, f), encoding="utf-8").read() for f in sorted(os.listdir(HERE)) if f.endswith(".py")}
+    bad += parent_reads(srcs)
+    if "naming_is_parent" not in srcs.get("window.py", ""): bad.append("window.py has no naming_is_parent: the rule of parents is not found")
+    if len(parent_reads(PARENT_CONTROL)) != 3: bad.append("the guard of the rule of parents does not find its control: %r" % parent_reads(PARENT_CONTROL))
     used = set()
     for f in FILES:
         p = os.path.join(HERE, f)
