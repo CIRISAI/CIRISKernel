@@ -2304,14 +2304,38 @@ plant "session: a claim not yet begun holds" src/session.rs '        if now >= u
 plant "session: a superseded claim stays live after its successor begins" src/session.rs '        let ended = concluded.iter().any(|(s, _)| s.supersedes() == Some(r.id()) && now >= s.claimed_at());' '        let ended = false;'
 plant "session: the highest key wins a tie of places" src/session.rs '            Some((p, b)) => (place, r.signer()) < (p, b.signer()),' '            Some((p, b)) => place < p || (place == p && r.signer() > b.signer()),'
 
+# 0.17.0: a Commit of a leaf that has ended (tests/mls_commit.rs, mls_ended.json)
+plant "mls ended: the ends are not read (as shipped up to 0.16.0)" src/mls.rs '        if !self.touched(base, i) {' '        if true {'
+plant "mls ended: an end in the Commit's own past makes it stale too" src/mls.rs 'ends.into_iter().filter(|&e| !c.g.in_past(e, i)).collect()' 'ends'
+plant "mls ended: a stale Commit realises the end of another leaf" src/mls.rs '            .filter(|(_, l)| l.is_empty())' '            .filter(|(_, _)| true)'
+plant "mls ended: a stale Commit falls though nobody has realised the end" src/mls.rs 'let done: BTreeSet<usize> = realises.values().flatten().copied().collect();' 'let done: BTreeSet<usize> = all.clone();'
+plant "mls ended: settled asks a realiser of every end the Commit lacks" src/mls.rs 'is_some_and(|a| !a.is_disjoint(&lacks[i]))' 'is_some_and(|a| !lacks[i].is_empty() && lacks[i].is_subset(a))'
+plant "mls ended: a Commit of a call realises the end in the room's group" src/mls.rs '        (r.head().iter().filter_map(of).collect(), r.commit_mls().map(|m| m.gen), r.commit_call())' '        (r.head().iter().filter_map(of).collect(), r.commit_mls().map(|m| m.gen), None)'
+plant "mls ended: a removal or resignation is no end of a leaf" src/mls.rs '        if !unseats.is_empty() {' '        if false {'
+plant "mls ended: the removal of a device's key is no end of its leaf" src/mls.rs 'let mut out: BTreeSet<usize> = seat::key_evictions(c, self.law, self.spec, d).into_iter().collect();' 'let mut out: BTreeSet<usize> = BTreeSet::new();'
+plant "mls ended: the revocation of a device's key is no end of its leaf" src/mls.rs '        out.extend(seat::key_revocations(c, d));' ''
+plant "mls ended: the withdrawal of a vouch is no end of its leaf" src/mls.rs '                out.extend(withdrawals(c, v, self.who));' ''
+plant "mls ended: a withdrawal of the vouch for another room is an end here" src/mls.rs 'if r.is_leaf_vouch() && r.signer() == d && r.vouch_room().as_ref() == Some(room) {' 'if r.is_leaf_vouch() && r.signer() == d {'
+plant "mls ended: a Commit that names its own sender's end and no return stands" src/mls.rs '            if !own && below[&i]' '            if (own || !own) && below[&i]'
+plant "mls ended: the sender's seat is read at the head the Commit names" src/mls.rs '        let roster = seat::live_roster(&sub, self.law, self.spec, self.room);' '        let roster = seat::members_at_row(c, self.law, self.spec, r.id(), self.room).unwrap_or_default();'
+plant "mls ended: what is built on a Commit that is out stands" src/mls.rs 'if below[&i].iter().all(|n| next.contains(n)) && (lacks' 'if (lacks'
+plant "mls ended: what is built on a waiting Commit stands" src/mls.rs '                w.extend(waits.get(n).into_iter().flatten().copied());' '                let _ = n;'
+plant "mls ended: a waiting Commit is a head" src/mls.rs '                    tips.insert(id.clone(), e);
+                    (Ok(false), only)' '                    tips.insert(id.clone(), e);
+                    (Ok(true), only)'
+plant "mls ended: every waiting Commit is a tip" src/mls.rs 'is_some_and(|i| !named.contains(&i))' 'is_some_and(|i| named.contains(&i) || true)'
+plant "mls ended: a waiting Commit says it does not stand" src/mls.rs '            Some(w) => Err(CommitWait::Unrealised(w.iter().map(|&e| self.c.g.row(e).id().clone()).collect())),' '            Some(_) => Ok(false),'
+plant "mls ended: the line of a reader's start is read on below it" src/mls.rs '        if base.only_start(r.id()) {' '        if false {'
+plant "mls ended: an ask is answered by a Commit that is out" src/mls.rs 'filter(|&q| ended.stands(&mut base, c.g.row(q).id()) == Ok(true)).collect();' 'filter(|&q| base.stands(c.g.row(q).id()) == Ok(true)).collect();'
+
 # 0.6.11: the MLS Commit readings (tests/mls_commit.rs)
 plant "mls commit: a Commit stands without realising a removal concluded in its head's past" src/mls.rs '.map(|at| tree.iter().all(|k| at.contains(k)))' '.map(|_| tree.iter().all(|_| true))'
 plant "mls commit: a held end of a device's key fells the Commits before it" src/mls.rs 'if link_person(c, vc, law, spec, v, d).as_ref() != Some(m)' 'if seat::author_person_at(vc, v, law, spec, d).as_ref() != Some(m)'
 plant "mls commit: an end of a device's key in the Commit's past unread" src/mls.rs 'vc.g.in_past(q, v) || in_c(q)' 'vc.g.in_past(q, v)'
 plant "mls commit: a Commit stands on Commits it names that do not" src/mls.rs 'let subs: Vec<Result<bool, R::Id>> = names.iter().map(|n| self.stands(n)).collect();' 'let subs: Vec<Result<bool, R::Id>> = names.iter().map(|n| self.stands(n).map(|_| true)).collect();'
 plant "mls commit: a deciding Commit shadows only its prev" src/mls.rs 'shadowed.extend(r.commit_prev().into_iter().chain(r.commit_further_prev()));' 'shadowed.extend(r.commit_prev());'
-plant "mls commit: a call key from a held Commit that does not stand" src/mls.rs 'Stands::new(c, law, spec, who, room).stands(commit).map_err(Wait)' 'Stands::new(c, law, spec, who, room).stands(commit).map(|_| true).map_err(Wait)'
-plant "mls commit: a KeyPackage is spent by a Commit that does not stand" src/mls.rs '        if matches!(st.stands(id), Ok(true)) {' '        if st.stands(id).is_ok() {'
+plant "mls commit: a call key from a held Commit that does not stand" src/mls.rs 'Ended::new(c, law, spec, who, room).stands(&mut Stands::new(c, law, spec, who, room), commit)' 'Ended::new(c, law, spec, who, room).stands(&mut Stands::new(c, law, spec, who, room), commit).map(|_| true)'
+plant "mls commit: a KeyPackage is spent by a Commit that does not stand" src/mls.rs '        if ended.stands(&mut st, id) == Ok(true) {' '        if ended.stands(&mut st, id).is_ok() {'
 plant "mls commit: a fork keeps one branch" src/mls.rs '        _ => CommitHead::Fork(heads),' '        _ => CommitHead::One(heads.pop_first().expect("a head")),'
 plant "mls commit: a Commit waiting on a name is no wait where none stands" src/mls.rs '            Some(w) => CommitHead::Waits(w),' '            Some(_) => CommitHead::Empty,'
 plant "mls commit: one Commit waiting on a name blocks the head" src/mls.rs '    if up.is_empty() {' '    if up.is_empty() || !waits.is_empty() {'
@@ -3665,7 +3689,7 @@ plant 'lock: a conferral beside a newer counted change is a candidate (conferral
                     && qi != ci
                     && !g_.in_past(qi, ci)'
 # a reader's start (0.12.2; CC 5.1)
-plant "mls decided against: a Commit whose chain holds a refused tree decides" src/mls.rs 'st.loose(c.g.row(x).id()) == Ok(true))' 'st.loose(c.g.row(x).id()).is_ok())'
+plant "mls decided against: a Commit whose chain holds a refused tree decides" src/mls.rs 'ended.stands(&mut Loose(&mut *st), c.g.row(x).id()) == Ok(true))' 'ended.stands(&mut Loose(&mut *st), c.g.row(x).id()).is_ok())'
 plant "mls decided against: a stated tree is not read for the reader that holds no other" src/mls.rs 'None if loose => Ok(true),' '_ if loose => Ok(true),'
 plant "mls decided against: a Commit stating no head stands for the reader that holds no tree" src/mls.rs '        if r.head().is_empty() {
             return Ok(false);

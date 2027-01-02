@@ -73,6 +73,8 @@ Sources (all under models/):
               (`the_joiner_reads_from_its_welcome`) through mls::welcome_counts, branch_standing_from, commit_head_from and
               commit_delta_from. Part 9 (kernel 0.12.2 and 0.12.3, "decided against", DECIDED_AGAINST.md) is in the same file: "starts" holds the cases whose
               answer is the set `welcome_starts` returns (132 cases: the second form, a founder, a joiner, one person with devices, a private room, an agent, a resignation); "growth" holds the same question over 10, 100 and 400 Commits and 20 members, whose Commit reads tests/mls_commit.rs counts; its standing and heads cases are in "standing" and "heads".
+    mls_ended causal_kernel/check_mls_ended.py (kernel 0.17.0): a Commit of a leaf that has ended (MLS_ENDED_LEAF.md). tests/mls_commit.rs replays it
+              (`a_commit_of_a_leaf_that_has_ended`) through mls::branch_standing(_from), commit_head(_from), welcome_starts and key_package_spent_by.
     consent_state causal_kernel/check_consent_state.py: a party's stance toward a target, the per-party boundary fold (CC 3.3.1): granted,
               revoked, none, ended, and the rows each rests on. tests/consent_state.rs replays it through consent_state::stance_fold and stance_fold_with_basis; "joint" and "scopes": the joint reading (C1.1) and the scope rule (C1.3), consent_state::joint and scope_covers; "read": the consent read, a row's party is the person its signer speaks for at that row (C1.8), consent_state::consent_read.
     agent_consent causal_kernel/check_agent_consent.py: does an agent act in a room under its owner's trace consent (CC 4.5.4, CC 3.3.1): a row
@@ -285,6 +287,7 @@ GROUP_CHECKS = {
     "mls_m2.json": ['check_commit'],
     "mls_m11.json": ['check_commit'],
     "mls_m13.json": ['check_commit'],
+    "mls_ended.json": ['check_mls_ended'],
     "location.json": ['check_location'],
     "moderation.json": ['check_moderation', 'check_reports'],
     "accord_halt.json": ['check_accord_halt'],
@@ -2003,9 +2006,18 @@ def mls_m13_cases():
     import check_commit as MCC
     assert not MCC.m13_problems()
     assert not MCC.da_problems()
-    out = MCC.fixture_m13(with_refs)
+    import mls_ended
+    out = MCC.fixture_m13(with_refs, mls_ended)
     out["law"] = key_person_cases()["law"]
     return out
+
+
+def mls_ended_cases():
+    """check_mls_ended.py's cases (kernel 0.17.0, MLS_ENDED_LEAF.md): a Commit of a leaf that has ended. Per Commit its verdict; the head, the tips of
+    the lines that wait with their ends, the reader's starts, what each KeyPackage is spent by."""
+    import check_mls_ended as MCE
+    assert not MCE.over_rows()
+    return {"cases": MCE.fixture(with_refs), "law": key_person_cases()["law"]}
 
 
 def window_person_cases():
@@ -2454,6 +2466,7 @@ def main():
     dump("mls_m2.json", under("mls_m2.json", lambda: mls_m2_cases()), out)
     dump("mls_m11.json", under("mls_m11.json", lambda: mls_m11_cases()), out)
     dump("mls_m13.json", under("mls_m13.json", lambda: mls_m13_cases()), out)
+    dump("mls_ended.json", under("mls_ended.json", lambda: mls_ended_cases()), out)
 
 
     dump("location.json", under("location.json", lambda: location_cases()), out)

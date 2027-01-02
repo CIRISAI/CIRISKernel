@@ -2465,7 +2465,19 @@ yours (see above) and you gather the Commits of a group.
   `author_revoker_at`. Call `seat::person_at` for a COUNT over persons: it keeps its head-wise rule 4 (an eviction
   concurrent with the row cuts the key only for a row that has every head the eviction names in its past); counts are
   unchanged.
-- **`mls::branch_standing(&c, &law, &spec, &who, &room, &commit) -> Result<bool, Wait<Id>>`**: the Commit STANDS where every
+- **A Commit of a leaf that has ended (0.17.0, CC 5.1; `models/causal_kernel/MLS_ENDED_LEAF.md`).** `branch_standing(_from)` answers `Err(CommitWait::Row(id))` or
+  `Err(CommitWait::Unrealised(ends))`, and `commit_head(_from)` a `GroupHead { head, waiting }`. What a host does with each:
+  - `Row(id)`: fetch the row. It is always said first.
+  - `Unrealised(ends)`: a sender on that line has ended and nobody has committed the end. Fetch nothing. Keep the key in use and stay on the line; derive no new key from
+    it. A member's device commits on the tip in `waiting`, with those rows in the Commit's past (`refs.also.cites`) and the leaf out of the tree; then the line stands.
+  - **Read `waiting` before you extend `head`.** Where C2 waits on top of C1, `head` is `One(C1)`: a Commit on C1 leaves the line everybody is on. Each device goes on from where its own state is.
+  - A device that sits at an older Commit lets the devices on the waiting tip go first, and commits at its own place only after a pause.
+  - `Ok(false)` for a line a device sits on, while it still holds its seat: it first realises on that line an end it owes, and only then asks to be added again.
+  - A Welcome: throw it away only on `Ok(false)` of `branch_standing_from`, never on `Unrealised`. A joiner added by a member in good standing goes in at once, whatever waits
+    beneath, and may realise the end itself; one added by the ended device waits.
+  - Give every roster and key row, every vouch and every withdrawal you hold, as before: an end you leave out is not read, and the Commit stands.
+  - Where every leaf that could commit has ended nothing is realised: the room needs a successor group.
+- **`mls::branch_standing(&c, &law, &spec, &who, &room, &commit) -> Result<bool, CommitWait<Id>>`**: the Commit STANDS where every
   row it cites (head, prev, further_prev) is held, every Commit it names stands, it states a head and a tree, and its tree
   holds no leaf that is not a leaf at its roster head (`mls::members_for_commit` of the Commit, new in 0.6.12: `members_at`,
   except that the vouches are the rows HELD in `c`, not only those in the Commit's past, and (0.6.21, M11'') an END of
@@ -2475,7 +2487,7 @@ yours (see above) and you gather the Commits of a group.
   unchanged for the Add row): it realises every removal concluded in
   its head's past (a seat ended, a resignation, a revoked device, a lapsed or withdrawn vouch). **Derive a call key only
   from a standing branch.** A standing Commit need not be a head. A row that is not a Commit does not stand.
-- **`mls::commit_head(&c, &law, &spec, &who, &room, &commits) -> CommitHead<Id>`**: over the Commit ids you name, the standing
+- **`mls::commit_head(&c, &law, &spec, &who, &room, &commits) -> GroupHead<Id>`** (its `head`; `waiting` above): over the Commit ids you name, the standing
   Commits that no standing Commit names in `prev` or `further_prev`: `Empty` (none stands and none waits; the first epoch is
   the head), `One(id)`, `Fork(set)` (two Commits on one predecessor are both branches until a later Commit names both),
   `Waits(id)` (the least missing id: none stands and at least one waits). **A Commit with an unheld name (head, prev,
@@ -2493,6 +2505,8 @@ yours (see above) and you gather the Commits of a group.
   Y that such a Welcome cites is another's and is acknowledged by a row the reader signed. Otherwise (a member added again to a call it took
   part in) give the whole set: an ask is one for the room, and the newest heads and a key's newest rows are read over every group. Where the
   answer is a wait, the row it names may be another of the missing ones.
+  0.17.0: the same rule word for word, for `CommitWait`, `GroupHead::waiting` and the `_from` readings too (`check_call_groups.py`). An end is the room's and is always given; what
+  realises it is a Commit of the group asked about.
 - **`mls::commit_delta(&c, &law, &spec, &who, &room, &commit) -> Result<Delta, Wait<Id>>`**: `delta` from the Commit it extends
   (`prev`; none is the empty group) to the Commit; a Commit that does not stand has one too; `Wait` on that Commit's own unheld names. A node holding a key under the
   epoch of the earlier Commit refuses it while `removes` is not empty.
