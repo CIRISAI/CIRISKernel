@@ -48,6 +48,11 @@ Planted breaks (MUT), each must fail check_mls_door.py:
     cites_unread          the withdrawals are not named
     cites_answered        a withdrawal already answered is named again
     withdrawal_unchecked  a withdrawal by any signer is named
+    asked_leaf_kept       the old leaf of a device that asked stays where a later vouch of the device covers it
+    fresh_vouch_unread    a KeyPackage is fresh whatever vouch its leaf key stands under
+    fresh_vouch_not_in_force  a KeyPackage under a vouch that is held but not in force is fresh
+    fresh_vouch_other_device  a KeyPackage under a vouch of another device is fresh
+    seat_end_is_ended     a vouch whose member holds no seat is named `leaf_vouch_ended` (the reading before door 4)
 """
 import os
 import sys
@@ -101,7 +106,12 @@ def vouch_door(S, room, vouch, leaf_is_entry, presentation_ok, t=None, commit=No
             sub, V, at, is_commit = M._sub(S, commit), S, S.by[commit].get("asserted_at"), True
             if "vouch_in_past_only" in MUT: V = sub
         vs = [q for q in V.Cs if q["kind"] == "leaf_vouch" and q.get("room") == r.get("room")]
-        for w in M._refusals(sub, room, roster, at, V, is_commit, vs)[vouch]:
+        if "seat_end_is_ended" in MUT: M.MUT.add("seat_end_is_ended")
+        try:
+            ways = M._refusals(sub, room, roster, at, V, is_commit, vs)[vouch]
+        finally:
+            M.MUT.discard("seat_end_is_ended")
+        for w in ways:
             if w == M.ABSENT and "absent_unread" not in MUT: why.add(ABSENT)
             elif w in (M.LAPSED, M.ENDED) and "ended_unread" not in MUT: why.add(ENDED)
             elif w == M.NOT_BY_MEMBER and "member_unread" not in MUT: why.add(NOT_BY_MEMBER)
@@ -170,14 +180,75 @@ def device_duty(S, room, me, applied, seated, host_asks, cannot_follow):
             if "wait_unread" not in MUT: out.add(("wait", c, lack[0]))
         else:
             out.add(("go", c))
+    lines = "line_rows_unread" not in MUT and cannot_follow_line(S, ctx, applied)
     open_ = [a for a in M._asks(S, room, me) if S.by[a]["kind"] == "leaf_withdraw" and not M._ask_answered(S, ctx, a)]
     for a in open_: out.add(("asked", a))
     if (seated or "ask_unseated" in MUT) and (not open_ or "ask_twice" in MUT):
         if "removed_unread" not in MUT and any(_took_out(S, x, me) for x in applied):
             out.add(("ask", "removed"))
         if host_asks: out.add(("ask", "host"))
-        if cannot_follow: out.add(("ask", "line"))
+        if cannot_follow or lines: out.add(("ask", "line"))
     return sorted(out)
+
+
+def cannot_follow_line(S, ctx, applied):
+    """Door 2 (derived by the Constitution's session, 2027-01-02, CIRISConstitution#338; the steward may overturn it, #328): the rows show that a device
+    cannot follow its group's line where a Commit that stands names under `refs.further_prev` a Commit the device applied, or one with it in its chain,
+    and under `refs.prev` one the device did not apply and that does not have it in its chain. (A chain is by `refs.prev` and `refs.further_prev`.)
+    The other ways a device cannot follow (lost state, a message it cannot open) are no rows: there the host states `cannot_follow`.
+    MUTATIONS line_rows_unread (the host's fact alone), line_prev_applied_ok (a `prev` the device applied is enough), line_further_own_only (the
+    further Commit must itself be applied, its chain is not read), line_prev_chain_unread (a `prev` that has an applied Commit in its chain counts),
+    line_any_commit (a Commit that does not stand counts)."""
+    applied = set(applied)
+    pool = ctx.commits if "line_any_commit" in MUT else [r for r in ctx.commits if r["id"] in ctx.standing]
+    for x in sorted(pool, key=lambda r: r["id"]):
+        p = x.get("prev")
+        if p is None or not x.get("further"):
+            continue
+        if "line_further_own_only" in MUT:
+            hit = any(f in applied for f in x["further"])
+        else:
+            hit = any(M._chain(S, f) & applied for f in x["further"])
+        if not hit:
+            continue
+        chain = {p} if "line_prev_chain_unread" in MUT else M._chain(S, p)
+        if "line_prev_applied_ok" in MUT:
+            ok = not ((chain - {p}) & applied)
+        else:
+            ok = p not in applied and not (chain & applied)
+        if ok:
+            return True
+    return False
+
+
+def welcome_over_group(S, room, me, welcome, applied):
+    """Door 1 (derived by the Constitution's session, 2027-01-02, CIRISConstitution#338; the steward may overturn it, #328): whether a device that holds a
+    group applies a Welcome's group and so gives up the one it holds. The rule is the four cases of "A reader's start" and no other: exactly where the
+    Welcome's Commit is a start for the device (`welcome_starts`, read with the ends of the senders' leaves; no second reading of a start). A member a
+    Welcome names without its asking reads the group as it did. Answers, asked of a held Welcome `welcome`:
+        ("applies", c)   the Commit is a start, every row it names is held, and the device has not applied it: apply its group, give up the one held
+        ("wait", c, id)  it is a start and names a row that is not held (the least): the device waits to apply; the Welcome is not refused
+        ("applied", c)   it is a start the device already applied
+        ("keeps",)       it is no start for the device: the device reads the group it holds as it did
+    MUTATIONS welcome_always (every counting Welcome is applied), welcome_never (no Welcome is), welcome_named_applies (a Welcome that names the device
+    without its asking is a start)."""
+    w = S.by.get(welcome)
+    if w is None or w["kind"] != "welcome" or w.get("cites") not in S.by:
+        return ("keeps",)
+    c = w["cites"]
+    starts = set(M.welcome_starts(S, room, frozenset(me), ends=E.Ended))
+    if "welcome_never" in MUT:
+        starts = set()
+    if "welcome_always" in MUT and M.welcome_counts(S, room, welcome) is True:
+        starts.add(c)
+    if "welcome_named_applies" in MUT and not isinstance(M._welcome_devices(S, room, welcome), tuple) and set(M._welcome_devices(S, room, welcome)) & set(me):
+        starts.add(c)
+    if c not in starts:
+        return ("keeps",)
+    if c in set(applied):
+        return ("applied", c)
+    lack = sorted(n for n in M._names(S.by[c]) if not M._held(S, n))
+    return ("wait", c, lack[0]) if lack else ("applies", c)
 
 
 def _took_out(S, commit, me):
@@ -202,7 +273,7 @@ def committer_duty(S, room, me, heads, names, t, tree, commits, suite):
     The Commit's instant is `t`, its roster heads `heads`, the rows it names `names`; `commits`: the Commits the KeyPackages are read among."""
     persons, agents = M.seated_before(S, room, heads, names)
     if persons == "wait": return ("wait", agents)
-    asked, cites = {}, []
+    asked, cites, withdrawn = {}, [], {}
     for w in sorted(q["id"] for q in S.Cs if q["kind"] == "leaf_withdraw"):
         v = S.by.get(S.by[w].get("target"))
         if v is None or v["kind"] != "leaf_vouch" or v.get("room") != room: continue
@@ -212,9 +283,11 @@ def committer_duty(S, room, me, heads, names, t, tree, commits, suite):
         if "cites_answered" not in MUT and M._ask_answered(S, M._ArmsCtx(S, room, {d}, E.Ended), w): continue
         cites.append(w)
         asked.setdefault(d, [])
+        withdrawn.setdefault(d, set()).add(v["id"])
     for d in asked:
         asked[d] = sorted(k["id"] for k in S.Cs if k["kind"] == "key_package" and k["signer"] == d and k.get("suite") == suite
-                          and ("adds_any_package" in MUT or M.key_package_served(S, room, commits, k["id"])))
+                          and ("adds_any_package" in MUT or M.key_package_served(S, room, commits, k["id"]))
+                          and _fresh(S, room, d, k, heads, names, cites, t, withdrawn[d]))
     if "adds_unread" in MUT: asked = {}
     if "cites_unread" in MUT: cites = []
     if "removes_all_held" in MUT: M.MUT.add("vouch_end_held_whole")
@@ -223,19 +296,50 @@ def committer_duty(S, room, me, heads, names, t, tree, commits, suite):
     finally:
         M.MUT.discard("vouch_end_held_whole")
     if isinstance(seen, tuple): return seen
-    removes = [] if "removes_unread" in MUT else sorted(set(tree) - set(seen))
+    gone = set(tree) - set(seen)
+    # the old leaf of a device that asked is removed in the one Commit that names its withdrawal (CC 5.1), whatever vouch it may since have
+    # (MUTATION asked_leaf_kept: a leaf that a later vouch of its device covers stays)
+    if "asked_leaf_kept" not in MUT: gone |= set(tree) & set(asked)
+    removes = [] if "removes_unread" in MUT else sorted(gone)
     return {"own": _own(S, room, me, heads, tuple(names) + tuple(cites), t), "removes": removes, "adds": {d: asked[d] for d in sorted(asked)}, "cites": sorted(cites)}
 
 
-def _own(S, room, me, heads, names, t):
-    """The duty of the device's own leaf: "commit", "update" or "none" (see committer_duty)."""
+def _ways(S, room, heads, names, t):
+    """The vouches of the room and the ways each is not in force at the Commit's instant `t`, over the past of the rows the Commit names."""
     ids = tuple(heads) + tuple(names)
     under = set(ids).union(*(S.anc[i] for i in ids if i in S.anc)) if ids else set()
     P = [q for q in S.Cs if q["id"] in under]
     sub = M.CK.State(P, {q["id"]: True for q in P})
     roster = ST.roster_at_heads(S, P, room, tuple(heads))
     vs = [q for q in S.Cs if q["kind"] == "leaf_vouch" and q.get("room") == room]
-    why = M._refusals(sub, room, roster, t, S, True, vs)
+    return vs, M._refusals(sub, room, roster, t, S, True, vs)
+
+
+def _fresh(S, room, d, k, heads, names, cites, t, withdrawn):
+    """Door 5 (derived by the Constitution's session, 2027-01-02, CIRISConstitution#338; the steward may overturn it, #328): a KeyPackage of the device is
+    fresh where it is held, served (so no Commit has spent it) and of the Commit's suite (read by the caller), and its leaf key stands under a vouch in
+    force that is not the one withdrawn. The vouch its leaf key stands under is the host's fact `vouch` of the KeyPackage row; it is a vouch of the device
+    itself for this room, in force at the Commit's instant over the past of the rows the Commit names (with the KeyPackage). There is no wait for one.
+    MUTATIONS fresh_vouch_unread (no vouch is asked), fresh_vouch_not_in_force (a vouch that is held is enough), fresh_vouch_other_device (a vouch of
+    another device)."""
+    if "fresh_vouch_unread" in MUT:
+        return True
+    v = S.by.get(k.get("vouch"))
+    if v is None or v["kind"] != "leaf_vouch" or v.get("room") != room:
+        return False
+    if v["signer"] != d and "fresh_vouch_other_device" not in MUT:
+        return False
+    if v["id"] in withdrawn:
+        return False
+    if "fresh_vouch_not_in_force" in MUT:
+        return True
+    vs, why = _ways(S, room, heads, tuple(names) + tuple(cites) + (k["id"],), t)
+    return v["id"] in why and not why[v["id"]]
+
+
+def _own(S, room, me, heads, names, t):
+    """The duty of the device's own leaf: "commit", "update" or "none" (see committer_duty)."""
+    vs, why = _ways(S, room, heads, names, t)
     mine = [why[q["id"]] for q in vs if q["signer"] == me]
     if any(not w for w in mine): return "commit"
     if "own_any" in MUT and mine: return "update"

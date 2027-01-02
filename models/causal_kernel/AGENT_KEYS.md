@@ -54,6 +54,12 @@ An agent is named by its first key, `A`. Its owner `O` adds a further key `K` by
     itself: its first key may be ended while its added keys go on. This asks about the rows held now, never about one row.
 12. **K11 In a room that seats identities** a seat, a consent or a removal that names `A` reaches every key that signs as `A`. A removed agent speaks
     on through no other key. In a private room each room key of an agent is a voice of its own, admitted and removed by itself.
+    **The consent of an agent is read for the agent a row's signer signs as at the row, never for the signing key** (CC 3.3.6, "What the key signs is the agent's wherever a rule
+    asks whose a row is, and the key needs no owner-binding of its own"): `agent_consent.signs_as` asks `agent_counts`, and the seat, the owner, the grants, the revocations and the
+    removal that `acts_under` reads are the agent's, on the seated path and as a deputy's. Where an added key signs, the agent's owner at the row is `agent_owner_at_row` (the binding
+    that stands in the row's own past: K5). A key that is no added key at the row is read as itself. Checked by `check_agent_consent.py` (the added key's cases beside the first key's,
+    `consent_by_signer`) and `check_agent_keys_rooms.py` (the deputy cases; the seat-layer cases again with the consent not asked, so that the consent does not mask a break of that layer).
+    The plant `first_key_end_unread` (an end of the first key is not read for the binding) is caught by the duty cases whose binding is signed by the owner and cosigned by the first key (`obo`, as CC 2.6.1.4 writes it): where the first key itself signs the binding its statement is the signature, read once, so no case of that form can separate the plant.
 13. **K12 An added key is an agent's** wherever a rule asks for the kind: in no count, no voter, no owner, no founder.
 
 ## Cases the check must hold

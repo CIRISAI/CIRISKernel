@@ -119,11 +119,11 @@ fn read(extra: &[String], at: &str, counted: &[(&str, &str)], key_only: bool) ->
     let pp = Persons::over(&all, &law, &spec, None, &kv);
     let i = c.g.idx(&at.to_string()).expect("the row asked at");
     let got = Got {
-        keys: person_keys(&c, &law, &spec, &"G".to_string()),
+        keys: person_keys(&c, &law, &spec, &"G".to_string(), &ciris_kernel::seat::Place::Any),
         voice_d: pp.voice(&"D".to_string()),
         voice_g: pp.voice(&"G".to_string()),
-        at_d: person_at(&c, i, &law, &spec, &"D".to_string()),
-        at_g: person_at(&c, i, &law, &spec, &"G".to_string()),
+        at_d: person_at(&c, i, &law, &spec, &"D".to_string(), &ciris_kernel::seat::Place::Any),
+        at_g: person_at(&c, i, &law, &spec, &"G".to_string(), &ciris_kernel::seat::Place::Any),
         counts: counted.iter().map(|(r, k)| kv.counts(&r.to_string(), &k.to_string())).collect(),
     };
     let concl = rs.iter().map(|r| (r.id.clone(), c.g.idx(&r.id).is_some_and(|j| c.concluded(j)))).collect();

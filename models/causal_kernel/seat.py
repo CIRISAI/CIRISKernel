@@ -304,6 +304,34 @@ KINDS = {"member": "community", "duty": "community", "holder": "accord", "self":
 SELF_KINDS = ("self", "voice")
 
 
+# THE PLACE A LIST IS READ IN (ONE_LIST.md, CIRISKernel#230). A list's place is its founding record's `room` (a voice's: the one private
+# room), and OUTSIDE (None) where it has none (a self's). A reading in a place reads the lists placed there and no others; a reading with
+# no place (ANY, the default of every caller and scene that existed before) reads every list of a key together, as before. A count over a
+# private room reads the place of that room (count_persons); every other count reads OUTSIDE.
+class _AnyPlace:
+    def __repr__(self): return "ANY"
+ANY = _AnyPlace()
+PLACE = [ANY]
+
+
+@contextlib.contextmanager
+def in_place(place):
+    """Read in `place` (a private room's id, None for outside every private room; ANY: every list, as before)."""
+    PLACE.append(place)
+    try: yield
+    finally: PLACE.pop()
+
+
+def list_place(g):
+    """The place of the list founded by record g: the room a voice's founding record names, None (outside) for a self's."""
+    return g.get("room") if KINDS.get(g.get("scope")) == "voice" else None
+
+
+def in_this_place(g):
+    """Whether the list founded by g is read in the place being read (every list where no place is)."""
+    return PLACE[-1] is ANY or "place_unread" in MUT or list_place(g) == PLACE[-1]
+
+
 def kind_of(by, obj, is_key=False):
     """The kind of obj: `self` for a key object; else, for a founding row, its scope read through KINDS, a community
     where KINDS names none (the binding reaches every room, whatever scope founds it); None for an object with no
@@ -3316,7 +3344,7 @@ def lock_class(r, by=None):
 def _how():
     """How a reading reads who signed a row, as part of a memo's key: made inside a reading of held rows, which reads each act by its own past alone (_DEEP), or
     with links held beside the rows (LINKS: the memo's value keeps them, so that no id is used again)."""
-    return bool(_DEEP[0]), id(LINKS[-1]) if LINKS[-1] else None, _SEAT_END_BUSY[0]       # (a reading made while a seat end's landing is read has no duty end in it)
+    return bool(_DEEP[0]), id(LINKS[-1]) if LINKS[-1] else None, _SEAT_END_BUSY[0], PLACE[-1]       # (a reading made while a seat end's landing is read has no duty end in it)
 
 
 def _pm(tag, P, f, extra=()):
@@ -3332,13 +3360,30 @@ def _pm(tag, P, f, extra=()):
 _UNTAKEN = [frozenset()]      # the rows the reader's roster does not take: S'' roster_void for every reader, the reader's void
 
 
-def taken(rows):
-    """The rows the reader's roster TAKES (the ruling on r93 and r103: every `counted`, `end` and `holds` is as the roster
-    takes it, never as concluded): rows less the roster's own S'' void (for every reader, None too), the reader's line void
-    and the seat ends behind its line. (A switch that read the rows as concluded is taken out, #220: over 1208 election readings of
-    check_election, check_election_close and check_reader_alike, every reader, no call dropped a row, and a lock read over a
-    reader's void is no world any check builds. Searched, not proved.)"""
+def _void_of(P):
+    """The changes over the rooms of P that are void by their own past, alike for every reader: S'' over the rows P (void_changes: self-forked, and built on a void
+    change unless rescued), for each room a counted act is over, as if one row had them all in its past. None of a reader's line is read: the reader's void and ends
+    are `_RVOID` and `_RENDS`, which `_alike` empties."""
+    def f():
+        out = set()
+        for obj in sorted({r["obj"] for r in P if CP.is_counted_act(r, r.get("obj"))}, key=str):
+            out |= void_changes({"id": ("roster", obj), "obj": obj, "kind": "roster"}, P)
+        return frozenset(out)
+    return _pm("voidp", P, f)
+
+
+def taken(rows, place=None):
+    """THE ONE SET of changes an election's answer is read over (CC 4.5.13, "One result on every node"): the rows the reader's roster TAKES (the ruling on r93
+    and r103: every `counted`, `end` and `holds` is as the roster takes it, never as concluded): the concluded rows less the changes void by their own past, which
+    every reader has alike (`_void_of`, S''), and less nothing of a reader's line. `election_now` (its heads, its seating rows, its id, its set, its cites),
+    `election_id`, the lock (`no_duty_holder`) and the seats' own reading of an acceptance (`acceptance_view`) all ask it; a row of an election's answer read over
+    the concluded rows directly reads a change that the seats set aside (CIRISKernel#245: a winner told to name a change the seats set aside, an acceptance
+    that counts and seats nobody, a room that reads as not locked with no holder). MUTATIONS now_over_concluded, id_over_concluded, view_over_concluded, early_over_concluded (the lock reads `seats_of(taken(P))`, whose own seats drop the same changes, so that place alone has no break that changes an answer): that
+    place reads the concluded rows. (A switch that read the rows as concluded, for every place at once, was taken out, #220.)"""
+    if ((place == "now" and "now_over_concluded" in MUT) or (place == "id" and "id_over_concluded" in MUT) or (place == "view" and "view_over_concluded" in MUT)
+            or (place == "early" and "early_over_concluded" in MUT)): return list(rows)
     out = _UNTAKEN[-1] | _RVOID[-1] | _RENDS[-1]
+    if "taken_void_unread" not in MUT: out = out | _void_of(rows)
     return [q for q in rows if q["id"] not in out]
 
 
@@ -3404,6 +3449,7 @@ def election_id(P, past, obj):
     """The id of room obj's election read in the causal past P of the row that names it: ("election", obj, tips), the tips
     the latest seating rows (those in no other seating row's causal past) in order of id, () where the room was never
     seated (the roster's genesis). None where P holds no community obj. MUTATION id_all_rows: every row moves it."""
+    P = taken(P, "id")
     def f():
         by = {q["id"]: q for q in P}
         if kind_of(by, obj) != "community": return None
@@ -3499,7 +3545,7 @@ def no_duty_holder(P, obj, by=None):
         # a sharper sufficient condition, with no seats built: a duty holder of the founding, no agent, whose seat no row of the past can have
         # ended, still holds, whoever else has left (MUTATION shortcut_off: the full reading only, to compare the two on every world)
         if "shortcut_off" not in MUT and _holder_untouched(P, g, ag): return False
-        Q = seats_of(taken(P))
+        Q = seats_of(taken(P, "lock"))
         hold = Q.holders("duty", obj) - Q.holders(AGENT, obj)
         if "laydown_by_removed_vacates" in MUT and any(q["kind"] == "withdraw" and q.get("scope") for q in P): hold = set()   # MUTATION: any lay-down, a removed key's too, empties the room
         if "agent_holder_counted" not in MUT: hold = hold - Q.placed("duty", obj, "agent")   # MUTATION: a duty seat that is an agent's place holds the duty
@@ -3821,6 +3867,7 @@ def acceptance_view(a, P, past):
     The rules (ELECTION.md R*): its id read in its own past; the room locked there; no standing acceptance of its election
     in that past; its set exactly the ballots, withdrawals, declines and resignations of the election in that past; the
     electorate the persons of the roster at its head less the resigned; the floor min(2, electorate)."""
+    P = taken(P, "view")            # the acceptance's own past, less the changes void by it (`taken`)
     def f():
         by = {q["id"]: q for q in P}
         obj, E = a.get("obj"), a.get("of")
@@ -3931,7 +3978,7 @@ def _valid_acceptance(a, rows, past):
     if early and "early_reader_unread" not in MUT:
         # the electorate for the early close is also read from the newest heads among the rows the reader holds: a person of
         # that roster the acceptance's head leaves out must have a counted ballot in its set too (else its landing is needed)
-        rn = _np(rows)
+        rn = _np(taken(rows, "early"))            # the changes the room's roster takes (`taken`), as the answer reads them
         chg = [q for q in rn if change(q, obj, by)]
         hs = tuple(sorted(q["id"] for q in chg if not any(past(q["id"], x["id"]) for x in chg if x is not q))) or (obj,)
         mem = members_at(rn, past, obj, hs, "member") - members_at(rn, past, obj, hs, AGENT)
@@ -4012,7 +4059,7 @@ def election_now(S, obj):
     It is read alike for every reader (CC 4.5.13 "One result on every node"). MUTATIONS now_ends_unnamed, now_accepts_unnamed, now_ends_in_set,
     now_passed_unread, now_passed_unnamed, now_floor_unread."""
     with _alike():
-        P = list(S.Cs)
+        P = taken(list(S.Cs), "now")            # the changes the room's roster takes for every reader (`taken`): the one set
         by = {q["id"]: q for q in P}
         past = lambda a, b: a in S.anc.get(b, ())
         if kind_of(by, obj) != "community": return "none", "no_community"
@@ -6604,7 +6651,7 @@ def rosters_of(P, k, keep=lambda g: True):
     # acknowledged, CC 3.3.6.4 and CC 2.7.9) adds no key to the roster it reads (MUTATION reader_void_roster_unread: it does)
     if _RVOID[-1] and "reader_void_roster_unread" not in MUT: P = [q for q in P if q["id"] not in _RVOID[-1]]
     by = {q["id"]: q for q in P}
-    selves = [g for g in P if g["kind"] == "offer" and g.get("obj") == g["id"]
+    selves = [g for g in P if g["kind"] == "offer" and g.get("obj") == g["id"] and in_this_place(g)
               and (kind_of(by, g["id"]) in SELF_KINDS or "person_any_kind" in MUT)]   # MUTATION person_any_kind: any group
     # one self roster per identity (G1, as ruled): a reader's roster for an identity is the founding its LINE takes up
     # (reader_rivals: the other foundings, and every row over them, conclude nothing for that reader, so they are not
@@ -6641,7 +6688,7 @@ def machine_placed(P, k):
     key of the list's person."""
     by = {q["id"]: q for q in P}
     Q = seats_of(P)
-    on = [g for g in P if g["kind"] == "offer" and g.get("obj") == g["id"] and kind_of(by, g["id"]) in SELF_KINDS
+    on = [g for g in P if g["kind"] == "offer" and g.get("obj") == g["id"] and kind_of(by, g["id"]) in SELF_KINDS and in_this_place(g)
           and k in Q.holders(g["scope"], g["id"])]
     return bool(on) and all(_list_kinds(Q, g, k) for g in on)
 
@@ -6662,7 +6709,7 @@ def person_in(P, k, keep=lambda g: True):
     return None
 
 
-def person_of(S, rid, k):
+def person_of(S, rid, k, place=ANY):
     """The person key k is at row rid, as a function of rows (ruled on CIRISConstitution#224), with no instant: the
     self roster (an object of kind `self`: a person's own key roster, or a voice's room keys in a private room) where,
     in the row's own past, k is the genesis key (it signed the founding record) or was seated by a counted addition
@@ -6677,8 +6724,9 @@ def person_of(S, rid, k):
     anc = S.anc[rid]
     P = [q for q in S.Cs if q["id"] in anc]
     # MUTATION counts_take_author_end: the party of a counted voice reads the authored-row ends too (M10.10)
-    return person_in(P, k, keep=lambda g: not evicted_from(S, rid, g, k)
-                     and not ("counts_take_author_end" in MUT and author_unreached(S, rid, k)))
+    with in_place(place):
+        return person_in(P, k, keep=lambda g: not evicted_from(S, rid, g, k)
+                         and not ("counts_take_author_end" in MUT and author_unreached(S, rid, k)))
 
 
 def key_evictions(S, k):
@@ -6814,7 +6862,7 @@ def lists_naming(P, k):
     """The persons whose lists of keys name key k in a row of P, landed or not: the key itself for a founding record of its own, and the first key of each list that an
     addition of k is about. The cheap test before a list is read (lists_hold_two, lists_at_row)."""
     by = {q["id"]: q for q in P}
-    selfs = {q["id"] for q in P if q["kind"] == "offer" and q.get("obj") == q["id"] and kind_of(by, q["id"]) in SELF_KINDS}
+    selfs = {q["id"] for q in P if q["kind"] == "offer" and q.get("obj") == q["id"] and kind_of(by, q["id"]) in SELF_KINDS and in_this_place(q)}
     return {k for g in selfs if by[g]["signer"] == k} | {
         by[q["obj"]]["signer"] for q in P if q["kind"] in ("offer", "open") and q.get("obj") in selfs and k in (q.get("to") or ())}
 
@@ -7201,7 +7249,7 @@ def rep_of(P, k, member=False, room=None, near=None, named=None, seat=None, act=
     if LINKS[-1]:                                                 # inside a rule: the device links the reader holds (R3)
         P = _with_links(P, k)
     # (the key records the reader holds beside P are part of the question: a machine's key is typed by them, machine_key)
-    key = (frozenset(id(q) for q in P), k, member, seat, frozenset(MUT), frozenset(_KE.MUT), _RVOID[-1], id(AGENT_HELD[-1]), frozenset(_AK.MUT))
+    key = (frozenset(id(q) for q in P), k, member, seat, frozenset(MUT), frozenset(_KE.MUT), _RVOID[-1], id(AGENT_HELD[-1]), frozenset(_AK.MUT), PLACE[-1])
     if key not in _PERSON_IN:
         if len(_PERSON_IN) > 4096: _PERSON_IN.clear()       # a bounded memo: each act reads its own set (act_rows), so the keys never repeat
         # (what the persons are built from reads no links: a lone removal in force and two tips beside it ask who is a person again, over the same rows, and
@@ -7224,7 +7272,7 @@ def rep_of(P, k, member=False, room=None, near=None, named=None, seat=None, act=
     # itself stays nobody's. `named`: the author the row names (`author`, the wire's `iss`): a row that names somebody else than its signer signs as is kept and is nobody's
     # (KEY_IN_ROOM.md 2a, rule 1; MUTATION named_author_unread). By which lists that is read: lists_at_row
     if room is not None and (not member or "seated_key_own_seat" in MUT) and x != k and (
-            x is not None or (len(persons_named(P, k)) > 1 and not key_record_ended(P, k))) and machine_here(P, P_in if near is None else near, room, k): x = k
+            x is not None or (not _ELSEWHERE_BUSY and not (PLACE[-1] is not ANY and elsewhere(P, k)) and len(_named_anywhere(P, k)) > 1 and not key_record_ended(P, k))) and machine_here(P, P_in if near is None else near, room, k): x = k
     elif room is not None and not member:
         L, named = lists_at_row(P, P_in if near is None else near, k, named, act)
         if len(L) < len(P): x = _past_rep(L, k)
@@ -7275,8 +7323,13 @@ def founded_self(P, k):
     MUTATION voice_founder_unread: a self roster's founding only, the reading of 0.5.0)."""
     by = {q["id"]: q for q in P}
     kinds = ("self",) if "voice_founder_unread" in MUT else SELF_KINDS
-    return any(g["kind"] == "offer" and g.get("obj") == g["id"] and g["signer"] == k and kind_of(by, g["id"]) in kinds
+    return any(g["kind"] == "offer" and g.get("obj") == g["id"] and g["signer"] == k and kind_of(by, g["id"]) in kinds and in_this_place(g)
                for g in P)
+
+
+def _named_anywhere(P, k):
+    """persons_named over every list together (the reading the machine test below has always used: whether two persons' lists hold the key, wherever they are placed)."""
+    with in_place(ANY): return persons_named(P, k)
 
 
 def persons_named(P, k):
@@ -7315,6 +7368,22 @@ def _member_rep(P, k, room=None):
         names = _names_listed(rows, k)
         if names: return names[0] if len(names) == 1 else k
     return k
+
+
+_ELSEWHERE_BUSY = []
+
+
+def elsewhere(P, k):
+    """Key k has a list or a founding record of its own in a place other than the one being read, and none in this one: no standing here
+    (CC 3.1.3.2: "the key has standing in that room only"). Never where no place is read."""
+    if PLACE[-1] is ANY or "place_unread" in MUT or "elsewhere_unread" in MUT or _ELSEWHERE_BUSY: return False
+    # (the lists are read from the seats of the rows, and a count inside that build asks again, over the same rows, without end: inside it a key is
+    # read as its own, as before. The crate's guard is the same, a reading that is busy.)
+    _ELSEWHERE_BUSY.append(True)
+    try:
+        with in_place(ANY):
+            return bool(rosters_of(P, k)) or founded_self(P, k)
+    finally: _ELSEWHERE_BUSY.pop()
 
 
 def seat_person(S, rec, machines=()):
@@ -7371,7 +7440,10 @@ def _rep(P, k):
     # a genesis key its own roster evicted is no voice of its person (G33: an eviction ends a key AS THE PERSON'S;
     # the person is its identity, and only a live key of its roster speaks for it). Its own rows read as a bare key's,
     # and the identity the room seats is no voice of it (MUTATION evicted_genesis_speaks)
-    if not names: return None if founded_self(P, k) and "evicted_genesis_speaks" not in MUT else k
+    if not names:
+        # a key whose records are all in OTHER places has no standing in this one (ONE_LIST.md 4, 5: asked, and nobody's is the reading built)
+        if elsewhere(P, k): return None
+        return None if founded_self(P, k) and "evicted_genesis_speaks" not in MUT else k
     if len(names) > 1 and "person_first" not in MUT: return None   # a key of two persons (two genesis keys)
     g = names[0] if "genesis_unread" not in MUT else person_key(P, names[0])
     # the name outlives a revoked genesis key as it outlives an evicted one (CC 3.3.6.4: "Nothing is reserved to the
@@ -7705,8 +7777,10 @@ def persons_of(vs, base, P, obj=None, room=None, near=None, nears=None, less=fro
     return own_key_each((x, v) for x, v in pairs if x is not None and x not in less)
 
 
-def person_keys(S, person):
-    """A person's live keys over the concluded set S, with no instant: the inverse of persons_of. The keys of the self
+def person_keys(S, person, place=ANY):
+    """A person's live keys over the concluded set S, with no instant: the inverse of persons_of. `place`: the place read (ONE_LIST.md): the
+    lists placed there alone, a private room's id or None for outside every private room; where none is given, every list of the person
+    together, as before (every caller before the page reads so; a caller that answers for a room passes its place). The keys of the self
     rosters founded by the person's genesis key `person` (Seats.holders over each in its own scope, read by
     rosters_of) that count as that person (rep_of: a key of two persons, an agent's key, a key that revoked itself,
     are none of its keys), and the genesis key itself while it counts as itself. A person whose genesis key revoked
@@ -7714,14 +7788,15 @@ def person_keys(S, person):
     the node set = audiences o person_keys o nodes_of (ADOPTING.md)."""
     P = list(S.Cs)
     by = {q["id"]: q for q in P}
-    selves = [g["id"] for g in P if g["kind"] == "offer" and g.get("obj") == g["id"] and g["signer"] == person
-              and kind_of(by, g["id"]) in SELF_KINDS]
-    cand = {person} | {k for q in P if q["kind"] == "offer" and q.get("obj") in selves for k in q.get("to", ())}
-    Q = seats_of(P)
-    cand |= {k for g in selves for k in Q.holders(by[g]["scope"], g)}      # a landed lone-path addition seats no offer
-    if "person_keys_by_offer" in MUT:                               # MUTATION: every key ever offered, no live read
-        return frozenset(cand)
-    return frozenset(k for k in cand if rep_of(P, k) == person)
+    with in_place(place):
+        selves = [g["id"] for g in P if g["kind"] == "offer" and g.get("obj") == g["id"] and g["signer"] == person
+                  and kind_of(by, g["id"]) in SELF_KINDS and in_this_place(g)]
+        cand = {person} | {k for q in P if q["kind"] == "offer" and q.get("obj") in selves for k in q.get("to", ())}
+        Q = seats_of(P)
+        cand |= {k for g in selves for k in Q.holders(by[g]["scope"], g)}      # a landed lone-path addition seats no offer
+        if "person_keys_by_offer" in MUT:                               # MUTATION: every key ever offered, no live read
+            return frozenset(cand)
+        return frozenset(k for k in cand if rep_of(P, k) == person)
 
 
 def owners_ever(S, node):
@@ -8315,6 +8390,42 @@ def live_roster(S, room):
     return frozenset(k for k in hs if not key_record_ended(list(S.Cs), k))
 
 
+def room_key_recipients(S, room, allows=None, agents_on=None):
+    """WHO IS GIVEN THE ROOM'S KEY: ONE answer per room (ONE_LIST.md point 3), built from the persons of the room's own place and nothing else.
+    In a private room: the live room keys of the seated voices, each read from the voice's roster placed in that room (person_keys in the room's
+    place). Elsewhere: the live keys of the seated identities' own rosters (person_keys outside every private room), and the nodes their keys own
+    (nodes_of), less each node whose owner's allow list does not name the room; where the room is a person's `self`, also the agent keys the person
+    owns on the nodes that serve `self`. `allows(node, room)`: whether the node's owner's allow list names the room (None: every node's does);
+    `agents_on(node)`: the keys of the agents owned on the node where it serves `self` (None: no node does). Both are the host's facts of the
+    owner's own rows, which the seat model does not hold. Read over the concluded set S, at no instant, as person_keys is. A sorted list.
+    MUTATIONS recipients_by_parts: every list together (no place); recipients_nodes_unfiltered: a node the allow list does not name is kept;
+    recipients_agents_everywhere: the agents on self's nodes go with every room's key."""
+    P = list(S.Cs)
+    by = {q["id"]: q for q in P}
+    place = None if "recipients_by_parts" in MUT else (room if voiced_room(by, P, room) else None)
+    if "recipients_by_parts" in MUT: place = ANY
+    with in_place(place):
+        if kind_of(by, room) == "self":                          # a person's own room: the person whose list it is
+            persons = frozenset((person_key(P, room),))
+        else:
+            roster = live_roster(S, room)
+            persons = as_persons(roster, P, room, room=room) if not keys_counted(P, room) else frozenset(roster)
+        out = set()
+        for p in persons:
+            if p is not None: out |= set(person_keys(S, p, place))
+    if place is not ANY and place is not None:
+        return sorted(out)                                        # a private room's keys are room keys: no node signs under its own key there
+    nodes = set()
+    for k in set(out):
+        nodes |= set(nodes_of(S, k))
+    if allows is not None and "recipients_nodes_unfiltered" not in MUT:
+        nodes = {n for n in nodes if allows(n, room)}
+    out |= nodes
+    if agents_on is not None and (kind_of(by, room) == "self" or "recipients_agents_everywhere" in MUT):
+        for n in nodes: out |= set(agents_on(n))
+    return sorted(out)
+
+
 def count_persons(P, obj, base, vs, voters=None, apart=None, nears=None, acts=(), past=None):
     """The one reading of a count by person (ruled on CIRISConstitution#224): (the base, the voices), the base
     counted by member (as_persons), the voices mapped to persons and held to the voting base (`voters`, else the
@@ -8323,12 +8434,30 @@ def count_persons(P, obj, base, vs, voters=None, apart=None, nears=None, acts=()
     and lift, the fold, the count's receipt."""
     # P is the counted row's own past: a key that a row of it has seated in the room as a machine signs there as itself (rep_of): it is
     # no voice of its person. The base is read by the list, so a seat that key holds counts as its person's
-    b = as_persons(base, P, obj, room=obj)
-    # (`nears`: votes on rows of their own, each read at its own past, objection_rows)
-    ks = frozenset() if apart is None else apart_persons(P, obj, apart)
-    for x in acts: ks = ks | act_author(P, past, obj, x)
-    # (who is set apart takes no key: the others are placed without them)
-    return b - ks, persons_of(vs, base if voters is None else voters, P, obj, room=obj, nears=nears, less=ks)
+    # the count's place: the rosters of a private room's count are the voices' rosters placed in that room; every other count reads the
+    # identities' own (ONE_LIST.md point 2)
+    with in_place(count_place(P, obj)):
+        b = as_persons(base, P, obj, room=obj)
+        # (`nears`: votes on rows of their own, each read at its own past, objection_rows)
+        ks = frozenset() if apart is None else apart_persons(P, obj, apart)
+        for x in acts: ks = ks | act_author(P, past, obj, x)
+        # (who is set apart takes no key: the others are placed without them)
+        return b - ks, persons_of(vs, base if voters is None else voters, P, obj, room=obj, nears=nears, less=ks)
+
+
+def count_place(P, obj):
+    """The place a count over `obj` reads its persons in: `obj` itself where it is a private room, else outside every private room (ANY with
+    MUTATION count_place_unread: a count reads every list together, as before, though the page's own readings take the place). Which roster a name means is read
+    from where the row is placed, never from the name."""
+    if "place_unread" in MUT or "count_place_unread" in MUT: return ANY
+    if obj is None: return ANY
+    return obj if voiced_room({q["id"]: q for q in P}, P, obj) else None
+
+
+def voiced_room(by, P, obj):
+    """`obj` is a private room that has a voice placed in it: a voice's founding record carrying `room` = obj. A private room none of whose voices is
+    placed (the room of a world that seats identity keys, as before) is read with every list together, as it always was (ONE_LIST.md 5, asked)."""
+    return private_room(by, obj) and any(KINDS.get(q.get("scope")) == "voice" and q.get("room") == obj for q in P)
 
 
 def deputy_holder(x, by):

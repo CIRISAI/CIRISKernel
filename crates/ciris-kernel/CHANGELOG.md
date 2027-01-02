@@ -1,5 +1,68 @@
 # Changelog — ciris-kernel
 
+## [Unreleased]
+
+The release after 0.22.1 (CIRISKernel#240, from the lane that wrote it).
+
+What changes to compile:
+
+| What | Change |
+|---|---|
+| `key_plane::Required` | a third field, `holds`: the keys of which the peer holds the key's record, a row the key signed, or a row that names it. the host MUST state it: `PeerHolds::Unknown` requires every revocation (as before), `PeerHolds::Keys(set)` narrows to the Constitution's answer. `required_identities` takes it as a third argument |
+| `key_plane::KEY_PLANE_PREFIXES` | gone: `KEY_PLANE_FAMILIES` (the key record, the occurrence, the revocation) |
+| `mailbox::Wait::RoomChoseMoreThanTwo` | gone (no cap of two); its word `room_chose_more_than_two` is no longer served |
+| `mailbox::forwarders_for` | the peers come in the text's order (`mailbox::rank_of`, `Rank`); the host follows it |
+| `onion::walk` | a fifth argument, `guard: Option<&K>` (`None` reads as before) |
+| `onion::Guards` | each candidate carries the layer it is dealt to: `BTreeMap<K, usize>` (was `BTreeSet<K>`) |
+| `owed::Facts` | three fields: `nodes`, `contacts`, `bindings_held`; `owed::Owed` a part `bindings` |
+| `mls::CommitRow::key_package_vouch` | a new method; the default states none, so a KeyPackage with none is not fresh |
+
+The Constitution's answers of 2027-01-02 on the key plane, the mailbox, the relays, epoch keys, what a person owes and the door (CIRISKernel#240):
+
+- **K2.** The key plane is the key record, the occurrence and the revocation; an owner-binding and `identity:canonical_binding` are off it.
+- **K3.** A revocation moves unasked only to a peer that holds the key's record, a row the key signed, or a row that names it, where the host states what the peer holds; where that is `PeerHolds::Unknown` every revocation moves, as before.
+- **K5.** A row that moved brings its signer; a party it names does not join.
+- **M1.** Every always-on member-owned node the room's consent places holds the mailbox: no cap of two.
+- **M7.** The forwarders are named in the text's order: a direct link first, a consented contact, a serve seat as last resort.
+- **R5.** A serve seat is owner-bound under an accepted lineage as any node is (`unowned`, `lineage_not_accepted`).
+- **R8.** A guard is the hop of the layer it is dealt to; `walk`, asked with the guard, gives the two other hops from the two other layers.
+- **O1.** The window of a past epoch's key counts from the first row of the mint of the epoch that follows.
+- **O5.** A later node's binding is owed to each accepted contact (`owed::bindings_owed`); a later device's occurrence was already owed.
+- **Door 4.** The vouch of a member who holds no seat is `leaf_vouch_not_by_member` (was `leaf_vouch_ended`).
+- **Door 5.** A KeyPackage is fresh also where its leaf key stands under a vouch in force that is not the one withdrawn; the old leaf of a device that asked is removed in the Commit.
+- **Door 1.** `mls::welcome_over_group`: a device gives up the group it holds for a Welcome's group exactly where the Welcome's Commit is a start.
+- **Door 2.** `device_duty` asks `line` from the rows where they show it; the host's `cannot_follow` stays for the rest.
+
+## [0.22.1] (2027-01-02)
+
+One mend, reported by Persist on 0.19.1 (CIRISKernel#241). Nothing changes to compile.
+
+### A duty seat that names a further key of a person's list is that person's seat
+
+The text (CC 4.5.4, `v1.0-rc26`): "A person's seat is the seat of the person whose list gave the key that place, unless the row's past has the
+eviction that ends it." A room names a person by the first key of their list, and where a duty seat (`moderate`, `takedown`, `slash`) names
+another key of the list, the person holds the duty all the same.
+
+0.19.1 to 0.22.0 compared the seat's stated name in four places, so the person's own act from such a seat (a takedown, a withhold, a
+slashing, a moderator's lone removal) concluded nothing or was not in force. All four now ask the one reading of whose a seat is: the
+duty-seat membership test, the tips fold, a lone act's signer against the duty's base, and whether a removal is in force.
+
+### What reads differently on rows already stored
+
+- **A lone act by a person whose duty seat names one of their devices now concludes and is in force**, signed by the first key, by the device
+  named, or by another device of the list. Before, it concluded nothing or was read as not in force (`takedown_unauthorised` in a host).
+- **A device taken off the list after the seat was given** no longer acts from it; the person's other keys do. **Taken off before the seat was
+  given** (the eviction is in the seat row's own past), the name is the device's own, as before.
+- No other stored row reads differently: no existing case changed its answer.
+
+### New
+
+- `seat::name_for(c, law, spec, key) -> seat::Name<K>`: the name a producer writes for a key, over the rows held. `Name::Named(k)`: the key
+  itself where it is a first key, is on no list or was taken off its list; else the first key of the list that gave it a person's place.
+  `Name::Wait`: a held row that adds the key does not conclude yet. `Name::CannotSay`: two persons' lists have the key. A host asks it before it
+  writes a founder or a duty holder, so that no host reads a list by a rule of its own (ADOPTING.md, "The name a producer writes for a key").
+- A check over the source (`tests/one_reading.rs`, `check_one_reading.py`) fails where code compares a seat's stated name with a person.
+
 ## [0.22.0] (2027-01-02)
 
 The answers of the Constitution's session of 2027-01-02, built (CIRISConstitution#338; derived from the text of `v1.0-rc26`, the steward may

@@ -5,7 +5,7 @@ use crate::common;
 use ciris_kernel::epoch::{
     grants_owed, Archive, EpochGrant, GrantsOwed, KeyOwed, OwedGrant, VoiceKeys, EPOCH_KEY_RETENTION_MS,
 };
-use ciris_kernel::owed::{occurrences_owed, owed, Device, Facts, GrantAsk, Held, Place};
+use ciris_kernel::owed::{occurrences_owed, owed, BindingHeld, Device, Facts, GrantAsk, Held, Place};
 use common::{fixture, report, J};
 use std::collections::BTreeMap;
 
@@ -261,10 +261,38 @@ fn owed_replay() {
             places: places(p.at("places")),
             held: held(p.at("held")),
             grants: asks,
+            nodes: p.get("nodes").map(|x| x.strs()).unwrap_or_default(),
+            contacts: p.get("contacts").map(|x| x.strs()).unwrap_or_default(),
+            bindings_held: p
+                .get("bindings_held")
+                .map(|x| {
+                    x.arr()
+                        .iter()
+                        .map(|h| BindingHeld {
+                            node: h.at("node").s().to_string(),
+                            contact: h.at("contact").s().to_string(),
+                        })
+                        .collect()
+                })
+                .unwrap_or_default(),
         };
         let o = owed(&facts);
         let mut m = BTreeMap::new();
         m.insert("device_list".to_string(), J::Arr(o.device_list.iter().map(|x| s(x)).collect()));
+        m.insert(
+            "bindings".to_string(),
+            J::Arr(
+                o.bindings
+                    .iter()
+                    .map(|b| {
+                        J::Obj(BTreeMap::from([
+                            ("node".to_string(), s(&b.node)),
+                            ("contact".to_string(), s(&b.contact)),
+                        ]))
+                    })
+                    .collect(),
+            ),
+        );
         m.insert("occurrences".to_string(), show_occurrences(&o.occurrences));
         let eg = o
             .epoch_grants

@@ -278,6 +278,7 @@ GROUP_CHECKS = {
     "duty_seat_device.json": ['check_duty_seat_device'],
     "takedown_reach.json": ['check_takedown_reach'],
     "key_kind.json": ['check_key_kind'],
+    "one_list.json": ['check_one_list'],
     "founding.json": ['check_key_person'],
     "founding_refusal.json": ['check_duty_seats'],
     "signer_links.json": ['check_key_person'],
@@ -2268,6 +2269,15 @@ def key_kind_cases():
     return out
 
 
+def one_list_cases():
+    """check_one_list.py's cases (ONE_LIST.md): a key's person and a person's keys read in a place, a count in a private room, and who is given a room's key."""
+    import check_one_list as OL
+    assert not OL.all_problems()
+    out = OL.fixture(with_refs)
+    out["law"] = key_person_cases()["law"]
+    return out
+
+
 def takedown_reach_cases():
     """check_takedown_reach.py's cases (CC 4.5.3, #190): which rows a takedown notice reaches, and what its basis requires."""
     import check_takedown_reach as TR
@@ -2553,6 +2563,7 @@ def main():
     dump("duty_seat_device.json", under("duty_seat_device.json", lambda: duty_seat_device_cases()), out)
     dump("takedown_reach.json", under("takedown_reach.json", lambda: takedown_reach_cases()), out)
     dump("key_kind.json", under("key_kind.json", lambda: key_kind_cases()), out)
+    dump("one_list.json", under("one_list.json", lambda: one_list_cases()), out)
     dump("founding.json", under("founding.json", lambda: founding_cases()), out)
     dump("founding_refusal.json", under("founding_refusal.json", lambda: founding_refusal_cases()), out)
     dump("signer_links.json", under("signer_links.json", lambda: signer_links_cases()), out)

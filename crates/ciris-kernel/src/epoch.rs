@@ -345,7 +345,7 @@ pub fn current_entitled<'g, G: EpochGrant>(
 /// text's tokens); a minter that holds no epoch key grants nothing; the minter's own key is owed nothing; otherwise, for each epoch whose key
 /// the minter still holds, a key that is not yet reached (no concluding row of the mint names it) and whose row does not wait is owed it
 /// where its voice holds it through another key (or through the minter's own), or where it is the current epoch and no rotation of it is
-/// due. "No epoch is wrapped again to a key that already holds it." An epoch past the archive window is not held (the current is).
+/// due. "No epoch is wrapped again to a key that already holds it." An epoch past the archive window is not held (the current is): the window is counted from the first row of the mint of the epoch that follows (O1).
 ///
 /// Every row of the room that names the mint is presented, whoever signed it, concluded or not ([`EpochGrant::concluded`]). The bound on
 /// grants in one pass and the wait for rows not held are the host's. The reference is `owed.grants_owed`.
@@ -363,14 +363,21 @@ pub fn grants_owed<G: OwedGrant>(
     let rotate = cur.as_ref().is_some_and(|m| rotation_due(m, &entitled));
     let current = cur.as_ref().map(|m| m.epoch);
     let all = mints(grants, community);
-    let kept: Vec<&Mint<'_, G>> = all
+    // O1 (derived by the Constitution's session, 2027-01-02, CIRISConstitution#338; the steward may overturn it, #328): the window is
+    // counted from the first row of the mint of the epoch that follows, which is when the key became a past epoch's. The epoch that
+    // follows is the next greater epoch of the minter's mints of the room; an epoch with none is the newest and is kept.
+    let mut mine: Vec<&Mint<'_, G>> = all.iter().filter(|m| m.minter == *minter).collect();
+    mine.sort_by_key(|m| m.epoch);
+    let first_row = |m: &Mint<'_, G>| m.rows.iter().map(|g| g.asserted_at()).min().unwrap_or(i64::MIN);
+    let kept: Vec<&Mint<'_, G>> = mine
         .iter()
-        .filter(|m| m.minter == *minter)
-        .filter(|m| {
-            let first = m.rows.iter().map(|g| g.asserted_at()).min().unwrap_or(i64::MIN);
-            let past = archive == Archive::RotateForward && now.saturating_sub(first) > EPOCH_KEY_RETENTION_MS;
+        .enumerate()
+        .filter(|(i, m)| {
+            let past = archive == Archive::RotateForward
+                && mine.get(i + 1).is_some_and(|f| now.saturating_sub(first_row(f)) > EPOCH_KEY_RETENTION_MS);
             Some(m.epoch) == current || !past
         })
+        .map(|(_, m)| *m)
         .collect();
     let reached =
         |m: &Mint<'_, G>, k: &G::Key| m.rows.iter().any(|g| g.recipient() == Some(k) && g.concluded() && !g.waits());

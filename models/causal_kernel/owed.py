@@ -22,7 +22,8 @@ grants_owed(rows, community, minter, roster, targets, archive, now) -> {"rotate"
     waits    the ids of waiting rows among the rows of the minter's kept epochs, ascending.
 
 occurrences_owed(devices, places, held) -> {"owed": [...], "waits": [...]}: the rows a person's nodes sign (CC 5.4.6).
-owed(person) -> {"device_list", "occurrences", "epoch_grants"}: one answer, three named parts.
+bindings_owed(nodes, contacts, held) -> [{"node", "contact"}]: the bindings a person's nodes owe each accepted contact (O5).
+owed(person) -> {"device_list", "bindings", "occurrences", "epoch_grants"}: one answer, four named parts.
 
 Planted breaks (MUT), each must change a case of check_owed.py:
     seat_unread              a voice that is not seated is asked as though it were
@@ -41,6 +42,9 @@ Planted breaks (MUT), each must change a case of check_owed.py:
     current_any_signer       the current epoch is read from a row a key that is not entitled signed
     window_unread            an epoch past the archive window is granted
     window_strict            an epoch exactly at the window's end is past it
+    window_from_own_mint     the window is counted from the key's own mint (the reading before O1)
+    window_from_last_row     the window is counted from the last row of the mint that follows
+    window_from_newest       the window is counted from the newest mint, not the one that follows
     newest_aged              the minter's newest epoch ages out with the rest
     retain_aged              `retain` ages epochs out
     order_by_arrival         the answers follow the order the targets arrived in
@@ -52,6 +56,10 @@ Planted breaks (MUT), each must change a case of check_owed.py:
     half_owed                a half-voiced occurrence is owed again
     binding_latest           the binding cited is the greatest id, not the least
     with_unread              an occurrence omits the device's own voice it waits for
+    binding_none             no binding is owed (the reading before O5)
+    binding_held_any_node    a binding held by another node counts for every node
+    binding_held_any_contact a binding held for another contact counts for every contact
+    binding_unordered        the bindings owed follow the order the nodes and contacts arrived in
 """
 import os
 import sys
@@ -82,13 +90,29 @@ def _current(mine, minter, entitled):
 
 
 def _kept(mine, cur, archive, now):
-    """The epochs whose key the minter still holds: honest holders delete past-epoch keys after the window (CC 3.2, archive_mode)."""
+    """The epochs whose key the minter still holds: honest holders delete past-epoch keys after the window (CC 3.2, archive_mode).
+    O1 (derived by the Constitution's session, 2027-01-02, CIRISConstitution#338; the steward may overturn it, #328): the window is
+    counted from the first row of the mint of the epoch that follows, which is when the key became a past epoch's; counted from its own
+    mint, a key of an epoch that ran longer than the window would be deleted at the instant of the rotation. The epoch that follows is
+    the next greater epoch of the minter's mints of the room; an epoch with none is the newest and is kept.
+    MUTATIONS window_from_own_mint (the reading before O1), window_from_last_row (the last row of the following mint), window_from_newest (the newest mint)."""
     out = []
-    for e in sorted(mine):
+    eps = sorted(mine)
+    for i, e in enumerate(eps):
         if "window_unread" in MUT or (archive == "retain" and "retain_aged" not in MUT):
             out.append(e)
             continue
-        age = now - min(g["at"] for g in mine[e])
+        if "window_from_own_mint" in MUT:
+            start = min(g["at"] for g in mine[e])
+        elif i + 1 < len(eps):
+            rows = mine[eps[i + 1]]
+            if "window_from_newest" in MUT:
+                rows = mine[eps[-1]] if eps[-1] != e else rows
+            start = max(g["at"] for g in rows) if "window_from_last_row" in MUT else min(g["at"] for g in rows)
+        else:
+            out.append(e)
+            continue
+        age = now - start
         past = age >= RETENTION_MS if "window_strict" in MUT else age > RETENTION_MS
         if (e == cur and "newest_aged" not in MUT) or not past:
             out.append(e)
@@ -199,6 +223,31 @@ def occurrences_owed(devices, places, held):
     return {"owed": out, "waits": sorted(waits)}
 
 
+def bindings_owed(nodes, contacts, held):
+    """O5 (derived by the Constitution's session, 2027-01-02, CIRISConstitution#338; the steward may overturn it, #328): each node of the
+    person is owed, to each contact the person has accepted, as a binding of it addressed to that contact, unless one is held. A node that
+    came after the contact owes it as an earlier one does: "each device" has no date in it, and a contact's node shows its address only to
+    a node of a person its own person has said yes to, so it must learn that the new node is that person's. `nodes` the person's live nodes,
+    `contacts` the accepted contacts, `held` the bindings held, as {"node", "contact"}. One answer per (contact, node), by contact then node.
+    MUTATIONS binding_none (nothing owed: the reading before O5), binding_held_any_node, binding_held_any_contact, binding_unordered."""
+    if "binding_none" in MUT:
+        return []
+    have = {(h["node"], h["contact"]) for h in held}
+    have_node = {h["node"] for h in held}
+    have_contact = {h["contact"] for h in held}
+    out = []
+    for c in (list(contacts) if "binding_unordered" in MUT else sorted(set(contacts))):
+        for n in (list(nodes) if "binding_unordered" in MUT else sorted(set(nodes))):
+            if "binding_held_any_node" in MUT and c in have_contact:
+                continue
+            if "binding_held_any_contact" in MUT and n in have_node:
+                continue
+            if (n, c) in have:
+                continue
+            out.append({"node": n, "contact": c})
+    return out
+
+
 def owed(person):
     """One answer with named parts. `device_list`: the ids seat::device_list_owed gave (carried: the function reads the whole concluded
     set, so it is asked once, by the host). `occurrences`: occurrences_owed. `epoch_grants`: grants_owed for each ask, every live key."""
@@ -208,5 +257,6 @@ def owed(person):
         grants.append({"community": a["community"], "minter": a["minter"], **r})
     grants.sort(key=lambda g: (g["community"], g["minter"]))
     return {"device_list": sorted(person.get("device_list", [])),
+            "bindings": bindings_owed(person.get("nodes", []), person.get("contacts", []), person.get("bindings_held", [])),
             "occurrences": occurrences_owed(person.get("devices", []), person.get("places", []), person.get("held", [])),
             "epoch_grants": grants}

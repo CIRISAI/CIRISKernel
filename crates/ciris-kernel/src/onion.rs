@@ -31,7 +31,7 @@
 //! fact of [`walk`] are each the one place to change; the rank hash is stated at [`LAYER_DEAL_TAG`].
 
 use crate::route::Answer;
-use alloc::collections::BTreeSet;
+use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::vec::Vec;
 
 /// Relays dealt to each layer, and answering in each layer, for the tier to be available (`constants.tsv`: `onion_layer_floor`).
@@ -223,9 +223,10 @@ pub struct Placing<I> {
 }
 
 /// May this node be a relay for the period (CC 5.4.6 items 1 and 4)? A route in force and announced, a valid hop key, no marker,
-/// owner-bound under the accepted lineage. A node in anonymous mode is not. A serve seat (a pinned route) is a relay with a valid
-/// hop key and no marker, owned or not (as built, the text does not say: Q4 and Q5), and is reported for a marker and for a key
-/// that is not valid.
+/// owner-bound under the accepted lineage. A node in anonymous mode is not. A serve seat (a pinned route) is a node like any other here
+/// (R5, derived by the Constitution's session, 2027-01-02, CIRISConstitution#338; the steward may overturn it, #328): its seat does not stand
+/// in place of an owner-binding, so it too is owner-bound under an accepted lineage; it is reported for a marker and for a key that is not
+/// valid.
 pub fn placed<I: Clone, K>(n: &Node<'_, I, K>) -> Placing<I> {
     let st = route_state(n.route, n.announced);
     if let RouteState::Wait(i) = st {
@@ -259,13 +260,11 @@ pub fn placed<I: Clone, K>(n: &Node<'_, I, K>) -> Placing<I> {
     if n.opt_out {
         return not(Why::OptedOut, reports);
     }
-    if !seat {
-        if n.owner.is_none() {
-            return not(Why::Unowned, reports);
-        }
-        if !n.lineage_accepted {
-            return not(Why::LineageNotAccepted, reports);
-        }
+    if n.owner.is_none() {
+        return not(Why::Unowned, reports);
+    }
+    if !n.lineage_accepted {
+        return not(Why::LineageNotAccepted, reports);
     }
     Placing { placed: Placed::Relay, reports }
 }
@@ -415,31 +414,54 @@ pub fn deal<K: Ord + Clone>(period: u64, listed: &[Listed<K>]) -> Deal<K> {
     Deal { period, layers, withheld }
 }
 
+/// The layer a relay is dealt to, or `None` where it is dealt to none.
+pub fn layer_index<K: Ord>(d: &Deal<K>, node: &K) -> Option<usize> {
+    d.layers.iter().position(|l| l.contains(node))
+}
+
 /// The candidates of each layer for a sender's route (the other hops): the dealt relays, never the sender, whose owner has the
 /// least age (`aged`, a fact the host states; no constant for a least age exists, so the host states every owner as aged: RELAYS.md R10) and that answer (`answering`, the sender's own probes).
+///
+/// R8 (derived by the Constitution's session, 2027-01-02, CIRISConstitution#338; the steward may overturn it, #328): a route has exactly
+/// three hops, one from each of three layers. With no `guard` stated, the candidates of each layer. With the guard of the route, the guard
+/// is the hop of the layer it is dealt to (that layer answers the guard alone), the two other hops come one from each of the two other
+/// layers, and no relay is two hops of one route; a guard dealt to no layer leaves no hop to draw (all three layers empty). The reference
+/// is `onion.walk`.
 pub fn walk<K: Ord + Clone>(
     d: &Deal<K>,
     sender: &K,
     aged: &BTreeSet<K>,
     answering: &BTreeSet<K>,
+    guard: Option<&K>,
 ) -> [BTreeSet<K>; LAYERS] {
-    let one = |l: &BTreeSet<K>| {
-        l.iter().filter(|n| *n != sender && aged.contains(*n) && answering.contains(*n)).cloned().collect()
+    let one = |l: &BTreeSet<K>| -> BTreeSet<K> {
+        l.iter()
+            .filter(|n| *n != sender && Some(*n) != guard && aged.contains(*n) && answering.contains(*n))
+            .cloned()
+            .collect()
     };
+    if let Some(g) = guard {
+        let Some(gl) = layer_index(d, g) else {
+            return [BTreeSet::new(), BTreeSet::new(), BTreeSet::new()];
+        };
+        let hop = |i: usize| if i == gl { BTreeSet::from([g.clone()]) } else { one(&d.layers[i]) };
+        return [hop(0), hop(1), hop(2)];
+    }
     [one(&d.layers[0]), one(&d.layers[1]), one(&d.layers[2])]
 }
 
-/// The candidates for hop one.
+/// The candidates for hop one, each with the layer it is dealt to (R8): the guard is the hop of that layer.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Guards<K> {
-    /// The sender's consented contacts that are dealt relays, never the sender, outside any room the route serves.
-    Contacts(BTreeSet<K>),
-    /// With no such contact: the serve seats that are dealt relays, never the sender.
-    Seats(BTreeSet<K>),
+    /// The sender's consented contacts that are dealt relays, never the sender, outside any room the route serves, each with its layer.
+    Contacts(BTreeMap<K, usize>),
+    /// With no such contact: the serve seats that are dealt relays, never the sender, each with its layer.
+    Seats(BTreeMap<K, usize>),
 }
 
 /// Hop one (CC 5.4.6 item 4): a guard from the sender's own consented contacts that offer relay and are outside any room the
-/// route serves; with none, a serve seat. Keeping the guard and drawing two are the sender's.
+/// route serves; with none, a serve seat. Each candidate is said with the layer it is dealt to (R8), so that the route's two other hops
+/// come one from each of the two other layers ([`walk`]). Keeping the guard and drawing two are the sender's.
 pub fn guards<K: Ord + Clone>(
     d: &Deal<K>,
     seats: &BTreeSet<K>,
@@ -447,13 +469,13 @@ pub fn guards<K: Ord + Clone>(
     contacts: &BTreeSet<K>,
     in_room: &BTreeSet<K>,
 ) -> Guards<K> {
-    let dealt = |n: &&K| d.layers.iter().any(|l| l.contains(*n));
-    let c: BTreeSet<K> =
-        contacts.iter().filter(dealt).filter(|n| *n != sender && !in_room.contains(*n)).cloned().collect();
+    let lay = |n: &&K| layer_index(d, *n).map(|l| ((*n).clone(), l));
+    let c: BTreeMap<K, usize> =
+        contacts.iter().filter(|n| *n != sender && !in_room.contains(*n)).filter_map(|n| lay(&n)).collect();
     if !c.is_empty() {
         return Guards::Contacts(c);
     }
-    Guards::Seats(seats.iter().filter(dealt).filter(|n| *n != sender).cloned().collect())
+    Guards::Seats(seats.iter().filter(|n| *n != sender).filter_map(|n| lay(&n)).collect())
 }
 
 /// The exits a cover packet may take: the exits the node's routes reach for the period, never the guard.

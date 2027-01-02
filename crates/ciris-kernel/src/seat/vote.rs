@@ -36,6 +36,8 @@ pub(super) struct Ctx<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> {
     /// The key lane the person map reads where the spec gives none: a key that revoked itself in the rows read is no voice (the kernel's own
     /// reading of the rows, `key_end::revoked_in`), as the model's `rep_of` reads it. A spec's own key view is read first.
     own_keys: OwnKeys<'c, 'a, R>,
+    /// The changes void by their own past over a set of rows, read once ([`Ctx::taken`]): a function of the rows alone.
+    voids: core::cell::RefCell<BTreeMap<Vec<usize>, BTreeSet<usize>>>,
 }
 
 /// The kernel's own reading of which keys revoked themselves among the rows a count reads, for the person map: no row is cut (`counts` is
@@ -62,7 +64,7 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
         memo: &'c MembersAt<R>,
         untaken: &'c BTreeSet<R::Id>,
     ) -> Self {
-        Ctx { c, law, spec, memo, untaken, own_keys: OwnKeys { c } }
+        Ctx { c, law, spec, memo, untaken, own_keys: OwnKeys { c }, voids: core::cell::RefCell::new(BTreeMap::new()) }
     }
 
     /// The key lane the person map reads: the spec's, else the kernel's own over the rows.
@@ -108,9 +110,24 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
         (kind_of(self.law, &get, obj) == Some(CommunityKind::Community)).then_some(gi)
     }
 
-    /// The rows of `p` the reader's roster takes (`seat.py` `taken`).
+    /// THE ONE SET of changes an election's answer is read over (CC 4.5.13, "One result on every node"): the rows of `p` the reader's roster takes,
+    /// which are the concluded rows less the changes void by their own past, every reader's alike ([`Ctx::void_of`]), and less the reader's own
+    /// `untaken` rows where a caller gives them. [`election_now`], the election's id, the lock and the seats' own reading of an acceptance all ask it
+    /// (CIRISKernel#245: a winner told to name a change the seats set aside). `seat.py` `taken`.
     pub(super) fn taken(&self, p: &[usize]) -> Vec<usize> {
-        p.iter().copied().filter(|&q| !self.untaken.contains(self.row(q).id())).collect()
+        let void = self.void_of(p);
+        p.iter().copied().filter(|&q| !self.untaken.contains(self.row(q).id()) && !void.contains(&q)).collect()
+    }
+
+    /// The changes over the rooms of `p` that are void by their own past, as if one row had all of `p` in its past: self-forked, and built on a void
+    /// change unless rescued (`roster_void_over`). None of a reader's line is read. `seat.py` `_void_of`.
+    fn void_of(&self, p: &[usize]) -> BTreeSet<usize> {
+        if let Some(v) = self.voids.borrow().get(p) {
+            return v.clone();
+        }
+        let v = crate::seat::roster_void_over(&self.c.g, p, self.law, self.spec, None);
+        self.voids.borrow_mut().insert(p.to_vec(), v.clone());
+        v
     }
 
     /// The seats over `obj` among the rows `p` the roster takes, each taken as concluded: the duty holders as persons' keys and the agents'.
@@ -136,7 +153,7 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
     /// revoked leaves the person none (CC 2.4.1.1). `seat.py` `keys_standing`.
     fn keys_standing(&self, p: &[usize], person: &R::Key) -> BTreeSet<R::Key> {
         let sub = self.np(p);
-        let keys = super::person_keys(&sub, self.law, self.spec, person);
+        let keys = super::person_keys(&sub, self.law, self.spec, person, &super::Place::Any);
         let roster = super::self_roster_ends(&sub, self.law, self.spec);
         let revoked = |k: &R::Key| {
             crate::key_end::key_ends(&sub, k, &roster).iter().any(|&(e, _)| {
@@ -428,6 +445,8 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
     /// in no other seating row's causal past) in order of id; no tips for a room never seated (the roster's genesis). `None` where
     /// `p` holds no community `obj`.
     pub(super) fn election_id(&self, p: &[usize], obj: &ObjOf<R>) -> Option<ElectionId<R::Id, R::Key>> {
+        let taken = self.taken(p);
+        let p = taken.as_slice();
         self.community(p, obj)?;
         let rows = self.seating_rows(p, obj);
         let g = &self.c.g;

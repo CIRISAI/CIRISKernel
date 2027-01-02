@@ -35,8 +35,8 @@ the voices seated in the room, each with its live keys, read through the one rea
    member's other devices already hold, by the minter's receive doors and sweep." A voice holds an epoch through another of its live
    keys that holds it, or through the minter's own key where the minter is a key of that voice (or is the voice's name).
 5. **A new member is owed the current epoch, and no earlier one.** "A new member at those scopes is granted the current epoch's key
-   when a minter's roster gains them, with no content write, and no earlier epoch's." As built: the current epoch is owed to every live
-   key that lacks it, whatever else its voice holds (the text does not say otherwise; see the questions).
+   when a minter's roster gains them, with no content write, and no earlier epoch's." The current epoch is owed to every live
+   key that lacks it, whatever else its voice holds (O2, answered as built).
 6. **A rotation first.** "Where a rotation is due, the minter rotates at that instant and wraps the new epoch to every current
    member." While a rotation of the current epoch is due ("A rotation is due at a minter when its current epoch key was wrapped to a
    device that is not entitled at the minter's head"), a key that holds none of it is owed none of it: the answer says `rotate`, and
@@ -44,8 +44,7 @@ the voices seated in the room, each with its live keys, read through the one rea
 7. **How far back.** "`rotate-forward` (default; 30-day window): honest holders MUST delete past-epoch content keys, the epoch DEKs and
    `K_record_id` / `K_symbol`, after the window." The constants table has the window: `epoch_key_retention_secs`, 30 days. A minter
    holds no key for an epoch past the window, so none is owed. The minter's current epoch is not a past epoch: it is kept whatever its
-   age. Under `retain` every epoch is kept. As built, the window counts from the first row of the mint (the text does not say from
-   which instant; see the questions). It is "after the window": an epoch exactly thirty days old is kept.
+   age. Under `retain` every epoch is kept. The window is counted from the first row of the mint of the epoch that follows, which is when the key became a past epoch's (O1, derived by the Constitution's session, 2027-01-02, CIRISConstitution#338; the steward may overturn it (#328)). The epoch that follows is the next greater epoch of the minter's mints of the room; an epoch with none is the newest and is kept. Counted from its own mint, a key of an epoch that ran longer than the window would be deleted at the instant of the rotation, and a member who was away could not read what was written just before it. Before this the window was counted from the key's own mint. It is "after the window": a key exactly thirty days past is kept. Cases whose answer changed: the three window cases (the second epoch now carries the age), and "the window counts from the first row of the mint" (now of the mint that follows).
 8. **A key that is not a live key of its voice, or a voice that is not seated, is owed nothing.** "A row whose `recipient_key` is not
    a live key of that voice in the row's causal past concludes nothing, `key_grant_key_not_of_voice`." "A row whose `sub` is not a
    seated voice of the room it is placed at concludes nothing, `key_grant_recipient_not_seat`." A grant to either would conclude
@@ -71,7 +70,7 @@ What Persist's `owed_by` lists, sorted by the text:
 | `device_list` | the rows of the person's device list a peer is owed (CC 3.3.6.4 "Who is owed a change of the roster") | the kernel's: `seat::device_list_owed`. The answer carries it as the host asked it (that function reads the whole concluded set, so it is asked once) |
 | `occurrences` | a row to sign for each contact and device not held | the kernel's: CC 5.4.6 |
 | `epoch_grants` | the epoch grants | the kernel's: `epoch::grants_owed`, asked for each minter and each room |
-| addressed bindings | a binding of each of the person's nodes addressed to each accepted contact | **the host's; not built.** No sentence says a node owes its binding to each accepted contact |
+| `bindings` | a binding of each of the person's nodes addressed to each accepted contact, unless held (O5) | the kernel's: `owed::bindings_owed`, from the person's live nodes, the accepted contacts and the bindings held |
 | invitation seals | an invitation sealed to each live device of the invitee | **the host's; not built.** "An invitation is sealed to a key the inviter already holds" (one key, not each device); "The envelope is no family and adds no member to any row: it holds rows that exist", so no row says whether it was sent |
 | room seats | a voice has fewer live room keys than the person has devices | **the host's; not built.** "The choice for each device there is whether the device makes a room key." A device that makes none owes nothing |
 
@@ -84,7 +83,12 @@ addressed to that contact."
 
 1. For each place a live binding is addressed to (a contact, or a group the owner re-signed a binding at) and each live device, one
    occurrence is owed at that place, unless one is held. The place and the device are both in the key.
+   A device that came after the contact is owed to it as an earlier one is (O5, derived by the Constitution's session, 2027-01-02, CIRISConstitution#338; the steward may overturn it (#328)): "each device" has no date in it. The function reads every live device at every place, so a later device is owed to each earlier contact (the case "a device that came after the contact is owed to it as an earlier one is").
 2. The one at `self` is the device's seat on the list; it is the seat lane's, not a duty here.
+
+### Bindings (O5)
+
+Each of the person's live nodes owes each accepted contact a binding of it addressed to that contact, unless one is held (`owed::bindings_owed`; derived by the Constitution's session, 2027-01-02, CIRISConstitution#338; the steward may overturn it (#328)). A node that came after the contact owes it as an earlier one does: "each device" has no date in it, and a contact's node shows its address "only to a node of a person its own person has said yes to", so it must learn that the new node is that person's. The answer is by contact then node and does not depend on the order the facts are handed in. Before this the part was the host's (not built). The host states the person's live nodes (`seat::nodes_of`), the accepted contacts and the bindings held; a binding held but not whole is not told apart here.
 3. **A half-voiced row** is waited on: an occurrence is the person's row and "A row that lacks it waits for it" (the device's own
    statement), so a row held but not whole is named and not owed twice.
 4. The row cites the person's least binding to the place (one row each; "the least" only so the answer does not depend on arrival).
@@ -132,7 +136,8 @@ otherwise.
 | `a_private_voices_further_key_is_owed_the_epoch_grant` | case: "a private room: a voice's further key is owed the epoch its first key holds". Its forward by the voice: difference 4. Meets the lane that reads whether a grant concludes for a person seated by a device that is not their first key |
 | `a_later_invitee_device_is_owed_the_seal`, `an_invitee_with_only_its_first_key_is_owed_the_seal`, `the_first_key_removed_gives_no_room_key` | host: invitation seals |
 | `a_founder_voice_owes_a_room_seat`, `a_voice_with_fewer_room_keys_than_devices_owes_a_seat` | host: room seats |
-| `a_node_owes_its_binding_to_each_accepted_contact`, `a_second_devices_binding_is_waited_on_not_owed_again` (and `contact_removal.rs`) | host: addressed bindings |
+| `a_node_owes_its_binding_to_each_accepted_contact` | case: "a node of a person owes a binding to each contact, whichever came first" (O5) |
+| `a_second_devices_binding_is_waited_on_not_owed_again` (and `contact_removal.rs`) | host: a binding held but not whole is the host's wait; the kernel says only that a binding held is not owed again |
 | `a_waiting_voice_roster_does_not_fail_the_read`, `a_room_with_rivals_does_not_fail_the_read`, `voice_of_issuer.rs`, `ask_trusted_unheld.rs` | host: what a read waits on or cannot judge. The kernel is handed the roster and the rows |
 | `owed_by_costs_linearly_in_the_grants` | host: the cost of Persist's directory reads |
 
@@ -147,7 +152,7 @@ otherwise.
 | this device's current epoch goes to every key that gains it, whatever its voice holds | case: "the current epoch is owed to a key whose voice holds only earlier epochs"; but not while a rotation is due (difference 1) |
 | a key held only by earlier-shape grants is granted again | difference 3 |
 | the epoch is not the voice's (`EPOCH_NOT_THE_VOICES`) | the answer: the epoch is not in the key's list |
-| not live: past the archive window (`EPOCH_PAST_WINDOW`) | cases: the three window cases, "retain keeps every epoch", "the newest epoch is kept whatever its age" |
+| not live: past the archive window (`EPOCH_PAST_WINDOW`) | cases: the window cases (O1: counted from the mint that follows), "retain keeps every epoch", "the newest epoch is kept whatever its age" |
 | the key already holds it (`EPOCH_HELD`) | case: "the mint reached everyone: nothing is owed" (`holds`) |
 | granted and its row not read yet (pending); at most 256 a pass; the pending table is full | host: the host's own record of what it sent, and its pacing (no row of the constants table) |
 
@@ -169,23 +174,23 @@ The text wins. For each, the sentence.
 6. **Persist's room seat** is a duty with no sentence (the device chooses). Not built.
 7. **Persist's addressed bindings and invitation seals** are read as duties; the text does not say so. Not built.
 
-## Not settled by the text, as built
+## Asked of the Constitution
 
-Each is marked "as built, the text does not say", and is a question for the Constitution. Word for word:
+Word for word. Answered on 2027-01-02 (CIRISConstitution#338; the steward may overturn any, #328). The mark of a derived answer is in rules 7 and the bindings section above, once each.
 
 1. "CC 3.2 says honest holders delete past-epoch content keys after the window. Is the window counted from the instant the epoch was
-   minted, or from the instant the next epoch began?" (As built: from the first row of the mint.)
+   minted, or from the instant the next epoch began?" Answered (O1): from the first row of the mint of the epoch that follows; see rule 7.
 2. "CC 4.4.3.16 says a new member is granted the current epoch's key and no earlier epoch's. Is the current epoch also owed to a live key
-   whose voice already holds an earlier epoch of the minter but not the current one?" (As built: yes.)
-3. "CC 4.4.3.16 says a rotation is due when 'a scheduled rotation has fallen due'. Which row states the schedule?" (Not read.)
+   whose voice already holds an earlier epoch of the minter but not the current one?" Answered as built, 2027-01-02 (CIRISConstitution#338; the steward may overturn it, #328) (O2): yes, as built.
+3. "CC 4.4.3.16 says a rotation is due when 'a scheduled rotation has fallen due'. Which row states the schedule?" Answered as built, 2027-01-02 (CIRISConstitution#338; the steward may overturn it, #328) (O3): as built; no schedule is read.
 4. "CC 5.4.6 says the owner's nodes sign one occurrence row of each device at each contact a binding was addressed to. Does the person's
-   first key, which is the roster's genesis key, carry one when it has no pair row?" (As built: it does not.)
+   first key, which is the roster's genesis key, carry one when it has no pair row?" Answered as built, 2027-01-02 (CIRISConstitution#338; the steward may overturn it, #328) (O4): as built, it does not.
 5. "CC 5.4.6 says each contact a binding was addressed to is owed the occurrences. Does each of a person's nodes owe its own binding
-   addressed to each contact the person accepted, when the node came after the contact?" (Not built.)
+   addressed to each contact the person accepted, when the node came after the contact?" Answered (O5): yes, both the later device's occurrence and the later node's binding; see the occurrences rule 1 and the bindings section.
 6. "CC 3.1.3.2 says an invitation to a private room is sealed and nobody signs it. Is it sealed to each live device of the invitee, or to
-   one key?" (Not built.)
+   one key?" Answered as built, 2027-01-02 (CIRISConstitution#338; the steward may overturn it, #328) (O6): as built; the seal stays the host's (the envelope is no row).
 
 ## Checks
 
-`check_owed.py`: 46 cases (31 for grants, 10 for occurrences, 5 for the whole answer), each read with the rows and the keys asked in
-both orders, and 27 planted breaks, each of which must change a named case.
+`check_owed.py`: 57 cases (grants, occurrences and the whole answer), each read with the rows and the keys asked in
+both orders, and 34 planted breaks, each of which must change a named case.

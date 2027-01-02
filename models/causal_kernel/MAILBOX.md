@@ -43,9 +43,9 @@ A **byte or count limit of a buffer** (per recipient, in total, recipients track
 5. **M5 Room scope: placed by the room's consent.** A member-owned always-on node holds for the room only where the room's own replication consent names it (the grant is in
    force). One not named is refused. Where a row that grant needs is not yet held, the answer is a wait and not a no. Rests on:
    > "each holding the room's full row set for as long as the room does, placed by the room's own replication consent"
-6. **M6 Room scope: two.** Where more than two always-on member-owned nodes are named by the room's consent, the text's "two ... chosen by the room" is not yet met: the answer for each is a
-   wait, until the room's consent names no more than two. One or two named: each holds. As built, the text does not say how a room that names three is read. Rests on:
+6. **M6 Room scope: every node the consent places holds; no cap.** Every always-on member-owned node that the room's replication consent places holds. Two is what the rule asks, and there is no cap: three or more named each hold, and none is chosen among them and none waits for a choice (question 1: derived by the Constitution's session, 2027-01-02, CIRISConstitution#338; the steward may overturn it (#328)). A node whose own consent row is not yet held waits for that row (M5), and that wait does not make another node's answer a wait. Before this the answer for each of three named nodes was a wait (`room_chose_more_than_two`); that wait and its word are gone. Rests on:
    > "two member-owned always-on nodes chosen by the room"
+
 7. **M7 A room with no always-on member: a serve seat, as last resort.** Where no member of the room owns a node of the server class, a serve seat (with its announced owner, M3) may hold, and the
    answer says it is the last resort, so that the client says "delivery then needs both ends awake within two hours". Where the room has such a member-owned node, a seat is no
    last resort and is refused (a node not member-owned). Rests on:
@@ -63,11 +63,11 @@ A **byte or count limit of a buffer** (per recipient, in total, recipients track
    > "A scoped body, a room body and a live stream's chunks included, crosses a forwarder only one that has said yes, a consented contact or, as last resort, a serve seat; a stranger is offered none."
 10. **M10 What a peer that has said yes hands in.** From a peer that is not a stranger (a room both receive, a consent contact, a serve seat) any kind is taken: a sealed ask or a scoped body. Rests on:
     > "as a carrier that has said yes, which is a contact that offers relay, a serve seat, or a relay in the Anonymous Tier that has not opted out"
-11. **M11 To which peers a sender hands an envelope to hold.** A peer is one the sender may hand an envelope to hold exactly where it may hold for the recipient (M1 to M7) and the
-    sender's standing with it lets that kind cross (M9, M10: a stranger is handed no scoped body). While a direct link to the recipient stands, no scoped body is handed to a forwarder. Rests on:
+11. **M11 To which peers a sender hands an envelope to hold, and in which order.** A peer is one the sender may hand an envelope to hold exactly where it may hold for the recipient (M1 to M7) and the
+    sender's standing with it lets that kind cross (M9, M10: a stranger is handed no scoped body). While a direct link to the recipient stands, no scoped body is handed to a forwarder. The answer names every peer that may carry, and the order is the text's and not the host's (question 7: derived by the Constitution's session, 2027-01-02, CIRISConstitution#338; the steward may overturn it (#328)): a direct link first (the link to the recipient itself, used before any forwarder: `Rank::Direct`), then a consented contact (a contact, or a room both receive), then a peer of no standing, and a serve seat only as last resort (`Rank::LastResort`). Peers of one rank are in the order of their keys, never the order they were handed in. `forwarders_for` returns the peers in this order (`[(node, answer)]`; the model's answer was a map and is now a list). The host follows the order. Rests on:
     > "MUST NOT route a scoped body through a forwarder while such a link stands."
 
-The answers are: for a node, `hold` (with `last_resort` where M7), `wait` (M5, M6) or `no` (M1 to M5, M7), and the reason. A wait is a row not yet held or a choice not yet made. A no is final
+The answers are: for a node, `hold` (with `last_resort` where M7), `wait` (M5) or `no` (M1 to M5, M7), and the reason. A wait is a row not yet held or a choice not yet made. A no is final
 for the facts as they stand. For a number, a number. For a kind, `yes` or `no`.
 
 ## What the kernel does not decide, and who does
@@ -78,12 +78,12 @@ for the facts as they stand. For a number, a number. For a kind, `yes` or `no`.
 - Whether a stranger's public rows, key exchange, cover and the accord's rows cross: they are not sealed envelopes to be held, and the mailbox does not take them.
 - Which of several qualifying nodes sends first, and any retry.
 
-## As built, the text does not say (questions for the Constitution, word for word)
-1. "CC 5.4.6 says a room's mailbox is two member-owned always-on nodes chosen by the room. If the room's replication consent names three or more always-on member-owned nodes, which two hold?" As built: none is chosen; each answer is a wait.
-2. "CC 5.4.6 says a room with no always-on member gets a seat as last resort. Does a room whose always-on member nodes are not yet named by its replication consent have no always-on member for this rule?" As built: no; the seat is refused while such a member-owned node exists.
-3. "CC 3.3.7 lists `agent` among the device classes but names it in neither the personal class nor the server class. Is an `agent` node always-on?" As built: it is not.
-4. "CC 5.4.6 says a phone is never a mailbox. Is a `laptop` that is a serve seat a mailbox at federation scope?" As built: yes; only the class `phone` is refused there.
-5. "CC 5.4.6 bounds a held envelope to the hour scale and `constants.tsv` gives 7,200 s from item 6's two-hour statement while the text says only hour-scale: is 7,200 s the rule, and does an envelope end at the instant received plus 7,200 s or after it?" As built: 7,200 s, and it is gone at that instant.
-6. "CC 5.4.6 lists what a stranger carries, and public self-authenticating rows and the accord's rows are in the list. Does a mailbox hold them for a peer that is away?" As built: no; only sealed envelopes are held.
-7. "CC 5.4.6 says a scoped body crosses, as last resort, a serve seat. Is a consented contact preferred to a serve seat as the forwarder of a scoped body?" As built: the answer names every peer that may, and the order is the host's.
-8. "CC 5.4.6 says a node in `serve_nodes` needs an announced owner. May a serve seat whose owner-binding is at a narrower scope than federation hold a mailbox?" As built: no; only a live owner-binding at federation scope counts.
+## Asked of the Constitution (questions, word for word; answered 2027-01-02, CIRISConstitution#338; all answered)
+1. "CC 5.4.6 says a room's mailbox is two member-owned always-on nodes chosen by the room. If the room's replication consent names three or more always-on member-owned nodes, which two hold?" Answered, 2027-01-02 (CIRISConstitution#338): every one the consent places holds; see M6.
+2. "CC 5.4.6 says a room with no always-on member gets a seat as last resort. Does a room whose always-on member nodes are not yet named by its replication consent have no always-on member for this rule?" Answered as built, 2027-01-02 (CIRISConstitution#338; the steward may overturn it, #328): no; the seat is refused while such a member-owned node exists.
+3. "CC 3.3.7 lists `agent` among the device classes but names it in neither the personal class nor the server class. Is an `agent` node always-on?" Answered as built, 2027-01-02 (CIRISConstitution#338; the steward may overturn it, #328): it is not.
+4. "CC 5.4.6 says a phone is never a mailbox. Is a `laptop` that is a serve seat a mailbox at federation scope?" Answered as built, 2027-01-02 (CIRISConstitution#338; the steward may overturn it, #328): yes; only the class `phone` is refused there.
+5. "CC 5.4.6 bounds a held envelope to the hour scale and `constants.tsv` gives 7,200 s from item 6's two-hour statement while the text says only hour-scale: is 7,200 s the rule, and does an envelope end at the instant received plus 7,200 s or after it?" Answered as built, 2027-01-02 (CIRISConstitution#338; the steward may overturn it, #328): 7,200 s, and it is gone at that instant.
+6. "CC 5.4.6 lists what a stranger carries, and public self-authenticating rows and the accord's rows are in the list. Does a mailbox hold them for a peer that is away?" Answered as built, 2027-01-02 (CIRISConstitution#338; the steward may overturn it, #328): no; only sealed envelopes are held.
+7. "CC 5.4.6 says a scoped body crosses, as last resort, a serve seat. Is a consented contact preferred to a serve seat as the forwarder of a scoped body?" Answered, 2027-01-02 (CIRISConstitution#338): see M11; the order is the text's.
+8. "CC 5.4.6 says a node in `serve_nodes` needs an announced owner. May a serve seat whose owner-binding is at a narrower scope than federation hold a mailbox?" Answered as built, 2027-01-02 (CIRISConstitution#338; the steward may overturn it, #328): no; only a live owner-binding at federation scope counts.

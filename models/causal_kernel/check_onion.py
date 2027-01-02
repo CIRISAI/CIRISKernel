@@ -73,7 +73,11 @@ case("placed: no hop key is simply not placed", "placed", [node(hop=None)], [["n
 case("placed: a hop key that reuses a half is not", "placed", [node(hop=X)], [["not", "hop_key_reused"], []])
 case("placed: a node with the marker is not", "placed", [node(opt_out=True)], [["not", "opted_out"], []])
 case("placed: the marker takes a node out though its key is valid", "placed", [node(opt_out=True, hop=OK, owner="o2")], [["not", "opted_out"], []])
-case("placed: a seat with a valid hop key is a relay, owned or not", "placed", [node(route=PIN, owner=None, lineage=False, announced=False)], ["relay", []])
+# R5 (derived by the Constitution's session, 2027-01-02, CIRISConstitution#338; the steward may overturn it, #328): a seat is a node like any other here
+case("placed: a seat with a valid hop key, owner-bound under the accepted lineage, is a relay", "placed", [node(route=PIN)], ["relay", []])
+case("placed: a seat with no owner-binding is not: its seat does not stand in place of one", "placed", [node(route=PIN, owner=None)], [["not", "unowned"], []])
+case("placed: a seat whose owner's lineage is not the accepted one is not", "placed", [node(route=PIN, lineage=False)], [["not", "lineage_not_accepted"], []])
+case("placed: an unowned seat that did not announce is not a relay either", "placed", [node(route=PIN, owner=None, lineage=False, announced=False)], [["not", "unowned"], []])
 case("placed: a seat with no hop key is reported seat_without_hop_key", "placed",
      [node(route=PIN, hop=None)], [["not", "no_hop_key"], [R.SEAT_WITHOUT_HOP_KEY]])
 case("placed: a seat whose hop key reuses a half is reported seat_without_hop_key", "placed",
@@ -159,12 +163,21 @@ case("walk: with every owner stated as aged (no least age exists), no relay is l
      [["a1", "a2", "a3", "a4"], ["b1", "b2", "b3"], ["c1", "c2", "c3"]])
 case("walk: a relay not dealt is never a candidate, though it answers", "walk", [D, "me", ALL + ["z9"], ALL + ["z9"]],
      [["a1", "a2", "a3", "a4"], ["b1", "b2", "b3"], ["c1", "c2", "c3"]])
+# R8: with the guard of the route, its layer answers the guard alone, and the two other hops come one from each of the two other layers
+case("walk: with a guard of layer 0, that layer is the guard alone and the others are the candidates", "walk", [D, "me", ALL, ALL, "a2"],
+     [["a2"], ["b1", "b2", "b3"], ["c1", "c2", "c3"]])
+case("walk: with a guard of layer 1, that layer is the guard alone", "walk", [D, "me", ALL, ALL, "b3"], [["a1", "a2", "a3", "a4"], ["b3"], ["c1", "c2", "c3"]])
+case("walk: with a guard of layer 2, that layer is the guard alone", "walk", [D, "me", ALL, ALL, "c1"], [["a1", "a2", "a3", "a4"], ["b1", "b2", "b3"], ["c1"]])
+case("walk: the guard need not answer or be aged to be the hop of its layer", "walk", [D, "me", ["b1"], ["b1"], "a1"], [["a1"], ["b1"], []])
+case("walk: a guard dealt to no layer leaves no hop to draw", "walk", [D, "me", ALL + ["z9"], ALL + ["z9"], "z9"], [[], [], []])
+case("walk: the sender is never a hop, whatever the guard", "walk", [D, "b1", ALL, ALL, "a2"], [["a2"], ["b2", "b3"], ["c1", "c2", "c3"]])
 # ---- the guard
-case("guards: the consented contacts that are relays", "guards", [D, ["s1"], "me", ["a1", "b2", "x9"], []], ["contacts", ["a1", "b2"]])
-case("guards: not a contact in a room the route serves", "guards", [D, ["a4"], "me", ["a1", "b2"], ["a1"]], ["contacts", ["b2"]])
-case("guards: not the sender", "guards", [D, ["a4"], "a1", ["a1", "b2"], []], ["contacts", ["b2"]])
-case("guards: with no such contact, a seat", "guards", [D, ["a4", "c1", "z1"], "me", ["x9"], []], ["seats", ["a4", "c1"]])
-case("guards: with every contact in the room, a seat", "guards", [D, ["a4"], "me", ["a1"], ["a1"]], ["seats", ["a4"]])
+case("guards: the consented contacts that are relays, each with the layer it is dealt to", "guards", [D, ["s1"], "me", ["a1", "b2", "x9"], []], ["contacts", [["a1", 0], ["b2", 1]]])
+case("guards: not a contact in a room the route serves", "guards", [D, ["a4"], "me", ["a1", "b2"], ["a1"]], ["contacts", [["b2", 1]]])
+case("guards: not the sender", "guards", [D, ["a4"], "a1", ["a1", "b2"], []], ["contacts", [["b2", 1]]])
+case("guards: with no such contact, a seat", "guards", [D, ["a4", "c1", "z1"], "me", ["x9"], []], ["seats", [["a4", 0], ["c1", 2]]])
+case("guards: with every contact in the room, a seat", "guards", [D, ["a4"], "me", ["a1"], ["a1"]], ["seats", [["a4", 0]]])
+case("guards: a contact of the last layer is said to be of it", "guards", [D, [], "me", ["c3"], []], ["contacts", [["c3", 2]]])
 # ---- the cover exit
 case("cover exit: the exits the routes reach, never the guard", "cover_exit", [["c1", "c2", "c3"], "c2"], ["c1", "c3"])
 case("cover exit: a guard that is no exit leaves them all", "cover_exit", [["c1", "c2"], "a1"], ["c1", "c2"])
@@ -207,7 +220,7 @@ case("exit: a cover packet hands the store nothing", "exit_accepts", [{"kind": "
 # the planted breaks of onion.py (a MUT switch each)
 PLANTS = [
     "tokens_swapped", "both_second", "x25519_ignored", "ml_kem_ignored", "absent_valid", "undecided_none", "contested_live", "unannounced_relays",
-    "anonymous_relays", "unowned_relays", "lineage_ignored", "marker_ignored", "seat_marker_ok", "seat_needs_owner", "seat_marker_unreported",
+    "anonymous_relays", "unowned_relays", "lineage_ignored", "marker_ignored", "seat_marker_ok", "seat_in_place_of_owner", "guard_layer_open", "guard_layer_wrong", "guard_not_dealt_open", "guard_layer_unread", "seat_marker_unreported",
     "seat_no_key_unreported", "seat_one_report", "seat_skips_hop_key", "seat_reads_setting", "phone_always", "phone_battery_ok", "phone_metered_ok",
     "owner_repeat_ignored", "owner_higher", "owner_none_kept", "all_layer_zero", "rank_reversed", "sender_kept", "age_ignored", "answering_ignored", "guard_sender", "guard_in_room", "no_last_resort",
     "cover_guard_kept", "floor_two", "liveness_first", "liveness_ignored", "type_ignored", "transit_any_row", "pseudonym_allowed",

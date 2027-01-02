@@ -12,6 +12,7 @@ use std::collections::BTreeMap;
 const BY_HAND: &[&str] = &[
     "Persons::over(",
     "Persons::over_in(",
+    "Persons::over_placed(",
     "person_set_over(",
     "persons_of(",
     "machine_seated_in(",
@@ -57,6 +58,11 @@ const LISTED: &[(&str, &str, &str)] = &[
     ("seat.rs", "lists_holding", "about the lists"),
     ("seat.rs", "listed_by", "about the lists"),
     ("seat.rs", "person_keys", "a person's keys: about the lists"),
+    (
+        "seat.rs",
+        "room_key_recipients",
+        "who is given a room's key: the persons of the room's own place (ONE_LIST.md point 3, step e)",
+    ),
     ("seat.rs", "linked_keys", "what links an identity's keys: about the lists"),
     ("seat.rs", "persons_of", "for a host: the persons behind keys, by the lists"),
     ("seat.rs", "statement_voice_at", "for a host: what a statement's key speaks for, in no room"),
@@ -301,6 +307,146 @@ fn a_seats_stated_name_is_no_person() {
 fn a_comparison_of_a_seats_stated_name_is_found() {
     let found = seat_key_reads("fn a() {\n    // r.k == m\n}\npub fn b() {\n    rs.iter().filter(|r| r.k == m);\n    let t = x.kind;\n}\nmod tests {\n    fn c() { r.k }\n}\n");
     assert_eq!(found.into_iter().collect::<Vec<_>>(), [("b".to_string(), 1)]);
+}
+
+/// The times the body of `fn <name>` in `src` reads the signer of the acting row `r` (`r.signer()`), comments left out.
+fn signer_reads(src: &str, name: &str) -> usize {
+    let Some(at) = src.find(&format!("fn {name}")) else { return 0 };
+    let body = &src[at..];
+    let end = body.find("\n}\n").unwrap_or(body.len());
+    body[..end].lines().filter(|l| !l.trim_start().starts_with("//")).map(|l| l.matches("r.signer()").count()).sum()
+}
+
+/// An agent's consent is read for THE AGENT THE SIGNER SIGNS AS at the row ([`ciris_kernel::seat::agent_counts`]; CC 3.3.6, "What an added key signs": "the key needs no
+/// owner-binding of its own"), never for the signing key: `acts_under_in` reads the acting row's signer twice: as the answer of a key that is no added key, and to tell an added key from the agent's first key.
+#[test]
+fn an_agents_consent_is_read_for_the_agent_the_signer_signs_as() {
+    let src =
+        std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/agent_consent.rs")).unwrap();
+    assert_eq!(
+        signer_reads(&src, "acts_under_in"),
+        2,
+        "acts_under_in reads the signer of the row beside the one answer of whose the row is (as the key that is no added key, and to tell an added key)"
+    );
+    assert!(src.contains("cx.signs_as(i)"), "acts_under_in no longer asks whose the row is");
+}
+
+/// The guard itself: a consent read for the row's signer is found (the control), a comment is not.
+#[test]
+fn a_consent_read_for_the_signer_is_found() {
+    let bad =
+        "fn acts_under_in() {\n    // r.signer() in a comment\n    let k = r.signer();\n    let s = r.signer();\n}\n";
+    assert_eq!(signer_reads(bad, "acts_under_in"), 2);
+}
+
+/// Rule 4 (CIRISKernel#245): an election's answer is read over the changes the room's roster takes for every reader. Each of these functions asks `taken`, the one set;
+/// one that reads the rows it is given directly reads a change the seats set aside.
+const ELECTION_READERS: &[(&str, &str)] = &[
+    ("seat/vote/count.rs", "now"),
+    ("seat/vote/count.rs", "acceptance_view_why"),
+    ("seat/vote/count.rs", "valid_acceptance"),
+    ("seat/vote.rs", "election_id"),
+    ("seat/vote.rs", "duty_holders"),
+];
+
+/// The functions of `text` that do not ask `self.taken(` in their body.
+fn without_taken(text: &str, names: &[&str]) -> Vec<String> {
+    let mut out = Vec::new();
+    for name in names {
+        let head = format!("fn {name}");
+        let Some(at) = text.find(&head) else {
+            out.push(format!("{name}: not found"));
+            continue;
+        };
+        let body = &text[at..];
+        let end = body[1..].find("\n    pub").or_else(|| body[1..].find("\n    fn ")).map_or(body.len(), |e| e + 1);
+        if !body[..end].contains("self.taken(") {
+            out.push((*name).to_string());
+        }
+    }
+    out
+}
+
+#[test]
+fn an_elections_answer_is_read_over_the_changes_the_roster_takes() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let mut problems = Vec::new();
+    for (file, func) in ELECTION_READERS {
+        let text = std::fs::read_to_string(root.join(file)).unwrap();
+        for f in without_taken(&text, &[func]) {
+            problems.push(format!("{file}: {f} reads an election's rows and does not ask `taken`"));
+        }
+    }
+    assert!(problems.is_empty(), "{} problems:\n{}", problems.len(), problems.join("\n"));
+}
+
+/// The guard itself: a function that reads the rows it is given is found, one that asks `taken` is not.
+#[test]
+fn an_election_read_over_the_concluded_rows_is_found() {
+    let text = "    fn a(&self) {\n        let t = self.taken(p);\n    }\n    pub(super) fn b(&self) {\n        let t = p;\n    }\n";
+    assert_eq!(without_taken(text, &["a", "b"]), ["b".to_string()]);
+}
+
+/// The functions of `text` that read a person's keys and the nodes together (`person_keys(` beside `nodes_of(`), each by the function it stands in. Comments and the unit
+/// tests at the end of a file are no code of it.
+fn composed_by_parts(text: &str) -> Vec<String> {
+    let mut seen: BTreeMap<String, (bool, bool)> = BTreeMap::new();
+    let mut at = String::from("(none)");
+    for line in text.lines() {
+        if line.starts_with("mod tests") {
+            break;
+        }
+        let code = line.trim_start();
+        if code.starts_with("//") {
+            continue;
+        }
+        let mut head = code;
+        for p in ["pub(crate) ", "pub(super) ", "pub(in crate::seat) ", "pub "] {
+            head = head.strip_prefix(p).unwrap_or(head);
+        }
+        if let Some(rest) = head.strip_prefix("fn ") {
+            at = rest.chars().take_while(|c| c.is_alphanumeric() || *c == '_').collect();
+        }
+        let e = seen.entry(at.clone()).or_default();
+        // (the definitions are no calls)
+        e.0 |= code.contains("person_keys(") && !head.starts_with("fn person_keys");
+        e.1 |= code.contains("nodes_of(") && !head.starts_with("fn nodes_of");
+    }
+    seen.into_iter().filter(|(_, (a, b))| *a && *b).map(|x| x.0).collect()
+}
+
+/// **Who is given a room's key is ONE answer** (`ONE_LIST.md` point 3): only `room_key_recipients` composes a person's keys with the nodes. A caller that needs a part
+/// the function does not give widens the function.
+#[test]
+fn who_is_given_a_rooms_key_is_not_composed_by_parts() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let (mut files, mut problems) = (Vec::new(), Vec::new());
+    sources(&root, &mut files);
+    files.sort();
+    let mut found = false;
+    for f in &files {
+        let name = f.strip_prefix(&root).unwrap().to_string_lossy().replace('\\', "/");
+        for func in composed_by_parts(&std::fs::read_to_string(f).unwrap()) {
+            if (name.as_str(), func.as_str()) == ("seat.rs", "room_key_recipients") {
+                found = true;
+            } else {
+                problems.push(format!(
+                    "{name}: {func} composes a person's keys with the nodes by parts; ask room_key_recipients"
+                ));
+            }
+        }
+    }
+    assert!(found, "room_key_recipients was not found composing the set");
+    assert!(problems.is_empty(), "{} problems:\n{}", problems.len(), problems.join("\n"));
+}
+
+/// The guard itself: a composition by parts is found, in a comment it is not.
+#[test]
+fn a_composition_by_parts_is_found() {
+    let found = composed_by_parts(
+        "fn a() {\n    // person_keys(c); nodes_of(c)\n}\nfn b() {\n    let k = person_keys(c);\n    let n = nodes_of(c);\n}\nmod tests {\n    fn c() { person_keys(x); nodes_of(x) }\n}\n",
+    );
+    assert_eq!(found, ["b"]);
 }
 
 /// What collects the rows a reading reads beside a row's heads: the window rows as a pair of kinds, and the acceptances that complete a seat there ([`completing`]). The rows

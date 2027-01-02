@@ -905,7 +905,7 @@ fn unreadable_wait<'r, R: RefusedPeerRow, S: CutSpec<R>>(
                     let mut ks: BTreeSet<KeyOf<R>> = BTreeSet::new();
                     ks.insert(env.node.clone());
                     if let Some(o) = seat::live_owner(&c, env.law, env.spec, env.node) {
-                        ks.extend(seat::person_keys(&c, env.law, env.spec, &o));
+                        ks.extend(seat::person_keys(&c, env.law, env.spec, &o, &seat::Place::Any));
                         ks.insert(o);
                     }
                     ks

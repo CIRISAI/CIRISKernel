@@ -127,7 +127,9 @@ def placed(node):
         return [["not", "hop_key_reused"], reports]
     if node["opt_out"] and "marker_ignored" not in MUT and not (seat and "seat_marker_ok" in MUT):
         return [["not", "opted_out"], reports]
-    if seat and "seat_needs_owner" not in MUT:
+    # R5 (derived by the Constitution's session, 2027-01-02, CIRISConstitution#338; the steward may overturn it, #328): a seat does not
+    # stand in place of an owner-binding; it is a node like any other here and is owner-bound under an accepted lineage
+    if seat and "seat_in_place_of_owner" in MUT:
         return ["relay", reports]
     if node["owner"] is None and "unowned_relays" not in MUT:
         return [["not", "unowned"], reports]
@@ -196,32 +198,63 @@ def deal(period, listed):
     return {"period": period, "layers": [sorted(l) for l in layers], "withheld": sorted(withheld)}
 
 
-def walk(d, sender, aged, answering):
+def layer_index(d, node):
+    """The layer a relay is dealt to, or None where it is dealt to none."""
+    for i, l in enumerate(d["layers"]):
+        if node in l:
+            return i
+    return None
+
+
+def walk(d, sender, aged, answering, guard=None):
     """`aged`: the owners old enough, a fact the host states. `constants.tsv` has no row for a least age, so until one exists
-    a host states every owner as old enough; the walk never stops for want of an age (RELAYS.md R10)."""
-    out = []
-    for l in d["layers"]:
-        keep = []
-        for n in l:
-            if n == sender and "sender_kept" not in MUT:
-                continue
-            if n not in aged and "age_ignored" not in MUT:
-                continue
-            if n not in answering and "answering_ignored" not in MUT:
-                continue
-            keep.append(n)
-        out.append(sorted(keep))
-    return out
+    a host states every owner as old enough; the walk never stops for want of an age (RELAYS.md R10).
+    R8 (derived by the Constitution's session, 2027-01-02, CIRISConstitution#338; the steward may overturn it, #328): a route has exactly
+    three hops, one from each of three layers. With no `guard` stated, the candidates of each layer. With the guard of the route, the
+    guard is the hop of the layer it is dealt to (that layer answers the guard alone), the two other hops come one from each of the two
+    other layers, and no relay is two hops of one route; a guard dealt to no layer leaves no hop to draw.
+    MUTATIONS guard_layer_open (the guard's layer is not fixed to the guard: the reading before R8), guard_layer_wrong (the guard is
+    the hop of the first layer), guard_not_dealt_open (a guard dealt to no layer leaves the layers open)."""
+    if guard is not None:
+        gl = layer_index(d, guard)
+        if "guard_layer_wrong" in MUT and gl is not None:
+            gl = 0
+        if gl is None and "guard_not_dealt_open" not in MUT:
+            return [[], [], []]
+        if gl is not None and "guard_layer_open" not in MUT:
+            return [[guard] if i == gl else sorted(_candidates(l, sender, aged, answering, guard)) for i, l in enumerate(d["layers"])]
+    return [sorted(_candidates(l, sender, aged, answering, None)) for l in d["layers"]]
+
+
+def _candidates(l, sender, aged, answering, guard):
+    """The relays of one layer a hop may be: never the sender, never the guard, of an aged owner, answering."""
+    keep = []
+    for n in l:
+        if n == sender and "sender_kept" not in MUT:
+            continue
+        if n == guard:
+            continue
+        if n not in aged and "age_ignored" not in MUT:
+            continue
+        if n not in answering and "answering_ignored" not in MUT:
+            continue
+        keep.append(n)
+    return keep
 
 
 def guards(d, seats, sender, contacts, in_room):
+    """Each candidate with the layer it is dealt to (R8): the guard is the hop of that layer, so the route's two other hops come from the
+    two other layers. MUTATION guard_layer_unread (every candidate is said to be of layer 0: the reading before R8)."""
     dealt = set().union(*[set(l) for l in d["layers"]])
+
+    def lay(n):
+        return 0 if "guard_layer_unread" in MUT else layer_index(d, n)
     c = {n for n in contacts if n in dealt and (n != sender or "guard_sender" in MUT) and (n not in in_room or "guard_in_room" in MUT)}
     if c:
-        return ["contacts", sorted(c)]
+        return ["contacts", [[n, lay(n)] for n in sorted(c)]]
     if "no_last_resort" in MUT:
         return ["contacts", []]
-    return ["seats", sorted(n for n in seats if n in dealt and n != sender)]
+    return ["seats", [[n, lay(n)] for n in sorted(n for n in seats if n in dealt and n != sender)]]
 
 
 def cover_exit(reached, guard):

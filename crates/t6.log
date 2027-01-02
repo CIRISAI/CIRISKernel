@@ -1,0 +1,698 @@
+   Compiling ciris-kernel v0.22.0 (/home/user/CIRISKernel/crates/ciris-kernel)
+    Finished `release` profile [optimized] target(s) in 4m 45s
+     Running tests/base.rs (/home/user/CIRISKernel/target/release/build/ciris-kernel/c41d7f7d1320f3f7/out/base-c41d7f7d1320f3f7)
+
+running 169 tests
+test accord_halt::a_count_and_a_fuse ... ok
+
+conformance Verify's latch sequences (verify_accord_halt_v2.json, verify_accord_halt_latch_v3.json): 121 cases, 0 disagreements
+test accord_halt::verifys_latch_sequences ... ok
+
+conformance the notify and the drill (check_accord_halt.py): 33 cases, 0 disagreements
+test accord_halt::the_notify_and_the_drill ... ok
+test bits::compact_is_never_much_larger_and_a_prefix_past_is_small ... ok
+test bits::compact_is_the_same_set ... ok
+
+conformance the blind rule (CC 2.6.1.10, hand-written cases): 16 cases, 0 disagreements
+test blind::the_blind_rule ... ok
+
+conformance the blind rule against blind.py (check_blind.py): 632 cases, 0 disagreements
+test blind::the_blind_rule_against_the_model ... ok
+
+conformance a blob is kept by another row only where it has custody (check_blob.py kept): 44 cases, 0 disagreements
+test blob::a_blob_kept_by_another_row ... ok
+
+conformance a blob of no declared size meets no bound up front (check_blob.py route_bound): 2 cases, 0 disagreements
+test blob::a_blob_of_no_declared_size_meets_no_bound_up_front ... ok
+
+conformance a pattern and its concrete family read alike (check_blob.py pairs): 9 cases, 0 disagreements
+test blob::a_pattern_and_its_concrete_family_read_alike ... ok
+
+conformance a row naming a blob serves, a custody row does not (check_blob.py route_blob): 4 cases, 0 disagreements
+test blob::a_row_naming_a_blob_serves_unless_it_is_a_custody_row ... ok
+
+conformance an audience contains another (check_blob.py contains): 14 cases, 0 disagreements
+test blob::an_audience_contains_another ... ok
+
+conformance arrival is asked again: the row admits the bytes or they are not kept (check_blob.py arrived_for): 9 cases, 0 disagreements
+test blob::arrival_is_asked_again ... ok
+test blob::custody_has_words ... ok
+
+conformance the life of a halt (check_accord_halt.py): 5076 cases, 0 disagreements
+test accord_halt::the_life_of_a_halt ... ok
+
+conformance families that declare no size, the plane of an undeclared fetch, and the bytes arrived (check_blob.py): 54 cases, 0 disagreements
+test bits::a_kept_past_is_never_larger_than_dense_and_a_chain_is_tiny ... ok
+test blob::the_answers_have_words ... ok
+
+conformance a node holds a blob for a row only under a row with its audience (check_blob.py custody): 69 cases, 0 disagreements
+test blob::families_that_declare_no_size ... ok
+test blob::custody_of_a_blob ... ok
+
+conformance the holders to ask are advice (check_blob.py live): 15 cases, 0 disagreements
+
+conformance a blob moves only with a receipt at its source (check_blob.py case table): 103 cases, 0 disagreements
+test blob::the_holders_to_ask ... ok
+test blob::the_gates_of_a_blob ... ok
+
+conformance the offer reads custody before the node's own receipt (check_blob.py offer_custody): 24 cases, 0 disagreements
+test blob::the_offer_reads_custody ... ok
+
+conformance the receipt is held, not live (check_blob.py held readings): 14 cases, 0 disagreements
+test blob::the_receipt_is_held ... ok
+
+conformance a signer's claim by what its rows name (the rule's cases and every order of seven rows): 5053 cases, 0 disagreements
+test claims::a_signers_claim ... ok
+
+conformance a claim's withdrawal by another key (check_claims.py, claims_withdrawn): 12 cases, 0 disagreements
+test claims::claims_withdrawn_replay ... ok
+
+conformance cut (check_cut.py worlds): 20985 cases, 0 disagreements
+test causal::cut_worlds ... ok
+
+conformance a config key is a slot (check_config.py, config_value): 28 cases, 0 disagreements
+test config::config_slot_replay ... ok
+
+conformance the consent read, a row's party is the person at that row (check_consent_state.py, consent_read): 27 cases, 0 disagreements
+test consent_state::consent_read_replay ... ok
+
+conformance the joint consent reading and the consent-scope rule (check_consent_state.py, joint): 23 cases, 0 disagreements
+test consent_state::joint_replay ... ok
+
+conformance a party's stance toward a target (check_consent_state.py, stance_fold): 31 cases, 0 disagreements
+test consent_state::stance_fold_replay ... ok
+
+conformance room content, one row not held (undecided, never a wrong bit): 797 cases, 0 disagreements
+test content::a_past_that_cannot_tell ... ok
+test content::a_retraction_records_the_rule_that_admitted_it ... ok
+
+conformance room content, answers against answers_named (a named party's retraction alone differs): 126 cases, 0 disagreements
+test content::answers_reads_no_named_party ... ok
+
+conformance room content after a seat ends (conferral_content.py case table): 387 cases, 0 disagreements
+test content::case_table ... ok
+
+conformance lazy closure against the eager closure: 301219 cases, 0 disagreements
+test closure::lazy_closure_equals_the_eager_one ... ok
+
+conformance causal (check.py worlds): 60016 cases, 0 disagreements
+test causal::causal_kernel_worlds ... ok
+
+conformance room content with no end held (counted where seated; in force unless retracted or cut): 37887 cases, 0 disagreements
+
+conformance room content, histories built row by row (conferral_content.py): 37887 cases, 0 disagreements
+test content::no_end_among_the_rows ... ok
+test content::histories ... ok
+test cycle::a_cycle_ends_and_concludes_nothing ... ok
+test cycle::a_view_of_a_store_with_a_cycle_ends_and_leaves_it_out ... ok
+
+conformance conclude over rows with cycles of names, against conclude over what kept keeps: 54160 cases, 0 disagreements
+test cycle::conclude_over_cycles_is_conclude_over_what_kept_keeps ... ok
+test epoch::a_gap_follows_the_count_and_is_reported ... ok
+test epoch::a_removal_not_held_waits_and_a_known_miss_does_not ... ok
+
+conformance a rotation is due by who got the key (check_epoch.py): 46 cases, 0 disagreements
+test epoch::a_rotation_is_due_by_who_got_the_key ... ok
+
+conformance a room's content epochs against check_epoch.py: 60 cases, 0 disagreements
+test epoch::epoch_replay ... ok
+
+conformance the erasure route column (check_erasure.py table): 206 cases, 0 disagreements
+test erasure::erasure_route_table ... ok
+
+conformance may a row be erased (check_erasure.py case table): 73 cases, 0 disagreements
+test erasure::may_erase_replay ... ok
+
+conformance a dropped row offered again (check_offered_again.py): 153 cases, 0 disagreements
+test erasure::offered_again_replay ... ok
+
+conformance a weighted count with a further voice: 12 cases, 0 disagreements
+test fast_paths::a_further_voice_never_unmeets_a_weighted_count ... ok
+
+conformance a view of a store with cycles of names, against what kept keeps: 3000 cases, 0 disagreements
+test cycle::a_view_holds_what_kept_keeps ... ok
+
+conformance one offer seating many: its consenting keys: 2000 cases, 0 disagreements
+test fast_paths::an_offer_seating_many_seats_exactly_its_consenting_keys ... ok
+test adapter_keys::every_row_key_is_read_by_an_adapter ... ok
+test fast_paths::group_count_is_none_for_ranked_only ... ok
+
+conformance the frontier's walk against the pairwise frontier; duplicate ids: 24373 cases, 0 disagreements
+test fast_paths::frontier_equals_the_pairwise_frontier ... ok
+
+conformance key_end::retained against the per-row reading of ended: 18000 cases, 0 disagreements
+test fast_paths::retained_equals_the_per_row_reading ... ok
+
+conformance line::settle against the settle it replaced: 12000 cases, 0 disagreements
+test fast_paths::settle_equals_the_settle_it_replaced ... ok
+
+conformance room content, folded row by row with changed: 35349 cases, 0 disagreements
+test content::the_fold_by_arrival ... ok
+
+conformance file bytes: what a row carries, the receipt a node signs, the pulls it owes (check_file_bytes.py): 546 cases, 0 disagreements
+test file_bytes::file_bytes ... ok
+test file_bytes::the_small_file_bound_is_the_texts_number ... ok
+
+conformance the fold at tips: tips that differ in policy: 4 cases, 0 disagreements
+test fold::the_fold_at_tips ... ok
+
+conformance fold default (CC 3.5.1 rules and every order of six rows): 727 cases, 0 disagreements
+test fold_default::cc_3_5_1_rules ... ok
+test held::a_refusal_changes_nothing_and_a_clone_rolls_back ... ok
+
+conformance members at a head, count_members and seat::conclude against the rows: 161395 cases, 0 disagreements
+test fast_paths::members_at_a_head_as_the_rows_give_them ... ok
+test held::equals_the_fold_after_every_admission ... ok
+test held::lacks_names_what_a_row_waits_on ... ok
+test held::matches_arrive_by_id ... ok
+test held::names_not_in_the_store_and_self_names_wait ... ok
+
+conformance trust::reaches and derived::reach against the walks they replaced: 5277366 cases, 0 disagreements
+test fast_paths::the_walks_equal_the_walks_they_replaced ... ok
+test held::releasing_waiters_keeps_them_and_only_them ... ok
+test held::one_admission_visits_its_cone_not_the_store ... ok
+test held::the_past_window_changes_no_answer ... ok
+test held_view::a_late_void_head_voids_the_act_that_did_not_name_it ... ok
+test held_view::a_refusal_changes_nothing_and_a_clone_answers_alike ... ok
+test held::foreign_rows_are_read_and_never_dirty ... ok
+test held::the_window_s_price_is_counted ... ok
+test held_view::an_admission_is_counted_by_its_cone ... ok
+test held_view::the_checkpoint_is_canonical_and_refuses_what_it_is_not ... ok
+
+conformance a kept copy (check_kept.py case table): 6 cases, 0 disagreements
+test kept::keeps_a_copy ... ok
+
+conformance the kept table (check_kept.py case table): 22 cases, 0 disagreements
+test kept::kept_table ... ok
+test kept::kept_table_shape ... ok
+
+conformance held_view::differential over purge.json histories (in order, reversed, shuffled; resumed): 1456 cases, 0 disagreements
+test held_view::purge_histories_equal_the_view_after_every_admission ... ok
+test key_plane::every_arrival_order ... ok
+test key_plane::the_words ... ok
+
+conformance what a node hands and takes on the key plane (check_key_plane.py): 232 cases, 0 disagreements
+test key_plane::what_a_node_hands_and_takes_on_the_key_plane ... ok
+
+conformance kernel_lib operators: 7968 cases, 0 disagreements
+test lib_ops::reducers_and_interval ... ok
+
+conformance reexpress.py decisions over the operators: 19566 cases, 0 disagreements
+test lib_ops::reexpressed_decisions ... ok
+
+conformance a location proof in force (check_location.py): 26 cases, 0 disagreements
+test location::a_location_proof_in_force ... ok
+
+conformance geographic admission of a roster version (check_location.py): 38 cases, 0 disagreements
+test location::geographic_admission_of_a_roster_version ... ok
+
+conformance H3 containment and parents (check_location.py): 56 cases, 0 disagreements
+test location::h3_containment_and_parents ... ok
+
+conformance the rooms containing a cell (check_location.py): 4 cases, 0 disagreements
+test location::the_rooms_containing_a_cell ... ok
+
+conformance a key's own end (check_key_end.py worlds): 249768 cases, 0 disagreements
+test key_end::key_end_worlds ... ok
+test lock_table::the_classes_agree_with_the_file_and_a_turned_class_is_caught ... ok
+
+conformance the mailbox (check_mailbox.py): 102 cases, 0 disagreements
+test mailbox::the_mailbox ... ok
+test mailbox::the_text_s_token ... ok
+
+conformance a grant's count from the root's answer (check_manifest.py count_of): 9 cases, 0 disagreements
+test manifest::a_grants_count_from_the_roots_answer ... ok
+
+conformance a grant's end from its withdrawals (check_manifest.py grant_end): 7 cases, 0 disagreements
+test manifest::a_grants_end_from_its_withdrawals ... ok
+
+conformance a withdrawal as the answer reads it (hand-written): 7 cases, 0 disagreements
+test manifest::a_withdrawal_as_the_answer_reads_it ... ok
+
+conformance does a manifest row stand, builds that compose (check_manifest.py cite worlds): 128 cases, 0 disagreements
+test manifest::builds_that_compose ... ok
+
+conformance does a manifest row stand (check_manifest.py case table): 518 cases, 0 disagreements
+test manifest::does_a_manifest_row_stand ... ok
+
+conformance does a manifest row stand (check_manifest.py sweep sample): 3718 cases, 0 disagreements
+test held_view::generated_stores_equal_the_view_after_every_admission ... ok
+test manifest::does_a_manifest_row_stand_over_a_sample_of_worlds ... ok
+
+conformance the owner of a person's key (hand-written): 4 cases, 0 disagreements
+test manifest::the_owner_of_a_person_key ... ok
+
+conformance the form of an installer's second digest (check_manifest.py): 4 cases, 0 disagreements
+
+conformance the replies of a grant (check_manifest.py replies): 13 cases, 0 disagreements
+test manifest::the_form_of_an_installers_second_digest ... ok
+
+conformance the words of a manifest answer (hand-written): 41 cases, 0 disagreements
+test manifest::the_words_of_the_answers ... ok
+
+conformance Verify's installer cases (verify_installer_standing_v1.json): 18 cases, 0 disagreements
+test manifest::verifys_installer_cases ... ok
+test manifest::the_replies_of_a_grant ... ok
+
+conformance lines 8 and 16 by the conferral-end rules (check_manifest_ends.py): 1792 cases, 0 disagreements
+test manifest_ends::lines_8_and_16_by_the_conferral_end_rules ... ok
+
+conformance emergency relief and lasting settings (check_mesh_config.py): 72 cases, 0 disagreements
+test mesh_config::emergency_relief_and_lasting_settings ... ok
+test mesh_config::the_closed_registry ... ok
+test one_reading::a_comparison_of_a_seats_stated_name_is_found ... ok
+test one_reading::a_consent_read_for_the_signer_is_found ... ok
+test one_reading::a_hand_made_reading_is_found ... ok
+test one_reading::a_method_left_to_the_default_is_found ... ok
+
+conformance does a manifest row stand, from rows (check_manifest_rows.py): 784 cases, 0 disagreements
+test manifest_rows::does_a_manifest_row_stand_from_rows ... ok
+test one_reading::a_wrapping_spec_names_every_method_of_the_trait ... ok
+test one_reading::an_agents_consent_is_read_for_the_agent_the_signer_signs_as ... ok
+test one_reading::who_a_key_is_in_a_room_is_answered_in_one_place ... ok
+
+conformance which epochs a key is owed (check_owed.py grants): 62 cases, 0 disagreements
+test owed::grants_owed_replay ... ok
+
+conformance the occurrences owed (check_owed.py occurrences): 20 cases, 0 disagreements
+test owed::occurrences_owed_replay ... ok
+
+conformance what a person owes (check_owed.py owed): 5 cases, 0 disagreements
+test owed::owed_replay ... ok
+
+conformance the two planes (CC 5.4.3, hand-written cases): 62 cases, 0 disagreements
+test planes::planes_and_constants ... ok
+test one_reading::a_seats_stated_name_is_no_person ... ok
+
+conformance the two planes against planes.py (check_planes.py): 994 cases, 0 disagreements
+test planes::the_planes_against_the_model ... ok
+
+conformance checkpoint and purge (check_purge.py replays): 2126 cases, 0 disagreements
+test purge::purge_replays ... ok
+test refusal_tokens::the_tokens_of_the_typed_no_token_enums_are_named ... ok
+test refusal_tokens::the_tokens_of_the_typed_strings_are_named ... ok
+test refusal_tokens::the_tokens_of_the_why_twins_are_named ... ok
+
+conformance head::View read through its indexes against the scanned one (purge.json histories): 6084 cases, 0 disagreements
+test purge::indexed_view_answers_as_the_scanned_one ... ok
+
+conformance a file's revision head (check_revision.py, content::revision_head): 19 cases, 0 disagreements
+test revision::revision_head_replay ... ok
+
+conformance a key's revocation with no revoked_after is revoke-all (check_revoke_all.py case table): 49 cases, 0 disagreements
+test revoke_all::revoke_all_cases ... ok
+test revoke_all::revoke_all_own_row ... ok
+
+conformance a counted withdrawal of a grant (check_root_descent.py): 210 cases, 0 disagreements
+test root_descent::a_counted_withdrawal_of_a_grant ... ok
+
+conformance a grant's scopes and projects default (hand-written): 2 cases, 0 disagreements
+test root_descent::a_grants_scopes_and_projects_default ... ok
+
+conformance what a store may drop beneath its own checkpoint (check_retain.py): 5208 cases, 0 disagreements
+
+conformance descent from a bundle (check_root_descent.py): 244 cases, 0 disagreements
+test retain::retain_cases ... ok
+test root_descent::descent_from_a_bundle ... ok
+
+conformance place over a row that states no placement (audience.py rule 8): 21 cases, 0 disagreements
+test root_placement::place_reads_an_unplaced_row ... ok
+test root_placement::the_defaults_and_the_families ... ok
+
+conformance a row that states no placement (root_placement.py): 86 cases, 0 disagreements
+test root_placement::placement_of_cases_and_worlds ... ok
+
+conformance the route row in force, a chain held in part (check_route_row.py GAPS): 12 cases, 0 disagreements
+test route::a_chain_held_in_part ... ok
+
+conformance a key ever bound (route_row.py EVER): 48 cases, 0 disagreements
+test route::a_key_ever_bound ... ok
+
+conformance a key linked to a bound key (route_row.py LINKED): 44 cases, 0 disagreements
+test route::a_key_linked_to_a_bound_key ... ok
+
+conformance the suites in force against check_root_suites.py: 672 cases, 0 disagreements
+test root_suites::root_suites_replay ... ok
+
+conformance the route row in force, one row not held (undecided, never a wrong bit): 66205 cases, 0 disagreements
+
+conformance the route row in force, a pinned seat and an ended key (check_route_row.py histories): 196023 cases, 0 disagreements
+test route::a_past_that_cannot_tell ... ok
+test route::a_pinned_seat_and_an_ended_key ... ok
+
+conformance the route row in force (route_row.py case table): 192 cases, 0 disagreements
+test route::case_table ... ok
+test lock_stated::every_fixture_states_its_lock_and_the_not_read_ones_are_the_count_checks ... ok
+
+conformance which occurrence holds a session (check_session.py): 64 cases, 0 disagreements
+test session::session_holder_replay ... ok
+
+conformance who may sign a row of a family (check_signers.py case table): 43 cases, 0 disagreements
+test signers::may_sign_replay ... ok
+
+conformance one row's shape by family (check_row_shape.py): 42 cases, 0 disagreements
+test signers::row_shape_replay ... ok
+test signers::signer_table_covers_every_family ... ok
+test slice3::a_conclusion_is_unchanged_by_rows_outside_its_reads ... ok
+test slice3::a_read_no_row_can_carry_is_reported ... ok
+test slice3::a_recording_past_logs_what_the_rule_reads_within_the_sound_set ... ok
+test slice3::a_view_at_a_row_is_the_view_at_its_instant ... ok
+test slice3::holders_at_equals_holders_over_the_offers_standing_at_that_instant ... ok
+test slice3::key_end_at_a_row_is_key_end_at_its_instant ... ok
+test slice3::registered_reads_wake_exactly_the_answers_a_new_row_touches ... ok
+test slice3::the_differential_still_holds ... ok
+
+conformance a study group over small worlds in two orders (check_study.py sweep sample): 110 cases, 0 disagreements
+test study::a_study_group_in_every_small_world ... ok
+
+conformance a study record is read by its group's heads (check_study.py cases): 70 cases, 0 disagreements
+test study::a_study_record_is_read_by_its_group ... ok
+
+conformance a study row is refused from facts only (check_study.py door): 23 cases, 0 disagreements
+test study::the_door_of_a_study_row ... ok
+
+conformance TLC's reachable states of Door.tla, replayed through the crate's door: 3072 cases, 0 disagreements
+test tla_door::every_tlc_state_of_the_door ... ok
+
+conformance the reasons of the yes-or-no functions (check_token_reasons.py): 21 cases, 0 disagreements
+test token_reasons::token_reasons ... ok
+
+conformance the cycle reading: a walk that passes no key twice, against the Lean walk: 46800 cases, 0 disagreements
+test trust::the_cycle_reading ... ok
+
+conformance trust walk, TrustSet.lean worked world: 7 cases, 0 disagreements
+test trust::trust_set_worked_world ... ok
+
+conformance trust walk against the Lean walk: 127008 cases, 0 disagreements
+test trust::trust_walk_equals_the_lean_walk ... ok
+
+conformance the route row in force, an eviction presented as withdrawals (check_route_row.py histories): 10572 cases, 0 disagreements
+
+conformance the route row in force, histories built row by row (check_route_row.py): 44398 cases, 0 disagreements
+test route::an_eviction_presented_as_withdrawals ... ok
+test route::histories ... ok
+
+conformance group_count against the seat rule over the ballot's rows and the count it replaced: 40000 cases, 0 disagreements
+test fast_paths::group_count_equals_the_seat_rule_over_the_rows ... ok
+
+test result: ok. 169 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 38.82s
+
+     Running tests/messages.rs (/home/user/CIRISKernel/target/release/build/ciris-kernel/e0b606ed59f70f97/out/messages-e0b606ed59f70f97)
+
+running 92 tests
+test agent_deputy::a_host_that_states_no_consent_reads_an_agents_deputy_act_as_nothing ... ok
+
+conformance a key may act in a room (check_agent_consent.py): 260 cases, 0 disagreements
+test agent_consent::a_key_may_act_in_a_room ... ok
+
+conformance an agent as a holder of a duty seat (check_agent_holder.py): 2655 cases, 0 disagreements
+test agent_holder::an_agent_holds_a_duty_seat ... ok
+
+conformance a row acts under a consent (check_agent_consent.py): 880 cases, 10 disagreements
+test agent_consent::a_row_acts_under_a_consent ... FAILED
+
+conformance an agent with several keys, flat (check_agent_keys_seat.py): 821 cases, 0 disagreements
+test agent_keys::an_agent_with_several_keys_flat ... ok
+
+conformance an agent's identity amendments (amendment.py case table): 76 cases, 0 disagreements
+test amendment::case_table ... ok
+test amendment::deferral_seat_drives_the_profile ... ok
+test amendment::deferral_seat_of_a_key_that_says_agent ... ok
+test amendment::deferral_seat_over_seat_rows ... ok
+
+conformance an agent's identity amendments, histories (check_amendment.py): 1640 cases, 0 disagreements
+test amendment::histories ... ok
+test amendment::the_tag ... ok
+test audience::a_missing_head_waits ... ok
+
+conformance a genesis bundle's placement (audience.py): 1 cases, 0 disagreements
+test audience::bundle_is_commons ... ok
+
+conformance audience cases, the copy rule among them (audience.py): 346 cases, 0 disagreements
+test audience::case_table ... ok
+
+conformance placement and audience of every family in every scope (audience.py): 1010 cases, 0 disagreements
+test audience::every_family_in_every_scope ... ok
+
+conformance the follows rule (audience.py): 16 cases, 0 disagreements
+test audience::follows_rule ... ok
+
+conformance history_on_join words (audience.py): 7 cases, 0 disagreements
+test audience::history_on_join_words ... ok
+
+conformance a revoked key's room over its held records (audience.py): 9 cases, 0 disagreements
+test audience::key_room_over_records ... ok
+
+conformance an agent's row and its owner's self (check_agent_owner_row.py): 66 cases, 0 disagreements
+test agent_keys::an_agents_row_is_placed_in_its_owners_self ... ok
+
+conformance seats derived from the seat row (audience.py): 7 cases, 0 disagreements
+test audience::seats_derived ... ok
+test audience::the_pinned_table ... ok
+
+conformance family names that tie (audience.py): 5 cases, 0 disagreements
+test audience::ties_refuse ... ok
+
+conformance the Undecided path over a synthetic table (audience.py): 4 cases, 0 disagreements
+test audience::undecided_path ... ok
+
+conformance audience over the seat model's own persons (seat::Persons, person_keys): 197 cases, 0 disagreements
+test audience::persons_from_the_seat_model ... ok
+
+conformance the consent peer set (check_consent.py case table): 844 cases, 0 disagreements
+test consent::case_table ... ok
+test consent::classes_and_fan_out ... ok
+
+conformance the consent peer set end to end (KeyReading, Persons, Seats::owner): 211 cases, 0 disagreements
+test consent::end_to_end ... ok
+
+conformance a contact and the owner reading agree on a voided binding: 27 cases, 0 disagreements
+test contact_end::a_contact_and_the_owner_reading_agree_on_a_voided_binding ... ok
+
+conformance charter coverage against check_charter.py: 176 cases, 0 disagreements
+test charter::charter_replay ... ok
+
+conformance a conferral's reads (owner_lane.json confers): 15 cases, 0 disagreements
+test copy::a_conferral_names_what_it_read ... ok
+
+conformance a withdrawal in force against a row (copy::withdrawn_by, hand-written cases): 5 cases, 0 disagreements
+test copy::a_withdrawal_in_force ... ok
+
+conformance a withdrawal in force over every list (check_copy.py, withdrawn_by): 100 cases, 0 disagreements
+test copy::a_withdrawal_in_force_over_every_list ... ok
+test copy::the_outcomes_have_words ... ok
+
+conformance standing between two node keys (check_copy.py ties): 15 cases, 0 disagreements
+test copy::the_standing_between_two_keys ... ok
+
+conformance what a node does with a row for a party (check_copy.py case table): 132 cases, 0 disagreements
+test copy::what_a_node_does_with_a_row ... ok
+
+conformance a grant is in force at a row (check_key_grant.py lane A): 5 cases, 0 disagreements
+
+conformance an agent as a moderator's deputy (check_agent_deputy.py): 7089 cases, 0 disagreements
+test key_grant::a_grant_in_force_at_a_row ... ok
+
+conformance a contact has ended (check_contact_end.py): 330 cases, 0 disagreements
+test agent_deputy::an_agent_is_a_moderators_deputy ... ok
+test contact_end::a_contact_has_ended ... ok
+
+conformance a grant naming several heads is in force at a row (check_key_grant.py lane A): 30 cases, 0 disagreements
+test key_grant_heads::a_removal_left_out_of_the_heads_is_read_by_the_seat_lane ... ok
+test key_grant_heads::the_named_tips_are_what_is_read_and_a_tip_not_held_waits ... ok
+
+conformance the leaves added and removed between two heads (check_mls.py): 18 cases, 0 disagreements
+test mls::the_leaves_added_and_removed_between_two_heads ... ok
+
+conformance the leaves at a roster head (check_mls.py): 86 cases, 0 disagreements
+test mls::the_leaves_at_a_roster_head ... ok
+
+conformance an added key acts as its agent in a room (check_agent_keys_rooms.py): 1239 cases, 18 disagreements
+test agent_keys::an_added_key_acts_as_its_agent_in_a_room ... FAILED
+
+conformance the live vouches of a device (check_mls.py): 24 cases, 0 disagreements
+test mls::the_live_vouches_of_a_device ... ok
+
+conformance a report's state at an instant (check_moderation.py): 40 cases, 0 disagreements
+test moderation::a_reports_state_at_an_instant ... ok
+
+conformance the members' lift standing (check_moderation.py): 29 cases, 0 disagreements
+test moderation::the_members_lift_standing ... ok
+
+conformance the objections missing (check_moderation.py): 17 cases, 0 disagreements
+
+conformance a key grant concludes (check_key_grant.py): 422 cases, 0 disagreements
+test moderation::the_objections_missing ... ok
+test key_grant::a_key_grant_concludes ... ok
+test moderation::voices_needed_is_the_seat_lanes_lift_count ... ok
+
+conformance the vote from two window outcomes (check_moderation.py): 18 cases, 0 disagreements
+test moderation::the_vote_from_two_window_outcomes ... ok
+
+conformance what a viewer is shown (check_moderation.py): 38 cases, 0 disagreements
+test moderation::what_a_viewer_is_shown ... ok
+
+conformance a key grant naming several heads (check_key_grant.py): 312 cases, 0 disagreements
+test key_grant_heads::a_grant_naming_several_heads_is_read_at_their_fold ... ok
+
+conformance what an item is under a moderator's withhold (check_moderation.py items): 62 cases, 0 disagreements
+test moderation::what_an_item_is ... ok
+
+conformance what each report makes of the item (check_reports.py): 42 cases, 0 disagreements
+test moderation::what_each_report_makes_of_the_item ... ok
+
+conformance whether a duty holder's act is in force (check_act_in_force.py): 20 cases, 0 disagreements
+test moderation::whether_a_duty_holders_act_is_in_force ... ok
+
+conformance who is seated, before the Commit is a row (check_mls.py): 102 cases, 0 disagreements
+test mls::who_is_seated_before_the_commit_is_a_row ... ok
+
+conformance an unread private-room voice never takes a room out of the open ones: 3 cases, 0 disagreements
+test one_chat::an_unread_voice_is_never_quietly_out ... ok
+test private_room::debug_variant ... ignored
+
+conformance what a report is after a withhold (check_reports.py): 379 cases, 0 disagreements
+test moderation::what_a_report_is_after_a_withhold ... ok
+
+conformance which of two persons' rooms of two is the chat (check_one_chat.py): 255 cases, 0 disagreements
+test one_chat::which_room_is_the_chat ... ok
+test private_room::the_grants_of_a_room_may_be_asked_over_one_set ... ok
+
+conformance a blob only withheld rows name is not offered (check_quarantine.py blob half): 42 cases, 0 disagreements
+test quarantine::a_blob_only_withheld_rows_name_is_not_offered ... ok
+test private_room::the_rooms_answers_are_those_of_0_12_0 ... ok
+
+conformance a prepared quarantine reader and a fresh one answer alike: 231 cases, 0 disagreements
+test quarantine::a_prepared_reader_and_a_fresh_one_answer_alike ... ok
+
+conformance what a quarantine withholds (check_quarantine.py): 335 cases, 0 disagreements
+test quarantine::what_a_quarantine_withholds ... ok
+
+conformance with no withhold marker held every row is free and none is placed: 179 cases, 0 disagreements
+test quarantine::with_no_marker_no_placement_is_asked ... ok
+test private_room::a_grant_costs_what_the_rooms_rows_cost ... ok
+
+conformance an unset host fact never turns a refusal into a yes: 126 cases, 0 disagreements
+test refused_peer::an_unset_fact_never_turns_not_taken_into_taken ... ok
+
+conformance with no refusal in force every held row is taken: 4050 cases, 0 disagreements
+test refused_peer::with_no_refusal_in_force_every_held_row_is_taken ... ok
+
+conformance a row in an answer touches its question: 20876 cases, 0 disagreements
+test refused_peer_gather::a_row_in_an_answer_touches_its_question ... ok
+
+conformance a node takes or refuses a row from a peer (check_refused_peer.py): 1190 cases, 0 disagreements
+test refused_peer::a_node_takes_or_refuses_a_row_from_a_peer ... ok
+test refused_peer_gather::bytes_are_refused_only_where_every_committing_row_is_not_taken ... ok
+test private_room::reading_the_lock_costs_little_whoever_has_left ... ok
+
+conformance a prepared reader and a fresh one answer alike: 4015 cases, 0 disagreements
+test refused_peer::a_prepared_reader_and_a_fresh_one_answer_alike ... ok
+
+conformance a roster change that does not name its roster waits, and answers nothing else: 931 cases, 0 disagreements
+test refused_peer_gather::own_store::a_roster_change_that_does_not_name_its_roster_waits ... ok
+
+conformance the prepared part answers 1.5 and says what a row touches: 72 cases, 0 disagreements
+test refused_peer_gather::the_prepared_part_answers_the_claim_and_the_yes ... ok
+
+conformance a steward purge's count, against check_root.py: 9 cases, 0 disagreements
+test root::purge_replay ... ok
+
+conformance a seat's pinned binding, the canonical re-bind, against check_root.py: 24 cases, 0 disagreements
+test root::rebind_replay ... ok
+
+conformance a root grant's acceptance is the owner's, against check_delegation.py: 10 cases, 0 disagreements
+test root::root_acceptance_is_the_owners ... ok
+
+conformance chains from a root grant, against check_delegation.py: 41 cases, 0 disagreements
+test root::root_chain_replay ... ok
+
+conformance the trust root's lineage against check_root.py: 309 cases, 0 disagreements
+test root::root_replay ... ok
+
+conformance stalled recovery against the trust root, against check_root.py: 18 cases, 0 disagreements
+test root::stalled_recovery_replay ... ok
+
+conformance waits on a named row, in the model's arrival orders, against check_root.py: 258 cases, 0 disagreements
+test root::waits_replay ... ok
+
+conformance what a takedown notice reaches (check_takedown_reach.py): 26 cases, 0 disagreements
+test takedown_reach::a_takedown_reaches_the_rows_that_commit_to_its_bytes ... ok
+
+conformance the table of bases (check_takedown_reach.py): 9 cases, 0 disagreements
+test takedown_reach::the_table_of_bases_is_one ... ok
+
+conformance the trust walk from rows against check_trust_rows.py: 769 cases, 0 disagreements
+test trust_rows::trust_rows_replay ... ok
+
+conformance rule 5 over seat::live_binding, the owner's several rows: 16 cases, 0 disagreements
+test withdraws::the_owners_several_rows_end_to_end ... ok
+test withdraws::the_refusal_reason ... ok
+
+conformance who may withdraw a row (check_withdraws.py case table): 1034 cases, 0 disagreements
+test withdraws::who_may_withdraw ... ok
+
+conformance the gather is the full reading's (check_refused_peer_gather.py): 2156 cases, 0 disagreements
+test refused_peer_gather::the_gather_is_the_full_readings ... ok
+
+conformance a row that changes the known set touches every part: 3629 cases, 0 disagreements
+test refused_peer_gather::a_row_that_changes_the_known_set_touches_every_part ... ok
+test refused_peer_gather::own_store::the_gather_over_a_store_of_its_own_is_the_full_reading has been running for over 60 seconds
+
+conformance the gather over a store of its own is the full reading (every row as the arriving one): 11624 cases, 0 disagreements
+test refused_peer_gather::own_store::the_gather_over_a_store_of_its_own_is_the_full_reading ... ok
+
+failures:
+
+---- agent_consent::a_row_acts_under_a_consent stdout ----
+  an added key of the agent that the room removed: the act is read as the agent's, a removed agent speaks on through no other key (no_agent_seat) (a): crate Arr([Str("acts"), Str("g1")]), model Arr([Str("not_bound"), Str("no_agent_seat")])
+  an added key of the agent that the room removed: the act is read as the agent's, a removed agent speaks on through no other key (no_agent_seat) (a): crate Arr([Str("acts"), Str("g1")]), model Arr([Str("not_bound"), Str("no_agent_seat")])
+  an added key of the agent that the room removed: the act is read as the agent's, a removed agent speaks on through no other key (no_agent_seat) (a): crate Arr([Str("acts"), Str("g1")]), model Arr([Str("not_bound"), Str("no_agent_seat")])
+  an added key of the agent that the room removed: the act is read as the agent's, a removed agent speaks on through no other key (no_agent_seat) (a): crate Arr([Str("acts"), Str("g1")]), model Arr([Str("not_bound"), Str("no_agent_seat")])
+  an added key of the agent that the room removed: the act is read as the agent's, a removed agent speaks on through no other key (no_agent_seat) (a): crate Arr([Str("acts"), Str("g1")]), model Arr([Str("not_bound"), Str("no_agent_seat")])
+  the first key of the agent that the room removed (the control of the one above) (a): crate Arr([Str("acts"), Str("g1")]), model Arr([Str("not_bound"), Str("no_agent_seat")])
+  the first key of the agent that the room removed (the control of the one above) (a): crate Arr([Str("acts"), Str("g1")]), model Arr([Str("not_bound"), Str("no_agent_seat")])
+  the first key of the agent that the room removed (the control of the one above) (a): crate Arr([Str("acts"), Str("g1")]), model Arr([Str("not_bound"), Str("no_agent_seat")])
+  the first key of the agent that the room removed (the control of the one above) (a): crate Arr([Str("acts"), Str("g1")]), model Arr([Str("not_bound"), Str("no_agent_seat")])
+  the first key of the agent that the room removed (the control of the one above) (a): crate Arr([Str("acts"), Str("g1")]), model Arr([Str("not_bound"), Str("no_agent_seat")])
+
+thread 'agent_consent::a_row_acts_under_a_consent' (19465) panicked at crates/ciris-kernel/tests/agent_consent.rs:160:5:
+assertion `left == right` failed
+  left: 10
+ right: 0
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- agent_keys::an_added_key_acts_as_its_agent_in_a_room stdout ----
+duty: the eviction is concurrent with the row and does not name it: row x concludes true, model false
+duty: the eviction is concurrent with the row and does not name it: row x concludes true, model false
+duty: the eviction is concurrent with the row and does not name it: row x concludes true, model false
+duty: the owner ends the binding, the end beside the row: row x concludes true, model false
+duty: the owner ends the binding, the end beside the row: row x concludes true, model false
+duty: the owner ends the binding, the end beside the row: row x concludes true, model false
+deputy: evicted, the eviction beside the act: row a concludes true, model false
+deputy: evicted, the eviction beside the act: a in force: crate true, model false
+deputy: evicted, the eviction beside the act: row a concludes true, model false
+deputy: evicted, the eviction beside the act: a in force: crate true, model false
+deputy: evicted, the eviction beside the act: row a concludes true, model false
+deputy: evicted, the eviction beside the act: a in force: crate true, model false
+deputy: the owner withdraws the binding, the end beside the act: row a concludes true, model false
+deputy: the owner withdraws the binding, the end beside the act: a in force: crate true, model false
+deputy: the owner withdraws the binding, the end beside the act: row a concludes true, model false
+deputy: the owner withdraws the binding, the end beside the act: a in force: crate true, model false
+deputy: the owner withdraws the binding, the end beside the act: row a concludes true, model false
+deputy: the owner withdraws the binding, the end beside the act: a in force: crate true, model false
+
+thread 'agent_keys::an_added_key_acts_as_its_agent_in_a_room' (19469) panicked at crates/ciris-kernel/tests/agent_keys.rs:174:5:
+assertion `left == right` failed
+  left: 18
+ right: 0
+
+
+failures:
+    agent_consent::a_row_acts_under_a_consent
+    agent_keys::an_added_key_acts_as_its_agent_in_a_room
+
+test result: FAILED. 89 passed; 2 failed; 1 ignored; 0 measured; 0 filtered out; finished in 181.39s
+
+error: test failed, to rerun pass `--test messages`
+rc=101

@@ -28,7 +28,10 @@ import itertools
 
 MUT = set()
 
-KEY_PLANE_PREFIXES = ("key:", "identity:", "ownership:")
+# K2 (derived by the Constitution's session, 2027-01-02, CIRISConstitution#338; the steward may overturn it, #328): the key plane
+# is the three families of CC 2.4, the key record, the occurrence and the revocation, and no prefix. An owner-binding and
+# `identity:canonical_binding` are off the plane and are left to their own audience.
+KEY_PLANE_FAMILIES = ("key:record", "identity:occurrence", "key:revocation", "identity:occurrence_revocation")
 REVOCATIONS = ("key:revocation", "identity:occurrence_revocation")
 # the accord's rows a stranger carries (CC 5.4.6), the family patterns the crate's STRANGER_CARRIES lists under `accord:`
 HALT_FAMILY = "accord:invoke:constitutional:{halt_id}"
@@ -43,11 +46,14 @@ def family_is(pattern, family):
 
 
 def key_plane(family):
-    """A row of the key plane: a family of `key:`, `identity:` or `ownership:` (as built: the text names the key claim, the
-    occurrences and the revocations, CC 2.4)."""
+    """A row of the key plane: one of the three families of CC 2.4 (the key record, the occurrence, the revocation); a family
+    name is read by its first two segments (`key:record:v1` is `key:record`). MUTATIONS plane_key_only, plane_prefixes (the
+    wider reading by the prefixes `key:`, `identity:`, `ownership:`)."""
     if "plane_key_only" in MUT:
         return family.startswith("key:")
-    return family.startswith(KEY_PLANE_PREFIXES)
+    if "plane_prefixes" in MUT:
+        return family.startswith(("key:", "identity:", "ownership:"))
+    return ":".join(family.split(":")[:2]) in KEY_PLANE_FAMILIES
 
 
 def revocation(family):
@@ -83,7 +89,9 @@ def required_identities(node, S):
             keys.update((S.get("keys") or {}).get(pr, ()))
         if "req_no_person_nodes" not in MUT:
             keys.update((S.get("nodes") or {}).get(pr, ()))
-    return {"people": sorted(persons), "keys": sorted(keys - set(persons))}
+    # `holds`: what the peer holds of keys (K3), a value the host MUST state: None is "not known" and requires every revocation (as before K3);
+    # a list narrows to the keys of which the peer holds the record, a row the key signed or a row naming it
+    return {"people": sorted(persons), "keys": sorted(keys - set(persons)), "holds": S.get("holds")}
 
 
 def _knows(req, k):
@@ -92,14 +100,27 @@ def _knows(req, k):
 
 def required_row(row, req):
     """A row required for the node: of the key plane, and a revocation or naming an identity of `req`. Any other row is left to
-    its audience. MUTATIONS rr_off_plane (every row of any family), rr_revocation_unread, rr_signer_counts (a row signed by a
+    its audience. MUTATIONS rr_off_plane (every row of any family), rr_revocation_all, rr_revocation_holds_unread, rr_signer_counts (a row signed by a
     required identity), rr_people_only."""
     fam = row["family"]
     if not key_plane(fam) and "rr_off_plane" not in MUT:
+        # K8 (derived by the Constitution's session, 2027-01-02, CIRISConstitution#338; the steward may overturn it, #328): the node's required
+        # set holds, for its own person's nodes, each one's record AND binding; an owner-binding is off the key plane (K2) and still required
+        # where it names one of them. MUTATION rr_binding_unread
+        if fam.startswith("ownership:") and "rr_binding_unread" not in MUT:
+            return any(_knows(req, n) for n in (row.get("named") or ()))
         return False
-    if revocation(fam) and "rr_revocation_unread" not in MUT:
-        return True
+    if fam.startswith("key:record") and "rr_record_unread" in MUT:
+        return False
     names = list(row.get("named") or ())
+    if revocation(fam):
+        # K3: a revocation is required only of a peer for which it is required: one that holds the key's record, a row the key
+        # signed, or a row that names it (`holds`, a fact about the peer); the revoked key is the one the row names
+        if "rr_revocation_all" in MUT or (req.get("holds") is None and "rr_unknown_narrows" not in MUT):
+            return True
+        if "rr_revocation_holds_unread" in MUT:
+            return any(_knows(req, n) for n in names)
+        return any(n in (req.get("holds") or ()) for n in names)
     if "rr_signer_counts" in MUT:
         names.append(row["signer"])
     if "rr_people_only" in MUT:
@@ -115,7 +136,7 @@ def moves_unasked(row, placed, peer, req, asked=False):
     to a serve seat; elsewhere it moves when it is a revocation, asked for, or required; else it waits on a pull
     (`not_required`: never a refusal). A placement that waits, or a row that states no scope, is a wait, never a no.
     MUTATIONS mv_off_plane_narrowed, mv_keys_as_everyone, mv_wait_as_no, mv_bundle_as_everyone, mv_undecided_as_everyone,
-    mv_seat_narrowed, mv_revocation_narrowed, mv_asked_ignored, mv_everyone_moves (the federation tier moves it)."""
+    mv_seat_narrowed, mv_revocation_everyone, mv_asked_ignored, mv_everyone_moves (the federation tier moves it)."""
     fam = row["family"]
     if "mv_off_plane_narrowed" not in MUT and not key_plane(fam):
         return ("by_audience", "off_plane")
@@ -132,21 +153,23 @@ def moves_unasked(row, placed, peer, req, asked=False):
         return ("moves", "required")
     if peer == "serve_seat" and "mv_seat_narrowed" not in MUT:
         return ("moves", "serve_seat")
-    if revocation(fam) and "mv_revocation_narrowed" not in MUT:
+    if revocation(fam) and "mv_revocation_everyone" in MUT:
         return ("moves", "revocation")
     if asked and "mv_asked_ignored" not in MUT:
         return ("moves", "asked")
     if required_row(row, req):
-        return ("moves", "required")
+        return ("moves", "revocation" if revocation(fam) else "required")
     return ("not_required",)
 
 
 # ---- 3. the signer joins
 
 def signer_joins(row, req):
-    """The identities that join the required set because this row moved, in order: its signer (the rows that prove its key
-    are then handed), then, where the row names one of the PEOPLE, every party it names (in key order). Not one already known.
-    MUTATIONS join_no_signer, join_named_never, join_named_always, join_named_by_keys, join_known_again, join_named_first."""
+    """K5: the identities that join the required set because this row moved: its signer (the signer's key record, and the rows
+    that seat that key, are then handed where the row's admission reads them). A party the row names does not join: only the
+    rows the row's own admission reads move with it (a row waits for what it names), never that party's rows at large. Not one
+    already known. MUTATIONS join_no_signer, join_named_people (the parties a row names join where it names one of the
+    people: the reading before K5), join_known_again."""
     out = []
 
     def add(k):
@@ -156,19 +179,9 @@ def signer_joins(row, req):
             return
         out.append(k)
     named = sorted(set(row.get("named") or ()))
-    by_people = any(n in req["people"] for n in named)
-    if "join_named_by_keys" in MUT:
-        by_people = any(_knows(req, n) for n in named)
-    if "join_named_always" in MUT:
-        by_people = True
-    if "join_named_never" in MUT:
-        by_people = False
-    if "join_named_first" in MUT and by_people:
-        for n in named:
-            add(n)
     if "join_no_signer" not in MUT:
         add(row["signer"])
-    if by_people:
+    if "join_named_people" in MUT and any(n in req["people"] for n in named):
         for n in named:
             add(n)
     return out
@@ -177,8 +190,9 @@ def signer_joins(row, req):
 def moved_closure(rows, placed, peer, req, asked_ids=()):
     """The ids of `rows` that move, and the final required set, where each row that moves joins its signer (and named parties)
     and every row is asked again until none changes: the answer does not depend on the order the rows come.
-    MUTATION closure_once (one pass, in the order given)."""
-    req = {"people": list(req["people"]), "keys": list(req["keys"])}
+    MUTATIONS closure_once (one pass, in the order given), closure_holds_unread."""
+    h = req.get("holds")
+    req = {"people": list(req["people"]), "keys": list(req["keys"]), "holds": None if h is None and "closure_unknown_known" not in MUT else list(h or ())}
     moved = []
     while True:
         changed = False
@@ -191,10 +205,14 @@ def moved_closure(rows, placed, peer, req, asked_ids=()):
             moved.append(r["id"])
             for k in signer_joins(r, req):
                 req["keys"].append(k)
+            # the peer now holds a row this row's signer signed and a row that names what it names (K3)
+            if "closure_holds_unread" not in MUT and req["holds"] is not None:
+                req["holds"].extend([r["signer"]] + list(r.get("named") or ()))
             changed = True
         if not changed or "closure_once" in MUT:
             break
-    return sorted(moved), {"people": sorted(req["people"]), "keys": sorted(set(req["keys"]))}
+    return sorted(moved), {"people": sorted(req["people"]), "keys": sorted(set(req["keys"])),
+                           "holds": None if req["holds"] is None else sorted(set(req["holds"]))}
 
 
 # ---- 4. the first frame

@@ -38,9 +38,11 @@ use crate::Wait;
 use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::vec::Vec;
 
-/// The family prefixes of the key plane, as Edge reads them. As built, the text does not say: CC 2.4 names the key claim, the
-/// occurrences and the revocations (KEY_PLANE.md, open question 2).
-pub const KEY_PLANE_PREFIXES: &[&str] = &["key:", "identity:", "ownership:"];
+/// The families of the key plane (K2, derived by the Constitution's session, 2027-01-02, CIRISConstitution#338; the steward may
+/// overturn it, #328): the three families of CC 2.4, the key record, the occurrence and the revocation. An owner-binding and
+/// `identity:canonical_binding` are not of it and are left to their own audience.
+pub const KEY_PLANE_FAMILIES: &[&str] =
+    &["key:record", "identity:occurrence", "key:revocation", "identity:occurrence_revocation"];
 
 /// The families of a revocation on the key plane: a key's and an occurrence's.
 pub const REVOCATIONS: &[&str] = &["key:revocation", "identity:occurrence_revocation"];
@@ -48,9 +50,12 @@ pub const REVOCATIONS: &[&str] = &["key:revocation", "identity:occurrence_revoca
 /// The pattern of a halt row (rank 0 of the first frame), the name [`audience::family_of`] gives it.
 pub const HALT_FAMILY: &str = "accord:invoke:constitutional:{halt_id}";
 
-/// A row of the key plane: a family of `key:`, `identity:` or `ownership:`.
+/// A row of the key plane: one of the three [`KEY_PLANE_FAMILIES`]; a family name is read by its first two segments
+/// (`key:record:v1` is `key:record`). No prefix is read.
 pub fn on_key_plane(family: &str) -> bool {
-    KEY_PLANE_PREFIXES.iter().any(|p| family.starts_with(p))
+    let mut it = family.splitn(3, ':');
+    let (Some(a), Some(b)) = (it.next(), it.next()) else { return false };
+    KEY_PLANE_FAMILIES.iter().any(|f| f.split_once(':').is_some_and(|(x, y)| x == a && y == b))
 }
 
 /// A revocation of the key plane ([`REVOCATIONS`]).
@@ -58,14 +63,38 @@ pub fn is_revocation(family: &str) -> bool {
     REVOCATIONS.contains(&family)
 }
 
+/// What the peer holds of keys (K3): a value the host MUST state. [`PeerHolds::Unknown`] is "not known" and requires every revocation, as before K3;
+/// [`PeerHolds::Keys`] narrows a revocation to the keys of which the peer holds the key's record, a row the key signed, or a row that names it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum PeerHolds<K> {
+    /// Not known: every revocation is required of the peer.
+    Unknown,
+    /// Known: the keys the peer holds something of. Empty, no revocation is required of it.
+    Keys(BTreeSet<K>),
+}
+
+impl<K: Ord> PeerHolds<K> {
+    /// The peer holds something of the key, or it is not known what it holds (so the key's revocation is required).
+    pub fn requires(&self, k: &K) -> bool {
+        match self {
+            PeerHolds::Unknown => true,
+            PeerHolds::Keys(s) => s.contains(k),
+        }
+    }
+}
+
 /// The identities whose rows a node requires: the PEOPLE (the persons a key acts for) and the KEYS (the node, its live owner, and the
-/// persons' live keys and nodes). A row that names one of them is required ([`required_row`]).
+/// persons' live keys and nodes). A row that names one of them is required ([`required_row`]). `holds` is a fact about the peer (K3) the host
+/// MUST state ([`PeerHolds`]): a revocation is required only of a peer that holds the key it revokes, or of every peer where what it holds is not
+/// known. [`required_identities`] takes it; [`moved_closure`] adds to a known set what the rows it moves show, and never to an unknown one.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Required<K> {
     /// The persons.
     pub people: BTreeSet<K>,
     /// The other identities.
     pub keys: BTreeSet<K>,
+    /// What the peer holds of keys (K3).
+    pub holds: PeerHolds<K>,
 }
 
 impl<K: Ord + Clone> Required<K> {
@@ -88,7 +117,7 @@ pub struct SeatReadings<'a, K> {
 /// Which identities' rows `node` requires (A53): itself, its live owner, the person its key acts for and the person its owner acts for,
 /// and those persons' live devices (their live keys and their nodes). The one answer [`required_row`] reads; a host no longer hands in its
 /// own. `key_plane.py`'s `required_identities`.
-pub fn required_identities<K: Ord + Clone>(node: &K, s: &SeatReadings<'_, K>) -> Required<K> {
+pub fn required_identities<K: Ord + Clone>(node: &K, s: &SeatReadings<'_, K>, holds: PeerHolds<K>) -> Required<K> {
     let owner = (s.owner_of)(node);
     let mut persons: Vec<K> = Vec::new();
     if let Some(p) = (s.person.voice)(node) {
@@ -111,7 +140,7 @@ pub fn required_identities<K: Ord + Clone>(node: &K, s: &SeatReadings<'_, K>) ->
     for p in &persons {
         keys.remove(p);
     }
-    Required { people: persons.into_iter().collect(), keys }
+    Required { people: persons.into_iter().collect(), keys, holds }
 }
 
 /// A row that is required for a node with this required set: of the key plane, and a revocation or naming one of its identities. Any other
@@ -119,9 +148,15 @@ pub fn required_identities<K: Ord + Clone>(node: &K, s: &SeatReadings<'_, K>) ->
 pub fn required_row<R: AudienceRow>(row: &R, req: &Required<R::Key>) -> bool {
     let fam = row.family();
     if !on_key_plane(fam) {
-        return false;
+        // K8 (derived by the Constitution's session, 2027-01-02, CIRISConstitution#338; the steward may overturn it, #328): the node's required set holds,
+        // for its own person's nodes, each one's record and binding. An owner-binding is off the key plane (K2) and still required where it names one.
+        return crate::seat::owner_binding(fam) && row.named().iter().any(|n| req.knows(n));
     }
-    is_revocation(fam) || row.named().iter().any(|n| req.knows(n))
+    if is_revocation(fam) {
+        // K3: only where the peer holds the key's record, a row the key signed, or a row that names it
+        return row.named().iter().any(|n| req.holds.requires(n));
+    }
+    row.named().iter().any(|n| req.knows(n))
 }
 
 /// The peer a row is offered to (or the node that applies it).
@@ -138,7 +173,7 @@ pub enum Peer {
 pub enum Basis {
     /// To a serve seat.
     ServeSeat,
-    /// A revocation.
+    /// A revocation required of a peer that holds the key it revokes (K3).
     Revocation,
     /// The peer asked for it.
     Asked,
@@ -211,37 +246,24 @@ pub fn moves_unasked<R: AudienceRow>(
     if peer == Peer::ServeSeat {
         return Unasked::Moves(Basis::ServeSeat);
     }
-    if is_revocation(fam) {
-        return Unasked::Moves(Basis::Revocation);
-    }
     if asked {
         return Unasked::Moves(Basis::Asked);
     }
     if required_row(row, req) {
-        return Unasked::Moves(Basis::Required);
+        return Unasked::Moves(if is_revocation(fam) { Basis::Revocation } else { Basis::Required });
     }
     Unasked::NotRequired
 }
 
-/// The identities that join the required set because `row` moved (B18), in order: its signer (the rows that prove its key are then handed
-/// or taken), then, where the row names one of the PEOPLE, every party it names in key order (a consent, a contact; as built, the text does
-/// not say). One already required is not added. The host cuts the list to its own bound. `key_plane.py`'s `signer_joins`.
+/// The identities that join the required set because `row` moved (B18, K5): its signer, so that the signer's key record and the rows that
+/// seat that key are then handed or taken where the row's admission reads them. A party the row names does not join: only the rows the
+/// row's own admission reads move with it, never that party's rows at large (K5, derived by the Constitution's session, 2027-01-02,
+/// CIRISConstitution#338; the steward may overturn it, #328). One already required is not added. `key_plane.py`'s `signer_joins`.
 pub fn signer_joins<R: AudienceRow>(row: &R, req: &Required<R::Key>) -> Vec<R::Key> {
-    let mut out: Vec<R::Key> = Vec::new();
-    let mut add = |k: &R::Key| {
-        if !out.contains(k) && !req.knows(k) {
-            out.push(k.clone());
-        }
-    };
-    let named: BTreeSet<&R::Key> = row.named().iter().collect();
-    let by_people = named.iter().any(|n| req.people.contains(*n));
-    add(row.signer());
-    if by_people {
-        for n in named {
-            add(n);
-        }
+    if req.knows(row.signer()) {
+        return Vec::new();
     }
-    out
+    alloc::vec![row.signer().clone()]
 }
 
 /// The rows of `rows` that move to a peer, and the required set once they have, where every row that moves brings its signer and named
@@ -268,6 +290,11 @@ pub fn moved_closure<R: AudienceRow>(
             moved.insert(r.id().clone());
             for k in signer_joins(r, &req) {
                 req.keys.insert(k);
+            }
+            // the peer now holds a row this row's signer signed and a row that names what it names (K3)
+            if let PeerHolds::Keys(h) = &mut req.holds {
+                h.insert(r.signer().clone());
+                h.extend(r.named().iter().cloned());
             }
             changed = true;
         }

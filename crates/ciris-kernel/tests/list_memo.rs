@@ -225,7 +225,11 @@ fn list_read<S: CutSpec<TRow>>(
     spec: &S,
 ) -> (Vec<String>, Vec<String>, Vec<String>) {
     let (on, gone, _) = answers(c, law, spec, "rm1");
-    (on.into_iter().collect(), person_keys(c, law, spec, &"g1".to_string()).into_iter().collect(), gone)
+    (
+        on.into_iter().collect(),
+        person_keys(c, law, spec, &"g1".to_string(), &ciris_kernel::seat::Place::Any).into_iter().collect(),
+        gone,
+    )
 }
 
 /// A device added to a list and taken off again, time after time, each change counted by two keys and built on the one before (the

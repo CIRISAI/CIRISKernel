@@ -178,13 +178,14 @@ fn the_mailbox() {
         let w = world(c.at("world"));
         let peers: Vec<(S, Standing<S>)> =
             c.at("peers").arr().iter().map(|p| (p.arr()[0].s().to_string(), standing(p.arr()[1].s()))).collect();
-        let got: BTreeMap<S, String> = with_facts(&w, |f| {
+        let got: Vec<(S, String)> = with_facts(&w, |f| {
             forwarders_for(f, &peers, &scope(c.at("scope")), kind(c.at("kind").s()), c.at("direct").b())
         })
         .into_iter()
         .map(|(k, a)| (k, word(a)))
         .collect();
-        let want: BTreeMap<S, String> = c.at("want").obj().iter().map(|(k, v)| (k.clone(), want_word(v))).collect();
+        let want: Vec<(S, String)> =
+            c.at("want").arr().iter().map(|p| (p.arr()[0].s().to_string(), want_word(&p.arr()[1]))).collect();
         miss(c.at("name").s(), format!("{got:?}"), format!("{want:?}"));
     }
     report("the mailbox (check_mailbox.py)", n, bad);
