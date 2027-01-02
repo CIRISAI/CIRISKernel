@@ -2507,6 +2507,26 @@ yours (see above) and you gather the Commits of a group.
   answer is a wait, the row it names may be another of the missing ones.
   0.17.0: the same rule word for word, for `CommitWait`, `GroupHead::waiting` and the `_from` readings too (`check_call_groups.py`). An end is the room's and is always given; what
   realises it is a Commit of the group asked about.
+- **The Welcome and Commit door (CC 5.1; `models/causal_kernel/MLS_DOOR.md`; EDGE_PATH.md row G2).** Four functions a host asks at the door of a group, each of the readings
+  above and worked out beside none. The kernel reads no MLS bytes and compares none: the host states the byte comparisons and the well-formedness of a presentation as facts.
+  - **`mls::vouch_door(&c, &law, &spec, &who, &room, &Presented { vouch, presentation_ok, leaf_is_entry }, At::Instant(t) | At::Commit(&id), stop) -> VouchDoor<Id>`**:
+    `Read(id)` where the presented vouch is in force for a leaf of the room, or `Refused(VouchRefusal)`, the FIRST of `leaf_vouch_presentation_invalid`,
+    `leaf_vouch_absent`, `leaf_vouch_ended`, `leaf_vouch_other_room`, `leaf_vouch_other_leaf`, `leaf_vouch_not_by_member`, `leaf_vouch_suite_retired` (`VouchRefusal::as_str`; the
+    enum's `Ord` is that order), or `Waits(id)` for a Commit not held. `presentation_ok`: the array's length 1, 8 or 32, the leaf key's width under the suite, one entry
+    disclosed, the leaf key not the signer's. `leaf_is_entry`: the leaf key the LeafNode carries is the entry's. `At::Commit`: read at the Commit's instant with ends read only
+    where they are in its past. `stop`: the instant 0x004D stops, where the release states one. A new row method: `LeafVouchRow::vouch_suite()` (default none: a presentation that is not valid).
+  - **`mls::commit_door(&MessageFacts { external, group_is_rows, suite_is_rows, adds_cited }) -> Result<(), CommitRefusal>`**: the first of `mls_commit_external`,
+    `mls_commit_group_not_the_rows`, `mls_commit_suite_not_the_rows`, `mls_commit_add_not_cited`. The text gives no token for these: the names are the crate's own, owed by the text.
+  - **`mls::device_duty(&c, &law, &spec, &who, &room, &me, &DeviceFacts { applied, seated, host_asks, cannot_follow }) -> BTreeSet<Duty<Id>>`**: per start (`welcome_starts`)
+    `Wait { start, row }` (the least row its Commit names in `refs.prev` or `refs.further_prev` that is not held; the Welcome is not refused), `Go(start)`, `Hold(start)` (applied, and no row
+    of the device acknowledges it: place the KeyPackage row first); `Ask(Removed | Host | Line)` where the device holds its seat and has no withdrawal of its own unanswered;
+    `Asked(id)` for such a withdrawal. `Line` and the rule that a held group gives way to a Welcome are not the kernel's (MLS_DOOR.md, Asked).
+  - **`mls::committer_duty(&c, &law, &spec, &who, &room, &Plan { me, heads, names, t, tree, commits, suite }) -> Result<CommitterDuty<Key, Id>, Wait<Id>>`**: `own` (`Commit`;
+    `Update` where its own vouch lapsed and nothing else ended it; `None`), `removes` (the leaves of `tree` no leaf the Commit may carry, read in the rows it names and the
+    withdrawals of `cites`), `adds` (each device that asked and holds its seat, with the KeyPackages of it held, served and of `suite`; pick one; none: remove only), `cites` (the
+    withdrawals the Commit names under `refs.also.cites`). New: `mls::leaves_before` (what `members_for_commit` reads, for a Commit that is not yet a row).
+  The vouch readings and the start readings were cut open to serve these and changed no answer: one function finds the ways a vouch is not in force (the door and liveness share it),
+  one finds an ask and whether it is answered (a reader's start and the duty share it).
 - **`mls::commit_delta(&c, &law, &spec, &who, &room, &commit) -> Result<Delta, Wait<Id>>`**: `delta` from the Commit it extends
   (`prev`; none is the empty group) to the Commit; a Commit that does not stand has one too; `Wait` on that Commit's own unheld names. A node holding a key under the
   epoch of the earlier Commit refuses it while `removes` is not empty.

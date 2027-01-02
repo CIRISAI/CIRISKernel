@@ -2190,10 +2190,10 @@ plant "k06-fix-s F9: a deciding row of another group decides a contested pair" s
 plant "k06-fix-s F9: a contested deciding row decides" src/seat.rs '                        && !contested.contains(&m)' '                        && (!contested.contains(&m) || true)'
 
 # 0.6.10 A1: the leaves of a room's MLS group
-plant "mls: a node key is a leaf" src/mls.rs '        if !persons.contains(m) || nodes.contains(m) || nodes.contains(d) {' '        if !persons.contains(m) {'
-plant "mls: a member not seated at the head keeps its leaves" src/mls.rs '        if !persons.contains(m) || nodes.contains(m) || nodes.contains(d) {' '        if nodes.contains(m) || nodes.contains(d) {'
+plant "mls: a node key is a leaf" src/mls.rs '                Some(m) if nodes.contains(m) || nodes.contains(d) => why |= W_NOT_BY_MEMBER,' '                Some(m) if false && (nodes.contains(m) || nodes.contains(d)) => why |= W_NOT_BY_MEMBER,'
+plant "mls: a member not seated at the head keeps its leaves" src/mls.rs '                Some(m) if !persons.contains(m) => why |= W_ENDED,' '                Some(m) if false && !persons.contains(m) => why |= W_ENDED,'
 plant "mls: a lapsed vouch is a leaf" src/mls.rs '        if !covers_at(Some(from), Some(until), &t) {' '        if false && !covers_at(Some(from), Some(until), &t) {'
-plant "mls: a vouch under a key that is not the member's counts" src/mls.rs '        } else if !keys.entry(m.clone()).or_insert_with(|| seat::person_keys(c, law, spec, m)).contains(d) {' '        } else if false && !keys.entry(m.clone()).or_insert_with(|| seat::person_keys(c, law, spec, m)).contains(d) {'
+plant "mls: a vouch under a key that is not the member's counts" src/mls.rs '                if !keys.entry(m.clone()).or_insert_with(|| seat::person_keys(c, law, spec, m)).contains(d) {' '                if false && !keys.entry(m.clone()).or_insert_with(|| seat::person_keys(c, law, spec, m)).contains(d) {'
 plant "mls: a withdrawn vouch stays live" src/mls.rs '        if key_end::revoked_at(c, d, Some(t)) || withdrawn(vc, v, who, ends) {' '        if key_end::revoked_at(c, d, Some(t)) {'
 plant "mls: a superseded vouch stays live" src/mls.rs '        if vouches.iter().any(|&w| {' '        if false && vouches.iter().any(|&w| {'
 plant "mls: a vouch live in the room is read where no member is seated" src/mls.rs '    let roster = seat::live_roster(c, law, spec, room);' '    let roster = seat::live_roster(c, law, spec, room).into_iter().chain(c.cs().iter().map(|&i| c.g.row(i).signer().clone())).collect();'
@@ -2383,6 +2383,7 @@ plant "owed: one key of a voice only is asked" src/owed.rs 'v.keys.iter().map(|k
 plant "owed: the device list is not carried" src/owed.rs '        device_list: f.device_list.iter().cloned().collect(),' '        device_list: Vec::new(),'
 plant "owed: the occurrences are not carried" src/owed.rs '        occurrences: occurrences_owed(&f.devices, &f.places, &f.held),' '        occurrences: Occurrences { owed: Vec::new(), waits: Vec::new() },'
 
+plant "mls ended: an ask is answered by a Commit that is out" src/mls.rs 'filter(|&q| ended.stands(base, c.g.row(q).id()) == Ok(true)).collect();' 'filter(|&q| base.stands(c.g.row(q).id()) == Ok(true)).collect();'
 # 0.6.11: the MLS Commit readings (tests/mls_commit.rs)
 plant "mls commit: a Commit stands without realising a removal concluded in its head's past" src/mls.rs '.map(|at| tree.iter().all(|k| at.contains(k)))' '.map(|_| tree.iter().all(|_| true))'
 plant "mls commit: a held end of a device's key fells the Commits before it" src/mls.rs 'if link_person(c, vc, law, spec, v, d).as_ref() != Some(m)' 'if seat::author_person_at(vc, v, law, spec, d).as_ref() != Some(m)'
@@ -2449,12 +2450,12 @@ plant "mls m13': arm (a) does not read the rows the reader signed after a Commit
 plant "mls m13': the ack of C is not read" src/mls.rs 'let acknowledged = !own(ci) &&' 'let acknowledged = false &&'
 plant "mls m13': the ask is not read" src/mls.rs ' || asked(ci)' ''
 plant "mls m13': an ask by any signer counts" src/mls.rs 'let signed = |r: &R| me.contains(r.signer());' 'let signed = |_r: &R| true;'
-plant "mls m13': one ask serves a second re-add in C's past" src/mls.rs '&& (c.g.in_past(e, ci) || standing.contains(&e))' '&& standing.contains(&e)'
-plant "mls m13': an answer counts only in C's past" src/mls.rs '&& (c.g.in_past(e, ci) || standing.contains(&e))' '&& c.g.in_past(e, ci)'
-plant "mls m13': an own row does not answer the ask" src/mls.rs 'let b3 = !mine.iter().any(|&y| {
-                        let r = c.g.row(y);
-                        (r.is_commit() || r.is_welcome() || r.is_key_package()) && c.g.in_past(a, y)
-                    });' 'let b3 = true;'
+plant "mls m13': one ask serves a second re-add in C's past" src/mls.rs '&& (within.is_some_and(|ci| c.g.in_past(e, ci)) || standing.contains(&e))' '&& standing.contains(&e)'
+plant "mls m13': an answer counts only in C's past" src/mls.rs '&& (within.is_some_and(|ci| c.g.in_past(e, ci)) || standing.contains(&e))' '&& within.is_some_and(|ci| c.g.in_past(e, ci))'
+plant "mls m13': an own row does not answer the ask" src/mls.rs 'let b3 = c.cs().iter().copied().filter(|&y| me.contains(c.g.row(y).signer())).any(|y| {
+        let r = c.g.row(y);
+        (r.is_commit() || r.is_welcome() || r.is_key_package()) && c.g.in_past(a, y)
+    });' 'let b3 = false;'
 plant "mls m13': only a standing own row answers the ask" src/mls.rs '(r.is_commit() || r.is_welcome() || r.is_key_package()) && c.g.in_past(a, y)' '(r.is_commit() || r.is_welcome() || r.is_key_package()) && c.g.in_past(a, y) && standing.contains(&y)'
 plant "mls m13': an acceptance is no ask" src/mls.rs '(r.is_acceptance() && signed(r))' 'false'
 # 0.6.11: location proofs, H3 containment, geographic admission (tests/location.rs)
@@ -2883,10 +2884,22 @@ plant "a key own roster of keys is read as a room: a node or an agent own foundi
 # CC 3.3.6.4 "A device added back": a key's rows stand only where every eviction is behind a standing return in the row's own past
 # caught by: tests/mls_commit.rs (R4.a, R5.a: a KeyPackage naming the return is served, counts), tests/mls.rs
 plant "added back: a KeyPackage is not served once any eviction of its key is held" src/mls.rs '    if seat::key_evicted_at(c, law, spec, pr.id(), pr.signer()) || key_end::revoked_at(c, pr.signer(), None) {' '    if seat::key_evicted(c, law, spec, pr.signer()) || key_end::revoked_at(c, pr.signer(), None) {'
-plant "added back: a Commit's vouch is no leaf once any eviction of its device is held" src/mls.rs '                || seat::key_evicted_for(c, vc, law, spec, r.id(), d)
-            {' '                || seat::key_evicted(c, law, spec, d)
-            {'
-plant "added back: a vouch is no leaf at a head once any eviction of its device is held" src/mls.rs '        if !own && !vouch_link && seat::key_evicted_for(c, vc, law, spec, r.id(), d) {' '        if !own && !vouch_link && seat::key_evicted(c, law, spec, d) {'
+plant "added back: a Commit's vouch is no leaf once any eviction of its device is held" src/mls.rs '                if seat::key_evicted_for(c, vc, law, spec, r.id(), d) {
+                    why |= W_ENDED;
+                }
+            } else {' '                if seat::key_evicted(c, law, spec, d) {
+                    why |= W_ENDED;
+                }
+            } else {'
+plant "added back: a vouch is no leaf at a head once any eviction of its device is held" src/mls.rs '                if seat::key_evicted_for(c, vc, law, spec, r.id(), d) {
+                    why |= W_ENDED;
+                }
+            }
+            if first && why != 0 {' '                if seat::key_evicted(c, law, spec, d) {
+                    why |= W_ENDED;
+                }
+            }
+            if first && why != 0 {'
 plant "added back: a Welcome's KeyPackage is read without the return in its own past" src/mls.rs 'seat::key_evicted_for(&sub, c, law, spec, kp.id(), d)' 'seat::key_evicted(&sub, law, spec, d)'
 plant "added back: an eviction ends a key's row whatever return follows" src/seat.rs '        Some(ej) => !reseated_before(rows, law, spec, &(ej, e.1.clone(), e.2.clone()), ai, k),' '        Some(_) => true,'
 plant "added back: a seating before the eviction seats the key again" src/seat.rs '    counted.chain(lone).any(|q| (q == at || g.in_past(q, at)) && g.in_past(*ei, q))' '    counted.chain(lone).any(|q| (q == at || g.in_past(q, at)) && (g.in_past(*ei, q) || g.in_past(q, *ei)))'
@@ -4606,3 +4619,39 @@ else
   echo "ciris-kernel plants: $caught of $total caught (shard $k of $n; $seen plants in all)"
 fi
 [ $total -gt 0 ] && [ $caught -eq $total ]
+# 2027-01-01: the Welcome and Commit door (tests/mls_commit.rs, mls_door.json)
+plant "door: a presentation that is not well formed is read" src/mls.rs '    if !presented.presentation_ok {' '    if false && !presented.presentation_ok {'
+plant "door: a vouch that states no suite of the text is read" src/mls.rs '            if !matches!(r.vouch_suite(), Some(SUITE_CLASSICAL | SUITE_COMPOSITE)) {' '            if false && !matches!(r.vouch_suite(), Some(SUITE_CLASSICAL | SUITE_COMPOSITE)) {'
+plant "door: a vouch not yet begun or with no term is not absent" src/mls.rs '            if bits & W_ABSENT != 0 {' '            if false && bits & W_ABSENT != 0 {'
+plant "door: a vouch that has ended is read" src/mls.rs '            if bits & (W_LAPSED | W_ENDED) != 0 {' '            if false && bits & (W_LAPSED | W_ENDED) != 0 {'
+plant "door: a vouch under a key that is not the member's is read" src/mls.rs '            if bits & W_NOT_BY_MEMBER != 0 {' '            if false && bits & W_NOT_BY_MEMBER != 0 {'
+plant "door: a vouch for another room is read" src/mls.rs '            if r.vouch_room().as_ref() != Some(room) {' '            if false && r.vouch_room().as_ref() != Some(room) {'
+plant "door: a vouch for another leaf key is read" src/mls.rs '            if !presented.leaf_is_entry {' '            if false && !presented.leaf_is_entry {'
+plant "door: the last refusal is named, not the first" src/mls.rs '    match why.iter().next() {' '    match why.iter().next_back() {'
+plant "door: a vouch for a 0x004D leaf that ends after the stop is read" src/mls.rs '            if r.vouch_suite() == Some(SUITE_CLASSICAL) && stop.zip(' '            if false && r.vouch_suite() == Some(SUITE_CLASSICAL) && stop.zip('
+plant "door: a vouch presented before its valid_from is lapsed, not absent" src/mls.rs '                        why |= if t < from { W_ABSENT } else { W_LAPSED };' '                        why |= W_LAPSED;'
+plant "door: a member not seated is absent, not ended" src/mls.rs '                Some(m) if !persons.contains(m) => why |= W_ENDED,' '                Some(m) if !persons.contains(m) => why |= W_ABSENT,'
+plant "commit door: an external Commit is read" src/mls.rs '    if f.external {' '    if false && f.external {'
+plant "commit door: a group id that is not the row's is read" src/mls.rs '    if !f.group_is_rows {' '    if false && !f.group_is_rows {'
+plant "commit door: a suite that is not the row's is read" src/mls.rs '    if !f.suite_is_rows {' '    if false && !f.suite_is_rows {'
+plant "commit door: an Add that is not cited is read" src/mls.rs '    if !f.adds_cited {' '    if false && !f.adds_cited {'
+plant "device duty: a start whose rows are not held is applied" src/mls.rs '            Some(n) => out.insert(Duty::Wait { start: s.clone(), row: n.clone() }),' '            Some(_) => out.insert(Duty::Go(s.clone())),'
+plant "device duty: the wait names the greatest row not held" src/mls.rs '.filter(|n| !held(n)).min() {' '.filter(|n| !held(n)).max() {'
+plant "device duty: a start whose rows are held is not applied" src/mls.rs '            None => out.insert(Duty::Go(s.clone())),' '            None => false,'
+plant "device duty: a start nobody acknowledges does not hold the sends" src/mls.rs '            if !acked.contains(&ci) {' '            if false && !acked.contains(&ci) {'
+plant "device duty: a Commit that took its leaf out asks for nothing" src/mls.rs '        if facts.applied.iter().any(|x| took_out(c, x, me)) {' '        if false && facts.applied.iter().any(|x| took_out(c, x, me)) {'
+plant "device duty: the host's ask is not read" src/mls.rs '        if facts.host_asks {' '        if false && facts.host_asks {'
+plant "device duty: a line it cannot follow asks for nothing" src/mls.rs '        if facts.cannot_follow {' '        if false && facts.cannot_follow {'
+plant "device duty: a device that holds no seat asks" src/mls.rs '    if facts.seated && open.is_empty() {' '    if open.is_empty() {'
+plant "device duty: a device with a withdrawal not answered asks again" src/mls.rs '    if facts.seated && open.is_empty() {' '    if facts.seated {'
+plant "device duty: a withdrawal not answered is not said" src/mls.rs '    for &a in &open {' '    for &a in open.iter().take(0) {'
+plant "committer duty: a lapsed leaf may not send its Update" src/mls.rs '    } else if mine.contains(&W_LAPSED) {' '    } else if false && mine.contains(&W_LAPSED) {'
+plant "committer duty: a leaf whose vouch ended in any way may send an Update" src/mls.rs '    } else if mine.contains(&W_LAPSED) {' '    } else if !mine.is_empty() {'
+plant "committer duty: no leaf is removed" src/mls.rs '    let removes: BTreeSet<R::Key> = plan.tree.difference(&seen).cloned().collect();' '    let removes: BTreeSet<R::Key> = BTreeSet::new();'
+plant "committer duty: the withdrawals are not named" src/mls.rs '        cites.insert(c.g.row(w).id().clone());' '        let _ = w;'
+plant "committer duty: a device that asked is not added again" src/mls.rs '        adds.entry(d.clone()).or_default();' '        let _ = d;'
+plant "committer duty: a device that holds no seat is added" src/mls.rs '        if !seated || ask_answered(c, core::slice::from_ref(d), w, &commits, &standing, None) {' '        if ask_answered(c, core::slice::from_ref(d), w, &commits, &standing, None) {'
+plant "committer duty: a withdrawal answered is named again" src/mls.rs '        if !seated || ask_answered(c, core::slice::from_ref(d), w, &commits, &standing, None) {' '        if !seated {'
+plant "committer duty: a KeyPackage that is not served is named" src/mls.rs '                && key_package_served(c, law, spec, who, room, plan.commits, r.id())' '                && true'
+plant "committer duty: a withdrawal by a key that did not sign the vouch is named" src/mls.rs ' || !withdrawals(c, vi, who).contains(&w) {' ' || false {'
+plant "committer duty: the withdrawals are not in the past the leaves are read in" src/mls.rs '    let named: Vec<R::Id> = plan.names.iter().chain(cites.iter()).cloned().collect();' '    let named: Vec<R::Id> = plan.names.to_vec();'

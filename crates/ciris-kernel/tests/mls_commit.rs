@@ -6,9 +6,11 @@
 mod common;
 use ciris_kernel::layers::{conclude, kept};
 use ciris_kernel::mls::{
-    branch_standing, branch_standing_from, commit_delta, commit_delta_from, commit_head, commit_head_from,
-    key_package_served, key_package_spent, key_package_spent_by, members_for_commit, vouches_for_commit,
-    welcome_counts, welcome_starts, CommitHead, CommitRow, CommitWait, GroupHead, Mls, WelcomeRow, SUITE_CLASSICAL,
+    branch_standing, branch_standing_from, commit_delta, commit_delta_from, commit_door, commit_head, commit_head_from,
+    committer_duty, device_duty, key_package_served, key_package_spent, key_package_spent_by, leaves_before,
+    members_for_commit, vouch_door, vouches_for_commit, welcome_counts, welcome_starts, AskWhy, At, CommitHead,
+    CommitRow, CommitWait, DeviceFacts, Duty, GroupHead, MessageFacts, Mls, Own, Plan, Presented, VouchDoor,
+    WelcomeRow, SUITE_CLASSICAL,
 };
 use ciris_kernel::seat::Obj;
 use ciris_kernel::withdraws::Parties;
@@ -571,6 +573,150 @@ fn a_commit_of_a_leaf_that_has_ended() {
     }
     assert!(cases >= 5 * 52 * 5 + 2 * 120 * 5, "every case of check_mls_ended.py is in the fixture");
     report("a Commit of a leaf that has ended (check_mls_ended.py)", cases, bad);
+    assert_eq!(bad, 0);
+}
+
+#[test]
+fn the_welcome_and_commit_door() {
+    // check_mls_door.py (MLS_DOOR.md, EDGE_PATH.md row G2): the door of a leaf, of a Commit message, a device's duty and a committer's duty, each case in five arrival orders
+    let fx = fixture("mls_door.json");
+    let law = law_of(fx.at("law"));
+    let (mut cases, mut bad) = (0usize, 0usize);
+    let mut miss = |name: &str, got: String, want: String| {
+        bad += 1;
+        eprintln!("  {name}: got {got}, want {want}");
+    };
+    let conclude_rows = |case: &J, order: &[J]| {
+        let rows = rows_with_refs(order, &refs_of(case));
+        conclude(kept(&rows, |_| true), |_| true, None)
+    };
+    for case in fx.at("door").arr() {
+        let room = Obj::Row(case.at("room").s().to_string());
+        let vouch = case.at("vouch").s().to_string();
+        let commit = case.at("commit").opt_s();
+        let stop = if case.at("stop").is_null() { None } else { Some(case.at("stop").i()) };
+        let want = case.at("want").strs();
+        for order in orders(case.at("rows").arr()) {
+            let c = conclude_rows(case, &order);
+            let presented =
+                Presented { vouch: &vouch, presentation_ok: case.at("pres").b(), leaf_is_entry: case.at("leaf").b() };
+            let at = match &commit {
+                Some(id) => At::Commit(id),
+                None => At::Instant(case.at("t").i()),
+            };
+            let got = match with_who(|who| vouch_door(&c, &law, &DictCut, who, &room, &presented, at, stop)) {
+                VouchDoor::Read(i) => vec!["read".to_string(), i],
+                VouchDoor::Refused(r) => vec!["refused".to_string(), r.as_str().to_string()],
+                VouchDoor::Waits(i) => vec!["wait".to_string(), i],
+            };
+            cases += 1;
+            if got != want {
+                miss(case.at("name").s(), format!("{got:?}"), format!("{want:?}"));
+            }
+        }
+    }
+    for case in fx.at("commit").arr() {
+        let f: Vec<bool> = case.at("facts").arr().iter().map(|b| b.b()).collect();
+        let facts = MessageFacts { external: f[0], group_is_rows: f[1], suite_is_rows: f[2], adds_cited: f[3] };
+        let got = match commit_door(&facts) {
+            Ok(()) => vec!["ok".to_string()],
+            Err(r) => vec!["refused".to_string(), r.as_str().to_string()],
+        };
+        cases += 1;
+        if got != case.at("want").strs() {
+            miss(case.at("name").s(), format!("{got:?}"), format!("{:?}", case.at("want")));
+        }
+    }
+    for case in fx.at("duty").arr() {
+        let room = Obj::Row(case.at("room").s().to_string());
+        let me = case.at("me").strs();
+        let applied = case.at("applied").str_set();
+        let facts = DeviceFacts {
+            applied: &applied,
+            seated: case.at("seated").b(),
+            host_asks: case.at("host_asks").b(),
+            cannot_follow: case.at("cannot_follow").b(),
+        };
+        let mut want: Vec<Vec<String>> = case.at("want").arr().iter().map(|d| d.strs()).collect();
+        want.sort();
+        for order in orders(case.at("rows").arr()) {
+            let c = conclude_rows(case, &order);
+            let mut got: Vec<Vec<String>> = with_who(|who| device_duty(&c, &law, &DictCut, who, &room, &me, &facts))
+                .into_iter()
+                .map(|d| match d {
+                    Duty::Wait { start, row } => vec!["wait".to_string(), start, row],
+                    Duty::Go(s) => vec!["go".to_string(), s],
+                    Duty::Hold(s) => vec!["hold".to_string(), s],
+                    Duty::Ask(w) => vec![
+                        "ask".to_string(),
+                        match w {
+                            AskWhy::Removed => "removed",
+                            AskWhy::Host => "host",
+                            AskWhy::Line => "line",
+                        }
+                        .to_string(),
+                    ],
+                    Duty::Asked(a) => vec!["asked".to_string(), a],
+                })
+                .collect();
+            got.sort();
+            cases += 1;
+            if got != want {
+                miss(case.at("name").s(), format!("{got:?}"), format!("{want:?}"));
+            }
+        }
+    }
+    for case in fx.at("committer").arr() {
+        let room = Obj::Row(case.at("room").s().to_string());
+        let (me, heads, names) = (case.at("me").s().to_string(), case.at("heads").strs(), case.at("names").strs());
+        let (tree, commits) = (case.at("tree").str_set(), case.at("commits").strs());
+        let plan = Plan {
+            me: &me,
+            heads: &heads,
+            names: &names,
+            t: case.at("t").i(),
+            tree: &tree,
+            commits: &commits,
+            suite: case.at("suite").i() as u64,
+        };
+        for order in orders(case.at("rows").arr()) {
+            let c = conclude_rows(case, &order);
+            let got = with_who(|who| committer_duty(&c, &law, &DictCut, who, &room, &plan));
+            let want = case.at("want");
+            let ok = match (&got, want) {
+                (Err(x), J::Arr(w)) => w[0].s() == "wait" && w[1].s() == x.0,
+                (Ok(d), J::Obj(_)) => {
+                    let own = match d.own {
+                        Own::Commit => "commit",
+                        Own::Update => "update",
+                        Own::None => "none",
+                    };
+                    let adds: BTreeMap<String, BTreeSet<String>> =
+                        want.at("adds").obj().iter().map(|(k, v)| (k.clone(), v.str_set())).collect();
+                    own == want.at("own").s()
+                        && d.removes == want.at("removes").str_set()
+                        && d.cites == want.at("cites").str_set()
+                        && d.adds == adds
+                }
+                _ => false,
+            };
+            cases += 1;
+            if !ok {
+                miss(case.at("name").s(), format!("{got:?}"), format!("{want:?}"));
+            }
+            // what the Commit may carry, asked before it is a row: the withdrawals named with the rows it names
+            if !case.at("leaves").is_null() {
+                let named: Vec<String> = names.iter().cloned().chain(want.at("cites").strs()).collect();
+                let got = with_who(|who| leaves_before(&c, &law, &DictCut, who, &room, &heads, &named, &plan.t));
+                cases += 1;
+                if got.as_ref().map(|s| s.iter().cloned().collect::<Vec<_>>()) != Ok(case.at("leaves").strs()) {
+                    miss(case.at("name").s(), format!("leaves {got:?}"), format!("{:?}", case.at("leaves")));
+                }
+            }
+        }
+    }
+    assert!(cases >= 64 * 2, "every case of check_mls_door.py is in the fixture");
+    report("the Welcome and Commit door (check_mls_door.py)", cases, bad);
     assert_eq!(bad, 0);
 }
 

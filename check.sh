@@ -111,7 +111,7 @@ shard_set models_b \
   agent refpeer inforce roomkeys actsperson quarantine rootseed check elrows dutyseat nodeclaims rosters \
   acts reports namedrows route lockshort charter key_kind fork winperson devlist manifrows deleg recall \
   manifends claims m_family_lone_admit m_half_binding m_kept m_key_grant m_location m_mls m_moderation \
-  m_owner_lane seatend lockwin countvoice deputyact stepdown takedownreach actinforce mls_ended agentdeputy
+  m_owner_lane seatend lockwin countvoice deputyact stepdown takedownreach actinforce mls_ended agentdeputy mls_door
 # models_c: the old steps took 2636 s on the runner (44 min), in many short steps; the 8 m_* steps are new: on the build
 # box each took under 6 s. The whole shard took 31 minutes with 0.18.0. 0.19.0 adds four: keyinroom (3 min on the build box),
 # worlds (6 min: every room of up to three events) and two short ones.
@@ -190,6 +190,7 @@ step "check_retain (K29, drop beneath own checkpoint)" retain python3 -I models/
 step "check_time (two notions of time)"   time      python3 -I models/causal_kernel/check_time.py
 step "check_call_groups (MLS rows of other calls a store may leave out)" call_groups python3 -I models/causal_kernel/check_call_groups.py
 step "check_mls_ended (a Commit of a leaf that has ended)" mls_ended python3 -I models/causal_kernel/check_mls_ended.py
+step "check_mls_door (the Welcome and Commit door)" mls_door python3 -I models/causal_kernel/check_mls_door.py
 step "check_key_kind (a key's kind across its records)" key_kind python3 -I models/causal_kernel/check_key_kind.py
 step "check_key_in_room (who a key is in a room)" keyinroom python3 -I models/causal_kernel/check_key_in_room.py
 step "check_one_reading (no reading by hand)" onereading python3 -I models/causal_kernel/check_one_reading.py
