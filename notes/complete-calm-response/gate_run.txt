@@ -21,5 +21,15 @@ Two runs of the kernel's proof gate, 2 January 2027.
    proofs: 35 files, 827 theorems reported, 5341 declarations audited, plant caught, rc=0
    Kernel 0.21.0 changes no file of proofs/, so main there still prints 34 files, 763 and 5066.
 
+4. The repository's CI on pull request 243 (workflow "check", run 53265557291, 2 January 2027, on the merge of
+   capped-counter with main at 266bcd08): all seven shards passed. Shard models_a printed
+   ok    proofs/build.sh   62s  proofs: 35 files, 827 theorems reported, 5341 declarations audited, plant caught, rc=0
+   and "all 50 steps passed".
+
+5. On the merge of main at b5103524b0e867e3b1c01e668bbe62b02d3f001e (kernel 0.22.0) and capped-counter, made in a scratch worktree and not
+   pushed:
+   command: bash proofs/build.sh
+   proofs: 35 files, 827 theorems reported, 5341 declarations audited, plant caught, rc=0
+
 Without the file, main at 34f78bedcf5c55df7e1a209d5554fdc207d89d8b prints:
    proofs: 34 files, 763 theorems reported, 5066 declarations audited, plant caught, rc=0

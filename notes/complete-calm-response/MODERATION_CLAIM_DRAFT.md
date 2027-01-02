@@ -2,7 +2,8 @@
 
 Draft of 2 January 2027 for the research lead. None of the text drafted below has been put into the paper
 or into any page of the kernel. The Lean file it cites is on branch `capped-counter` of CIRISKernel (commit
-`43bf739f`), pushed on the lead's word; pull request 243 is open for it and it is not merged. Every word is
+`43bf739f`), pushed on the lead's word; pull request 243 is open for it, its CI is green, and it is not
+merged. Every word is
 the lead's to change or drop.
 
 **Corrected since the first copy of 2 January.** Limit 5 of section 3 said "The moderator election is not
@@ -81,9 +82,9 @@ Kleppmann's keynotes and posts. The kernel's attack table names "Matrix; Keyline
 ## 2. What the kernel establishes, claim by claim
 
 Status words are the kernel's own. "Proved" is Lean, built here at kernel commit `34f78be` (kernel 0.20.0)
-and again with `CappedCounter.lean` added (branch `capped-counter`, commit `43bf739f`). `main` has since
-moved to `266bcd08` (kernel 0.21.0); that release changes no file of `proofs/`, and neither `kernel/KERNEL.md`
-nor the attack table. "Run" is the
+and again with `CappedCounter.lean` added (branch `capped-counter`, commit `43bf739f`). At 09:30 UTC on
+2 January `main` was at `b5103524` (kernel 0.22.0); neither 0.21.0 nor 0.22.0 changes a file of `proofs/`,
+`kernel/KERNEL.md` or the attack table. "Run" is the
 kernel's Python models and the crate's conformance against them, not re-run for this draft. "Conceded" and
 "open" are the kernel's. `CappedCounter.lean` is the new file; it is on that branch and not in `main`.
 

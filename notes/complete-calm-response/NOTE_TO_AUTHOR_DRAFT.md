@@ -25,9 +25,10 @@ two-phase set paragraph of Appendix B; the rest of the appendices were not read.
 **What the note rests on.** `proofs/CappedCounter.lean` in CIRISKernel, on branch `capped-counter`, commit
 `43bf739faf7dd73c428fbb08acebf9a7ff32dcfd`, pushed on 2 January 2027 on the lead's word. The branch is one
 commit on top of `main` at `34f78be` (kernel 0.20.0). Pull request 243 is open for it, on the lead's word, and
-it is not merged. `main` has since moved to `266bcd08` (kernel 0.21.0), which leaves `proofs/` as it was; on
-the merge of the two the gate prints the same line as below. The file has 120 theorems, Lean 4.14.0, no
-Mathlib. It imports the kernel's `Settled.lean` and changes nothing the
+it is not merged. The repository's CI ran on the pull request on 2 January and every one of its seven shards
+passed; the shard that builds the proofs printed the line below. At 09:30 UTC on 2 January `main` was at
+`b5103524` (kernel 0.22.0). Neither 0.21.0 nor 0.22.0 touches `proofs/`, and on a merge of the branch with
+that `main` the gate prints the same line. The file has 120 theorems, Lean 4.14.0, no Mathlib. It imports the kernel's `Settled.lean` and changes nothing the
 kernel concludes. On that commit `bash proofs/build.sh` prints:
 
     proofs: 35 files, 827 theorems reported, 5341 declarations audited, plant caught, rc=0
