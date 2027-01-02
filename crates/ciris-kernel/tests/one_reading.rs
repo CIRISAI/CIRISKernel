@@ -376,9 +376,11 @@ fn whether_a_name_is_a_parent_is_answered_in_one_place() {
 /// The guard itself: a row type that decides its parents by hand is found, and so is an `is_parent_of` that asks nobody; one that asks is not.
 #[test]
 fn a_hand_made_rule_of_parents_is_found() {
-    let by_hand = "impl Row for X {\n    fn is_parent(&self, id: &u32) -> bool {\n        !self.trusted.contains(id)\n    }\n}\n";
+    let by_hand =
+        "impl Row for X {\n    fn is_parent(&self, id: &u32) -> bool {\n        !self.trusted.contains(id)\n    }\n}\n";
     let asks = "impl Row for X {\n    fn is_parent(&self, id: &u32) -> bool {\n        ciris_kernel::window::is_parent_of(self, id)\n    }\n}\n";
-    let lone = "pub fn is_parent_of<R: WindowRow>(r: &R, id: &R::Id) -> bool {\n    !r.trusted_through().contains(id)\n}\n";
+    let lone =
+        "pub fn is_parent_of<R: WindowRow>(r: &R, id: &R::Id) -> bool {\n    !r.trusted_through().contains(id)\n}\n";
     let caller = "fn mine<R: Row>(r: &R) -> usize {\n    r.names().iter().filter(|n| r.is_parent(n)).count()\n}\n";
     assert_eq!(parent_reads("tests/x.rs", by_hand).len(), 1);
     assert_eq!(parent_reads("tests/x.rs", asks).len(), 0);

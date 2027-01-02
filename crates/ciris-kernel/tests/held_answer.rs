@@ -58,7 +58,12 @@ fn held_answer_cases() {
                 cases += 1;
                 if (k == KeptOf::Kept) != h.holds(r.id()) {
                     bad += 1;
-                    eprintln!("{}: row {}: kept_of {k:?}, the store holds it: {}", c.at("name").s(), r.id(), h.holds(r.id()));
+                    eprintln!(
+                        "{}: row {}: kept_of {k:?}, the store holds it: {}",
+                        c.at("name").s(),
+                        r.id(),
+                        h.holds(r.id())
+                    );
                 }
             }
         }
@@ -161,9 +166,11 @@ fn the_rule_over_every_kind_and_role() {
     };
     let mut cases = 0;
     for k in 0..16u32 {
-        let n = Namer { content: k & 1 != 0, held_row: k & 2 != 0, ends_or_keeps: k & 4 != 0, wide_occurrence: k & 8 != 0 };
+        let n =
+            Namer { content: k & 1 != 0, held_row: k & 2 != 0, ends_or_keeps: k & 4 != 0, wide_occurrence: k & 8 != 0 };
         for set in 0..(1u32 << roles.len()) {
-            let named: Vec<Role> = roles.iter().enumerate().filter(|(i, _)| set & (1 << i) != 0).map(|(_, r)| *r).collect();
+            let named: Vec<Role> =
+                roles.iter().enumerate().filter(|(i, _)| set & (1 << i) != 0).map(|(_, r)| *r).collect();
             let want = named.is_empty() || named.iter().any(|&r| !exempt(n, r));
             assert_eq!(is_parent(n, &named), want, "{n:?} {named:?}");
             cases += 1;
