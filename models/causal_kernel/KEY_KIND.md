@@ -13,7 +13,7 @@ placing row neither is nor has in its past changes nothing in that place, whenev
 - a key record of the key (a `registered` offer over the key) whose identity types include `node` or `agent`; the first record of an agent's
   voice is such a record;
 - an owner-binding over the key that the key cosigned, whose `target_kind` is `node` or `agent`, live or ended;
-- the key's own statement over an occurrence of class `agent` that names it (not read by this reference yet: 8).
+- the key's own statement over an occurrence of class `agent` that names it (an `add` row of `seat.py`, AGENT_KEYS.md K3; read by `word_of`, so by `kinds_in`, `kinds_at` and `kinds_at_in` with the other two; `add` rows state the class, so with none a key is typed by the other two alone).
 A row another key signed over the key is no word of it. A binding that states no `target_kind`, or `person`, is no word. Only a row that
 concluded is a word: a record that concludes nothing (5h, or a record of a key signed after the key's own end) says nothing.
 
@@ -156,7 +156,7 @@ says of the first records of the key it holds (`SeatRow::held_kinds`: whether ev
 same for the keys a FOUNDING record lists. Up to 0.18.0 the host stated the seat's scope itself. A word's own term is not
 read: a record that has run out is the key's word all the same.
 
-**8. Not in this page.** The agent's set of a name (the keys an owner adds to an agent: 5e), and with it the third kind of word. The `agent`
+**8. Not in this page.** The agent's set of a name (the keys an owner adds to an agent: 5e) is `seat.agent_keys_at_row` (AGENT_KEYS.md); the third kind of word is read in 2. The `agent`
 fact of a withdrawal's target (CC 2.4.1.1 rule 5, the owner's withdrawal of its agent's row), which a host fills from `agent_keys`: a key with
 an `agent` word or an `agent` seat anywhere among the rows. That reading is not moved: the rule already needs the owner-binding the
 withdrawal names in the target's own past. A row that

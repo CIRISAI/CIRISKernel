@@ -203,7 +203,7 @@ def _evicted_for(S, V, rid, d):
     """The device key d is ended for the row `rid` (a vouch or a KeyPackage, held in V) by an eviction held in S (CC 3.3.6.4: a
     return stands for the row only where it is in the row's own past, after that eviction). S is the past the eviction is read
     in (a Commit's, or the head's); V the rows the row is read in. MUTATION evicted_by_whole_key: any eviction in S ends the key."""
-    evs = ST.key_evictions(S, d)
+    evs = ST.key_list_ends(S, d)
     if "evicted_by_whole_key" in MUT: return bool(evs)
     return ST.key_evicted_at(V, rid, d, evs)
 

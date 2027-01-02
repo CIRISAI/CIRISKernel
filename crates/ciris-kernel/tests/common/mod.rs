@@ -213,7 +213,9 @@ fn value(b: &[u8], i: &mut usize) -> J {
             while *i < b.len() && (b[*i] == b'-' || b[*i].is_ascii_digit()) {
                 *i += 1;
             }
-            J::Int(std::str::from_utf8(&b[start..*i]).unwrap().parse().unwrap())
+            let t = std::str::from_utf8(&b[start..*i]).unwrap();
+            // a number over i64 (a rank made by a hash) is read as u64 and carried in the same bits; `.i() as u64` gives it back
+            J::Int(t.parse::<i64>().unwrap_or_else(|_| t.parse::<u64>().unwrap() as i64))
         }
     }
 }
@@ -685,6 +687,47 @@ impl SeatRow for TRow {
     fn word(s: &'static str) -> String {
         s.into()
     }
+    // an agent's added keys (`AGENT_KEYS.md`): the model's `add`, `evict` and `revoke` rows
+    fn agent_add(&self) -> Option<ciris_kernel::seat::AgentAdd<'_, String, String>> {
+        if self.kind != "add" {
+            return None;
+        }
+        let s = |k: &str| match self.m.get(k) {
+            Some(J::Str(x)) => Some(x),
+            _ => None,
+        };
+        Some(ciris_kernel::seat::AgentAdd {
+            agent: s("agent")?,
+            key: s("key")?,
+            class_agent: self.fs("cls") == Some("agent"),
+            own: self.f("own").is_some_and(|x| x.b()),
+            binding: s("binding")?,
+            head: s("head"),
+            until: self.fi("until"),
+        })
+    }
+    fn agent_evict(&self) -> Option<ciris_kernel::seat::AgentEvict<'_, String, String>> {
+        if self.kind != "evict" {
+            return None;
+        }
+        let s = |k: &str| match self.m.get(k) {
+            Some(J::Str(x)) => Some(x),
+            _ => None,
+        };
+        Some(ciris_kernel::seat::AgentEvict { agent: s("agent")?, key: s("key")?, trusted_through: &self.trusted })
+    }
+    fn key_end_through(&self) -> Option<(&String, &[String])> {
+        match (self.kind.as_str(), self.m.get("key")) {
+            ("key_end", Some(J::Str(k))) => Some((k, &self.trusted)),
+            _ => None,
+        }
+    }
+    fn agent_cosigned(&self) -> bool {
+        self.f("cosigned").is_some_and(|x| x.b())
+    }
+    fn stated_until(&self) -> Option<i64> {
+        self.fi("until")
+    }
     fn seat_kind(&self) -> SeatKind {
         ROW_READS.with(|c| c.set(c.get() + 1));
         match self.kind.as_str() {
@@ -986,6 +1029,9 @@ impl SeatRow for TRow {
     fn room(&self) -> Option<Obj<String, String>> {
         self.room.clone()
     }
+    fn states_adult(&self) -> bool {
+        self.m.get("adult").is_some_and(|x| matches!(x, J::Bool(true)))
+    }
     fn private_room(&self) -> bool {
         self.fs("membership") == Some("private")
     }
@@ -1218,6 +1264,11 @@ impl TRow {
 pub struct DictCut;
 
 thread_local! {
+    /// The rows the reader holds beside a row's own past that end an agent's added key (`CutSpec::held_agent_ends`), set by a case that states them.
+    pub static HELD_ENDS: std::cell::Cell<&'static [TRow]> = const { std::cell::Cell::new(&[]) };
+}
+
+thread_local! {
     /// The host's facts of a joiner's key (`public_door.json`): the nodes it has an occurrence on that hold an owner-binding, per key. What
     /// [`DictCut`] answers to `joiner_nodes`; a key with none stated has none. A test sets it for a case and clears it (the thread is the test's).
     pub static JOINER_NODES: std::cell::RefCell<BTreeMap<String, Vec<ciris_kernel::public_rooms::JoinerNode>>> =
@@ -1227,6 +1278,9 @@ thread_local! {
 impl CutSpec<TRow> for DictCut {
     type Slot = J;
     type Say = J;
+    fn held_agent_ends(&self) -> &[TRow] {
+        HELD_ENDS.with(|h| h.get())
+    }
     fn joiner_nodes(&self, key: &String) -> Vec<ciris_kernel::public_rooms::JoinerNode> {
         JOINER_NODES.with(|m| m.borrow().get(key).cloned().unwrap_or_default())
     }
@@ -1448,6 +1502,18 @@ pub struct ElectCut;
 impl CutSpec<TRow> for ElectCut {
     type Slot = J;
     type Say = J;
+    // the host's facts of a joiner's key (a public room's door): delegated as every method is, or a room read under this wrapper asks the door of nobody
+    fn joiner_nodes(&self, key: &String) -> Vec<ciris_kernel::public_rooms::JoinerNode> {
+        DictCut.joiner_nodes(key)
+    }
+    // an agent's deputy act is bound by its owner's trace consent (D5): the one reading of an agent's consent, asked as a deputy's
+    fn deputy_consent(
+        &self,
+        past: &ciris_kernel::layers::Past<'_, '_, TRow>,
+        law: &ciris_kernel::seat::SeatLaw,
+    ) -> Option<bool> {
+        Some(ciris_kernel::agent_consent::deputy_acts_under(past, law, self))
+    }
     fn landing_stands(
         &self,
         c: &ciris_kernel::layers::Concluded<'_, TRow>,
@@ -1556,6 +1622,15 @@ pub fn lock_of(j: &J) -> ciris_kernel::seat::LockLaw {
     }
 }
 
+/// The duty-seat statement a fixture states (`duty_adult`: `asked`); a fixture that states none reads as not read.
+pub fn adult_of(j: &J) -> ciris_kernel::seat::AdultLaw {
+    match j.get("duty_adult").map(|l| l.s()) {
+        Some("asked") => ciris_kernel::seat::AdultLaw::Asked,
+        Some("not_read") | None => ciris_kernel::seat::AdultLaw::NotRead,
+        other => panic!("a fixture states its duty_adult as asked or not_read, not {other:?}: regenerate it with tools/kernel_fixtures.py"),
+    }
+}
+
 /// The early close a fixture states (`early_close`: `on` or `off`), refused where it states none.
 pub fn early_of(j: &J) -> ciris_kernel::seat::EarlyClose {
     match j.get("early_close").map(|l| l.s()) {
@@ -1571,6 +1646,7 @@ pub fn seat_law(fx: &J) -> SeatLaw {
     let mut law = law_of(fixture("seat.json").at("law"));
     law.lock = lock_of(fx);
     law.early_close = early_of(fx);
+    law.duty_adult = adult_of(fx);
     law
 }
 
@@ -1590,6 +1666,7 @@ pub fn law_of(j: &J) -> SeatLaw {
     // the lock and the early close the fixture was made under: stated, or the fixture is refused
     law.lock = lock_of(j);
     law.early_close = early_of(j);
+    law.duty_adult = adult_of(j);
     for (k, v) in j.at("holds").obj() {
         law.holds.insert(k.clone(), v.strs());
     }
@@ -1900,3 +1977,55 @@ macro_rules! elect_hooks {
 }
 #[allow(unused_imports)]
 pub(crate) use elect_hooks;
+
+// what a row of the fixtures states for the agent-consent read: the model's own dict fields
+impl ciris_kernel::agent_consent::AgentConsentRow for TRow {
+    fn act_room(&self) -> Option<Obj<String, String>> {
+        self.room.clone()
+    }
+    fn act_verb(&self) -> Option<ciris_kernel::agent_consent::Verb> {
+        match self.m.get("verb") {
+            Some(J::Str(v)) if v == "accepts" => Some(ciris_kernel::agent_consent::Verb::Accepts),
+            Some(J::Str(v)) if v == "withdraws" => Some(ciris_kernel::agent_consent::Verb::Withdraws),
+            Some(J::Str(v)) if v == "recants" => Some(ciris_kernel::agent_consent::Verb::Recants),
+            _ => None,
+        }
+    }
+    fn act_targets(&self) -> &[String] {
+        &self.targets
+    }
+    fn grant_placed(&self) -> ciris_kernel::agent_consent::GrantPlace<String> {
+        match self.m.get("placed") {
+            Some(J::Str(p)) if p == "commons" => ciris_kernel::agent_consent::GrantPlace::Commons,
+            Some(J::Str(p)) if !p.is_empty() && p != "unknown" => {
+                ciris_kernel::agent_consent::GrantPlace::Room(p.clone())
+            }
+            _ => ciris_kernel::agent_consent::GrantPlace::Unstated,
+        }
+    }
+    fn grant_attested(&self) -> Option<&String> {
+        self.stated_key("attested")
+    }
+    fn key_about(&self) -> Option<&String> {
+        self.stated_key("about")
+    }
+    fn identity_key(&self) -> Option<&String> {
+        self.stated_key("identity_key_id")
+    }
+    fn agent_voice(&self) -> Option<&String> {
+        self.stated_key("agent_voice")
+    }
+}
+
+pub trait Stated {
+    fn stated_key(&self, k: &str) -> Option<&String>;
+}
+impl Stated for TRow {
+    // a key the row states: a non-empty string; null, absent and "" state none
+    fn stated_key(&self, k: &str) -> Option<&String> {
+        match self.m.get(k) {
+            Some(J::Str(s)) if !s.is_empty() => Some(s),
+            _ => None,
+        }
+    }
+}

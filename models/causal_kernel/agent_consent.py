@@ -40,7 +40,7 @@ the same party, is a revocation too (C1.9). Each party is folded apart: p's revo
 (as the person at that grant), in the past, with v in ITS past ("later" by causal past). No other party's grant answers it.
 
 MUT, the planted breaks (each must change a case of check_agent_consent.py):
-    self_bound  no_seat_bound  person_seat  exempt_unread:<name>  exempt_by_kind  exempt_unplaced  accept_any  withdraw_any
+    deputy_seat_asked  self_bound  no_seat_bound  person_seat  exempt_unread:<name>  exempt_by_kind  exempt_unplaced  accept_any  withdraw_any
     key_rows_any  resignation_bound  membership_wire_unread  family_unset_acts  room_unset_not_bound  head_unset_acts  placed_unset_ok  unheld_past_read  no_cite_acts
     subject_unread  author_unread  placed_any  placed_room_only  revocation_unread  revoked_any_time  revoked_dated  revoke_cited_only
     revoke_any_signer  revoke_by_key  revoke_party_at_act  answer_any_party  answer_unnamed  answer_dated  withdrawn_unread
@@ -366,7 +366,7 @@ def unheld(S, ids):
     return min(miss) if miss else None
 
 
-def acts_under(S, rid):
+def acts_under(S, rid, deputy=False):
     r = S.by.get(rid)
     if r is None:
         return _wait(rid)
@@ -387,7 +387,10 @@ def acts_under(S, rid):
         return _wait("fact:head:" + rid)
     past = S.anc[rid]
     cites = tuple(r.get("cites") or ())
-    if "no_seat_bound" not in MUT and heads not in UNSET and not agent_seat(S, r, k, room, heads, past):
+    # a DEPUTY's act (`deputy`: seat.deputy_act_reason asks it of an agent's key that signs an act under its edge) is bound whether or not the key holds a
+    # seat in the room: "The steward's rule is of the agent and not of the seat" (the Constitution's answer D5 of 2027-01-02, CIRISConstitution#338).
+    # MUTATION deputy_seat_asked: the seat is asked of a deputy too (the reading before that answer)
+    if "no_seat_bound" not in MUT and heads not in UNSET and (not deputy or "deputy_seat_asked" in MUT) and not agent_seat(S, r, k, room, heads, past):
         return ("not_bound", "no_agent_seat")
     miss = unheld(S, (rid,) + cites)
     kp = rid                                      # the owners are read in this row's past

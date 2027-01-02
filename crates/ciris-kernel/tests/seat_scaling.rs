@@ -85,6 +85,7 @@ fn members(rows: &[TRow], room: &str) -> BTreeSet<String> {
     // hand-built rooms: the lock is read (each room has a moderator) and the early close is on, both stated
     let mut law = law_of(fixture("seat.json").at("law"));
     law.lock = ciris_kernel::seat::LockLaw::AsText;
+    law.duty_adult = ciris_kernel::seat::AdultLaw::NotRead; // about something else; check_duty_adult.py asks it
     law.early_close = ciris_kernel::seat::EarlyClose::On;
     let cc = conclude(rows.iter(), &law, &DictCut, &|_| true, None);
     Seats::new(&cc, &law, &DictCut, None).holders("member", &Obj::Row(room.to_string()), None)
@@ -168,6 +169,7 @@ fn run_self(same: bool, ns: &[usize]) {
     // hand-built rooms: the lock is read (each room has a moderator) and the early close is on, both stated
     let mut law = law_of(fixture("seat.json").at("law"));
     law.lock = ciris_kernel::seat::LockLaw::AsText;
+    law.duty_adult = ciris_kernel::seat::AdultLaw::NotRead; // about something else; check_duty_adult.py asks it
     law.early_close = ciris_kernel::seat::EarlyClose::On;
     for &n in ns {
         let (rows, room) = self_roster(n, same);

@@ -12,7 +12,6 @@
 //! its last, would take over two seconds a call is printed as skipped.
 //! Every bench computes its answer once before timing and checks the timed calls give the same answer, so
 //! a fast wrong path cannot pass unnoticed here either.
-#![allow(deprecated)] // left_in_past: measured as persist calls it
 #[path = "../tests/common/dag.rs"]
 mod dag;
 // the tests' one row type (`TRow`), for the reads that take the fixtures' rows: a person's device list, a commit's members
@@ -1073,7 +1072,7 @@ fn main() {
         if h.wants(&[
             "seat::members_at",
             "seat::voices",
-            "seat::left_in_past",
+            "seat::left_in_past_by",
             "seat::met",
             "seat::Seats::new",
             "seat::Seats::holders",
@@ -1088,7 +1087,7 @@ fn main() {
             let head = [ballot_head(n)];
             h.run("seat::members_at", n, || seat::members_at(&p, &law, &NoCut, &gobj, &head, "member").len());
             h.run("seat::voices", n, || seat::voices(p.row(), &p).len());
-            h.run("seat::left_in_past", n, || seat::left_in_past(&p, &gobj, "member").len());
+            h.run("seat::left_in_past_by", n, || seat::left_in_past_by(&p, &law, &NoCut, &gobj, "member").len());
             h.run("seat::met", n, || seat::met(Some(Policy::Strict(1, 2)), black_box(n / 2 + 1), black_box(n), None));
             h.run("seat::Seats::new", n, || Seats::new(&c, &law, &NoCut, None).recs().len());
             // one founding offer seating every member, each its cosigner (the first shape of persist's ballot)

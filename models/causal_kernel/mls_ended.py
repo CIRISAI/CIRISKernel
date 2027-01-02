@@ -44,7 +44,7 @@ def ends_of_leaf(S, room, commit):
     if "seat_end_unread" not in MUT:
         out |= {i for i, ch in _once(S, ("changes", room), lambda: ST.roster_changes(ST.Seats(S), room)) if ch[0] in ("removal", "resignation", "both") and {m, d} & set(ch[2])}
     if "device_end_unread" not in MUT:
-        out |= {e["id"] for e in _once(S, ("key", d), lambda: list(ST.key_evictions(S, d)) + ST.key_revocations(S, d))}
+        out |= {e["id"] for e in _once(S, ("key", d), lambda: list(ST.key_list_ends(S, d)) + ST.key_revocations(S, d))}
     if "vouch_end_unread" not in MUT:
         for v in S.Cs:
             if v["kind"] == "leaf_vouch" and v["signer"] == d and (v.get("room") == room or "other_room_end" in MUT):

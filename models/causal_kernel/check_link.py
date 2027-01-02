@@ -68,6 +68,9 @@ CASES = [
     # ---- question 1 ----
     ("show", "a person's yes to a person shows the address", show("person"), ["yes", "person"], "D3"),
     ("show", "no yes given: no", show("none"), ["no", "no_yes"], "D3"),
+    ("show", "the acceptance row held is a yes: the host states it, the kernel reads no row", show("person"), ["yes", "person"], "D2a"),
+    ("show", "no yes held and none from another device of the same person: no address, the link stays on its forwarder", show("none"), ["no", "no_yes"], "D2a"),
+    ("show", "a yes that only the other person's node states is none: the host states none, and no address is shown", show("none", same=A), ["no", "no_yes"], "D2a"),
     ("show", "a node of the node's own person needs no yes", show("none", same=H), ["yes", "own_person"], "D3"),
     ("show", "a shared room alone is no yes", show("none", shared=True), ["no", "no_yes"], "D4"),
     ("show", "a yes for a room, the peer's seat standing", show("room", seat=H), ["yes", "room"], "D5"),
@@ -87,6 +90,7 @@ CASES = [
     ("show", "a refusal ends a room yes", show("room", seat=H, refusal=EN("x1")), ["no", "refused", "x1"], "D6"),
     ("direct", "both ends yes: direct", [["yes", "person"], ["yes", "person"]], ["direct"], "D8"),
     ("direct", "the peer says no: the forwarder", [["yes", "person"], ["no", "no_yes"]], ["forwarder", "theirs"], "D8"),
+    ("direct", "this end knows of no yes though the peer's node says yes: the forwarder", [["no", "no_yes"], ["yes", "person"]], ["forwarder", "mine"], "D2a"),
     ("direct", "this end says no: the forwarder", [["no", "no_yes"], ["yes", "person"]], ["forwarder", "mine"], "D8"),
     ("direct", "the peer end not stated: a wait", [["yes", "person"], None], ["waits", []], "D8"),
     ("direct", "a wait of the peer end", [["yes", "person"], ["waits", ["p1"]]], ["waits", ["p1"]], "D8"),

@@ -58,6 +58,7 @@ DESIGNATED = ("infrastructure", "designated")
 BAND_NOT_ADULT = "public_seat_band_not_adult"     # CC 3.4.13: a REPORT to the person's own surface alone; no row is made, nothing is refused (CC 2.7.3)
 NOT_A_MEMBER = "public_room_not_a_member_node"    # CC 3.2: a REFUSAL of the request: "A node outside the roster serves the room's rows to nobody"
 NOT_PLACED = "public_room_row_not_placed"         # CC 3.2: a REFUSAL of the request; a member's node "gives the same answer for a row it does not hold"
+NOT_HELD = ("not_held",)                          # a member's node tells an asker the roster seats that it holds no such row: NO refusal, and no token (the text names none; the answer P3 of the Constitution's session, 2027-01-02)
 NOT_AUDIENCE = "not_audience"                     # a room read by its roster: the kernel's own word, as before
 ROSTER_NOT_PLACED = "not_placed"                  # a room read by its roster: the kernel's own word, as before
 VIEWER_LEGS = ("ask", "send", "relay")
@@ -140,9 +141,16 @@ def serves(rec, later, row, serving, W):
     return _member_node(rec["id"], serving, W) or (held and "serve_any_holder" in MUT)
 
 
+def seated(rec, asker, W):
+    """Whether the roster seats the asker: the asker's own key is on the room's roster, or the owner of the node that asks is (`_member_node`'s reading of an owner).
+    The host's fact (`W["roster"]`, `W["owners"]`)."""
+    roster = (W.get("roster") or {}).get(rec["id"], ())
+    return asker in roster or (W.get("owners") or {}).get(asker) in roster and (W.get("owners") or {}).get(asker) is not None
+
+
 def ask_row(rec, later, row, asker, serving, W):
     """The answer to a request for a row of the room, asked of the node `serving`: ("read", "on_ask") | ("read", "audience") |
-    ("refused", token). `row` None: the row asked for is one the node does not hold.
+    ("refused", token) | ("not_held",) (an asker the roster seats, told that a member's node holds no such row: no refusal, no token). `row` None: the row asked for is one the node does not hold.
 
     A row of a public room (every row `audience.place` places in the room, answer 8) is read by anyone who asks a member's node
     ("A non-member ... may read the content and the roster by asking a member's node", CC 3.2; "the only plaintext bodies at
@@ -175,6 +183,11 @@ def ask_row(rec, later, row, asker, serving, W):
             return ("refused", told_apart if told_apart else NOT_PLACED)
         return ("refused", NOT_A_MEMBER)
     if row is None:
+        # a member's node (a public room's, and a room read by its roster's) asked by an asker the roster SEATS for a row it does not hold says that it holds no such row, and that is no refusal (P3 of the
+        # Constitution's session, 2027-01-02, CIRISConstitution#338, derived; the steward may overturn it, #328): "A member told that they are not in the audience
+        # would read it as their removal", so `not_audience` is no answer to them. An asker the roster does not seat gets the one answer as before. MUTATIONS
+        # seated_told_refused (as before), unseated_told_not_held (any asker)
+        if member and ("unseated_told_not_held" in MUT or (seated(rec, asker, W) and "seated_told_refused" not in MUT)): return NOT_HELD
         return stranger(NOT_AUDIENCE if "unheld_told_apart" in MUT else None)
     p = _placement(row, W)
     if p[0] != "placed":
@@ -204,7 +217,7 @@ def may_read(rec, later, row, asker, serving, W):
     a = ask_row(rec, later, row, asker, serving, W)
     if a[0] == "read":
         return True
-    return a if a[1] == PRIVATE_REFUSED else False
+    return a if a[0] == "refused" and a[1] == PRIVATE_REFUSED else False
 
 
 def pushed_to(rec, later, row, peer, lk, W):

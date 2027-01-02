@@ -376,6 +376,7 @@ fn law() -> SeatLaw {
     let mut law = law_of(fixture("seat.json").at("law"));
     law.ticks_per_second = 1000;
     law.lock = seat::LockLaw::AsText;
+    law.duty_adult = ciris_kernel::seat::AdultLaw::NotRead; // about something else; check_duty_adult.py asks it
     law.early_close = seat::EarlyClose::On;
     law
 }
@@ -655,6 +656,7 @@ fn reading_the_lock_costs_little_whoever_has_left() {
     let on = law();
     let mut off = law();
     off.lock = seat::LockLaw::NotRead;
+    off.duty_adult = ciris_kernel::seat::AdultLaw::NotRead; // about something else; check_duty_adult.py asks it
     for which in 0..3usize {
         let mut last: Option<u64> = None;
         for (n, room, rows, _) in rooms() {

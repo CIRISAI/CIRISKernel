@@ -27,6 +27,15 @@ def C(i, who, prev=None, also=(), leaves=ALL, head=("addp",), further=(), cites=
                   asserted_at=5, digest=0, **kw)
 
 
+# a further room key that leaves by its own withdrawal (KEY_IN_ROOM.md section 12; CC 3.1.3.2: "Its seat in the voice is ended by the voice's own count or by the
+# key's own withdrawal"): p1's roster is a voice (scope `key`), d3 a further key of it, and d3 withdraws its own key:record (C) or the occurrence that seats it (B).
+# VOICE replaces the rows S, a1 to a3 (the rows are kept by id)
+VOICE = [ST.offer("S", "p1", ("p1",), "key", "@", "self")] + [
+    ST.offer(i, sg[0], k, "key", "S", "group", (h,), head=(h,), policy="self_roster_add", counted="key", cosigners=tuple(sg[1:]) + (k,))
+    for i, k, sg, h in (("a1", "d1", ("p1",), "S"), ("a2", "d2", ("p1", "d1"), "a1"), ("a3", "d3", ("p1", "d1"), "a2"))] + [
+    ST.offer("rec3", "d3", "d3", "registered", "d3", "self")]
+KLW = ST.withdraw("klw", "d3", "rec3", ("rec3", "a3"))
+KLW_B = ST.withdraw("klwb", "d3", "a3", ("a3",))
 # the ends: p1 removed from the room (X), p1 resigning (R), d3 taken off its person's list (EV), d3's key revoked (RV), d3's vouch withdrawn (WV)
 X, R, EV, RV, WV = MC.REMOVE, ST.resignation("res", "p1", "f", "addp"), dict(MC.EV3, tt=("v3", "v3g")), MC.RV3, M.withdraws("wv", "d3", "v3")
 BACK = ST.offer("back", "a", "p1", "member", "f", "group", ("x",), head=("x",), cosigners=("p1", "a", "b"))
@@ -50,20 +59,21 @@ def r_of(end, i="r", prev="p1c", who="a", **kw):
 ST_, NO = ("stands",), ("no",)
 W = lambda *e: ("unrealised", e)
 CASES = []
-for nm, end in (("removed", X), ("resigned", R), ("its key off the list", EV), ("its key revoked", RV), ("its vouch withdrawn", WV)):
+for nm, end, pre in (("removed", X, []), ("resigned", R, []), ("its key off the list", EV, []), ("its key revoked", RV, []), ("its vouch withdrawn", WV, []),
+                     ("a voice key withdrew its own record", KLW, VOICE), ("a voice key withdrew the occurrence that seats it", KLW_B, VOICE)):
     e = end["id"]
     CASES += [
-        ("%s: nobody has realised it: the line that device made waits, its tip can be extended" % nm, LINE + [end], {"p0": W(e), "p1c": W(e)}, ("empty",), ("p1c",)),
+        ("%s: nobody has realised it: the line that device made waits, its tip can be extended" % nm, pre + LINE + [end], {"p0": W(e), "p1c": W(e)}, ("empty",), ("p1c",)),
         ("%s and realised: the line stands beneath, what it sends beside is out" % nm,
-         LINE + [end, r_of(end), C("x1", "d3", "p1c", cites=("k1",)), C("x2", "d3", "x1"), C("x0", "d3")],
+         pre + LINE + [end, r_of(end), C("x1", "d3", "p1c", cites=("k1",)), C("x2", "d3", "x1"), C("x0", "d3")],
          {"p0": ST_, "p1c": ST_, "r": ST_, "x1": NO, "x2": NO, "x0": NO}, ("one", "r"), ()),
-        ("%s: a deciding Commit it makes for itself is out" % nm, LINE + [end, r_of(end), C("x1", "d3", "p1c"), C("xd", "d3", "x1", further=("r",))],
+        ("%s: a deciding Commit it makes for itself is out" % nm, pre + LINE + [end, r_of(end), C("x1", "d3", "p1c"), C("xd", "d3", "x1", further=("r",))],
          {"x1": NO, "xd": NO, "r": ST_}, ("one", "r"), ()),
         ("%s: it names its own end and takes itself out of the tree: nothing it sent is saved, nor is what is built on it" % nm,
-         LINE + [end, r_of(end), C("x1", "d3", "p1c", cites=("k1",)), r_of(end, "xd", "x1", "d3", further=("r",)), C("y", "b", "xd", (e,), NOP if end in (X, R) else NO3, ("x",) if end is X else ("addp",))],
+         pre + LINE + [end, r_of(end), C("x1", "d3", "p1c", cites=("k1",)), r_of(end, "xd", "x1", "d3", further=("r",)), C("y", "b", "xd", (e,), NOP if end in (X, R) else NO3, ("x",) if end is X else ("addp",))],
          {"r": ST_, "x1": NO, "xd": NO, "y": NO}, ("one", "r"), ()),
         ("%s: a member that realised it above the late Commit makes that Commit history" % nm,
-         LINE + [end, C("x1", "d3", "p1c"), r_of(end), r_of(end, "rz", "x1", "b")], {"x1": ST_, "r": ST_, "rz": ST_}, ("fork", ["r", "rz"]), ()),
+         pre + LINE + [end, C("x1", "d3", "p1c"), r_of(end), r_of(end, "rz", "x1", "b")], {"x1": ST_, "r": ST_, "rz": ST_}, ("fork", ["r", "rz"]), ()),
     ]
 CASES += [
     ("another member's Commit is untouched by the end", [C("c1", "a"), X], {"c1": ST_}, ("one", "c1"), ()),
@@ -264,6 +274,11 @@ def model_plants():
         M.MUT.add(p); E._MEMO.clear()
         try: out.append((p, over_rows()))
         finally: M.MUT.discard(p); E._MEMO.clear()
+    # seat.py: a room key's own withdrawal is no end of its leaf (own_end_unread), or its withdrawal of its own record is none (own_record_unread)
+    for p in ("own_end_unread", "own_record_unread"):
+        ST.MUT.add(p); E._MEMO.clear()
+        try: out.append((p, over_rows()))
+        finally: ST.MUT.discard(p); E._MEMO.clear()
     return out
 
 
@@ -280,7 +295,7 @@ def main():
         print("  plant %-20s %s" % (p, "caught by %d: %s" % (len(hit), str(hit[0][:2])[:110]) if hit else "NOT CAUGHT")); missed += not hit
     bad += more
     print("RESULT: %s: %d cases, %d random groups against the definition, %d of %d planted breaks caught"
-          % ("ok" if not bad and not missed else "%d problems" % (len(bad) + missed), len(CASES) + len(FROM), n, len(PLANTS) + 1 - missed, len(PLANTS) + 1))
+          % ("ok" if not bad and not missed else "%d problems" % (len(bad) + missed), len(CASES) + len(FROM), n, len(PLANTS) + 3 - missed, len(PLANTS) + 3))
     return 1 if bad or missed else 0
 
 

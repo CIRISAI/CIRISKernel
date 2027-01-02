@@ -378,12 +378,38 @@ PLANTS = [
     ("person_keys_ever_live_only", "cases"),
 ]
 
+# ---- the keys a person ever had, read by a list that removed a key it never had (issue 222): the removal is no end of the key, so the addition after it stands ----------------
+L2 = [KP.found("S", "k1"), KP.add("a2", "S", "k2", ("k1",), ("S",))]
+X4 = KP.evict("x4", "S", "k4", ("k1", "k2"), ("a2",))                           # the list removes k4, which it never had
+A4 = KP.add("a4", "S", "k4", ("k1", "k2"), ("x4",))                             # and adds it, naming that removal as its head
+EVER222 = [
+    ("222 a: a removal of a key the list never had, and its addition after: k4 is one of k1's keys", L2 + [X4, A4], "k1", "k4", True),
+    ("222 b: the removal and no addition: not one", L2 + [X4], "k1", "k4", False),
+    ("222 c: the list had k4, removed it, and added it again: one", L2 + [KP.add("h1", "S", "k4", ("k1", "k2"), ("a2",)),
+        KP.evict("h2", "S", "k4", ("k1", "k2"), ("h1",)), KP.add("h3", "S", "k4", ("k1", "k2"), ("h2",))], "k1", "k4", True),
+    ("222 d: the removal and the addition beside each other: one", L2 + [X4, KP.add("a4", "S", "k4", ("k1", "k2"), ("a2",))], "k1", "k4", True),
+]
+
+
+def check_ever(mut=()):
+    out = []
+    saved = set(ST.MUT)
+    AU.MUT.clear(); AU.MUT.update(mut)
+    ST.MUT.update(mut)
+    try:
+        for name, rows, person, key, want in EVER222:
+            S = world(rows)
+            if (key in ST.person_keys_ever(S, person)) != want: out.append("%s: person_keys_ever is %s" % (name, not want))
+    finally:
+        AU.MUT.clear(); ST.MUT.clear(); ST.MUT.update(saved)
+    return out
+
 
 def problems():
-    bad = check_cases() + check_orders() + check_room() + check_named_within() + check_withdrawals()
+    bad = check_cases() + check_orders() + check_room() + check_named_within() + check_withdrawals() + check_ever()
     caught = 0
     for m, where in PLANTS:
-        got = check_cases((m,)) + check_orders((m,) if not m.startswith("owed") else ()) + check_room((m,))
+        got = check_cases((m,)) + check_orders((m,) if not m.startswith("owed") else ()) + check_room((m,)) + check_ever((m,))
         if got:
             caught += 1
         else:
@@ -410,6 +436,11 @@ def fixture(with_refs):
                       "people": list(PEOPLE),
                       "answers": {i: [a, list(r)] for i, (a, r) in answer(seat_rows, arows).items()
                                   if a not in ("refused", "undecided")}})         # (a row placed nowhere has no audience to compare)
+    for name, rows, person, key, _ in EVER222:     # the keys a person ever had (issue 222); no audience rows
+        refs = {}
+        S = world(rows)
+        ever = {p: {"keys": sorted(ST.person_keys_ever(S, p)), "nodes": sorted(ST.nodes_ever_of(S, p))} for p in ("k1", "t1")}
+        cases.append({"name": name, "rows": with_refs(rows, refs), "refs": refs, "arows": [], "ever": ever, "people": list(PEOPLE), "answers": {}})
     out = room_answers(("dn",))
     room = {"roster": {k: sorted(v) for k, v in ROOM_ROSTER.items()}, "extra": ["dn"],
             "arows": ROOM_ROWS, "at_head": {"rp": ["a", "b", "c", "d"]},

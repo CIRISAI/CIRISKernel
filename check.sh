@@ -101,7 +101,7 @@ shard_set heads \
 shard_set models_a \
   tla rchange keyview key_end trustrows election roomkey selfline winrows lean elnow devlinks two fold \
   epoch root keeps polspec cosignend rkvec tassent rootdescent targets retain nextnames keyplane \
-  m_admission m_blind m_blob m_claims m_commit m_config m_consent_state m_copy m_erasure m_offered_again m_row_shape m_session m_owed tokenreasons \
+  m_admission m_blind m_blob m_claims m_commit m_config m_consent_state m_copy m_erasure m_offered_again m_row_shape m_session m_owed tokenreasons m_agent_keys m_agent_keys_seat m_agent_keys_rooms m_agent_owner_row \
   meshconfig publicrooms publicdoor agebands reftokens relays link filebytes keyplanerules mailbox
 # (0.20.0 adds meshconfig, publicrooms and agebands here; agebands took about 4 min on the build box, the others are short.)
 # models_b: the old steps took 2637 s on the runner (44 min); the 8 m_* steps are new: on the build box they took 38 s
@@ -111,7 +111,7 @@ shard_set models_b \
   agent refpeer inforce roomkeys actsperson quarantine rootseed check elrows dutyseat nodeclaims rosters \
   acts reports namedrows route lockshort charter key_kind fork winperson devlist manifrows deleg recall \
   manifends claims m_family_lone_admit m_half_binding m_kept m_key_grant m_location m_mls m_moderation \
-  m_owner_lane seatend lockwin countvoice deputyact stepdown takedownreach actinforce mls_ended agentdeputy mls_door
+  m_owner_lane seatend lockwin countvoice deputyact stepdown takedownreach actinforce singleact mls_ended agentdeputy mls_door agentholder dutyadult
 # models_c: the old steps took 2636 s on the runner (44 min), in many short steps; the 8 m_* steps are new: on the build
 # box each took under 6 s. The whole shard took 31 minutes with 0.18.0. 0.19.0 adds four: keyinroom (3 min on the build box),
 # worlds (6 min: every room of up to three events) and two short ones.
@@ -223,6 +223,7 @@ step "check_lock_classes (the seat model's classes)" lockcls python3 -I models/c
 step "check_seat_end (the end a duty seat's own row states)" seatend python3 -I models/causal_kernel/check_seat_end.py
 step "check_takedown_reach (what a takedown notice reaches, and the table of bases)" takedownreach python3 -I models/causal_kernel/check_takedown_reach.py
 step "check_act_in_force (whether a duty holder's act is in force)" actinforce python3 -I models/causal_kernel/check_act_in_force.py
+step "check_single_act (a count one key alone met, and an end that does not reach it)" singleact python3 -I models/causal_kernel/check_single_act.py
 step "check_mesh_config (a setting of the mesh, and who may set it)" meshconfig python3 -I models/causal_kernel/check_mesh_config.py
 step "check_public_rooms (a public room: who reads, who is seated, who serves)" publicrooms python3 -I models/causal_kernel/check_public_rooms.py
 step "check_file_bytes (what a file row carries, the receipt a node signs, the pulls it owes)" filebytes python3 -I models/causal_kernel/check_file_bytes.py
@@ -233,9 +234,11 @@ step "check_onion (the relays of the Anonymous Tier)" relays python3 -I models/c
 step "check_link (a direct link, a dialled node, the rows a stranger needs)" link python3 -I models/causal_kernel/check_link.py
 step "check_key_plane (what a node hands and takes on the key plane)" keyplanerules python3 -I models/causal_kernel/check_key_plane.py
 step "check_lock_windows (any other window of a locked room)" lockwin python3 -I models/causal_kernel/check_lock_windows.py
+step "check_duty_adult (a person's acceptance of a duty seat states adult; the acceptances owed)" dutyadult python3 -I models/causal_kernel/check_duty_adult.py
 step "check_counted_voice (a met count is final against its members)" countvoice python3 -I models/causal_kernel/check_counted_voice.py
 step "check_deputy_act (a deputy's act counts under its seat)" deputyact python3 -I models/causal_kernel/check_deputy_act.py
 step "check_agent_deputy (an agent as a moderator's deputy: an ordinary, a private and a public room)" agentdeputy python3 -I models/causal_kernel/check_agent_deputy.py
+step "check_agent_holder (an agent's key as a holder of a duty seat: an ordinary, a private and a public room)" agentholder python3 -I models/causal_kernel/check_agent_holder.py
 step "check_stepdown (a second guardian steps down)" stepdown python3 -I models/causal_kernel/check_stepdown.py
 step "check_lock_worlds (ordinary rosters, locked)" lockwld python3 -I models/causal_kernel/check_lock_worlds.py
 step "poll_count (the count of a choice)"  pollcount python3 -I models/causal_kernel/poll_count.py
@@ -320,6 +323,10 @@ step "check_erasure (not run before)"   m_erasure python3 -I models/causal_kerne
 step "check_offered_again"              m_offered_again python3 -I models/causal_kernel/check_offered_again.py
 step "check_row_shape"                  m_row_shape python3 -I models/causal_kernel/check_row_shape.py
 step "check_session"                    m_session python3 -I models/causal_kernel/check_session.py
+step "check_agent_keys"                 m_agent_keys python3 -I models/causal_kernel/check_agent_keys.py
+step "check_agent_keys_seat"            m_agent_keys_seat python3 -I models/causal_kernel/check_agent_keys_seat.py
+step "check_agent_keys_rooms"           m_agent_keys_rooms python3 -I models/causal_kernel/check_agent_keys_rooms.py
+step "check_agent_owner_row"            m_agent_owner_row python3 -I models/causal_kernel/check_agent_owner_row.py
 step "check_owed"                       m_owed python3 -I models/causal_kernel/check_owed.py
 step "check_token_reasons (the reasons of the yes-or-no functions)" tokenreasons python3 -I models/causal_kernel/check_token_reasons.py
 step "check_family_lone_admit (not run before)"  m_family_lone_admit python3 -I models/causal_kernel/check_family_lone_admit.py

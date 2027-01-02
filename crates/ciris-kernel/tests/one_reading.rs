@@ -158,3 +158,49 @@ fn a_hand_made_reading_is_found() {
     let found = calls("fn a() {\n    // Persons::over(rows)\n}\npub fn b() {\n    let p = Persons::over(rows);\n}\nmod tests {\n    fn c() { Persons::over(rows) }\n}\n");
     assert_eq!(found.keys().collect::<Vec<_>>(), ["b"]);
 }
+
+/// The method names of the block that begins at `from` in `text` (a trait or an impl): each line `    fn name` up to the block's closing brace.
+fn methods(text: &str, from: usize) -> Vec<String> {
+    let mut out = Vec::new();
+    for line in text[from..].lines().skip(1) {
+        if line == "}" {
+            break;
+        }
+        if let Some(rest) = line.strip_prefix("    fn ") {
+            out.push(rest.split(['(', '<']).next().unwrap_or("").to_string());
+        }
+    }
+    out
+}
+
+/// The methods of `CutSpec` that each spec in `text` wrapping another leaves to the trait's default, as "Wrapper: method".
+fn unforwarded(text: &str) -> Vec<String> {
+    let Some(at) = text.find("pub trait CutSpec") else { return vec!["the trait was not found".to_string()] };
+    let of_trait = methods(text, at);
+    let mut out = Vec::new();
+    for (i, _) in text.match_indices("\nimpl<") {
+        let head = text[i + 1..].lines().next().unwrap_or("");
+        let Some(j) = head.find("CutSpec<R> for ") else { continue };
+        let name: String = head[j + 15..].chars().take_while(|c| c.is_alphanumeric() || *c == '_').collect();
+        let have = methods(text, i + 1);
+        out.extend(of_trait.iter().filter(|m| !have.contains(m)).map(|m| format!("{name}: {m}")));
+    }
+    out
+}
+
+/// A spec that wraps a host's spec states every fact as the host does: it names each method of `CutSpec`, the defaulted ones too. A method it
+/// left out would answer the trait's default, which is the closed answer for some facts and the open one for others, whatever the host stated.
+#[test]
+fn a_wrapping_spec_names_every_method_of_the_trait() {
+    let text = std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/cut.rs")).unwrap();
+    let left = unforwarded(&text);
+    assert!(left.is_empty(), "left to the trait's default:\n{}", left.join("\n"));
+    assert!(text.matches("CutSpec<R> for ").count() >= 3, "the wrapping specs were not found");
+}
+
+/// The guard itself: a wrapper that leaves one method out is found.
+#[test]
+fn a_method_left_to_the_default_is_found() {
+    let text = "pub trait CutSpec<R> {\n    fn a(&self);\n    fn b(&self) {\n    }\n}\nimpl<R, S: CutSpec<R>> CutSpec<R> for Wrap<'_, S> {\n    fn a(&self) {\n    }\n}\n";
+    assert_eq!(unforwarded(text), ["Wrap: b"]);
+}
