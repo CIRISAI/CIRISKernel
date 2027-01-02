@@ -111,6 +111,15 @@ case("ask: a row held and placed elsewhere (addressed to a key), asked by a stra
 case("ask: a row filed privately with a duty holder (placed at self), asked by a stranger of a member's node", lambda: ask(PUB, REPORT, "n_bob", "n_alice"), NP)
 case("ask: a row whose placement is refused, asked by a stranger of a member's node", lambda: ask(PUB, UNKNOWN, "n_eve", "n_bob"), NP)
 case("ask: a row the node does not hold: the same answer (CC 3.2)", lambda: ask(PUB, None, "n_eve", "n_bob"), NP)
+# P3 (the Constitution's session, 2027-01-02, derived): an asker the roster seats is told that the member's node holds no such row, and that is no refusal
+NH = PR.NOT_HELD
+case("ask: a row the node does not hold, asked by an asker the roster seats of a member's node: the node says it holds none, no refusal (P3)", lambda: ask(PUB, None, "n_alice", "n_bob"), NH)
+case("ask: the same, the asker another member's node: the same", lambda: ask(PUB, None, "n_bob", "n_alice"), NH)
+case("ask: the same for a room read by its roster: the member is told the node holds none, not that they are not in the audience (P3)", lambda: ask(PRIV, None, "n_bob", "n_alice"), NH)
+case("ask: a room read by its roster, a row the node does not hold, the asker no member: not_audience, as before", lambda: ask(PRIV, None, "n_eve", "n_alice"), NA)
+case("ask: a seated asker, a node of an outsider asked: not a member's node, so that node's one answer", lambda: ask(PUB, None, "n_alice", "n_eve"), NM)
+case("ask: a seated asker, a row held and placed elsewhere: as before, the refusal of the request", lambda: ask(PUB, REPORT, "n_bob", "n_alice"), NP)
+case("ask: a refused record, a seated asker: the record's refusal", lambda: ask(PAIR, None, "n_alice", "n_alice"), REF)
 case("ask: a row the node does not hold, asked of a node of an outsider: the answer of that node", lambda: ask(PUB, None, "n_eve", "n_eve"), NM)
 case("ask: a row held and placed elsewhere, asked of a node of an outsider: the same", lambda: ask(PUB, ADDR, "n_eve", "n_eve"), NM)
 case("ask: a row whose placement is refused, asked of a node of an outsider: the same", lambda: ask(PUB, UNKNOWN, "n_eve", "n_eve"), NM)
@@ -334,7 +343,7 @@ def fixture():
 
 
 PLANTS = ["membership_latest", "reads_pair_defaulted", "reads_later_subkind", "reads_subkind_unread",
-          "read_ask_any_node", "serve_any_holder", "read_public_no_ask", "read_every_row", "read_content_only", "push_public_to_all",
+          "seated_told_refused", "unseated_told_not_held", "read_ask_any_node", "serve_any_holder", "read_public_no_ask", "read_every_row", "read_content_only", "push_public_to_all",
           "joiner_rule_private", "joiner_any_node", "joiner_self_binding", "joiner_revoked", "joiner_rule_unread",
           "listing_superseded_live", "listing_withdrawn_live", "listing_no_duty", "listing_pick_one",
           "regard_outside_trust", "regard_stale", "regard_not_federation", "regard_negative", "regard_withdrawn", "regard_any_room",

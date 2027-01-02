@@ -2688,6 +2688,8 @@ def deputy_act_reason(r, P, past, obj, heads, duty):
       deputy_edge_withdrawn              the delegator's or the delegate's withdrawal of an edge of the chain is in the act's past
       deputy_edge_ended                  the end an edge's own row states is closed by a landing in the act's past (seat_end_closed)
       deputy_under_not_held              the seat the top edge hangs from is not held, or is not live at the head the act names
+      deputy_key_unannounced             a public room, and the act's signer is a key that is not announced (D8, derived: not in the text)
+      deputy_owner_consent               the signer is an agent's key and no grant of its owner's trace consent is in force for the act (D5, D2, derived)
     MUTATIONS deputy_act_unread (no deputy's act counts), deputy_signer_unread, deputy_accept_unread, deputy_scope_unread, deputy_sub_unread,
     deputy_withdrawal_unread, deputy_seat_live_unread."""
     by = {q["id"]: q for q in P}
@@ -2700,6 +2702,12 @@ def deputy_act_reason(r, P, past, obj, heads, duty):
         ended = seat_end_closed(P, past, by)
         if any(e["id"] in ended for e in chain): return "deputy_edge_ended"
     who = lambda k, base: acts_for(k, frozenset(base), P, obj, past, rid)
+    # in a public room a deputy's act counts only from a key that is announced: "The room's rows are served to strangers, and an unannounced joiner's rows could
+    # not be" (CC 4.4.3.6) holds of every key that signs a row a public room serves. Derived by the Constitution's session, 2027-01-02, CIRISConstitution#338
+    # (D8; "no sentence says it of a deputy and no token names it"); the steward may overturn it (#328). The ONE reading the door uses for a joiner (public_consent),
+    # asked of the act's signer; a room that is not public counts every key. The reason is the kernel's own word, `deputy_key_unannounced`. MUTATION
+    # deputy_announced_unread: no announcement is asked of a deputy
+    if "deputy_announced_unread" not in MUT and not public_consent(by, obj, r["signer"]): return "deputy_key_unannounced"
     if "deputy_signer_unread" not in MUT and not who(r["signer"], chain[0].get("to", ())): return "deputy_not_the_signer"
     for i, e in enumerate(chain):
         if "deputy_accept_unread" not in MUT and not any(a["kind"] == "accept" and a.get("of") == e["id"] and a["signer"] in e.get("to", ()) for a in P) \
@@ -2715,12 +2723,41 @@ def deputy_act_reason(r, P, past, obj, heads, duty):
             if w["kind"] == "withdraw" and w.get("target") in {e["id"] for e in chain} and past(w["id"], rid):
                 e = by[w["target"]]
                 if person_set(P, w["signer"], past, w["id"]) & (set(e.get("to", ())) | {e["signer"]}): return "deputy_edge_withdrawn"
-    if "deputy_seat_live_unread" in MUT: return None
-    top = chain[-1]
-    Q = seats_at(P, past, obj, tuple(heads))
-    live = Q is not None and any(rec["offer"] == seat["id"] and Q._has(rec, top.get("scope")) and who(top["signer"], (rec["k"],))
-                                 for rec in Q.recs)
-    return None if live else "deputy_under_not_held"
+    if "deputy_seat_live_unread" not in MUT:
+        top = chain[-1]
+        Q = seats_at(P, past, obj, tuple(heads))
+        live = Q is not None and any(rec["offer"] == seat["id"] and Q._has(rec, top.get("scope")) and who(top["signer"], (rec["k"],))
+                                     for rec in Q.recs)
+        if not live: return "deputy_under_not_held"
+    return deputy_agent_consent(r, P, past)
+
+
+def deputy_agent_consent(r, P, past):
+    """An act signed by an AGENT's key as a deputy is bound by its owner's trace consent, whether or not the key holds a seat in the room (CC 4.5.4: "This
+    binds the agent's acts and content in a family or a community, and nothing at `self` scope"; "The steward's rule is of the agent and not of the seat: an
+    agent interacts outside its owner's own circle only where the owner has opted in to share its traces"; the answers D5 and D2 of the Constitution's session of
+    2027-01-02, CIRISConstitution#338, derived from the text; the steward may overturn them, #328). It names the grant under `cites`, placed at the room or in
+    the Commons, and it is read in the act's own past by the ONE reading of an agent's consent, agent_consent.acts_under, asked as a deputy's (no seat
+    asked). Where an owner-binding ended in the act's past and no grant of a later owner is cited, the act concludes nothing (`deputy_owner_consent`); the edge
+    itself stands: it ends only as the text says. A person's key as a deputy is untouched. None where the act counts, else the reason.
+    MUTATION deputy_consent_unread: no consent is asked of an agent's deputy act."""
+    if "deputy_consent_unread" in MUT: return None
+    mine = [q for q in P if q["id"] != r["id"] and past(q["id"], r["id"])]        # the act's own past: its consent is read there, and no row that follows it is asked
+    if r["signer"] not in registered_agents(mine) or r["id"] in _CONSENT_ASKED: return None
+    import agent_consent as AC
+    held = {q["id"] for q in mine}
+    # (a row the act names that is held and did not conclude is no part of what the consent reads)
+    S = CK.State(mine + [dict(r, names=tuple(n for n in r["names"] if n in held))], None)
+    S.C = {q["id"]: True for q in S.rows}
+    S.Cs = mine                      # the act is asked as concluded (an owner is read at a concluded row) and is in no set its own reading is gated by
+    # (the owner is read over rows that include the act, whose own standing is not what is asked: while the act is asked, a nested ask of the same act passes)
+    _CONSENT_ASKED.add(r["id"])
+    try: got = AC.acts_under(S, r["id"], deputy=True)[0]
+    finally: _CONSENT_ASKED.discard(r["id"])
+    return None if got in ("acts", "not_bound") else "deputy_owner_consent"
+
+
+_CONSENT_ASKED = set()
 
 
 def holder_or_deputy(r, P, past, obj, heads, duty, by_key=False):
@@ -7806,12 +7843,25 @@ def count_persons(P, obj, base, vs, voters=None, apart=None, nears=None, acts=()
     return b - ks, persons_of(vs, base if voters is None else voters, P, obj, room=obj, nears=nears, less=ks)
 
 
+def deputy_holder(x, by):
+    """The holder whose seat the act `x` counts under, where a deputy signed it (`under_edge`): the delegator of the top edge of its chain; else None.
+    CC 4.5.4: "A deputy's act counts under the seat it hangs from"; CC 4.5.5: a delegation "attenuates, never expands". In the members' check of the act
+    (the lift, the objections, the base they are counted over) that holder is apart as the act's author is: the answer of the Constitution's session of
+    2027-01-02 (CIRISConstitution#338; the steward may overturn it, #328). MUTATION deputy_holder_counted: none, so the holder gains a voice by signing
+    through a deputy."""
+    if x.get("under_edge") is None or "deputy_holder_counted" in MUT: return None
+    seat, chain, why = deputy_chain(x, by)
+    return chain[-1]["signer"] if why is None else None
+
+
 def act_author(P, past, obj, x):
     """The keys the author of act `x` counts as where a row of `obj` judges that act (a lift of a removal, the room's receipt of it, an admission of the key it
     removed): the party whose act it was, read AT THE ACT as the standing it was made by is (lone_holder). Nothing that happens to the key afterwards makes the
     act somebody else's, or lets its author judge it: not its removal from the person's list, and not a machine's seat the room gives it (KEY_IN_ROOM.md 2b).
     MUTATION author_at_count: who the key is at the row that counts."""
     k = x["signer"]
+    h = deputy_holder(x, {q["id"]: q for q in P})          # a deputy's act: the holder whose seat it counts under is apart as the author is
+    if h is not None: return act_author(P, past, obj, dict(x, under_edge=None, signer=h)) | act_author(P, past, obj, dict(x, under_edge=None))
     if keys_counted(P, obj) or "apart_by_key" in MUT: return frozenset((k,))
     if "author_at_count" in MUT: return apart_persons(P, obj, k)
     ks = person_set(P, k, past, x["id"])
