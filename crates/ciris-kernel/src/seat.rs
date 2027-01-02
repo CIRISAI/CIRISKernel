@@ -5945,7 +5945,8 @@ fn persons_of_seats<'c, R: SeatRow, S: CutSpec<R>>(
 pub enum Name<K> {
     /// The name to write: the key itself where it is a first key, is on no list, or was taken off its list (or ended itself); else the first key of the list that gave it a person's place.
     Named(K),
-    /// A row held that adds the key to a person's list does not conclude yet: the rows do not decide.
+    /// The key itself agreed to an addition of it to a person's list that has not landed and still can (its count is open): what is written for it depends on whether it lands, so the
+    /// producer waits. Only the key's own yes makes a name wait (`KEY_IN_ROOM.md` 14): a row the key did not sign never does, whoever wrote it.
     Wait,
     /// Two persons' lists have the key: the rows do not say whom it is named by.
     CannotSay,
@@ -5953,7 +5954,11 @@ pub enum Name<K> {
 
 /// **The name a producer writes for a key** ("A room names a person by the first key of their list (CC 3.3.6.4), and a producer MUST name them so", CC 4.5.4), for the key and the
 /// rows held: the same reading of whose a seat is that the kernel reads a seat by (the lists read from their own rows, `persons_of_seats`), so that no host writes its own reading of a
-/// list. Never a guess: a wait where a held row that adds the key does not conclude, and [`Name::CannotSay`] where two persons' lists have it. `seat.py` `name_for`.
+/// list. Never a guess: [`Name::Wait`] only where the key itself agreed to an addition of it that has not landed and still can (it concluded as a proposal and its count, read by
+/// [`quorum_standing`], is open: neither met nor refused), and [`Name::CannotSay`] where two persons' lists have it. An addition the key did not agree to, one that cannot conclude
+/// (it names a head that is not its past's), one its proposer withdrew, or one the key withdrew its yes from, changes nothing written for the key. "A person's seat is the seat of the person
+/// whose list gave the key that place, unless the row's past has the eviction that ends it." (CC 4.5.4); "What seats a key and what ends it are read from the rows held (normative)." (CC 2.6.1.7).
+/// A one-day request's window closing unlanded needs a `now` this function has none of: such a request is not read. `seat.py` `name_for`.
 pub fn name_for<R: SeatRow, S: CutSpec<R>>(
     c: &Concluded<'_, R>,
     law: &SeatLaw,
@@ -5961,12 +5966,27 @@ pub fn name_for<R: SeatRow, S: CutSpec<R>>(
     key: &R::Key,
 ) -> Name<R::Key> {
     let g = &c.g;
-    let pending = g.rows().iter().enumerate().any(|(i, r)| {
-        r.seat_kind() == SeatKind::Offer
-            && r.conf() == Some(Conf::Group)
-            && r.scope().is_some_and(|s| s.as_ref() == "self")
-            && r.to().contains(key)
-            && !c.concluded(i)
+    // the key's own yes to an addition of it: its signature, or its acceptance of it, and neither withdrawn by the key (`seat.py` `_key_agreed`)
+    let agreed = |t: &R| {
+        let gone = |target: &R::Id| {
+            g.rows()
+                .iter()
+                .any(|w| w.seat_kind() == SeatKind::Withdraw && w.signer() == key && w.target() == Some(target))
+        };
+        !gone(t.id())
+            && (signed_by(t, key)
+                || g.rows().iter().any(|a| {
+                    a.seat_kind() == SeatKind::Accept && a.signer() == key && a.of() == Some(t.id()) && !gone(a.id())
+                }))
+    };
+    let pending = g.rows().iter().enumerate().any(|(i, t)| {
+        t.seat_kind() == SeatKind::Offer
+            && self_roster_change(*t)
+            && t.scope().is_some_and(|s| s.as_ref() == "self")
+            && t.to().contains(key)
+            && c.concluded(i)
+            && agreed(t)
+            && quorum_standing(c, law, spec, None, i) == Quorum::Open
     });
     if pending {
         return Name::Wait;
