@@ -320,6 +320,8 @@ const HEADS_LISTED: &[(&str, &str, &str)] = &[
         "the acceptances at each head a lone act names, and the window rows in its key of the memo",
     ),
     ("seat.rs", "tip_ids", "the acceptances at a tip"),
+    ("seat.rs", "seat_rule_with", "the lock's class of a row: which rows the lock lets conclude, no reading at heads"),
+    ("seat/vote.rs", "lock_class", "the lock's class of a row: which rows the lock lets conclude, no reading at heads"),
 ];
 
 fn heads_by_hand(text: &str) -> BTreeMap<String, Vec<String>> {
