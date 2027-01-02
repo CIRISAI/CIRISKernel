@@ -73,7 +73,9 @@ def worlds(n):
 
 
 def ids(e):
-    return ("r", "Ld") if e == "land" else (e,)
+    """The ids of the rows of event `e` that a row names: the removal is the row `eb` of check_window_person (it was named `rm`, an id no row has, so a row that had the
+    removal in its past named a row nobody held and waited: sentences 3, 4 and 9 then read worlds whose rows did not conclude)."""
+    return ("r", "Ld") if e == "land" else ("eb",) if e == "rm" else (e,)
 
 
 def rows_of(po):

@@ -350,7 +350,7 @@ def fixture(with_refs, n=2, sample=150):
 
 # ---- the sentences ----------------------------------------------------------------------------------------------------------------------------
 RECURSION = 99          # (no sentence: the model's own reading never ends)
-STATS = {"exception": 0, "compared": 0, "alike": 0, "unlike": 0}
+STATS = {"exception": 0, "compared": 0, "alike": 0, "unlike": 0, "waiting": 0}
 
 
 def exception_applies(po, R):
@@ -439,7 +439,10 @@ def sentences(start, po):
         if R.rep["A"] == "A":
             for X, Y in PAIRS:
                 if R.out[X] != R.out[Y]: bad.append((12, "the removed key votes: signed by %s: %s; with A: %s" % (X, R.out[X], R.out[Y])))
-            if "res" in d and "eva" in d["res"] and "ea" not in d:
+            # (WAITING, a question for the Constitution, WORLDS_FOUR_EVENTS.md: where p1's list adds A BESIDE A's own leaving and the member's seat names no list, whose is that seat
+            # at the leaving: the key's own, which it leaves (the row's own past), or p1's, as "it was told later" (CC 4.5.4)? Those worlds are counted, not read)
+            if "res" in d and "eva" in d["res"] and "ea" not in d and "adda" in d and "adda" not in d["res"]: STATS["waiting"] += 1
+            elif "res" in d and "eva" in d["res"] and "ea" not in d:
                 po3 = without(po, "res")
                 R3 = full(start, po3)
                 if alike(R, R3, po, po3) and R.hold["member"] != R3.hold["member"]:
@@ -484,6 +487,37 @@ def run(n, baseline=None, part=None):
     return found, count, left, seen
 
 
+# The smallest worlds of four events that failed a sentence before the mends of WORLDS_FOUR_EVENTS.md (the run of four events reads every one: 106,596 worlds, hours; these
+# are read in every run, and with every planted break, so that a mend is held by a world and not only by the long run). (start, world as `event:past,past; ...`)
+HAND = (
+    (True, "ea:em,en,xag; em; en:em; xag"),                       # 1, 6: a seating built on a head a concurrent removal cut gave no seat
+    (False, "adda; ea; em:ea; p1r:adda,ea"),                      # 2: a machine's seat in the past of p1's leaving is no seat of p1
+    (False, "ea; en:ea; lone:ea; em:ea,en"),                      # 4, 2: the call group reads the room without a head its line holds void
+    (False, "adda:em; em; p1r:em; xag:em,p1r"),                   # 5: a leaving in the heads' own past is read as the whole past reads it
+    (True, "ea; eva:ea; res; xag:ea,res"),                        # 7, 2: the same, with the device's removal beside the leaving
+)
+
+
+def hand_world(s):
+    """A world written as `ea:em,en; em; en:em` (each event with its past) in the form the generator makes."""
+    out = []
+    for part in s.split(";"):
+        e, _, p = part.strip().partition(":")
+        out.append((e.strip(), tuple(sorted(x.strip() for x in p.split(",") if x.strip()))))
+    return tuple(sorted(out))
+
+
+def hand(baseline=None):
+    """The hand worlds read like the others. Returns the first sentence that fails in one that is not in `baseline` (or all of them, with none)."""
+    found = {}
+    for start, s in HAND:
+        po = hand_world(s)
+        for n, why in sentences(start, po):
+            if baseline is None: found[(n, start, po)] = why
+            elif (n, start, po) not in baseline: return {n: (start, po, why)}
+    return found
+
+
 def recursion_check():
     """The model's own reading (concluded_linked) of the smallest world where a lone removal is in force (A's admission, then p2's removal), with the probe
     admissions after it. Returns the world and a sentence if the reading never ends (RecursionError), else None. (The probes are then read with the links the
@@ -521,7 +555,8 @@ def batch_check(n, sample=40):
 # ---- the planted breaks -----------------------------------------------------------------------------------------------------------------------
 PLANTS = ("own_machine_unread", "seated_key_ends_person", "seated_agent_speaks", "seated_end_gives_voice", "both_seats_out_of_base", "seated_unlisted_votes", "leaving_both_kinds",
           "any_word_types_seat", "seated_key_own_seat", "seat_goes_with_key", "stranger_evicts", "leaving_of_named_key",
-          "m:machine_seat_by_list", "m:ended_machine_leaf")     # `m:`: a planted break of mls.py
+          "m:machine_seat_by_list", "m:ended_machine_leaf",     # `m:`: a planted break of mls.py
+          "leaving_reads_machine_seat", "void_head_read", "leaving_in_heads_own_past")     # the mends of WORLDS_FOUR_EVENTS.md: caught by the hand worlds
 # Breaks of the model's switches that these worlds have no event for. Each was run over every world of up to 3 events and changed no answer: they are about an
 # act the twelve events do not contain, so no sentence can see them. They are listed and not run again (each run is the full 4 minutes); they stay with the
 # hand-written cases of check_key_in_room.py.
@@ -566,6 +601,11 @@ def main(argv):
         print("  world: %s" % "; ".join("%s after %s" % (e, "+".join(p) or "-") for e, p in po))
         print(describe(start, po))
         bad.append("sentence %d" % s)
+    hw = hand()
+    for (n, start, po), why in sorted(hw.items(), key=lambda x: x[0][0]):
+        print("  SENTENCE %d FAILS in the hand world %s: %s" % (n, "; ".join("%s after %s" % (e, "+".join(q) or "-") for e, q in po), why[:160]))
+        bad.append("sentence %d in a hand world" % n)
+    baseline |= set(hw)
     rc = recursion_check()
     if rc:
         found[RECURSION] = rc
@@ -588,6 +628,7 @@ def main(argv):
         STATS["compared"], STATS["exception"]))
     print("  of all comparisons %d were like for like and made, %d left out because taking the event out changed how another event concluded" % (
         STATS["alike"], STATS["unlike"]))
+    print("  %d worlds of sentence 12 wait for the Constitution (A's add to p1's list beside A's own leaving; the seat names no list): counted, not read" % STATS["waiting"])
     print("  %d seconds for the full run of N = %d" % (secs, n))
     caught = 0
     for m in (() if "--no-plants" in argv else PLANTS):
@@ -596,14 +637,15 @@ def main(argv):
         clear()
         t1 = time.time()
         try:
-            for nn in sorted({min(n, 2), n}):           # the small worlds first: most breaks show there; the rest are looked for in all of them
+            f2, nn = hand(baseline), "the hand worlds"     # the hand worlds first (a few reads)
+            for nn in ([] if f2 else sorted({min(n, 2), n})):           # then the small worlds: most breaks show there; the rest are looked for in all of them
                 f2, _, _, _ = run(nn, baseline)
                 if f2: break
         finally:
             mut.discard(name)
             clear()
-        print("  plant %-28s %s (%.0fs)" % (m, ("caught in the worlds of up to %d events: sentence %d in a world of %d events, %s" % (
-            nn, min(f2), len(f2[min(f2)][1]), f2[min(f2)][2][:110])) if f2 else "NOT CAUGHT in the worlds of up to %d events" % nn, time.time() - t1))
+        print("  plant %-28s %s (%.0fs)" % (m, ("caught in the worlds of up to %s events: sentence %d in a world of %d events, %s" % (
+            nn, min(f2), len(f2[min(f2)][1]), f2[min(f2)][2][:110])) if f2 else "NOT CAUGHT in the worlds of up to %s events" % nn, time.time() - t1))
         caught += bool(f2)
         if not f2: bad.append("planted break %s is not caught" % m)
     for m, why in NOT_HERE.items():

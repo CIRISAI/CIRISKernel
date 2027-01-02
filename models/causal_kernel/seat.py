@@ -6080,9 +6080,12 @@ def seats_at_heads(sub, P, past, by, obj, ans=()):
     complete one (completing). Who signed one of those is read as a reader who holds P reads it (signed_in). The one place the seats at a head are built."""
     sids = {q["id"] for q in sub}
     ends = [] if "ends_at_heads_unread" in MUT else [w for w in P if w["kind"] == "withdraw" and w["id"] not in sids]
+    # a leaving in the heads' own past is read as the others are, by a reader who holds the whole past P (KEY_IN_ROOM.md 2b): the list that names its device, the removal
+    # of the device beside it. (MUTATION leaving_in_heads_own_past: read over the heads' rows alone)
+    inner = [] if "leaving_in_heads_own_past" in MUT or "ends_at_heads_unread" in MUT else [w for w in sub if w["kind"] == "withdraw"]
     acc = [by[a] for a in completing(sids, P, by, obj, past)]
-    if not ends and not acc: return seats_of(sub + list(ans))
-    BESIDE.append(signed_in(ends + acc, P, past, by, obj))
+    if not ends and not acc and not inner: return seats_of(sub + list(ans))
+    BESIDE.append(signed_in(ends + inner + acc, P, past, by, obj))
     try: return seats_of(sub + ends + acc + list(ans))
     finally: BESIDE.pop()
 

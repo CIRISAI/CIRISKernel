@@ -36,3 +36,29 @@ Caught planted breaks: `link_ends_all_read`, `link_end_concurrent_read` (sentenc
 `check_worlds_reports.py 4` (31,950 world reads, 9 kinds of event, 3 starts): sentences 1 to 7 hold. Its planted breaks are run at up to three events:
 `r10_no_inherit`, `out_shows` (sentence 6): 2 of 21. The others change an answer and no comparison, so no sentence of the file is about them; the table of
 check_reports.py catches them.
+
+
+## Settled (lane `lane-four-events`)
+
+Each finding above was read in its smallest world, printed with its rows, and settled by the text at `rc26`. Not one of the seven was settled by changing an answer on a guess.
+
+**First: may one key hold a member's seat and a machine's seat in one room, in one past?** Yes. CC 4.5.4: "A room seats a name, and the seat is a machine's or a person's",
+"Two rows that seat one name give two seats, each read at its own row", and "A member's seat that names such a key in a person's place stays that person's seat, counted once with any seat of their own.
+The key casts no vote for it". So the worlds with `em` and `ea` in one past are rooms the text allows, and each row is read at its own past. What a row does not read is a row that is
+merely held: a machine's seat is no seat of a person for a leaving (below). Most findings follow from this: sentences 1, 2, 4 and 6 fail only where the seating of the key as a machine is read
+wrongly or not at all; 5 and 7 do not follow from it.
+
+| Sentence | Settled as | Why |
+|---|---|---|
+| 1, 6 | the sentence was too strong | In the smallest world `ea` names `en` as a head, and a concurrent removal (`xag`) cut `en`. A change built on a cut one falls with it (CC 2.7.8: "A change built on a void change is void with it"): the room never seated A as a machine, `R.c["ea"]` is true (it concluded) and `R.stands["ea"]` is false. The sentences now ask only where the seating stands, as sentences 2, 3, 7 and 8 already did by `alike`. |
+| 2 | the model was wrong, and one reading of the check | (a) `seat.leavers`: a person's leaving ends the seats of their other keys that the leaving's own past holds. It counted a MACHINE's seat there, so with `ea` in the past of p1's resignation, A became a key whose later member's seat (`em`, beside the resignation) the resignation ended. CC 4.5.4: "A person's ends every seat in the room that counts as theirs, whichever device signed, and no machine's seat", and a leaving binds by its causal past. Mended in `leavers` and in the crate's `leaves`. (b) The check read the base at heads that included one the room's line holds void; a counted row reads "the rest" (CC 2.7.8: "A head the reader holds void is no counted version there, so the count is over the rest"). The check now reads it so. |
+| 4 | the model was wrong | `Seats.holders` reads the room without a head its line holds void, and the call group's `members_at_row` did not: in the smallest world A holds an agent seat (holders) and is no leaf (leaves), two answers to one question. `members_at_row` now drops a void head where another head stands (and the crate's `members_at_row`). |
+| 5, 7 | the model was wrong (one rule) | KEY_IN_ROOM.md 2b: "A leaving, in the past of a row that reads a roster at the heads it names, is read as a reader who holds that whole past reads it." The code read so the leavings BESIDE the heads (`ends`) and not the leavings in the heads' own past. So a later version (`xag`, `en`, `ea`) that had the leaving in its past read who signed it over its own rows, without the list that names the device or the removal beside it. Both worlds: the leaving was read as it is at the earlier head in one and at the later head in the other. `seats_at_heads` reads every leaving of the past as held by the whole past; the crate's `signed_beside` likewise. |
+| 12 | the text does not say | See the question below. The worlds are counted and left out by a named condition (`adda` beside A's own leaving, the seat naming no list): the third clause of the sentence is waiting. |
+| votes 9 | a fault of the generator | `check_worlds_votes.py` named the removal `rm`, and the row is `eb`: a row with the removal in its past named a row nobody held and waited. Sentences 3, 4 and 9 read such worlds and the smallest world of sentence 9 was one of them. With the name mended the landing concludes and the decision reads `fallback` with and without the removal, which is what the text says ("A vote is read in the past of the row it is on. It counts unless that row has the eviction in its past, so an eviction never changes a count made without it", CC 2.6.1.7): the vote is read at its own row. The two pages (R3b and the head of check_window_person.py) agree for an answer on a row of its own; R3b's "the row's past" is of the voices that sign one payload. |
+
+**Question for the Constitution (sentence 12).** In a room of three persons, p1's list has A. The room admits A as a member by a row whose past holds no row of p1's list that names A.
+Beside that admission p1's list adds A. Then p1's list removes A (a row that has the addition beside it), and A leaves the room by its own resignation, a row that has the removal in its past and the
+admission, and not the addition. Does that resignation end the seat that the admission gave? Read as CC 4.5.4 has it ("A person's seat is the seat of the person whose list gave the key that place ... No later eviction
+changes that"; "A machine's ends its own seat and no other") the seat is p1's, so a removed device's leaving ends nothing of it. The model reads, by the leaving's own past, a seat that was the key's own,
+and ends it. Both the text for whose a seat is (told later) and the text for a leaving (by its causal past) can be read, and the text does not say which decides. Until it says, nothing is changed.
