@@ -30,7 +30,7 @@ case "${1:-}" in
   *) echo "usage: ./check.sh [--list | --plan]   (CHECK_SHARD=<name> runs only that shard)"; exit 2 ;;
 esac
 shard="${CHECK_SHARD:-}"
-shard_names="key_person seat_table heads models_a models_b models_c"
+shard_names="key_person seat_table heads models_a models_b models_c worlds"
 if [ -n "$shard" ]; then
   case " $shard_names " in *" $shard "*) ;; *) echo "CHECK_SHARD=$shard: want one of: $shard_names"; exit 2 ;; esac
 fi
@@ -101,8 +101,8 @@ shard_set heads \
 shard_set models_a \
   tla rchange keyview key_end trustrows election roomkey selfline winrows lean elnow devlinks two fold \
   epoch root keeps polspec cosignend rkvec tassent rootdescent targets retain nextnames keyplane \
-  m_admission m_blind m_blob m_claims m_commit m_config m_consent_state m_copy m_erasure \
-  meshconfig publicrooms publicdoor agebands
+  m_admission m_blind m_blob m_claims m_commit m_config m_consent_state m_copy m_erasure m_offered_again m_row_shape m_session m_owed tokenreasons \
+  meshconfig publicrooms publicdoor agebands reftokens relays link filebytes keyplanerules mailbox
 # (0.20.0 adds meshconfig, publicrooms and agebands here; agebands took about 4 min on the build box, the others are short.)
 # models_b: the old steps took 2637 s on the runner (44 min); the 8 m_* steps are new: on the build box they took 38 s
 # (family_lone_admit), 32 s (key_grant) and under 8 s each for the rest; not yet timed on the runner.
@@ -111,16 +111,21 @@ shard_set models_b \
   agent refpeer inforce roomkeys actsperson quarantine rootseed check elrows dutyseat nodeclaims rosters \
   acts reports namedrows route lockshort charter key_kind fork winperson devlist manifrows deleg recall \
   manifends claims m_family_lone_admit m_half_binding m_kept m_key_grant m_location m_mls m_moderation \
-  m_owner_lane seatend lockwin dutyadult countvoice deputyact stepdown takedownreach actinforce
+  m_owner_lane seatend lockwin dutyadult countvoice deputyact stepdown takedownreach actinforce mls_ended agentdeputy mls_door
 # models_c: the old steps took 2636 s on the runner (44 min), in many short steps; the 8 m_* steps are new: on the build
 # box each took under 6 s. The whole shard took 31 minutes with 0.18.0. 0.19.0 adds four: keyinroom (3 min on the build box),
 # worlds (6 min: every room of up to three events) and two short ones.
 shard_set models_c \
   agcons refgath content onechat call_groups signpres agentseat resign consent rmerge elclose rmaud cut \
-  accord_halt ties manifest audience rootplace loneacts presenter readeralike contactend lonesil amend \
-  readmit lockwld verifyjoin time ranked purge pollcount parents locktab lockcls famtable diverge \
-  conferral authdev m_planes m_recall_union m_regime m_revision m_revoke_all m_signers m_study \
-  m_withdraws keyinroom onereading shapes worlds planted kvectors
+  accord_halt ties ccimpl manifest audience rootplace loneacts presenter readeralike contactend lonesil \
+  amend readmit lockwld verifyjoin time ranked purge pollcount parents locktab lockcls famtable diverge \
+  conferral authdev m_planes m_recall_union m_regime m_revision m_revoke_all m_signers m_study m_withdraws \
+  onereading shapes planted kvectors
+# worlds: the two longest steps of what was models_c, apart since the run of 2027-01-02 on the runner, where models_c was cut at its
+# 120 minutes with 38 of its 52 steps passed and none failed: check_worlds took 2372 s there and check_key_in_room 1467 s (64 minutes
+# together); the 36 others that ran took 3339 s (56 minutes), and 14 had not finished.
+shard_set worlds \
+  keyinroom worlds
 
 skipped=0
 declare -A SEEN
@@ -184,6 +189,8 @@ step "check_purge (checkpoint, purge)"    purge     python3 -I models/causal_ker
 step "check_retain (K29, drop beneath own checkpoint)" retain python3 -I models/causal_kernel/check_retain.py
 step "check_time (two notions of time)"   time      python3 -I models/causal_kernel/check_time.py
 step "check_call_groups (MLS rows of other calls a store may leave out)" call_groups python3 -I models/causal_kernel/check_call_groups.py
+step "check_mls_ended (a Commit of a leaf that has ended)" mls_ended python3 -I models/causal_kernel/check_mls_ended.py
+step "check_mls_door (the Welcome and Commit door)" mls_door python3 -I models/causal_kernel/check_mls_door.py
 step "check_key_kind (a key's kind across its records)" key_kind python3 -I models/causal_kernel/check_key_kind.py
 step "check_key_in_room (who a key is in a room)" keyinroom python3 -I models/causal_kernel/check_key_in_room.py
 step "check_one_reading (no reading by hand)" onereading python3 -I models/causal_kernel/check_one_reading.py
@@ -218,12 +225,18 @@ step "check_takedown_reach (what a takedown notice reaches, and the table of bas
 step "check_act_in_force (whether a duty holder's act is in force)" actinforce python3 -I models/causal_kernel/check_act_in_force.py
 step "check_mesh_config (a setting of the mesh, and who may set it)" meshconfig python3 -I models/causal_kernel/check_mesh_config.py
 step "check_public_rooms (a public room: who reads, who is seated, who serves)" publicrooms python3 -I models/causal_kernel/check_public_rooms.py
+step "check_file_bytes (what a file row carries, the receipt a node signs, the pulls it owes)" filebytes python3 -I models/causal_kernel/check_file_bytes.py
 step "check_public_door (the seat rule asks public rooms: the joiner at the door, what a record declares)" publicdoor python3 -I models/causal_kernel/check_public_door.py
+step "check_mailbox (who may hold a sealed envelope for a peer that is away, for how long, and from whom)" mailbox python3 -I models/causal_kernel/check_mailbox.py
 step "check_age (the age band and what reads it)" agebands python3 -I models/causal_kernel/check_age.py
+step "check_onion (the relays of the Anonymous Tier)" relays python3 -I models/causal_kernel/check_onion.py
+step "check_link (a direct link, a dialled node, the rows a stranger needs)" link python3 -I models/causal_kernel/check_link.py
+step "check_key_plane (what a node hands and takes on the key plane)" keyplanerules python3 -I models/causal_kernel/check_key_plane.py
 step "check_lock_windows (any other window of a locked room)" lockwin python3 -I models/causal_kernel/check_lock_windows.py
 step "check_duty_adult (a person's acceptance of a duty seat states adult; the acceptances owed)" dutyadult python3 -I models/causal_kernel/check_duty_adult.py
 step "check_counted_voice (a met count is final against its members)" countvoice python3 -I models/causal_kernel/check_counted_voice.py
 step "check_deputy_act (a deputy's act counts under its seat)" deputyact python3 -I models/causal_kernel/check_deputy_act.py
+step "check_agent_deputy (an agent as a moderator's deputy: an ordinary, a private and a public room)" agentdeputy python3 -I models/causal_kernel/check_agent_deputy.py
 step "check_stepdown (a second guardian steps down)" stepdown python3 -I models/causal_kernel/check_stepdown.py
 step "check_lock_worlds (ordinary rosters, locked)" lockwld python3 -I models/causal_kernel/check_lock_worlds.py
 step "poll_count (the count of a choice)"  pollcount python3 -I models/causal_kernel/poll_count.py
@@ -290,7 +303,10 @@ step "kernel_vectors (the neutral cases, #224)" kvectors python3 -I tools/kernel
 # the three tables about this repository (data/README.md): each is held to the pages and the code it was read from
 step "claims table (data/claims.tsv)"     claims    python3 -I tools/claims_table.py --check
 step "ties table (data/ties.tsv)"         ties      python3 -I tools/ties_table.py --check
+# the evidence manifest for the Constitution (#184): every row names a function and a test file that exist, at this version (after the ties table: it reads it)
+step "evidence table (evidence/cc_impl.tsv)" ccimpl  python3 -I tools/cc_impl.py --check
 step "parent paths (data/parent_paths.tsv)" parents python3 -I tools/parent_paths.py --check
+step "refusal tokens (evidence/refusal_tokens.tsv)" reftokens python3 -I tools/refusal_tokens.py --check
 # Model checks that existed in models/causal_kernel/ but no step ran (added to the run 2026-12-31). Their run times are not
 # known yet: the shard table says where each runs, and the times are to be read from the first run and written there.
 step "check_admission (not run before)"  m_admission python3 -I models/causal_kernel/check_admission.py
@@ -302,6 +318,11 @@ step "check_config (not run before)"    m_config python3 -I models/causal_kernel
 step "check_consent_state (not run before)"  m_consent_state python3 -I models/causal_kernel/check_consent_state.py
 step "check_copy (not run before)"      m_copy python3 -I models/causal_kernel/check_copy.py
 step "check_erasure (not run before)"   m_erasure python3 -I models/causal_kernel/check_erasure.py
+step "check_offered_again"              m_offered_again python3 -I models/causal_kernel/check_offered_again.py
+step "check_row_shape"                  m_row_shape python3 -I models/causal_kernel/check_row_shape.py
+step "check_session"                    m_session python3 -I models/causal_kernel/check_session.py
+step "check_owed"                       m_owed python3 -I models/causal_kernel/check_owed.py
+step "check_token_reasons (the reasons of the yes-or-no functions)" tokenreasons python3 -I models/causal_kernel/check_token_reasons.py
 step "check_family_lone_admit (not run before)"  m_family_lone_admit python3 -I models/causal_kernel/check_family_lone_admit.py
 step "check_half_binding (not run before)"  m_half_binding python3 -I models/causal_kernel/check_half_binding.py
 step "check_kept (not run before)"      m_kept python3 -I models/causal_kernel/check_kept.py

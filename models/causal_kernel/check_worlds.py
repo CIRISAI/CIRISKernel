@@ -53,7 +53,7 @@ about) is the difference of that event and not of the one asked about; the repor
 admission with no consent of A anywhere in its past (after A's own admission it is a second seat row of a seated key, which the model lets conclude).
 A head is the frontier of the concluded roster changes in the row's past, cut ones too (a row that names two concurrent changes says it has seen both).
 
-    python3 -I -B check_worlds.py [N]      exit 1 on any difference or any planted break not caught
+    python3 -I -B check_worlds.py [N] [--part=k/m]      exit 1 on any difference or any planted break not caught
 """
 import itertools
 import os
@@ -458,14 +458,16 @@ def sentences(start, po):
     return bad
 
 
-def run(n, baseline=None):
+def run(n, baseline=None, part=None):
     """Read every world of up to n events. Returns (the smallest failing world of each sentence, the number of worlds, the number left out, every
     (sentence, start, world) that fails). With a `baseline` (what fails with nothing planted) it stops at the first failure that is not in it."""
     ws, left = worlds(n)
     found, seen = {}, set()
     count = 0
+    k, m = part or (0, 1)
     for start in (False, True):
-        for po in ws:
+        for i, po in enumerate(ws):
+            if i % m != k: continue
             count += 1
             for s, why in sentences(start, po):
                 seen.add((s, start, po))
@@ -531,10 +533,20 @@ NOT_HERE = {
 }
 
 
+def part_arg(argv):
+    """--part=k/m: read only the worlds whose place in the list is k modulo m (k from 0). The worlds of the m parts are all of them, each once."""
+    for a in argv:
+        if a.startswith("--part="):
+            k, m = a[7:].split("/")
+            return int(k), int(m)
+    return None
+
+
 def main(argv):
     n = int(argv[1]) if len(argv) > 1 and argv[1].isdigit() else N_DEFAULT
     t0 = time.time()
-    found, count, left, baseline = run(n)
+    part = part_arg(argv)
+    found, count, left, baseline = run(n, None, part)
     ws, _ = worlds(n)
     secs = time.time() - t0
     n_posets = len(ws)
@@ -557,6 +569,9 @@ def main(argv):
         print("  world: %s" % "; ".join("%s after %s" % (e, "+".join(p) or "-") for e, p in rc[1]))
         print(describe(rc[0], rc[1]))
         bad.append("the model recurses without end")
+    if part:            # a part prints its failures and stops: the checks below are whole-run ones
+        print("PART %d/%d: %d worlds read, %d sentences fail (%s), %.0f s" % (part[0], part[1], count, len(found), ",".join(str(x) for x in sorted(found)), time.time() - t0))
+        return 1 if bad else 0
     checked, diffs = batch_check(n)
     print("  probes read alone, against read together: %d checked, %d differ" % (checked, diffs))
     if diffs: bad.append("probes differ when read alone")

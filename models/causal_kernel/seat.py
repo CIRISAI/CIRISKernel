@@ -972,6 +972,10 @@ def recount_on_growth(S, q, o=None, void=frozenset(), other=None):
                            else it stands.
     MUTATION recount_unread: no re-count read."""
     if "recount_unread" in MUT: return True
+    # a deputy's edge seats nobody (CC 4.5.5: "A deputy acts under its delegator's seat and holds no seat of its own"; CC 4.5.4), so there is no body for growth to
+    # re-count it over: it counts where the seat it hangs from is live, asked of the act (deputy_act_reason). MUTATION deputy_edge_recount: it is re-counted as
+    # a lone conferral, and a room with a second duty holder loses it (and every act under it) to any roster growth concurrent with it
+    if "deputy_edge_recount" not in MUT and q["kind"] == "offer" and deputy_edge(q, S.by): return True
     o = q.get("obj") if o is None else o
     # a person's device list and a voice's list of room keys: no row gives way because its signer signed something newer
     # elsewhere (D16); two changes at one head, each with its own majority, are both in (D11). Rooms keep the re-count.
@@ -4881,7 +4885,14 @@ def remover_keys(S, x):
     """The keys a lone act's signer acts as: itself, and the person it speaks for in the act's own past (person_set).
     MUTATION remover_by_key: the signer alone."""
     if "remover_by_key" in MUT: return frozenset((x["signer"],))
-    return person_set(rows_for_act(S, x["id"]), x["signer"], lambda a, b: a in S.anc.get(b, ()), x["id"])
+    k = x["signer"]
+    # a deputy's act stands on the seat it hangs from (CC 4.5.4: "A deputy's act counts under the seat it hangs from"; CC 4.5.13: "A lone removal stands on the
+    # `moderate` seat live at the head it names"): the keys it acts as are the delegator's, whose seat the top edge of its chain hangs from, and the deputy has no
+    # standing of its own to end. MUTATION deputy_force_unread: the deputy's own keys (it holds nothing, so its act is never in force)
+    if x.get("under_edge") is not None and "deputy_force_unread" not in MUT:
+        seat, chain, why = deputy_chain(x, S.by)
+        if why is None: k = chain[-1]["signer"]
+    return person_set(rows_for_act(S, x["id"]), k, lambda a, b: a in S.anc.get(b, ()), x["id"])
 
 
 def standing_ends(S, x, standing, unseats, not_ends=frozenset()):
@@ -10056,7 +10067,7 @@ def taken_back(P, past, q):
 # owner-binding of the node is held, live, and placed at federation scope): a function key -> (nodes, W) in the shape
 # `public_rooms.acceptance_counts` reads. None (the default): the host states nothing, and in a public room no key is known.
 JOINER_NODES = [None]
-NOT_COUNTED = "acceptance_not_counted"       # this page's own word: the text names no token (PUBLIC_ROOMS.md, Open)
+UNANNOUNCED = "membership_acceptance_unannounced"   # CC 4.4.3.6: "An acceptance from any other key is not counted". It sits beside membership_acceptance_unresolved, _mismatch and _withdrawn (CC 3.1.3.2): the acceptance row is KEPT and concluded, and the widening that cites it concludes nothing
 
 
 def joiner_asked(o):
@@ -10071,7 +10082,8 @@ def public_consent(by, obj, key):
     the seat rule asks: the answer is `public_rooms.acceptance_counts`, asked of the room's FIRST record (`by[obj]`: its
     `membership` and `cohort_subkind`; a later version is read by nobody), with the host's facts of the key (JOINER_NODES). A room
     whose first record does not declare it public: every consent counts, as before. MUTATIONS public_consent_unread (the answer
-    is not asked: every consent counts), public_consent_refused_counts (a refused record's consents count)."""
+    is not asked: every consent counts). A refused record's consents counting was a planted break with no case: none can flip
+    (check_public_door.py, FINDINGS), so it is taken out."""
     g = by.get(obj)
     if g is None or "public_consent_unread" in MUT: return True
     import public_rooms as PR
@@ -10079,7 +10091,7 @@ def public_consent(by, obj, key):
     host = JOINER_NODES[-1]
     nodes, W = host(key) if host is not None else ((), {})
     ans = PR.acceptance_counts(rec, (), key, nodes, W)       # True | False | ("refused", token): a refused record is nobody's
-    return ans is True or ("public_consent_refused_counts" in MUT and isinstance(ans, tuple))
+    return ans is True     # a refused record (a tuple) counts nothing; a break that made it count can flip no answer (check_public_door.py, FINDINGS)
 
 
 def admission(r, P, past, k, a):
@@ -10115,7 +10127,7 @@ def admission(r, P, past, k, a):
         return "membership_acceptance_unresolved"
     # a public room: the joiner's acceptance counts only from an announced key (public_consent)
     if "joiner_door_unread" not in MUT and not public_consent(by, obj, a["signer"]):
-        return NOT_COUNTED
+        return UNANNOUNCED
     return None
 
 

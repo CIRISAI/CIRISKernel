@@ -179,6 +179,11 @@ A second row that adds a device already on the list changes nothing: the list st
 device ends by revoking its own key (D12).
 **D10. Who is told.** The device named, and every node the person has ever bound, except one since bound to someone else. They
 get the request, the waiting row, the landing, the answers and the withdrawals of answers, whoever signed them.
+**D10b. A withdrawal goes where its target went (issue #181).** CC 2.4.1.1, as it stands on `rc26`: "The withdrawal reaches the row's audience, the named party among them, so the party knows the row was withdrawn." The sentence of the issue, "A withdrawal may name what its target names, and goes where its target goes", is not in those words on `rc26`; the rule below is drawn from the one that is. In a private room, a request to take a key off a voice's list names that key and is placed while it is a member at the request's head. Then:
+1. A withdrawal of a row may name the keys its target names, as the target was placed: the target's own `named`, read from the target's own placement and never from the list as it stands later. So the withdrawal of the request is placed whether the key left the list by another request before or after the withdrawal, and whoever fetches the history later finds it placed too. A key the target does not name stays held to the withdrawal's own head, and a row that is no withdrawal is given nothing.
+2. Only a target that is placed gives this. A withdrawal of a target that was refused, or that is not held, names nothing of it, and nothing is owed.
+3. The withdrawal of the request itself is owed to everyone the request is owed to, the key it names and its nodes among them, whoever signed it. The withdrawal of an answer over the request is, as in D10.
+It is for delivery only: no count, seat or ownership answer reads it. `check_removal_audience.py` (10 cases, each in every arrival order, 5 planted breaks) and `audience.withdrawn_names`, `audience.removal_owed`; the crate's `audience::audiences_owing`. The same reading of "where the row is placed" as #204: a row about another row goes where the named row was placed.
 **D11. Two changes at one head.** Two additions, each approved by more than half of the list there: both are in, whoever signed
 which, and at a list of one device too. A removal beside them takes no vote from them (R3b). Only one-day additions give way: one that stands beside another addition at the same head
 isn't in
@@ -303,7 +308,7 @@ own reader has acknowledged nothing unless the row says so.
 | 8b | A, B; B removed beside the act, the removal doesn't name it and still stands | B | no authority. A vote counts, unless it met the count alone (R3b). A seat it accepted stands (R3a) |
 | 8c | row 8b, read by someone who acknowledged the act before the removal | B | stands for that reader |
 | 9 | A, B; B removed, then added back, and the act names the new place | B | is the person's |
-| 9a | the same, and the act doesn't name it | B | no authority. A vote is read as in 4 if the row has the removal in its past, and as in 8b if not |
+| 9a | the same, and the act doesn't name it | B | no authority for an act (a leaving, a moderation act): "A statement signed as the identity keeps its authority where every other held, concluded eviction of its key reaches it, or is followed by a place on the roster that the statement has in its past" (CC 2.6.1.7). A vote is read as in 4 if the row has the removal in its past, and as in 8b if not. A seat it accepted is read so too: it stands if the removal is not in the acceptance's past (R3a, as 8b), and takes no seat if it is, "unless it has a later place of that key on the roster in its past too" (CC 2.6.1.7) |
 | 9b | row 9, and then B is removed again by a removal that has the act in its past | B | stands: each removal is read apart |
 | 9c | row 9, and then B is removed again beside the act | B | no authority. A vote: as in 8b |
 | 10 | A, B; B removed by a removal that still stands, the act, then B added back | B | no authority |
@@ -322,6 +327,12 @@ own reader has acknowledged nothing unless the row says so.
 | 17a | A, B; A revoked its own key and stated no moment | B | is the person's; A's own acts are void |
 | 18 | the reader holds nothing that links B to anyone | B | waits |
 | 18a | the same, beside a vote of the room | B | the act waits; the vote has its answer |
+
+**Row 9a, where the model answers otherwise.** `check_acts_by_person.py` pins the model's answers (`TEXT_DIFFERS`) beside the text's. The model reads the list from every row the reader
+holds, so a device that was added back by a row the act does not have in its past is the person's for the act. The text reads an eviction by what reaches the act and a place the act has in
+its own past. So, over the world of row 9a, the model answers "stands" where the text says "no authority" for a leaving and for a moderation act, whether the act has the removal in its
+past (`r9past`) or not (`r9old`), and for a vote and an acceptance that have the removal in their past (`r9past`). It answers as the text does for a vote and an acceptance beside the removal
+(`r9old`), and for every act that names the new place (`r9`). Not adjusted here; reported.
 
 And these whole stories, with two devices and no others:
 

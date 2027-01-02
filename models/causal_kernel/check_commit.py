@@ -175,6 +175,7 @@ STANDING = [
                                                                                                 leaves=None)), "c7",
      ("wait", "zz")),
     ("a row that is not a Commit is not a standing branch", world(commit("c1", NV, kind="note")), "c1", False),
+    ("a KeyPackage row that states all a Commit states is still no Commit", world(commit("c1", NV, kind="key_package")), "c1", False),
     # M10 (2026-12-04): a device-signed vouch names its roster head (`also.voice`); its member-to-device link is read in the
     # vouch's own past, where the device's self-roster add is, not in the Commit's (which names the room head only)
     ("M10.1 a device-signed vouch naming its roster head: the leaf is live and the Commit holding it stands",
@@ -1593,6 +1594,7 @@ WLC = lambda who, cites: dict(CK.row("wh" + who, "welcome", who, (cites,), sub="
 ADDT3 = dict(M.ST.offer("addt", "a", "p2", "member", "f", "group", ("addp",), head=("addp",), cosigners=("p2", "a", "b", "p1")), mls=mv(1, S0))
 REMB = M.ST.unseat("remb", "a", "b", "member", "f", "group", ("addt",), head=("addt",), policy="community_remove", cosigners=("p1", "p2"))
 REM1 = M.ST.unseat("rem1", "a", "p1", "member", "f", "group", ("addt",), head=("addt",), policy="community_remove", cosigners=("b", "p2"))
+C2BB, WBB2 = SG(dm("c2b", "g0", cites=("kqb",), leaves=L4), "b"), SG(DW("wb", "c2b"), "b")       # the reader's line, made by b
 NH1 = SG(dm("nh", "g0", head=("rem1",), also=("rem1",), leaves=("d1",)), "a")           # a Commit naming the newest head, after the reader's person was removed
 NHB = SG(dm("nh", "g0", head=("remb",), also=("remb",), leaves=("d1",)), "a")           # a Commit naming the newest head, after b's removal
 DSF += [
@@ -1620,6 +1622,10 @@ DSF += [
      two(JOINB, C3A, ASK3, C4("a"), W4("a"), KPB("d1"), world=DAB3), D2, ["c2b", "c4"]),
     ("DH.5b the reader's person is no longer seated at the newest heads (removed by the others): the same KeyPackage is read there, p1 is not seated: no second voice, no start",
      two(JOINB, C3A, ASK3, C4("a"), W4("a"), KPB("d1"), ADDT3, REM1, NH1, world=DAB3), D2, ["c2b"]),
+    ("DH.5e as DH.5b, the reader's line made by b, who is seated: no sender on it has ended (CC 5.1 settles nothing here), and the sibling of a removed person is still no voice: no start",
+     two(JOINB, C2BB, WBB2, C3A, ASK3, C4("a"), W4("a"), KPB("d1"), ADDT3, REM1, NH1, world=DAB3), D2, ["c2b"]),
+    ("DH.5f the break of DH.5e: a start",
+     two(JOINB, C2BB, WBB2, C3A, ASK3, C4("a"), W4("a"), KPB("d1"), ADDT3, REM1, NH1, world=DAB3), D2, ["c2b", "c4"], ("da_headless_sibling_unseated",)),
     ("DH.5c the break (`da_headless_sibling_unseated`, the sibling is not asked to be seated): a start",
      two(JOINB, C3A, ASK3, C4("a"), W4("a"), KPB("d1"), ADDT3, REM1, NH1, world=DAB3), D2, ["c2b", "c4"], ("da_headless_sibling_unseated",)),
 ]
@@ -2017,8 +2023,21 @@ def fixture_m11(with_refs):
     return out
 
 
-def fixture_m13(with_refs):
-    """The fixture `mls_m13.json` (Part 8): the joiner's reading. `me` is a list of device keys."""
+def fixture_m13(with_refs, ended=None):
+    """The fixture `mls_m13.json` (Part 8): the joiner's reading. `me` is a list of device keys. With `ended` (mls_ended) the answers are said again with
+    the ends of the senders' leaves read (CC 5.1; kernel 0.17.0), and a heads case has `waiting` {tip: ends}."""
+    def stand_want(rows, me, c, want):
+        v = ended.branch_standing(conclude(rows), "f", c, tuple(me)) if ended else None
+        return norm(want) if v is None else {"stands": True, "no": False}.get(v[0], list(v))
+
+    def starts_want(rows, me, want): return sorted(ended.welcome_starts(conclude(rows), "f", tuple(me))) if ended else norm(want)
+
+    def heads_want(rows, me, cs, want):
+        if not ended: return {"want": norm(want)}
+        S = conclude(rows)
+        h, tips = ended.heads(S, "f", cs, tuple(me))
+        return {"want": norm(h), "waiting": {t: list(ended.branch_standing(S, "f", t, tuple(me))[1]) for t in tips}}
+
     def enc(rows):
         refs = {}
         return with_refs(rows, refs), refs
@@ -2039,7 +2058,7 @@ def fixture_m13(with_refs):
             seat_by[x["id"]] = {k: (None if isinstance(at, tuple) or k not in at else next(
                 iter(sorted(q["id"] for q in S.Cs if q["kind"] == "accept" and "~" not in q["id"] and q["signer"] == k
                             and q["id"] in past)), None)) for k in me}
-        return sorted(M.welcome_starts(S, "f", me)), seated, seat_by
+        return starts_want(rows, me, sorted(M.welcome_starts(S, "f", me))), seated, seat_by
 
     def extra(rows, me):
         st, seated, seat_by = derived(rows, me)
@@ -2053,11 +2072,11 @@ def fixture_m13(with_refs):
     for (name, rows, me, c, want) in M13:
         r, refs = enc(rows)
         out["standing"].append(dict({"name": name, "rows": r, "refs": refs, "room": "f", "me": me, "commit": c,
-                                     "want": norm(want)}, **extra(rows, me)))
+                                     "want": stand_want(rows, me, c, want)}, **extra(rows, me)))
     for (name, rows, me, cs, want) in M13_HEADS:
         r, refs = enc(rows)
-        out["heads"].append(dict({"name": name, "rows": r, "refs": refs, "room": "f", "me": me, "commits": cs,
-                                  "want": norm(want)}, **extra(rows, me)))
+        out["heads"].append(dict({"name": name, "rows": r, "refs": refs, "room": "f", "me": me, "commits": cs},
+                                 **heads_want(rows, me, cs, want), **extra(rows, me)))
     for (name, rows, me, c, want) in M13_DELTA:
         r, refs = enc(rows)
         out["delta"].append(dict({"name": name, "rows": r, "refs": refs, "room": "f", "me": me, "commit": c,
@@ -2079,15 +2098,15 @@ def fixture_m13(with_refs):
     # the rule (conditions 1 to 7): the DA cases and DC, and the DM cases that answer under the rule (no candidate switch on)
     for (name, rows, me, want) in DA + DC + [(n, r, m, w) for (n, r, m, fl, w) in DMC if not fl]:
         r, refs = encd(rows)
-        out["starts"].append({"name": name, "rows": r, "refs": refs, "room": "f", "me": me, "want": norm(want)})
+        out["starts"].append({"name": name, "rows": r, "refs": refs, "room": "f", "me": me, "want": starts_want(rows, me, want)})
     for (name, rows, me, c, want) in DAS:
         r, refs = enc(rows)
         out["standing"].append(dict({"name": name, "rows": r, "refs": refs, "room": "f", "me": me, "commit": c,
-                                     "want": norm(want)}, **extra(rows, me)))
+                                     "want": stand_want(rows, me, c, want)}, **extra(rows, me)))
     for (name, rows, me, cs, want) in DAH:
         r, refs = enc(rows)
-        out["heads"].append(dict({"name": name, "rows": r, "refs": refs, "room": "f", "me": me, "commits": cs,
-                                  "want": norm(want)}, **extra(rows, me)))
+        out["heads"].append(dict({"name": name, "rows": r, "refs": refs, "room": "f", "me": me, "commits": cs},
+                                 **heads_want(rows, me, cs, want), **extra(rows, me)))
     return out
 
 

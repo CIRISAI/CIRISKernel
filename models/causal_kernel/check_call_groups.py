@@ -3,7 +3,8 @@
 check_call_groups.py: which MLS rows of a room's OTHER call groups a store may leave out (ADOPTING.md, "Which MLS rows of a room's OTHER calls a
 store may leave out"; the rule holds from 0.12.1).
 
-Every reader world of check_commit.py (the M13 lists, each distinct set of rows once) is cloned under another call id: its Commits, KeyPackages and
+Every reader world of check_commit.py (the M13 lists, each distinct set of rows once) and every world of check_mls_ended.py (0.17.0; the answers are read with the
+ends of the senders' leaves, `waiting` included) is cloned under another call id: its Commits, KeyPackages and
 Welcomes are copied (ids suffixed `~z`, the Commits' `call` is `Z`), so the reader is a member of both groups. Each answer about the original group
 is read with and without the clone: `welcome_starts`, `commit_head_from`, `branch_standing_from`, `commit_delta_from`, `welcome_counts`,
 `key_package_spent_by` (commits of the original group). Each world is put in a class, for the reader's device keys:
@@ -28,7 +29,9 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, HERE)
 import seat as _SEAT_ADULT; _SEAT_ADULT.LAW_ADULT[0] = "not_read"   # law.duty_adult: these worlds are about something else; the statement has its own check (check_duty_adult.py)
 import check_commit as C  # noqa: E402
+import check_mls_ended as CE  # noqa: E402
 import mls as M  # noqa: E402
+import mls_ended as E  # noqa: E402
 
 MLSK = ("commit", "welcome", "key_package")
 
@@ -87,12 +90,12 @@ def answers(S, rm, me, rows, kinds_only=False):
     """Every answer about the original group (the ids of `rows`)."""
     ids = [r["id"] for r in rows if r["kind"] == "commit"]
     return {
-        "starts": sorted(s for s in M.welcome_starts(S, rm, me) if not s.endswith("~z")),
-        "head": repr(M.commit_head_from(S, rm, me, ids)),
-        "standing": repr([M.branch_standing_from(S, rm, me, i) for i in ids]),
+        "starts": sorted(s for s in E.welcome_starts(S, rm, me) if not s.endswith("~z")),
+        "head": repr(E.heads(S, rm, ids, me)),
+        "standing": repr([E.branch_standing(S, rm, i, me) for i in ids] + [E.branch_standing(S, rm, i) for i in ids]),
         "delta": repr([M.commit_delta_from(S, rm, me, i) for i in ids]),
         "welcome": repr([M.welcome_counts(S, rm, r["id"]) for r in rows if r["kind"] == "welcome"]),
-        "spent": repr([sorted(M.key_package_spent_by(S, rm, ids, r["id"])) for r in rows if r["kind"] == "key_package"]),
+        "spent": repr([sorted(E.spent_by(S, rm, ids, r["id"])) for r in rows if r["kind"] == "key_package"]),
     }
 
 
@@ -111,6 +114,9 @@ def worlds():
                 seen.add(key)
                 room = next((x for x in c if isinstance(x, str) and x in {r["id"] for r in rows}), None)
                 out.append((nm, c, rows, room))
+    # the worlds of a leaf that has ended (check_mls_ended.py): the ends are the room's, a realiser is the group's own
+    for nm, rows, *_ in list(CE.CASES) + list(CE.FROM) + CE.random_groups(40):
+        out.append(("ended", (nm,), list({r["id"]: r for r in CE.BASE + CE.KPS + list(rows)}.values()), "f"))
     return out
 
 
@@ -138,6 +144,7 @@ def measure():
                 rms = {r.get("room") or r.get("obj") for r in rows if r["kind"] in ("vouch", "leaf_vouch")} or {room}
                 for me in [(k,) for k in keys]:
                     k = classify(A, me)
+                    E._MEMO.clear()
                     for rm in rms:
                         a, b = answers(A, rm, me, rows), answers(B, rm, me, rows)
                         tot[k] += 1

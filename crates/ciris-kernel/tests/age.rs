@@ -5,6 +5,7 @@
 use crate::common::{fixture, report, rows_with_refs, DictCut, J};
 use ciris_kernel::age::*;
 use ciris_kernel::layers::{conclude, kept};
+use ciris_kernel::public_rooms::{Reading, Seat};
 use ciris_kernel::seat::{SeatRow, Seats};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -252,6 +253,11 @@ fn ask(sc: &Scene, a: &J) -> Got {
             ok(protective_ok(&guardians(sc, &w, table(sc, kw, &w)), &s(1)))
         }
         "public_seat_ok" => ok(public_seat_ok(&h, f, &s(0))),
+        // a public room's seat: the band as the person's own node reads it. The answer is a report, not a refusal of a row
+        "public_seat" => Got::W(match public_seat(Reading::Anyone, &h, f, &s(0)) {
+            Seat::Open => "seat".into(),
+            Seat::BandNotAdult => Seat::BandNotAdult.token().expect("a token").into(),
+        }),
         "public_speech_ok" => {
             let m = s(0);
             ok(public_speech_ok(&guardians(sc, &m, table(sc, kw, &m)), &s(1)))
@@ -310,6 +316,21 @@ fn the_age_band_and_what_reads_it() {
     }
     report("the age band and what reads it (check_age.py)", n, bad);
     assert_eq!(bad, 0);
+}
+
+/// A room read by its roster asks nothing of the band at its seat (the seat rules are the seat module's): a person with no entry takes the seat there, and
+/// the same person is reported `public_seat_band_not_adult` in a public room. The report is no refusal of a row: it is a token for the person's own surface.
+#[test]
+fn a_room_read_by_its_roster_asks_no_band() {
+    let entries: Vec<Entry<S, S>> = Vec::new();
+    let withdrawals: Vec<Withdrawal<S, S>> = Vec::new();
+    let h = Held { entries: &entries, withdrawals: &withdrawals };
+    let node = Node { assessors: BTreeSet::new(), persons: BTreeMap::new(), wards: BTreeSet::new() };
+    let own = "t".to_string();
+    assert_eq!(public_seat(Reading::Roster, &h, &node, &own), Seat::Open);
+    assert_eq!(public_seat(Reading::Anyone, &h, &node, &own), Seat::BandNotAdult);
+    assert_eq!(Seat::BandNotAdult.token(), Some("public_seat_band_not_adult"));
+    assert_eq!(Seat::Open.token(), None);
 }
 
 /// The refusals have a token each, and no two share one.

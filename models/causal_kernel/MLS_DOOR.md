@@ -1,0 +1,105 @@
+# The Welcome and Commit door (CIRISKernel, EDGE_PATH.md row G2)
+
+Text: CC 5.1 at CIRISConstitution `origin/rc26` (read there 2027-01-01, the part file `part_5_transport_substrate.md`); the constant `leaf_vouch_max_secs` in `constitution/constants.tsv` at that
+revision (2,592,000 s). Model: `mls_door.py`, check `check_mls_door.py`; the crate's twin is `mls::vouch_door`, `mls::commit_door`, `mls::device_duty` and `mls::committer_duty`.
+
+Four questions a host asks at the door of a group. Each is asked of the readings `mls` already has (`leaf_vouch_live`, `welcome_starts`, `branch_standing_from`, `key_package_served`,
+`members_for_commit`, `seated_before`) and is worked out beside none of them: the vouch readings and the start readings were cut open so that this page and those readings share one
+function each (`mls._refusals`, `mls._asks`, `mls._ask_answered`, `mls.leaves_before`).
+
+## What the host states
+The kernel reads no MLS bytes and compares none. The host states, as facts:
+- of a presented vouch: that its presentation is well formed (the array's length 1, 8 or 32, the leaf key's width under the suite, one entry disclosed, and the leaf key not the signer's), and
+  that the leaf key the LeafNode carries is the entry's (`leaf_is_entry`);
+- of a Commit message or a Welcome: that it is an external Commit; that the group id inside it is the id the row derives; that its suite is the row's; that each Add's KeyPackage is byte
+  for byte one the Commit cites;
+- of a device: the Commits it applied; that it holds its seat; that its host asks to be added again; that it cannot follow its group's line; the leaves of the tree it holds.
+The signature checks stay the host's (whether a vouch is signed by the member's device key; whether a Welcome opens).
+
+## vouch_door (A67)
+A presented vouch, a room, a leaf: the vouch read, or the FIRST refusal in the order the text names them. Read at an instant, or for a Commit at its own instant with the ends read
+only where they are in its causal past.
+- **D1** The refusals, in this order: `leaf_vouch_presentation_invalid`, `leaf_vouch_absent`, `leaf_vouch_ended`, `leaf_vouch_other_room`, `leaf_vouch_other_leaf`,
+  `leaf_vouch_not_by_member`, `leaf_vouch_suite_retired`. The first six are the text's order; the stop is named last here (see Asked).
+- **D2 Presentation.** The host's fact, and a vouch row that states a `suite` other than 77 or 61517.
+- **D3 Absent.** The vouch is not held, or is no vouch; or it states no `valid_from` or no `valid_until`; or the instant is before `valid_from`.
+- **D4 Ended.** Its term is over at the instant (`valid_until <= t`); its device key is revoked or evicted; its signer withdrew it; a later vouch of the device replaces it; or its
+  member is not seated (the removal or resignation of the member ends the leaf). At a Commit, only ends in the Commit's causal past count.
+- **D5 Other room.** The vouch names another room than the door's.
+- **D6 Other leaf.** The host states that the leaf key is not the entry's.
+- **D7 Not by the member.** A node's key, a key the room seated as a machine under another name, a device that is not one of the member's keys.
+- **D8 Retired.** The vouch states the suite 77, the release states a stop, and `valid_until` is after the stop. Nothing is read where no stop is stated.
+All seven are read, and the first in the order is answered; one reading (`mls._refusals`) serves the door and the leaf's liveness, so a vouch is live exactly where it has no refusal.
+
+## commit_door (D01, D02, D04, D42)
+Four facts of a Commit message (or, for the group id, of a Welcome): external; group id not the row's; suite not the row's; an Add not cited. Ok, or the first refusal. The text gives no
+token: the crate's own names are `mls_commit_external`, `mls_commit_group_not_the_rows`, `mls_commit_suite_not_the_rows`, `mls_commit_add_not_cited`, listed in `evidence/crate_own_tokens.tsv` as
+owed by the text. The order (external, group, suite, Add) is the crate's (see Asked).
+
+## device_duty (D22, D23, D24, D27)
+A device's starts (`welcome_starts`, read with the ends of the senders' leaves) and what it holds; a list of duties, none where nothing is asked.
+- **U1 wait** `("wait", start, id)`: the start's Commit names in `refs.prev` or `refs.further_prev` a row that is not held: the least such id. The Welcome is not refused.
+- **U2 go** `("go", start)`: every such row is held and the device has not applied the start.
+- **U3 hold** `("hold", start)`: the device applied the start and no row it signed acknowledges that Commit (the reading of "what acknowledges" of a reader's start): it places a KeyPackage row naming it
+  before any other row in the room.
+- **U4 ask** `("ask", why)`: the device holds its seat and one of three things holds: it applied a Commit whose tree lacks a leaf of its own that the Commit it extends held (`removed`), its host asks
+  (`host`), it cannot follow its group's line (`line`), and no withdrawal of its own is unanswered.
+- **U5 asked** `("asked", id)`: a withdrawal of the device's own vouch that is not answered (the reading of "Asked" of a reader's start, read beside no cited Commit): it places no further one.
+
+## committer_duty (D34, D35)
+A device about to make a Commit, naming the roster heads `heads` and the rows `names`, at the instant `t`, over the tree it holds: `("wait", id)` for the least of those not held, or
+- **C1 own** `commit` where its own leaf has a vouch in force at the Commit; `update` where its vouch has lapsed (its term is over) and nothing else ended it: it signs exactly the Update that replaces its
+  leaf; `none` otherwise.
+- **C2 removes** the leaves of the tree that are no leaf the Commit may carry (`leaves_before`: the reading of `members_for_commit` of a Commit that is not yet a row), the withdrawals of C4 named.
+- **C3 adds** each device that asked (C4) and holds its seat, with the KeyPackages of it that are held, served (`key_package_served`) and state the Commit's suite; the committer picks one. A device with none is removed only.
+- **C4 cites** the withdrawals of a vouch for the room that are held, whose device holds its seat, and are not answered: the Commit names them under `refs.also.cites`.
+
+## Quotations, CC 5.1 at `origin/rc26`
+- A presentation: (D2)
+- "The array's length is exactly 1, 8 or 32, padded with random digests, and a row of any other length is refused, `leaf_vouch_presentation_invalid`."
+- "A leaf key whose width does not match its vouch's suite is refused, `leaf_vouch_presentation_invalid`."
+- "A presentation discloses exactly one entry, and a row presented with none or with more than one is refused at that room's door, `leaf_vouch_presentation_invalid`."
+- The door of a leaf: (D1 to D7)
+- "Every Add, Update and Commit path checks every LeafNode a Commit carries against its vouch: the committer's, and each one the Commit adds or updates."
+- "A path refuses a leaf whose vouch is absent, ended, for another room, for another leaf key, or under a key that is not the member's. The five refusals are named in that order: `leaf_vouch_absent`, `leaf_vouch_ended`, `leaf_vouch_other_room`, `leaf_vouch_other_leaf` and `leaf_vouch_not_by_member`. `leaf_vouch_presentation_invalid` is named before the five."
+- "A withdrawal ends a vouch for this check only where it is in the causal past of the Commit being applied."
+- "A vouch's term is half-open: it is in force at an instant `t` where `valid_from ≤ t < valid_until`. A vouch presented before its `valid_from` is refused `leaf_vouch_absent`, since no vouch is in force for that leaf at that instant."
+- "A door recomputes from a group's id that the group is of the room the vouch names"
+- "A lapsed leaf's signature is accepted on exactly an Update that replaces it, under a vouch that is in force."
+- The stop: (D8)
+- "A vouch for a 0x004D leaf whose `valid_until` is after the stop is refused, `leaf_vouch_suite_retired`. One that ends at the stop or before it stands until it ends."
+- A Commit message: (commit_door)
+- "A member's door makes these checks of the bytes in `message` before any group state changes. The group id inside `message` equals the id derived from the row's room and `mls.gen`, with its `call` for a call group"
+- "The suite of `message` equals `mls.suite`."
+- "Each Add in a Commit's `message` carries, byte for byte, the KeyPackage of an `mls:key_package` row the Commit cites. A member checks it, and a Commit with any other Add does not stand."
+- "No family carries a GroupInfo, so no member rejoins by an external commit."
+- What a committer removes: (C1, C2)
+- "A Commit stands only where every leaf its tree carries has a vouch in force at the Commit's instant. So a committer MUST remove, in the Commit it places, every leaf whose vouch has ended."
+- "A vouch has ended for that Commit where its term is over at the Commit's instant, or where its withdrawal is anywhere in the Commit's causal past."
+- "A committer that will not remove such a leaf does not name the row that brings the end into its Commit's past."
+- "A device renews its own lapsed leaf by an Update: it places the new vouch first, and that vouch's term covers the Update's instant."
+- Asking to be added again: (U4, C3, C4)
+- "A device asks where it holds its seat and one of three things holds: it has applied a Commit that removes its leaf, its host asks, or it cannot follow its group's line."
+- "A device MUST NOT hold more than one unanswered withdrawal for a group."
+- "The next committer names the withdrawal, removes the old leaf and Adds the device from that KeyPackage in the one Commit. A committer that holds the withdrawal and no fresh KeyPackage of the device removes the leaf only. A committer SHOULD NOT Add a device that has signed a Commit of that group unless it holds that device's withdrawal. A Commit that Adds such a device without naming its withdrawal still stands, and it gives that device no start."
+- A reader's start: (U1, U3, U5)
+- "A device applies a Welcome's group only once it holds each row the cited Commit names in `refs.prev` and `refs.further_prev`. The device waits to apply, and the Welcome is not refused."
+- "A device that takes a start MUST place a KeyPackage row naming that Commit before it sends any other row in the room. It keeps a record that it owes the row until the row is placed. A row the device signs that acknowledges that Commit serves as that row does."
+- "An ask is answered where a Commit, Welcome or KeyPackage row the reader signed has it in its causal past. It is answered too where a Commit naming a KeyPackage row of the reader has it in its past."
+
+## Asked
+1. **Replacing a held group.** "CC 5.1 says a Welcome that counts makes its Commit a start in four cases. It does not say when a device that already holds a group of that room applies the Welcome and gives up the group it holds. Edge applies it only if the host asks to be added again, or the group is stranded, or the device is no longer a member of it. Is that the rule, and what is 'stranded'?" (EDGE_PATH.md line D23.) Not built.
+2. **The line.** "CC 5.1 says a device asks where 'it cannot follow its group's line'. Which rows does a device read to know it cannot, and is it the case that a listed Commit names in `refs.further_prev` a Commit the device applied and in `refs.prev` one it did not, and the device cannot apply that line itself (EDGE_PATH.md line D27)?" The kernel takes it as the host's fact `cannot_follow`.
+3. **The stop against the five.** "CC 5.1 names the five refusals in order and names `leaf_vouch_suite_retired` under the stop. Is a vouch for a 0x004D leaf that ends after the stop refused `leaf_vouch_suite_retired` before or after the five, when more than one holds?" Built: after.
+4. **A member who is not seated.** "Which of the five refusals is a leaf whose vouch's member is no longer seated in the room (removed, or resigned), where the vouch's own term runs on?" Built: `leaf_vouch_ended`.
+5. **The Commit refusals.** "CC 5.1 states four checks of a Commit message (an external Commit; the group id inside `message`; its suite; each Add's KeyPackage) and gives no token for a refusal. Which tokens, and in which order?" Built with the crate's own names, in the order external, group, suite, Add.
+6. **A fresh KeyPackage and the window.** "CC 5.1 says a committer that holds the withdrawal and no fresh KeyPackage of the device removes the leaf only. Is a KeyPackage fresh where it is held, served and states the Commit's suite, and is there a wait for one (Edge states a coalescing window)?" Built: held, served, of the suite, no wait.
+7. **More than one withdrawal answered.** "A withdrawal is answered where a Commit, Welcome or KeyPackage row the reader signed has it in its causal past. Is a KeyPackage row a device places BEFORE its withdrawal (as 'a fresh vouch and a fresh KeyPackage, then the withdrawal' orders them) the same as one placed after, when it is read?" Built as the text reads: only a row that has the withdrawal in its causal past answers.
+
+## Planted breaks
+Each is in `mls_door.MUT` (listed there), and `check_mls_door.py` fails on each.
+
+## Cases
+`check_mls_door.py`: 64 cases over the room of `check_mls_ended.py`, each in both arrival orders: the seven refusals one by one and in every pair of the order; a vouch at a Commit; the four facts of a Commit
+message and their order; a device's start that goes, waits, holds and asks; a committer with nothing to do, with a member removed, with a withdrawal (with and without a KeyPackage, spent and answered), and with its own
+leaf lapsed, withdrawn and in force.
