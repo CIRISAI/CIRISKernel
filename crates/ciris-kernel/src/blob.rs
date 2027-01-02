@@ -184,10 +184,8 @@ pub trait CustodyRow {
     /// paragraph: "live for 72 hours from its instant"; the edition-2 receipt carries no `expires_at` member, so a host derives it from its
     /// clock). A lapsed report reads as unknown, never as `none`. Read only by [`live_holders`], which is advice for choosing whom to ask
     /// (CC 5.3.2.1); NEVER by a gate: "Neither gate below reads a clock", so a lapsed `here` still counts at [`may_offer`] and
-    /// [`may_receive`]. Default false.
-    fn lapsed(&self) -> bool {
-        false
-    }
+    /// [`may_receive`]. **Required** since the release after 0.20.0: whoever asks [`live_holders`] states the 72 hours.
+    fn lapsed(&self) -> bool;
 }
 
 /// The held receipt for `digest` under one of `holders` at `scope` and `room`, if any: the least id of those that

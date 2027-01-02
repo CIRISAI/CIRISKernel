@@ -3217,3 +3217,18 @@ CC 5.4.6 item 6 and "Who carries what"; the rules page is `models/causal_kernel/
 - **What a peer may hand in.** `mailbox::may_hand_in(&standing, kind)`, with `standing` from `copy::between` of the sender and the peer and `kind` the flag the host gives the envelope (the kernel never opens it). From a stranger only the sealed asks and answers cross (a device-join request, a contact request and its acceptance, an invitation and its answer, a group key wrap); a scoped body, a room body and a live stream's chunk are refused `Refusal::StrangerScopedBody`. From a peer that has said yes, any kind. The hop count of an envelope is the host's: the text states none.
 - **To which peers a sender hands an envelope to hold.** `mailbox::forwarders_for(&facts, &peers, &scope, kind, direct)` over the peers the host offers, each with its standing; each answer is `may_hand_to`'s: the peer may hold (above) and the standing lets the kind cross. While a direct link to the recipient stands, no scoped body is handed to a forwarder (`Refusal::DirectLinkStands`). The order among the peers that may is the host's.
 - **Not decided here, and the host's:** the bytes and counts a buffer holds and what it does when full, rate limits, whether a node is awake, and whether an envelope was collected. They are resources of the host and are stated by it.
+
+## Four facts a host must now state (`RouteRow::{waits, genesis_pair, identity}`, `CustodyRow::lapsed`): the release after 0.20.0
+
+Four methods had a default and are required now, so the compiler asks every adapter for them. A default let an adapter compile that never
+presents a removal of a device as `Kind::Evicts`: its `route::in_force` then goes on naming the address of a device its person removed.
+
+- `RouteRow::waits()`: on an eviction whose conclusion the self roster's lane cannot tell yet, the row it waits on; `None` on every other row.
+- `RouteRow::genesis_pair()`: on an eviction, true where its `identity_key_id` equals its `occurrence_key_id`; false on every other row.
+- `RouteRow::identity()`: on a binding, the identity it is an occurrence of (its `identity_key_id`); `None` is read as the evicted genesis
+  identity, the safe side.
+- `CustodyRow::lapsed()`: the caller's instant is more than 72 hours after the report's own instant. Only `blob::live_holders` reads it; no
+  gate does. An adapter that never asks `live_holders` may answer false.
+
+With these, check that the adapter presents `identity:occurrence_revocation` as `Kind::Evicts` and loads it for the route: a row presented
+as `Kind::Other` ends nothing.
