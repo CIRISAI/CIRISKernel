@@ -82,13 +82,15 @@ def legacy(g):
     return [g, ST.offer("w", "a", "d", "member", "g", "group", ("g",), head=("g",), policy=ADM.POL, cosigners=("b", "d"), asserted_at=50)]
 
 
-# A member of the room that the host states nothing of (`c`, one of the three founders) is admitted to the AGENT seat by a widening it signs itself, with
-# no acceptance: the widening concludes (the key is active at the head, so none is asked), and the joiner's signature on it is the only consent there is.
-# In a public room that signature counts only from an announced key (`public_consent`): here the key `d` is the third founder, so the host's facts of `d`
-# decide. `joiner_signature_unread` (the signature counts whatever the key) seats `d` as an agent where no node of `d` is announced.
+# A founder `d` of the room is admitted to the AGENT seat by a widening it signs itself. The widening concludes (the key is active at the head, so no
+# acceptance is asked of it), and it cites `d`'s acceptance of a proposal to the MEMBER seat, which accepts nothing of the agent seat (an acceptance is of
+# the seat it names: `paired`). So the joiner's signature is the only consent there is for the agent seat. Where it counts the key holds the seat; in a
+# public room it counts only from an announced key (`public_consent`: the agent seat is asked the joiner rule as the member seat is, `joiner_asked`), so a
+# key no node announces holds no agent seat. `joiner_signature_unread` (the signature counts whatever the key) seats it.
 G_PUBLIC_D = ST.found("g", "a", ("a", "b", "d"), {"moderate": ("a",)}, cosigners=("b", "d"), cohort_subkind="public")
 G_PLAIN_D = ST.found("g", "a", ("a", "b", "d"), {"moderate": ("a",)}, cosigners=("b", "d"))
-AGENT_SEAT = ST.offer("wa", "a", "d", "agent", "g", "group", ("g",), head=("g",), policy=ADM.POL, cosigners=("b", "d"), asserted_at=50)
+AGENT_SEAT = ST.offer("wa", "a", "d", "agent", "g", "group", ("g", "ac"), head=("g",), policy=ADM.POL, cosigners=("b", "d"), asserted_at=50)
+AGENT_CITED = [ADM.prop(), ADM.ac(), AGENT_SEAT]
 
 A_B_C = ["a", "b", "c"]
 A_B_C_D = ["a", "b", "c", "d"]
@@ -121,14 +123,12 @@ JOIN = [
 ]
 JOIN += [
     # (the keys that hold the agent seat afterwards is the sixth field)
-    ("a public room: a member admitted to the agent seat by its own signature, from a key no node announces, holds no agent seat",
-     [G_PUBLIC_D, AGENT_SEAT], NO_NODE, True, ["a", "b", "d"], []),
-    ("a public room: a binding held at self is no announcement for the agent seat either",
-     [G_PUBLIC_D, AGENT_SEAT], AT_SELF, True, ["a", "b", "d"], []),
+    ("a public room: a member admitted to the agent seat by its own signature, which no acceptance of that seat backs: a key no node announces holds none",
+     [G_PUBLIC_D] + AGENT_CITED, NO_NODE, True, ["a", "b", "d"], []),
+    ("a public room: a binding held at self is no announcement for the agent seat either", [G_PUBLIC_D] + AGENT_CITED, AT_SELF, True, ["a", "b", "d"], []),
     ("a public room: the same from an announced key: the signature counts, the key holds the agent seat",
-     [G_PUBLIC_D, AGENT_SEAT], ANNOUNCED, True, ["a", "b", "d"], ["d"]),
-    ("a room with no subkind: the same signature counts as before, whatever the host states",
-     [G_PLAIN_D, AGENT_SEAT], NO_NODE, True, ["a", "b", "d"], ["d"]),
+     [G_PUBLIC_D] + AGENT_CITED, ANNOUNCED, True, ["a", "b", "d"], ["d"]),
+    ("a room with no subkind: the signature counts as before, whatever the host states", [G_PLAIN_D] + AGENT_CITED, NO_NODE, True, ["a", "b", "d"], ["d"]),
 ]
 LEGACY = {n for n, rows, *_ in JOIN if n.startswith("a joiner's signature")}
 # The acceptance that is not counted is KEPT: its row concludes, the widening that cites it concludes nothing, and the door names the reason
@@ -167,8 +167,8 @@ FOUND = [
 
 # A break nothing notices is a finding, and is reported (never dropped). `joiner_signature_unread` was one: the joiner's signature on the admission is
 # asked too (`Seats.accepted`), and for a widening a key signs itself while it is ALREADY active at the head (no acceptance is asked of an active key)
-# that signature is the only consent there is. The AGENT seat is asked the joiner rule as the member seat is, so a member admitted to it by its own
-# signature, from a key no node announces, holds no agent seat (the cases of JOIN with `wa`); with the plant it does.
+# that signature is the only consent an agent seat has where no acceptance of that seat backs it. The AGENT seat is asked the joiner rule as the member seat is, so a member admitted to it by its own
+# signature, from a key no node announces, holds no agent seat (the cases of JOIN with `wa`: no acceptance of the agent seat backs the signature); with the plant it does.
 #
 # `public_consent_refused_counts` (a refused record's consents count) can flip no answer, and its plant is taken out of tools/kernel_crate_plants.sh.
 # The reason: `public_consent` answers `False` for a refused record (its FIRST record states `membership: private` with `cohort_subkind: public`) only
