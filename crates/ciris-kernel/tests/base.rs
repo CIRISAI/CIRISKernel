@@ -45,6 +45,7 @@ mod root_descent;
 mod root_placement;
 mod root_suites;
 mod route;
+mod session;
 mod signers;
 mod slice3;
 mod study;

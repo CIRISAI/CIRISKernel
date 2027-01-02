@@ -137,6 +137,7 @@ pub mod refused_peer_gather;
 pub mod root;
 pub mod route;
 pub mod seat;
+pub mod session;
 pub mod signers;
 pub mod standing;
 pub mod study;
