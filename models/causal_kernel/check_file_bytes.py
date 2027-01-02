@@ -86,6 +86,8 @@ none_case("a withdrawn `none` drops nothing", [cust("h1", instant=5), cust("n1",
 none_case("a `none` under a key the node does not hold under drops nothing",
           [cust("h1", instant=5, holder="bob"), cust("n1", here=False, instant=10, holder="bob")], None)
 none_case("a `none` at another scope drops nothing", [cust("h1", instant=5), cust("n1", here=False, instant=10, scope="community", room="r1")], None)
+none_case("a `none` at another scope and in the same room (none) drops nothing",
+          [cust("h1", instant=5), cust("n1", here=False, instant=10, scope="self")], None)
 none_case("a `none` in another room drops nothing",
           [cust("h1", instant=5), cust("n1", here=False, instant=10, room="r2")], None)
 none_case("a `none` ends the `here` of its own holder only",
