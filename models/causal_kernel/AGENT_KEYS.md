@@ -158,6 +158,11 @@ The model is `seat.py` (the one reading) over `agent_keys.py` (the rules); the c
 | K11 a removal of `A`'s seat | `_rep` | a key that signs as `A` is out where a removal of `A`'s seat is in the row's past, as the first key is |
 | K12 an added key's kind | `word_of`, `_rep` | it is an agent's key: in no count, no voter, no owner, no founder |
 
+Checks at this head: `check_agent_keys.py` 48 cases, 1024 sets of the two-owner world, 16 of 16 planted breaks; `check_agent_keys_seat.py` 46 cases, 5 of 5; `check_agent_keys_rooms.py`
+28 room cases, 20 deputy cases, 11 of 11 (every case in every arrival order). With no `add` among the rows every existing case answers as before (`check_agent_deputy.py`,
+`check_duty_seats.py`, `check_agent_seat.py`, `check_agent_consent.py`). One rule has no planted break because it cannot change an answer: an end of the binding in the add's own past
+is also read by `counts` and `live` (the crate keeps no separate test of it).
+
 As built, where the text does not say (each is marked here and nowhere else):
 - **The reader's held ends.** K4 says an end that is beside a row and does not reach it takes the row's authority. `_rep` reads the row's own past, so the
   reader hands in the rows it holds beside it (`seat.holding_agent`, in the crate the `links` of the persons reading); an end there that does not reach the row ends it.
