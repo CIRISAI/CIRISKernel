@@ -3093,3 +3093,11 @@ no seat; a founding record is no acceptance and states nothing; a count reads th
 tables, and the name of the member and of the refusal come with the `rc26` text. `age::acceptance_takes_seat` is the question with its place held. A node whose person is barred (`bars_duty_seat`) signs no such acceptance.
 
 Three points stay open and are not decided here: which band a node other than the minor's own reads for a court order's table; the guardian's statement in a private room, where a roster seats voices; and, with several guardians, whose word a guardian needs to speak for the ward in a public room (`public_speech_ok` takes any one standing guardian).
+
+## A withdrawal goes where its target went (`audience::audiences_owing`, issue #181): what a host passes
+
+A request in a private room to take a key off a voice's list names that key (`AudienceRow::named`) and is placed while the key is a member at the request's head. Its
+withdrawal (`AudienceRow::is_withdrawal`) may name what its target names, as the target was placed, whether the key left the roster before or after the withdrawal; and
+it is owed to everyone the request is owed to (the key it names and its nodes), as the withdrawals of answers were. A target that was refused, or is not held, gives
+the withdrawal nothing to name. No new fact: a host that already presents `is_withdrawal` and `removal_target` gets both, in `audiences` and `audiences_owing`.
+A withdrawal of any row that names a key its target names, and that was refused `named_outside_audience` before, is placed now. Delivery only.
