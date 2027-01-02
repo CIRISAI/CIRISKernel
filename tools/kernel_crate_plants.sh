@@ -1189,7 +1189,7 @@ plant "the root: a spared voice counts but its holder is not among those the cou
 plant "the root: a rotation keeps the key a recovery removes (the recovery falls beside it)" src/root.rs '        c.holders().contains(k) || (!key_only && self.rotates_holder(c, k))' '        c.holders().contains(k) || self.rotates_holder(c, k)'
 plant "the root: a recovery removes the voice a sibling's rotation asks of the holder (rule 5)" src/root.rs '!(recovers && self.rotates_holder(y, k))' 'true'
 plant "the root: a grant's majority counts a recovered and a rotated key of one holder as two" src/root.rs '        let idn = self.holder_ident_with(tips, true);' '        let idn = self.holder_ident_with(tips, false);'
-plant "the root: a settled act is one with n - t receipts, not n - t + 1" src/root.rs '        got.len() >= n - t + 1' '        got.len() >= n - t'
+plant "the root: a settled act is one with n - t receipts, not n - t + 1" src/root.rs '        got.len() > n - t' '        got.len() >= n - t'
 plant "the root: a holder ended gives a receipt toward a settled act" src/root.rs '        let members = self.live(head.holders().iter().cloned());' '        let members: BTreeSet<B::Key> = head.holders().iter().cloned().collect();'
 plant "the root: a receipt by a signer of the act counts" src/root.rs '&& !out.contains(&self.owner(r.signer()))' '&& true'
 plant "the root: an act with no t stated is settled" src/root.rs '        let Some(&t) = self.cut_of.get(act) else { return false };' '        let Some(&t) = self.cut_of.get(act) else { return true };'

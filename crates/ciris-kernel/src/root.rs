@@ -535,7 +535,7 @@ where
             })
             .map(|r| self.owner(r.signer()))
             .collect();
-        got.len() >= n - t + 1
+        got.len() > n - t
     }
 
     /// Key `k` is out of the holders the count of `b` is taken over: revoked with no bound, and its statement on `b` (among
