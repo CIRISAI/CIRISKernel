@@ -45,7 +45,7 @@ near() {  # near <source file>: the test files that read it. They catch nearly e
     src/seat/vote*) echo seat worlds vote_count vote_grace election_now ;;
     src/window.rs) echo seat window_person key_person family_lone_admit private_room ;;
     src/mls.rs) echo mls node_claims seat ;;
-    src/cut.rs) echo seat key_person causal closure held_view purge public_door ;;
+    src/cut.rs) echo seat key_person causal closure held_view purge public_door one_reading ;;
     src/graph.rs|src/derived.rs|src/line.rs|src/head.rs|src/layers.rs) echo seat key_person causal closure held_view purge ;;
     src/standing.rs) echo manifest_ends manifest_rows ;;
     src/ops.rs|src/ranked.rs) echo lib_ops fast_paths ;;
@@ -510,7 +510,7 @@ plant "every seat over a community asks for membership" src/seat.rs 'community(b
 plant "the duty-seat rule reaches duty rooms only" src/seat.rs 'community(by, &obj) && !founding(o) && !roster && law.is_duty' 'duty_room(by, &obj) && !founding(o) && !roster && law.is_duty'
 plant "a duty count counts a holder whose resignation is in its past" src/seat.rs '    if law.is_duty(scope, &duties) || role {' '    if false {'
 # retired at the heads merge: "a family founder's role survives its leaving" (H1 / the heads' reading of a leaving pre-empt it)
-plant "a holder admitted again stays out of the duty count" src/seat.rs 'if !seated_after(p, obj, k, w.id(), |m| roster_offer(law, m)) {' 'if true {'
+plant "a holder admitted again stays out of the duty count" src/seat.rs 'if !seated_after(p, obj, k, w.id(), ends) {' 'if true {'
 plant "a founding record's duty holders unread" src/seat.rs '    if o.duty_holders().is_empty() {
         return alloc::vec![Sc::Row(own)];' '    if true {
         return alloc::vec![Sc::Row(own)];'
@@ -759,7 +759,7 @@ plant "the members cache ignores the scope" src/seat.rs 'let key = (hs, own, voi
 plant 'the members cache ignores a head'                 src/seat.rs 'hs.dedup();' 'hs.dedup(); hs.truncate(1);'
 plant 'a weighted sum wraps'                             src/seat.rs 'let sum: u128 = yes().map(|k| weight(k) as u128).sum();' 'let sum: u128 = yes().map(&weight).fold(0u64, |a, x| a.wrapping_add(x)) as u128;'
 plant 'a ranked count answered as a count'               src/seat.rs 'if matches!(pol, Some(Policy::Ranked)) {' 'if false {'
-plant 'a re-admission read by no count'                 src/seat.rs 'if own && !seated_after(p, obj, w.signer(), w.id(), |m| m.scope().is_some_and(|s| s.as_ref() == scope)) {' 'if own {'
+plant 'a re-admission read by no count'                 src/seat.rs 'if own && !seated_after(p, obj, k, w.id(), |m| m.scope().is_some_and(|s| s.as_ref() == scope)) {' 'if own {'
 plant 'a seating after a leaving never read'            src/seat.rs '            && p.past(w, m.id())' '            && false'
 plant 'a strict fraction read as at least'              src/seat.rs 'let strict = |num: u64, den: u64| y * den as u128 > num as u128 * n;' 'let strict = |num: u64, den: u64| y * den as u128 >= num as u128 * n;'
 plant "a recall's floor unread"                          src/seat.rs '=> strict(num, den) && y >= least as u128,' '=> strict(num, den),'
@@ -1442,22 +1442,10 @@ plant "a revoked key: a record with no room wins"     src/audience.rs '    for &
     }
     for &r in rooms.iter().flatten() {'
 plant "a revoked key: the first room named wins"      src/audience.rs 'Some(f) if f != r => return KeyRoom::TwoRooms,' 'Some(_) => {}'
-plant "an occurrence with no binding held read as unowned" src/audience.rs '    let OccurrenceOwner::Bindings(bindings) = owner else { return OccurrencePlaced::Unowned };' '    let OccurrenceOwner::Bindings(bindings) = owner else { return OccurrencePlaced::Unowned };
-    if bindings.is_empty() {
-        return OccurrencePlaced::Unowned;
-    }'
-plant "a binding left out widens an occurrence to the commons" src/audience.rs '    OccurrencePlaced::Cohorts { cohorts, left_out }
-}' '    if !left_out.is_empty() {
-        cohorts.push((Placement::Commons, Audience::Everyone));
-    }
-    OccurrencePlaced::Cohorts { cohorts, left_out }
-}'
-plant "the author of a binding at self unread"         src/audience.rs '(p, b.binding_owner(), &mut a)' '(p, None::<&R::Key>, &mut a)'
 plant "the owner self without the owner person"       src/audience.rs '    if let Some(p) = (person.voice)(owner) {
         keys.extend((person.keys)(&p));' '    if let Some(p) = (person.voice)(owner) {
         let _ = &p;'
 plant "the owner self without the owner nodes"        src/audience.rs 'owned.extend(nodes(k));' 'let _ = k;'
-plant "any row places an occurrence"                  src/audience.rs 'if !is_owner_binding(b) {' 'if false && !is_owner_binding(b) {'
 plant "the record of a room key placed by the row room" src/audience.rs 'Some(KeyRoom::Room(id)) => (Placement::TargetedRoom, Some(id)),' 'Some(KeyRoom::Room(_)) => (Placement::TargetedRoom, r.room()),'
 plant "a one-officer body's own licence needs no countersign" src/trust_rows.rs 'None if own_licence(seats, i, &ended_for_reader(seats, i, false, own)) && !countersigned(seats, i) => {' 'None if false => {'
 # retired at the one-target merge: "an out-of-force removal still ends" (the loss is read through Seats' holders, which drop a contested end; the skip is kept as a shortcut; check_trust_rows states it)
@@ -4605,6 +4593,31 @@ plant "key record: an end over the ceiling stands" src/key_end.rs 'if u - x.from
 plant "accord halt: a standing halt does not refuse an admitted unit's effect" src/accord_halt.rs 'matches!(self, HaltState::ToLatch | HaltState::Stands(_)).then_some(AdmissionWhy::Halted)' 'matches!(self, HaltState::ToLatch).then_some(AdmissionWhy::Halted)'
 plant "accord halt: the token of the halt is another word" src/accord_halt.rs 'AdmissionWhy::Halted => "admission_halted",' 'AdmissionWhy::Halted => "halted",'
 
+# an agent with several keys (AGENT_KEYS.md): one plant for each rule of src/seat/agent.rs and for the places the seat readings ask it, caught by tests/agent_keys
+plant 'an added key: an add that states no class agent adds a key' src/seat/agent.rs 'if !class_agent {' 'if false && !class_agent {'
+plant 'an added key: an add with no statement of the added key adds a key' src/seat/agent.rs 'if !own {' 'if false && !own {'
+plant 'an added key: an add by a key that is no owner adds a key' src/seat/agent.rs 'if (self.person)(dsig) != (self.person)(bowner) {' 'if false {'
+plant 'an added key: an add that does not have its binding in its past adds a key' src/seat/agent.rs 'if bagent != agent || !self.under(bk, d) {' 'if bagent != agent {'
+plant 'an added key: an add under a binding with no cosign of the agent adds a key' src/seat/agent.rs 'if !bcosign {' 'if false {'
+plant 'an added key: an add that has a rival owner'\''s binding in its past adds a key' src/seat/agent.rs 'if ca == agent && (self.person)(co) != (self.person)(bowner) && self.stands_in(cid, co, d) {' 'if false {'
+plant 'an added key: an add by a key that ended itself adds a key' src/seat/agent.rs 'if self.by_live_key(d, dsig) {' 'if true {'
+plant 'an added key: a binding stands on the first key though an end of it does not reach the binding' src/seat/agent.rs '        if !self.by_live_key(b, agent) {' '        if false {'
+plant 'an added key: an end beside the row that does not reach it leaves the row its authority' src/seat/agent.rs 'if !ends.iter().all(|(e, tt)| self.reaches(e, tt, x)) {' 'if false {'
+plant 'an added key: the rows an end holds good (trusted_through) are unread' src/seat/agent.rs 'tt.iter().any(|t| t == i || (self.by.contains_key(t) && self.under(i, t)))' 'false'
+plant 'an added key: a term that has passed at the row'\''s instant is unread' src/seat/agent.rs '!(late(*dun) || late(bun))' 'true'
+plant 'an added key: a key added to two agents counts for the first' src/seat/agent.rs '    if here.len() > 1 {' '    if false {'
+plant 'an added key: an add that ended in the row'\''s own past counts' src/seat/agent.rs '.filter(|d| !s.ends(d).iter().any(|(e, _)| past.contains(e)))' '.filter(|_| true)'
+plant 'an added key: an eviction in the row'\''s own past is read as an end of a new add' src/seat/agent.rs '&& !self.under(e, d) =>' '&& true =>'
+plant 'an added key: a key is live though the caller'\''s instant has reached its term' src/seat/agent.rs 'if until.is_some_and(|u| now >= u) || bun.is_some_and(|u| now >= u) {' 'if false {'
+plant 'an added key: a key added to two agents is live' src/seat/agent.rs 'if ok.iter().map(|(_, a)| *a).collect::<BTreeSet<_>>().len() > 1 {' 'if false {'
+plant 'an added key: a key whose eviction is held is live' src/seat/agent.rs '|| !s.ends(d).is_empty()' '|| false'
+plant 'an added key: the first key is an agent'\''s key whatever ends it' src/seat/agent.rs 'if s.by_live_key(rid, a) {' 'if true {'
+plant 'an added key: its own statement over the class agent is no word of its kind' src/seat.rs 'return (a.class_agent && a.own).then(|| (a.key.clone(), false, true));' 'return None;'
+plant 'an added key: it reads as the agent in no voice' src/seat.rs 'if let Some((a, term)) = self.added.get(k) {' 'if let Some((a, term)) = self.added.get(k).filter(|_| false) {'
+plant 'an added key: the persons read no add among the rows' src/seat.rs '&& (own.iter().chain(links).any(|q| q.agent_add().is_some())' '&& false && (own.iter().chain(links).any(|q| q.agent_add().is_some())'
+plant 'an added key: an end held beside the row that names it in trusted_through does not reach it' src/seat/agent.rs 'match counts_as(&s, row.id(), k, row.asserted()) {' 'match counts_in(&s, None, s.past(row.id()).0, None, k, row.asserted()) {'
+plant 'an added key: a conferred seat acceptance by it is not the agent own' src/seat.rs '|| (any_add && !private_of(o) && agent::signs_as_agent(law, &crows, k, ar)))' '|| false)'
+
 # an agent's key as a holder of a duty seat (tests/agent_holder.rs)
 plant "agent holder: a holder's key revoked by itself still acts" src/seat.rs '            && !e.revocation_spares(r, true)
     }) {
@@ -4744,6 +4757,28 @@ plant "committer duty: a withdrawal answered is named again" src/mls.rs '       
 plant "committer duty: a KeyPackage that is not served is named" src/mls.rs '                && key_package_served(c, law, spec, who, room, plan.commits, r.id())' '                && true'
 plant "committer duty: a withdrawal by a key that did not sign the vouch is named" src/mls.rs ' || !withdrawals(c, vi, who).contains(&w) {' ' || false {'
 plant "committer duty: the withdrawals are not in the past the leaves are read in" src/mls.rs '    let named: Vec<R::Id> = plan.names.iter().chain(cites.iter()).cloned().collect();' '    let named: Vec<R::Id> = plan.names.to_vec();'
+
+# an agent's row and its owner's self (AGENT_KEYS.md part 3): one plant for each rule, caught by tests/agent_keys
+plant 'an agent'\''s row: a binding beside the row, not in its past, gives the owner' src/seat/agent.rs '|| !s.under(bid, rid)' '|| false'
+plant 'an agent'\''s row: two owners'\'' bindings give the least' src/seat/agent.rs 'if owners.len() != 1 {' 'if owners.is_empty() {'
+plant 'an agent'\''s row: a binding ended in the row'\''s own past still gives the owner' src/seat/agent.rs '|| s.unbinds(bid, owner).iter().any(|e| s.under(e, rid))' '|| false'
+plant 'an agent'\''s row: an end of the binding held is not read' src/seat/agent.rs '!s.unbinds(bid, owner).is_empty()));' 'false));'
+plant 'an agent'\''s row: the audience is the signer'\''s own keys' src/audience.rs 'if let Some(ao) = r.agent_owner() {' 'if let Some(ao) = r.agent_owner().filter(|_| false) {'
+plant 'an agent'\''s row: its key stays in the audience after the binding'\''s end' src/audience.rs 'if ao.ended {' 'if false {'
+plant 'an agent'\''s row: the owner is not in the audience' src/audience.rs 'keys.insert(ao.owner.clone());' 'let _ = ao.owner;'
+plant 'an agent'\''s row: the owner'\''s person is not in the audience' src/audience.rs 'if let Some(p) = (person.voice)(ao.owner) {' 'if let Some(p) = (person.voice)(ao.owner).filter(|_| false) {'
+
+plant 'an added key: in a private room it signs as the agent' src/seat.rs 'let private = near.iter().any(|q| Obj::Row(q.id().clone()) == *room && q.private_room());' 'let private = false && near.iter().any(|q| Obj::Row(q.id().clone()) == *room && q.private_room());'
+plant 'an added key: in a private room its acceptance of a duty conferred on the agent stands' src/seat.rs '|| (any_add && !private_of(o) &&' '|| (any_add &&'
+plant 'an added key: its signature on an owner-binding is the agent statement on it' src/seat/agent.rs '|| q.cosigners().contains(&agent);' '|| !q.cosigners().is_empty();'
+plant 'a wrapping spec: the spec that asks a deputy'\''s consent leaves the held ends of an added key to the default' src/cut.rs '        Some(true)
+    }
+    fn held_agent_ends(&self) -> &[R] {
+        self.inner.held_agent_ends()
+    }
+' '        Some(true)
+    }
+'
 
 if [ "$n" -eq 1 ]; then
   echo "ciris-kernel plants: $caught of $total caught"

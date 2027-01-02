@@ -172,6 +172,9 @@ Sources (all under models/):
     row_shape causal_kernel/check_row_shape.py: one row's shape by family (CC 2.6.6.1, CC 3.3.3, CC 3.4.5, CC 2.4.1.2;
               ROW_SHAPE.md): a location proof, a capacity score, the ownership family and a root's grant. tests/signers.rs
               replays it through signers::{location_door, score_door, ownership_door}.
+    agent_keys causal_kernel/check_agent_keys_seat.py and check_agent_keys_rooms.py: an agent's added keys (AGENT_KEYS.md): whose a row of an added key is, which keys
+               count as the agent at a row, and an added key in a duty seat, an acceptance, a removal, a count and a deputy's act. tests/agent_keys.rs replays it
+               through seat::agent_counts, seat::agent_keys_at_row and the seat readings.
     session   causal_kernel/check_session.py: which occurrence holds a session (CC 3.1.3.1; SESSION_HOLDER.md): its case
               table, each read in both orders of the claims. tests/session.rs replays it through session::holder.
     owed      causal_kernel/check_owed.py: which epochs a live key is owed and what a person owes (EDGE_PATH.md B53, E52; OWED.md):
@@ -266,6 +269,7 @@ GROUP_CHECKS = {
     "family_lone_admit.json": ['check_family_lone_admit'],
     "author_device.json": ['check_author_device'],
     "agent_deputy.json": ['check_agent_deputy'],
+    "agent_keys.json": ['check_agent_keys_seat', 'check_agent_keys_rooms', 'check_agent_owner_row'],
     "agent_holder.json": ['check_agent_holder'],
     "links.json": ['check_links'],
     "worlds.json": ['check_worlds'],
@@ -1478,6 +1482,18 @@ def agent_deputy_cases():
     return out
 
 
+def agent_keys_cases():
+    """check_agent_keys_seat.py's cases (whose a row of an added key is, and which keys count as the agent at it) and check_agent_keys_rooms.py's (an added
+    key in a duty seat, an acceptance, a removal, a count and a deputy's act), as rows the crate reads."""
+    import check_agent_keys_seat as AKS
+    import check_agent_keys_rooms as AKR
+    import check_agent_owner_row as AOR
+    out = {"source": "models/causal_kernel/check_agent_keys_seat.py, check_agent_keys_rooms.py and check_agent_owner_row.py",
+           "flat": AKS.fixture(with_refs)["cases"], "rooms": AKR.fixture(with_refs)["cases"], "owner_rows": AOR.fixture(with_refs)["cases"]}
+    out.update(seat_law_json())
+    return out
+
+
 def agent_holder_cases():
     """check_agent_holder.py's cases: an agent's key as a holder of a duty seat, in an ordinary, a private and a public room."""
     import check_agent_holder as AH
@@ -2482,6 +2498,7 @@ def main():
     dump("family_lone_admit.json", under("family_lone_admit.json", lambda: family_lone_admit_cases()), out)
     dump("author_device.json", under("author_device.json", lambda: author_device_cases()), out)
     dump("agent_deputy.json", under("agent_deputy.json", lambda: agent_deputy_cases()), out)
+    dump("agent_keys.json", under("agent_keys.json", lambda: agent_keys_cases()), out)
     dump("agent_holder.json", under("agent_holder.json", lambda: agent_holder_cases()), out)
     dump("links.json", under("links.json", lambda: links_cases()), out)
     import check_worlds as WLC

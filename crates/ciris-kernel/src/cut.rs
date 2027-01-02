@@ -59,6 +59,12 @@ pub trait CutSpec<R: Row> {
     fn deputy_consent(&self, _past: &crate::layers::Past<'_, '_, R>, _law: &crate::seat::SeatLaw) -> Option<bool> {
         None
     }
+    /// The rows the reader holds BESIDE a row's own past that end an agent's added key (an eviction, the withdrawal of its binding, a revocation of a key),
+    /// for the reading of who an added key signs as (`AGENT_KEYS.md` K4: an end that is beside a row and does not reach it takes the row's authority).
+    /// Default: none, so an end counts only where it is in the row's own past.
+    fn held_agent_ends(&self) -> &[R] {
+        &[]
+    }
     /// The trust root this node reads, for a stalled recovery ([`crate::seat::recovery_verdict`]); None (the
     /// default): such a recovery is undecided, and concludes nothing.
     #[allow(clippy::type_complexity)]
@@ -424,6 +430,9 @@ impl<R: Row, S: CutSpec<R>> CutSpec<R> for WithOrder<'_, S, R::Id> {
     fn deputy_consent(&self, past: &crate::layers::Past<'_, '_, R>, law: &crate::seat::SeatLaw) -> Option<bool> {
         self.inner.deputy_consent(past, law)
     }
+    fn held_agent_ends(&self) -> &[R] {
+        self.inner.held_agent_ends()
+    }
     fn target_assents(&self, policy: &str) -> bool {
         self.inner.target_assents(policy)
     }
@@ -539,6 +548,9 @@ impl<R: Row, S: CutSpec<R>> CutSpec<R> for DeputyAsked<'_, S> {
     }
     fn deputy_consent(&self, _past: &crate::layers::Past<'_, '_, R>, _law: &crate::seat::SeatLaw) -> Option<bool> {
         Some(true)
+    }
+    fn held_agent_ends(&self) -> &[R] {
+        self.inner.held_agent_ends()
     }
     fn target_assents(&self, policy: &str) -> bool {
         self.inner.target_assents(policy)
@@ -671,6 +683,9 @@ impl<R: Row, Slot: Ord + Clone, Say: Ord + Clone> CutSpec<R> for WithRosters<'_,
     }
     fn deputy_consent(&self, past: &crate::layers::Past<'_, '_, R>, law: &crate::seat::SeatLaw) -> Option<bool> {
         self.inner.deputy_consent(past, law)
+    }
+    fn held_agent_ends(&self) -> &[R] {
+        self.inner.held_agent_ends()
     }
     fn target_assents(&self, policy: &str) -> bool {
         self.inner.target_assents(policy)

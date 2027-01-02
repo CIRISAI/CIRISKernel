@@ -21,7 +21,6 @@ a weighted count with a further voice
 act_of and policy_for against check_acts.py
 an agent's identity amendments (amendment.py case table)
 an agent's identity amendments, histories (check_amendment.py)
-an identity occurrence's placement over its bindings (audience.py)
 an infrastructure room's liveness against check_acts.py
 an infrastructure room's recovery widening against check_acts.py
 audience cases, the copy rule among them (audience.py)
@@ -275,5 +274,8 @@ a direct link, a dialled node, the rows a stranger needs (check_link.py)
 file bytes: what a row carries, the receipt a node signs, the pulls it owes (check_file_bytes.py)
 the mailbox (check_mailbox.py)
 an agent as a moderator's deputy (check_agent_deputy.py)
+an agent with several keys, flat (check_agent_keys_seat.py)
+an added key acts as its agent in a room (check_agent_keys_rooms.py)
+an agent's row and its owner's self (check_agent_owner_row.py)
 the reasons of the yes-or-no functions (check_token_reasons.py)
 an agent as a holder of a duty seat (check_agent_holder.py)

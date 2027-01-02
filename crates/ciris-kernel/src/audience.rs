@@ -40,9 +40,8 @@
 //! * **An identity occurrence** (0.5.4; ruling 2026-12-02). An identity occurrence's audience is the `cohort_scope` it
 //!   states, like every row: [`place`] reads it so. CC 5.4.6's sentence that it "is placed at the cohorts its owner's
 //!   bindings are placed at" is the PRODUCER's duty (it states the scope its bindings are placed at), not a reader's
-//!   derivation. [`place_occurrence`] (0.5.4, which derived a set of cohorts from the owner-binding rows the caller
-//!   passes, [`OccurrenceOwner`]) is deprecated in favour of [`place`]; the placement set, the `left_out` list and the
-//!   owner's self composition it carried are kept for callers that still use them.
+//!   derivation. `place_occurrence` (0.5.4, which derived a set of cohorts from the owner-binding rows the caller
+//!   passed) was deprecated in 0.6.12 and is removed; [`place`] is the one reading.
 //! * **Audience.** Every audience holds the signer and the keys the row names. Self_collective: the signer's own
 //!   keys. Targeted: the room's roster; a row there may name only keys that were members at its own head
 //!   ([`Joins::at_head`]; [`Refusal::NamedOutsideAudience`]), so its placement never changes with a later removal
@@ -376,6 +375,15 @@ pub enum SeatAct {
     Propose,
 }
 
+/// The owner of an agent's row, as a host states it (`AGENT_KEYS.md` part 3; derived 2027-01-02, CIRISConstitution#338): [`AudienceRow::agent_owner`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct AgentOwner<'r, K> {
+    /// The owner whose binding is in the row's own past and stands there.
+    pub owner: &'r K,
+    /// The reader holds an end of that binding (the owner's withdrawal of it): the agent's key is no longer among those the row is for.
+    pub ended: bool,
+}
+
 /// A row as this module reads it. The caller has verified and decoded it.
 pub trait AudienceRow {
     /// The row's digest; also a room's id.
@@ -405,6 +413,12 @@ pub trait AudienceRow {
     fn room(&self) -> Option<&Self::Id>;
     /// The key that signed it.
     fn signer(&self) -> &Self::Key;
+    /// On a row of an agent placed at `self`: the owner whose binding is in the row's own past and whether the reader holds an end of it, as
+    /// [`crate::seat::agent_owner_at_row`] gives them. The row is then placed in THAT owner's self (the owner's keys and its person's), never a later
+    /// owner's, and once the binding has ended the agent's key is no longer among those it is for. Default `None`: as before, the signer's own keys.
+    fn agent_owner(&self) -> Option<AgentOwner<'_, Self::Key>> {
+        None
+    }
     /// The keys the row names: attested, subjects, `for_key_id`.
     fn named(&self) -> &[Self::Key];
     /// The one key a row that states `self` is addressed to (0.6.12; CC 5.1: "There is no `addressed` value of
@@ -493,8 +507,8 @@ pub trait AudienceRow {
     }
     /// On an owner binding: its author, the owner, the key of the owner's statement (the binding is one row with two
     /// statements: the node key's, the presented [`AudienceRow::signer`], and the owner's). Read by
-    /// [`place_occurrence`] for a binding at `self`, which is the owner's self. `None` (the default): not presented,
-    /// and the binding is served to [`place`]'s narrower audience.
+    /// Kept for a caller that presents it; the crate reads it nowhere since `place_occurrence` was removed. `None` (the default): not
+    /// presented, and the binding is served to [`place`]'s narrower audience.
     fn binding_owner(&self) -> Option<&Self::Key> {
         None
     }
@@ -807,7 +821,16 @@ fn place_with<R: AudienceRow>(
     match placement {
         Placement::Commons => return Placed::Placed(placement, Audience::Everyone),
         Placement::SelfCollective => {
-            if let Some(p) = (person.voice)(r.signer()) {
+            if let Some(ao) = r.agent_owner() {
+                if ao.ended {
+                    keys.remove(r.signer());
+                    keys.extend(r.named().iter().cloned());
+                }
+                keys.insert(ao.owner.clone());
+                if let Some(p) = (person.voice)(ao.owner) {
+                    keys.extend((person.keys)(&p));
+                }
+            } else if let Some(p) = (person.voice)(r.signer()) {
                 keys.extend((person.keys)(&p));
             }
         }
@@ -1022,25 +1045,10 @@ pub fn is_owner_binding<R: AudienceRow>(x: &R) -> bool {
     crate::seat::owner_binding(x.family())
 }
 
-/// Who owns the node an identity occurrence is of, as the caller reads it, for [`place_occurrence`].
-#[deprecated(
-    note = "an identity occurrence is placed by `place` at the cohort_scope it states, like every row (CC ruling 2026-12-02); CC 5.4.6's bindings sentence is the producer's duty"
-)]
-pub enum OccurrenceOwner<'a, R> {
-    /// The node is KNOWN to have no owner (the caller says so): the commons.
-    Unowned,
-    /// The live owner-binding rows the caller holds, by the seat lane's one owner reading
-    /// ([`crate::seat::Seats::owner`], [`crate::seat::nodes_of`]): for an occurrence of a node's own identity, the
-    /// bindings of THAT node key; for a person's own occurrence, the bindings of every node the person owns. A
-    /// withdrawn or superseded binding is not passed, nor one held only because it arrived inside a contact envelope
-    /// (carriage, placed nowhere for serving). None held yet: an empty slice, and no placement is known.
-    Bindings(&'a [&'a R]),
-}
-
 /// The OWNER's self (ruled 2026-11-30; CC 5.4.6: "It is the self cohort over the owner-binding graph that decides
 /// who reaches the unannounced remainder"): `owner`, its person's live keys ([`PersonsOf`]), and every node key any
-/// of those keys owns (`nodes`, the caller's: [`crate::seat::nodes_of`] for a key). [`place_occurrence`] serves a
-/// binding at `self` to it.
+/// of those keys owns (`nodes`, the caller's: [`crate::seat::nodes_of`] for a key). The composition
+/// [`receives`] is held to (`tests/key_person.rs`).
 pub fn owner_self<K: Ord + Clone>(
     owner: &K,
     person: &PersonsOf<'_, K>,
@@ -1094,110 +1102,6 @@ pub fn contains<K: Ord + Clone>(a: &Audience<K>, b: &Audience<K>, person: &Perso
     let Audience::Keys(bk) = b else { return false };
     bk.iter()
         .all(|x| ak.contains(x) || (person.voice)(x).is_some_and(|p| (person.keys)(&p).iter().any(|y| ak.contains(y))))
-}
-
-/// Where an identity occurrence is placed: a SET of cohorts ([`place_occurrence`]).
-#[derive(Clone, Debug, PartialEq, Eq)]
-#[deprecated(
-    note = "an identity occurrence is placed by `place` at the cohort_scope it states, like every row (CC ruling 2026-12-02); CC 5.4.6's bindings sentence is the producer's duty"
-)]
-pub enum OccurrencePlaced<I, K> {
-    /// The node is known unowned: the commons, served to everyone.
-    Unowned,
-    /// The cohorts its placed bindings give, one per distinct (placement, audience), in the bindings' id order;
-    /// EMPTY is no placement known, served to no one (never the commons). `left_out`: each binding passed that
-    /// contributes nothing, with its own answer (refused, or undecided: a row to fetch or decide). It neither widens
-    /// nor blocks the set, which grows as bindings land.
-    Cohorts {
-        /// The cohorts.
-        cohorts: Vec<(Placement, Audience<K>)>,
-        /// The bindings left out, by id, with why.
-        left_out: Vec<(I, Placed<I, K>)>,
-    },
-}
-
-#[allow(deprecated)]
-impl<I, K: Ord + Clone> OccurrencePlaced<I, K> {
-    /// Who the occurrence is served to: everyone where unowned, else the union of its cohorts' audiences (no key
-    /// where no placement is known).
-    pub fn served(&self) -> Audience<K> {
-        match self {
-            OccurrencePlaced::Unowned => Audience::Everyone,
-            OccurrencePlaced::Cohorts { cohorts, .. } => {
-                let mut out = Audience::Keys(BTreeSet::new());
-                for (_, a) in cohorts {
-                    out.join(a);
-                }
-                out
-            }
-        }
-    }
-}
-
-/// DEPRECATED (use [`place`]; CC ruling 2026-12-02: an identity occurrence's audience is the `cohort_scope` it states, like
-/// every row, and CC 5.4.6's bindings sentence is the producer's duty). Where an identity occurrence is placed (0.5.4; CC 5.4.6, rc23 `part_5_transport_substrate.md:1115`, ruled
-/// 2026-11-30): "An identity occurrence is placed at the cohorts its owner's bindings are placed at", that is the
-/// scopes its bindings STATE: `self`, each family or group the owner re-signed a binding at, and `federation` where
-/// the owner announced the node; an unowned node's is the commons; "A seat in a room places no device there". Each
-/// binding is placed by [`place`] (its own scope, under the pinned cell: an owner binding has no addressed placement)
-/// and a refused or undecided one contributes nothing. A binding at `self` is the OWNER's self (ruled 2026-11-30):
-/// the node key signs it, but its party there is its author, so its audience is [`place`]'s widened by
-/// [`owner_self`] of [`AudienceRow::binding_owner`] (`nodes`: the node keys a key owns, [`crate::seat::nodes_of`]);
-/// where the caller presents no author, [`place`]'s, narrower. [`place`] and [`audiences`] are unchanged: the caller serves
-/// the set, and the copy rule does not carry an occurrence (a row naming it in a room would place a device there).
-#[deprecated(
-    note = "use `place`: an identity occurrence is placed at the cohort_scope it states, like every row (CC ruling 2026-12-02)"
-)]
-#[allow(deprecated)]
-pub fn place_occurrence<R: AudienceRow>(
-    owner: OccurrenceOwner<'_, R>,
-    roster: &dyn Fn(&R::Id) -> BTreeSet<R::Key>,
-    person: &PersonsOf<'_, R::Key>,
-    nodes: &dyn Fn(&R::Key) -> BTreeSet<R::Key>,
-    joins: &Joins<'_, R::Id, R::Key>,
-) -> OccurrencePlaced<R::Id, R::Key> {
-    place_occurrence_in(FAMILIES, owner, roster, person, nodes, joins)
-}
-
-/// [`place_occurrence`] over another table of family patterns, as [`place_in`] is (a synthetic table in a test).
-#[deprecated(
-    note = "use `place_in`: an identity occurrence is placed at the cohort_scope it states, like every row (CC ruling 2026-12-02)"
-)]
-#[allow(deprecated)]
-pub fn place_occurrence_in<R: AudienceRow>(
-    table: &'static [(&'static str, FamilyPlacement)],
-    owner: OccurrenceOwner<'_, R>,
-    roster: &dyn Fn(&R::Id) -> BTreeSet<R::Key>,
-    person: &PersonsOf<'_, R::Key>,
-    nodes: &dyn Fn(&R::Key) -> BTreeSet<R::Key>,
-    joins: &Joins<'_, R::Id, R::Key>,
-) -> OccurrencePlaced<R::Id, R::Key> {
-    let OccurrenceOwner::Bindings(bindings) = owner else { return OccurrencePlaced::Unowned };
-    let mut bs: Vec<&R> = bindings.to_vec();
-    bs.sort_by(|x, y| Ord::cmp(x.id(), y.id()));
-    let mut cohorts: Vec<(Placement, Audience<R::Key>)> = Vec::new();
-    let mut left_out: Vec<(R::Id, Placed<R::Id, R::Key>)> = Vec::new();
-    for b in bs {
-        // only an owner binding places an occurrence
-        if !is_owner_binding(b) {
-            left_out.push((b.id().clone(), Placed::Refused(Refusal::PlacementNotAllowed)));
-            continue;
-        }
-        match place_in(table, b, roster, person, joins) {
-            Placed::Placed(p, mut a) => {
-                // a binding at self is the OWNER's self: its author's, where the caller presents the author
-                if let (Placement::SelfCollective, Some(o), Audience::Keys(ks)) = (p, b.binding_owner(), &mut a) {
-                    ks.extend(owner_self(o, person, nodes));
-                }
-                let c = (p, a);
-                if !cohorts.contains(&c) {
-                    cohorts.push(c);
-                }
-            }
-            other => left_out.push((b.id().clone(), other)),
-        }
-    }
-    OccurrencePlaced::Cohorts { cohorts, left_out }
 }
 
 /// The row a row of a `follows` family follows, read by its family's reference ([`FOLLOWS_REF`]); the refusal where
