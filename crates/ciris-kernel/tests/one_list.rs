@@ -4,7 +4,10 @@
 
 use crate::common;
 use ciris_kernel::layers::{conclude, kept};
-use ciris_kernel::seat::{person_at, person_keys, room_key_recipients, seat_rule, stands, Obj, Place};
+use ciris_kernel::seat::{
+    author_person_at, person_at, person_keys, room_key_recipients, seat_rule, stands, statement_voice_at, Obj, Place,
+    StatementVoice,
+};
 use common::*;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -107,5 +110,42 @@ fn who_is_given_a_rooms_key() {
         }
     }
     report("who is given a room's key (check_one_list.py)", cases, bad);
+    assert_eq!(bad, 0);
+}
+
+/// Where `rep_of`'s rule for a key elsewhere could decide an answer that is not a count (the model's `check_one_list.py` PINS): a key of a self and a voice, and of voices in
+/// two rooms, read by the authored-row and the statement readings. They read no place, so the rule cannot decide there; the cases pin that the crate answers as the model does.
+#[test]
+fn a_key_elsewhere_decides_no_answer_that_is_not_a_count() {
+    let fx = fixture("one_list.json");
+    let law = law_of(fx.at("law"));
+    let (mut cases, mut bad) = (0usize, 0usize);
+    for case in fx.at("pins").arr() {
+        let rid = case.at("row").s().to_string();
+        let key = case.at("key").s().to_string();
+        for rs in orders(&rows_of(case)) {
+            let c = conclude(kept(&rs, |_| true), |p| seat_rule(p, &law, &DictCut, &|_| true), None);
+            let i = c.g.idx(&rid).expect("the row asked at");
+            let want = case.at("want").opt_s();
+            let (got, tag) = match case.at("kind").s() {
+                "author" => (author_person_at(&c, i, &law, &DictCut, &key), String::new()),
+                _ => {
+                    let v = statement_voice_at(&c, i, &law, &DictCut, &key, &case.at("iss").s().to_string(), false)
+                        .expect("the row concluded");
+                    let party = match &v {
+                        StatementVoice::SpeaksFor(p) => Some(p.clone()),
+                        _ => None,
+                    };
+                    (party, v.as_str().to_string())
+                }
+            };
+            cases += 1;
+            if got != want || (!tag.is_empty() && tag != case.at("tag").s()) {
+                bad += 1;
+                eprintln!("  {}: got {got:?} {tag}, want {want:?}", case.at("name").s());
+            }
+        }
+    }
+    report("a key elsewhere in a reading that is not a count (check_one_list.py)", cases, bad);
     assert_eq!(bad, 0);
 }

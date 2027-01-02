@@ -145,6 +145,38 @@ def all_problems(plant=None):
     finally: ST.MUT.discard(plant)
 
 
+# PINS: where `rep_of`'s rule for a key elsewhere (a key that two lists name, read as a machine of the room) could decide an answer that is NOT a count. The rule is
+# gated on a place being read (`PLACE[-1] is not ANY`), and a place is read only by `count_persons`, `person_keys`, `person_of` and `room_key_recipients`: every other reading
+# (a lone act, whose a seat is, an authored row, a statement's voice, a removal's subject, a key grant, a Commit's members) reads no place, so the rule cannot decide there.
+# The cases state that: a key of a self and a voice (world A), a key of voices in two rooms (world B), read by the authored-row and the statement readings, with no place.
+def author_read(rows, k):
+    S_ = CK.concluded(CK.kept(list(ELW.opened(rows))), KP.RULE)
+    return ST.author_person_at(S_, "at", k)
+
+
+def statement_read(rows, kid, iss):
+    S_ = CK.concluded(CK.kept(list(ELW.opened(rows))), KP.RULE)
+    anc = S_.anc["at"]
+    return ST.statement_voice([q for q in S_.Cs if q["id"] in anc or q["id"] == "at"], kid, iss, False)
+
+
+PIN_WORLDS = [("A", WORLD_A + [READ_A], ["k1", "k2", "c1"]), ("B", WORLD_B + [READ_B], ["k1", "c1", "d1"])]
+
+
+def pins(with_refs):
+    out = []
+    for name, rows, keys in PIN_WORLDS:
+        for k in keys:
+            refs = {}
+            out.append({"name": "world %s, the party of a row authored by %s" % (name, k), "rows": with_refs(rows, refs), "refs": refs, "kind": "author", "row": "at", "key": k,
+                        "iss": None, "want": author_read(rows, k), "tag": None})
+            refs = {}
+            tag, party = statement_read(rows, k, "k1")
+            out.append({"name": "world %s, what a statement of %s as k1 speaks for" % (name, k), "rows": with_refs(rows, refs), "refs": refs, "kind": "statement", "row": "at", "key": k,
+                        "iss": "k1", "want": party, "tag": tag})
+    return out
+
+
 def fixture(with_refs):
     """The cases for the crate (tools/kernel_fixtures.py writes them to tests/fixtures/one_list.json): `reads` (each of the two worlds read in a place: the person a
     key speaks for, and the live keys of k1), `counts` (an admission counted in a private room) and `recipients` (who is given a room's key, with the host's two
@@ -167,7 +199,7 @@ def fixture(with_refs):
         assert got == want, name
         recipients.append({"name": name, "rows": with_refs(rows, refs), "refs": refs, "room": room, "allows": "allows" in kw,
                            "not_allowed": ["n2"] if "allows" in kw else [], "agents": {"n1": ["ag1"]} if "agents_on" in kw else {}, "want": want})
-    return {"source": "models/causal_kernel/check_one_list.py", "reads": reads, "counts": counts, "recipients": recipients}
+    return {"source": "models/causal_kernel/check_one_list.py", "reads": reads, "counts": counts, "recipients": recipients, "pins": pins(with_refs)}
 
 
 def rep_problems(name, rows, place, reps, keys):
