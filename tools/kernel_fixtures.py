@@ -73,6 +73,10 @@ Sources (all under models/):
               (`the_joiner_reads_from_its_welcome`) through mls::welcome_counts, branch_standing_from, commit_head_from and
               commit_delta_from. Part 9 (kernel 0.12.2 and 0.12.3, "decided against", DECIDED_AGAINST.md) is in the same file: "starts" holds the cases whose
               answer is the set `welcome_starts` returns (132 cases: the second form, a founder, a joiner, one person with devices, a private room, an agent, a resignation); "growth" holds the same question over 10, 100 and 400 Commits and 20 members, whose Commit reads tests/mls_commit.rs counts; its standing and heads cases are in "standing" and "heads".
+    mls_ended causal_kernel/check_mls_ended.py (kernel 0.17.0): a Commit of a leaf that has ended (MLS_ENDED_LEAF.md). tests/mls_commit.rs replays it
+              (`a_commit_of_a_leaf_that_has_ended`) through mls::branch_standing(_from), commit_head(_from), welcome_starts and key_package_spent_by.
+    mls_door  causal_kernel/check_mls_door.py: the Welcome and Commit door (MLS_DOOR.md): the door of a leaf, of a Commit message, a device's duty and a
+              committer's duty. tests/mls_door.rs replays it through mls::vouch_door, commit_door, device_duty and committer_duty.
     consent_state causal_kernel/check_consent_state.py: a party's stance toward a target, the per-party boundary fold (CC 3.3.1): granted,
               revoked, none, ended, and the rows each rests on. tests/consent_state.rs replays it through consent_state::stance_fold and stance_fold_with_basis; "joint" and "scopes": the joint reading (C1.1) and the scope rule (C1.3), consent_state::joint and scope_covers; "read": the consent read, a row's party is the person its signer speaks for at that row (C1.8), consent_state::consent_read.
     agent_consent causal_kernel/check_agent_consent.py: does an agent act in a room under its owner's trace consent (CC 4.5.4, CC 3.3.1): a row
@@ -117,6 +121,16 @@ Sources (all under models/):
               a record's declaration, the joiner rule, the live listings, an item and a reply, a viewer's link, a holding claim, the seat, the
               publisher, a leaving; each case as the model answers it (the function, its arguments, the answer). tests/public_rooms.rs replays it
               through public_rooms.
+    onion     causal_kernel/check_onion.py (RELAYS.md): the relays of the Anonymous Tier: a hop key valid or its reused half, a node placed as a relay and what a seat is
+              reported for, a node that relays now, the deal of a period (each case in every order of its rows), the walk's candidates, the guards, a cover packet's
+              exit, the tier available, a transit identity's route, a node listed for referral, what the exit hands the store; each case as the model answers it (the
+              function, its arguments, the answer). tests/onion.rs replays it through relay.
+    file_bytes causal_kernel/check_file_bytes.py (CC 3.1.3.3, CC 3.1.3.4, CC 6.1.5.3; FILE_BYTES.md): whether a file row carries its bytes rightly, the node's own
+              drop of a blob, the receipt this node signs for a held file row, and the held file rows it still owes a pull for; each case's rows,
+              the facts of the host and the answer. tests/file_bytes.rs replays it through blob.
+    key_plane causal_kernel/check_key_plane.py (KEY_PLANE.md): what a node hands and takes on the key plane: the identities a node requires, whether a key-plane row moves
+              unasked, the signers that join, the first frame, the lists a store lacks, the rows that want a disclosure set; each case as the model answers
+              it (the function, its arguments, the answer). tests/key_plane.rs replays it through key_plane.
     public_door causal_kernel/check_public_door.py (CIRISConstitution#338, answers 4 and 5; CC 4.4.3.6): where the seat rule asks public_rooms: the joiner rule
               at the admission door (the acceptance of a key on a node with a federation-scope owner-binding, the host's facts of the key), a
               founding record that states private seating and a public reading, a later version that states another subkind; each case's rows, the
@@ -152,6 +166,16 @@ Sources (all under models/):
     erasure   causal_kernel/check_erasure.py: may a row be erased: the family model's erasure route, a withdrawal, a takedown
               (bytes only), a steward purge, the legal-hold freeze (kernel 0.6.10). tests/erasure.rs replays it through
               erasure::may_erase; a steward purge's count is root.json's `purge`, replayed by tests/root.rs.
+    offered_again causal_kernel/check_offered_again.py: a dropped row offered again: drop, keep without its bytes, or keep
+              (CC 3.1.3.4, CC 2.7.10, CC 4.5.3; OFFERED_AGAIN.md): its case table and every order of up to four records.
+              tests/erasure.rs replays it through erasure::offered_again.
+    row_shape causal_kernel/check_row_shape.py: one row's shape by family (CC 2.6.6.1, CC 3.3.3, CC 3.4.5, CC 2.4.1.2;
+              ROW_SHAPE.md): a location proof, a capacity score, the ownership family and a root's grant. tests/signers.rs
+              replays it through signers::{location_door, score_door, ownership_door}.
+    session   causal_kernel/check_session.py: which occurrence holds a session (CC 3.1.3.1; SESSION_HOLDER.md): its case
+              table, each read in both orders of the claims. tests/session.rs replays it through session::holder.
+    owed      causal_kernel/check_owed.py: which epochs a live key is owed and what a person owes (EDGE_PATH.md B53, E52; OWED.md):
+              its case tables, each read in both orders. tests/owed.rs replays it through epoch::grants_owed and owed::owed.
     route_row causal_kernel/route_row.py: the route row in force for a node key (CC 3.3.6.2, CC 5.3.4): its case
               table, and (route_row_worlds) every history of up to three rows check_route_row.py builds.
               tests/route.rs replays both through route::in_force.
@@ -241,6 +265,7 @@ GROUP_CHECKS = {
     "window_person.json": ['check_window_person'],
     "family_lone_admit.json": ['check_family_lone_admit'],
     "author_device.json": ['check_author_device'],
+    "agent_deputy.json": ['check_agent_deputy'],
     "links.json": ['check_links'],
     "worlds.json": ['check_worlds'],
     "node_claims.json": ['check_node_claims'],
@@ -267,11 +292,18 @@ GROUP_CHECKS = {
     "mls_m2.json": ['check_commit'],
     "mls_m11.json": ['check_commit'],
     "mls_m13.json": ['check_commit'],
+    "mls_ended.json": ['check_mls_ended'],
+    "mls_door.json": ['check_mls_door'],
     "location.json": ['check_location'],
     "moderation.json": ['check_moderation', 'check_reports'],
     "accord_halt.json": ['check_accord_halt'],
     "mesh_config.json": ['check_mesh_config'],
     "public_rooms.json": ['check_public_rooms'],
+    "onion.json": ['check_onion'],
+    "link.json": ['check_link'],
+    "file_bytes.json": ['check_file_bytes'],
+    "key_plane.json": ['check_key_plane'],
+    "mailbox.json": ['check_mailbox'],
     "public_door.json": ['check_public_door'],
     "key_end_counts.json": ['check_key_view'],
     "acts.json": ['check_acts'],
@@ -303,6 +335,11 @@ GROUP_CHECKS = {
     "revoke_all.json": ['check_revoke_all'],
     "kept.json": ['check_kept'],
     "erasure.json": ['check_erasure'],
+    "offered_again.json": ['check_offered_again'],
+    "row_shape.json": ['check_row_shape'],
+    "session.json": ['check_session'],
+    "owed.json": ['check_owed'],
+    "token_reasons.json": ['check_token_reasons'],
     "route_row.json": ['check_route_row'],
     "route_row_worlds.json": ['check_route_row'],
     "amendment_worlds.json": ['check_amendment'],
@@ -1413,6 +1450,15 @@ def device_list_cases():
     return {"law": kp["law"], "windows": kp["landed_windows"], "cases": out}
 
 
+def agent_deputy_cases():
+    """check_agent_deputy.py's cases: an agent's key as a moderator's deputy, in an ordinary, a private and a public room."""
+    import check_agent_deputy as AD
+    assert not AD.consent_problems()
+    out = AD.fixture(with_refs)
+    out.update(seat_law_json())
+    return out
+
+
 def author_device_cases():
     """check_author_device.py's worlds: a landing by the author's second device, with and without the link held."""
     import check_author_device as AD
@@ -1980,7 +2026,25 @@ def mls_m13_cases():
     import check_commit as MCC
     assert not MCC.m13_problems()
     assert not MCC.da_problems()
-    out = MCC.fixture_m13(with_refs)
+    import mls_ended
+    out = MCC.fixture_m13(with_refs, mls_ended)
+    out["law"] = key_person_cases()["law"]
+    return out
+
+
+def mls_ended_cases():
+    """check_mls_ended.py's cases (kernel 0.17.0, MLS_ENDED_LEAF.md): a Commit of a leaf that has ended. Per Commit its verdict; the head, the tips of
+    the lines that wait with their ends, the reader's starts, what each KeyPackage is spent by."""
+    import check_mls_ended as MCE
+    assert not MCE.over_rows()
+    return {"cases": MCE.fixture(with_refs), "law": key_person_cases()["law"]}
+
+
+def mls_door_cases():
+    """check_mls_door.py's cases (MLS_DOOR.md, EDGE_PATH.md row G2): the door of a leaf, of a Commit message, a device's duty and a committer's duty."""
+    import check_mls_door as MCD
+    assert not MCD.over_cases()
+    out = MCD.fixture(with_refs)
     out["law"] = key_person_cases()["law"]
     return out
 
@@ -2393,6 +2457,7 @@ def main():
     dump("window_person.json", under("window_person.json", lambda: window_person_cases()), out)
     dump("family_lone_admit.json", under("family_lone_admit.json", lambda: family_lone_admit_cases()), out)
     dump("author_device.json", under("author_device.json", lambda: author_device_cases()), out)
+    dump("agent_deputy.json", under("agent_deputy.json", lambda: agent_deputy_cases()), out)
     dump("links.json", under("links.json", lambda: links_cases()), out)
     import check_worlds as WLC
     dump("worlds.json", under("worlds.json", lambda: WLC.fixture(with_refs)), out)
@@ -2431,6 +2496,8 @@ def main():
     dump("mls_m2.json", under("mls_m2.json", lambda: mls_m2_cases()), out)
     dump("mls_m11.json", under("mls_m11.json", lambda: mls_m11_cases()), out)
     dump("mls_m13.json", under("mls_m13.json", lambda: mls_m13_cases()), out)
+    dump("mls_ended.json", under("mls_ended.json", lambda: mls_ended_cases()), out)
+    dump("mls_door.json", under("mls_door.json", lambda: mls_door_cases()), out)
 
 
     dump("location.json", under("location.json", lambda: location_cases()), out)
@@ -2495,6 +2562,16 @@ def main():
     dump("kept.json", under("kept.json", lambda: KPC.fixture()), out)
     import check_erasure as ERC
     dump("erasure.json", under("erasure.json", lambda: ERC.fixture()), out)
+    import check_offered_again as OAC
+    dump("offered_again.json", under("offered_again.json", lambda: OAC.fixture()), out)
+    import check_row_shape as RSC
+    dump("row_shape.json", under("row_shape.json", lambda: RSC.fixture()), out)
+    import check_session as SSC
+    dump("session.json", under("session.json", lambda: SSC.fixture()), out)
+    import check_owed as OWC
+    dump("owed.json", under("owed.json", lambda: OWC.fixture()), out)
+    import check_token_reasons as TRC
+    dump("token_reasons.json", under("token_reasons.json", lambda: TRC.fixture()), out)
     import check_route_row as RRC
     import route_row as RRM
     dump("route_row.json", under("route_row.json", lambda: RRM.fixture()), out)
@@ -2509,8 +2586,18 @@ def main():
     dump("mesh_config.json", under("mesh_config.json", lambda: CMC.fixture()), out)
     import check_public_rooms as CPR
     dump("public_rooms.json", under("public_rooms.json", lambda: CPR.fixture()), out)
+    import check_onion as CRL
+    dump("onion.json", under("onion.json", lambda: CRL.fixture()), out)
+    import check_file_bytes as CFB
+    dump("file_bytes.json", under("file_bytes.json", lambda: CFB.fixture()), out)
+    import check_mailbox as CMB
+    dump("mailbox.json", under("mailbox.json", lambda: CMB.fixture()), out)
     import check_age as CAG
     dump("age.json", under("age.json", lambda: CAG.fixture()), out)
+    import check_link as CLK
+    dump("link.json", under("link.json", lambda: CLK.fixture()), out)
+    import check_key_plane as CKP
+    dump("key_plane.json", under("key_plane.json", lambda: CKP.fixture()), out)
     import check_public_door as CPD
     dump("public_door.json", under("public_door.json", lambda: dict(CPD.fixture(with_refs), law=key_person_cases()["law"])), out)
     import check_charter as CHC

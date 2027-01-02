@@ -109,6 +109,9 @@ impl CustodyRow for CRow {
     fn withdrawn(&self) -> bool {
         false
     }
+    fn lapsed(&self) -> bool {
+        false
+    }
 }
 
 // the kinds a row states for the digests it names (`digest_kinds`: {digest: kind}); a row that states none states nothing

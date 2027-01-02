@@ -204,5 +204,5 @@ vote:{contribution_id}	door	P4 (content): said in the room; confers nothing and 
 wa_adjudication:{state}	free	P3 (no room's state reaches a row whose standing comes from outside the room): an adjudication: its standing is the adjudicator's seat, never the room's duty	
 watchlist:{id}	stopped	P4 (a change of who is seated, of the record or of a duty): an act under a duty, and nobody holds one in a locked room; the release of a quarantine by a former holder included, so the item stays held and the members' vote on it still works	
 weighted_aggregate:{contribution_id}	door	P4 (content): said in the room; confers nothing and counts nothing	
-window:{state}	by_act	the ballot window and a candidate's grace=exempt; the members' fallback on a report=exempt; any other window of the room=stopped	
+window:{state}	by_act	the ballot window and a candidate's grace=exempt; the members' fallback on a report=exempt; the members' check on a holder's act=exempt; the end a seat's row states=exempt; any other window of the room=stopped	
 witness_diversity:{contribution_id}	door	P4 (content): said in the room; confers nothing and counts nothing	

@@ -76,21 +76,28 @@ def needs_end(r):
     return r["typ"] in END_REQUIRED and not r["room"]
 
 
-def WF(r):
+def WF_WHY(r):
+    """WF with its reason: None where the record is well formed, else the token of the first break in the order WF tests them:
+    `key_record_out_of_window` (an end omitted where required, carried where forbidden, or over the ceiling), `end_not_after_start` (an end at or
+    before the start; the crate's own word), `signature_missing` (the key, or a rotation's old key, is not among the signers; the crate's own word)."""
     if r["kind"] != "rec":
-        return True
+        return None
     vf, vu = r["vf"], r["vu"]
     if vu is None:
-        return not needs_end(r)
+        return "key_record_out_of_window" if needs_end(r) else None
     if r["typ"] in END_FORBIDDEN and "end_on_person" not in MUT:
-        return False
+        return "key_record_out_of_window"
     if vf > vu or (vf == vu and "end_closed" not in MUT):   # an equal end covers nothing (CC 2.6.2)
-        return False
+        return "end_not_after_start"
     if vu - vf > CEIL and "no_ceiling" not in MUT:
-        return False
+        return "key_record_out_of_window"
     if r["succ_of"] is not None and r["succ_of"] not in r["sigs"] and "rotation_one_sig" not in MUT:
-        return False           # a rotation carries the old key's signature beside the new key's possession
-    return r["key"] in r["sigs"]
+        return "signature_missing"           # a rotation carries the old key's signature beside the new key's possession
+    return None if r["key"] in r["sigs"] else "signature_missing"
+
+
+def WF(r):
+    return WF_WHY(r) is None
 
 
 def _end(r):

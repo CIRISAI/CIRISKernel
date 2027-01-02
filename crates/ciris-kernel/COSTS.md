@@ -152,7 +152,7 @@ on the one before (the shape of `roster_change.json`'s `cycles`). Every row conc
 | 12 | 448.6 ms | 5711354 | n^4.28 |
 | 16 | 1.6 s | 20111100 | n^4.40 |
 
-About the fourth power, and a little more from 12 up. (The harness skips it at 128 and 1024: its cost would be weeks.)
+About the fourth power, and a little more from 12 up. (The harness skips it at 128 and 1024: its cost would be weeks.) *After the second lane: section 5.*
 
 ### A commit's members (`mls::members_for_commit`)
 
@@ -167,7 +167,7 @@ Size is the devices of one member, each vouched, all in the commit's tree, every
 | 16 | 365.0 ms | 3845956 | n^3.74 |
 | 32 | 3.5 s | 57103993 | n^3.27 |
 
-About the cube. It is asked once per Commit a node takes, and a person with 32 devices costs 3.5 s.
+About the cube. It is asked once per Commit a node takes, and a person with 32 devices costs 3.5 s. *After the second lane: section 5.*
 
 ## 3. The inventory: the public functions that take a set of rows
 
@@ -232,8 +232,8 @@ These are the functions to give a bench next: `seat::nodes_of`, `seat::live_owne
 From section 2 (exponent 128 to 1024 above 1.25), in order of what they cost at 1024:
 
 - `owner/conclude+Seats::holders` and `owner/Seats::new+one`: about n^1.9, 250 to 280 ms at 1024 bindings and 2.6 million
-  allocations. (`PERF.md` had 1.0 ms and 0.5 ms at 1024 with the older kernel: this is a change over the versions, and it
-  is not known from these numbers whether the `author` reading of 0.19.0 is the cause.)
+  allocations. **Mended by the second lane** (section 5: 15 to 17 ms at 1024, n^1.1 from 512); it is not a change of the versions, it was
+  the same at `kernel-v0.6.27`.
 - `window::rule/conclude` and `window::outcome`: n^1.6 to n^1.7, 150 ms for one window of 1024 members.
 - `head::View::answers`: n^1.9, 38 ms at 1024 (this is issue #4's quadratic past walk).
 - `audience::contains`: n^2.0, 38 ms at 1024 keys: it asks the host's `keys` closure of the person once for every key of
@@ -241,13 +241,135 @@ From section 2 (exponent 128 to 1024 above 1.25), in order of what they cost at 
 - `head::purge`: n^1.7, 26 ms at 1024.
 - `held::new/*`, `held::refold(one)`, `held::refold_dependents/*`, `held::past_bytes(every past)`: n^1.5 to n^1.9.
 - `trust::reaches/*`: n^1.6 to n^2.1 at 1024 (the edge index is built on each call; with a kept index, n^0.9 to n^1.4).
-- `seat::person_keys`: about n^4 in the changes of the list. `mls::members_for_commit`: about n^3 in the devices.
+- `seat::person_keys`: about n^4 in the changes of the list; `mls::members_for_commit`: about n^3 in the devices. **Both made cheaper by the
+  second lane** (section 5: 14 and 160 times at 16 changes and 32 devices), to about n^2.9 (16 to 32 changes; 32 to 64 devices) and n^3.5
+  (64 to 128 devices): not yet n^2.
 
 Linear or near it (every other bench): `graph::Graph::new`, `seat_rule`, `group_count`, `members_at`, `voices`,
 `Seats::new` and its readings, `key_end::*`, `held_view::*`, `copy::route`, `audience::receives`,
 `moderation::item_answer`, `content::answers`, `audience::family_in` (by the patterns asked).
 
 ## 5. What was changed
+
+### The second speed lane: #203, a commit's members, and `owner/*`
+
+The lane took the three readings of section 4 that grew too fast for a host's hot path and made them cheaper **without changing an
+answer**. Each number below is the best of three runs of `examples/persist_paths` (one bench to a process, as in section 1), on the
+same shared 4-core container as the rest of this file: it is not pinned, so read a difference of less than 1.5x as noise. BEFORE is
+the library at `a52918e5` (this branch before the lane), AFTER its head, both with the harness of the head.
+
+**1. `mls::members_for_commit` (time in the devices of one member).**
+
+Cause: a commit reads each vouch's device by the person's list as it stands in that vouch's own past (`link_person`, M10), and each
+vouch read the whole list again: `author_person_at` built the persons over the vouch's past (`rosters_read`, itself about the square of
+the list's changes) for each of the n vouches, so n times n squared. All vouches of a commit have the same past but for themselves.
+
+What was done: the vouch row is left out of the rows its own persons are read over where it states nothing a list reads
+(`says_nothing_of_lists`: no seat kind, no landing, eviction, addition, key end, head, seat, object or key record; a row that states
+any of these is read with itself among the rows, as before), so the vouches with one past ask for the same rows; and `live_in` keeps what
+it reads of the lists (the roster memo, `CutSpec::roster_memo`) between the vouches.
+
+| devices | before | after | allocations before | after | growth before | growth after |
+|---|---|---|---|---|---|---|
+| 2 | 467.7 µs | 404.4 µs | 8224 | 4517 |  |  |
+| 4 | 2.2 ms | 561.1 µs | 39486 | 8851 | n^2.22 | n^0.47 |
+| 8 | 17.7 ms | 1.4 ms | 330134 | 23486 | n^3.01 | n^1.37 |
+| 16 | 247.1 ms | 5.5 ms | 3920362 | 86301 | n^3.81 | n^1.92 |
+| 32 | 4.39 s | 27.0 ms | 58143042 | 446469 | n^4.15 | n^2.30 |
+| 64 | (not run) | 203.1 ms | | 3381156 | | n^2.91 |
+| 128 | (not run) | 2.24 s | | 35600783 | | n^3.46 |
+
+The bench now runs to 128 devices. The cube is gone at the sizes a call group has (a commit of 32 devices: 4.4 s to 27 ms, 160 times
+less), and the cost in the vouches is now one reading of the list. What is left is that reading of one device list of n adds (the same
+machinery as 2): past 32 devices it grows again about as n^3, so 128 devices cost 2.2 s. It is **not** near linear times log; see
+section 7.
+
+**2. `seat::person_keys` over a list with many changes (issue #203; size is the changes, each a device added and taken off).**
+
+Cause, as found by the first lane and checked by counting what the reading does (callgrind, a count of the members read at a head): a
+counted change is read in a reading state of its own (`quorum_counted` makes one where the caller gave none, as do `group_void_of`
+and `head_current`), and each of them asks for the members at the heads of its past and builds the seats there. Over a list of n
+changes, 2n counts were read (so the memo of counts worked), but each read the members at about n heads again: a count of the misses
+in `members_at_memo` at 6 changes (on an early build of the fix) found 258 asks for 25 different questions. So the work was n times (n heads times a build over the head's past).
+
+What was done: the members at a head are kept in the roster memo beside the counts (`RosterMemo::members`), keyed as `members_at_memo`
+keys them (heads, the rows beside them, the changes void, object, scope) and by the reading state (`StateKey`, as the counts are); a
+graph keeps the view it made for one set of flags (`Graph::view`) instead of copying and sorting every row id on each ask of the
+count memo. No reading is asked another way.
+
+| changes | before | after | allocations before | after | growth before | growth after |
+|---|---|---|---|---|---|---|
+| 4 | 4.7 ms | 2.0 ms | 90203 | 35699 |  |  |
+| 8 | 53.4 ms | 10.1 ms | 1075849 | 193709 | n^3.49 | n^2.37 |
+| 12 | 270.3 ms | 29.3 ms | 5714241 | 581029 | n^4.00 | n^2.63 |
+| 16 | 925.3 ms | 66.5 ms | 20116103 | 1309345 | n^4.28 | n^2.85 |
+| 24 | (not run) | 223.2 ms | | 4256051 | | n^2.99 |
+| 32 | (not run) | 532.2 ms | | 10010294 | | n^3.02 |
+
+(The first lane's run of this table had 1.6 s at 16; the same build gave 0.93 s in this lane's run: the container is shared, and that
+run was made while other work was going on.) It is 14 times faster at 16 changes; it is not n^2: the
+growth is now about the cube, because each count still builds the seats at the heads of its past, and a build reads its rows over strings. Option 1 of the first lane (a count takes the list at its head from the one before it)
+is what would make it n^2, and it changes `Seats::build`; not done (section 7).
+
+**3. `owner/*`: was it a regression, and what is the cost?**
+
+Not a regression. `PERF.md` says 1.0 ms and 0.5 ms at 1024 bindings; `owner/Seats::new+one` over 1024 bindings, built from each tag with
+the harness of that tag (the same rows: `owner(n)` is the same function at every tag), best of three, gave:
+
+| tag | 128 bindings | 1024 bindings |
+|---|---|---|
+| kernel-v0.6.27 (the commit `PERF.md` was written at) | 3.2 ms | 209 ms |
+| kernel-v0.6.28 | 4.3 ms | 301 ms |
+| kernel-v0.8.4 | 3.3 ms | 320 ms |
+| kernel-v0.11.2 | 3.2 ms | 279 ms |
+| kernel-v0.14.0 | 4.0 ms | 285 ms |
+| kernel-v0.16.0 | 3.2 ms | 332 ms |
+| kernel-v0.17.0 | 3.2 ms | 245 ms |
+| kernel-v0.18.0 | 4.6 ms | 295 ms |
+| kernel-v0.19.0 | 3.6 ms | 331 ms |
+| kernel-v0.19.1 | 4.8 ms | 238 ms |
+| this branch before the lane | 3.5 ms | 237 ms |
+
+All within the noise of this container of each other: 200 to 330 ms at 1024, at every tag, including the one `PERF.md` was written
+at. The figure of `PERF.md` is not reproduced by its own commit with its own bench, so there is nothing to bisect: the cost was there
+before `PERF.md` and is not since 0.19.0. What differs between tags is the cause. At 0.6.27 the square is in `Seats::build_r`
+(`body_change`, `behind_act`: 513 million instructions over 256 bindings). Since 0.7.4 it is the withdrawal of a binding: each one asks
+who its signer speaks for (`binding_voice_read`, so `act_person`), which builds the persons over every row held but the withdrawal
+(`Persons::over`: a map of all rows, a set of all keys and a copy of all ids, on each of the 512 withdrawals): 82 percent of the
+instructions at 256 bindings.
+
+What was done: the persons over a set that holds no list of keys (no founding offer, no key's own end of its record) with no key view
+and no links are each key by itself, whatever rows are left out. `act_person` now says so at once (`no_lists`, read once for a set and
+kept in the `Concluded`). Any set with a list, a key view or links is read as before, so a host that has the key lane in its spec does not
+gain: where this does not apply, the cost is as in the table above.
+
+| bindings | `owner/conclude+Seats::holders` before | after | `owner/Seats::new+one` before | after |
+|---|---|---|---|---|
+| 3 | 19.5 µs | 13.6 µs | 11.0 µs | 8.5 µs |
+| 16 | 158.7 µs | 67.3 µs | 90.3 µs | 39.6 µs |
+| 128 | 3.6 ms | 764.0 µs | 3.5 ms | 537.1 µs |
+| 512 | 60.7 ms | 7.7 ms | 55.9 ms | 4.6 ms |
+| 1024 | 263.1 ms | 16.5 ms | 237.2 ms | 14.7 ms |
+
+(allocations at 1024: 2642626 to 78018, and 2612901 to 47269.) From 128 to 1024 the growth is n^1.5 and n^1.6 (it was n^2.1 and n^2.0), and n^1.1 from 512 to 1024.
+
+**How equality of answers was shown.** No reading was changed in what it asks; each change keeps something already read, or leaves out a
+row that reads nothing, and the cases below show each is so:
+
+- `cargo test --release` in `crates/ciris-kernel`: the same tests pass before and after (section 6), among them the conformance tests
+  against the models' checks (`mls`, `mls_commit`, `device_list`, `roster_change`, `owner_lane`, `key_person` and the others).
+- `src/kept_tests.rs` reads, for each change, the same inputs twice: as the code is, and with `old_reading` on (a test-only switch at the
+  five places where a kept reading is looked up; it makes each reading again every time, as it was before it was kept), and asserts that
+  every answer is equal. The inputs: random small rooms (120 of each, `KEPT_CASES` sets the number) in the shapes of `device_list.rs`,
+  `mls_commit.rs` and `owner_lane.rs` (random heads, merges of two heads, counts of random sets of keys, keys taken off, keys that
+  revoke themselves, vouches replaced, withdrawn, lapsed or signed by a key no list names, bindings withdrawn by the owner, the node, another
+  key or a stranger, with and without a list of the owner's); and the **cases of 18 fixtures** (the first 120 cases of each with rows, 1,457 by default and 3,330 with `KEPT_CASES=600`: the models' checks,
+  with forks, voids, landings, acknowledgements, revocations), each read for every key in it (`person_keys`, `person_keys_ever`, `owner`), for
+  every seat it places (`holders`) and, where it has a commit, its members. The default run is 13 s; `cargo test --release kept_tests --
+  --ignored` reads ten times as many and takes about four minutes.
+- The test is able to fail: a cache key of `members_at_memo` that leaves out the reading state, and a `no_lists` that is always true, each
+  make it fail at once (tried, then taken out).
+- The old readings are not kept as a second copy in the library: what is there is one reading, with the switch of the test in a few `#[cfg(test)]` lines.
 
 ### #116: `audience::matches` allocated two `Vec`s for each pattern tried
 
@@ -334,10 +456,46 @@ store; and a checkpoint that resumes without the rows, which the crate does not 
 - after #116 (`audience::matches`): 367 passed, the same 1 failed. No `overflowed its stack`, no `process didn't exit`.
 - `cargo clippy --all-targets -- -D warnings` and `cargo fmt --check` pass.
 
+### The second speed lane
+
+`cargo test --release` in `crates/ciris-kernel` on `kernel-next-work` merged into `lane-speed` (`a52918e5`), the whole output read for
+`FAILED`, `overflowed its stack` and `process didn't exit`:
+
+- before any change of the lane: 372 passed, 0 failed, 2 ignored (the one failure of the first lane, `one_reading::who_a_key_is_in_a_room_is_answered_in_one_place`, is
+  gone with the newer `kernel-next-work`).
+- after the three changes (`014c6ad6`): 376 passed, 0 failed, 3 ignored; the tests are the same tests with the same result, and the four new ones
+  (`kept_tests`) and one new ignored (`the_kept_readings_over_ten_times_the_inputs`, about four minutes). No `overflowed its stack`, no `process didn't exit`.
+- `cargo fmt --check` and the no_std build (`cargo build --release -p ciris-kernel --target thumbv7em-none-eabihf`) pass.
+- `cargo clippy --all-targets -- -D warnings` fails **before and after** on seven places the lane did not touch, all from `kernel-next-work`:
+  `mesh_config.rs` (`unnecessary_map_or`, five places) and `tests/accord_halt.rs` (`doc_lazy_continuation`, two places). With those two lints
+  allowed (`-A clippy::unnecessary_map_or -A clippy::doc_lazy_continuation`) the crate, the lane's tests included, is clean.
+- `tests/one_reading.rs` passes and its list is unchanged: the new `says_nothing_of_lists` makes no call it looks for, and the person map
+  `author_party_at` reads is still the one call `Persons::over(` of that function (listed).
+
 ## 7. Not done
 
-- No function other than `audience::matches` was changed. #203 is described, not fixed.
+- Functions changed: `audience::matches` (the first lane; section 5 has the rest), and by the second lane those in the list at the end of this section. #203 is made 14 times cheaper at 16 changes, not fixed: it still grows about as the cube (section 5).
 - 255 of the 279 functions taking rows have no bench (section 3 has the list). The ones listed after it are the next ones.
 - Size 16,384 (persist's) was run only for `held_view::*`; the others stop at 1,024 (the two slow readings at the sizes of their own tables).
 - `head::View` and `held::Held` methods are measured (section 2) but are methods on a kept value, not counted in the table of section 3.
 - The numbers are from one run on a shared 4-core container; `tools/kernel_bench_ab.py` on the bench workflow's runner is the way to compare two builds.
+- The second lane did not reach n^2 for `person_keys` or near linear for `members_for_commit`. What is left is the reading of one device
+  list: a count builds the seats at the heads of its past, and each build reads its rows again. The way to n^2 is the first lane's option 1 (a count
+  takes the list at its head from the one read for the change before it), which changes `Seats::build_r` and `rosters_read`. Not done, because the
+  answer of a build for a past would then be computed by a second path, and the lane's rule is that only one reading remains.
+- `owner/*`: the fast answer holds only for a set with no list of keys, no key view and no links. A host that reads owner bindings with its key lane in
+  the spec (`CutSpec::key_view`), or with a person's list among the rows, reads each withdrawal of a binding over the set as before (about n^1.9).
+  Keeping that reading across withdrawals needs the persons over a set less the withdrawal, which is a different set for each: not done.
+- The numbers are the best of three on a shared container; a rerun may differ by 1.5 times, and the first-lane tables above are single runs.
+
+**Functions and types touched by the second lane** (for the merge; `seat.rs` and `window.rs` have other writers):
+
+- `src/seat.rs`: new `says_nothing_of_lists`, new `no_lists`, new type `MembersKey`; changed `author_party_at` (the rows of its persons), `act_person` (`kv` is
+  now an `Option`; its three callers `binding_voice_read`, `Seats::binding_author` and `Seats::owner_revoked` each pass `spec.key_view()` or `None`, as before),
+  `quorum_over` (the set of read rows is a vector of flags), `members_at_memo` (the roster memo is looked up and filled), `view_key`, the type `ViewKey`, `RosterMemo` (a new
+  field `members`) and its `Default`, `rosters_known` (a line for the test switch). Every test-only line is `#[cfg(test)]`.
+- `src/graph.rs`: `Graph` (a field `views`), new `View`, new `Graph::view`, and `Clone`, `with_order` and `push` where they set or clear the field.
+- `src/layers.rs`: `Concluded` (a field `no_lists`), `with`, `clone`, `conclude_pushed`.
+- `src/mls.rs`: `live_in` (a memo of the lists for its vouches).
+- `src/lib.rs`: only for the tests: `#![cfg_attr(not(test), no_std)]`, `extern crate self as ciris_kernel`, `old_reading`, `common`, `kept_tests`.
+- `src/kept_tests.rs` (new), `examples/persist_paths.rs` (`H::run`: `BENCH_ONCE=1` does one call and no timing; the commit bench runs to 128 devices).

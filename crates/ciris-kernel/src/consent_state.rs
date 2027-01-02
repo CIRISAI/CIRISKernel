@@ -274,6 +274,20 @@ pub enum NotGranted {
     None,
 }
 
+impl NotGranted {
+    /// The reason's token. The text names no token for a consent that is not granted: these are the crate's own words
+    /// (`REFUSALS.md`, names owed by the text).
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            NotGranted::Ended => "ended",
+            NotGranted::Revoked(_) => "revoked",
+            NotGranted::Expired(_) => "expired",
+            NotGranted::NotCovered => "not_covered",
+            NotGranted::None => "not_granted",
+        }
+    }
+}
+
 /// The one reading a capacity row's consent calls (Constitution C1.8 on C1.1). `principals` are the PERSON ids of the
 /// consenting parties (the caller maps [`crate::consent::principals`] through the person reading at its cut: for an
 /// agent K, K itself and its owner's person). Each row's party is [`party_of`] at that row. Folded apart

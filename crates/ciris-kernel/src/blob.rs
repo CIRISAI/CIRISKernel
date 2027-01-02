@@ -92,6 +92,7 @@
 use crate::audience::{self, Audience, AudienceRow, Placed};
 use crate::copy::{self, LinkFacts, Party, Readings, Route, Want};
 use crate::planes;
+use crate::public_rooms::Seating;
 use crate::Wait;
 use alloc::collections::BTreeSet;
 use alloc::vec::Vec;
@@ -183,10 +184,8 @@ pub trait CustodyRow {
     /// paragraph: "live for 72 hours from its instant"; the edition-2 receipt carries no `expires_at` member, so a host derives it from its
     /// clock). A lapsed report reads as unknown, never as `none`. Read only by [`live_holders`], which is advice for choosing whom to ask
     /// (CC 5.3.2.1); NEVER by a gate: "Neither gate below reads a clock", so a lapsed `here` still counts at [`may_offer`] and
-    /// [`may_receive`]. Default false.
-    fn lapsed(&self) -> bool {
-        false
-    }
+    /// [`may_receive`]. **Required** since the release after 0.20.0: whoever asks [`live_holders`] states the 72 hours.
+    fn lapsed(&self) -> bool;
 }
 
 /// The held receipt for `digest` under one of `holders` at `scope` and `room`, if any: the least id of those that
@@ -382,7 +381,7 @@ fn ruled<'a, R: FileRow>(
 }
 
 fn small(link: &LinkFacts<impl Ord>) -> bool {
-    link.whole_size <= planes::SHAPED_FILE_MAX_BYTES
+    is_small(link.whole_size)
 }
 
 // a row that names the digest and is no custody row
@@ -1051,4 +1050,373 @@ pub fn arrived(
         return Err(FetchFailure::DigestMismatch);
     }
     Ok(())
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+// File bytes (`models/causal_kernel/FILE_BYTES.md`; CC 3.1.3.3, CC 3.1.3.4, CC 6.1.5.3): what a file row carries, the receipt a node signs
+// for it, and the pulls a node owes. The reference is `blob.py` (`carries_bytes_rule`, `held_none`, `receipt_due`, `pull_owed`, `pulls_owed`),
+// checked by `check_file_bytes.py`; `tests/file_bytes.rs` replays its scene file. The kernel signs nothing and reads no clock: what it says
+// is due, the host signs; an instant is the report's own.
+// ---------------------------------------------------------------------------------------------------------------------------------
+
+/// The size at or below which a file carries its bytes in its row, and above which it does not (CC 3.1.3.4: "A file whose whole size, `size`,
+/// is at most 16,384 bytes MUST carry `bytes`, and a larger one MUST NOT"). The same number as [`planes::SHAPED_FILE_MAX_BYTES`] (CC 5.4.3,
+/// `shaped_file_max_bytes`), which is the bound of a fetch on a shaped link: two rules that the text gives the one number. Read by [`is_small`] alone.
+pub const SMALL_FILE_MAX_BYTES: u64 = 16_384;
+const _: () = assert!(SMALL_FILE_MAX_BYTES == planes::SHAPED_FILE_MAX_BYTES);
+
+/// Whether a file of this whole size is small: it carries its bytes in its row and has no blob (CC 3.1.3.4). The one function every gate reads.
+pub fn is_small(size: u64) -> bool {
+    size <= SMALL_FILE_MAX_BYTES
+}
+
+/// The `bytes` member of a file row, as a host states it (CC 3.1.3.4: "Every node checks, with no key, that the SHA-256 of `bytes` equals
+/// `digest` and that its length equals `size`"). The host hashes; the kernel compares the length with the size.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CarriedBytes {
+    /// The length of the member.
+    pub len: u64,
+    /// The SHA-256 of the member equals the row's `digest`: the host's fact.
+    pub matches_digest: bool,
+}
+
+/// Why a file row's bytes are refused.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum BytesRefusal {
+    /// A small file omits its bytes, a larger one carries them, or the bytes are not those the row names (CC 3.1.3.4).
+    Edition2PayloadInvalid,
+}
+
+impl BytesRefusal {
+    /// The text's token (`manifests/refusal_tokens.tsv`).
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            BytesRefusal::Edition2PayloadInvalid => "edition2_payload_invalid",
+        }
+    }
+}
+
+/// The answer of [`carries_bytes_rule`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum BytesRule {
+    /// The row carries its bytes rightly.
+    Ok,
+    /// It does not.
+    Refused(BytesRefusal),
+}
+
+impl BytesRule {
+    /// The answer's word in the model and the fixture.
+    pub fn word(&self) -> &'static str {
+        match self {
+            BytesRule::Ok => "ok",
+            BytesRule::Refused(r) => r.as_str(),
+        }
+    }
+}
+
+/// DOES A FILE ROW CARRY ITS BYTES RIGHTLY (CC 3.1.3.4): a file of at most [`SMALL_FILE_MAX_BYTES`] carries `bytes`, and a larger one does not;
+/// what it carries is as long as its `size` and is what its digest names. `bytes`: `None` where the row has no `bytes` member. A row of a
+/// chunked file (it names a stream and carries no digest) is not asked (FILE_BYTES.md, question 2). `blob.py`'s `carries_bytes_rule`.
+pub fn carries_bytes_rule(size: u64, bytes: Option<CarriedBytes>) -> BytesRule {
+    let bad = BytesRule::Refused(BytesRefusal::Edition2PayloadInvalid);
+    match bytes {
+        None if is_small(size) => bad,
+        None => BytesRule::Ok,
+        Some(_) if !is_small(size) => bad,
+        Some(b) if b.len != size || !b.matches_digest => bad,
+        Some(_) => BytesRule::Ok,
+    }
+}
+
+/// The least id of the node's own `none` that DROPS the bytes, if any (CC 3.1.3.3: "It signs `none` when it cuts the bytes"): a `none`, not
+/// withdrawn, under one of the `holders`, for the digest at the scope and room, that ends an earlier `here` of the same holder (the `here` at an
+/// instant not after it; on an equal instant the `none` wins, as in [`held_here`]) and is not lifted by a `here` of the same holder at a later
+/// instant. A `none` with no `here` before it is "node responsive, no copy" (CC 3.1.3.3, rule 3) and drops nothing: as built, the text does not
+/// say how the two are told apart (FILE_BYTES.md, question 1). `blob.py`'s `held_none`.
+pub fn held_none<'a, C: CustodyRow>(
+    rows: &[&'a C],
+    digest: &C::Digest,
+    holders: &BTreeSet<C::Key>,
+    scope: &str,
+    room: Option<&C::Id>,
+) -> Option<&'a C::Id> {
+    let mine: Vec<&'a C> = rows
+        .iter()
+        .copied()
+        .filter(|c| {
+            c.digest() == digest
+                && c.scope() == scope
+                && c.room() == room
+                && holders.contains(c.holder())
+                && !c.withdrawn()
+        })
+        .collect();
+    mine.iter()
+        .filter(|n| !n.here())
+        .filter(|n| {
+            let hs = || mine.iter().filter(|h| h.here() && h.holder() == n.holder());
+            hs().any(|h| h.instant() <= n.instant()) && !hs().any(|h| h.instant() > n.instant())
+        })
+        .map(|n| n.id())
+        .min()
+}
+
+/// What the host states of the node's copy of the bytes of a file row.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum CopyHeld {
+    /// The node holds no copy.
+    NoCopy,
+    /// The bytes are held and their digest is not yet checked.
+    Unverified,
+    /// The bytes are held and verify against the digest (CC 5.3.2.11).
+    Verified,
+    /// The node cut the bytes.
+    Cut,
+}
+
+/// A custody report's state.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum ReportState {
+    /// `here`.
+    Here,
+    /// `none`.
+    None,
+}
+
+impl ReportState {
+    /// The report's `custody_state` word.
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            ReportState::Here => "here",
+            ReportState::None => "none",
+        }
+    }
+}
+
+/// The key the host signs a report under (CC 3.1.3.3: "At a clear scope it is the device's own report, and in a private room it is the report
+/// under the room key the node keeps for that room").
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum SignedUnder<I> {
+    /// The device's own key.
+    NodeKey,
+    /// The key the node keeps for this room.
+    RoomKey(I),
+}
+
+/// The answer of [`receipt_due`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum ReceiptDue<I> {
+    /// The host signs this report, under this key.
+    Sign(ReportState, SignedUnder<I>),
+    /// Nothing to sign yet: ask again when the row lands ([`Pending::Row`]), or the node holds the bytes under a row of the audience
+    /// ([`Pending::CustodyNotForAudience`]), or the consent is given ([`Pending::NeedsConsent`]).
+    Wait(Pending<I>),
+    /// The bytes are held and their digest is not checked yet: ask again when it is (as built, the text does not say the word).
+    BytesUnverified,
+    /// No report is due for the row: it is no row for this node (the route's word: `withdrawn`, `taken_down`, `lapsed`, `not_audience`,
+    /// `unplaced`).
+    Nothing(&'static str),
+}
+
+// what the route says of a row for this node: it stands, it waits on a row, or it is no row for the node with the route's word
+enum Standing<I> {
+    Hold,
+    Park(I),
+    No(&'static str),
+}
+
+fn standing<R: FileRow>(b: &R, rd: &Readings<'_, R>) -> Standing<R::Id> {
+    // the node's own gate reads no link: the party is this node
+    let link = LinkFacts {
+        attributed: None,
+        key_matches_row: false,
+        announced: false,
+        shaping: planes::LinkShaping::None,
+        wants: Want::Row,
+        whole_size: 0,
+    };
+    match copy::route_blob(b, &Party::Me, &link, rd, true).0 {
+        Route::Park(Wait(x)) => Standing::Park(x),
+        Route::Hold(_) => Standing::Hold,
+        Route::Discard(why) => Standing::No(why.as_str()),
+        _ => Standing::No("not_audience"),
+    }
+}
+
+fn gone_word(w: &str) -> bool {
+    matches!(w, "withdrawn" | "taken_down" | "lapsed")
+}
+
+/// WHICH RECEIPT THIS NODE SIGNS FOR A HELD FILE ROW `b` (CC 3.1.3.3, "No blob moves without a receipt"). `copy`: the host's fact of its bytes
+/// ([`CopyHeld`]); `seating`: how the row's room is seated ([`crate::public_rooms::seating_of`]; `None` at a clear scope with no room), so that
+/// a private room's receipt is signed under the room's key; `held_under` and `files` as [`custody_for`] reads them.
+///
+/// In order: a row that waits on a row not held is [`ReceiptDue::Wait`] on it, whatever the copy. A row that is no row for the node still
+/// gets a `none` where it is withdrawn, taken down or lapsed and the node cut the bytes or holds no copy (it says so); otherwise
+/// [`ReceiptDue::Nothing`] with the route's word. A cut or missing copy is `none`. Bytes held and not verified are
+/// [`ReceiptDue::BytesUnverified`]. Bytes that verify are `here` where [`custody_for`] allows, else its wait. `blob.py`'s `receipt_due`.
+pub fn receipt_due<R: FileRow>(
+    b: &R,
+    files: &[&R],
+    held_under: HeldUnder<'_, R>,
+    copy: CopyHeld,
+    seating: Option<Seating>,
+    digest: &R::Digest,
+    rd: &Readings<'_, R>,
+) -> ReceiptDue<R::Id> {
+    let st = standing(b, rd);
+    if let Standing::Park(x) = st {
+        return ReceiptDue::Wait(Pending::Row(x));
+    }
+    let key = match (seating, b.room()) {
+        (Some(Seating::Private), Some(room)) => SignedUnder::RoomKey(room.clone()),
+        _ => SignedUnder::NodeKey,
+    };
+    let dropped = matches!(copy, CopyHeld::Cut | CopyHeld::NoCopy);
+    if let Standing::No(w) = st {
+        return if gone_word(w) && dropped { ReceiptDue::Sign(ReportState::None, key) } else { ReceiptDue::Nothing(w) };
+    }
+    if dropped {
+        return ReceiptDue::Sign(ReportState::None, key);
+    }
+    if copy == CopyHeld::Unverified {
+        return ReceiptDue::BytesUnverified;
+    }
+    match custody_for(b, held_under, files, digest, rd) {
+        Custody::Allowed => ReceiptDue::Sign(ReportState::Here, key),
+        Custody::Wait(x) => ReceiptDue::Wait(Pending::Row(x)),
+        Custody::NotForAudience => ReceiptDue::Wait(Pending::CustodyNotForAudience),
+        Custody::NeedsConsent => ReceiptDue::Wait(Pending::NeedsConsent),
+    }
+}
+
+/// What a host states of a held file row for [`pull_owed`]. The kernel decides none of them: the size is the row's `size`; the allow list is the
+/// owner's (`consent:replication`, `cohorts`, CC 6.1.5.3); the budget is a resource of the host.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PullFacts {
+    /// The file's whole size, the row's `size` member.
+    pub size: u64,
+    /// The node holds the bytes whole and they verify.
+    pub whole: bool,
+    /// The row's cohort is on the node's allow list (CC 6.1.5.3: a node a cohort is denied on pulls nothing for it).
+    pub allowed: bool,
+    /// The pull is within the node's own budget (CC 6.1.5.3: "within its own budget").
+    pub within_budget: bool,
+}
+
+/// Why no pull is owed: a final no.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum NotOwed {
+    /// A small file has no blob: its bytes are in its row (the text's token).
+    BytesInRow,
+    /// The row is no row for the node, with the route's word.
+    Route(&'static str),
+    /// The row's cohort is not on the node's allow list.
+    NotInAllowList,
+    /// The bytes are whole here.
+    BytesWhole,
+    /// The node dropped the bytes on purpose: its own `none` after its own `here` ([`held_none`]).
+    DroppedByNone,
+}
+
+impl NotOwed {
+    /// The answer's word in the model and the fixture.
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            NotOwed::BytesInRow => "bytes_in_row",
+            NotOwed::Route(w) => w,
+            NotOwed::NotInAllowList => "not_in_allow_list",
+            NotOwed::BytesWhole => "bytes_whole",
+            NotOwed::DroppedByNone => "dropped_by_none",
+        }
+    }
+}
+
+/// What a pull waits on: not a no.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum PullWait<I> {
+    /// A row not held yet: ask again when it lands.
+    Row(I),
+    /// The node is over its budget: ask again when the host's budget allows.
+    OverBudget,
+}
+
+/// The answer of [`pull_owed`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum Owed<I> {
+    /// The node owes the pull of the bytes.
+    Owed,
+    /// Not yet decided: a wait, never a no.
+    Wait(PullWait<I>),
+    /// No pull is owed: a final no.
+    Not(NotOwed),
+}
+
+/// WHETHER THIS NODE STILL OWES A PULL FOR HELD FILE ROW `b` (CC 3.1.3.3, CC 6.1.5.3: "every audience node holds the item, within its own
+/// budget"). In order: a small file is in its row ([`NotOwed::BytesInRow`]); the row stands for the node ([`copy::route`], `Party::Me`: a row
+/// not held is a wait, a row withdrawn, taken down, lapsed or of another audience a no); the cohort is on the allow list; the bytes are not
+/// whole; the node has not dropped them by its own `none` ([`held_none`]); the budget (a wait, never a no). `blob.py`'s `pull_owed`.
+pub fn pull_owed<R, C>(
+    b: &R,
+    custody: &[&C],
+    holders: &BTreeSet<R::Key>,
+    facts: &PullFacts,
+    rd: &Readings<'_, R>,
+) -> Owed<R::Id>
+where
+    R: FileRow,
+    C: CustodyRow<Id = R::Id, Key = R::Key, Digest = R::Digest>,
+{
+    if is_small(facts.size) && b.carries_bytes() {
+        return Owed::Not(NotOwed::BytesInRow);
+    }
+    match standing(b, rd) {
+        Standing::Park(x) => return Owed::Wait(PullWait::Row(x)),
+        Standing::No(w) => return Owed::Not(NotOwed::Route(w)),
+        Standing::Hold => {}
+    }
+    if !facts.allowed {
+        return Owed::Not(NotOwed::NotInAllowList);
+    }
+    if facts.whole {
+        return Owed::Not(NotOwed::BytesWhole);
+    }
+    if held_none(custody, b.digest(), holders, b.scope(), b.room()).is_some() {
+        return Owed::Not(NotOwed::DroppedByNone);
+    }
+    if !facts.within_budget {
+        return Owed::Wait(PullWait::OverBudget);
+    }
+    Owed::Owed
+}
+
+/// THE HELD FILE ROWS THIS NODE STILL OWES A PULL FOR: the ids of the rows [`pull_owed`] answers [`Owed::Owed`], ascending. `rows` are the held
+/// file rows with the host's facts of each. Rows that wait are not listed: ask again when they land.
+pub fn pulls_owed<'a, R, C>(
+    rows: &[(&'a R, PullFacts)],
+    custody: &[&C],
+    holders: &BTreeSet<R::Key>,
+    rd: &Readings<'_, R>,
+) -> Vec<&'a R::Id>
+where
+    R: FileRow,
+    C: CustodyRow<Id = R::Id, Key = R::Key, Digest = R::Digest>,
+{
+    let mut out: Vec<&'a R::Id> = rows
+        .iter()
+        .filter(|(b, f)| pull_owed(*b, custody, holders, f, rd) == Owed::Owed)
+        .map(|(b, _)| b.id())
+        .collect();
+    out.sort();
+    out
 }

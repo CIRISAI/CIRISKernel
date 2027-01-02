@@ -528,3 +528,158 @@ def cust(id, digest="d1", here=True, holder="me", scope="federation", room=None,
     return {"id": id, "digest": digest, "here": here, "holder": holder, "scope": scope, "room": room,
             "instant": instant, "withdrawn": withdrawn, "lapsed": lapsed, "family": "custody:ack", "signer": holder,
             "names": () if room is None else (room,), "named": ()}
+
+
+# ---------------------------------------------------------------------------------------------------------------------------------
+# FILE BYTES (FILE_BYTES.md; CC 3.1.3.3, CC 3.1.3.4, CC 6.1.5.3): what a file row carries, the receipt a node signs, the pulls it owes.
+# Planted breaks (MUT), each must change a case of check_file_bytes.py:
+#   rule_small_exclusive     a file of exactly 16,384 bytes is large (the bound is exclusive)
+#   rule_large_may_carry     a larger file may carry bytes
+#   rule_small_may_omit      a small file may omit them
+#   rule_length_unread       the length of `bytes` is not compared with `size`
+#   rule_digest_unread       the digest match is not read
+#   receipt_verify_unread    `here` is due before the bytes verify
+#   receipt_custody_unread   `here` is due whatever custody says
+#   receipt_none_unread      a cut or missing copy signs no `none` (it waits)
+#   receipt_gone_here        a row withdrawn, taken down or lapsed is signed `here`
+#   receipt_gone_no_none     a row withdrawn, taken down or lapsed signs no `none`
+#   receipt_park_unread      a row that waits on a row not held is read as held
+#   receipt_room_key_unread  a private room's receipt is signed under the node key
+#   receipt_clear_room_key   a clear scope's receipt is signed under a room key
+#   pull_in_row_unread       a small file is owed
+#   pull_route_unread        a row withdrawn, taken down, lapsed or not for the node is owed
+#   pull_park_is_no          a row not held is a final no
+#   pull_allow_unread        the allow list is not read
+#   pull_whole_unread        bytes held whole are owed again
+#   pull_none_unread         the node's own drop is not read
+#   pull_budget_unread       the budget is not read
+#   pull_budget_is_no        a row over the budget is a final no
+#   none_no_prior_here       a `none` with no `here` before it drops the pull
+#   none_later_here_ignored  a `here` after the `none` does not lift the drop
+#   none_withdrawn_counts    a withdrawn `none` drops
+#   none_other_holder        a `none` under a key the node does not hold under drops
+#   none_other_scope         a `none` at another scope or room drops
+#   none_equal_here_wins     on an equal instant the `here` wins over the `none`
+# ---------------------------------------------------------------------------------------------------------------------------------
+SMALL_FILE_MAX = 16384   # CC 3.1.3.4: a file of at most this size carries its bytes in its row
+
+
+def is_small(size):
+    """A file of at most 16,384 bytes (CC 3.1.3.4). The one function every gate reads. MUTATION rule_small_exclusive."""
+    return size < SMALL_FILE_MAX if "rule_small_exclusive" in MUT else size <= SMALL_FILE_MAX
+
+
+REFUSED_PAYLOAD = "edition2_payload_invalid"
+
+
+def carries_bytes_rule(size, bytes_):
+    """DOES A FILE ROW CARRY ITS BYTES RIGHTLY (CC 3.1.3.4). `bytes_`: None (the row has no `bytes` member) or {"len": the member's length,
+    "matches": its SHA-256 equals the digest (the host's fact)}. -> ("ok",) | ("refused", "edition2_payload_invalid")."""
+    small = is_small(size)
+    if bytes_ is None:
+        return ("refused", REFUSED_PAYLOAD) if small and "rule_small_may_omit" not in MUT else ("ok",)
+    if not small and "rule_large_may_carry" not in MUT:
+        return ("refused", REFUSED_PAYLOAD)
+    if bytes_["len"] != size and "rule_length_unread" not in MUT:
+        return ("refused", REFUSED_PAYLOAD)
+    if not bytes_["matches"] and "rule_digest_unread" not in MUT:
+        return ("refused", REFUSED_PAYLOAD)
+    return ("ok",)
+
+
+def held_none(custody, digest, holders, scope, room):
+    """The least id of the node's own `none` that DROPS the bytes, or None (CC 3.1.3.3: "It signs `none` when it cuts the bytes"): a `none` not
+    withdrawn, under one of the holding keys, for the digest at the scope and room, that ends an earlier `here` of the same holder (the `here`
+    at an instant not after it; equal: the `none` wins, as in `held_here`) and is not lifted by a `here` of the same holder at a later
+    instant. A `none` with no `here` before it is "node responsive, no copy" and drops nothing (as built; the text does not say)."""
+    def at(c):
+        return c["digest"] == digest and (("none_other_scope" in MUT) or (c["scope"] == scope and c["room"] == room))
+    mine = [c for c in custody if at(c) and (c["holder"] in holders or "none_other_holder" in MUT)
+            and (not c["withdrawn"] or (not c["here"] and "none_withdrawn_counts" in MUT))]
+    ok = []
+    for n in mine:
+        if n["here"]:
+            continue
+        hs = [c for c in mine if c["here"] and c["holder"] == n["holder"]]
+        before = any(h["instant"] < n["instant"] or (h["instant"] == n["instant"] and "none_equal_here_wins" not in MUT) for h in hs)
+        later = any(h["instant"] > n["instant"] for h in hs) and "none_later_here_ignored" not in MUT
+        if (before or "none_no_prior_here" in MUT) and not later:
+            ok.append(n["id"])
+    return min(ok) if ok else None
+
+
+NO_COPY, UNVERIFIED, VERIFIED, CUT = "no_copy", "unverified", "verified", "cut"
+GONE_WORDS = ("withdrawn", "taken_down", "lapsed")
+
+
+def _standing(b, W):
+    """The route of row b for this node, as the receive gate asks it (`copy_row.route`, party me): ("park", row) | ("hold",) | ("no", word)."""
+    o = CP.route(b, "me", CP.link(), W, named=True, declared=True)[0]
+    if o.startswith("park:") and "receipt_park_unread" not in MUT:
+        return ("park", o.split(":", 1)[1])
+    if o.startswith("hold") or o.startswith("park:"):
+        return ("hold",)
+    return ("no", _word(o))
+
+
+def receipt_due(b, files, held_under, copy, seating, digest, W):
+    """WHICH RECEIPT THIS NODE SIGNS FOR A HELD FILE ROW B (CC 3.1.3.3). `copy`: NO_COPY, UNVERIFIED (bytes held, the digest not yet checked),
+    VERIFIED or CUT (the host's facts). `seating`: None (a clear scope) or "private" (a private room: `public_rooms.seating_of`).
+    -> ("sign", "here" | "none", ("node_key",) | ("room_key", room)) | ("wait", word[, row]) | ("nothing", word).
+    1 b waits on a row not held: ("wait", "wait_row", row). 2 b is no row for this node: `none` is still due for a row withdrawn, taken
+    down or lapsed where the bytes are cut or there is no copy; else ("nothing", the route's word). 3 cut or no copy: `none`. 4 unverified: ("wait",
+    "bytes_unverified"). 5 verified: `custody_for`: allowed -> `here`; a wait on a row -> ("wait", "wait_row", row); `custody_not_for_audience`; `needs_consent`.
+    The key: the room's in a private room (b has a room), else the node's."""
+    st = _standing(b, W)
+    if st[0] == "park":
+        return ("wait", "wait_row", st[1])
+    key = ("room_key", b["room"]) if (seating == "private" and b.get("room") is not None and "receipt_room_key_unread" not in MUT) \
+        else (("room_key", b["room"]) if "receipt_clear_room_key" in MUT and b.get("room") is not None else ("node_key",))
+    dropped = copy in (CUT, NO_COPY)
+    if st[0] == "no":
+        if st[1] in GONE_WORDS and dropped and "receipt_gone_no_none" not in MUT:
+            return ("sign", "none", key)
+        if st[1] in GONE_WORDS and "receipt_gone_here" in MUT and copy == VERIFIED:
+            return ("sign", "here", key)
+        return ("nothing", st[1])
+    if dropped:
+        return ("wait", "bytes_unverified") if "receipt_none_unread" in MUT else ("sign", "none", key)
+    if copy == UNVERIFIED and "receipt_verify_unread" not in MUT:
+        return ("wait", "bytes_unverified")
+    if "receipt_custody_unread" in MUT:
+        return ("sign", "here", key)
+    c = custody_for(b, held_under, files, digest, W)
+    if c[0] == "allowed":
+        return ("sign", "here", key)
+    if c[0] == "wait":
+        return ("wait", "wait_row", c[1])
+    return ("wait", "custody_not_for_audience" if c[0] == "not_for_audience" else "needs_consent")
+
+
+def pull_owed(b, custody, holders, facts, digest, W):
+    """WHETHER THIS NODE STILL OWES A PULL FOR HELD FILE ROW B (CC 3.1.3.3, CC 6.1.5.3). `facts`: {"size": the row's size, "whole": the bytes
+    are held whole and verified, "allowed": the cohort is on the node's allow list, "budget": the row is within the node's budget} (the host's).
+    -> ("owed",) | ("wait", "wait_row", row) | ("wait", "over_budget") | ("not_owed", word), word one of bytes_in_row, withdrawn, taken_down, lapsed,
+    not_audience, unplaced, not_in_allow_list, bytes_whole, dropped_by_none. In order: a small file is in its row; the row stands (route, party me);
+    the allow list; the bytes are not whole; the node has not dropped them by its own `none`; the budget."""
+    if is_small(facts["size"]) and b.get("carries_bytes", True) and "pull_in_row_unread" not in MUT:
+        return ("not_owed", "bytes_in_row")
+    st = _standing(b, W)
+    if st[0] == "park":
+        return ("not_owed", "wait_row") if "pull_park_is_no" in MUT else ("wait", "wait_row", st[1])
+    if st[0] == "no" and "pull_route_unread" not in MUT:
+        return ("not_owed", st[1])
+    if not facts["allowed"] and "pull_allow_unread" not in MUT:
+        return ("not_owed", "not_in_allow_list")
+    if facts["whole"] and "pull_whole_unread" not in MUT:
+        return ("not_owed", "bytes_whole")
+    if "pull_none_unread" not in MUT and held_none(custody, digest, holders, b["scope"], b["room"]) is not None:
+        return ("not_owed", "dropped_by_none")
+    if not facts["budget"] and "pull_budget_unread" not in MUT:
+        return ("not_owed", "over_budget") if "pull_budget_is_no" in MUT else ("wait", "over_budget")
+    return ("owed",)
+
+
+def pulls_owed(rows, custody, holders, W):
+    """THE HELD FILE ROWS THIS NODE STILL OWES A PULL FOR: the ids of the rows `pull_owed` answers owed, ascending. `rows`: [(row, facts)]."""
+    return sorted(b["id"] for b, f in rows if pull_owed(b, custody, holders, f, b["digest"], W) == ("owed",))

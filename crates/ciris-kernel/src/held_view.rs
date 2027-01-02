@@ -133,6 +133,19 @@ pub enum CheckpointError<I> {
     Differs(I),
 }
 
+impl<I> CheckpointError<I> {
+    /// The reason's token: the crate's own words; a checkpoint is the crate's own bytes, the text has no token for it.
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            CheckpointError::Version(_) => "version",
+            CheckpointError::NotCanonical => "not_canonical",
+            CheckpointError::Truncated => "truncated",
+            CheckpointError::Missing(_) => "missing",
+            CheckpointError::Differs(_) => "differs",
+        }
+    }
+}
+
 impl<I> From<DecodeError> for CheckpointError<I> {
     fn from(e: DecodeError) -> Self {
         match e {

@@ -4,6 +4,7 @@
 //! that decides under each record, or why it counts for nobody), with the rows as listed and in reverse; then
 //! what a row that is not held does, and two re-bindings of one binding.
 
+#![allow(deprecated)] // the string twins are held to the same answers as the typed ones: one reading, two shapes
 use crate::common;
 use ciris_kernel::conferral::{Refused, Role, Standing, Who, DEPUTY_DEPTH};
 use ciris_kernel::standing::{answers, detail, Answer, Kind, OnBehalf, StandingRow};
