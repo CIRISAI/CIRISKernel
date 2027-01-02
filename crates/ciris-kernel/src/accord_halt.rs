@@ -89,10 +89,31 @@ pub enum HaltState {
     Resumed,
 }
 
+/// Why an admitted unit's effect is refused while a halt is latched ([`HaltState::admission_why`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AdmissionWhy {
+    /// `admission_halted`: the halt is latched, so the effect of an admitted unit is refused (CC 2.7.11).
+    Halted,
+}
+
+impl AdmissionWhy {
+    /// The token.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            AdmissionWhy::Halted => "admission_halted",
+        }
+    }
+}
+
 impl HaltState {
-    /// The agents are paused by it.
+    /// The agents are paused by it. One reading: [`HaltState::admission_why`].
     pub fn pauses(self) -> bool {
-        matches!(self, HaltState::ToLatch | HaltState::Stands(_))
+        self.admission_why().is_some()
+    }
+
+    /// The reason an admitted unit's effect is refused by this halt: `admission_halted` where it latches now or stands, else none.
+    pub fn admission_why(self) -> Option<AdmissionWhy> {
+        matches!(self, HaltState::ToLatch | HaltState::Stands(_)).then_some(AdmissionWhy::Halted)
     }
 }
 

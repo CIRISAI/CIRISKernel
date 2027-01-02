@@ -329,6 +329,7 @@ GROUP_CHECKS = {
     "offered_again.json": ['check_offered_again'],
     "row_shape.json": ['check_row_shape'],
     "session.json": ['check_session'],
+    "token_reasons.json": ['check_token_reasons'],
     "route_row.json": ['check_route_row'],
     "route_row_worlds.json": ['check_route_row'],
     "amendment_worlds.json": ['check_amendment'],
@@ -2524,6 +2525,8 @@ def main():
     dump("row_shape.json", under("row_shape.json", lambda: RSC.fixture()), out)
     import check_session as SSC
     dump("session.json", under("session.json", lambda: SSC.fixture()), out)
+    import check_token_reasons as TRC
+    dump("token_reasons.json", under("token_reasons.json", lambda: TRC.fixture()), out)
     import check_route_row as RRC
     import route_row as RRM
     dump("route_row.json", under("route_row.json", lambda: RRM.fixture()), out)

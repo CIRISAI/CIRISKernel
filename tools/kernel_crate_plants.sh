@@ -139,7 +139,7 @@ plant "a cut at an older head is not read"              src/head.rs 'self.counts
 plant "one say unread on a cut at an older head"       src/head.rs 'let rc = if self.say { self.say_receipts(a) } else { BTreeMap::new() };' 'let rc: BTreeMap<K, Vec<I>> = BTreeMap::new();'
 plant "a cut at a concurrent head reaches the act"     src/head.rs 'if !self.later(&act.head, &c.head) || !self.conc(&c.id, a) {' 'if c.head == act.head || !self.conc(&c.id, a) {'
 plant "a key's end read inclusively"                   src/lib.rs 'until.is_none_or(|u| *t < u)' 'until.is_none_or(|u| *t <= u)'
-plant "a record whose end is its own instant is kept"    src/key_end.rs 'x.from >= u || u - x.from > ceil' 'x.from > u || u - x.from > ceil'
+plant "a record whose end is its own instant is kept"    src/key_end.rs 'if x.from >= u {' 'if x.from > u {'
 plant "route: a row known to be older is asked for what lies below it" src/route.rs 'match past.in_past(u.id(), v.id()) {' 'match past.in_past(u.id(), v.id()) { Err(i) => Err(i),'
 plant "route: a binding without the key's own statement is read"         src/route.rs '&& r.voices().contains(key) && r.of() == Some(key)' '&& r.of() == Some(key)'
 plant "route: only the signer's statement is read (Q4)"                  src/route.rs 'r.voices().contains(key) && r.of()' 'r.signer() == key && r.of()'
@@ -4235,6 +4235,15 @@ plant "file bytes: a row over the budget is a final no" src/blob.rs 'return Owed
 plant "file bytes: the list of pulls owed is not sorted" src/blob.rs 'out.sort();' ''
 plant "file bytes: the list of pulls owed lists a row that is not owed" src/blob.rs '== Owed::Owed)' '!= Owed::Not(NotOwed::BytesInRow))'
 
+# the reasons of the yes-or-no functions, as the text's tokens (tests/token_reasons.rs)
+plant "key record: an end at the start is named out of window" src/key_end.rs 'return Err(WellFormedWhy::EndNotAfterStart);' 'return Err(WellFormedWhy::OutOfWindow);'
+plant "key record: a rotation without the old key's signature is named out of window" src/key_end.rs 'return Err(WellFormedWhy::SignatureMissing);' 'return Err(WellFormedWhy::OutOfWindow);'
+plant "key record: the token of the window is another word" src/key_end.rs 'WellFormedWhy::OutOfWindow => "key_record_out_of_window",' 'WellFormedWhy::OutOfWindow => "end_not_after_start",'
+plant "key record: an end omitted where required stands" src/key_end.rs 'if x.end == EndRule::Required {' 'if false {'
+plant "key record: an end over the ceiling stands" src/key_end.rs 'if u - x.from > ceil {' 'if false {'
+plant "accord halt: a standing halt does not refuse an admitted unit's effect" src/accord_halt.rs 'matches!(self, HaltState::ToLatch | HaltState::Stands(_)).then_some(AdmissionWhy::Halted)' 'matches!(self, HaltState::ToLatch).then_some(AdmissionWhy::Halted)'
+plant "accord halt: the token of the halt is another word" src/accord_halt.rs 'AdmissionWhy::Halted => "admission_halted",' 'AdmissionWhy::Halted => "halted",'
+
 if [ "$n" -eq 1 ]; then
   echo "ciris-kernel plants: $caught of $total caught"
 else
@@ -4302,3 +4311,4 @@ plant "link: a key record waits on its own key's records (self_record_cycle)" sr
             }' '            if false {
                 continue;
             }'
+

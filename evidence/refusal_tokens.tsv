@@ -30,7 +30,7 @@ admission_capability_not_admitted	refusal	2.7.11	kernel	missing
 admission_capability_not_held	refusal	2.7.11	kernel	missing		
 admission_capability_unknown	refusal	2.7.11	kernel	missing		
 admission_count_unmet	hold	2.7.11	kernel	missing		
-admission_halted	refusal	2.7.11	kernel	missing		
+admission_halted	refusal	2.7.11	kernel	accord_halt::AdmissionWhy::Halted	causal_kernel/accord_halt.py:96:admission_why; causal_kernel/check_token_reasons.py:46:rec	
 admission_issuer_not_person	refusal	2.7.11	kernel	missing		
 admission_issuer_not_reached	concludes_nothing	2.7.11	kernel	missing		
 admission_lease_out_of_window	refusal	2.7.11	kernel	missing		
@@ -249,7 +249,7 @@ key_grant_recipient_not_seat	concludes_nothing	3.3.2	kernel	string key_grant::RE
 key_grant_signer_not_sealer	concludes_nothing	3.3.2	kernel	string key_grant::SIGNER_NOT_SEALER	causal_kernel/key_grant.py:43	
 key_record_bad_attestation_evidence	refusal	4.2.2.1	kernel	missing		
 key_record_bad_pq_custody	refusal	4.2.2.1	kernel	missing		
-key_record_out_of_window	refusal	2.4.1.1	kernel	missing		
+key_record_out_of_window	refusal	2.4.1.1	kernel	key_end::WellFormedWhy::OutOfWindow	causal_kernel/key_end.py:87:WF_WHY; causal_kernel/check_token_reasons.py:29:rec	
 key_revocation_no_standing	concludes_nothing	2.4.1.1	kernel	untyped signers::may_sign		signers::Answer is typed now, but its NotTheSigner serves `not_the_signer` for every family; the text's word is for the revocation family only (CC 2.4.1.1)
 kid_not_of_iss	refusal	2.6.1.7	kernel	seat::StatementVoice::KidNotOfIss	causal_kernel/seat.py:6599:statement_voice; causal_kernel/check_key_person.py:1810:author_answer; causal_kernel/check_key_person.py:2478:_ra_cases	
 leaf_vouch_absent	refusal	5.1	kernel	missing		
