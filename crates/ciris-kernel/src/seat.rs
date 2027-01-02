@@ -9869,8 +9869,10 @@ pub fn statement_voice_at<R: SeatRow, S: CutSpec<R>>(
     Some(Persons::over(&rows, law, spec, None, kv_of::<R, _>(spec)).statement_voice(kid, iss, own_row))
 }
 
-/// The voice key `k` speaks as over the concluded rows in row `at`'s own causal past, the row included, with no end of the key from outside it.
-/// `None` for a key of two persons and for one that revoked itself there. The reference is `seat.voice_at`.
+/// The person key `k` signs row `at` as, over the concluded rows in the row's own causal past, the row included, with no end of the key from outside
+/// it: what [`signs_on`] answers, the one answer to who signed a row (held to the row's room, so a key the room seated as a machine is nobody's
+/// device there). `None` where `k` signs as itself alone or as nobody (a first key, a machine's key, a key of two persons, one that revoked itself
+/// there). The reference is `seat.voice_at`.
 pub(crate) fn voice_in_past<R: SeatRow, S: CutSpec<R>>(
     c: &Concluded<'_, R>,
     at: usize,
@@ -9879,7 +9881,7 @@ pub(crate) fn voice_in_past<R: SeatRow, S: CutSpec<R>>(
     k: &R::Key,
 ) -> Option<R::Key> {
     let rows: Vec<&R> = c.cs().iter().copied().filter(|&q| q == at || c.g.in_past(q, at)).map(|q| c.g.row(q)).collect();
-    Persons::over(&rows, law, spec, None, kv_of::<R, _>(spec)).voice(k)
+    signs_on(&rows, law, spec, c.g.row(at), k).into_iter().find(|p| p != k)
 }
 
 /// The person key `k` is at row `at` of `c`, as a function of rows (ruled on CIRISConstitution#224), with no
