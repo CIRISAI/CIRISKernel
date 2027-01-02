@@ -41,3 +41,8 @@ the plants that name it (`first_records_by_name`) are caught, so it did not have
 
 - The commented-out plant at line 1799 of `tools/kernel_crate_plants.sh` was run with the comment taken off in a private copy only.
 - The whole plants list was not run; only the breaks named above.
+
+## CIRISKernel#242 (the rows read with a row's heads: one function)
+
+- `rows at heads: the fold at tips reads no window row` (`HeadsRule::TIP`, in_scope read as false): no public answer differs, so no test can catch it. A window row reaches a tip's line only to close a duty seat; `Seats::holders` intersects the fold with the seats of the whole set, which reads the closure, and a member seat is closed by no window row (`SEAT_END.md` R5).
+- `place: the seats at a window's heads read only the first record a row names (first_records_by_name)`, put back as a plant of `read_with_heads` for `rows_at_heads`: NOT CAUGHT by the whole suite, as at 0.18.0. It shows only where the heads' own past holds a first record that says `node` or `agent` while another first record of the list is among the rows; no case of the models builds that world yet.

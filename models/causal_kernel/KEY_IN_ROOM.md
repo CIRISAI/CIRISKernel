@@ -343,6 +343,8 @@ source; "rule" marks a difference the text or a ruling states, "drift" a copy th
 | crate `rows_at_heads` | the heads' pasts | yes | every one among the rows given | yes | yes | **no: drift** | **no: drift** | `seats_in_scopes_with`, the machine seat (`machine_seated_keys`) |
 | crate `Seats::tip_ids` | the tip's past, the head-map alias | no (the model's `_tip_rows` reads none: rule) | none (rule: a tip's line) | yes | only for a list's own change (rule, as the model) | **no: drift** (the model adds them) | no | the fold at tips (`tips_fold`) |
 
-So the drifts found by reading are three: the window rows are missing from `removal_in_force`, `rows_at_heads` and `tip_ids`, and `rows_at_heads` reads no void change apart. Not yet done: a case in the model for
-each (the smallest rows where the copy answers differently), the one crate function, its guard and its plants. Each case has to be run through the crate before any of the three is called a finding.
-
+**What was done (CIRISKernel#242).** The three window-row drifts are mended: the crate has ONE function for which rows are read with a row's heads, `seat::read_with_heads` with `HeadsRule::{SEATS_AT, REMOVAL, TIP}` for the
+classes that differ by rule (first records, withdrawals, answers), and the four places ask it (`members_at_all`, `rows_at_heads`, `removal_in_force`, `Seats::tip_ids`). The void-change drift of `rows_at_heads` cannot differ:
+its callers (`machine_seated_keys`, `seats_in_scopes_with`) build no reading in which a change is void. No public answer was found to differ in a released version: in every world tried the window row reaches the answer
+the same way, because the whole-set reading (`Seats::build` over every concluded row) closes the seat either way, and a tip's window row reaches only a duty seat, which the whole set has closed. The cases that pin the window rows
+in a lone act's past are `check_duty_seat_device.py` `RAW`. `check_one_reading.py` and `tests/one_reading.rs` fail where other code collects the window rows or the acceptances at heads by hand.

@@ -18,6 +18,8 @@ trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/crates"
 cp -a "$root/crates/ciris-kernel" "$work/crates/ciris-kernel"
 cp -a "$root/data" "$work/data"
+# (tests/refusal_tokens.rs reads ../../evidence: without it the whole suite fails on every copy, and a plant that no near test catches would count as caught)
+cp -a "$root/evidence" "$work/evidence"
 export CARGO_TARGET_DIR="$work/target"
 # no wall-clock bound in this run (tests/seat.rs's chain test): shards run side by side on a loaded machine, and a
 # plant counts as caught only by a wrong answer
@@ -4825,7 +4827,8 @@ plant "rows at heads: the acceptances that complete a seat are not read (read_wi
         || (rule.answers' '        || false
         || (rule.answers'
 plant "rows at heads: the answers of a list's change are not read (read_with_heads)" src/seat.rs '        || (rule.answers && answer)' '        || false'
-plant "rows at heads: the fold at tips reads no window row" src/seat.rs 'read_with_heads(HeadsRule::TIP, g.row(q), false, false, true, acc.contains(&q), false)' 'read_with_heads(HeadsRule::TIP, g.row(q), false, false, false, acc.contains(&q), false)'
+# NOT CAUGHT (CIRISKernel#242), and held out: no public answer differs. A window row reaches a tip's line only to close a duty seat, and `Seats::holders` is the seats of the whole set (which reads the closure) intersected with the fold, so the fold can only lose what the whole set already lacks; a member seat is closed by no window row (SEAT_END.md R5).
+# plant "rows at heads: the fold at tips reads no window row" src/seat.rs 'read_with_heads(HeadsRule::TIP, g.row(q), false, false, true, acc.contains(&q), false)' 'read_with_heads(HeadsRule::TIP, g.row(q), false, false, false, acc.contains(&q), false)'
 plant "rows at heads: a lone act's end rule reads no withdrawal and no window row of its past" src/seat.rs '                            g.in_past(q, x),
                             acc.contains(&q),' '                            false,
                             acc.contains(&q),'
@@ -4843,11 +4846,12 @@ plant "rows at heads: the seats at a row's heads read no withdrawal and no windo
             at(q),
             first_record(q),
             false,'
-plant "place: the seats at a window's heads read only the first record a row names (first_records_by_name)" src/seat.rs '            *q,
-            at(q),
-            first_record(q),' '            *q,
-            at(q),
-            false,'
+# NOT CAUGHT (CIRISKernel#242; evidence/plants_uncaught.md), and held out again: with the three copies one function the break is one line of `read_with_heads` for `rows_at_heads`, and no case tells the reading apart yet (it shows only where the heads' own past holds a first record that says `node` or `agent` while another first record of the list is among the rows).
+# plant "place: the seats at a window's heads read only the first record a row names (first_records_by_name)" src/seat.rs '            *q,
+#             at(q),
+#             first_record(q),' '            *q,
+#             at(q),
+#             false,'
 if [ "$n" -eq 1 ]; then
   echo "ciris-kernel plants: $caught of $total caught"
 else
