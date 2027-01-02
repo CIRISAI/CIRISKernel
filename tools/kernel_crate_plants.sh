@@ -2258,6 +2258,20 @@ plant "signers: an ownership delegation with another purpose is admitted" src/si
 plant "signers: a root grant with no cohort_scope is admitted" src/signers.rs '            None => return Err(ShapeRefusal::GrantUnplaced),' '            None => {}'
 plant "signers: a root grant at another scope than federation is admitted" src/signers.rs '            Some(_) => return Err(ShapeRefusal::GrantNotFederation),' '            Some(_) => {}'
 plant "signers: the bound of a location proof is nine" src/signers.rs 'pub const LOCATION_PROOF_MAX_RESOLUTION: u64 = 7;' 'pub const LOCATION_PROOF_MAX_RESOLUTION: u64 = 9;'
+# which occurrence holds a session (tests/session.rs, session.json)
+plant "session: a row about another occurrence folds" src/session.rs '    if !r.has_key_members() || r.subject() != r.signer() {' '    if !r.has_key_members() {'
+plant "session: a lease of any length folds" src/session.rs '    if at >= until || until - at > SESSION_CLAIM_MAX_MS {' '    if false {'
+plant "session: a lease of exactly a day is refused" src/session.rs '    if at >= until || until - at > SESSION_CLAIM_MAX_MS {' '    if at >= until || until - at >= SESSION_CLAIM_MAX_MS {'
+plant "session: a claim that does not run forward folds" src/session.rs '    if at >= until || until - at > SESSION_CLAIM_MAX_MS {' '    if until - at > SESSION_CLAIM_MAX_MS {'
+plant "session: a renewal of a row that concluded nothing folds" src/session.rs '        Fold::Nothing(_) => return bad,' '        Fold::Nothing(_) => {}'
+plant "session: a renewal by another key keeps the place" src/session.rs '    if r.signer() != old.signer() || at >= old_until || held != want {' '    if at >= old_until || held != want {'
+plant "session: a renewal after the superseded claim ended keeps the place" src/session.rs '    if r.signer() != old.signer() || at >= old_until || held != want {' '    if r.signer() != old.signer() || held != want {'
+plant "session: a held_since that is not the claim's place keeps it" src/session.rs '    if r.signer() != old.signer() || at >= old_until || held != want {' '    if r.signer() != old.signer() || at >= old_until {'
+plant "session: a renewal of a row not held is read as a fresh claim" src/session.rs '    let Some(old) = by.get(sup).copied() else { return Fold::Wait(sup.clone()) };' '    let Some(old) = by.get(sup).copied() else { return Fold::Concludes(at) };'
+plant "session: the horizon of a claim is not read" src/session.rs '        if now >= until || r.claimed_at() > now {' '        if r.claimed_at() > now {'
+plant "session: a claim not yet begun holds" src/session.rs '        if now >= until || r.claimed_at() > now {' '        if now >= until {'
+plant "session: a superseded claim stays live after its successor begins" src/session.rs '        let ended = concluded.iter().any(|(s, _)| s.supersedes() == Some(r.id()) && now >= s.claimed_at());' '        let ended = false;'
+plant "session: the highest key wins a tie of places" src/session.rs '            Some((p, b)) => (place, r.signer()) < (p, b.signer()),' '            Some((p, b)) => place < p || (place == p && r.signer() > b.signer()),'
 
 # 0.6.11: the MLS Commit readings (tests/mls_commit.rs)
 plant "mls commit: a Commit stands without realising a removal concluded in its head's past" src/mls.rs '.map(|at| tree.iter().all(|k| at.contains(k)))' '.map(|_| tree.iter().all(|_| true))'

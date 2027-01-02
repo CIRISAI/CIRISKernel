@@ -158,6 +158,8 @@ Sources (all under models/):
     row_shape causal_kernel/check_row_shape.py: one row's shape by family (CC 2.6.6.1, CC 3.3.3, CC 3.4.5, CC 2.4.1.2;
               ROW_SHAPE.md): a location proof, a capacity score, the ownership family and a root's grant. tests/signers.rs
               replays it through signers::{location_door, score_door, ownership_door}.
+    session   causal_kernel/check_session.py: which occurrence holds a session (CC 3.1.3.1; SESSION_HOLDER.md): its case
+              table, each read in both orders of the claims. tests/session.rs replays it through session::holder.
     route_row causal_kernel/route_row.py: the route row in force for a node key (CC 3.3.6.2, CC 5.3.4): its case
               table, and (route_row_worlds) every history of up to three rows check_route_row.py builds.
               tests/route.rs replays both through route::in_force.
@@ -311,6 +313,7 @@ GROUP_CHECKS = {
     "erasure.json": ['check_erasure'],
     "offered_again.json": ['check_offered_again'],
     "row_shape.json": ['check_row_shape'],
+    "session.json": ['check_session'],
     "route_row.json": ['check_route_row'],
     "route_row_worlds.json": ['check_route_row'],
     "amendment_worlds.json": ['check_amendment'],
@@ -2504,6 +2507,8 @@ def main():
     dump("offered_again.json", under("offered_again.json", lambda: OAC.fixture()), out)
     import check_row_shape as RSC
     dump("row_shape.json", under("row_shape.json", lambda: RSC.fixture()), out)
+    import check_session as SSC
+    dump("session.json", under("session.json", lambda: SSC.fixture()), out)
     import check_route_row as RRC
     import route_row as RRM
     dump("route_row.json", under("route_row.json", lambda: RRM.fixture()), out)

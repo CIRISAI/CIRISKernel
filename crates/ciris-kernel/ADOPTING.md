@@ -3122,3 +3122,18 @@ crate's own name except `text_token()`, which gives the text's. Rules: `models/c
   takes `delegates_to`, `supersedes` and `withdraws` only; `owner_binding` is the purpose of that family alone, and its
   `delegates_to` rows carry it; a grant of dimension `trust:confers:v1` states `cohort_scope` `federation`.
 - A host that serves `edition2_payload_invalid` for these today may keep the token and ask the door for the reason.
+
+## Which occurrence holds a session (`session::holder`): what a host hands in and asks
+
+Key the `session:*` rows by `(community_id, session_id)` and ask, of one key's rows and `now` (milliseconds),
+`session::holder(&rows, now)`: `Holder::Holder { key, claim, place }`, `Holder::Unclaimed` (nobody acts; there is no weak
+claim) or `Holder::Waits(ids)` (a renewal names a row not held). Rules: `models/causal_kernel/SESSION_HOLDER.md`.
+
+- **Implement `SessionRow`** over the row: its id, the signer (the claiming occurrence), the occurrence it is about
+  (`attested_key_id`), whether it states `community_id`, `session_id` and `claimed_at`, `claimed_at`, `valid_until`,
+  `held_since` and the row it supersedes. The lease bound (86,400 s), the renewal's place and the order of claims are the
+  kernel's: a host reads none of them.
+- **A row that is no claim** (a missing member, no `valid_until`, another occurrence's, a lease out of the window) is in the
+  answer's favour of no one; `session::folded` says which and why (`session_claim_out_of_window`,
+  `session_renewal_mismatch`, for the door that refuses the row at admission).
+- **Not here:** when to claim or renew, what a store keeps of a dropped claim, and the clock rule at the emitter's door.
