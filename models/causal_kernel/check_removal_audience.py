@@ -301,6 +301,75 @@ def check_named_within():
     return problems
 
 
+# A WITHDRAWAL GOES WHERE ITS TARGET WENT (CC 2.4.1.1; issue #181): a request in a private room to take key d off a voice's list names d and was placed
+# while d was a member at its head; its withdrawal may name d too (what its target names, as the target was placed), whether d left the roster by
+# another request before or after the withdrawal, and it is owed to everyone the request is owed to, d and its node among them. The roster as it
+# stands is {a, b, c}; `heads` is the members at each row's own head. Each world is read in every arrival order of its rows.
+R1NOW = {"r1": frozenset({"a", "b", "c"})}
+WREQ = row("rq", "identity:occurrence_revocation", "community", signer="a", room="r1", named=["d"], kind="unseat", obj="S", to=("d",), removal_target="d")
+WREQ2 = row("rq2", "identity:occurrence_revocation", "community", signer="a", room="r1", named=["x"], kind="unseat", obj="S", to=("x",), removal_target="x")
+WANS = row("wa", "objection:raised", "community", signer="d", room="r1", names=["rq"], named=["d"])
+AD = ("a", "b", "c", "d", "dn")           # the request's audience: the roster, the key it names and its node
+H4, H3 = ["a", "b", "c", "d"], ["a", "b", "c"]
+
+
+def wd(i, names, named, signer="a"):
+    return row(i, "chat:general", "community", signer=signer, room="r1", names=names, named=named, kind="withdraw")
+
+
+# (name, rows, {row id: its head's members}, {row id: the answer: its audience, or ("refused", token)})
+WITHDRAWAL_CASES = [
+    ("the withdrawal of the request, its head still holding d (d leaves by another request later): placed, owed to d and its node",
+     [WREQ, wd("w", ["rq"], ["d"])], {"rq": H4, "w": H4}, {"rq": AD, "w": AD}),
+    ("the same, its head after d left by another request: placed all the same, owed to d and its node (the fault)",
+     [WREQ, wd("w", ["rq"], ["d"])], {"rq": H4, "w": H3}, {"rq": AD, "w": AD}),
+    ("a reader that fetches the history later sees the roster without d and the withdrawal's head without d: the same",
+     [WREQ, wd("w", ["rq"], ["d"], signer="b")], {"rq": H4, "w": H3}, {"w": AD}),
+    ("the withdrawal names a key its target does not name, and that is off the roster at its head: refused",
+     [WREQ, wd("w", ["rq"], ["d", "e"])], {"rq": H4, "w": H3}, {"rq": AD, "w": ("refused", "named_outside_audience")}),
+    ("a withdrawal of the request that names nothing: placed, owed to d and its node too",
+     [WREQ, wd("w", ["rq"], [])], {"rq": H4, "w": H3}, {"w": AD}),
+    ("the withdrawal of an answer over the request, unchanged where it names nothing: owed to all the request is owed to",
+     [WREQ, WANS, wd("w", ["wa"], [])], {"rq": H4, "wa": H4, "w": H3}, {"w": AD}),
+    ("the withdrawal of an answer that names d, d off the roster at its head: what the answer names, placed",
+     [WREQ, WANS, wd("w", ["wa"], ["d"])], {"rq": H4, "wa": H4, "w": H3}, {"w": AD}),
+    ("a target that was itself refused: the withdrawal names nothing of it, and nothing is owed (refused)",
+     [WREQ2, wd("w", ["rq2"], ["x"])], {"rq2": H3, "w": H3}, {"rq2": ("refused", "named_outside_audience"), "w": ("refused", "named_outside_audience")}),
+    ("a row that is no withdrawal, naming the request and d after d left: refused",
+     [WREQ, row("rx", "chat:general", "community", signer="a", room="r1", names=["rq"], named=["d"])], {"rq": H4, "rx": H3},
+     {"rx": ("refused", "named_outside_audience")}),
+    ("a withdrawal of a row held nowhere names nothing: refused",
+     [wd("w", ["gone"], ["d"])], {"w": H3}, {"w": ("refused", "named_outside_audience")}),
+]
+
+
+def withdrawal_answers(rows, heads):
+    roster = lambda room: R1NOW.get(room, frozenset())
+    person = AU.persons_over(world(BASE))
+    out = AU.audiences(rows, roster, person, CA.joins_of({"at_head": {k: frozenset(v) for k, v in heads.items()}}), lambda p: frozenset(("dn",)))
+    return {i: (tuple(sorted(a[2])) if a[0] == "placed" else (a[0], a[1])) for i, a in out.items()}
+
+
+def check_withdrawals(mut=()):
+    problems = []
+    AU.MUT.clear(); AU.MUT.update(m for m in mut if m.startswith(("owed", "withdrawal")))
+    try:
+        for name, rows, heads, want in WITHDRAWAL_CASES:
+            for order in itertools.permutations(rows) if len(rows) <= 3 else [rows, rows[::-1]]:
+                got = withdrawal_answers(list(order), heads)
+                for i, w in want.items():
+                    if got.get(i) != (tuple(sorted(w)) if not isinstance(w, tuple) or w[0] != "refused" else w):
+                        problems.append("%s: %s got %s, want %s (order %s)" % (name, i, got.get(i), w, [r["id"] for r in order]))
+                        break
+    finally:
+        AU.MUT.clear()
+    return problems
+
+
+WITHDRAWAL_PLANTS = ["withdrawal_names_unread", "withdrawal_names_any", "withdrawal_target_refused_read", "withdrawal_names_of_any_row",
+                     "owed_request_withdrawal_unread"]
+
+
 PLANTS = [
     ("owed_unread", "cases"), ("owed_target_unread", "cases"), ("owed_window_unread", "cases"),
     ("owed_answers_unread", "cases"), ("owed_withdrawals_unread", "cases"), ("owed_answers_extras_only", "cases"),
@@ -311,11 +380,16 @@ PLANTS = [
 
 
 def problems():
-    bad = check_cases() + check_orders() + check_room() + check_named_within()
+    bad = check_cases() + check_orders() + check_room() + check_named_within() + check_withdrawals()
     caught = 0
     for m, where in PLANTS:
         got = check_cases((m,)) + check_orders((m,) if not m.startswith("owed") else ()) + check_room((m,))
         if got:
+            caught += 1
+        else:
+            bad.append("planted break %s is not caught" % m)
+    for m in WITHDRAWAL_PLANTS:
+        if check_withdrawals((m,)):
             caught += 1
         else:
             bad.append("planted break %s is not caught" % m)
@@ -372,7 +446,7 @@ def main():
     for b in bad:
         print(b)
     print("RESULT: %s: %d cases, %d orders worlds, %d of %d planted breaks caught" % (
-        "ok" if not bad else "%d problems" % len(bad), len(CASES) + len(FAMILY_CASES), len(ORDER_WORLDS), caught, len(PLANTS)))
+        "ok" if not bad else "%d problems" % len(bad), len(CASES) + len(FAMILY_CASES) + len(WITHDRAWAL_CASES), len(ORDER_WORLDS), caught, len(PLANTS) + len(WITHDRAWAL_PLANTS)))
     return 1 if bad else 0
 
 
