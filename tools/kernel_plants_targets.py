@@ -20,6 +20,7 @@ import subprocess
 import sys
 
 FIRST_OF_SEVERAL = {
+    "public door: a wrapped spec states no facts of the key (WithOrder)",
     "route: a binding without the key's own statement is read",
     "route: only the signer's statement is read (Q4)",
     "a duty count counts a holder whose resignation is in its past",

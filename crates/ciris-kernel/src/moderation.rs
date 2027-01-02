@@ -45,13 +45,13 @@
 //!
 //! **[`lift_standing`]** and **[`objections_missing`]**, the members' check (the policy row `moderation_overturn`): "The
 //! act is lifted when a strict majority of the members seated at the head the act names, the act's author apart, has
-//! objected within the 48-hour window ... An objection counts at a node only where the node first held it within the
-//! freshness window `W` of its signed instant. Only a member seated at the head the act names counts ... The floor is two
+//! objected within the 48-hour window ... Only a member seated at the head the act names counts ... The floor is two
 //! voices. The author's own objection is no voice, and the author is not among the members the majority is taken of.
 //! Short of that count when the window closes, the act stands." The count is [`crate::seat::group_count`] under
 //! [`Policy::Lift`] (the one the seat lane reads), never a second count. The window is measured from the instant the
 //! caller's node first held the act ("the clock of a window ... nodes may differ while it is open"): an objection first
-//! held at or after `act_held + window.secs` is no voice.
+//! held at or after `act_held + window.secs` is no voice, and so is one that has the act's counting withdrawal in its own past
+//! ([`objection_after_release`]). There is no freshness window (`v1.0-rc26` has no such sentence).
 //!
 //! A pure function of the rows and instants presented; no arrival order is read.
 
@@ -77,7 +77,8 @@ pub enum ReportState {
     Keep,
     /// Retained, behind the consent gate: a vote against, a withhold, a restoration by a lift. Never deleted.
     Gated,
-    /// The window closed undefended: removed, and the tombstone names the proposal. Content does not survive.
+    /// The window closed undefended: removed, and the tombstone names the proposal. The item is held back at once; its bytes are kept withheld for
+    /// [`removal_withheld_secs`] on the host's own clock, then deleted (#188).
     Removed,
     /// A duty holder's takedown notice stands, executed without a window.
     TakenDown,
@@ -354,10 +355,11 @@ pub fn held_for<R: ModerationRow>(
 pub struct Objection<K, T> {
     /// The signer.
     pub by: K,
-    /// The instant it states for itself.
-    pub signed: T,
     /// The instant the caller's node first held it.
     pub first_held: T,
+    /// It has, in its own past, a counting withdrawal of the withhold it objects to: it was signed knowing the act was over, and is no voice of the
+    /// lift (#180). Fill it from [`objection_after_release`]; `false` where the act is no withhold, or where neither row has the other in its past.
+    pub after_release: bool,
 }
 
 /// Where the members' lift of an act stands.
@@ -377,8 +379,7 @@ pub enum LiftStanding {
 ///
 /// The caller states it. **The default is [`WindowCloses::Yes`]**: a caller that states nothing keeps the close, as every act but one
 /// reads it. Only the lift of a lone removal of an agent's key reads no window ("The re-seating row reads no window ... It concludes
-/// whenever its objections meet the count"): there no objection is late, and the act stands open for ever. The freshness rule is not
-/// touched by it: an objection first held more than `fresh` after it was signed still counts for nothing.
+/// whenever its objections meet the count"): there no objection is late, and the act stands open for ever.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum WindowCloses {
@@ -390,6 +391,64 @@ pub enum WindowCloses {
     No,
 }
 
+/// The members' lift of ONE duty holder's act, as the host counts it: [`lift_standing`]'s arguments for that act (0.20.0, #208). The host states them for the acts it
+/// holds objections to; the kernel reads the count ([`in_force`]) and which acts the lift reaches ([`lift_reaches`]).
+#[derive(Clone, Debug)]
+pub struct LiftFacts<K, T> {
+    /// The persons seated at the head the act names (the agents less).
+    pub members: BTreeSet<K>,
+    /// The act's author (apart).
+    pub author: K,
+    /// Every `objection:raised` row naming the act that the node holds.
+    pub objections: Vec<Objection<K, T>>,
+    /// The instant the node first held the act.
+    pub act_held: T,
+    /// The table of `moderation_overturn`.
+    pub window: WindowSpec<T>,
+    /// The caller's instant.
+    pub now: T,
+    /// Whether the act's window closes.
+    pub closes: WindowCloses,
+}
+
+impl<K: Ord + Clone, T: Ord + Copy + Sub<Output = T>> LiftFacts<K, T> {
+    /// Whether the members' lift stands ([`lift_standing`] says [`LiftStanding::Lifted`]).
+    pub fn lifted(&self) -> bool {
+        lift_standing(&self.members, &self.author, &self.objections, self.act_held, &self.window, self.now, self.closes)
+            == LiftStanding::Lifted
+    }
+}
+
+/// Whether the members' lift reaches act `r` at all (CC 4.5.13, "What no lift reaches": "A removal on an immediate-removal basis is not objectable"): a takedown notice
+/// only on a basis that withholds first ([`crate::seat::liftable_basis`]); every other lone act has no basis and is reached. (A moderator's ruling on a report filed
+/// privately, and a removal from the roster, are no lone act of a duty holder the kernel holds: a host presents no objection to them.) `moderation.py` `lift_reaches`.
+pub fn lift_reaches<R: crate::seat::SeatRow>(r: &R) -> bool {
+    crate::seat::liftable_basis(r)
+}
+
+/// THE ONE ANSWER: whether a duty holder's act is in force (0.20.0, #208): [`crate::seat::act_in_force`] (concluded, in force by the end rule, not lifted by a counted lift
+/// row, a takedown not reversed) AND not lifted by the members' objections, which are no row and which [`LiftFacts`] counts. `lifts` gives, for an act, the facts of its
+/// lift where the host holds objections to it; `None` where it holds none. A lift that does not reach the act ([`lift_reaches`]) reads nothing. `moderation.py` `in_force`.
+pub fn in_force<R, S, T>(
+    c: &Concluded<'_, R>,
+    law: &crate::seat::SeatLaw,
+    spec: &S,
+    act: &R::Id,
+    own: Option<&R::Key>,
+    lifts: &dyn Fn(&R::Id) -> Option<LiftFacts<R::Key, T>>,
+) -> bool
+where
+    R: crate::seat::SeatRow,
+    S: crate::cut::CutSpec<R>,
+    T: Ord + Copy + Sub<Output = T>,
+{
+    if !crate::seat::act_in_force(c, law, spec, act, own) {
+        return false;
+    }
+    let Some(i) = c.g.idx(act) else { return false };
+    !(lift_reaches(c.g.row(i)) && lifts(act).is_some_and(|f| f.lifted()))
+}
+
 /// What the lift still needs.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Missing<K> {
@@ -397,7 +456,7 @@ pub struct Missing<K> {
     /// is possible (the author one of two members; or the window closed).
     pub needed: usize,
     /// The members seated at the act's head, the author apart, whose objection does not count (they have not objected, or
-    /// their objection was stale or late). Empty once the window closed.
+    /// their objection was late or after the release). Empty once the window closed.
     pub unheard: BTreeSet<K>,
 }
 
@@ -416,20 +475,19 @@ fn base_of<K: Ord + Clone>(members: &BTreeSet<K>, author: &K) -> BTreeSet<K> {
     members.iter().filter(|k| *k != author).cloned().collect()
 }
 
-// the voices: each member (the author apart) with an objection first held within `fresh` of its signed instant and
-// before the window closed at the caller's node
+// the voices: each member (the author apart) with an objection that is not after the release of the act and was first held before the window closed at
+// the caller's node
 fn voices_of<K: Ord + Clone, T: Ord + Copy + Sub<Output = T>>(
     base: &BTreeSet<K>,
     objections: &[Objection<K, T>],
     act_held: T,
     secs: T,
-    fresh: T,
     closes: WindowCloses,
 ) -> BTreeSet<K> {
     objections
         .iter()
         .filter(|o| base.contains(&o.by))
-        .filter(|o| o.first_held <= o.signed || o.first_held - o.signed <= fresh)
+        .filter(|o| !o.after_release)
         .filter(|o| closes == WindowCloses::No || o.first_held < act_held || o.first_held - act_held < secs)
         .map(|o| o.by.clone())
         .collect()
@@ -439,8 +497,8 @@ fn voices_of<K: Ord + Clone, T: Ord + Copy + Sub<Output = T>>(
 /// names ([`crate::seat::members_at`], less the agents); `author`: the act's author (apart: no voice, not counted over);
 /// `objections`: every `objection:raised` row naming the act the node holds; `act_held`: the instant the node first held
 /// the act (its window opens there); `window`: the table of `moderation_overturn` ([`crate::window::spec_from_policy`],
-/// its `secs`); `fresh`: the freshness window `W`, in the same units. An objection by a non-member, the author, or one
-/// first held later than `W` after it was signed counts for nothing; one signer counts once. `closes`: whether the act's window closes
+/// its `secs`). An objection by a non-member, the author, or one that is after the release of the act ([`Objection::after_release`]) counts for
+/// nothing; one signer counts once. There is no freshness window argument (0.20.0, #180): the Constitution no longer has the sentence. `closes`: whether the act's window closes
 /// ([`WindowCloses`]; pass [`WindowCloses::default`] to keep the close, and [`WindowCloses::No`] for the lift of a lone removal of an
 /// agent's key, which reads no window).
 #[allow(clippy::too_many_arguments)]
@@ -450,12 +508,11 @@ pub fn lift_standing<K: Ord + Clone, T: Ord + Copy + Sub<Output = T>>(
     objections: &[Objection<K, T>],
     act_held: T,
     window: &WindowSpec<T>,
-    fresh: T,
     now: T,
     closes: WindowCloses,
 ) -> LiftStanding {
     let base = base_of(members, author);
-    let voices = voices_of(&base, objections, act_held, window.secs, fresh, closes);
+    let voices = voices_of(&base, objections, act_held, window.secs, closes);
     let met = group_count(
         &GroupCount { policy: Some(Policy::Lift), offer: true, to: &[], members: &base, voices: &voices, need: None },
         |_| 1,
@@ -478,12 +535,11 @@ pub fn objections_missing<K: Ord + Clone, T: Ord + Copy + Sub<Output = T>>(
     objections: &[Objection<K, T>],
     act_held: T,
     window: &WindowSpec<T>,
-    fresh: T,
     now: T,
     closes: WindowCloses,
 ) -> Missing<K> {
     let base = base_of(members, author);
-    let voices = voices_of(&base, objections, act_held, window.secs, fresh, closes);
+    let voices = voices_of(&base, objections, act_held, window.secs, closes);
     let needed = voices_needed(base.len()).saturating_sub(voices.len());
     let unheard = if window_open(act_held, window.secs, now, closes) {
         base.iter().filter(|k| !voices.contains(*k)).cloned().collect()
@@ -503,7 +559,9 @@ pub enum Item {
     Gated,
     /// Held by a withhold that stands.
     Held,
-    /// A report of it was undefended: no decision answered that report, no ballot was counted on it, and its window closed (R10).
+    /// A report of it was undefended: no decision answered that report, no ballot was counted on it, and its window closed (R10). The item is held back at
+    /// once and its bytes are NOT yet deleted: a host keeps them withheld for [`removal_withheld_secs`], on its own clock from the instant it executes the
+    /// tombstone, and deletes them after (CC 4.5.13, "How the fallback closes"; `REPORTS.md` R19, #188). [`ItemRead::withheld_secs`] says it.
     Removed,
     /// A duty holder's takedown notice under a legal basis stands.
     TakenDown,
@@ -530,6 +588,9 @@ pub struct ItemRead<I, K> {
     /// The classes a reader's own consent must answer: that of every withhold that stands or was lifted, and the report's where the vote gated
     /// the item.
     pub needs: Vec<String>,
+    /// For an item that reads [`Item::Removed`]: how long the host keeps its bytes withheld before it deletes them ([`removal_withheld_secs`]), on its own clock from
+    /// the instant it executes the tombstone. `None` for every other reading.
+    pub withheld_secs: Option<i64>,
 }
 
 /// What one report makes of the item ([`item_answer`]), read with the decisions on the item's other reports (R10).
@@ -566,27 +627,40 @@ pub struct ItemReport<I, T> {
     pub id: I,
     /// What the host's lanes conclude about it: the window's opening instant, a keep, a takedown, the vote.
     pub readings: Readings<T>,
-    /// The row where its ballots landed, if the host states one: a report that has it in its past is a new matter (R10).
-    pub landing: Option<I>,
-    /// The moderator's keep row, if the host states one: a report that has it in its past is a new matter (R10).
-    pub keep_row: Option<I>,
+    /// The rows where its ballots landed: several members may sign the landing of one count. A report that has ANY of them in its past has the count
+    /// in its past and is a new matter as to it (R10), so state every one you hold; none stated: the count answers every other report.
+    pub landings: Vec<I>,
+    /// The moderators' keep rows on it: two moderators may each keep one report. Each keep is a decision of its own, so one answers another report
+    /// unless ITS row is in that report's past; state every one you hold; none stated: the keep answers every other report.
+    pub keep_rows: Vec<I>,
 }
 
 impl<I, T> ItemReport<I, T> {
-    /// A report with no stated landing and no stated keep row.
+    /// A report with no stated landings and no stated keep rows.
     pub fn new(id: I, readings: Readings<T>) -> Self {
-        ItemReport { id, readings, landing: None, keep_row: None }
+        ItemReport { id, readings, landings: Vec::new(), keep_rows: Vec::new() }
     }
 }
 
-fn flags_of<R: ModerationRow + crate::seat::SeatRow>(c: &Concluded<'_, R>, item: &R::Id) -> Vec<usize> {
+// Whether the row is placed in the room `room` (a duty holder acts for the room the duty is in; #177). The host hands in the item's room, and it is
+// never read as "the same as the flag's".
+fn over_room<R: crate::seat::SeatRow>(r: &R, room: &R::Id) -> bool {
+    r.obj() == Some(crate::seat::Obj::Row(room.clone()))
+}
+
+// The content flags against `item` that are over the item's own room, ascending by id (`moderation.py` `withholds_of`).
+fn flags_of<R: ModerationRow + crate::seat::SeatRow>(
+    c: &Concluded<'_, R>,
+    item: &R::Id,
+    item_room: &R::Id,
+) -> Vec<usize> {
     let mut idx: Vec<usize> = c
         .cs()
         .iter()
         .copied()
         .filter(|&i| {
             let r = c.g.row(i);
-            r.content_flag() && r.flag_item() == Some(item)
+            r.content_flag() && r.flag_item() == Some(item) && over_room(r, item_room)
         })
         .collect();
     idx.sort_by(|&a, &b| c.g.row(a).id().cmp(c.g.row(b).id()));
@@ -601,23 +675,81 @@ pub struct FlagReadings<R: Row> {
     _row: core::marker::PhantomData<R>,
 }
 
-/// Read the withholds of `item` ([`withhold_reading`] for each flag).
+/// Read the withholds of `item`, which is placed in `item_room`, over that room only ([`withhold_reading`] for each flag).
 pub fn flag_readings<R, S>(
     c: &Concluded<'_, R>,
     law: &crate::seat::SeatLaw,
     spec: &S,
     item: &R::Id,
+    item_room: &R::Id,
     own: Option<&R::Key>,
 ) -> FlagReadings<R>
 where
     R: ModerationRow + crate::seat::SeatRow,
     S: crate::cut::CutSpec<R>,
 {
-    let flags = flags_of(c, item)
+    let flags = flags_of(c, item, item_room)
         .into_iter()
         .filter_map(|fi| withhold_reading(c, law, spec, fi, own).map(|(w, ends)| (fi, w, ends)))
         .collect();
     FlagReadings { flags, _row: core::marker::PhantomData }
+}
+
+// The withdrawals of the withhold `fi` (its signer's person's, from any live device), and of those the ones that count (R4: by cases (a) and (c) of R1, read
+// for the seat the withhold stood on). The one list `withhold_reading` reads for a keep and `objection_after_release` reads for the order.
+// `moderation.py` `counting_withdrawals`.
+#[allow(clippy::too_many_arguments)]
+fn withdrawals_of<R, S>(
+    c: &Concluded<'_, R>,
+    law: &crate::seat::SeatLaw,
+    q: &crate::seat::Seats<'_, '_, R, S>,
+    pp: &crate::seat::Persons<'_, R>,
+    fi: usize,
+    key: &R::Key,
+    obj: &crate::seat::Obj<R::Id, R::Key>,
+    own: Option<&R::Key>,
+) -> (Vec<usize>, Vec<usize>)
+where
+    R: ModerationRow + crate::seat::SeatRow,
+    S: crate::cut::CutSpec<R>,
+{
+    use crate::seat::{row_counts, same_person};
+    let f = c.g.row(fi);
+    let ws: Vec<usize> = c
+        .cs()
+        .iter()
+        .copied()
+        .filter(|&w| {
+            let x = c.g.row(w);
+            x.flag_withdraws() == Some(f.id()) && same_person(pp, x.signer(), f.signer())
+        })
+        .collect();
+    let keeps: Vec<usize> = ws.iter().copied().filter(|&w| row_counts(c, law, q, pp, w, key, obj, own)).collect();
+    (ws, keeps)
+}
+
+/// Whether the objection row `objection` has, in its own past, a counting withdrawal of the withhold `withhold` (#180; `REPORTS.md` R18): it was signed
+/// knowing the withhold was over, and is no voice of its lift. Where neither has the other in its past there is no order, and the objection counts. What a
+/// host fills [`Objection::after_release`] from. `moderation.py` `objection_after_release`.
+pub fn objection_after_release<R, S>(
+    c: &Concluded<'_, R>,
+    law: &crate::seat::SeatLaw,
+    spec: &S,
+    withhold: &R::Id,
+    objection: &R::Id,
+    own: Option<&R::Key>,
+) -> bool
+where
+    R: ModerationRow + crate::seat::SeatRow,
+    S: crate::cut::CutSpec<R>,
+{
+    let (Some(fi), Some(oi)) = (c.g.idx(withhold), c.g.idx(objection)) else { return false };
+    let Some(obj) = c.g.row(fi).obj() else { return false };
+    let q = crate::seat::Seats::new(c, law, spec, own);
+    let pp = crate::seat::persons_over(c, law, spec, &obj);
+    let key = crate::seat::seat_key(c, law, spec, fi, &obj);
+    let (_, keeps) = withdrawals_of(c, law, &q, &pp, fi, &key, &obj, own);
+    keeps.iter().any(|&w| c.g.in_past(w, oi))
 }
 
 /// What the content flag `fi` (an index) is, when it counts at this reader (`REPORTS.md` R1 to R6): `None` where it is no withhold or does not
@@ -637,8 +769,7 @@ where
     S: crate::cut::CutSpec<R>,
 {
     use crate::seat::{
-        content_withhold, lifts_of, lone_act_in_force, persons_over, row_counts, same_person, seat_ends, seat_key,
-        Seats, Withhold,
+        content_withhold, lifts_of, lone_act_in_force, persons_over, row_counts, seat_ends, seat_key, Seats, Withhold,
     };
     let g = &c.g;
     let f = g.row(fi);
@@ -653,16 +784,7 @@ where
         return None;
     }
     let lifts = lifts_of(c, &q, f.id());
-    let ws: Vec<usize> = c
-        .cs()
-        .iter()
-        .copied()
-        .filter(|&w| {
-            let x = g.row(w);
-            x.flag_withdraws() == Some(f.id()) && same_person(&pp, x.signer(), f.signer())
-        })
-        .collect();
-    let keeps: Vec<usize> = ws.iter().copied().filter(|&w| row_counts(c, law, &q, &pp, w, &key, &obj, own)).collect();
+    let (ws, keeps) = withdrawals_of(c, law, &q, &pp, fi, &key, &obj, own);
     let late: Vec<usize> = ws.iter().copied().filter(|w| !keeps.contains(w)).collect();
     if !lifts.is_empty() {
         if keeps.iter().any(|&k| lifts.iter().any(|&l| g.in_past(k, l))) {
@@ -683,8 +805,8 @@ where
     }
 }
 
-/// Whether a moderator's approve-to-keep, the row `keep`, counts at this reader (CC 4.5.13; `REPORTS.md` R11): it has concluded, its signer held
-/// `moderate` over its room at the head it names, and it counts by the cases a withhold does ([`crate::seat::row_counts`]). It does not fall with its
+/// Whether a moderator's approve-to-keep, the row `keep`, counts at this reader (CC 4.5.13; `REPORTS.md` R11, R15): it has concluded, it is placed in
+/// `item_room`, the room of the item it keeps (the host hands it in), its signer held `moderate` over that room at the head it names, and it counts by the cases a withhold does ([`crate::seat::row_counts`]). It does not fall with its
 /// signer's seat: one signed before the seat ended goes on counting, receipt or none. What [`Readings::keep`] is filled from. `moderation.py`
 /// `keep_counts`.
 pub fn keep_counts<R, S>(
@@ -692,6 +814,7 @@ pub fn keep_counts<R, S>(
     law: &crate::seat::SeatLaw,
     spec: &S,
     keep: &R::Id,
+    item_room: &R::Id,
     own: Option<&R::Key>,
 ) -> bool
 where
@@ -702,7 +825,7 @@ where
     let Some(i) = c.g.idx(keep) else { return false };
     let r = c.g.row(i);
     let Some(obj) = r.obj() else { return false };
-    if !c.concluded(i) || !held_at_head(c, law, spec, i, &obj, "moderate") {
+    if !over_room(r, item_room) || !c.concluded(i) || !held_at_head(c, law, spec, i, &obj, "moderate") {
         return false;
     }
     let q = Seats::new(c, law, spec, own);
@@ -757,11 +880,13 @@ fn word_lifted<R: ModerationRow>(
 /// report has what ended the withhold in its past (a new matter), or its window's landing is in the withhold's past. `report` `None`: the item
 /// with no report. `cannot_say`: the host cannot say (a reading waits or a fact is not given): [`ReportWord::CannotSay`], gated, never removed.
 /// Priority where several withholds answer: standing, lifted, taken back, out of force. `moderation.py` `report_word`.
+#[allow(clippy::too_many_arguments)]
 pub fn report_word<R, S>(
     c: &Concluded<'_, R>,
     law: &crate::seat::SeatLaw,
     spec: &S,
     item: &R::Id,
+    item_room: &R::Id,
     report: Option<&R::Id>,
     own: Option<&R::Key>,
     cannot_say: bool,
@@ -770,7 +895,14 @@ where
     R: ModerationRow + crate::seat::SeatRow,
     S: crate::cut::CutSpec<R>,
 {
-    word_of(c, &flag_readings(c, law, spec, item, own), report, cannot_say)
+    word_of(c, &flag_readings(c, law, spec, item, item_room, own), report, cannot_say)
+}
+
+/// Whether the report row `report` counts (CC 4.5.13, "How the fallback closes"; `REPORTS.md` R16): it is held and it concluded, which the window lane
+/// (`window::rule`) decides by its opener being a member seated at the head it names. A report that does not count is as if not held. `moderation.py`
+/// `report_counts`.
+pub fn report_counts<R: Row>(c: &Concluded<'_, R>, report: &R::Id) -> bool {
+    c.g.idx(report).is_some_and(|i| c.concluded(i))
 }
 
 /// What an item is over ALL its reports (CC 4.5.13, `REPORTS.md` R1 to R10), from the concluded rows. Each report is read by [`report_word`] and, where no
@@ -782,7 +914,8 @@ where
 /// and shown while open. After a fallen withhold it is shown only where a keep or a count kept it, and never removed. A withhold that stands holds the
 /// item, and a lifted one gates it, also where it answers none of the reports (R12: their votes had landed before it was signed). The item is the worst
 /// of these: taken down, removed, held, gated, shown. With no report it is read by its withholds alone. `window_closed` is read from `w` and `now`. `cannot_say`: a
-/// fact the host does not give ([`ReportWord::CannotSay`]). `report_class`: the class a vote against gates under (`reported`).
+/// fact the host does not give ([`ReportWord::CannotSay`]). `item_room`: the room the item is placed in, which the host hands in (a withhold and a keep count only
+/// over it, R15). `report_class`: the class a vote against gates under (`reported`).
 /// `moderation.py` `item_result`.
 #[allow(clippy::too_many_arguments)]
 pub fn item_state<R, S, T>(
@@ -790,6 +923,7 @@ pub fn item_state<R, S, T>(
     law: &crate::seat::SeatLaw,
     spec: &S,
     item: &R::Id,
+    item_room: &R::Id,
     own: Option<&R::Key>,
     reports: &[ItemReport<R::Id, T>],
     w: &WindowSpec<T>,
@@ -802,7 +936,17 @@ where
     S: crate::cut::CutSpec<R>,
     T: Ord + Copy + Sub<Output = T>,
 {
-    item_answer(c, law, spec, item, own, reports, w, now, cannot_say, report_class, &|_| None).read
+    item_answer(c, law, spec, item, item_room, own, reports, w, now, cannot_say, report_class, &|_| None).read
+}
+
+/// How long a host keeps the bytes of an item withheld once an undefended report has removed it, before it deletes them: the window of the basis
+/// `community_standards` ([`crate::seat::BASES`]), on the host's own clock from the instant it executes the tombstone (CC 4.5.13, "How the fallback closes"; `REPORTS.md` R19,
+/// #188). The reference is `moderation.removal_withheld`.
+pub fn removal_withheld_secs() -> i64 {
+    match crate::seat::basis_requires(Some("community_standards")) {
+        crate::seat::Requires::WithholdThenDelete { secs } => secs,
+        _ => unreachable!("the table of bases gives community_standards a window"),
+    }
 }
 
 /// [`item_state`], with what EACH report makes of the item, and with the members' lifts that are no row (0.16.2).
@@ -819,6 +963,7 @@ pub fn item_answer<R, S, T>(
     law: &crate::seat::SeatLaw,
     spec: &S,
     item: &R::Id,
+    item_room: &R::Id,
     own: Option<&R::Key>,
     reports: &[ItemReport<R::Id, T>],
     w: &WindowSpec<T>,
@@ -832,7 +977,10 @@ where
     S: crate::cut::CutSpec<R>,
     T: Ord + Copy + Sub<Output = T>,
 {
-    let mut read = flag_readings(c, law, spec, item, own);
+    // a report whose opener does not count is as if not held (#178; `moderation.py` `counted_reports`): left out here, so out of every reading below
+    let kept: Vec<ItemReport<R::Id, T>> = reports.iter().filter(|r| report_counts(c, &r.id)).cloned().collect();
+    let reports = &kept[..];
+    let mut read = flag_readings(c, law, spec, item, item_room, own);
     let mut lifts: Vec<(usize, Vec<R::Id>)> = Vec::new();
     for (fi, word, ends) in &mut read.flags {
         if let Some(by) = lifted(c.g.row(*fi).id()) {
@@ -851,13 +999,15 @@ where
     }
     let words: Vec<ReportWord> =
         reports.iter().map(|r| word_lifted(c, &read, &lifts, Some(&r.id), cannot_say)).collect();
-    // a decision on report `o` (the row `d`) answers report `k` unless it is another report's and in `k`'s past
-    let past = |k: usize, o: usize, d: &Option<R::Id>| match (d, c.g.idx(&reports[k].id)) {
-        (Some(d), Some(ki)) => k != o && c.g.idx(d).is_some_and(|di| c.g.in_past(di, ki)),
-        _ => false,
+    // the row `d` of report `o` is in the past of report `k`, another report (`moderation.py` `_effective`)
+    let in_past = |k: usize, o: usize, d: &R::Id| {
+        k != o && matches!((c.g.idx(d), c.g.idx(&reports[k].id)), (Some(di), Some(ki)) if c.g.in_past(di, ki))
     };
-    let keep_past = |k: usize, o: usize| past(k, o, &reports[o].keep_row);
-    let landing_past = |k: usize, o: usize| past(k, o, &reports[o].landing);
+    // a keep is a decision of its own: report `o`'s keeps answer `k` unless EVERY keep row is in `k`'s past (`keeps_answer`)
+    let keeps_answer =
+        |k: usize, o: usize| reports[o].keep_rows.is_empty() || !reports[o].keep_rows.iter().all(|d| in_past(k, o, d));
+    // a count of ballots is one decision, whoever signed its landing: it answers `k` only where NONE of its landings is in `k`'s past (`count_answers`)
+    let count_answers = |k: usize, o: usize| !reports[o].landings.iter().any(|d| in_past(k, o, d));
     let mut gated_by_votes = false;
     let mut states: Vec<Item> = Vec::new();
     for (k, r) in reports.iter().enumerate() {
@@ -874,11 +1024,11 @@ where
                     // a moderator's keep answers whatever became of a withhold on its own report; the ballots of a window a withhold answered
                     // were set aside, unless that withhold fell
                     let counted = |o: usize| matches!(words[o], ReportWord::NotAnswered | ReportWord::OutOfForce);
-                    if (0..reports.len()).any(|o| reports[o].readings.keep && !keep_past(k, o)) {
+                    if (0..reports.len()).any(|o| reports[o].readings.keep && keeps_answer(k, o)) {
                         Item::Shown
                     } else {
                         let votes: Vec<Vote> = (0..reports.len())
-                            .filter(|&o| counted(o) && !landing_past(k, o))
+                            .filter(|&o| counted(o) && count_answers(k, o))
                             .map(|o| reports[o].readings.vote)
                             .filter(|v| *v != Vote::None)
                             .collect();
@@ -936,6 +1086,7 @@ where
             .map(|&i| Flag { id: c.g.row(i).id().clone(), signer: c.g.row(i).signer().clone(), class: class(i) })
             .collect(),
         needs: needs.into_iter().collect(),
+        withheld_secs: (state == Item::Removed).then(removal_withheld_secs),
     };
     ItemAnswer { read, reports: each }
 }

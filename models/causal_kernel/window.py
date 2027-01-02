@@ -676,6 +676,16 @@ def table_outcome(spec, p, answers, inside, base, elapsed):
     said = K.group([a for a in heard if a["signer"] not in acted or a["says"] in duty], "signer", "one", "says")
     if spec["opener_says"]:                                                # every counted signer's signature is a yes
         for s_ in (prop if len(prop) == 1 or "proposer_is_signer" in MUT else prop & base("all")): said.setdefault(s_, spec["opener_says"])
+    # each voice of a count needs a key of its own (seat.own_key_each): for one answer, the persons that can each be given a different key from among those they gave it by.
+    # The keys are the answers' own, and the opener's signers' for what their signature says
+    gave = {(a["signer"], a["says"], a.get("key", a["signer"])) for a in heard}
+    if spec["opener_says"] and rows is not None and "key" in p:
+        gave |= {(rep_row(p, k), spec["opener_says"], k) for k in prop_keys}
+    def voices_for(value, among):
+        """The persons of `among` whose answer is `value`, each by a key of its own."""
+        mine = {s for s, v in said.items() if v == value and among(s)}
+        pairs = {(s, k) for s, w, k in gave if s in mine and w == value}
+        return ST.own_key_each(pairs) | (mine - {s for s, _ in pairs})
     def count_met(value, how, over, floor=False):
         if over == "opener": return withdrawn if value == "withdraw" else any(said.get(s_) == value for s_ in prop)
         stated = over[1] if isinstance(over, tuple) and over[0] == "stated" else None
@@ -690,11 +700,11 @@ def table_outcome(spec, p, answers, inside, base, elapsed):
         # the size counted over: the stated count, never fewer than the members at the head
         # (MUTATION stated_shrinks: the stated count read even where it is smaller)
         size = len(keys) if stated is None else (stated if "stated_shrinks" in MUT else max(stated, len(keys)))
-        yes = K.group([{"k": s} for s, v in said.items() if v == value and (s in voice or (floor and s in tv and value == "approve"))], None, "count", "k")
+        yes = len(voices_for(value, lambda s: s in voice or (floor and s in tv and value == "approve")))
         if isinstance(how, tuple):               # a threshold read off the policy table
             kind, num, den, least = how[:4]      # ("atleast", n, d, min): >= max(min, ceil(n*N/d)); ("more", n, d, min): > n/d and >= min
             if kind == "voted":                  # ("voted", n, d, min, against): > n/d of those of the base who voted, and >= min
-                no = K.group([{"k": s} for s, v in said.items() if v == how[4] and s in voice], None, "count", "k")
+                no = len(voices_for(how[4], lambda s: s in voice))
                 return yes * den > num * (yes + no) and yes >= least
             if kind == "atleast": return size > 0 and yes >= max(least, -(-num * size // den))   # nothing is met by nobody
             return size > 0 and yes * den > num * size and yes >= least     # never over an empty base, as seat.met
@@ -897,6 +907,9 @@ def rule(r, P, past):
     if k not in ("open", "answer", "receipt", "landing") and not is_opener(r):
         return ST.seat_rule(r, P, past)
     by = {q["id"]: q for q in P}
+    # CC 4.5.13, the lock: a window:held or window:landed row of any window of the room but the fallback on a report has the lock in its causal past
+    # and concludes nothing, `community_locked` (seat.window_class; an invitation proposed before the lock does not land after it)
+    if k in ("receipt", "landing") and ST.lock_blocks(r, P, past, by): return False
     # an answer to a held row that opens no window is no window row, and the seat rule reads it: a device's assent to a
     # plain change of its person's list (CC 3.3.6.4: every other roster key votes by an answer row) is told from an
     # objection inside a one-day request by the row it answers (MUTATION answer_by_kind: every answer row is a

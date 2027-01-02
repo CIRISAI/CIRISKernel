@@ -3,7 +3,7 @@
 Text: CIRISConstitution `rc25`, CC 4.2.1 (reach), CC 4.2.1.1 (the halt, the fuse, the signatures), CC 4.2.1.3 (confirmation, resumption), CC 2.1
 (`halt_fuse_secs`), CC 2.6.1.11 (the bundle in force, the count's floor). Their model: `formal/accord_halt`. Up to 0.15.0 the crate answered one part:
 `root::Root::halt_in_force`, whether a halt's signer is a holder in force at the reader's head. This page is the rest.
-Model: `accord_halt.py`, checked by `check_accord_halt.py` (37 cases, 20,198 orders in which a node may admit the rows, 14 planted breaks).
+Model: `accord_halt.py`, checked by `check_accord_halt.py` (70 cases, 20,198 orders in which a node may admit the rows, 30 planted breaks; H12 and H13 are in the crate as `accord_halt::replayed` and `Halts::drill_less`).
 
 The kernel reads no clock. What only a node can know it records and hands in, and a fact it does not hand in is read so that the agents stay paused.
 
@@ -55,3 +55,52 @@ two halts (H11).
 Q6 a holder of ANY bundle in force fires at a fork: a missed halt cannot be recovered, and a wrong one costs one fuse. (Up to 0.15.0 `halt_in_force` asks the fold.)
 Q7 a halt runs the fuse in force when it latches, and a later bundle changes no running fuse; where sibling bundles state different fuses, the longer is taken.
 A confirmation held before the halt it names arrives confirms that halt when it latches (H6).
+
+## The drill and the second row (H12, H13; CIRISKernel #191)
+Text: CC 4.2.1.1 as of `rc25`. (At `rc24` the second sentence below reads "A second row of one kind with an `invocation_id` or a `nonce` already held within
+`valid_until` is kept and changes nothing, reason `accord_invocation_replayed`." and the sentences after it are absent. The drill paragraph is the same.)
+
+What the host records and hands in, for each notify and drill row held: its kind, its signer's key, its `invocation_id`, its `nonce`, its `valid_until`, the
+place of the row in the order in which this node admitted rows, and the instant at which it admitted the row. The kernel reads no clock; the instant is the
+node's, in the same unit as `valid_until`. (The issue says the instant "now" is a fact the caller gives. One "now" for the whole question would let a row's answer change
+as time passes, so each row carries its own admission instant. This is a choice of the model, and open question 1 asks for it.)
+
+12. **H12 A second row is kept and changes nothing.** Read in the order of admission, a notify or a drill is a second row when an earlier row of the same
+    kind, itself not a second row, has the same `invocation_id` or the same `nonce`, and this row was admitted when the earlier row's `valid_until` had
+    not passed (at that instant or before). The answer is `accord_invocation_replayed`. The row stays held and is never refused. A row of family
+    `constitutional` is never a second row, whatever it shares. Rests on:
+    > "A second row of one kind, `notify` or `drill`, with an `invocation_id` or a `nonce` already held within `valid_until` is kept and changes nothing, reason `accord_invocation_replayed`. It is never refused, since that reads held rows." (CC 4.2.1.1)
+
+    > "A `constitutional` row that shares an `invocation_id` or a `nonce` with another is a halt of its own: it latches at its own receipt" (CC 4.2.1.1)
+
+    and, for the window, the payload table of CC 4.2.1.1: "`nonce` ... minted by the holder; single-use within `valid_until`", "`valid_until` ... bounds the
+    reuse of the nonce, never the reach of a halt".
+13. **H13 The holders with no drill.** Of the holders of the bundles in force, those for whom no drill row is held that is signed by a key a bundle in force
+    seats for that holder. A second row (H12) is no drill; a notify is no drill; a key no bundle in force seats is no holder's. One holder is one holder, however
+    many drills they signed or keys they hold (a rotated holder is one, as in H6). A holder a later bundle removed owes nothing, and a drill of theirs counts for
+    nobody. The kernel says who has none and nothing about lateness: the reader holds the genesis bundle's publication time and the 7 days. Rests on:
+    > "Within 7 days of the genesis bundle's publication, each holder signs and publishes an `accord:invoke:drill`, so the fire path is rehearsed on every holder's key as the mesh begins" (CC 4.2.1.1)
+
+    > "A missing drill row is visible to every reader, and its breach is public, with no automatic consequence." (CC 4.2.1.1)
+
+    and for "of its own key", "`drill` | **one** holder" in the table of signatures per kind (CC 4.2.1.1) and "One holder's signature is the row's one statement,
+    verified against the holders of the bundle in force."
+
+### Open questions for the text's owner (the kernel has chosen the plainest reading of each; none is settled)
+1. "already held within `valid_until`": the model counts the earlier row's `valid_until` against the instant this node admitted the later row. The text could mean
+   the later row's `valid_until`, or the instant of the reader's question. Which? And is the last instant of `valid_until` inside the window (the model: yes)?
+2. "already held": a second row is read by the order in which one node admitted rows. Two nodes that admit the same two rows in the other order keep the other
+   one, so they differ on which holder has drilled. Is that accepted, or does a rule that does not read arrival order (for example the lower row id is the first)
+   wait for the Constitution?
+3. A second row by another key: the model reads it as a second row (the text names no signer). Then one holder who copies another's `invocation_id` or
+   `nonce` makes that other's later drill, or their own, count for nothing. Does a holder's drill count for them when it only copies another's id?
+4. Is a second row's `valid_until` a window for a third? The model says no ("changes nothing").
+5. A holder with two keys after a rotation or a recovery: whose drill counts? The model counts a drill by any key a bundle in force seats for the holder, and none by
+   a key the holder has left everywhere. Does a drill under the old key, signed before the rotation, count?
+6. A drill signed before the bundle in force, or before the genesis bundle: the kernel reads no `asserted_at`, so it counts. Should a drill signed
+   before the genesis bundle's publication count as "within 7 days of" it?
+7. At a fork (several bundles in force) a holder of any one of them owes a drill and a drill under any seated key counts, as for the halt (Q6). Is a drill owed once
+   for a holder who is in force at two sibling bundles?
+8. Does a drill by a holder whose bundle seats them only after the 7 days (a holder added later) owe a first drill, and by when? The kernel lists them as having
+   none until they drill.
+9. Is a notify's `payload_digest` or a drill's missing `payload_digest` read at all by "a second row"? The model reads neither.

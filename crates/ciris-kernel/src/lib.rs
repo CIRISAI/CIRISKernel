@@ -11,6 +11,7 @@
 //!
 //! | Module | KERNEL.md | What |
 //! |---|---|---|
+//! | [`age`] | CC 3.2, CC 3.4.11, CC 3.4.13 | the age band of a person on their own node, and what reads it: the owner, the node, the guardians, the co-signature, a public seat, the gate, the bar on a duty seat, an acceptance's statement |
 //! | [`agent_consent`] | CC 4.5.4, CC 3.3.1 | does an agent act in a room under its owner's trace consent: a row, or a key now; the exemptions, the revocations and their answers |
 //! | [`amendment`] | CC 3.1.5, CC 2.7.11, CC 4.3 | an agent's identity amendments: which count, why not, the profile chain |
 //! | [`ops`] | 4 | select, group and reduce, interval, table cell, bounded repeat |
@@ -53,15 +54,47 @@
 //! | [`refused_peer_gather`] | CC 3.4 | the refused-peer reading over few rows: the questions a store answers, the past it settles, the known set in parts, when to ask again |
 //! | [`one_chat`] | CC 4.4.3.4, proofs/TwoRoom.lean | which of two persons' rooms of two is the chat: the full room founded last, then the greatest id; the rooms shown, the halves, the rooms still open |
 //! | [`contact_end`] | CC 2.6.8, CC 2.4.1.1 | has a contact ended: a live owner-binding by A addressed to C, its withdrawal, the owner's revocation, a key's own end |
-#![no_std]
+//! | [`public_rooms`] | CC 3.2, CC 4.4.3.4, CC 4.4.3.6, CC 5.1 | a public room: who reads its content and by asking whom, the joiner rule, the listing, its items, a viewer's link, its holding claims, the seat, the publisher; the declarations refused |
+// (the tests read the fixtures, so the crate has std where it is tested: `kept_tests`)
+#![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
 // the row views are generic, so a tuple of their associated types reads as complex; each is named where it is built
 #![allow(clippy::type_complexity)]
 
 extern crate alloc;
+#[cfg(test)]
+extern crate self as ciris_kernel;
+
+/// For the tests of what the kernel keeps between two readings (`kept_tests`): while it is on, each kept reading is made again every time it is asked, as it
+/// was before it was kept, so that the two answers can be compared. Read only where a kept reading is looked up; no reading of the crate changes by it.
+#[cfg(test)]
+pub(crate) mod old_reading {
+    use core::cell::Cell;
+    std::thread_local! {
+        static ON: Cell<bool> = const { Cell::new(false) };
+    }
+    /// Whether the kept readings are off on this thread.
+    pub(crate) fn on() -> bool {
+        ON.with(Cell::get)
+    }
+    /// `f` with them off.
+    pub(crate) fn with<T>(f: impl FnOnce() -> T) -> T {
+        ON.with(|c| c.set(true));
+        let out = f();
+        ON.with(|c| c.set(false));
+        out
+    }
+}
+#[cfg(test)]
+#[allow(dead_code, unused_imports, clippy::all)]
+#[path = "../tests/common/mod.rs"]
+mod common;
+#[cfg(test)]
+mod kept_tests;
 
 pub mod accord_halt;
+pub mod age;
 pub mod agent_consent;
 pub mod amendment;
 pub mod audience;
@@ -89,12 +122,14 @@ pub mod layers;
 pub mod line;
 pub mod location;
 pub mod manifest;
+pub mod mesh_config;
 pub mod mls;
 pub mod moderation;
 pub mod one_chat;
 pub mod ops;
 pub mod planes;
 pub mod poll;
+pub mod public_rooms;
 pub mod quarantine;
 pub mod ranked;
 pub mod refused_peer;

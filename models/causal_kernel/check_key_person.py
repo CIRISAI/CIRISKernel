@@ -24,9 +24,7 @@ Part 2. Planted breaks (seat.MUT), each of which must change a case's answer:
     seated_end_gives_voice  only a machine's seat that still stands is read: a removal or the key's own leaving gives the key a person's voice in that room
     lift_author_device    the lift leaves out only the remover's own key, not its devices (KP1)
     genesis_unread        each roster a person: two rosters of one genesis key make a key of two persons (K7)
-    fold_lift_by_key      the fold's lift reads its objections by key over the persons: a device's objection lost (KP-A)
-    fold_author_by_key    the fold's lift takes the author out by key before the person map: the author's member
-                          device brings the author back into the base (KP-B)
+    (fold_lift_by_key and fold_author_by_key went with the fold's own copy of the count: the fold asks the seat rule's count, so KP-A and KP-B are its breaks now)
     remover_counted_over  the count's receipt keeps the remover's person in its base (KP-C)
     opener_withdrawal_voter  the opener's own withdrawal needs a person: a revoked opener withdraws nothing (r78k)
     opener_withdrawal_by_key the opener's own withdrawal is the signing key's alone: another device of its person withdraws nothing
@@ -59,7 +57,6 @@ Part 2. Planted breaks (seat.MUT), each of which must change a case's answer:
     open_window_void_all  every row built on a proposal not landed by its count is void, its window's rows too
     gone_unstanding_unread  a proposal that does not stand has ended its target's voice
     self_founding_family  a family's founding read as a self roster's (a rival of the person's roster)
-    rival_line_unread     no reader's line is read: a reader on the first roster waits with a fresh one (the rival stalls)
     line_order_unread     the line read out of order: a later row over the rival takes it up too, and the reader waits (P1)
     line_key_end_unread   the line reads no key end: a thief's row with the reader's revoked key seeds it (K1)
     person_key_lane_unread  the person map reads no key-lane revocation (key_end.MUT; r106 PG1)
@@ -2894,6 +2891,15 @@ COUNT_CASES += [
     ("a renewal of the key's record concludes", [S, SR], "S2", True),
     ("a renewal of the key's record: a bind naming it concludes", [S, SR, B3], "b3", True),
 ]
+# (2) no second end of a seat: an eviction of a key the roster has already evicted, with that eviction in its past, concludes
+# nothing, whoever signed either (end_of_ended_seat, #220)
+_TWICE = [found("S", "k1"), add("a2", "S", "k2", ("k1",), ("S",)), add("a3", "S", "k3", ("k1", "k2"), ("a2",)),
+          evict("e1", "S", "k3", ("k1", "k2"), ("a3",))]
+COUNT_CASES += [
+    ("an eviction of a key the roster has already evicted: the first concludes", _TWICE, "e1", True),
+    ("a second eviction of a key already evicted, the first in its past: nothing (no second end of a seat)",
+     _TWICE + [evict("e2", "S", "k3", ("k1", "k2"), ("e1",))], "e2", False),
+]
 # the one type rule: a voice is an agent's where ANY held founding record of it says agent, toward node or agent, in any order
 VAGA = ST.offer("vA1", "rk:a0", ("rk:a0",), "key", "@", "self", room="g", identity=("agent",))     # a record of the voice typed agent
 VPLN = voice_in("vB", ["rk:a0", "rk:b1"], "g")                  # a record of the same voice, not typed: and an add under it
@@ -2950,10 +2956,10 @@ LINE_CASES += [
 # (0.18.0: type_from_past and type_any_record_unread are off this list, and kind_from_held is on it. A key's kind is now read at the placing
 # row with its past and from no held record beside it: that was the planted reading of type_from_past, so it is the rule and no break, and
 # seat.py holds no code for either name. kind_from_held plants the reading of 0.9 to 0.17.0, any held word, and six cases here catch it.)
-PLANTS = ("one_head_unread", "two_records_two_rosters", "one_head_merges_rows", "renewal_not_genesis_head", "self_voice_counted_together",
+PLANTS = ("undone_landing_counts", "end_of_ended_seat", "one_head_unread", "two_records_two_rosters", "one_head_merges_rows", "renewal_not_genesis_head", "self_voice_counted_together",
           "reader_void_roster_unread", "person_evict_unread", "person_first", "person_any_kind", "person_end_unread", "concurrent_eviction_unread",
           "persons_unread", "base_by_key", "revoked_voice_kept", "seated_agent_speaks", "seated_end_gives_voice", "seated_resignation_read", "seated_key_own_seat", "kind_from_held", "lift_author_device", "genesis_unread",
-          "fold_lift_by_key", "fold_author_by_key", "remover_counted_over", "opener_withdrawal_voter", "opener_withdrawal_by_key",
+          "remover_counted_over", "opener_withdrawal_voter", "opener_withdrawal_by_key",
           "apart_by_key", "person_keys_by_offer", "nodes_by_offer", "nodes_two_owners_kept", "nodes_revocation_unread",
           "evicted_genesis_speaks", "seated_key_founds", "stranger_evicts", "had_after_counts", "rotated_place_unread",
           "rebinding_unread", "landed_eviction_unread", "landed_add_unread", "landing_recount_unread", "landing_tt_read", "end_reach_at_landing", "answer_words_unread", "empty_head_concludes", "landing_head_stale_unread", "open_window_void_all", "gone_unstanding_unread", "voice_scope_self", "reseat_unread", "evicted_whole_key", "later_eviction_reseated", "day_always_passed",

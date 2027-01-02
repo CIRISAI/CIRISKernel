@@ -5,6 +5,7 @@ mod common;
 
 mod acts_person;
 mod admission;
+mod age;
 mod author_device;
 mod device_list;
 mod family_lone_admit;

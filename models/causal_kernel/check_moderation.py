@@ -13,8 +13,7 @@ Part 3  held_for: open and keep are shown; gated is held unless the viewer's own
         another's consent, a consent about another viewer, a withdrawn one, an unplaced one, one for another item or flag
         never counts; a stranger's withdrawal ends nothing; removed and taken-down have nothing to show.
 Part 4  lift_standing and objections_missing: the strict majority of the members at the head, the author apart, the floor of
-        two voices, the author's own objection no voice, a stale objection (first held later than W after its signed
-        instant), a late one (after the window closed), one by one not seated, one signer once, the window closing;
+        two voices, the author's own objection no voice, a late one (after the window closed), one by one not seated, one signer once, the window closing;
         and the lift of a lone removal of an agent's key, which the caller states reads no window (a late objection counts, the
         act stands open for ever; freshness, membership and the floor still hold), an unstated caller keeping the close.
 Part 5  planted breaks (moderation.MUT), each of which must change a case's answer.
@@ -45,7 +44,6 @@ def conclude(rows):
 SECS = 172800          # moderation_action and moderation_overturn: window_secs
 OPENED = 1000
 CLOSE = OPENED + SECS
-W = 60                 # the freshness window the caller supplies
 
 
 # ---- part 1 ----------------------------------------------------------------------------------------------------
@@ -166,92 +164,88 @@ IN = ACT + SECS - 1              # the last instant inside the window
 OUT = ACT + SECS                 # the close
 
 
-def L(members, author, objections, now, secs=SECS, fresh=W, act=ACT, closes=None):
+def L(members, author, objections, now, secs=SECS, act=ACT, closes=None):
     """`closes` None: the caller states nothing (the close is kept); False: the lift of a lone removal of an agent's key (no window)."""
-    a = (members, author, objections, act, secs, fresh, now)
+    a = (members, author, objections, act, secs, now)
     return a if closes is None else a + (closes,)
 
 
 LIFT = [
-    ("two of three others lift", L(MEM, "a", [("b", 5001, 5002), ("c", 5001, 5003)], NOW), ["lifted"]),
-    ("one of three others does not lift (open)", L(MEM, "a", [("b", 5001, 5002)], NOW), ["stands", True]),
+    ("two of three others lift", L(MEM, "a", [("b", 5002), ("c", 5003)], NOW), ["lifted"]),
+    ("one of three others does not lift (open)", L(MEM, "a", [("b", 5002)], NOW), ["stands", True]),
     ("no objection: the act stands, the window open", L(MEM, "a", [], NOW), ["stands", True]),
-    ("three of three lift", L(MEM, "a", [("b", 5001, 5001), ("c", 5001, 5001), ("d", 5001, 5001)], NOW), ["lifted"]),
-    ("the author's own objection is no voice", L({"a", "b", "c"}, "a", [("a", 5001, 5001), ("b", 5001, 5001)], NOW),
+    ("an objection that has the act's counting withdrawal in its past is no voice: one of two others does not lift",
+     L(MEM, "a", [("b", 5001), ("c", 5001, True)], NOW), ["stands", True]),
+    ("the same beside a voice that has no withdrawal in its past: three of three others, two voices count, lifted",
+     L(MEM, "a", [("b", 5001), ("c", 5001, True), ("d", 5001, False)], NOW), ["lifted"]),
+    ("three of three lift", L(MEM, "a", [("b", 5001), ("c", 5001), ("d", 5001)], NOW), ["lifted"]),
+    ("the author's own objection is no voice", L({"a", "b", "c"}, "a", [("a", 5001), ("b", 5001)], NOW),
      ["stands", True]),
-    ("the author and one other of four do not lift", L(MEM, "a", [("a", 5001, 5001), ("b", 5001, 5001)], NOW),
+    ("the author and one other of four do not lift", L(MEM, "a", [("a", 5001), ("b", 5001)], NOW),
      ["stands", True]),
     ("the author's objection beside two others still lifts by the others", L(
-        MEM, "a", [("a", 5001, 5001), ("b", 5001, 5001), ("c", 5001, 5001)], NOW), ["lifted"]),
-    ("the floor is two voices: one of one other does not lift", L({"a", "b"}, "a", [("b", 5001, 5001)], NOW),
+        MEM, "a", [("a", 5001), ("b", 5001), ("c", 5001)], NOW), ["lifted"]),
+    ("the floor is two voices: one of one other does not lift", L({"a", "b"}, "a", [("b", 5001)], NOW),
      ["stands", True]),
-    ("two members, the author one of them: no lift is possible", L({"a", "b"}, "a", [("a", 5001, 5001), ("b", 5001, 5001)],
+    ("two members, the author one of them: no lift is possible", L({"a", "b"}, "a", [("a", 5001), ("b", 5001)],
                                                                    NOW), ["stands", True]),
     ("half is not a majority: two of four others (five members)", L({"a", "b", "c", "d", "e"}, "a",
-                                                                    [("b", 5001, 5001), ("c", 5001, 5001)], NOW),
+                                                                    [("b", 5001), ("c", 5001)], NOW),
      ["stands", True]),
     ("three of four others is a majority", L({"a", "b", "c", "d", "e"}, "a",
-                                              [("b", 5001, 5001), ("c", 5001, 5001), ("d", 5001, 5001)], NOW), ["lifted"]),
-    ("a stale objection (first held later than W after it was signed) is no voice",
-     L(MEM, "a", [("b", 5001, 5002), ("c", 5001, 5001 + W + 1)], NOW), ["stands", True]),
-    ("an objection first held exactly W after it was signed counts",
-     L(MEM, "a", [("b", 5001, 5002), ("c", 5001, 5001 + W)], NOW), ["lifted"]),
-    ("an objection held before its signed instant counts (the clocks may differ)",
-     L(MEM, "a", [("b", 5100, 5002), ("c", 5001, 5002)], NOW), ["lifted"]),
+                                              [("b", 5001), ("c", 5001), ("d", 5001)], NOW), ["lifted"]),
     ("an objection by one not seated at the head is no voice",
-     L(MEM, "a", [("b", 5001, 5001), ("x", 5001, 5001)], NOW), ["stands", True]),
+     L(MEM, "a", [("b", 5001), ("x", 5001)], NOW), ["stands", True]),
     ("one signer's several objections are one voice",
-     L(MEM, "a", [("b", 5001, 5001), ("b", 5002, 5002), ("b", 5003, 5003)], NOW), ["stands", True]),
+     L(MEM, "a", [("b", 5001), ("b", 5002), ("b", 5003)], NOW), ["stands", True]),
     ("an objection first held in the window's last instant counts",
-     L(MEM, "a", [("b", IN, IN), ("c", IN, IN)], IN), ["lifted"]),
+     L(MEM, "a", [("b", IN), ("c", IN)], IN), ["lifted"]),
     ("an objection first held at the close is late and counts for nothing",
-     L(MEM, "a", [("b", 5001, 5001), ("c", OUT, OUT)], OUT), ["stands", False]),
-    ("the window closed short of the count: the act stands, closed", L(MEM, "a", [("b", 5001, 5001)], OUT), ["stands", False]),
-    ("lifted in time stays lifted after the window", L(MEM, "a", [("b", 5001, 5001), ("c", 5001, 5001)], OUT + 10 ** 6),
+     L(MEM, "a", [("b", 5001), ("c", OUT)], OUT), ["stands", False]),
+    ("the window closed short of the count: the act stands, closed", L(MEM, "a", [("b", 5001)], OUT), ["stands", False]),
+    ("lifted in time stays lifted after the window", L(MEM, "a", [("b", 5001), ("c", 5001)], OUT + 10 ** 6),
      ["lifted"]),
-    ("a late pair does not lift", L(MEM, "a", [("b", OUT + 5, OUT + 5), ("c", OUT + 5, OUT + 5)], OUT + 10), ["stands", False]),
+    ("a late pair does not lift", L(MEM, "a", [("b", OUT + 5), ("c", OUT + 5)], OUT + 10), ["stands", False]),
     ("the window is open one instant before the close", L(MEM, "a", [], IN), ["stands", True]),
     ("the window is closed at the close", L(MEM, "a", [], OUT), ["stands", False]),
     # CC 4.5.13, "The lift of an agent's removal": the re-seating row reads no window; it concludes whenever its objections meet the count
     ("an agent's removal, an objection first held after the window counts: a late pair lifts",
-     L(MEM, "a", [("b", OUT + 5, OUT + 5), ("c", OUT + 5, OUT + 5)], OUT + 10, closes=False), ["lifted"]),
+     L(MEM, "a", [("b", OUT + 5), ("c", OUT + 5)], OUT + 10, closes=False), ["lifted"]),
     ("an agent's removal, one on time and one long after the window lifts",
-     L(MEM, "a", [("b", 5001, 5001), ("c", OUT + 10 ** 6, OUT + 10 ** 6)], OUT + 10 ** 6, closes=False), ["lifted"]),
+     L(MEM, "a", [("b", 5001), ("c", OUT + 10 ** 6)], OUT + 10 ** 6, closes=False), ["lifted"]),
     ("an agent's removal, the window passed short of the count: the act stands and the window is not closed",
-     L(MEM, "a", [("b", 5001, 5001)], OUT + 10 ** 6, closes=False), ["stands", True]),
+     L(MEM, "a", [("b", 5001)], OUT + 10 ** 6, closes=False), ["stands", True]),
     ("an agent's removal, no objection at the close: stands, open", L(MEM, "a", [], OUT, closes=False), ["stands", True]),
-    ("an agent's removal, a stale objection (first held later than W after it was signed) still counts for nothing",
-     L(MEM, "a", [("b", OUT + 5, OUT + 5), ("c", OUT + 5, OUT + 5 + W + 1)], OUT + 10, closes=False), ["stands", True]),
     ("an agent's removal, an objection by one not seated is no voice after the window either",
-     L(MEM, "a", [("b", OUT + 5, OUT + 5), ("x", OUT + 5, OUT + 5)], OUT + 10, closes=False), ["stands", True]),
-    ("an agent's removal, the floor of two voices holds after the window", L({"a", "b"}, "a", [("b", OUT + 5, OUT + 5)], OUT + 10,
+     L(MEM, "a", [("b", OUT + 5), ("x", OUT + 5)], OUT + 10, closes=False), ["stands", True]),
+    ("an agent's removal, the floor of two voices holds after the window", L({"a", "b"}, "a", [("b", OUT + 5)], OUT + 10,
                                                                           closes=False), ["stands", True]),
-    ("an act that states it closes: a late pair does not lift", L(MEM, "a", [("b", OUT + 5, OUT + 5), ("c", OUT + 5, OUT + 5)],
+    ("an act that states it closes: a late pair does not lift", L(MEM, "a", [("b", OUT + 5), ("c", OUT + 5)],
                                                                   OUT + 10, closes=True), ["stands", False]),
 ]
 
 MISSING = [
     ("no objection: two needed of three, all unheard", L(MEM, "a", [], NOW), [2, ["b", "c", "d"]]),
-    ("one objected: one more needed", L(MEM, "a", [("b", 5001, 5001)], NOW), [1, ["c", "d"]]),
-    ("lifted: none needed", L(MEM, "a", [("b", 5001, 5001), ("c", 5001, 5001)], NOW), [0, ["d"]]),
+    ("one objected: one more needed", L(MEM, "a", [("b", 5001)], NOW), [1, ["c", "d"]]),
+    ("lifted: none needed", L(MEM, "a", [("b", 5001), ("c", 5001)], NOW), [0, ["d"]]),
     ("the author is apart: not unheard", L({"a", "b", "c"}, "a", [], NOW), [2, ["b", "c"]]),
-    ("the author's objection is not counted", L({"a", "b", "c"}, "a", [("a", 5001, 5001)], NOW), [2, ["b", "c"]]),
-    ("a stale objection leaves its signer unheard", L(MEM, "a", [("b", 5001, 5001 + W + 1)], NOW), [2, ["b", "c", "d"]]),
-    ("a duplicate counts once", L(MEM, "a", [("b", 5001, 5001), ("b", 5002, 5002)], NOW), [1, ["c", "d"]]),
-    ("a non-member objection is no voice", L(MEM, "a", [("x", 5001, 5001)], NOW), [2, ["b", "c", "d"]]),
+    ("the author's objection is not counted", L({"a", "b", "c"}, "a", [("a", 5001)], NOW), [2, ["b", "c"]]),
+    ("a duplicate counts once", L(MEM, "a", [("b", 5001), ("b", 5002)], NOW), [1, ["c", "d"]]),
+    ("a non-member objection is no voice", L(MEM, "a", [("x", 5001)], NOW), [2, ["b", "c", "d"]]),
     ("the floor: two members, the author one: two needed, one to hear", L({"a", "b"}, "a", [], NOW), [2, ["b"]]),
     ("the floor: that one has objected, one more needed and no one to hear",
-     L({"a", "b"}, "a", [("b", 5001, 5001)], NOW), [1, []]),
+     L({"a", "b"}, "a", [("b", 5001)], NOW), [1, []]),
     ("five members: three of four needed", L({"a", "b", "c", "d", "e"}, "a", [], NOW), [3, ["b", "c", "d", "e"]]),
-    ("the window closed: no one is left to hear", L(MEM, "a", [("b", 5001, 5001)], OUT), [1, []]),
-    ("a late objection is no voice and the window is closed", L(MEM, "a", [("b", OUT, OUT)], OUT + 1), [2, []]),
+    ("an objection after the act's withdrawal is no voice: its signer is unheard", L(MEM, "a", [("b", 5001), ("c", 5001, True)], NOW), [1, ["c", "d"]]),
+    ("the window closed: no one is left to hear", L(MEM, "a", [("b", 5001)], OUT), [1, []]),
+    ("a late objection is no voice and the window is closed", L(MEM, "a", [("b", OUT)], OUT + 1), [2, []]),
     ("the author alone: nothing to count", L({"a"}, "a", [], NOW), [2, []]),
-    ("an agent's removal, the window passed: the members are still to hear", L(MEM, "a", [("b", 5001, 5001)], OUT + 10 ** 6, closes=False),
+    ("an agent's removal, the window passed: the members are still to hear", L(MEM, "a", [("b", 5001)], OUT + 10 ** 6, closes=False),
      [1, ["c", "d"]]),
-    ("an agent's removal, a late objection counts and its signer is heard", L(MEM, "a", [("b", OUT, OUT)], OUT + 1, closes=False),
+    ("an agent's removal, a late objection counts and its signer is heard", L(MEM, "a", [("b", OUT)], OUT + 1, closes=False),
      [1, ["c", "d"]]),
     ("an act that states it closes: a late objection is no voice and no one is left to hear",
-     L(MEM, "a", [("b", OUT, OUT)], OUT + 1, closes=True), [2, []]),
+     L(MEM, "a", [("b", OUT)], OUT + 1, closes=True), [2, []]),
 ]
 
 
@@ -386,7 +380,7 @@ def item_answers():
     out = []
     for _, rows, vote, want, viewers, *closed in ITEMS:
         S = item_conclude(rows)
-        read = M.item_state(S, "c1", vote=vote, window_closed=bool(closed and closed[0]))
+        read = M.item_state(S, "c1", "g", vote=vote, window_closed=bool(closed and closed[0]))
         out.append((read, [(v, M.item_held_for(S, read, v, "c1")) for v, _ in viewers]))
     return out
 
@@ -445,8 +439,8 @@ def problems():
 PLANTS = ["vote_against_deletes", "undefended_survives", "vote_reversed_by_close", "keep_unread", "withhold_unread",
           "lift_restores_open", "private_opens_window", "takedown_unread", "other_viewer_consents", "sub_unread",
           "withdrawn_consent_reads", "stranger_withdraws", "unplaced_consent_reads", "other_item_consent",
-          "class_unread", "removed_viewable", "author_objection_counts", "stale_objection_counts",
-          "late_objection_counts", "floor_unread", "nonmember_objection_counts", "duplicate_counts",
+          "class_unread", "removed_viewable", "author_objection_counts",
+          "late_objection_counts", "after_release_counts", "floor_unread", "nonmember_objection_counts", "duplicate_counts",
           "half_is_majority", "window_open_unread", "unheard_author", "contested_as_none", "contested_removes",
           "contested_beats_keep", "agent_lift_closes", "unstated_closes_not", "uncarried_removes", "uncarried_gates_open",
           "uncarried_beats_keep", "counted_unread", "counted_unset_none"]
@@ -478,7 +472,7 @@ def main():
 
 def fixture(with_refs):
     """The fixture `moderation.json`."""
-    out = {"secs": SECS, "fresh": W, "item": ITEM, "flag": FLAG, "vote": [], "report": [], "viewer": [], "lift": [],
+    out = {"secs": SECS, "item": ITEM, "flag": FLAG, "vote": [], "report": [], "viewer": [], "lift": [],
            "missing": []}
     for (name, k, a, want, *counted) in VOTE:
         out["vote"].append(dict({"name": name, "keep": k, "against": a, "want": want}, **({"counted": counted[0]} if counted else {})))
@@ -493,17 +487,20 @@ def fixture(with_refs):
     for (name, rows, vote, want, viewers, *closed) in ITEMS:
         refs = {}
         S = item_conclude(rows)
-        out["items"].append({"name": name, "rows": with_refs(rows, refs), "refs": refs, "vote": vote, "window_closed": bool(closed and closed[0]),
-                             "concluded": sorted(r["id"] for r in rows if S.C.get(r["id"])),
+        # the report `rp` the crate test hands in for a vote: a report the host names must be a held row that concluded (#178), so the row is in
+        # the scene (a member's opener of the fallback window) and concluded there
+        rp = WN.opener("rp", "p3", "moderation_fallback", "g", ("g",))
+        out["items"].append({"name": name, "rows": with_refs(rows + [rp], refs), "refs": refs, "vote": vote, "window_closed": bool(closed and closed[0]),
+                             "concluded": sorted([r["id"] for r in rows if S.C.get(r["id"])] + ["rp"]),
                              "want": {"item": want["item"], "flags": [list(f) for f in want["flags"]], "needs": want["needs"]},
                              "viewers": [list(v) for v in viewers]})
 
     def lift(a):
-        members, author, objs, act, secs, fresh, now = a[:7]
-        out = {"members": sorted(members), "author": author, "objections": [list(o) for o in objs], "act_held": act,
-               "secs": secs, "fresh": fresh, "now": now}
-        if len(a) > 7:
-            out["closes"] = a[7]            # written only where the case states it
+        members, author, objs, act, secs, now = a[:6]
+        out = {"members": sorted(members), "author": author,
+               "objections": [[o[0], o[1], bool(o[2]) if len(o) > 2 else False] for o in objs], "act_held": act, "secs": secs, "now": now}
+        if len(a) > 6:
+            out["closes"] = a[6]            # written only where the case states it
         return out
     for (name, a, want) in LIFT:
         out["lift"].append(dict(lift(a), name=name, want=want))

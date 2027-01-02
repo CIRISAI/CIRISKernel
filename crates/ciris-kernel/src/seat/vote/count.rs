@@ -368,6 +368,7 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
             })
             .collect();
         let mut per: BTreeMap<R::Key, BTreeSet<Vec<R::Key>>> = BTreeMap::new();
+        let mut cast: Vec<(R::Key, R::Key)> = Vec::new();
         for &bi in bals {
             let b = self.row(bi);
             if !have.contains(b.id()) || gone.contains(b.id()) || b.ranking().is_empty() || !counts(b) || !idok(bi) {
@@ -377,11 +378,16 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
                 continue; // R10
             }
             let Some(who) = self.vote_of(pp, p, bi, &electorate) else { continue }; // R13: any other person
-            per.entry(who).or_default().insert(b.ranking().to_vec());
+            per.entry(who.clone()).or_default().insert(b.ranking().to_vec());
+            cast.push((who, b.signer().clone()));
         }
+        // each voice of a count needs a key of its own ([`crate::seat::own_key_each`]): a key that two persons' lists hold casts one person's ballot, whichever
+        // persons its ballots name
+        let placed = crate::seat::own_key_each(cast);
         // R9: agreeing ballots one; disagreeing ballots, neither withdrawn, none until a withdrawal leaves one
         let folded: Vec<(R::Key, Vec<R::Key>)> = per
             .into_iter()
+            .filter(|(k, _)| placed.contains(k))
             .filter_map(|(k, s)| if s.len() == 1 { s.into_iter().next().map(|r| (k, r)) } else { None })
             .collect();
         let mut declined = BTreeSet::new();
@@ -519,6 +525,7 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
                     _ => {
                         r.key_revocation().is_some_and(|k| keys.contains(k))
                             || r.rotates().is_some_and(|(old, _)| keys.contains(old))
+                            || self.seat_end_landing(r, Some(obj))
                     }
                 }
             })
@@ -543,7 +550,12 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
         let chg: Vec<usize> = p
             .iter()
             .copied()
-            .filter(|&q| q == gi || crate::seat::change(self.law, self.row(q), obj, Some(&declared)))
+            .filter(|&q| {
+                q == gi
+                    || crate::seat::change(self.law, self.row(q), obj, Some(&declared), &|i: &R::Id| {
+                        self.c.g.idx(i).map(|x| self.c.g.row(x))
+                    })
+            })
             .collect();
         let mut head: Vec<R::Id> = chg
             .iter()
@@ -689,7 +701,11 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
             let chg: Vec<usize> = rn
                 .iter()
                 .copied()
-                .filter(|&q| crate::seat::change(self.law, self.row(q), &obj, Some(&declared)))
+                .filter(|&q| {
+                    crate::seat::change(self.law, self.row(q), &obj, Some(&declared), &|i: &R::Id| {
+                        self.c.g.idx(i).map(|x| self.c.g.row(x))
+                    })
+                })
                 .collect();
             let mut hs: Vec<R::Id> = chg
                 .iter()

@@ -78,7 +78,7 @@ A person and their devices, a key's end, who is seated, who holds the room's key
 | Who a key is in a room is one reading, asked by every count, vote, leaving, lone act, window, election and the call group, in place of the 80 functions that each worked it out (0.19.0, corrected in 0.19.1; #214) | Released. It closes six of the seven limits of 0.18.0, and a check over the source keeps it one. The seventh, a further key of a seated agent, comes with an agent with several keys. |
 | The kind of a room's seat is read by the kernel from the first records of the seated key, whatever scope a host states (0.19.0) | Released. The scope of a removal is still the host's to state. |
 | A Commit by a device that has ended (#172; a later minor) | Built, on a branch. It is rebuilt on the latest release. |
-| The tables re-pinned to rc25 (#182) | Not done. It includes the count where everyone must agree (1 of 1, 2 of 2) and making the co-sign fact required. |
+| The tables re-pinned (#182) | Not done. The target is now rc26, which carries the Constitution's answers of 2027-01-01. It includes the count where everyone must agree (1 of 1, 2 of 2), making the co-sign fact required, and the statement of `adult` on an acceptance of a duty seat. |
 | An agent with several keys | The text is in rc25. A first model is on a branch, with the Constitution's answers of 2026-12-27 in it. Joining it into the seat readings is not started. |
 | A node's occurrence at several placements | The reading is agreed with the Constitution. Not modelled. |
 | A withdrawal reaches whom its target reached (#181) | Not built. |
@@ -96,10 +96,10 @@ The promise: a room always has somebody accountable, or it is read-only. A repor
 
 | Missing | Notes |
 |---|---|
-| The end a duty seat's own row states (#185) | The text closes it by a held row and a landing (CC 4.5.13). Not built: today such an end does nothing. |
-| A deputy's act (#186) | Not counted (CC 4.5.4, `deputy_under_not_held`). It needs one new fact from hosts. |
-| The lock and other windows (#187) | The table stops "any other window of the room". The crate lets every window row conclude. |
-| A counted conferral's withdrawal concurrent with the acceptance (#79) | Not settled. |
+| The end a duty seat's own row states (#185) | Built in 0.20.0: it closes by a held row and a landing, signed by the same key of a member (CC 4.5.13). An edge's own stated end closes the same way. |
+| A deputy's act (#186) | Built in 0.20.0: it counts under the seat it hangs from, with one new fact from hosts (`under_edge`, from `refs.also.under`). Its cases have a person as the deputy. An agent as the deputy, and a deputy in a private and in a public room, are being proven with cases of their own. |
+| The lock and other windows (#187) | Built in 0.20.0: a locked room stops exactly four windows (`default_content`, `default_standing`, `default_irreversible`, `community_invite`). The ballot window, a candidate's grace, the members' fallback on a report, the members' check on a holder's act and the end a seat's row states go on. The lock table's own cell follows in the next release. |
+| A counted conferral's withdrawal concurrent with the acceptance (#79) | Settled, and built in 0.20.0: a member's withdrawal of a counted conferral lowers nothing. |
 | Laying down a duty on a founding record with no duty named | Two sentences disagree (CC 4.5.4 "ends the founder's stay and every duty seat"; CC 4.5.13 "concludes nothing"). The kernel follows the first. With the re-pin (#182). |
 | A duty holder's key ends at an accountable human | Not read. The text lists it as unsettled too. |
 | An election too large for one acceptance | Unsettled in the text (about 27,000 names). It matters for step 4. |
@@ -108,11 +108,11 @@ The promise: a room always has somebody accountable, or it is read-only. A repor
 
 | Missing | Notes |
 |---|---|
-| #177, #178, #179, #180 | The item's own room; only a report whose opener counts; several keeps; an objection after the withhold was taken back. |
+| #177, #178, #179, #180 | Built in 0.20.0: the item's own room; only a report whose opener counts; several keeps; an objection after the withhold was taken back. |
 | A moderator's vote | The text changed: a ballot with no head is a member's vote. The kernel changes at the re-pin (#182). |
-| Removal of a report nobody defended (#188) | The text holds the item for 30 days before the bytes go, and the members may lift it in that time. The kernel says "removed" at once and reads no lift. |
-| Who may not review (#189) | The text names three cases (an act they took, an item they wrote or reported, an act that names them). The kernel checks one. |
-| A takedown's basis and reach (#190) | The basis is not in the answer, so a host cannot tell "destroy now" from "hold 10, 14 or 30 days". A notice reads one row; the text reaches every row of the room that commits to the bytes. |
+| Removal of a report nobody defended (#188) | Built in 0.20.0: the item is held for the window before the bytes go, and the answer says for how long. |
+| Who may not review (#189) | Built in 0.20.0: the three cases (an act they took, an item they wrote or reported, an act that names them). |
+| A takedown's basis and reach (#190) | Built in 0.20.0: the answer names the basis, and a notice reaches every row of its room that commits to the bytes. Also one answer for whether a holder's act is in force, the members' lift included (#208). |
 | A warning, a block for the room | No row carries either. The text lists it as unsettled. |
 | A removed member's later posts | The kernel has the answer (`content::answers`, 0.14.0). Hosts were to follow in five agreed steps; their state is to confirm. |
 | A private report in a locked room | The table stops it. The text says a signal of harm is never stopped. For the Constitution to settle. |
@@ -132,7 +132,7 @@ When a room's own moderation fails, four layers still hold. This is the belt and
 |---|---|---|
 | The person | Leave, block, refuse a peer, choose what they see | Built (0.10 to 0.12). |
 | The owner of a node | Refuse at their own door, quarantine, take down at their own node | Built. |
-| A duty holder with a legal basis | A takedown notice. On five bases every reachable holder destroys the bytes on receipt (CC 4.5.3). | Built, with three gaps: the notice a node's owner signs on a hash match (#193); the basis in the answer (#190); the duty "delegated from an accountable root". |
+| A duty holder with a legal basis | A takedown notice. On five bases every reachable holder destroys the bytes on receipt (CC 4.5.3). | Built. The notice a node's owner signs on a hash match (#193) and the basis in the answer (#190) are in 0.20.0. One gap: the duty "delegated from an accountable root". |
 | The trust root | The tools below | See the table. |
 
 **The trust root's tools** (CC 4.2.1, 4.2.1.1, 4.2.6, 3.2):
@@ -140,11 +140,11 @@ When a room's own moderation fails, four layers still hold. This is the belt and
 | Tool | Kernel | Exercised |
 |---|---|---|
 | **Halt.** One holder pauses every agent's acts. It lapses after 24 hours unless a majority confirms. A majority resumes. It touches no data. | Built in 0.16.0: 37 cases, 20,198 orders, 14 planted breaks. Verify's latch sequences are not yet crate tests (#194). | No real halt has been published on the live mesh. Hosts name the answer in their code; not confirmed end to end. |
-| **Drill.** Rehearses the fire path. Each holder owes one within 7 days of the genesis bundle; a missing one is visible to every reader. | Tables only. No answer for "which holders have drilled" (#191). | Not known here. The holders know. |
-| **Emergency relief.** One holder restricts a flow for at most 72 hours. It may never widen one. A lasting setting needs a majority. | Not built: no model, and the signer cell is undecided (#192). Persist, Server and Edge name it in their code; what they decide has not been compared. | Not known here. |
+| **Drill.** Rehearses the fire path. Each holder owes one within 7 days of the genesis bundle; a missing one is visible to every reader. | Built in 0.20.0: which holders have drilled, and how a second notify or drill row is read (#191). | Not known here. The holders know. |
+| **Emergency relief.** One holder restricts a flow for at most 72 hours. It may never widen one. A lasting setting needs a majority. | Built in 0.20.0 (`mesh_config`, #192): the model and the answer. The signer is a holder of the bundle the row names. What Persist, Server and Edge decide in their own code has not been compared. | Not known here. |
 | **A later bundle.** A majority adds or removes a holder or a serving node. | Built. | Once on the live mesh, in December 2026. |
 | **A holder with a new key fires beside a sibling bundle not yet settled.** | Built in 0.5.2 (#63): at tips not yet joined the holder is in force under both keys, and a halt under either takes hold. The issue was left open and is to be closed. The Constitution's model lacked the case at the last look. | No. |
-| **Recovery.** A holder comes back with their recovery key. | Built. Still owed: by the holder's identity (#65), and two places that do not follow the text yet (#183). | Not known here. |
+| **Recovery.** A holder comes back with their recovery key. | Built. 0.20.0 adds the holder's identity across a recovery (#65), the two places of #183, and a recovery that counts beside a rotation. Not built: a settled act that spares a statement for every reader; the root's rows carry no receipts yet. | Not known here. |
 | **Un-trust.** An owner cuts their edge to the root. The next halt does not reach them; one already latched does. | Built: the edge is read from rows. Whether a node held it when a halt arrived is a fact the host records. | Not known here. |
 
 **How to test.** Never a real halt on the live root as a test. The Constitution names the first real halt as the moment where legitimacy is most easily lost (CC 8.3.1, R13). On the live mesh: drills only. Everything else runs on a test root, which the text lets anybody mint.
@@ -166,16 +166,16 @@ When a room's own moderation fails, four layers still hold. This is the belt and
 
 **The text is written** (CC 3.1.3.2, 4.4.3.4, 4.4.3.6, 5.1, and "Canonical `cohort_subkind: public`"): content in the clear; anyone reads the content and the roster by asking a member's node; nothing is pushed to a node whose owner has not joined; joining is still by invitation; a listing is shown to a reader only where somebody they trust regards the room; a non-member answers from outside, and is shown only to readers who trust them; a viewer of a stream needs no seat.
 
-**The kernel has not started.** It reads how a roster is seated. It never reads whether a room is readable by everyone, so today every room's rows go to its roster only.
+**The kernel has the answers since 0.20.0**, in a module of its own (`public_rooms`), and the seat rule asks it at the door and at founding. No host asks it yet, and no room on the mesh is public. The Constitution's answers of 2027-01-01 (CIRISConstitution#338) are built; the names it gave four refusals, and the seat by the band as the person's own node reads it, follow in the next release.
 
 | To build | Notes |
 |---|---|
-| The public tier | Content and roster answered to anyone who asks a member's node. |
-| The joiner rule | An acceptance counts only from a key on a node whose owner is known at federation scope. |
-| The listing | One live row per room; shown only through the reader's trust. |
-| The outside voice | A non-member's reply holds no seat and is no item of the room. |
-| Streams | A viewer needs no seat; the publisher must be a member; a viewer who leaves forces no new key. Today the kernel refuses a grant to a non-member. |
-| Two refusals | A private body that declares public, and the reverse. The model has part. |
+| The public tier | Built in 0.20.0: who reads a public room's rows, and by asking whom. |
+| The joiner rule | Built in 0.20.0, and asked by the seat rule: an acceptance counts only from a key on a node whose owner is known at federation scope. The host states that fact. |
+| The listing | Built in 0.20.0: one live row per room; shown only through the reader's trust. |
+| The outside voice | Built in 0.20.0: a non-member's reply holds no seat and is no item of the room. |
+| Streams | Built in 0.20.0 as an answer: a viewer needs no seat and asks a member's node; the publisher must be a member. No grant goes to a viewer. |
+| Two refusals | Built in 0.20.0 for a record that declares itself private and public. The other refusals of a record's declaration are asked of the Constitution. |
 
 **The Constitution has to settle four things first:**
 1. The link by which a non-member receives a public stream (unsettled, CC 8.3.4).
@@ -197,18 +197,19 @@ When a room's own moderation fails, four layers still hold. This is the belt and
 
 **The text is mostly written** (CC 3.2, 3.4.13, 4.5.4): the age bands; how several age entries resolve; an owner must be an adult; a node that carries a minor is not announced at federation scope; guardians, two guardians, a change of guardian, a contested one; under 16 a guardian co-signs; a minor is in a public room only through a guardian's seat; the gate on adult content.
 
-**The kernel reads no age entry anywhere.** The band rule exists only in two TLA+ models (`MinorSuspend`, `StandingProtection`), and their tie rules are not all in the text.
+**The kernel has the answers since 0.20.0**, in a module of its own (`age`), each asked on the node the text names. Its model agrees with the Constitution's own on every set of up to four entries and three bindings. No host asks it yet.
 
 | To build | Notes |
 |---|---|
-| The band of a person | From the TLA+ models to a reference model, then the crate. |
-| An owner must be an adult (#105) | A binding whose owner is in a minor band counts for nothing. |
-| No federation-scope binding for a node that carries a minor | Staged in Persist. |
-| Guardianship | Admission, step-down, court order, contest, two guardians. |
-| The guardian's co-signature | No row form in the text yet. |
-| A minor in a public room | Only through the guardian's seat. |
-| The gate on adult content | Not built. |
-| Leaving the minor band | It needs an assured entry; a self-declared one never does it. |
+| The band of a person | Built in 0.20.0, in the model and the crate. |
+| An owner must be an adult (#105) | Built in 0.20.0: a binding whose owner is in a minor band counts for nothing. The host states the band on the person's registration row. |
+| No federation-scope binding for a node that carries a minor | Staged in Persist. The kernel's answers (`announce_ok`, `must_withdraw`) are in 0.20.0. |
+| Guardianship | Built in 0.20.0: admission, step-down, court order, contest, two guardians. |
+| The guardian's co-signature | Built in 0.20.0 as the Constitution's answers have it (`cosigners`, `cosigned`). |
+| A minor in a public room | Built in 0.20.0 for one guardian. With several guardians, whose word is needed is open in the text. |
+| The gate on adult content | Built in 0.20.0 as an answer. |
+| Leaving the minor band | Built in 0.20.0: it needs an assured entry; a self-declared one never does it. |
+| The statement of `adult` on an acceptance of a duty seat | Not built. It comes with the re-pin to rc26. |
 
 **The Constitution has to settle six things:** the age statement on a seat's acceptance; the form of a guardian's co-signature; a self-declared lower band; an age entry that was replaced; what ends a guardianship at 18; who signs for an assured age (the text and its own table disagree).
 

@@ -18,8 +18,9 @@ chosen ones (section 8), then found more of the same kind: the last part of 2b, 
 **2a. Who signs.** Row r of a room is signed by key k and names an author (`iss`). In that room, on that row, in this order:
 1. **Nobody**, where k ended itself in r's past (as now), or where r names an author that is not who rules 2 to 4 give. Such a row is kept and never
    refused, and it is nobody's: not the named person's, and not the key's own. By whose lists that is read:
-   - **An act that names a person is read by that person's list alone**, whatever other list has the key: "A statement's key MUST be a key of its `iss`" (CC 2.6.1.7). A vote is
-     not read so yet: a key that two persons' lists hold would be two voices of one count.
+   - **A row that names a person is read by that person's list alone**, an act and a vote alike, whatever other list has the key: "A statement's key MUST be a key of its
+     `iss`" (CC 2.6.1.7). So a key that two persons' lists hold speaks for each in the rows that name them, and nothing it signs later changes whose an earlier row is. (Acts
+     since 0.19.1; votes, ballots and the signatures on a counted row since 0.20.0. Section 2f keeps such a key from being two voices.)
    - **A row that names the signing key itself** names who the first of these says, and is read as if it stated them:
      1. a first record of k's own in r's past: k's own name;
      2. a list that has k in r's past: that person;
@@ -38,7 +39,7 @@ chosen ones (section 8), then found more of the same kind: the last part of 2b, 
 2. **The machine, itself**, where a row in r's past has seated in that room, as a machine, k or the agent whose own set names k. Whether or not that
    seat, or k's place in the set, still stands. No person's list is read for such a key. (AS BUILT in this release: k itself. The agent's own set, the keys an
    owner adds to it, comes with the reading of an agent with several keys; until then such a key reads by the person's list, limit vii of 0.18.0.)
-3. **The person** whose list gives k a person's place, where no end of k on that list is in r's past. A key two persons' lists hold is nobody's (as now), but for what rule 1 says.
+3. **The person** whose list gives k a person's place, where no end of k on that list is in r's past. A key two persons' lists hold is nobody's on a row that names nobody (as now), and rule 1 says whose a row is that names somebody.
 4. **Itself**, where no list names it.
 
 **2b. At which row.** At the past of the row the key signs, and at no other: "A vote is read in the past of the row it is on" (CC 2.6.1.7). The seating
@@ -84,6 +85,17 @@ holds, all of them together: a machine's seat where every one of them says so. A
 - **A reading that leaves a key's ends out leaves out that key's alone.** The next change of a list names the last removal as its head, so a reading without any removal loses every
   device added after one: "A device added today can therefore sign a row written yesterday" (CC 2.6.1.7).
 - **Whose a seat is, is read at the row that gives it** (section 4).
+
+**2f. Each voice of a count needs a key of its own.** For one answer of one count (an objection, a yes, a ballot), the voices are the most persons that can each be given a
+different key from among those they gave that answer by. So one key is at most one voice of an answer, whichever persons its rows name; two persons who gave the same answer by
+one key alone are one voice; and a floor of two voices asks two keys. A yes and a no in one window are two answers, each counted by itself. No row that arrives lowers a count
+by this rule: a further row only adds a way to place somebody. Who is set apart from a count (the author of the act it judges, a holder it names) takes no key. Only a key that
+two persons' lists hold can answer for two persons, so every other count reads as before. The rule is the Constitution session's of 2027-01-01, derived from CC 2.6.1.7 and
+CC 4.5.13 ("A person's live vote rows on one proposal that agree count as one voice"), ahead of the edition that states it. It is one function, `seat.own_key_each`, asked by the seat rule's count, a lift, a window
+and an election.
+
+Still open, and asked: which of two persons is the voice where a count weighs its voices, and how two ballots with different rankings by one key are read. Until it is answered
+the persons are placed in the order of their names.
 
 ## 3. What the signature gives
 

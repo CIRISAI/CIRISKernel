@@ -209,6 +209,8 @@ TIES = [
      ("shared_room", ["r1", "r2"]), ["r1", "r2"], []),
     ("between: every seat is named", {"seats": {"a": "bind0", "b": "bind1"}}, "a", "b", ("seat", ["bind0", "bind1"]),
      ["bind0", "bind1"], []),
+    ("between: a room the second key alone has a seat in (#85)", {"rooms": {"b": ["r1"]}, "members": {"r1": ["a", "b"]}},
+     "a", "b", ("shared_room", ["r1"]), ["r1"], ["a", "b"]),
     ("between: a candidate room it is no longer a member of", {"rooms": {"a": ["r1"], "b": ["r1"]},
                                                               "members": {"r1": ["a"]}}, "a", "b", ("stranger",), ["r1"],
      []),
@@ -254,7 +256,7 @@ PLANTS = [
     "stranger_gets_audience", "key_mismatch_unread", "attributed_other", "stranger_consent", "consent_unread",
     "plane_unread", "plane_offering", "row_of_large_file_refused", "serve_unread", "serve_any_family", "owner_unread", "hold_everyone_bound",
     "hold_required_unread", "hold_trust_unread", "reads_names_unread", "reads_room_unread", "reads_key_unread",
-    "between_room_unread", "between_room_first", "between_member_only", "between_seat_unread", "between_contact_one_side",
+    "between_room_unread", "between_second_rooms_unread", "between_room_first", "between_member_only", "between_seat_unread", "between_contact_one_side",
     "between_contact_unread", "takedown_settled_unread", "head_wait_unplaced", "frame_limit_fixed",
     "blob_family_file_only", "wb_first_admitted", "wb_wait_wins", "wb_last_wait",
 ]

@@ -60,6 +60,10 @@ def halt_rows():
 HKEYS = [KE.rec("k" + k, k, 0, None, typ="pseudonym") for k in ("h1", "h2", "h3")]
 ELECTION = EL.opened([EL.G5, EL.LM] + EL.H5 + [dict(EL.EC, id="x")])      # C seated by three first choices of five, with its opening
 EKEYS = [KE.rec("k" + k, k, 0, None, typ="pseudonym") for k in "ABCDE"]
+# C wins by A, B and D, and its own ballot ranks B (so the count does not rest on C's key); then C's key ends, after that ballot
+# (its end names bc), and C signs the acceptance: the acceptance is refused for the ended key (MUTATION acceptance_key_view_unread)
+_AB = [EL.ballot("ba", "A", "C"), EL.ballot("bb", "B", "C"), EL.ballot("bc", "C", "B"), EL.ballot("bd", "D", "C"), EL.ballot("be", "E", "B")]
+ELECTION_C = EL.opened([EL.G5, EL.LM] + _AB + [dict(EL.elect("ec", "C", tuple(b["id"] for b in _AB)), id="x")])
 EROT = [KE.rec("qE", "E2", 1, None, names=("kE",), succ_of="E", at_old=1, typ="pseudonym")]
 
 # (name, rule, seat rows, key rows, key view on?, the voices of x (None: not a seat count's), x concluded)
@@ -97,6 +101,10 @@ CASES = [
     ("a rotated key's late ballot: E rotated to E2, the rotation not naming E's ballot: it drops, C and B tie two to two, "
      "and C's seating concludes nothing", "seat", ELECTION, EKEYS + EROT, True, None, False),
     ("and with no key view the ballot counts: C seated", "seat", ELECTION, EKEYS + EROT, False, None, True),
+    ("an acceptance signed by a key that has ended, its ballot before the end: refused", "seat", ELECTION_C,
+     EKEYS + [KE.revoke("vC", "C", 0, names=("kC", "bc"))], True, None, False),
+    ("and with no key view it concludes: C seated", "seat", ELECTION_C, EKEYS + [KE.revoke("vC", "C", 0, names=("kC", "bc"))], False, None, True),
+    ("and with no key ended, C seated on A, B and D", "seat", ELECTION_C, EKEYS, True, None, True),
 ]
 
 
@@ -622,7 +630,7 @@ SUCCESSOR = [
       KE.rec("rot", "K2", 0, None, names=("r0", "a1"), succ_of="K", at_old=4, typ="pseudonym")], "K", "K2"),
 ]
 PLANTS = (("key_view_unread", ST.MUT), ("cosigner_key_unchecked", ST.MUT), ("window_key_view_unread", ST.MUT),
-          ("ballot_key_view_unread", ST.MUT), ("lift_key_view_unread", ST.MUT), ("receipt_key_view_unread", ST.MUT),
+          ("ballot_key_view_unread", ST.MUT), ("acceptance_key_view_unread", ST.MUT), ("lift_key_view_unread", ST.MUT), ("receipt_key_view_unread", ST.MUT),
           ("lone_key_view_unread", ST.MUT), ("retired_key_revokes", KE.MUT),
           ("taken_up_unread", KE.MUT), ("voice_taken_up", KE.MUT), ("revoke_all_voice_void", KE.MUT), ("kept_act_unread", KE.MUT), ("kept_other_object", KE.MUT),
           ("kept_after_end", KE.MUT), ("lone_date_unread", KE.MUT), ("lone_held_first_unread", KE.MUT), ("voice_read_alone", KE.MUT),
