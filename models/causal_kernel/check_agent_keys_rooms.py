@@ -241,7 +241,7 @@ def fixture(with_refs):
 
 
 SEAT_PLANTS = ("added_key_unread", "agent_keys_of_unread", "agent_private_unread", "cosign_added_unread") + tuple(sorted(ST.AGENT_PLANTS - {"add_beside"}))         # add_word_unread and agent_person_unread are check_agent_keys_seat.py's
-RULE_PLANTS = ("consent_by_signer",)         # the consent of an agent read for the signing key and not for the agent it signs as (agent_consent.signs_as): the deputy cases of an added key
+RULE_PLANTS = ("consent_by_signer", "added_owner_by_key")         # the consent of an agent read for the signing key and not for the agent it signs as (agent_consent.signs_as): the deputy cases of an added key
 
 
 def main():
@@ -251,7 +251,7 @@ def main():
     for b in bad[:20]: print("DIFF", b)
     missed = 0
     for p in SEAT_PLANTS + RULE_PLANTS:
-        mod = ST if p in SEAT_PLANTS else AC if p == "consent_by_signer" else AK
+        mod = ST if p in SEAT_PLANTS else AC if p in ("consent_by_signer", "added_owner_by_key") else AK
         mod.MUT.add(p)
         try: hit = problems()
         finally: mod.MUT.discard(p)
