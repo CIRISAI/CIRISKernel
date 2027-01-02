@@ -1260,10 +1260,10 @@ fn gone_word(w: &str) -> bool {
 /// ([`CopyHeld`]); `seating`: how the row's room is seated ([`crate::public_rooms::seating_of`]; `None` at a clear scope with no room), so that
 /// a private room's receipt is signed under the room's key; `held_under` and `files` as [`custody_for`] reads them.
 ///
-/// 1. `b` waits on a row not held: [`ReceiptDue::Wait`] on it, whatever the copy. 2. `b` is no row for the node: a `none` is still due for a row
-/// withdrawn, taken down or lapsed where the node cut the bytes or holds no copy (it says so); otherwise [`ReceiptDue::Nothing`] with the route's
-/// word. 3. The copy is cut or missing: `none`. 4. The bytes are held and not verified: [`ReceiptDue::BytesUnverified`]. 5. They verify:
-/// [`custody_for`] decides: allowed, `here`; else its wait. `blob.py`'s `receipt_due`.
+/// In this order: (1) `b` waits on a row not held: [`ReceiptDue::Wait`] on it, whatever the copy; (2) `b` is no row for the node: a `none` is
+/// still due for a row withdrawn, taken down or lapsed where the node cut the bytes or holds no copy (it says so); otherwise
+/// [`ReceiptDue::Nothing`] with the route's word; (3) the copy is cut or missing: `none`; (4) the bytes are held and not verified:
+/// [`ReceiptDue::BytesUnverified`]; (5) they verify: [`custody_for`] decides: allowed, `here`; else its wait. `blob.py`'s `receipt_due`.
 pub fn receipt_due<R: FileRow>(
     b: &R,
     files: &[&R],
