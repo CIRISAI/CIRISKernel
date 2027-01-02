@@ -150,6 +150,23 @@ def in_row(files, digest, lk):
     return not naming or any(f.get("carries_bytes", True) for f in naming)
 
 
+def _route(f, party, lk, W, **kw):
+    """`copy_row.route` for a file row a blob gate reads, and the rule of CIRISConstitution#348 (rc27, CC 3.1.3.3: "Neither is a file row that is not in its room's
+    content"; derived, the steward may overturn it): a row that is not in its room's content (`W["not_in_content"]`, the ids, or `W["content_waits"]`, an id to the row its answer waits on; the host states it as
+    `content.in_content` reads it: the signer has no seat at the head the row names, CC 3.1.3.2) is no row the bytes are held under, so a row the route would hold,
+    serve or offer WAITS on itself ("park:" and its id: the node asks again when a row that seats the signer arrives, as for a row that waits on a bundle). A row the
+    route discards or parks on another row keeps that word: a withdrawn row is gone whether or not it is in the content. The route of the ROW itself (`copy_row`)
+    is not changed: "The row itself still goes to whoever may receive it". MUTATION content_unread: the row is read as in its room's content."""
+    out = CP.route(f, party, lk, W, **kw)
+    if "content_unread" not in MUT and out[0].split(":")[0] in ("hold", "hold_evictable", "serve", "offer"):
+        waits = W.get("content_waits", {})          # the content answer waits on a row: that row
+        if f["id"] in waits:
+            return ("park:" + waits[f["id"]],) + tuple(out[1:])
+        if f["id"] in W.get("not_in_content", ()):
+            return ("park:" + f["id"],) + tuple(out[1:])
+    return out
+
+
 def _ruled(files, digest, party, lk, W, wanted, serves=None):
     # a custody row's digest is another row's blob, never a route to bytes: it is no naming row of the gate (CC 2.6.1.4)
     # `serves` (the quarantine's, 0.11.0): a row it says does not serve is still HELD and read by every other gate, but is no route to the bytes
@@ -159,7 +176,7 @@ def _ruled(files, digest, party, lk, W, wanted, serves=None):
     if not rows:
         return ("none",)
     decl = declared(files, digest)
-    answers = [(f, CP.route(f, party, lk, W, named=True, declared=decl)[0]) for f in rows]
+    answers = [(f, _route(f, party, lk, W, named=True, declared=decl)[0]) for f in rows]
     for f, o in answers:
         if wanted(o):
             return ("on", f)
@@ -360,7 +377,7 @@ def may_offer(files, custody, peer, holding, digest, lk, bytes_held, W, held_und
         return ("wait_tree_blob", w[2])
     serving = sorted((g for g in files if names_digest(g, digest) and not PL.custody_family(g["family"])
                       and (serves is None or serves(g["id"]))
-                      and CP.route(g, ("peer", peer), lk, W, named=True, declared=declared(files, digest))[0] == "serve"),
+                      and _route(g, ("peer", peer), lk, W, named=True, declared=declared(files, digest))[0] == "serve"),
                      key=lambda g: g["id"])
 
     def receipt(g):
@@ -614,7 +631,7 @@ GONE_WORDS = ("withdrawn", "taken_down", "lapsed")
 
 def _standing(b, W):
     """The route of row b for this node, as the receive gate asks it (`copy_row.route`, party me): ("park", row) | ("hold",) | ("no", word)."""
-    o = CP.route(b, "me", CP.link(), W, named=True, declared=True)[0]
+    o = _route(b, "me", CP.link(), W, named=True, declared=True)[0]
     if o.startswith("park:") and "receipt_park_unread" not in MUT:
         return ("park", o.split(":", 1)[1])
     if o.startswith("hold") or o.startswith("park:"):

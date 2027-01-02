@@ -412,6 +412,7 @@ fn a_blob_only_withheld_rows_name_is_not_offered() {
             withdrawn: &wd,
             taken_down: &td,
             takedown_settled: &ts,
+            in_content: &|_| Ok(true),
             lapsed: &lp,
             lacks: &lk,
             trusted: &no,

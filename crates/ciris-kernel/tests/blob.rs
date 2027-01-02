@@ -269,6 +269,15 @@ fn the_gates_of_a_blob() {
             .unwrap_or_default();
         let taken = listmap(w.get("taken_down"));
         let lacks = strmap(w.get("lacks"));
+        // the rows not in their room's content, and the row a content answer waits on (CIRISConstitution#348): a fact of the world
+        let not_in: BTreeSet<String> = w.get("not_in_content").map(|v| v.str_set()).unwrap_or_default();
+        let content_waits = strmap(w.get("content_waits"));
+        let ic = |i: &String| -> Result<bool, Wait<String>> {
+            match content_waits.get(i) {
+                Some(x) => Err(Wait(x.clone())),
+                None => Ok(!not_in.contains(i)),
+            }
+        };
 
         let roster_of = |r: &String| roster.get(r).cloned().unwrap_or_default();
         let voice = |_: &String| -> Option<String> { None };
@@ -297,6 +306,7 @@ fn the_gates_of_a_blob() {
             withdrawn: &wd,
             taken_down: &td,
             takedown_settled: &ts,
+            in_content: &ic,
             lapsed: &lp,
             lacks: &lk,
             trusted: &no,
@@ -480,6 +490,15 @@ fn with_readings<T>(w: &J, f: impl FnOnce(&Readings<'_, FRow>) -> T) -> T {
     let taken = listmap(w.get("taken_down"));
     let lapsed: BTreeSet<String> = w.get("lapsed").map(|v| v.str_set()).unwrap_or_default();
     let lacks = strmap(w.get("lacks"));
+    // the rows not in their room's content, and the row a content answer waits on (CIRISConstitution#348): a fact of the world
+    let not_in: BTreeSet<String> = w.get("not_in_content").map(|v| v.str_set()).unwrap_or_default();
+    let content_waits = strmap(w.get("content_waits"));
+    let ic = |i: &String| -> Result<bool, Wait<String>> {
+        match content_waits.get(i) {
+            Some(x) => Err(Wait(x.clone())),
+            None => Ok(!not_in.contains(i)),
+        }
+    };
     let roster_of = |r: &String| roster.get(r).cloned().unwrap_or_default();
     let voice = |k: &String| -> Option<String> { persons.get(k).cloned() };
     let keys_of =
@@ -508,6 +527,7 @@ fn with_readings<T>(w: &J, f: impl FnOnce(&Readings<'_, FRow>) -> T) -> T {
         withdrawn: &wd,
         taken_down: &td,
         takedown_settled: &ts,
+        in_content: &ic,
         lapsed: &lp,
         lacks: &lk,
         trusted: &no,
@@ -907,6 +927,7 @@ fn with_node_blob<T>(members: &BTreeSet<String>, f: impl FnOnce(&Readings<'_, CR
         withdrawn: &wd,
         taken_down: &td,
         takedown_settled: &ts,
+        in_content: &|_| Ok(true),
         lapsed: &lp,
         lacks: &lk,
         trusted: &no,

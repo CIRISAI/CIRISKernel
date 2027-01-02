@@ -202,6 +202,7 @@ fn what_a_node_does_with_a_row() {
             withdrawn: &wd,
             taken_down: &td,
             takedown_settled: &ts,
+            in_content: &|_| Ok(true),
             lapsed: &lp,
             lacks: &lk,
             trusted: &tr,

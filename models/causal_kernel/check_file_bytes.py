@@ -134,6 +134,28 @@ receipt("held before the record, the other row waits on a row not held: a wait o
 receipt("a consent row's bytes go only under a consent: `needs_consent`", CONSENT, [CONSENT], ["wait", "needs_consent"])
 receipt("no custody check for a `none`: a cut copy is `none` though the audience is another", RA, [RA, RB], ["sign", "none", ["node_key"]], copy="cut")
 
+# ---- a file row that is not in its room's content is no row the bytes are held under (CIRISConstitution#348, derived; CC 3.1.3.3 of rc27: "Neither is a file row that is not in its room's
+# content"; rc26, CC 3.1.3.2: "A row that names a head at which the member did not sit belongs to no seat and is never in the room's content"): no `here`, and a wait
+# "when a row that seats the signer arrives"; the bytes the node holds under another row of the same person, seated, are kept and offered under that row
+RA2 = file_row("ra2", "d1", signer="alice2", scope="community", room="r1", names=["r1"])     # the same person's (alice2 is alice's), seated in r1
+NIC = w(not_in_content=["ra"])
+receipt("a file row whose signer has no seat at the head it names (never seated), the bytes verify: no `here`, a wait on the row itself", RA, [RA],
+        ["wait", "wait_row", "ra"], world=NIC)
+receipt("the same row, the seating row has arrived (the row is in the room's content): `here`", RA, [RA], ["sign", "here", ["node_key"]], world=w(not_in_content=[]))
+receipt("the same row, the content's answer waits on a row not held: a wait on that row", RA, [RA], ["wait", "wait_row", "zz"], world=w(content_waits={"ra": "zz"}))
+receipt("a private room: the row is not in the content: no `here` under the room's key either", RA, [RA], ["wait", "wait_row", "ra"], seating="private", world=NIC)
+receipt("a row not in its room's content, the copy cut: the report waits for the content it names, as for a row that waits", RA, [RA], ["wait", "wait_row", "ra"],
+        copy="cut", world=NIC)
+receipt("a row not in its room's content and withdrawn: the row's own word, a withdrawn row is gone", RA, [RA], ["nothing", "withdrawn"],
+        world=w(not_in_content=["ra"], withdrawn={"ra": [("x", 1)]}))
+receipt("the same bytes under another row of the same person, seated: `here` under that row", RA2, [RA, RA2], ["sign", "here", ["node_key"]], world=NIC)
+receipt("and the row that is not in the content still waits, the other row beside it", RA, [RA, RA2], ["wait", "wait_row", "ra"], world=NIC)
+receipt("a row not in the content of another room is no matter here: a row of this room stands", RA, [RA], ["sign", "here", ["node_key"]], world=w(not_in_content=["rb"]))
+case("route_row", "the ROW itself still goes to whoever may receive it: a row not in its room's content is offered to a peer in its audience", ["offer"],
+     b="ra", files=[RA], w=w(not_in_content=["ra"]), peer="bob")
+case("route_row", "the same row, asked for its bytes: the route of a row serves as before (the blob gates read the content, the row does not)", ["offer"],
+     b="ra", files=[RA], w=w(not_in_content=["ra"]), peer="alice")
+
 # ---- which held file rows this node still owes a pull for (CC 3.1.3.3, CC 6.1.5.3)
 
 
@@ -152,6 +174,8 @@ pull("a taken-down row: not owed", F, ["not_owed", "taken_down"], world=w(taken_
 pull("a lapsed row: not owed", F, ["not_owed", "lapsed"], world=w(lapsed=["f1"]))
 pull("a row the node is not in the audience of: not owed", SA, ["not_owed", "not_audience"])
 pull("a row of a room the node is in: owed", RA, ["owed"])
+pull("a row not in its room's content: a wait on the row itself, never owed until a row seats its signer", RA, ["wait", "wait_row", "ra"], world=NIC)
+pull("a row not in its room's content and withdrawn: not owed", RA, ["not_owed", "withdrawn"], world=w(not_in_content=["ra"], withdrawn={"ra": [("x", 1)]}))
 pull("a row that waits on a row not held is a wait, not a no", F, ["wait", "wait_row", "zz"], world=w(lacks={"f1": "zz"}))
 pull("a small file that waits is still in its row", F, ["not_owed", "bytes_in_row"], facts=SMALLF, world=w(lacks={"f1": "zz"}))
 pull("a cohort off the allow list: not owed", F, ["not_owed", "not_in_allow_list"], facts=dict(BIG, allowed=False))
@@ -202,6 +226,9 @@ def run(c):
         b = next(f for f in files if f["id"] == c["b"])
         hu = BL.PRE_RECORD if c["entries"] is None else BL.recorded([f for f in files if f["id"] in c["entries"]])
         return _jl(BL.receipt_due(b, files, hu, c["copy"], c["seating"], c["digest"], c["w"]))
+    if fn == "route_row":
+        f = next(f for f in c["files"] if f["id"] == c["b"])
+        return [CP.route(f, ("peer", c["peer"]), CP.link(attributed=c["peer"]), c["w"])[0]]
     if fn == "pull":
         return _jl(BL.pull_owed(c["b"], c["custody"], set(c["holders"]), c["facts"], c["digest"], c["w"]))
     return BL.pulls_owed([(x["row"], x["facts"]) for x in c["rows"]], c["custody"], set(c["holders"]), c["w"])
@@ -268,6 +295,7 @@ PLANTS = [
     ("none_withdrawn_counts", "the node's drop: a withdrawn `none` drops nothing"),
     ("none_other_holder", "the node's drop: a `none` under a key the node does not hold under drops nothing"),
     ("none_other_scope", "the node's drop: a `none` at another scope drops nothing"),
+    ("content_unread", "receipt: a file row whose signer has no seat at the head it names (never seated), the bytes verify: no `here`, a wait on the row itself"),
     ("none_equal_here_wins", "the node's drop: on an equal instant the `none` wins"),
 ]
 

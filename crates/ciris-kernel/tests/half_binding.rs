@@ -175,6 +175,7 @@ fn with_node<T>(
         withdrawn: &wd,
         taken_down: &td,
         takedown_settled: &ts,
+        in_content: &|_| Ok(true),
         lapsed: &lp,
         lacks: &lk,
         trusted: &no,

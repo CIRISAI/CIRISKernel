@@ -10,7 +10,8 @@ use ciris_kernel::blob::{
     carries_bytes_rule, held_none, pull_owed, pulls_owed, receipt_due, BytesRule, CarriedBytes, CopyHeld, CustodyRow,
     DigestKind, FileRow, HeldUnder, Owed, PullFacts, PullWait, ReceiptDue, SignedUnder, SMALL_FILE_MAX_BYTES,
 };
-use ciris_kernel::copy::{Gone, Readings, Sending};
+use ciris_kernel::copy::{self, Gone, LinkFacts, Party, Readings, Route, Sending, Want};
+use ciris_kernel::planes::LinkShaping;
 use ciris_kernel::public_rooms::Seating;
 use ciris_kernel::Wait;
 use std::collections::{BTreeMap, BTreeSet};
@@ -237,6 +238,9 @@ fn with_readings<T>(w: &J, f: impl FnOnce(&Readings<'_, FRow>) -> T) -> T {
     let taken = listmap(w.get("taken_down"));
     let lapsed: BTreeSet<String> = w.get("lapsed").map(|v| v.str_set()).unwrap_or_default();
     let lacks = strmap(w.get("lacks"));
+    // `not_in_content`: the rows that are not in their room's content; `content_waits`: a row the past cannot tell for until the row it maps to is held
+    let not_in: BTreeSet<String> = w.get("not_in_content").map(|v| v.str_set()).unwrap_or_default();
+    let content_waits = strmap(w.get("content_waits"));
     let roster_of = |r: &String| roster.get(r).cloned().unwrap_or_default();
     let voice = |k: &String| -> Option<String> { persons.get(k).cloned() };
     let keys_of =
@@ -253,6 +257,12 @@ fn with_readings<T>(w: &J, f: impl FnOnce(&Readings<'_, FRow>) -> T) -> T {
     let ts = |_: &String| -> Result<bool, Wait<String>> { Ok(true) };
     let lp = |i: &String| lapsed.contains(i);
     let lk = |r: &FRow| lacks.get(&r.id).map(|x| Wait(x.clone()));
+    let ic = |i: &String| -> Result<bool, Wait<String>> {
+        match content_waits.get(i) {
+            Some(x) => Err(Wait(x.clone())),
+            None => Ok(!not_in.contains(i)),
+        }
+    };
     let no = |_: &String| false;
     let no_row = |_: &FRow| false;
     let sd = |_: &String, _: &FRow| Sending::NotReplicated;
@@ -265,6 +275,7 @@ fn with_readings<T>(w: &J, f: impl FnOnce(&Readings<'_, FRow>) -> T) -> T {
         withdrawn: &wd,
         taken_down: &td,
         takedown_settled: &ts,
+        in_content: &ic,
         lapsed: &lp,
         lacks: &lk,
         trusted: &no,
@@ -419,6 +430,29 @@ fn file_bytes() {
                     }
                 }
             }
+            // the ROW's own route for a peer (`copy::route`, not the blob gates): a row not in its room's content still goes to whoever may receive it
+            "route_row" => {
+                n += 1;
+                let rows: Vec<FRow> = case.at("files").arr().iter().map(frow).collect();
+                let b = rows.iter().find(|f| f.id == case.at("b").s()).unwrap();
+                let peer = case.at("peer").s().to_string();
+                let link = LinkFacts {
+                    attributed: Some(peer.clone()),
+                    key_matches_row: true,
+                    announced: true,
+                    shaping: LinkShaping::Offering,
+                    wants: Want::Row,
+                    whole_size: 0,
+                };
+                let got = with_readings(case.at("w"), |rd| match copy::route(b, &Party::Peer(peer.clone()), &link, rd).0 {
+                    Route::Offer => vec!["offer".to_string()],
+                    Route::Serve => vec!["serve".to_string()],
+                    other => vec![format!("{other:?}")],
+                });
+                if got != want {
+                    note(&name, &got, &want, &mut bad);
+                }
+            }
             "pull" => {
                 let b = frow(case.at("b"));
                 let holders: BTreeSet<String> = case.at("holders").str_set();
@@ -459,4 +493,23 @@ fn file_bytes() {
     }
     report("file bytes: what a row carries, the receipt a node signs, the pulls it owes (check_file_bytes.py)", n, bad);
     assert_eq!(bad, 0);
+}
+
+/// `content::in_content`: the one reading of "in its room's content" that the blob gates ask (CIRISConstitution#348, derived): a row that names a head at which
+/// its signer does not sit ([`Rule::NoSeat`]) is not, one that is counted and not in force (retracted) is not, a row the past cannot tell for waits, and a row that
+/// is no content row is not judged.
+#[test]
+fn in_content_reads_the_answers() {
+    use ciris_kernel::content::{in_content, Answer, Answers, Judged, Rule};
+    let j = |counted, in_force, rule| Answer::Judged(Judged { counted, in_force, rule, admitted: None });
+    let mut a: Answers<String> = BTreeMap::new();
+    a.insert("in".into(), j(true, true, Rule::NoEnd));
+    a.insert("noseat".into(), j(false, false, Rule::NoSeat));
+    a.insert("retracted".into(), j(true, false, Rule::Retracted));
+    a.insert("late".into(), Answer::Undecided("zz".into()));
+    assert_eq!(in_content(&a, &"in".to_string()), Ok(true));
+    assert_eq!(in_content(&a, &"noseat".to_string()), Ok(false));
+    assert_eq!(in_content(&a, &"retracted".to_string()), Ok(false));
+    assert_eq!(in_content(&a, &"late".to_string()), Err(Wait("zz".to_string())));
+    assert_eq!(in_content(&a, &"not a content row".to_string()), Ok(true));
 }

@@ -165,6 +165,19 @@ CASES = [
     offer("offer: a receipt under a key outside the holding set", [F], [cust("c1", holder="x")], "own_receipt_pending"),
     offer("offer: a private room, the room key's receipt", [ROOMF],
           [cust("c1", holder="roomkey", scope="community", room="r1")], "go", holding={"roomkey"}, w=W(roster=R1)),
+    # CIRISConstitution#348 (derived): a file row that is not in its room's content is no row the bytes are held under: nothing is offered under it, and it waits
+    offer("offer: a file row not in its room's content (its signer has no seat at the head it names): nothing is offered under it, a wait on the row",
+          [ROOMF], [cust("c1", holder="roomkey", scope="community", room="r1")], "wait_row", row="f2", holding={"roomkey"},
+          w=W(roster=R1, not_in_content=["f2"])),
+    offer("offer: the same, the seating row arrived: offered", [ROOMF], [cust("c1", holder="roomkey", scope="community", room="r1")], "go", holding={"roomkey"},
+          w=W(roster=R1, not_in_content=[])),
+    offer("offer: the content's answer waits on a row not held: a wait on it", [ROOMF], [cust("c1", holder="roomkey", scope="community", room="r1")],
+          "wait_row", row="zz", holding={"roomkey"}, w=W(roster=R1, content_waits={"f2": "zz"})),
+    offer("offer: a row not in its room's content and withdrawn: the row's word", [ROOMF], [cust("c1", holder="roomkey", scope="community", room="r1")],
+          "withdrawn", holding={"roomkey"}, w=W(roster=R1, not_in_content=["f2"], withdrawn={"f2": [("w1", 1)]})),
+    offer("offer: the same bytes under another row of the same room that is in the content: offered under that row",
+          [ROOMF, file_row("f3", "d1", signer="bob", scope="community", room="r1", names=["r1"])],
+          [cust("c1", holder="roomkey", scope="community", room="r1")], "go", holding={"roomkey"}, w=W(roster=R1, not_in_content=["f2"])),
     offer("offer: a private room, a receipt under the node key", [ROOMF],
           [cust("c1", holder="me", scope="community", room="r1")], "own_receipt_pending", holding={"roomkey"},
           w=W(roster=R1)),
@@ -236,6 +249,10 @@ CASES = [
             w=W(roster=R1)),
     receive("receive: a private room, the room key's receipt", [ROOMF],
             [cust("c2", holder="roomkey", scope="community", room="r1")], "go", holding=("roomkey",), w=W(roster=R1)),
+    receive("receive: a file row not in its room's content: no row the bytes are held under, a wait on the row", [ROOMF],
+            [cust("c2", holder="roomkey", scope="community", room="r1")], "wait_row", row="f2", holding=("roomkey",), w=W(roster=R1, not_in_content=["f2"])),
+    receive("receive: the same, the seating row arrived: taken", [ROOMF], [cust("c2", holder="roomkey", scope="community", room="r1")], "go",
+            holding=("roomkey",), w=W(roster=R1)),
     receive("receive: a room the receiver is not in", [ROOMF], [cust("c2", holder="alice", scope="community", room="r1")],
             "not_audience", w=W(roster={"r1": ["alice"]})),
     receive("receive: a withdrawn file", [F], [THEIRS], "withdrawn", w=W(withdrawn={"f1": [("w1", 1)]})),
@@ -271,6 +288,7 @@ HELD = [
 
 # (mutation, the case that kills it)
 PLANTS = [
+    ("content_unread", "offer: a file row not in its room's content (its signer has no seat at the head it names): nothing is offered under it, a wait on the row"),
     ("undeclared_bound_up_front", "route_bound"),
     ("no_receipt_offered", "offer: no own receipt waits on its signing"),
     ("receive_no_sender_receipt", "receive: the sender has no receipt, a refusal not a wait"),

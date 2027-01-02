@@ -1450,6 +1450,7 @@ fn main() {
                 withdrawn: &withdrawn,
                 taken_down: &taken_down,
                 takedown_settled: &settled,
+                in_content: &|_| Ok(true),
                 lapsed: &lapsed,
                 lacks: &lacks,
                 trusted: &no_key,

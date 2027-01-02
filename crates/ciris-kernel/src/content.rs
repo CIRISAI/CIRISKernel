@@ -280,6 +280,19 @@ pub enum Answer<I> {
 /// The answer for every content row of the member, by the row's id.
 pub type Answers<I> = BTreeMap<I, Answer<I>>;
 
+/// Whether the row `id` is in its room's content, as `answers` (of [`answers`] or [`answers_named`]) say: the ONE reading a file row's bytes ask (CIRISConstitution#348,
+/// derived; CC 3.1.3.3: "Neither is a file row that is not in its room's content"; the steward may overturn it). A row whose signer has no seat at the head it names
+/// ([`Rule::NoSeat`]: "belongs to no seat and is never in the room's content", CC 3.1.3.2), or that a key removal, an end or a retraction takes out, is not. `Err` where the
+/// past cannot tell until a row is held ([`Answer::Undecided`]). A row `answers` does not list is no content row of a seated member (the host does not present it): it is
+/// not judged here, and reads as in the content. [`crate::copy::Readings::in_content`] takes this.
+pub fn in_content<I: Ord + Clone>(answers: &Answers<I>, id: &I) -> Result<bool, crate::Wait<I>> {
+    match answers.get(id) {
+        Some(Answer::Judged(j)) => Ok(j.in_force),
+        Some(Answer::Undecided(i)) => Err(crate::Wait(i.clone())),
+        None => Ok(true),
+    }
+}
+
 // a content row as the one withdrawal reading sees it
 struct AsWithdraw<'a, R>(&'a R);
 

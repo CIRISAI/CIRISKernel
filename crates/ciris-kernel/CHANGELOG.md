@@ -16,6 +16,8 @@ What changes to compile:
 | `onion::Guards` | each candidate carries the layer it is dealt to: `BTreeMap<K, usize>` (was `BTreeSet<K>`) |
 | `owed::Facts` | three fields: `nodes`, `contacts`, `bindings_held`; `owed::Owed` a part `bindings` |
 | `mls::CommitRow::key_package_vouch` | a new method; the default states none, so a KeyPackage with none is not fresh |
+| `copy::Readings` | a new field, `in_content: &dyn Fn(&R::Id) -> Result<bool, Wait<R::Id>>`: whether a row is in its room's content. Fill it with `content::in_content(&answers, id)` over `content::answers` for the file rows of a room; a host with no content rows states `&|_| Ok(true)`, and every answer is as before |
+| `content::in_content` | new: the one reading of "in its room's content" over `content::answers` |
 
 The Constitution's answers of 2027-01-02 on the key plane, the mailbox, the relays, epoch keys, what a person owes and the door (CIRISKernel#240):
 
@@ -32,6 +34,20 @@ The Constitution's answers of 2027-01-02 on the key plane, the mailbox, the rela
 - **Door 5.** A KeyPackage is fresh also where its leaf key stands under a vouch in force that is not the one withdrawn; the old leaf of a device that asked is removed in the Commit.
 - **Door 1.** `mls::welcome_over_group`: a device gives up the group it holds for a Welcome's group exactly where the Welcome's Commit is a start.
 - **Door 2.** `device_duty` asks `line` from the rows where they show it; the host's `cannot_follow` stays for the rest.
+
+### One answer for a row not held and a row held for another audience (CIRISConstitution#338, derived)
+
+"A seated asker gets one answer for a row the node does not hold and for a row it holds for another audience." `public_rooms::ask_row`:
+
+- A public room, a member's node: a row not held, held elsewhere or unplaced gets `public_room_row_not_placed` from every asker, a seated one too. A seated asker's request for a row not held used to get `Read::NotHeld` there.
+- A room read by its roster, a member's node, an asker the roster seats: a row not held, and now a row held for another audience, get `Read::NotHeld` (it got `not_audience` for the second).
+- Every other asker is answered as before: a node that is not a member's, `public_room_not_a_member_node`; an asker outside the roster in a roster room, `not_audience`; an asker in the row's audience reads it.
+- No token is new and no signature changed. Asked, as built: a row held but unplaced in a room read by its roster stays `not_placed`.
+- A test asks every reading, node and asker that no answer tells the two apart; the model's sweep asks it of every world. New plants: `public rooms: ... (other_audience_told_apart)`, `(public_seated_told_not_held)`.
+
+### A file row that is not in its room's content is no row the bytes are held under (CIRISConstitution#348, derived)
+
+"Neither is a file row that is not in its room's content" (CC 3.1.3.3, rc27): the node signs no `here` for it and offers nothing under it, "the row itself still goes to whoever may receive it", and it asks again when a row that seats the signer arrives. The blob gates (`receipt_due`, `pull_owed`, `may_offer`, `may_receive`) read `Readings::in_content`: a row the route would hold, serve or offer waits (`wait_row`) on itself, or on the row its content answer waits on. A row withdrawn, taken down or lapsed keeps its own word. The same bytes under another row of the same person, seated, are read under that row. The route of the row (`copy::route`) is unchanged. What reads differently on rows already stored: a file row whose signer has no seat at the head it names, read before as a row the bytes are held under, now waits; nothing fails to parse. New plants: `file bytes: ... (content_unread)`, `(content_wait_unread)`, `(content_before_gone)`, `content: ... (in_content_counted)`.
 
 ## [0.22.2] (2027-01-02)
 

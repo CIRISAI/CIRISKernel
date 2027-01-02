@@ -294,6 +294,11 @@ pub struct Readings<'a, R: AudienceRow> {
     /// The first row the row names that the caller does not hold ([`crate::held::Held::lacks`]), or a row the
     /// placement waits on ([`crate::seat::members_at_row`]'s `Err`).
     pub lacks: &'a dyn Fn(&R) -> Option<Wait<R::Id>>,
+    /// The row is in its room's content ([`crate::content::in_content`] over [`crate::content::answers`]): a FILE row that is not (its signer has no seat at the head it
+    /// names, CC 3.1.3.2) is no row its bytes are held under, so [`crate::blob`] signs no `here` for it and offers nothing under it; it waits on the row that seats the
+    /// signer (CIRISConstitution#348, derived, CC 3.1.3.3). `Err`: the past cannot tell yet. Only the blob gates ask it: the ROW's own route is not changed, "The row
+    /// itself still goes to whoever may receive it". A host with no content rows states `Ok(true)` (every row is in its content).
+    pub in_content: &'a dyn Fn(&R::Id) -> Result<bool, Wait<R::Id>>,
     /// The key is in the node's trust set ([`crate::trust`], CC 4.4.3.34).
     pub trusted: &'a dyn Fn(&R::Key) -> bool,
     /// A row by a key in the trust set names this row (a vote, a reply, a citation or a vouch).

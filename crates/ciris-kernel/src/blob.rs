@@ -340,6 +340,29 @@ impl<I> Verdict<I> {
     }
 }
 
+// [`copy::route_blob`] for a FILE row a blob gate reads, and the rule of CIRISConstitution#348 (derived; CC 3.1.3.3: "Neither is a file row that is not in its room's
+// content"): a row that is not in its room's content ([`Readings::in_content`]: its signer has no seat at the head it names) is no row the bytes are held under, so a
+// row the route would hold, serve or offer WAITS, on a row that seats the signer (the one its content answer waits on) or, where none is known, on itself (as a row
+// waits on a bundle): the node asks again when such a row arrives. A row the route discards, or parks on another row, keeps that word: a withdrawn row is gone whether or
+// not it is in the content. The route of the ROW ([`copy::route`]) is not changed: "The row itself still goes to whoever may receive it". `blob.py`'s `_route`.
+fn route_held<R: FileRow>(
+    row: &R,
+    party: &Party<R::Key>,
+    link: &LinkFacts<R::Key>,
+    rd: &Readings<'_, R>,
+    declared: bool,
+) -> (Route<R::Id>, crate::held::Reads<R::Id, R::Key>) {
+    let (route, reads) = copy::route_blob(row, party, link, rd, declared);
+    if !matches!(route, Route::Hold(_) | Route::Serve | Route::Offer) {
+        return (route, reads);
+    }
+    match (rd.in_content)(row.id()) {
+        Ok(true) => (route, reads),
+        Ok(false) => (Route::Park(Wait(row.id().clone())), reads),
+        Err(w) => (Route::Park(w), reads),
+    }
+}
+
 // what the file rows decide: the row that carries the content's scope, or a wait, or a refusal
 enum Ruled<'a, R: AudienceRow> {
     On(&'a R),
@@ -363,7 +386,7 @@ fn ruled<'a, R: FileRow>(
     rows.sort_by(|a, b| a.id().cmp(b.id()));
     let size_declared = declared(files, digest);
     let answers: Vec<(&'a R, Route<R::Id>)> =
-        rows.into_iter().map(|f| (f, copy::route_blob(f, party, link, rd, size_declared).0)).collect();
+        rows.into_iter().map(|f| (f, route_held(f, party, link, rd, size_declared).0)).collect();
     if let Some((f, _)) = answers.iter().find(|(_, r)| want(r)) {
         return Some(Ruled::On(*f));
     }
@@ -772,7 +795,7 @@ where
     let mut serving: Vec<&R> = files.iter().copied().filter(|f| naming(*f, digest) && serves(f.id())).collect();
     serving.sort_by(|a, b| a.id().cmp(b.id()));
     serving.retain(|f| {
-        matches!(copy::route_blob(*f, &Party::Peer(peer.clone()), &link, rd, size_declared).0, Route::Serve)
+        matches!(route_held(*f, &Party::Peer(peer.clone()), &link, rd, size_declared).0, Route::Serve)
     });
     let mut waits: Vec<R::Id> = Vec::new();
     let mut with_custody: Option<&R> = None;
@@ -1242,7 +1265,7 @@ fn standing<R: FileRow>(b: &R, rd: &Readings<'_, R>) -> Standing<R::Id> {
         wants: Want::Row,
         whole_size: 0,
     };
-    match copy::route_blob(b, &Party::Me, &link, rd, true).0 {
+    match route_held(b, &Party::Me, &link, rd, true).0 {
         Route::Park(Wait(x)) => Standing::Park(x),
         Route::Hold(_) => Standing::Hold,
         Route::Discard(why) => Standing::No(why.as_str()),
