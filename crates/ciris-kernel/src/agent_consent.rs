@@ -701,6 +701,37 @@ pub fn acts_under<R: AgentConsentRow, S: CutSpec<R>>(
     spec: &S,
     row: &IdOf<R>,
 ) -> ActsUnder<IdOf<R>, KeyOf<R>> {
+    acts_under_in(c, law, spec, row, false)
+}
+
+/// Whether the act `p.row()`, signed by an agent's key as a deputy under its edge, acts under its owner's trace consent: the one reading,
+/// [`acts_under`], asked as a deputy's act (no agent seat is asked: the rule is "of the agent and not of the seat", D5 of the Constitution's
+/// session, 2027-01-02, CIRISConstitution#338, derived; the steward may overturn it, #328). `p` is the act's own past, as the conclusion rule gets
+/// it. A host that fills [`CutSpec::deputy_consent`] calls it. The act is read as concluded (an owner is read at a concluded row), in a set whose
+/// own reads are told that the act is asked (`DeputyAsked`), so the asking does not ask itself. The reference is `seat.deputy_agent_consent`.
+pub fn deputy_acts_under<R: AgentConsentRow, S: CutSpec<R>>(p: &Past<'_, '_, R>, law: &SeatLaw, spec: &S) -> bool {
+    let g = p.graph();
+    let Some(i) = g.idx(p.row().id()) else { return false };
+    let mut flags = alloc::vec![false; g.len()];
+    for q in p.ancestors().iter() {
+        flags[*q] = true;
+    }
+    flags[i] = true;
+    let c = Concluded::with(g.clone(), Some(flags));
+    let asked = crate::cut::DeputyAsked { inner: spec };
+    matches!(
+        acts_under_in(&c, law, &asked, p.row().id(), true),
+        ActsUnder::Acts(_) | ActsUnder::NotBound(_)
+    )
+}
+
+fn acts_under_in<R: AgentConsentRow, S: CutSpec<R>>(
+    c: &Concluded<'_, R>,
+    law: &SeatLaw,
+    spec: &S,
+    row: &IdOf<R>,
+    deputy: bool,
+) -> ActsUnder<IdOf<R>, KeyOf<R>> {
     let cx = Cx { c, law, spec, owners: RefCell::new(BTreeMap::new()) };
     let g = &c.g;
     let Some(i) = g.idx(row) else { return ActsUnder::Waits(Missing::Row(row.clone())) };
@@ -727,7 +758,8 @@ pub fn acts_under<R: AgentConsentRow, S: CutSpec<R>>(
         return fact(Fact::Head);
     }
     let past = cx.past_of(i);
-    if !cx.agent_seat(k, &room, heads, &past) {
+    // a deputy's act is bound whether or not its key holds a seat (D5)
+    if !deputy && !cx.agent_seat(k, &room, heads, &past) {
         return ActsUnder::NotBound(NotBound::NoAgentSeat);
     }
     let cites = r.cites();

@@ -1452,6 +1452,14 @@ impl CutSpec<TRow> for ElectCut {
     fn joiner_nodes(&self, key: &String) -> Vec<ciris_kernel::public_rooms::JoinerNode> {
         DictCut.joiner_nodes(key)
     }
+    // an agent's deputy act is bound by its owner's trace consent (D5): the one reading of an agent's consent, asked as a deputy's
+    fn deputy_consent(
+        &self,
+        past: &ciris_kernel::layers::Past<'_, '_, TRow>,
+        law: &ciris_kernel::seat::SeatLaw,
+    ) -> Option<bool> {
+        Some(ciris_kernel::agent_consent::deputy_acts_under(past, law, self))
+    }
     fn landing_stands(
         &self,
         c: &ciris_kernel::layers::Concluded<'_, TRow>,
@@ -1904,3 +1912,54 @@ macro_rules! elect_hooks {
 }
 #[allow(unused_imports)]
 pub(crate) use elect_hooks;
+
+// what a row of the fixtures states for the agent-consent read: the model's own dict fields
+impl ciris_kernel::agent_consent::AgentConsentRow for TRow {
+    fn act_room(&self) -> Option<Obj<String, String>> {
+        self.room.clone()
+    }
+    fn act_verb(&self) -> Option<ciris_kernel::agent_consent::Verb> {
+        match self.m.get("verb") {
+            Some(J::Str(v)) if v == "accepts" => Some(ciris_kernel::agent_consent::Verb::Accepts),
+            Some(J::Str(v)) if v == "withdraws" => Some(ciris_kernel::agent_consent::Verb::Withdraws),
+            Some(J::Str(v)) if v == "recants" => Some(ciris_kernel::agent_consent::Verb::Recants),
+            _ => None,
+        }
+    }
+    fn act_targets(&self) -> &[String] {
+        &self.targets
+    }
+    fn grant_placed(&self) -> ciris_kernel::agent_consent::GrantPlace<String> {
+        match self.m.get("placed") {
+            Some(J::Str(p)) if p == "commons" => ciris_kernel::agent_consent::GrantPlace::Commons,
+            Some(J::Str(p)) if !p.is_empty() && p != "unknown" => ciris_kernel::agent_consent::GrantPlace::Room(p.clone()),
+            _ => ciris_kernel::agent_consent::GrantPlace::Unstated,
+        }
+    }
+    fn grant_attested(&self) -> Option<&String> {
+        self.stated_key("attested")
+    }
+    fn key_about(&self) -> Option<&String> {
+        self.stated_key("about")
+    }
+    fn identity_key(&self) -> Option<&String> {
+        self.stated_key("identity_key_id")
+    }
+    fn agent_voice(&self) -> Option<&String> {
+        self.stated_key("agent_voice")
+    }
+}
+
+pub trait Stated {
+    fn stated_key(&self, k: &str) -> Option<&String>;
+}
+impl Stated for TRow {
+    // a key the row states: a non-empty string; null, absent and "" state none
+    fn stated_key(&self, k: &str) -> Option<&String> {
+        match self.m.get(k) {
+            Some(J::Str(s)) if !s.is_empty() => Some(s),
+            _ => None,
+        }
+    }
+}
+
