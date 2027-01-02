@@ -60,6 +60,8 @@ pub struct Concluded<'a, R: Row> {
     cs: Vec<usize>,
     // who signed the rows whose own past this set does not hold whole ([`Concluded::with_signed`])
     signed: BTreeMap<usize, Signed<R::Key>>,
+    // whether the set holds no row that founds a list of keys or ends a key's record: read once ([`crate::seat`]'s `no_lists`)
+    pub(crate) no_lists: core::cell::OnceCell<bool>,
 }
 
 /// Who signed a row, read over the row's own past.
@@ -77,7 +79,13 @@ pub(crate) struct Signed<K> {
 
 impl<R: Row> Clone for Concluded<'_, R> {
     fn clone(&self) -> Self {
-        Concluded { g: self.g.clone(), c: self.c.clone(), cs: self.cs.clone(), signed: self.signed.clone() }
+        Concluded {
+            g: self.g.clone(),
+            c: self.c.clone(),
+            cs: self.cs.clone(),
+            signed: self.signed.clone(),
+            no_lists: self.no_lists.clone(),
+        }
     }
 }
 
@@ -90,7 +98,7 @@ impl<'a, R: Row> Concluded<'a, R> {
             *ci &= !g.waiting(i); // on a cycle of names, or naming one: no kept set holds it
         }
         let cs = (0..g.len()).filter(|&i| c[i]).collect();
-        Concluded { g, c, cs, signed: BTreeMap::new() }
+        Concluded { g, c, cs, signed: BTreeMap::new(), no_lists: core::cell::OnceCell::new() }
     }
     /// These rows, with who signed some of them given, by index. A roster read at its heads takes in rows that stand beside them (a leaving, an acceptance),
     /// so the set holds such a row without all of its own past. Who signed a row is a fact of that past, so whoever holds it says it here, and every reading
@@ -114,6 +122,7 @@ impl<'a, R: Row> Concluded<'a, R> {
         let i = self.c.len();
         debug_assert_eq!(i + 1, self.g.len(), "one conclusion per pushed row");
         let c = c && !self.g.waiting(i);
+        self.no_lists.take();
         self.c.push(c);
         if c {
             self.cs.push(i);

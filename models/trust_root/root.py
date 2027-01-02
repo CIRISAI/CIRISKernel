@@ -216,6 +216,19 @@ def ack(id, head, names=()):
     return {"id": id, "kind": "ack", "head": head, "names": tuple(names)}
 
 
+def receipt(id, signer, acts, names=()):
+    """A receipt (CC 2.7.5, family `act:ack`): `signer` acknowledges each act in `acts` (a bundle or a grant id). It names no head.
+    A row of the root's lane; the model reads no more of it (its placement, its past and the cuts of its signer are the host's)."""
+    return {"id": id, "kind": "receipt", "signer": signer, "acts": tuple(acts), "names": tuple(names)}
+
+
+def cut_t(id, act, t, names=()):
+    """The host's fact t for `act` (CC 2.7.5: "receipts are held from n - t + 1 of the n members at its head, where t can
+    cut it"): the number of voices that can cut the act. No text states it for a root's act (ROOT_RECOVERY.md "Asked"): an
+    act with no such row is settled by nothing, which reads as today."""
+    return {"id": id, "kind": "cut", "act": act, "t": t, "names": tuple(names)}
+
+
 def cosign(id, of, signer, names=()):
     """A row of the root's lane: a later cosignature of grant `of` by `signer` (under the grant's own family and row
     id, as a cosigned row short of its count is held, CC 3.3.4): a voice added to the grant."""
@@ -298,6 +311,8 @@ class Root:
         self.rows = {g["id"]: g for g in grants}            # the root's lane: grants and acceptance edges
         self.grants = {g["id"]: g for g in grants if g["kind"] == "grant"}
         self._past, self._concl = {}, {}
+        self.receipts = [g for g in grants if g["kind"] == "receipt"]
+        self.cut_of = {g["act"]: g["t"] for g in grants if g["kind"] == "cut"}
         # a holder is one voice whatever key it signs with: its key, its recovery key, and the key a recovery seats,
         # or a routine rotation; read only from CONCLUDED recoveries and rotations (review-53's r116 K2: a row that
         # concludes nothing merges no keys), over a bundle's own past while it is counted (owner(k, at))
@@ -377,7 +392,7 @@ class Root:
         if "revoked_counts" in MUT: return frozenset(holders)
         return frozenset(holders) - self.unbounded()
 
-    def voices(self, b):
+    def voices(self, b, settled=False):
         """The keys whose statement on b counts: iat agreeing, not voided by a bound. (A key revoked with no bound
         leaves the live holders, so a later count reads none of its statements: `base`.)"""
         out = set()
@@ -388,6 +403,7 @@ class Root:
             # on a bundle at or before every bound (MUTATION bound_any: before any one of them)
             # a revocation that has b in its own past spares the statement, bounded or not (CC 2.4.1.1; `spared`)
             oks = [(r["bound"] in self.by and b["id"] in self.line(r["bound"])) or self.spared(r, b)
+                   or (settled and self.settled_over(b))
                    for r in self.own_revokes() if r["key"] == k and r["bound"] is not None]
             ok = any(oks) if "bound_any" in MUT else all(oks)
             if oks and (b["prev"] or "first_bound_read" in MUT) and "bound_unread" not in MUT and not ok:
@@ -399,35 +415,68 @@ class Root:
         """The revocation row `r` spares a key's statement on bundle `b`, bounded or not (CC 2.4.1.1: "Its voice on any other
         counted row stands only where the revocation has that row in its past, or a settled act was counted over it"; "An act a
         reader acknowledged keeps all three for that reader": `acknowledged_first`; "Holding a counted row first spares no
-        voice on it"). The settled-act half is not read: the model has no receipts (ROOT_RECOVERY.md "Not built").
+        voice on it"). A settled act counted over b spares as well, for every reader (`settled_over`, read by rule 6 only).
         MUTATION revocation_past_unread: no revocation has a past; acknowledged_first_unread: the reader's acknowledgement
         spares nothing; held_first_spares: every bundle is spared (whatever the reader held first)."""
         if "held_first_spares" in MUT: return True
         return ("revocation_past_unread" not in MUT and b["id"] in r.get("past", ())) or \
                ("acknowledged_first_unread" not in MUT and b["id"] in r.get("acknowledged_first", ()))
 
-    def ended_at(self, k, b):
+    def ended_at(self, k, b, settled=False):
         """Key k is out of the holders the count of bundle b is taken over: revoked with no bound, and its statement on b is not
         a voice that stands (every revocation of it spares b, and it made a statement on b). "A voice that stands counts in that
         row's count, and its holder is among those the count is taken over" (CC 2.4.1.1); out of every count that is not spared
-        (CC 3.2 T8 (viii)). The one function the count (`live_at`) and rule 6 (`counting_voices`) both ask."""
+        (CC 3.2 T8 (viii)). The one function the count (`live_at`) and rule 6 (`counting_voices`) both ask. `settled`: a settled
+        act counted over b also spares it, for every reader: asked by rule 6 only, since such an act presupposes that b counted
+        already, on the voices that stand without it (a count asking it would ask its own answer)."""
         if k not in self.unbounded(): return False
         if "spared_voice_base_unread" in MUT: return True
-        return not (k in self.voices(b) and all(self.spared(r, b) for r in self.own_revokes()
-                                                 if r["key"] == k and r["bound"] is None))
+        if k not in self.voices(b, settled): return True
+        sp = settled and self.settled_over(b)
+        return not all(sp or self.spared(r, b) for r in self.own_revokes() if r["key"] == k and r["bound"] is None)
+
+    def settled_over(self, b):
+        """A settled act was counted over bundle b (CC 2.4.1.1: "or a settled act was counted over it"): a counted bundle
+        built on b, or a grant that names b and is counted over the holders of the bundles it names (`grant_counts`; the bundles counted), with receipts held from n - t + 1 of the n members at b, its head
+        (`settled`). MUTATION settled_act_unread: none is."""
+        if "settled_act_unread" in MUT: return False
+        if self._concl.get(b["id"], (None, None))[1] == "cycle": return False      # b is being counted right now
+        acts = [c for c in self.by.values() if b["id"] in c["prev"] and self._concl.get(c["id"], (None, None))[1] != "cycle"
+                and self.counted(c["id"])[0]]
+        acts += [g for g in self.grants.values() if b["id"] in g["bundles"] and all(self.counted(n)[0] for n in g["bundles"])
+                 and self.grant_counts(g)]
+        return any(self.settled(a, b) for a in acts)
+
+    def settled(self, act, head):
+        """`act` (a bundle or a grant) is settled at `head`: receipts held from n - t + 1 of the n members at the head, t the
+        host's fact for the act (`cut_t`; none: not settled). The members are the holders `head` seats that are not ended
+        (a holder ended gives none, MUTATION receipt_of_ended_counted: it does); a receipt by a signer of the act keeps
+        nothing (CC 2.7.5, 2.7.3; MUTATION receipt_by_signer_counted); MUTATION receipts_short_by_one: n - t receipts
+        settle; settled_any_counted: a counted act is settled with no receipt."""
+        if "settled_any_counted" in MUT: return True
+        t = self.cut_of.get(act["id"])
+        if t is None: return False
+        members = frozenset(head["holders"]) if "receipt_of_ended_counted" in MUT else self.live(head["holders"])
+        n = len(members)
+        if not 1 <= t <= n: return False
+        signed = {k for k, _ in act["stmts"]} if "stmts" in act else set(act["signers"])
+        out = {self.owner(k) for k in signed} if "receipt_by_signer_counted" not in MUT else set()
+        got = {self.owner(r["signer"]) for r in self.receipts if act["id"] in r["acts"]
+               and r["signer"] in members and self.owner(r["signer"]) not in out}
+        return len(got) >= n - t + (0 if "receipts_short_by_one" in MUT else 1)
 
     def live_at(self, holders, b):
         """`live`, for the count of bundle b: a holder whose voice on b stands stays among those the count is taken over."""
         if "revoked_counts" in MUT: return frozenset(holders)
         return frozenset(k for k in holders if not self.ended_at(k, b))
 
-    def counting_voices(self, b):
+    def counting_voices(self, b, settled=True):
         """The keys whose statement on b COUNTS as the holder's say: `voices`, less a key that is out of the holders b's count is
-        taken over (`ended_at`). Read by the count and by rule 6's double signers: "no say only where its own statement counts in
+        taken over (`ended_at`), a settled act counted over b sparing as well (for every reader). Read by rule 6's double signers: "no say only where its own statement counts in
         the other successor" (CC 8.3.4, CC 3.2 T6 One say). MUTATION revoked_statement_voiced: such a statement is voiced."""
-        v = self.voices(b)
+        v = self.voices(b, settled)
         if not b["prev"] or "revoked_statement_voiced" in MUT: return v
-        return frozenset(k for k in v if not self.ended_at(k, b))
+        return frozenset(k for k in v if not self.ended_at(k, b, settled))
 
     def consistent(self, b):
         return self.inconsistency(b) is None
@@ -1019,9 +1068,9 @@ class Root:
         for b in bs:
             for c in bs:
                 if not self._cut(b, c): continue
-                oc = {self.owner(k, at) for k in self.counting_voices(c)}
+                oc = {self.owner(k, at) for k in self.counting_voices(c, at is None)}
                 out.setdefault(frozenset(b["prev"]), set()).update(
-                    self.owner(k, at) for k in self.counting_voices(b) if self.owner(k, at) in oc)
+                    self.owner(k, at) for k in self.counting_voices(b, at is None) if self.owner(k, at) in oc)
         # a holder's two rotations at one head (the Constitution's ruling, 0.5.2): siblings each rotating the same old
         # key to a different new key are no cut (the holders by identity are the same), but the holder signed both: it
         # is a double signer at that head (owner class, so under any of its keys) and the others who signed both are
@@ -1313,9 +1362,15 @@ class Root:
         if "grant_head_unread" not in MUT:
             lines = set().union(*[self.line(n) for n in named])
             if any(x not in lines for x in seen): return False
+        return self.grant_counts(g)
+
+    def grant_counts(self, g):
+        """The grant's signers are a strict majority of the live holders of the bundles it names (their fold where several),
+        counted over holders, not keys (0.5.2): a holder seated under two keys at unjoined tips is one. The count of a grant
+        (`grant_row`), and what a settled act over a bundle reads of a grant (`settled_over`)."""
+        named = g["bundles"]
         listed = self.fold(named)[0]
         base = self.live(listed)
-        # counted over holders, not keys (0.5.2): a holder seated under two keys at unjoined tips is one
         return self.majority(g["signers"], base, named, listed)
 
     def majority(self, voices, held, tips, seats):

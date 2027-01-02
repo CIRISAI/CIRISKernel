@@ -497,6 +497,16 @@ pub enum RoomWait<I> {
     Missing(Vec<I>),
 }
 
+impl<I> RoomWait<I> {
+    /// The wait's token: the crate's own words (the text states a room answer's heads in words only).
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            RoomWait::NoHeads => "no_heads",
+            RoomWait::Missing(_) => "missing",
+        }
+    }
+}
+
 /// The host's answer for `room` read in the concluded rows that are, or are in the causal past of, one of `heads` (`None`: every
 /// concluded row; `Some(&[])`: [`RoomWait::NoHeads`]). A head that is not held or not concluded is a wait that names it, never an
 /// answer over the heads that are.
@@ -576,6 +586,16 @@ pub const LOCK_CLASSES: &[LockClass] = &[
         family: Some(("window:{state}", Some("the members' fallback on a report"))),
     },
     LockClass {
+        class: "check_window",
+        may_conclude: true,
+        family: Some(("window:{state}", Some("the members' check on a holder's act"))),
+    },
+    LockClass {
+        class: "seat_end_window",
+        may_conclude: true,
+        family: Some(("window:{state}", Some("the end a seat's row states"))),
+    },
+    LockClass {
         class: "other_window",
         may_conclude: false,
         family: Some(("window:{state}", Some("any other window of the room"))),
@@ -639,6 +659,16 @@ pub enum NoElection {
     NoCommunity,
     /// The room has a duty holder: nothing to elect.
     NotLocked,
+}
+
+impl NoElection {
+    /// The reason's token: the crate's own words (CC 4.5.13 states when a room has an election in words only).
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            NoElection::NoCommunity => "no_community",
+            NoElection::NotLocked => "not_locked", // CC 4.5.13
+        }
+    }
 }
 
 /// One window of an election ([`ElectionNow::windows`]).
@@ -747,18 +777,23 @@ pub fn room_locked_in<R: SeatRow + KeyEndRow, S: CutSpec<R>>(
     ctx.room_locked(c.cs(), obj)
 }
 
-/// The room of a held row or a landing of a seat's end ([`SeatRow::window_seat`], on a landing through its held row): the seating row's object.
-/// `seat.py` `window_room`.
+/// The room of a held row or a landing of a window (on a landing through its held row): an election's window is its election id's room
+/// ([`SeatRow::election_id`]), a seat's end ([`SeatRow::window_seat`]) the seating row's object. `seat.py` `window_room`.
 fn window_room<'a, R: SeatRow + 'a>(p: &crate::layers::Past<'_, 'a, R>, r: &R) -> Option<ObjOf<R>> {
     let held: &R = match r.window_held().and_then(|h| p.get(h)) {
         Some(h) if r.seat_kind() == SeatKind::WindowLanded => h,
         _ => r,
     };
+    // the room of an election's window is named by its election: without it the lock finds no room for the row and stops nothing, whatever
+    // class the row has (so a wrong class of an election's window went unseen: 0.20.0's planted break `lock_election_window_stopped`)
+    if let Some(e) = held.election_id() {
+        return Some(e.room);
+    }
     held.window_seat().and_then(|s| p.get(s)).and_then(|s| s.obj())
 }
 
 /// The class of a `window:held` or `window:landed` row presented as [`SeatKind::WindowHeld`] or [`SeatKind::WindowLanded`]: the election's ballot
-/// window and a candidate's grace (it names an election: [`SeatRow::election_id`], on a landing through its held row) are `window_row`, which
+/// window and a candidate's grace (it names an election: [`SeatRow::election_id`], on a landing through its held row) are `window_row`, and the end a seat's row (a deputy's edge) states is `seat_end_window`, which
 /// the lock lets conclude; any other window of the room is `other_window`, which it stops (CC 4.5.13, the cell `window:{state}` of
 /// `data/lock_table.tsv`). The members' fallback on a report is no such row here: its receipt and landing are window rows
 /// ([`crate::window::rule`]), which ask [`LOCK_CLASSES`] `other_window` themselves unless they are the fallback's. `seat.py` `window_class`.
@@ -773,8 +808,10 @@ fn window_class<'a, R: SeatRow + 'a>(r: &R, get: &dyn Fn(&R::Id) -> Option<&'a R
     } else {
         (r.election_id().is_some(), r.window_seat().is_some())
     };
-    if election || seat {
+    if election {
         "window_row"
+    } else if seat {
+        "seat_end_window"
     } else {
         "other_window"
     }

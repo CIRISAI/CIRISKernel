@@ -389,10 +389,11 @@ def leaf_refused(fam, name, placement):
     return at >= len(segs) or segs[at] not in OUTSIDE_GROUP[fam]
 
 
-def place(row, roster, person, joins=NO_JOINS, families=None):
+def place(row, roster, person, joins=NO_JOINS, families=None, may_name=frozenset()):
     """("placed", placement, audience) | ("refused", token) | ("undecided", family pattern) for one row, before
     the copy rule. An audience is a frozenset of keys or EVERYONE. `joins` is the caller's view of the room
-    (NO_JOINS). `families` is the table (the pinned FAMILIES; a synthetic one keeps the Undecided path tested)."""
+    (NO_JOINS). `families` is the table (the pinned FAMILIES; a synthetic one keeps the Undecided path tested).
+    `may_name`: keys the row may name beyond the members at its own head: what the row it withdraws names (`withdrawn_names`, #181)."""
     table = FAMILIES if families is None else families
     fam = family_of(row["family"], table)
     if fam is None:
@@ -498,6 +499,7 @@ def place(row, roster, person, joins=NO_JOINS, families=None):
         parties = parties - {row["owned_key"]}
     if "owned_all_named" in MUT and is_owner_binding(row):
         parties = frozenset()
+    parties = parties - may_name
     if at is None and parties - seats_of(row):
         raise ValueError("audience: the members at %s's own head are the caller's (joins['at_head'])" % row["id"])
     within = members if "named_within_current" in MUT else frozenset(at or ())
@@ -629,7 +631,8 @@ def removal_owed(rows, out, owed):
     the proposal is owed to beyond its audience (the key it names and the nodes). MUTATIONS owed_unread: none; owed_target_unread:
     the key it names left out of the proposal's own; owed_window_unread: held rows and landings not owed; owed_answers_unread:
     answers not owed; owed_withdrawals_unread: withdrawals of answers not owed; owed_answers_extras_only: an answer owed only
-    to the extras, not to the proposal's audience; owed_any_row: any row naming the proposal or a row over it is owed;
+    to the extras, not to the proposal's audience; owed_request_withdrawal_unread: the withdrawal of the request itself not owed (the withdrawal of an
+    answer is); owed_any_row: any row naming the proposal or a row over it is owed;
     owed_any_family: a proposal of any family; owed_unplaced: a refused or undecided row is given an audience"""
     if "owed_unread" in MUT:
         return out
@@ -655,7 +658,8 @@ def removal_owed(rows, out, owed):
                 f = fam(r)
                 role = ("window" if f in OWED_WINDOW else "answer" if f in OWED_ANSWERS else
                         "withdrawal" if r.get("kind") == "withdraw"
-                        and any(over.get(n) == "answer" for n in r.get("names", ())) else
+                        and any(over.get(n) == "answer" or (over.get(n) == "proposal" and "owed_request_withdrawal_unread" not in MUT)
+                                for n in r.get("names", ())) else
                         "any" if "owed_any_row" in MUT else None)
                 if role is not None:
                     over[i] = role
@@ -678,6 +682,33 @@ def removal_owed(rows, out, owed):
     return grown
 
 
+def withdrawn_names(rows, out, by, roster, person, joins):
+    """A WITHDRAWAL MAY NAME WHAT ITS TARGET NAMES, and goes where its target goes (CC 2.4.1.1, "The withdrawal reaches the row's
+    audience"; issue #181). The keys a withdrawal of a row may name beyond the members at its own head are the keys its target names, as the
+    target was placed: the target's own `named`, read from the target's own placement, never from the list as it stands later. A withdrawal
+    refused `named_outside_audience` is placed again with them. Only a target that is placed gives them: a withdrawal whose target was refused,
+    or is not held, names nothing of it. MUTATIONS withdrawal_names_unread: none given (the withdrawal is refused once a key it names has left);
+    withdrawal_names_any: every key the withdrawal names; withdrawal_target_refused_read: a refused target gives its names too;
+    withdrawal_names_of_any_row: a row that is no withdrawal is given them too."""
+    if "withdrawal_names_unread" in MUT:
+        return
+    for r in rows:
+        if r.get("kind") != "withdraw" and "withdrawal_names_of_any_row" not in MUT:
+            continue
+        if out[r["id"]] != ("refused", "named_outside_audience"):
+            continue
+        may = frozenset()
+        for n in r.get("names", ()):
+            t = by.get(n)
+            if t is None or (out[n][0] != "placed" and "withdrawal_target_refused_read" not in MUT):
+                continue
+            may |= frozenset(t.get("named", ()))
+        if "withdrawal_names_any" in MUT:
+            may = frozenset(r.get("named", ()))
+        if may:
+            out[r["id"]] = place(r, roster, person, joins, may_name=may)
+
+
 def audiences(rows, roster, person, joins=NO_JOINS, owed=None):
     """{row id: its answer}, the follows rule and then the copy rule applied (carried): a placed row's audience grows
     by the keys every concluded placed row naming it carries it to; the least fixed point, which only grows. Then the
@@ -685,6 +716,7 @@ def audiences(rows, roster, person, joins=NO_JOINS, owed=None):
     none but the key it names)."""
     by = {r["id"]: r for r in rows}
     out = {r["id"]: place(r, roster, person, joins) for r in rows}
+    withdrawn_names(rows, out, by, roster, person, joins)
     # follows, along chains of followers: each against its followed row's answer, once that one is settled
     followers = [r for r in rows if out[r["id"]][0] == "placed" and family_of(r["family"]) in FOLLOWS]
     tracking = []                       # the Same followers with the row each follows: they track its audience below

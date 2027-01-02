@@ -5,6 +5,7 @@
 //! refused, `other`, the sorted waits, `blob_checked`, `signer_granted`, `grant`, `acceptance` and `supersedes`.
 //! And the words of the answers, by hand.
 
+#![allow(deprecated)] // the string twins are held to the same answers as the typed ones: one reading, two shapes
 use crate::common;
 use ciris_kernel::manifest::{
     count_of, grant_end, owner_of_identity, replies, stands, Acceptance, Answer, Blob, Count, Decline, Descent, Grant,

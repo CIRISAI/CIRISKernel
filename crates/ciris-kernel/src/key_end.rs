@@ -93,25 +93,71 @@ pub struct Record<'r, K, T> {
     pub end: EndRule,
 }
 
-/// The door for a key record, read from the row alone: the end it must or must not state, `from < until` (an
-/// equal end covers nothing, CC 2.6.2),
-/// `until - from <= ceil`, and a rotation carrying the old key's signature beside the new key's.
-pub fn well_formed<R: KeyEndRow>(r: &R, ceil: R::T) -> bool {
-    let Some(x) = r.record() else { return true };
+/// Why a key record is refused at its door ([`well_formed_why`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WellFormedWhy {
+    /// `key_record_out_of_window`: the record omits an end it must state, carries one it must not, or its end is over the ceiling (CC 2.6.1.8).
+    OutOfWindow,
+    /// `end_not_after_start`: its end is at or before its start (an equal end covers nothing, CC 2.6.2). The crate's own word.
+    EndNotAfterStart,
+    /// `signature_missing`: the record's own key, or a rotation's old key, is not among the signers. The crate's own word.
+    SignatureMissing,
+}
+
+impl WellFormedWhy {
+    /// The token.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            WellFormedWhy::OutOfWindow => "key_record_out_of_window",
+            WellFormedWhy::EndNotAfterStart => "end_not_after_start",
+            WellFormedWhy::SignatureMissing => "signature_missing",
+        }
+    }
+}
+
+/// The door for a key record, read from the row alone, with the reason it is refused: the end it must or must not state and `until - from <= ceil`
+/// (`key_record_out_of_window`), `from < until` (an equal end covers nothing, CC 2.6.2), and a rotation carrying the old key's signature beside the
+/// new key's. The first break in that order of the checks is the one named. The text gives no order among them.
+pub fn well_formed_why<R: KeyEndRow>(r: &R, ceil: R::T) -> Result<(), WellFormedWhy> {
+    let Some(x) = r.record() else { return Ok(()) };
     match x.until {
-        None => x.end != EndRule::Required,
+        None => {
+            if x.end == EndRule::Required {
+                Err(WellFormedWhy::OutOfWindow)
+            } else {
+                Ok(())
+            }
+        }
         Some(u) => {
-            if x.end == EndRule::Forbidden || x.from >= u || u - x.from > ceil {
-                return false;
+            if x.end == EndRule::Forbidden {
+                return Err(WellFormedWhy::OutOfWindow);
+            }
+            if x.from >= u {
+                return Err(WellFormedWhy::EndNotAfterStart);
+            }
+            if u - x.from > ceil {
+                return Err(WellFormedWhy::OutOfWindow);
             }
             if let Some(old) = x.succ_of {
                 if !x.sigs.contains(old) {
-                    return false;
+                    return Err(WellFormedWhy::SignatureMissing);
                 }
             }
-            x.sigs.contains(x.key)
+            if x.sigs.contains(x.key) {
+                Ok(())
+            } else {
+                Err(WellFormedWhy::SignatureMissing)
+            }
         }
     }
+}
+
+/// The door for a key record, read from the row alone: the end it must or must not state, `from < until` (an
+/// equal end covers nothing, CC 2.6.2),
+/// `until - from <= ceil`, and a rotation carrying the old key's signature beside the new key's.
+/// One reading: [`well_formed_why`] names the break.
+pub fn well_formed<R: KeyEndRow>(r: &R, ceil: R::T) -> bool {
+    well_formed_why(r, ceil).is_ok()
 }
 
 /// The conclusion rule: a first record concludes; a renewal concludes when it names its own key's record;
