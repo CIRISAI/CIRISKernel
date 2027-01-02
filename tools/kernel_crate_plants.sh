@@ -29,7 +29,10 @@ k="${shard%/*}"; n="${shard#*/}"
 case "$k$n" in *[!0-9]*|"") echo "PLANTS_SHARD=$shard: want k/n"; exit 1 ;; esac
 [ "$n" -ge 1 ] && [ "$k" -ge 1 ] && [ "$k" -le "$n" ] || { echo "PLANTS_SHARD=$shard: want 1 <= k <= n"; exit 1; }
 only=""
-if [ -n "${PLANTS_SINCE:-}" ]; then
+if [ -n "${PLANTS_ONLY_FILE:-}" ]; then  # PLANTS_ONLY_FILE=<file of plant names, one a line>: exactly those plants
+  only="$PLANTS_ONLY_FILE"
+  echo "plants named in $PLANTS_ONLY_FILE: $(wc -l < "$only")"
+elif [ -n "${PLANTS_SINCE:-}" ]; then
   only="$work/only"
   python3 -I "$root/tools/kernel_plants_since.py" "$PLANTS_SINCE" > "$only" || exit 1
   echo "plants new or changed since $PLANTS_SINCE: $(wc -l < "$only")"
