@@ -730,6 +730,19 @@ pub fn place_in<R: AudienceRow>(
     person: &PersonsOf<'_, R::Key>,
     joins: &Joins<'_, R::Id, R::Key>,
 ) -> Placed<R::Id, R::Key> {
+    place_with(table, r, roster, person, joins, &BTreeSet::new())
+}
+
+/// [`place_in`] with `may_name`: keys the row may name beyond the members at its own head, the keys the row it withdraws names ([`withdrawn_names`]).
+/// `audience.py`'s `place(.., may_name)`.
+fn place_with<R: AudienceRow>(
+    table: &'static [(&'static str, FamilyPlacement)],
+    r: &R,
+    roster: &dyn Fn(&R::Id) -> BTreeSet<R::Key>,
+    person: &PersonsOf<'_, R::Key>,
+    joins: &Joins<'_, R::Id, R::Key>,
+    may_name: &BTreeSet<R::Key>,
+) -> Placed<R::Id, R::Key> {
     let &(fam, cell) = match family_in(table, r.family()) {
         FamilyMatch::One(f) => f,
         FamilyMatch::None => return Placed::Refused(Refusal::FamilyUnknown),
@@ -823,7 +836,8 @@ pub fn place_in<R: AudienceRow>(
             // the key an in-room owner binding owns is no member of the room, and is within its audience
             let owned = if is_owner_binding(r) { r.owned_key() } else { None };
             let party = |k: &R::Key| k != signer && producer.as_ref() != Some(k) && owned != Some(k);
-            if !r.named().iter().all(|k| !party(k) || within.contains(k) || seats.contains(&k)) {
+            if !r.named().iter().all(|k| !party(k) || within.contains(k) || seats.contains(&k) || may_name.contains(k))
+            {
                 return Placed::Refused(Refusal::NamedOutsideAudience);
             }
             keys.extend(seats.into_iter().cloned());
@@ -1295,7 +1309,9 @@ fn removal_owed<R: AudienceRow>(
                 let role = match pattern(r) {
                     Some(f) if f == REMOVAL_WINDOW => Some(Over::Window),
                     Some(f) if f == REMOVAL_ANSWERS => Some(Over::Answer),
-                    _ if r.is_withdrawal() && r.names().iter().any(|n| over.get(n) == Some(&Over::Answer)) => {
+                    _ if r.is_withdrawal()
+                        && r.names().iter().any(|n| matches!(over.get(n), Some(Over::Answer | Over::Proposal))) =>
+                    {
                         Some(Over::Withdrawal)
                     }
                     _ => None,
@@ -1321,6 +1337,35 @@ fn removal_owed<R: AudienceRow>(
     }
 }
 
+/// A WITHDRAWAL MAY NAME WHAT ITS TARGET NAMES, and goes where its target goes (CC 2.4.1.1, "The withdrawal reaches the row's audience"; issue #181;
+/// `audience.withdrawn_names`). A withdrawal refused [`Refusal::NamedOutsideAudience`] is placed again with the keys its targets name
+/// ([`AudienceRow::named`] of each row it names that is placed): the target as it was placed, never the list as it stands later. A target that was
+/// refused or is not held gives none, and a row that is no withdrawal is never read here.
+fn withdrawn_names<R: AudienceRow>(
+    rows: &[&R],
+    out: &mut BTreeMap<R::Id, Placed<R::Id, R::Key>>,
+    by: &BTreeMap<&R::Id, &R>,
+    roster: &dyn Fn(&R::Id) -> BTreeSet<R::Key>,
+    person: &PersonsOf<'_, R::Key>,
+    joins: &Joins<'_, R::Id, R::Key>,
+) {
+    for r in rows.iter().copied().filter(|r| r.is_withdrawal()) {
+        if !matches!(out.get(r.id()), Some(Placed::Refused(Refusal::NamedOutsideAudience))) {
+            continue;
+        }
+        let may: BTreeSet<R::Key> = r
+            .names()
+            .iter()
+            .filter(|n| matches!(out.get(*n), Some(Placed::Placed(..))))
+            .filter_map(|n| by.get(n))
+            .flat_map(|t| t.named().iter().cloned())
+            .collect();
+        if !may.is_empty() {
+            out.insert(r.id().clone(), place_with(FAMILIES, r, roster, person, joins, &may));
+        }
+    }
+}
+
 fn audiences_base<R: AudienceRow>(
     rows: &[&R],
     roster: &dyn Fn(&R::Id) -> BTreeSet<R::Key>,
@@ -1330,6 +1375,7 @@ fn audiences_base<R: AudienceRow>(
     let mut out: BTreeMap<R::Id, Placed<R::Id, R::Key>> =
         rows.iter().map(|r| (r.id().clone(), place(*r, roster, person, joins))).collect();
     let by: BTreeMap<&R::Id, &R> = rows.iter().map(|r| (r.id(), *r)).collect();
+    withdrawn_names(rows, &mut out, &by, roster, person, joins);
     // follows, along chains of followers: each against its followed row's answer once that one is settled; a cycle
     // of followers places none
     let mut waiting: Vec<&R> = rows

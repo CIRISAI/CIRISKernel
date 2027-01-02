@@ -4,6 +4,8 @@
 //! - the joiner rule at the admission door: in a room whose FIRST record states `cohort_subkind: public`, a joiner's acceptance counts only
 //!   from a key on a node with a live federation-scope owner-binding. The host's facts of the key are `CutSpec::joiner_nodes` (here the
 //!   case's); the seat rule asks `public_rooms::acceptance_counts` through `seat::public_consent` and repeats nothing of it;
+//! - an acceptance that is not counted is KEPT: its row concludes (the case states the conclusion of every row), the widening that cites it concludes
+//!   nothing, and the door names it `membership_acceptance_unannounced`, as it names `membership_acceptance_unresolved`;
 //! - the founding refusals: a founding record that states `membership: private` with `cohort_subkind: public` is refused
 //!   (`membership_private_refused`), and a later version that states another `cohort_subkind` concludes nothing.
 //!
@@ -77,6 +79,15 @@ fn the_seat_rule_asks_public_rooms() {
                 if held != c.at("members").strs() {
                     bad += 1;
                     eprintln!("{name}: the room holds {held:?}, want {:?}", c.at("members").strs());
+                }
+                // the agent seat is asked the joiner rule as the member seat is: a member admitted to it by its own signature counts only from an announced key
+                if let Some(agents) = c.get("agents") {
+                    let got = sorted_ids(&Seats::new(&cc, &law, &DictCut, None).holders("agent", &room, None));
+                    cases += 1;
+                    if got != agents.strs() {
+                        bad += 1;
+                        eprintln!("{name}: the agent seat is held by {got:?}, want {:?}", agents.strs());
+                    }
                 }
                 for (acc, tok) in c.at("door").obj() {
                     let signer =

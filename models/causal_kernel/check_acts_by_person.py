@@ -118,6 +118,8 @@ WORLDS.update({"rb_before": ([P1B, P1C, RVB], ("rvb",), "p1b"), "rb_beside": ([P
 # row 9: B removed, then added back by the others; the act names the new place (r9) or only the old one (r9old)
 RA1B = add("ra1b", "S1", "p1b", ("p1", "p1c"), ("e1b",))
 WORLDS.update({"r9": ([P1B, P1C, EV, RA1B], ("ra1b",), "p1b"), "r9old": ([P1B, P1C, EV, RA1B], ("a1b",), "p1b")})
+# row 9a with the removal in the act's past (it names the removal, not the new place): read as row 4 by the page; the model's answers are in TEXT_DIFFERS
+WORLDS.update({"r9past": ([P1B, P1C, EV, RA1B], ("e1b",), "p1b")})
 # the add back landed by a later yes the act does not name (its own past holds the add back, not the yes)
 RA1BY = dict(add("ra1b", "S1", "p1b", ("p1",), ("e1b",)), window="self_roster_add")
 YRA = ST.R("yra", "answer", "p1c", ("ra1b",), obj="S1", of="ra1b", says="assent")
@@ -537,6 +539,17 @@ case("rows 2 to 8b: a person's device accepts an invitation to a public room", a
      unnamed={"r4": T, "r5": T}, **EDGE_WANT_ACCEPT)      # unnamed, nothing tells it from one made before the removal: the seat stands (R3a)
 
 
+def vote_dev(kind):
+    """A counted admission of z, p2 signing, p3 and the person's device cosigning: the device's voice is the third of four (R3b)."""
+    r, nm, d = world(kind)
+    g = ST.found("gc", "p1", ("p1", "p2", "p3", "p4"), None, cosigners=("p2", "p3", "p4"), names=tuple(nm))
+    az = ST.offer("az2", "p2", "z", "member", "gc", "group", ("gc",), head=("gc",), policy="community_invite", cosigners=("p3", d, "z"))
+    return r + [g, az], "az2"
+# rows 4, 9 and 9a of PERSONS_AND_DEVICES.md for a vote: "A vote is read in the past of the row it is on. It counts unless that row has the eviction in its past"
+# (CC 2.6.1.7). Read unnamed, the removal is beside the vote (8b) and it counts. The row that has the removal in its past and not the new place is r9past (TEXT_DIFFERS)
+case("rows 4, 9, 9a: a person's device votes on a counted admission", vote_dev, "seated", r4=F, r9=T, r9old=T, unnamed={"r4": T})
+
+
 def leave_edge(kind):
     r, nm, d = world(kind)
     g = ST.offer("gc", "p1", ("p1", "p2", "p3", "p4"), "member", "@", "self", cosigners=("p2", "p3", "p4"), names=tuple(nm))
@@ -879,11 +892,43 @@ for _name, _rows, _kept, _want in (
     case("whose withdrawal: " + _name, by_author(_rows, _kept), "by_author", first=_want)
 
 
+# The cases where the text and the model answer differently. Each is pinned at the model's answer (so a change of the model shows) and the text's
+# answer stands beside it. Reported, not adjusted. (kind, builder, query, model answer, text answer, the sentence)
+S_REACH = ("CC 2.6.1.7: \"A statement signed as the identity keeps its authority where every other held, concluded eviction of its key reaches it, or is followed by "
+           "a place on the roster that the statement has in its past.\"")
+S_ACCEPT = ("CC 2.6.1.7: \"An acceptance that has the eviction in its own past takes no seat and no duty, unless it has a later place of that key on the roster "
+            "in its past too.\"")
+S_VOTE = ("CC 2.6.1.7: \"A vote is read in the past of the row it is on. It counts unless that row has the eviction in its past\"; a place it does not have in its "
+          "past gives a lost voice back only \"where it undoes a removal one key landed alone, or where a row the removal trusts arrives\"")
+TEXT_DIFFERS = [
+    ("row 9a: a device removed and added back resigns, the act naming neither the removal's place nor the new one", leave_edge, "left_p1", "r9old", T, F, S_REACH),
+    ("row 9a: the same, the act having the removal in its past", leave_edge, "left_p1", "r9past", T, F, S_REACH),
+    ("row 9a: the same, taking a file down in a room the person founded", moderate_edge, "force", "r9old", T, F, S_REACH),
+    ("row 9a: the same, the act having the removal in its past", moderate_edge, "force", "r9past", T, F, S_REACH),
+    ("row 9a: the acceptance of an invitation has the removal in its past and not the new place", accept_edge, "seated_p1", "r9past", T, F, S_ACCEPT),
+    ("row 9a: a vote has the removal in its past and not the new place", vote_dev, "seated", "r9past", T, F, S_VOTE),
+]
+
+
+def differs_problems():
+    bad = []
+    for name, build, query, kind, model_want, text_want, why in TEXT_DIFFERS:
+        for kv in (True, False):
+            saved, KEYVIEW[0] = KEYVIEW[0], kv
+            try:
+                got = run(build, kind, query)
+            finally:
+                KEYVIEW[0] = saved
+            if got != model_want:
+                bad.append("(text differs) %s [%s%s]: model now %s, pinned %s; the text says %s" % (name, kind, "" if kv else ", no key check", got, model_want, text_want))
+    return bad
+
+
 PLANTS = ("target_by_key", "own_key_refused", "removed_key_takes_back", "same_key_always", "two_lists_own_refused", "target_by_authority",
           "kept_ends_unread", "bound_alone", "held_first_any_date", "held_first_unread", "held_first_revoke_all",
           "offer_accept_by_key", "removal_takes_seat", "acceptance_ended_by_any", "founding_key_view_unread", "lone_conferral_kept", "key_row_any_window", "key_row_class_unread", "revoked_list_by_reach", "election_held_unread", "revoked_after_unread", "revoked_seat_unspared", "end_reach_at_landing", "trusted_through_ignored", "offer_withdrawn_by_key", "countersign_seat_held", "countersign_held_unread", "links_take", "reconsider_reader_unread", "links_unread", "act_link_in_past_only", "act_end_unreached_unread", "lone_act_by_key", "lone_removal_by_key", "reconsider_target_by_key", "recuse_signer_unread", "review_by_key", "release_by_key",
           "reply_by_key", "stay_by_key", "resign_by_key", "remover_by_key", "receipt_by_key", "countersign_by_key", "second_bite_by_key",
-          "node_speaks")
+          "node_speaks", "person_evict_unread", "persons_unread")
 
 
 def run(build, kind, query, order=None):
@@ -1005,7 +1050,7 @@ def fixture(with_refs):
 
 
 def main():
-    problems = misses(every_order=True)
+    problems = misses(every_order=True) + differs_problems()
     caught = 0
     for p in PLANTS:
         h = misses(p)
@@ -1013,8 +1058,8 @@ def main():
         print("  plant %-26s %s" % (p, "caught: %s" % h[0][:130] if h else "NOT CAUGHT"))
         if not h: problems.append("plant %s not caught" % p)
     for p in problems: print(p)
-    print("RESULT: %s: %d cases, %d of %d planted breaks caught" % ("ok" if not problems else "%d problems" % len(problems),
-                                                                  len(CASES), caught, len(PLANTS)))
+    print("RESULT: %s: %d cases, %d where the text and the model differ (pinned), %d of %d planted breaks caught" % (
+        "ok" if not problems else "%d problems" % len(problems), len(CASES), len(TEXT_DIFFERS), caught, len(PLANTS)))
     return 1 if problems else 0
 
 

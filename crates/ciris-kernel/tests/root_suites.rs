@@ -6,6 +6,7 @@
 //! both (the name and a deterministic encoding of the member), so equal charters mean equal suites, as the model
 //! compares the whole charter. The member is also given as `suites`, which a recovery compares as written.
 
+#![allow(deprecated)] // the string twins are held to the same answers as the typed ones: one reading, two shapes
 use crate::common;
 use ciris_kernel::root::{Reader, Revocation, Root, RootBundle, RootGrant};
 use ciris_kernel::suites::{door, Alg, Kind, SuiteRefused, Suites, Why};
