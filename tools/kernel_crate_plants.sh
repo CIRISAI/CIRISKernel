@@ -4192,3 +4192,64 @@ else
   echo "ciris-kernel plants: $caught of $total caught (shard $k of $n; $seen plants in all)"
 fi
 [ $total -gt 0 ] && [ $caught -eq $total ]
+# a direct link, a dialled node and the rows a stranger needs (DIRECT_LINK.md): one plant for each rule of src/link.rs, caught by tests/link.rs (the name ends with the model's name for the break).
+plant "link: the refusal that stands is read after the grounds (refusal_last)" src/link.rs '        Yes::Ended(i) => return Show::No(NoShow::Refused(i.clone())),' '        Yes::Ended(_) => {}'
+plant "link: a refusal that waits is read as standing (refusal_wait_unread)" src/link.rs '        Yes::Waits(i) => return Show::Waits(alloc::vec![i.clone()]),' '        Yes::Waits(_) => {}'
+plant "link: a node of the own person needs a yes (same_person_unread)" src/link.rs '        Read::Holds => ground = Some(Ground::OwnPerson),' '        Read::Holds => {}'
+plant "link: no yes given is read as a person's (none_yes_counts)" src/link.rs '        YesGiven::No => {}
+        YesGiven::Person => {' '        YesGiven::No => {
+            ground.get_or_insert(Ground::Person);
+        }
+        YesGiven::Person => {'
+plant "link: a yes for a room holds with the seat ended (room_yes_outlives_seat)" src/link.rs '            if f.seat == Read::Holds {' '            if true {'
+plant "link: an ended contact keeps a room yes (ended_contact_keeps)" src/link.rs '            } else if matches!(f.contact, Contact::Live(_)) {' '            } else if matches!(f.contact, Contact::Live(_) | Contact::Ended(_)) {'
+plant "link: a wait is read as a no (wait_is_no)" src/link.rs '        return Show::Waits(lacks.into_iter().collect());' '        return Show::No(NoShow::NoYes);'
+plant "link: a room yes that ended names no reason of its own (room_ended_unnamed)" src/link.rs 'Show::No(if f.yes == YesGiven::Room { NoShow::RoomEnded } else { NoShow::NoYes })' 'Show::No(NoShow::NoYes)'
+plant "link: this end's no does not keep the link on its forwarder (mine_no_unread)" src/link.rs '    if matches!(mine, Show::No(_)) {' '    if false {'
+plant "link: the peer end's no does not keep the link on its forwarder (theirs_no_unread)" src/link.rs '    if matches!(theirs, Some(Show::No(_))) {' '    if false {'
+plant "link: this end alone decides the link (one_end_enough)" src/link.rs '    if matches!((mine, theirs), (Show::Yes(_), Some(Show::Yes(_)))) {' '    if matches!(mine, Show::Yes(_)) {'
+plant "link: a node answers for no key of its own (same_key_unread)" src/link.rs '    if f.same_key {' '    if false {'
+plant "link: a key with no record held is a no (no_record_is_no)" src/link.rs '        Ok(None) => return Answers::CannotSay,' '        Ok(None) => return Answers::No(AnswersNo::NotAmongKnown),'
+plant "link: a read that waits is cannot-say (waits_is_cannot_say)" src/link.rs '        Err(v) => return waits(v),
+        Ok(None)' '        Err(_) => return Answers::CannotSay,
+        Ok(None)'
+plant "link: a node key is answered for by its person's nodes (node_key_unread)" src/link.rs '        Ok(Some(true)) => return Answers::No(AnswersNo::NodeKey),' '        Ok(Some(true)) => {}'
+plant "link: a node the key's person owns is not answered for (owned_unread)" src/link.rs '        Ok((true, _)) => return Answers::Yes(AnswersYes::Owned),' '        Ok((true, known)) => *known,'
+plant "link: a node held as another person's is answered for (held_as_another_unread)" src/link.rs '        Ok(Some(HeldOwner::Other(k))) => return Answers::No(AnswersNo::HeldAsAnothers(k.clone())),' '        Ok(Some(HeldOwner::Other(_))) => {}'
+plant "link: no known node of the person is a no as well (known_nodes_unread)" src/link.rs '    if known {
+        Answers::No(AnswersNo::NotAmongKnown)' '    if true {
+        Answers::No(AnswersNo::NotAmongKnown)'
+plant "link: the plain hello is not read (hello_unread)" src/link.rs '    if !f.hello_matches || f.record' '    if false || f.record'
+plant "link: the key record's key is not read (record_of_unread)" src/link.rs '&r.of != n || &r.signer != n) {
+        return Dialled::Refused(CodeRefusal::NodeKeyMismatch);' '&r.signer != n) {
+        return Dialled::Refused(CodeRefusal::NodeKeyMismatch);'
+plant "link: the key record's signer is not read (record_signer_unread)" src/link.rs '&r.of != n || &r.signer != n) {
+        return Dialled::Refused(CodeRefusal::NodeKeyMismatch);' '&r.of != n) {
+        return Dialled::Refused(CodeRefusal::NodeKeyMismatch);'
+plant "link: the route row's signer is not read (route_signer_unread)" src/link.rs '        if &r.signer != n || &r.subject != n {' '        if &r.subject != n {'
+plant "link: the route row's subject is not read (route_subject_unread)" src/link.rs '        if &r.signer != n || &r.subject != n {' '        if &r.signer != n {'
+plant "link: a route row with no transit key proceeds (transit_unread)" src/link.rs '        if !r.transit {' '        if false {'
+plant "link: a row not yet held is refused (wait_refuses)" src/link.rs '        Dialled::Waits(need)' '        Dialled::Refused(CodeRefusal::NodeKeyMismatch)'
+plant "link: a node code has an owner step (owner_step_always)" src/link.rs '    kind == CodeKind::User
+' '    kind == CodeKind::User || true
+'
+plant "link: the owner's key is not read (owner_record_of_unread)" src/link.rs '&r.of != identity || &r.signer != identity) {' '&r.signer != identity) {'
+plant "link: the owner's key record's signer is not read (owner_record_signer_unread)" src/link.rs '&r.of != identity || &r.signer != identity) {' '&r.of != identity) {'
+plant "link: a voice that is no owner binding passes (voice_kind_unread)" src/link.rs 'b.binding && &b.subject == node &&' '&b.subject == node &&'
+plant "link: a binding of another node passes (voice_subject_unread)" src/link.rs '&b.subject == node && &b.author == identity' '&b.author == identity'
+plant "link: a binding by another author passes (voice_author_unread)" src/link.rs '&b.author == identity && (&b.signer' '(&b.signer'
+plant "link: a voice signed by a third key passes (voice_signer_unread)" src/link.rs '&b.author == identity && (&b.signer == identity || &b.signer == node)' '&b.author == identity'
+plant "link: no voice by the identity passes (no_identity_voice_ok)" src/link.rs 'if !bs.iter().all(ok) || !bs.iter().any(|b| &b.signer == identity) {' 'if !bs.iter().all(ok) {'
+plant "link: an empty list of voices is admitted (empty_bindings_admitted)" src/link.rs '|| !bs.iter().any(|b| &b.signer == identity) {' '|| (!bs.is_empty() && !bs.iter().any(|b| &b.signer == identity)) {'
+plant "link: the owner's rows not yet held are refused (owner_wait_refuses)" src/link.rs '        Owned::Waits(need)' '        Owned::Refused(CodeRefusal::OwnerMismatch)'
+plant "link: the signers' records are not gathered (records_unread)" src/link.rs '        for k in &r.signers {' '        for k in &r.signers[..0] {'
+plant "link: the rows a row names are not gathered (names_unread)" src/link.rs '        let mut deps = r.names.clone();' '        let mut deps = Vec::new();'
+plant "link: what the receiver holds is followed and kept (held_followed)" src/link.rs '        if !seen.insert(x.clone()) || f.held.contains(&x) {' '        if !seen.insert(x.clone()) {'
+plant "link: free rows go by greatest id (ties_reversed)" src/link.rs 'left.iter().find(|(_, deps)|' 'left.iter().rev().find(|(_, deps)|'
+plant "link: a row not held is not named (row_lack_dropped)" src/link.rs '            lacks.insert(Lack::Row(x));' '            drop(x);'
+plant "link: a key with no record is not named (record_lack_dropped)" src/link.rs '                lacks.insert(Lack::Record(k.clone()));' '                let _ = k;'
+plant "link: a key record waits on its own key's records (self_record_cycle)" src/link.rs '            if recs.contains(&x) {
+                continue;
+            }' '            if false {
+                continue;
+            }'

@@ -285,6 +285,7 @@ GROUP_CHECKS = {
     "mesh_config.json": ['check_mesh_config'],
     "public_rooms.json": ['check_public_rooms'],
     "onion.json": ['check_onion'],
+    "link.json": ['check_link'],
     "public_door.json": ['check_public_door'],
     "key_end_counts.json": ['check_key_view'],
     "acts.json": ['check_acts'],
@@ -2532,6 +2533,8 @@ def main():
     dump("onion.json", under("onion.json", lambda: CRL.fixture()), out)
     import check_age as CAG
     dump("age.json", under("age.json", lambda: CAG.fixture()), out)
+    import check_link as CLK
+    dump("link.json", under("link.json", lambda: CLK.fixture()), out)
     import check_public_door as CPD
     dump("public_door.json", under("public_door.json", lambda: dict(CPD.fixture(with_refs), law=key_person_cases()["law"])), out)
     import check_charter as CHC
