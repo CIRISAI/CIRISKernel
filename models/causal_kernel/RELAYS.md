@@ -1,8 +1,8 @@
 # The relays of the Anonymous Tier (CC 5.4.6, CC 3.3.6.2)
 
-This page is the rules of `relay.py` and of `ciris_kernel::relay`. Each rule is a plain sentence with the sentence of the
+This page is the rules of `onion.py` and of `ciris_kernel::onion`. Each rule is a plain sentence with the sentence of the
 text it comes from, quoted word for word (each quotation is checked to be at `rc26` of the Constitution by
-`tools/check_quotes.py`-style `git grep`; see "Checked" at the end). Where the text does not settle a point, the page says so,
+`check_onion.py --quotes`; see "Checked" at the end). Where the text does not settle a point, the page says so,
 the kernel concludes nothing or waits, the answer is marked **as built, the text does not say**, and the question is written
 in section 6.
 
@@ -60,6 +60,8 @@ The two reports are independent: a seat with the marker and no valid hop key get
 
 > The user MAY override the policy either way, and the client states the cost of each setting.
 
+> relays while charging on Wi-Fi that is not metered, reports no capacity otherwise; default, the owner MAY override either way
+
 > Servers and home nodes relay by default without qualification.
 
 The owner's setting (default, on, opted out) and the device (fixed; a phone with its Wi-Fi, charging and metered facts) are
@@ -75,8 +77,10 @@ facts the host states. The kernel decides the order in which they are read and t
 
 > Every rule here is a pure function of the fold, never of arrival order, so no coordinator assigns the layers and two nodes holding the same rows deal the same layers.
 
-The period is a number the host states (the text's is `floor(unix / 3600)`). The host states each relay's layer (section 6, Q1).
-Two relays of one owner: neither is dealt, and the deal lists them as withheld (section 6, Q3).
+The period is a number the host states (the text's is `floor(unix / 3600)`). The host states each relay's rank for the period
+(the text ranks by `H(key_id || period)`; the kernel hashes nothing). The deal ranks the placed relays, lowest first (equal
+ranks by key), and gives them to the three layers in turn (`onion::layer_of`, the one place; section 6, Q1). Of two relays of one
+owner, the lower rank stays (`onion::owner_keeps`, the one place; section 6, Q3); the others are listed as withheld.
 
 **R10. The walk's other hops: the dealt relays of the layer, never the sender, of an aged owner, that answer.**
 > are drawn from the fold over the standing links.
@@ -112,7 +116,7 @@ The floor is read before the liveness. The counts are returned, as the client sh
 A node is listed for referral when its route is in force and announced. Its owner, its device, its marker and its seat narrow
 nothing there: a referral is a hint (CC 5.4.3), not the onion relay of R3. That the node offers relay and reports a free slot
 are live facts of Edge's. A route is the route of a row when `route::in_force` answers that row. Both are asked of the one
-reading of R3's route leg (`relay::route_state`).
+reading of R3's route leg (`onion::route_state`).
 
 **R15. What the exit may hand the store.**
 > a key plane refuses a rendezvous key offered as an identity with `federation_rendezvous_key_not_an_identity`.
@@ -131,18 +135,18 @@ row whose node holds no serve seat is not used. A cover packet hands the store n
 
 | function | question |
 |---|---|
-| `relay::hop_key_valid` | is this hop key valid, or which half is reused (R1, R2) |
-| `relay::placed` | may this node be a relay for the period, and what a seat is reported for (R3 to R6) |
-| `relay::relays_now` | does this node relay packets now (R7) |
-| `relay::deal` | the relays dealt to each layer for the period, one per owner (R8, R9) |
-| `relay::walk` | the candidates of each layer for a sender's route (R10) |
-| `relay::guards` | the candidates for hop one (R11) |
-| `relay::cover_exit` | the exits a cover packet may take (R12) |
-| `relay::availability` | may anonymous mode be enabled (R13) |
-| `relay::route_state` | the route leg of R3, R14: in force and announced, or not, or waits |
-| `relay::transit_route` | is the node a transit identity whose route is this row (A55) |
-| `relay::referral_listed` | is the node listed as a relay candidate for referral (E47) |
-| `relay::exit_accepts` | what the exit may hand the store (R15) |
+| `onion::hop_key_valid` | is this hop key valid, or which half is reused (R1, R2) |
+| `onion::placed` | may this node be a relay for the period, and what a seat is reported for (R3 to R6) |
+| `onion::relays_now` | does this node relay packets now (R7) |
+| `onion::deal` | the relays dealt to each layer for the period, one per owner (R8, R9) |
+| `onion::walk` | the candidates of each layer for a sender's route (R10) |
+| `onion::guards` | the candidates for hop one (R11) |
+| `onion::cover_exit` | the exits a cover packet may take (R12) |
+| `onion::availability` | may anonymous mode be enabled (R13) |
+| `onion::route_state` | the route leg of R3, R14: in force and announced, or not, or waits |
+| `onion::transit_route` | is the node a transit identity whose route is this row (A55) |
+| `onion::referral_listed` | is the node listed as a relay candidate for referral (E47) |
+| `onion::exit_accepts` | what the exit may hand the store (R15) |
 
 ## 3. The facts a host states
 
@@ -152,14 +156,14 @@ row whose node holds no serve seat is not used. A cover packet hands the store n
   marker of the row; whether the node is in anonymous mode; its live owner (`seat::live_owner`); whether the owner's lineage is
   the one the owner accepted.
 * For the node itself: the owner's relay setting; the device (fixed, or a phone with Wi-Fi, charging, metered).
-* For a relay: its layer for the period; whether its owner is aged; whether it answers (the sender's probes).
+* For a relay: its rank for the period; whether its owner has the least age; whether it answers (the sender's probes).
 * For the guard: the sender's consented contacts; the nodes in a room the route serves.
 * For the exit: the key record's identity type and whether it is offered as an identity; whether a node holds a serve seat.
 * The period, as a number.
 
 ## 4. What the kernel does not decide
 
-The bytes of a key (the host compares); the layer a relay falls in (Q1); owner age, its threshold and its head (Q2); which of
+The bytes of a key (the host compares); the hash that ranks a relay (Q1); owner age, its least and its head (Q2); which of
 the relays the sender draws (randomness is not a kernel input) and which guard it keeps; the battery and the radio; what a
 probe is; the packet (length, keys, slots, the replay tag, the cover counter, `onion_cover_not_final` is a wire check);
 whether a node is placed in a seat (the bundle's counts); the shaped links.
@@ -178,15 +182,15 @@ whether a node is placed in a seat (the bundle's counts); the shaped links.
 
 ## 6. What the text does not settle (questions for the Constitution, word for word)
 
-* **Q1.** "Item 4 says relay links are 'assigned by hash from the fold'. What is the function from a relay's key and the period to its layer, so that two nodes deal the same layers?" As built, the host states each relay's layer.
-* **Q2.** "What is the owner age that filters the other hops: the threshold, the head it is read from, and is it a condition of who is a relay or of the walk only?" As built, the host states whether an owner is aged, and it filters the walk's other hops only.
-* **Q3.** "When the fold holds two relays of one owner, is neither dealt, or which one is, and does the rule reach across layers?" As built, neither is dealt, and the deal lists them.
+* **Q1.** "Item 4 says relay links are 'assigned by hash from the fold'. What is the function from a relay's key and the period to its layer, so that two nodes deal the same layers: the hash's domain tag, the length of a period and the instant it counts from?" As built, the host states a rank for each relay, and the layers are dealt round-robin by rank (the retired model of `formal/onion_layers`).
+* **Q2.** "What is the owner age that filters the other hops: the threshold, the head it is read from, and is it a condition of who is a relay or of the walk only?" As built, the host states whether an owner has the least age, and it filters the walk's other hops only.
+* **Q3.** "When the fold holds two relays of one owner, which one stays in the deal ('by at most one relay per owner')?" As built, the lower stated rank, across layers; equal ranks, the lower key.
 * **Q4.** "Is a serve seat that carries the opt-out marker and a valid hop key a relay for the period?" As built, it is not, and it is reported `seat_opted_out`.
 * **Q5.** "Must a serve seat be owner-bound under an accepted lineage to be a relay, or does its seat stand in place of the owner-binding?" As built, the seat stands in place.
 * **Q6.** "When both halves of a hop key equal a key of the node, is the token `onion_hop_ml_kem_768_reuse`, `onion_hop_x25519_reuse`, or both?" As built, the first half's.
 * **Q7.** "Does a pseudonym key offered as an identity give `federation_rendezvous_key_not_an_identity` or a token of its own?" As built, that token.
 * **Q8.** "In which layer is a guard, and may a relay be two hops of one route?" As built, the guard's layer is not read, and the walk's hops are the other layers' dealt relays.
-* **Q9.** "Is a phone on a metered Wi-Fi connection a relay by default?" As built, it is not.
+* **Q9.** Settled by `constants.tsv`, row `phone_relay_default`: a phone on a metered connection is not a relay by default.
 * **Q10.** "Does the owner's setting to relay or not, stated without the marker, take a node out of the deal, or only the marker does?" As built, the setting decides only whether this node relays now (R7); the deal reads the marker.
 * **Q11.** "Is a node listed for referral (CC 5.4.3) any announced node with a route in force, or a relay of item 4?" As built, the former.
 * **Q12.** "What does the exit do with a `rendezvous:route` row whose scope is `self`?" As built, the kernel answers nothing for it; the row is federation-scope by the text.
@@ -194,4 +198,4 @@ whether a node is placed in a seat (the bundle's counts); the shaped links.
 ## 7. Checked
 
 Each quotation above was checked with `git -C <constitution> grep -c -F "<quote>" origin/rc26 -- constitution`. The check for
-this page is `python3 -I -B models/causal_kernel/check_relay.py --quotes <constitution>`.
+this page is `python3 -I -B models/causal_kernel/check_onion.py --quotes <constitution>`, which reads each quotation in the constitution files and the refusal tokens at `rc26`.
