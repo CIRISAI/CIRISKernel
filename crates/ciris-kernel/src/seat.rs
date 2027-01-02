@@ -4482,7 +4482,8 @@ pub(crate) fn withdrawal_ends<'a, R: SeatRow, S: CutSpec<R>>(
     lv: &BTreeSet<R::Key>,
     eq: bool,
 ) -> bool {
-    w.target().is_none_or(|t| t == o.id()) // (a resignation names none: it is in `wd` under what it ends)
+    (w.target().is_none_or(|t| t == o.id()) // (a resignation names none: it is in `wd` under what it ends)
+        || own_record_seat(law, &|i: &R::Id| by.get(i).copied(), w, o)) // (a room key's withdrawal of its own record: `rec_wd`)
         && !roster_seat_offer(law, &|i: &R::Id| by.get(i).copied(), o, w.signer())
         && (!binding_row(o) || binding_voice_read(c, law, spec, o, w))
         && (lv.contains(k)
@@ -6024,6 +6025,9 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
         };
         // the concluded withdrawals by the row they withdraw, and the concluded acceptances by their signer
         let mut wd: BTreeMap<&R::Id, Vec<&R>> = BTreeMap::new();
+        // the concluded withdrawals of a key's own record by that key (a room key's own end of its seat in its voice: `own_record_seat`), which end a seat
+        // though they name no offer
+        let mut rec_wd: Vec<&R> = Vec::new();
         let mut acc: Vec<usize> = Vec::new();
         // the holders' own ends of a stay as a member: (withdrawal, key, community); the key is the one the
         // withdrawal's signer signs as (a person's own end of its stay is its person's, from any live device)
@@ -6071,6 +6075,9 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
                 SeatKind::Withdraw => {
                     if let Some(t) = r.target() {
                         wd.entry(t).or_default().push(r);
+                        if r.scope().is_none() && by.get(t).is_some_and(|q| own_record(*q, r.signer())) {
+                            rec_wd.push(r);
+                        }
                     }
                     // a resignation names no target: it withdraws each stay it ends
                     let in_past = |a: &R::Id, b: &R::Id| g.idx(a).zip(g.idx(b)).is_some_and(|(a, b)| g.in_past(a, b));
@@ -6127,7 +6134,12 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
             // the holder's withdrawal of a twin seating ends this one
             let twin =
                 |t: &&R::Id| wd_of(t).iter().any(|w| lv(w).contains(k) && sg(w).iter().any(|x| o.to().contains(x)));
-            wd_of(o.id()).iter().any(own) || twin_ids.get(o.id()).unwrap_or(&none_ids).iter().any(twin)
+            // a room key's own withdrawal of its own record (`seat.own_record_seat`)
+            let by_get = |i: &R::Id| by.get(i).copied();
+            let rec = |w: &&R| own_record_seat(law, &by_get, w, o) && own(w);
+            wd_of(o.id()).iter().any(&own)
+                || rec_wd.iter().any(rec)
+                || twin_ids.get(o.id()).unwrap_or(&none_ids).iter().any(twin)
         };
         // the changes void in the first pass and the roster's S'' void cut nothing (`cut` is built without them),
         // and still count for the line's settle: a change built on a void one is in the roster's void unless S''
@@ -9757,6 +9769,74 @@ fn roster_seat_offer<'r, R: SeatRow + 'r>(
     }
 }
 
+/// `t` is key `k`'s OWN record: a `registered` offer over `k` that `k` signed (CC 3.1.3.2: "A room key's self-signed `key:record` row"; CC 2.4.1.1
+/// rule 1: the key that signed a row takes it back). The reference is `seat.own_record`.
+fn own_record<R: SeatRow>(t: &R, k: &R::Key) -> bool {
+    t.seat_kind() == SeatKind::Offer
+        && t.scope().is_some_and(|s| s.as_ref() == "registered")
+        && t.signer() == k
+        && matches!(t.obj(), Some(Obj::Key(o)) if &o == k)
+}
+
+/// Offer `o` seats key `k` over a voice (a community whose roster is room keys). The reference is `seat.voice_seat_offer`.
+fn voice_seat_offer<'r, R: SeatRow + 'r>(
+    law: &SeatLaw,
+    get: &dyn Fn(&R::Id) -> Option<&'r R>,
+    o: &R,
+    k: &R::Key,
+) -> bool {
+    o.seat_kind() == SeatKind::Offer
+        && o.to().contains(k)
+        && o.obj().is_some_and(|ob| matches!(ob, Obj::Row(_)) && kind_of(law, get, &ob) == Some(CommunityKind::Voice))
+}
+
+/// Withdrawal `w` ends the voice seat `o` ([`voice_seat_offer`]) by being its signer's own withdrawal of its own record ([`own_record`]): the record, not
+/// the offer, is what it names. [`withdrawal_ends`] (the seat's end for the counts and the person) and [`voice_own_ends`] (the host's list of ends, the
+/// finality of the seat) ask it; the withdrawal of the offer itself is read where they read it. A withdrawal that names a scope lays down a seat and ends
+/// none here (CC 3.1.3.2: "Its seat in the voice is ended by the voice's own count or by the key's own withdrawal"). The reference is `seat.own_record_seat`.
+fn own_record_seat<'r, R: SeatRow + 'r>(law: &SeatLaw, get: &dyn Fn(&R::Id) -> Option<&'r R>, w: &R, o: &R) -> bool {
+    w.scope().is_none()
+        && w.target().and_then(get).is_some_and(|t| own_record(t, w.signer()))
+        && voice_seat_offer(law, get, o, w.signer())
+}
+
+/// The ends of key `k`'s seat in a voice by its OWN withdrawal (CC 3.1.3.2: "Its seat in the voice is ended by the voice's own count or by the key's own
+/// withdrawal"), among `rows` (concluded; `past(a, b)`: `a` is in `b`'s past): each withdrawal `w` with the seat offer `o` it ends, where `w` ends `k`'s
+/// seat as `k`'s own ([`leaves_by_past`]), names the offer (nobody else's withdrawal of it ends it: [`roster_seat_offer`]) or `k`'s own record
+/// ([`own_record_seat`]), and the offer is in `w`'s past. The host's list of ends ([`key_own_ends_of`]) and the finality of the seat ([`revoked_before`])
+/// both ask it. The reference is `seat.voice_own_ends_in`.
+fn voice_own_ends<'r, R: SeatRow, S: CutSpec<R>>(
+    law: &SeatLaw,
+    spec: &S,
+    rows: &[&'r R],
+    past: &dyn Fn(&R::Id, &R::Id) -> bool,
+    k: &R::Key,
+) -> Vec<(&'r R, &'r R)> {
+    let get = |i: &R::Id| rows.iter().copied().find(|q| q.id() == i);
+    let seats: Vec<&'r R> = rows.iter().copied().filter(|&o| voice_seat_offer(law, &get, o, k)).collect();
+    if seats.is_empty() {
+        return Vec::new();
+    }
+    let sg = signs_by_past(rows, past, law, spec);
+    let lv = leaves_by_past(rows, past, law, spec, &sg);
+    let mut out = Vec::new();
+    for &w in rows {
+        if w.seat_kind() != SeatKind::Withdraw || !lv(w).contains(k) {
+            continue;
+        }
+        let seat = seats.iter().copied().find(|&o| {
+            past(o.id(), w.id())
+                && w.scope().is_none_or(|ws| o.scope() == Some(ws))
+                && ((w.target() == Some(o.id()) && !roster_seat_offer(law, &get, o, w.signer()))
+                    || own_record_seat(law, &get, w, o))
+        });
+        if let Some(o) = seat {
+            out.push((w, o));
+        }
+    }
+    out
+}
+
 /// A person's own rosters: a self roster, and a voice's roster of room keys (the table's kind `voice` is the self
 /// roster's door for a voice's keys), read alike by the person a key counts as.
 fn is_self_kind(k: Option<CommunityKind>) -> bool {
@@ -10996,7 +11076,7 @@ pub(crate) fn key_evicted_for<R: SeatRow, S: CutSpec<R>>(
     at: &R::Id,
     k: &R::Key,
 ) -> bool {
-    let held = key_evictions_of(evs, law, spec, k);
+    let held = key_list_ends_of(evs, law, spec, k);
     let Some(ai) = rows.g.idx(at) else { return !held.is_empty() };
     held.iter().any(|e| match rows.g.idx(evs.g.row(e.0).id()) {
         Some(ej) => !reseated_before(rows, law, spec, &(ej, e.1.clone(), e.2.clone()), ai, k),
@@ -11107,6 +11187,35 @@ pub(crate) fn key_evictions_of<R: SeatRow, S: CutSpec<R>>(
         }))
         .filter(|(e, obj, _)| list_had(c, law, spec, *e, obj, k))
         .collect()
+}
+
+/// The ends of key `k`'s seat in a voice by its OWN withdrawal ([`voice_own_ends`]), each as an eviction is one: the withdrawal's index, the voice and the
+/// scope of the seat. The reference is `seat.key_own_ends`.
+pub(crate) fn key_own_ends_of<R: SeatRow, S: CutSpec<R>>(
+    c: &Concluded<'_, R>,
+    law: &SeatLaw,
+    spec: &S,
+    k: &R::Key,
+) -> Vec<(usize, ObjOf<R>, R::Word)> {
+    let rows: Vec<&R> = c.cs().iter().map(|&q| c.g.row(q)).collect();
+    let past = |a: &R::Id, b: &R::Id| c.g.idx(a).zip(c.g.idx(b)).is_some_and(|(a, b)| c.g.in_past(a, b));
+    voice_own_ends(law, spec, &rows, &past, k)
+        .into_iter()
+        .filter_map(|(w, o)| Some((c.g.idx(w.id())?, o.obj()?, o.scope()?.clone())))
+        .collect()
+}
+
+/// The ends of key `k` that the list it is on gives, for the host's list of what a room's group owes (CC 3.3.6.4, CC 3.1.3.2): the landed evictions
+/// ([`key_evictions_of`]) and a room key's own withdrawal ([`key_own_ends_of`]). The reference is `seat.key_list_ends`.
+pub(crate) fn key_list_ends_of<R: SeatRow, S: CutSpec<R>>(
+    c: &Concluded<'_, R>,
+    law: &SeatLaw,
+    spec: &S,
+    k: &R::Key,
+) -> Vec<(usize, ObjOf<R>, R::Word)> {
+    let mut out = key_evictions_of(c, law, spec, k);
+    out.extend(key_own_ends_of(c, law, spec, k));
+    out
 }
 
 /// The list `obj`, which removal `e` is over, HAD key `k`: `k` took a place on it by a row that does not come after `e`. "The roster that seats it revokes it by its
@@ -19041,6 +19150,15 @@ fn revoked_before<R: SeatRow, S: CutSpec<R>>(
                         && q.scope() == r.scope()
                         && q.obj() == r.obj()
                         && q.to().iter().any(|k| r.to().contains(k))
+                }) || (voice && {
+                    // its own withdrawal is an end of the seat, the text's "every end" (`seat.voice_own_ends_in`)
+                    let rows_p: Vec<&R> = p.rows().collect();
+                    let in_p = |a: &R::Id, b: &R::Id| p.past(a, b);
+                    r.to().iter().any(|k| {
+                        voice_own_ends(law, spec, &rows_p, &in_p, k)
+                            .into_iter()
+                            .any(|(w, o)| o.obj() == r.obj() && p.past(w.id(), r.id()))
+                    })
                 });
             }
             (r, r.to().iter().collect())
