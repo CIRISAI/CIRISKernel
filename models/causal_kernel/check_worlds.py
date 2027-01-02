@@ -210,7 +210,7 @@ def event_rows_(start, ev, past_evs, heads, lheads):
 # ---- the readings -----------------------------------------------------------------------------------------------------------------------------
 class Reading:
     """What the model answers in one world: kept as plain values."""
-    __slots__ = ("rep", "base", "hold", "machines", "out", "leaves", "c", "pk", "seated_persons", "tips", "ltips", "rows", "errors", "recursed", "links", "stands")
+    __slots__ = ("rep", "base", "hold", "machines", "out", "leaves", "c", "pk", "seated_persons", "tips", "ltips", "rows", "errors", "recursed", "links", "stands", "single", "single_stale")
 
 
 CORE = {}           # (start, poset) -> Reading without probes (rows, tips and the seat answers)

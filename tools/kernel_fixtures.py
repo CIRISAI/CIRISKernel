@@ -1020,8 +1020,20 @@ def seat_cases():
     refs = {}
     chain = {"n": CHAIN, "rows": with_refs(rows, refs), "refs": refs, "c": [S.C[r["id"]] for r in S.rows],
              "roster": sorted(ST.Seats(S).roster(AS.OBJ))}
+    # a chain of counted rows, a single voice on each, its key's end naming none of them (#226): every row is void, and the reading is polynomial in the chain. 30 is
+    # read by the model (check_single_act.py); 300 is the cost case the crate reads once (an #[ignore]d test), its answer the same by the rule
+    import check_single_act as SGA
+    single_chains = []
+    for n in (30, 300):
+        rows = SGA.LIST + [SGA.FG] + SGA.chain(n) + [SGA.EV]
+        ids = ["r%d" % i for i in range(1, n + 1)]
+        if n == 30:
+            Sn = CK.concluded(CK.kept(list(rows)), A.WIN)
+            assert all(r in ST.Seats(Sn).stale for r in ids), "the chain of thirty is void in the model"
+        refs = {}
+        single_chains.append({"n": n, "rows": with_refs(rows, refs), "refs": refs, "void": ids})
     assert not problems, problems
-    return {"law": law, "windows": windows, "scenarios": out, "adversary": adversary, "chain": chain,
+    return {"law": law, "windows": windows, "scenarios": out, "adversary": adversary, "chain": chain, "single_chains": single_chains,
             "skipped_other_rules": skipped["rules"], "problems": problems}
 
 

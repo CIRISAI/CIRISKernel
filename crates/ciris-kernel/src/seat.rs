@@ -9962,7 +9962,7 @@ fn act_signs<R: SeatRow, S: CutSpec<R>>(
     at: usize,
     k: &R::Key,
 ) -> BTreeSet<R::Key> {
-    act_signs_in(c, law, spec, at, k, true, &|_| false)
+    act_signs_in(c, law, spec, at, k, true, &|_| false, None)
 }
 
 /// Whether row `at` takes a seat or a duty a room gave (R3a): an acceptance of an offer or an invitation over a room, no device
@@ -9990,6 +9990,7 @@ fn act_signs_in<R: SeatRow, S: CutSpec<R>>(
     k: &R::Key,
     links: bool,
     kept: &dyn Fn(usize) -> bool,
+    cache: Option<&MembersAt<R>>,
 ) -> BTreeSet<R::Key> {
     // a row whose own past the set does not hold whole: who signed it is given with it
     if let Some(s) = c.signed(at).filter(|_| c.g.row(at).signer() == k) {
@@ -10000,7 +10001,7 @@ fn act_signs_in<R: SeatRow, S: CutSpec<R>>(
         return BTreeSet::new();
     }
     let rows: Vec<&R> = c.cs().iter().copied().filter(|&q| c.g.in_past(q, at)).map(|q| c.g.row(q)).collect();
-    let mut pers = Persons::over(&rows, law, spec, None, kv_of::<R, _>(spec));
+    let mut pers = Persons::over_in(&rows, law, spec, None, kv_of::<R, _>(spec), cache);
     if !links {
         pers.far = None;
     }
@@ -10034,7 +10035,7 @@ fn act_signs_held<R: SeatRow, S: CutSpec<R>>(
     k: &R::Key,
 ) -> BTreeSet<R::Key> {
     let g = &c.g;
-    let near = act_signs_in(c, law, spec, at, k, false, &|_| false);
+    let near = act_signs_in(c, law, spec, at, k, false, &|_| false, None);
     if c.signed(at).is_some() || !c.concluded(at) || own_revocation_voids(c, at, k) {
         return near;
     }
@@ -10208,10 +10209,11 @@ fn single_key_keeps<R: SeatRow, S: CutSpec<R>>(
     at: usize,
     k: &R::Key,
     kept: &dyn Fn(usize) -> bool,
+    cache: Option<&MembersAt<R>>,
 ) -> bool {
     // the ONE answer to who a key signs an act as ([`act_signs_in`]), read twice: as the ends stand for the reader (`kept`), and with every end of the key that does not reach
     // the act kept. The key keeps its authority where it signs as somebody at all (no voice of two lists, none of a revoked key) and the ends change nothing of it
-    let all = act_signs_in(c, law, spec, at, k, false, &|_| true);
+    let all = act_signs_in(c, law, spec, at, k, false, &|_| true, cache);
     // the key's own revocations that do not reach the row (a rotation is no end here, as in the model): a key-lane row that revokes `k` and that `k` signed, or a lone
     // unseat of its `registered` seat (the model's `key_end.revocations`; read here from the row's own facts, as this reading asks no more of a host than the seats do)
     let revoked_unreached = c.cs().iter().copied().any(|e| {
@@ -10220,7 +10222,7 @@ fn single_key_keeps<R: SeatRow, S: CutSpec<R>>(
             && !end_reaches(c, e, at)
             && !kept(e)
     });
-    !all.is_empty() && !revoked_unreached && act_signs_in(c, law, spec, at, k, false, kept) == all
+    !all.is_empty() && !revoked_unreached && act_signs_in(c, law, spec, at, k, false, kept, cache) == all
 }
 
 /// What sort of count row `q` is, for the single act (CC 2.6.1.7; the Constitution session's answers of 2027-01-01 on issue #226, answers 0 and 4), or `None`
@@ -10271,6 +10273,7 @@ fn count_person_keys<R: SeatRow, S: CutSpec<R>>(
     law: &SeatLaw,
     spec: &S,
     ended: &dyn Fn(&R::Key) -> bool,
+    cache: Option<&MembersAt<R>>,
 ) -> BTreeMap<R::Key, BTreeSet<R::Key>> {
     let r = p.row();
     let mut out: BTreeMap<R::Key, BTreeSet<R::Key>> = BTreeMap::new();
@@ -10293,7 +10296,7 @@ fn count_person_keys<R: SeatRow, S: CutSpec<R>>(
         return out;
     }
     let rows: Vec<&R> = p.rows().collect();
-    let pp = Persons::of_row(&rows, law, spec, &obj, Some(r), None);
+    let pp = Persons::of_row(&rows, law, spec, &obj, Some(r), cache);
     for k in vs {
         for who in pp.voices(&BTreeSet::from([k.clone()]), &base) {
             out.entry(who).or_default().insert(k.clone());
@@ -10318,6 +10321,8 @@ fn single_acts_void<R: SeatRow, S: CutSpec<R>>(
 ) -> BTreeSet<usize> {
     let g = &c.g;
     let cs = c.cs();
+    // (the persons of a row's past, read once for every key and question asked of that past: the memo of the counts, [`Persons::over_in`])
+    let memo = MembersAt::<R>::default();
     let mut out: BTreeSet<usize> = BTreeSet::new();
     // (no end of any key is held: nothing is read)
     if !cs.iter().any(|&i| is_key_end(g, g.row(i))) {
@@ -10363,7 +10368,7 @@ fn single_acts_void<R: SeatRow, S: CutSpec<R>>(
                 if single_kind(law, &by, q).is_none() {
                     continue;
                 }
-                count_person_keys(&p, law, spec, &|k| names_key_end(c, k))
+                count_person_keys(&p, law, spec, &|k| names_key_end(c, k), Some(&memo))
             }
         };
         if people.len() != 1 {
@@ -10375,7 +10380,7 @@ fn single_acts_void<R: SeatRow, S: CutSpec<R>>(
             continue;
         }
         let kept = |e: usize| mine.iter().any(|&a| (a == i || g.in_past(i, a)) && !g.in_past(e, a));
-        if !keys.iter().any(|k| single_key_keeps(c, law, spec, i, k, &kept)) {
+        if !keys.iter().any(|k| single_key_keeps(c, law, spec, i, k, &kept, Some(&memo))) {
             out.insert(i);
         }
     }

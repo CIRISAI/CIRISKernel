@@ -1833,8 +1833,8 @@ plant "single act: no count is read as a single act" src/seat.rs 'if !cs.iter().
 plant "single act: a founding record is read as such a count" src/seat.rs 'if obj == Obj::Row(q.id().clone()) || q.conf() != Some(Conf::Group) {' 'if q.conf() != Some(Conf::Group) {'
 plant "single act: two keys of one person are two voices" src/seat.rs 'if people.len() != 1 {' 'if people.values().map(|v| v.len()).sum::<usize>() != 1 {'
 plant "single act: a count of two persons is read as the act of the first" src/seat.rs 'if people.len() != 1 {' 'if people.is_empty() {'
-plant "single act: every key of the person on the row must keep it" src/seat.rs 'if !keys.iter().any(|k| single_key_keeps(c, law, spec, i, k, &kept)) {' 'if !keys.iter().all(|k| single_key_keeps(c, law, spec, i, k, &kept)) {'
-plant "single act: the keys are not asked, the row stands" src/seat.rs 'if !keys.iter().any(|k| single_key_keeps(c, law, spec, i, k, &kept)) {' 'if false && !keys.iter().any(|k| single_key_keeps(c, law, spec, i, k, &kept)) {'
+plant "single act: every key of the person on the row must keep it" src/seat.rs 'if !keys.iter().any(|k| single_key_keeps(c, law, spec, i, k, &kept, Some(&memo))) {' 'if !keys.iter().all(|k| single_key_keeps(c, law, spec, i, k, &kept, Some(&memo))) {'
+plant "single act: the keys are not asked, the row stands" src/seat.rs 'if !keys.iter().any(|k| single_key_keeps(c, law, spec, i, k, &kept, Some(&memo))) {' 'if false && !keys.iter().any(|k| single_key_keeps(c, law, spec, i, k, &kept, Some(&memo))) {'
 plant "single act: what is built on it counts" src/seat.rs 'stale.extend(single.iter().copied());
             stale.extend(b);' 'stale.extend(single.iter().copied());
             let _ = b;'
@@ -1859,10 +1859,10 @@ plant "single act: an officer's act is not read" src/seat.rs '    Some(if kd == 
         "officer"' '    Some(if kd == CommunityKind::Affiliation {
         return None'
 plant "single act: a family's admission that landed after its window is not read" src/seat.rs 'if says.as_ref() != "landed" || !family {' 'if true || says.as_ref() != "landed" || !family {'
-plant "single act: a key's own revocation that does not reach the row is not read" src/seat.rs '    !all.is_empty() && !revoked_unreached && act_signs_in(c, law, spec, at, k, false, kept) == all' '    let _ = revoked_unreached;
-    !all.is_empty() && act_signs_in(c, law, spec, at, k, false, kept) == all'
-plant "single act: the ends of the key are not read" src/seat.rs '    !all.is_empty() && !revoked_unreached && act_signs_in(c, law, spec, at, k, false, kept) == all' '    !all.is_empty() && !revoked_unreached'
-plant "single act: an end the reader kept takes the authority all the same" src/seat.rs '    !all.is_empty() && !revoked_unreached && act_signs_in(c, law, spec, at, k, false, kept) == all' '    !all.is_empty() && !revoked_unreached && act_signs_in(c, law, spec, at, k, false, &|_| false) == all'
+plant "single act: a key's own revocation that does not reach the row is not read" src/seat.rs '    !all.is_empty() && !revoked_unreached && act_signs_in(c, law, spec, at, k, false, kept, cache) == all' '    let _ = revoked_unreached;
+    !all.is_empty() && act_signs_in(c, law, spec, at, k, false, kept, cache) == all'
+plant "single act: the ends of the key are not read" src/seat.rs '    !all.is_empty() && !revoked_unreached && act_signs_in(c, law, spec, at, k, false, kept, cache) == all' '    !all.is_empty() && !revoked_unreached'
+plant "single act: an end the reader kept takes the authority all the same" src/seat.rs '    !all.is_empty() && !revoked_unreached && act_signs_in(c, law, spec, at, k, false, kept, cache) == all' '    !all.is_empty() && !revoked_unreached && act_signs_in(c, law, spec, at, k, false, &|_| false, cache) == all'
 # a withdrawal goes where its target went (#181; check_removal_audience.py's plants)
 plant "withdrawal: what its target names is not read" src/audience.rs '    for r in rows.iter().copied().filter(|r| r.is_withdrawal()) {' '    for r in rows.iter().copied().filter(|r| r.is_withdrawal() && false) {'
 plant "withdrawal: every key it names is allowed" src/audience.rs '            .flat_map(|t| t.named().iter().cloned())' '            .flat_map(|_| r.named().iter().cloned())'

@@ -3996,7 +3996,7 @@ class Seats:
         # a count met by one person's key alone, and an end of that key that does not reach it, is no act: no authority, and what is built on it counts
         # while it does (single_acts_void; CC 2.6.1.7, the Constitution session's answers of 2027-01-01 on issue #226). MUTATION single_built_unread: the
         # rows built on it count
-        single = single_acts_void(S, Cs, C, V, own)
+        single = single_acts_void(S, Cs, C, V, own) if roster or not SINGLE_GATE[0] else frozenset()
         if single:
             self.single = single
             self.stale = V = V | single | (frozenset() if "single_built_unread" in MUT else frozenset(x["id"] for x in Cs if S.anc[x["id"]] & single))
@@ -6559,6 +6559,10 @@ def author_revoker_at(S, rid, k):
 
 
 _SINGLE_BUSY = []     # inside a reading of the single acts: the seats that reading asks for (the evictions it reads) leave it unread
+
+
+SINGLE_GATE = [True]      # the single act is read by the entry points alone (`roster`: Seats(S), Seats(S, own=..)), as the crate reads it (Seats::new, Seats::for_reader); False: in every Seats
+                          # (check_single_act.py's sentence: an inner reading answers alike with and without it)
 
 
 def single_kind(q, by):

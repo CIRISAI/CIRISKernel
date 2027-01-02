@@ -97,8 +97,13 @@ AFF = [CC.OB, nm(CC.A1O), nm(CC.A1OB), nm(CC.AOCO)]
 S = lambda k, sc, want, obj="g": ("seat", k, sc, obj, want)
 V = lambda i, want: ("void", i, want)
 
-CHAIN = [dict(ST.offer("r%d" % i, "p1", (), "record", "g", "group", ("g", "a1c") if i == 1 else ("r%d" % (i - 1), "a1c"), head=("g",) if i == 1 else ("r%d" % (i - 1),),
-                    counted="member", cosigners=("p1",))) for i in range(1, 31)]      # P changes the room's policy alone, then again on top of that, thirty times
+def chain(n):
+    """P changes the room's policy alone, then again on top of that, n times (a family of one, FG): each names the one before as its head, a single voice on each."""
+    return [ST.offer("r%d" % i, "p1", (), "record", "g", "group", ("g", "a1c") if i == 1 else ("r%d" % (i - 1), "a1c"), head=("g",) if i == 1 else ("r%d" % (i - 1),),
+                     counted="member", cosigners=("p1",)) for i in range(1, n + 1)]
+
+
+CHAIN = chain(30)
 
 # (name, rows, asks, the reader's key)
 CASES = [
