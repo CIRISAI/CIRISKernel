@@ -10,7 +10,9 @@
 //!
 //! 1. **Shape.** A row that is no key grant (no [`KeyGrantRow::grant`], or no recipient key or voice) is [`KeyGrant::NotAGrant`].
 //! 2. **The voice is seated** (`key_grant_recipient_not_seat`): at `self`, the owner is the voice; at a room, the voice is on the
-//!    roster at the grant's own head.
+//!    roster at the grant's own head, or a key the roster holds is a further key of the voice's list (0.20.0; CC 4.5.4: a seat that
+//!    names such a key is the voice's seat, read in the row's own past by [`seat::persons_in_past`]). A host names the VOICE (the
+//!    person, by the first key of the list) in `sub` and the device's key in `recipient_key`, whichever of the two the seat names.
 //! 3. **The recipient key is the voice's at the row** (`key_grant_key_not_of_voice`): the key's person in the row's own past is the voice, or
 //!    where that answers nothing and the key is the voice, [`seat::author_person_at`] is the key.
 //! 4. **A proven key speaks for the sealer and counts** (`key_grant_signer_not_sealer`). The proven keys are the signer and its
@@ -299,8 +301,13 @@ impl<R: KeyGrantRow, S: CutSpec<R>> Ctx<'_, '_, R, S> {
             }
             Some(room) => match self.members(gi, room) {
                 Err(x) => return Res::Wait(WaitOn::Row(x)),
-                Ok(m) if !m.contains(sub) => return Res::Nothing(RECIPIENT_NOT_SEAT),
-                Ok(_) => {}
+                Ok(m) => {
+                    // a seat that names a further key of the voice's list is the voice's seat (CC 4.5.4): `seat.as_persons`, read in the
+                    // row's own past. `model key_grant._voice_seated`.
+                    if !m.contains(sub) && !seat::persons_in_past(self.c, gi, self.law, self.spec, room, &m).contains(sub) {
+                        return Res::Nothing(RECIPIENT_NOT_SEAT);
+                    }
+                }
             },
         }
         let p = seat::person_in_past(self.c, gi, self.law, self.spec, rk);

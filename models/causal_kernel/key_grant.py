@@ -22,7 +22,7 @@ where the host says its presentation is not `complete`, a chain that cannot be f
                                         row that has that eviction in its past. `removals`: the rows that evict the signing key.
 
 MUTATIONS (each must change a case of check_key_grant.py):
-    seat_unread, key_of_voice_unread, author_fallback_unread, sealer_unread, end_unread (lane B), end_any_key (every proven key must
+    seat_unread, seat_key_unread (a seat that names a further key of the voice's list seats nobody), key_of_voice_unread, author_fallback_unread, sealer_unread, end_unread (lane B), end_any_key (every proven key must
     count), forward_unread, forward_every_chain (a forward stands only where every chain concludes), forward_first_chain,
     forward_end_unread, placement_stated (content: the sealing row's stated scope), sealing_wait_unread, recipient_eviction_ends
     (lane A reads the recipient), concurrent_unread (any eviction in the past ends), past_ends (an eviction in the grant's past
@@ -143,6 +143,20 @@ def _seated(S, at, room, k):
     return k in m
 
 
+def _voice_seated(S, at, room, k):
+    """Leg 2 at a room: the voice k is seated at row `at`. The roster is the keys its seats name; a seat that names a further key of a
+    person's list is that person's seat (CC 4.5.4, "A seat that names a further key of a person's list": "A person's seat is the seat
+    of the person whose list gave the key that place, unless the row's past has the eviction that ends it"), so the voice is seated
+    where a seat names it, or names a key that the list the row's past holds gives to it: seat.as_persons, the one reading of whose
+    seat a key's is (the MLS members and every count read it). MUTATION seat_key_unread: only the keys the seats name (0.19.1)."""
+    m = _roster(S, at, room)
+    if isinstance(m, tuple):
+        return m
+    if k in m or "seat_key_unread" in MUT:
+        return k in m
+    return k in ST.as_persons(m, [q for q in S.Cs if q["id"] in S.anc[at]], room)
+
+
 def _speaks(S, gid, at, r, g, placed):
     """Leg 4: the proven keys that speak for the sealer, or ('wait', ...), or None where the axis names none. -> list of keys."""
     axis = g["dimension"].split(":")[1]
@@ -205,7 +219,7 @@ def _by_sealer(S, gid, at, placed, reader=None):
             if g["owner"] != g["sub"]:
                 return ("nothing", NOT_SEAT)
         else:
-            s = _seated(S, gid, g["room"], g["sub"])
+            s = _voice_seated(S, gid, g["room"], g["sub"])
             if isinstance(s, tuple):
                 return ("wait", ("row", s[1]))
             if not s:
