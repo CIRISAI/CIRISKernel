@@ -10206,7 +10206,9 @@ fn single_key_keeps<R: SeatRow, S: CutSpec<R>>(
     // (the model's `key_end.revocations`; read here from the row's own facts, as this reading asks no more of a host than the seats do)
     let revoked_unreached = c.cs().iter().copied().any(|e| {
         let r = c.g.row(e);
-        (r.key_revocation() == Some(k) && r.signer() == k || registered_self_unseat(r, k)) && !end_reaches(c, e, at) && !kept(e)
+        (r.key_revocation() == Some(k) && r.signer() == k || registered_self_unseat(r, k))
+            && !end_reaches(c, e, at)
+            && !kept(e)
     });
     !revoked_unreached && unreached_evictions(c, law, spec, at, k, &own).into_iter().all(kept)
 }
