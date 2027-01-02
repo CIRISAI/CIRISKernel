@@ -57,8 +57,8 @@ audience::bundle_placed	crates/ciris-kernel/src/audience.rs:530	module: models/c
 audience::carried	crates/ciris-kernel/src/audience.rs:889	module: models/causal_kernel/audience.py	module-only			unlisted			
 audience::contains	crates/ciris-kernel/src/audience.rs:1092	module: models/causal_kernel/audience.py	module-only			unlisted	blob.rs	an audience contains another (check_blob.py contains)	blob.json<-check_blob.py
 audience::Refusal::detail	crates/ciris-kernel/src/audience.rs:290	module: models/causal_kernel/audience.py	module-only			unlisted			
-audience::family_in	crates/ciris-kernel/src/audience.rs:648	module: models/causal_kernel/audience.py	module-only			unlisted	audience.rs	family names that tie (audience.py)	audience.json<-check_audience.py
-audience::family_of	crates/ciris-kernel/src/audience.rs:672	module: models/causal_kernel/audience.py	module-only			unlisted	audience.rs; blob.rs; kept.rs	a pattern and its concrete family read alike (check_blob.py pairs); the kept table (check_kept.py case table)	audience.json<-check_audience.py; blob.json<-check_blob.py; kept.json<-check_kept.py
+audience::family_in	crates/ciris-kernel/src/audience.rs:648	module: models/causal_kernel/audience.py	module-only			unlisted	audience.rs; cost.rs	family names that tie (audience.py)	audience.json<-check_audience.py
+audience::family_of	crates/ciris-kernel/src/audience.rs:672	module: models/causal_kernel/audience.py	module-only			unlisted	audience.rs; blob.rs; cost.rs; kept.rs	a pattern and its concrete family read alike (check_blob.py pairs); the kept table (check_kept.py case table)	audience.json<-check_audience.py; blob.json<-check_blob.py; kept.json<-check_kept.py
 audience::follow	crates/ciris-kernel/src/audience.rs:944	module: models/causal_kernel/audience.py	module-only			unlisted	audience.rs	the follows rule (audience.py)	audience.json<-check_audience.py
 audience::followed_of	crates/ciris-kernel/src/audience.rs:1206	module: models/causal_kernel/audience.py	module-only			unlisted			
 audience::History::from_word	crates/ciris-kernel/src/audience.rs:346	module: models/causal_kernel/audience.py	module-only			unlisted	audience.rs	audience cases, the copy rule among them (audience.py); audience over the seat model's own persons (seat::Persons, person_keys); history_on_join words (audience.py); seats derived from the seat row (audience.py)	audience.json<-check_audience.py
@@ -186,11 +186,11 @@ derived::wins	crates/ciris-kernel/src/derived.rs:17		none	Causal.lean:1337:Causa
 epoch::Why::as_str	crates/ciris-kernel/src/epoch.rs:278	module: models/causal_kernel/epoch.py	module-only			unlisted			
 epoch::current	crates/ciris-kernel/src/epoch.rs:171	module: models/causal_kernel/epoch.py	module-only			unlisted	epoch.rs		
 epoch::current_entitled	crates/ciris-kernel/src/epoch.rs:328	models/causal_kernel/epoch.py:118:seal_entitled; models/causal_kernel/owed.py:78:_current	ok			unlisted			
-epoch::grants_owed	crates/ciris-kernel/src/epoch.rs:352	models/causal_kernel/owed.py:98:grants_owed	ok			unlisted	owed.rs	which epochs a key is owed (check_owed.py grants)	owed.json<-check_owed.py
+epoch::grants_owed	crates/ciris-kernel/src/epoch.rs:352	models/causal_kernel/owed.py:98:grants_owed	ok			unlisted	cost.rs; owed.rs	which epochs a key is owed (check_owed.py grants)	owed.json<-check_owed.py
 epoch::mint_covers	crates/ciris-kernel/src/epoch.rs:145	module: models/causal_kernel/epoch.py	module-only			unlisted	epoch.rs		
-epoch::mints	crates/ciris-kernel/src/epoch.rs:103	module: models/causal_kernel/epoch.py	module-only			unlisted	epoch.rs		
-epoch::next_epoch	crates/ciris-kernel/src/epoch.rs:129	module: models/causal_kernel/epoch.py	module-only			unlisted	epoch.rs	a room's content epochs against check_epoch.py	epoch.json<-check_epoch.py
-epoch::rotation_due	crates/ciris-kernel/src/epoch.rs:201	models/causal_kernel/epoch.py:100:rotation_due	ok			unlisted	epoch.rs	a rotation is due by who got the key (check_epoch.py)	epoch.json<-check_epoch.py
+epoch::mints	crates/ciris-kernel/src/epoch.rs:103	module: models/causal_kernel/epoch.py	module-only			unlisted	cost.rs; epoch.rs		
+epoch::next_epoch	crates/ciris-kernel/src/epoch.rs:129	module: models/causal_kernel/epoch.py	module-only			unlisted	cost.rs; epoch.rs	a room's content epochs against check_epoch.py	epoch.json<-check_epoch.py
+epoch::rotation_due	crates/ciris-kernel/src/epoch.rs:201	models/causal_kernel/epoch.py:100:rotation_due	ok			unlisted	cost.rs; epoch.rs	a rotation is due by who got the key (check_epoch.py)	epoch.json<-check_epoch.py
 epoch::seal_under	crates/ciris-kernel/src/epoch.rs:180	module: models/causal_kernel/epoch.py	module-only			unlisted	epoch.rs	a room's content epochs against check_epoch.py	epoch.json<-check_epoch.py
 epoch::seal_under_entitled	crates/ciris-kernel/src/epoch.rs:210	models/causal_kernel/epoch.py:118:seal_entitled	ok			unlisted	epoch.rs	a rotation is due by who got the key (check_epoch.py)	epoch.json<-check_epoch.py
 erasure::Again::as_str	crates/ciris-kernel/src/erasure.rs:337		none			unlisted			
@@ -529,7 +529,7 @@ ops::rule	crates/ciris-kernel/src/ops.rs:138		none			neither (unit tests)	lib_op
 ops::sel	crates/ciris-kernel/src/ops.rs:30		none			cases (`kernel_lib.py`, 7,968 inputs; `reexpress.py`, 17,886)	lib_ops.rs	reexpress.py decisions over the operators	reexpress.json<-glob.py+seat.py
 ops::sel_before	crates/ciris-kernel/src/ops.rs:38		none			cases (`kernel_lib.py`, 7,968 inputs; `reexpress.py`, 17,886)	lib_ops.rs	reexpress.py decisions over the operators	reexpress.json<-glob.py+seat.py
 ops::sum_per	crates/ciris-kernel/src/ops.rs:120		none			cases (`kernel_lib.py`, 7,968 inputs; `reexpress.py`, 17,886)	lib_ops.rs	kernel_lib operators	lib.json<-glob.py+seat.py
-owed::occurrences_owed	crates/ciris-kernel/src/owed.rs:80	models/causal_kernel/owed.py:172:occurrences_owed	ok			unlisted	owed.rs	the occurrences owed (check_owed.py occurrences)	owed.json<-check_owed.py
+owed::occurrences_owed	crates/ciris-kernel/src/owed.rs:80	models/causal_kernel/owed.py:172:occurrences_owed	ok			unlisted	cost.rs; owed.rs	the occurrences owed (check_owed.py occurrences)	owed.json<-check_owed.py
 owed::owed	crates/ciris-kernel/src/owed.rs:170	models/causal_kernel/owed.py:202:owed	ok			unlisted	owed.rs	what a person owes (check_owed.py owed)	owed.json<-check_owed.py
 planes::approval_family	crates/ciris-kernel/src/planes.rs:184		none			unlisted	blob.rs	a pattern and its concrete family read alike (check_blob.py pairs); families that declare no size, the plane of an undeclared fetch, and the bytes arrived (check_blob.py)	blob.json<-check_blob.py
 planes::Refusal::as_str	crates/ciris-kernel/src/planes.rs:107		none			unlisted			
@@ -856,7 +856,7 @@ seat::withdrawal_by_author	crates/ciris-kernel/src/seat.rs:10689	models/causal_k
 seat::withdrawal_by_author_kept	crates/ciris-kernel/src/seat.rs:10729	models/causal_kernel/seat.py:2455:withdrawal_by_author	ok			unlisted	acts_person.rs		acts_person.json<-check_acts_by_person.py
 seat::word_of	crates/ciris-kernel/src/seat.rs:9573	models/causal_kernel/seat.py:9149:word_of	ok			unlisted	key_kind.rs	a key's kind, by its place (check_key_kind.py)	key_kind.json<-check_key_kind.py
 session::folded	crates/ciris-kernel/src/session.rs:133		none			unlisted			
-session::holder	crates/ciris-kernel/src/session.rs:146		none			unlisted	session.rs	which occurrence holds a session (check_session.py)	session.json<-check_session.py
+session::holder	crates/ciris-kernel/src/session.rs:146		none			unlisted	cost.rs; session.rs	which occurrence holds a session (check_session.py)	session.json<-check_session.py
 signers::Answer::as_str	crates/ciris-kernel/src/signers.rs:135		none			unlisted			
 signers::Refusal::as_str	crates/ciris-kernel/src/signers.rs:113		none			unlisted			
 signers::ShapeRefusal::as_str	crates/ciris-kernel/src/signers.rs:242		none			unlisted			
