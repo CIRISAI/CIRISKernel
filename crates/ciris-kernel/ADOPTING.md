@@ -3106,3 +3106,19 @@ and no verdict on the row or its signer), `Again::KeepWithoutBytes` (keep the ro
   its bytes cut: whether the text wants more is question 7 of `EDGE_PATH.md`.
 - **Not read here:** legal hold (it freezes what the node holds, not what it is offered) and a node's own eviction of a
   stranger's row (CC 5.2: never a refusal, and no record).
+
+## One row's shape by family (`signers::{location_door, score_door, ownership_door}`): what a door asks
+
+A door that reads one row alone asks these instead of its own checks. Each answers `Ok` or a `ShapeRefusal`; `as_str` is the
+crate's own name except `text_token()`, which gives the text's. Rules: `models/causal_kernel/ROW_SHAPE.md`. The key that signs is
+`signers::may_sign`'s, as before.
+
+- **A location proof** (`location_door(cell_id, stated, author, iss, sub)`): the `cell_id` is 15 lower-case hexadecimal characters
+  and an H3 cell (the kernel decodes it), `cell_resolution` is stated, at most 7 (`hard_case:location_proof_resolution_violation`),
+  and the cell's own; the attester, the author and the subject are one name.
+- **A capacity score** (`score_door(family, is_score, signers, subjects, cites_grant)`): of a `capacity:*` family, no signer is
+  one of the subjects, and the row names a grant in `refs.also.cites`. Whether that grant is held and live is `consent_state`'s.
+- **The ownership family and a root's grant** (`ownership_door(family, row_type, purpose, dimension, cohort_scope)`): the family
+  takes `delegates_to`, `supersedes` and `withdraws` only; `owner_binding` is the purpose of that family alone, and its
+  `delegates_to` rows carry it; a grant of dimension `trust:confers:v1` states `cohort_scope` `federation`.
+- A host that serves `edition2_payload_invalid` for these today may keep the token and ask the door for the reason.

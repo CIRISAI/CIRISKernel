@@ -179,3 +179,155 @@ pub fn reads<K: Eq>(
         Answer::Refused(Refusal::NotTheSigner)
     }
 }
+
+// ---- the shape of one row, by family (CC 2.6.6.1, CC 3.3.3, CC 3.4.5, CC 2.4.1.2, CC 2.6.1.4) ----------------------------
+
+/// Why a row is refused for its own shape. Every name is **the crate's own**, except the one [`ShapeRefusal::text_token`]
+/// gives from the text: see `models/causal_kernel/ROW_SHAPE.md`, "The names the text owes".
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ShapeRefusal {
+    /// A `cell_id` that is not 15 lower-case hexadecimal characters, or is no H3 cell.
+    LocationCellMalformed,
+    /// A `location_proof` with no `cell_resolution`.
+    LocationResolutionAbsent,
+    /// A `cell_resolution` above 7 (CC 2.6.6.1): the text's `hard_case:location_proof_resolution_violation`.
+    LocationResolutionAboveBound,
+    /// A `cell_resolution` that is not the resolution decoded from the `cell_id` (CC 3.3.3).
+    LocationResolutionMismatch,
+    /// The attester, the author and the subject of a `location_proof` are not one name.
+    LocationNotSubjectsOwn,
+    /// A capacity score whose signer is one of its subjects (CC 3.4.5).
+    ScoreSelf,
+    /// A capacity score that names no grant in `refs.also.cites` (CC 3.4.5).
+    ScoreNoGrantNamed,
+    /// A row of the ownership family whose type its verbs do not allow.
+    OwnershipRowTypeNotAllowed,
+    /// `delegation_purpose: owner_binding` under a family that is not the ownership family.
+    OwnerBindingOutsideFamily,
+    /// A `delegates_to` of the ownership family whose purpose is not `owner_binding`.
+    OwnershipPurposeNotOwnerBinding,
+    /// A root's grant with no `cohort_scope`.
+    GrantUnplaced,
+    /// A root's grant placed at a scope other than `federation`.
+    GrantNotFederation,
+}
+
+impl ShapeRefusal {
+    /// The refusal's name in `models/causal_kernel/row_shape.py` and the fixture: the crate's own, save where
+    /// [`ShapeRefusal::text_token`] names the text's.
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            ShapeRefusal::LocationCellMalformed => "location_cell_malformed",
+            ShapeRefusal::LocationResolutionAbsent => "location_resolution_absent",
+            ShapeRefusal::LocationResolutionAboveBound => "location_resolution_above_bound",
+            ShapeRefusal::LocationResolutionMismatch => "location_resolution_mismatch",
+            ShapeRefusal::LocationNotSubjectsOwn => "location_not_subjects_own",
+            ShapeRefusal::ScoreSelf => "score_self",
+            ShapeRefusal::ScoreNoGrantNamed => "score_no_grant_named",
+            ShapeRefusal::OwnershipRowTypeNotAllowed => "ownership_row_type_not_allowed",
+            ShapeRefusal::OwnerBindingOutsideFamily => "owner_binding_outside_family",
+            ShapeRefusal::OwnershipPurposeNotOwnerBinding => "ownership_purpose_not_owner_binding",
+            ShapeRefusal::GrantUnplaced => "grant_unplaced",
+            ShapeRefusal::GrantNotFederation => "grant_not_federation",
+        }
+    }
+
+    /// The token the text names for this refusal, where it names one.
+    pub fn text_token(&self) -> Option<&'static str> {
+        match self {
+            ShapeRefusal::LocationResolutionAboveBound => Some("hard_case:location_proof_resolution_violation"),
+            _ => None,
+        }
+    }
+}
+
+/// The finest resolution a `location_proof` may carry (CC 2.6.6.1).
+pub const LOCATION_PROOF_MAX_RESOLUTION: u64 = 7;
+/// The family of an owner-binding (CC 2.4.1.2).
+pub const OWNERSHIP_FAMILY: &str = "ownership:{relation}:{target_kind}:{version}";
+/// The row types the ownership family's verbs (`authorize`, `replace`, `withdraw`) give it (CC 2.4).
+pub const OWNERSHIP_ROW_TYPES: [&str; 3] = ["delegates_to", "supersedes", "withdraws"];
+/// The dimension of a root's grant (CC 3.1.1).
+pub const GRANT_DIMENSION: &str = "trust:confers:v1";
+/// The one single-valued `delegation_purpose` (CC 2.4.1.2).
+pub const OWNER_BINDING_PURPOSE: &str = "owner_binding";
+
+/// The shape of a `location_proof:v1` row (CC 3.3.3 "The row", CC 2.6.6.1, CC 4.5.9; `ROW_SHAPE.md` 1). `stated` is the payload's
+/// `cell_resolution`; `author`, `iss` and `sub` the three names on the row. The signing key is `may_sign`'s.
+pub fn location_door<K: Eq>(
+    cell_id: &str,
+    stated: Option<u64>,
+    author: Option<&K>,
+    iss: Option<&K>,
+    sub: Option<&K>,
+) -> Result<(), ShapeRefusal> {
+    let hexed = cell_id.len() == 15 && cell_id.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b));
+    if !hexed {
+        return Err(ShapeRefusal::LocationCellMalformed);
+    }
+    let Some(stated) = stated else { return Err(ShapeRefusal::LocationResolutionAbsent) };
+    if stated > LOCATION_PROOF_MAX_RESOLUTION {
+        return Err(ShapeRefusal::LocationResolutionAboveBound);
+    }
+    let Some(decoded) = u64::from_str_radix(cell_id, 16).ok().and_then(crate::location::h3::resolution) else {
+        return Err(ShapeRefusal::LocationCellMalformed);
+    };
+    if u64::from(decoded) != stated {
+        return Err(ShapeRefusal::LocationResolutionMismatch);
+    }
+    if sub.is_none() || iss != sub || author != sub {
+        return Err(ShapeRefusal::LocationNotSubjectsOwn);
+    }
+    Ok(())
+}
+
+/// The shape of a score row of a `capacity:*` family (CC 3.4.5; `ROW_SHAPE.md` 2): its signer is none of its subjects, and it names a
+/// grant in `refs.also.cites`. A row of another family, or one that is no score, is not read. Whether the grant is held, live or
+/// the subject's own is another answer.
+pub fn score_door<K: Eq>(
+    family: Option<&str>,
+    is_score: bool,
+    signers: &[K],
+    subjects: &[K],
+    cites_grant: bool,
+) -> Result<(), ShapeRefusal> {
+    let capacity = family.and_then(family_of).is_some_and(|(p, _)| p.starts_with("capacity:"));
+    if !capacity || !is_score {
+        return Ok(());
+    }
+    if subjects.iter().any(|s| signers.contains(s)) {
+        return Err(ShapeRefusal::ScoreSelf);
+    }
+    if !cites_grant {
+        return Err(ShapeRefusal::ScoreNoGrantNamed);
+    }
+    Ok(())
+}
+
+/// The shape of a row as to the ownership family and a root's grant (CC 2.4.1.2, CC 2.6.1.4, CC 3.4.5; `ROW_SHAPE.md` 3).
+pub fn ownership_door(
+    family: Option<&str>,
+    row_type: &str,
+    purpose: Option<&str>,
+    dimension: Option<&str>,
+    cohort_scope: Option<&str>,
+) -> Result<(), ShapeRefusal> {
+    let inside = family.and_then(family_of).is_some_and(|(p, _)| *p == OWNERSHIP_FAMILY);
+    if inside && !OWNERSHIP_ROW_TYPES.contains(&row_type) {
+        return Err(ShapeRefusal::OwnershipRowTypeNotAllowed);
+    }
+    if purpose == Some(OWNER_BINDING_PURPOSE) && !inside {
+        return Err(ShapeRefusal::OwnerBindingOutsideFamily);
+    }
+    if inside && row_type == "delegates_to" && purpose != Some(OWNER_BINDING_PURPOSE) {
+        return Err(ShapeRefusal::OwnershipPurposeNotOwnerBinding);
+    }
+    if dimension == Some(GRANT_DIMENSION) {
+        match cohort_scope {
+            None => return Err(ShapeRefusal::GrantUnplaced),
+            Some("federation") => {}
+            Some(_) => return Err(ShapeRefusal::GrantNotFederation),
+        }
+    }
+    Ok(())
+}
