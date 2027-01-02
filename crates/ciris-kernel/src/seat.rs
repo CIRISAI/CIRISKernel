@@ -7262,7 +7262,7 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
         } else {
             // R3: a device claims a node for its person; the link comes from everything held, whether or not the binding
             // names it, and a removal that does not have the binding in its past takes the device's authority
-            act_person(c, self.law, self.spec, oi, kid, crate::key_end::none(), &|_| false, true)
+            act_person(c, self.law, self.spec, oi, kid, None, &|_| false, true)
         };
         if person.as_ref() != Some(a) {
             return None;
@@ -7285,7 +7285,7 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
             // R3: any live device of the owner's person ends the binding by revoking the node key; the link from everything
             // held, a removed device's revocation counted only where the removal has it in its past (`owner` is the
             // person, the binding's author)
-            act_person(c, self.law, self.spec, q, qr.signer(), kv_of::<R, _>(self.spec), &|_| false, false).as_ref()
+            act_person(c, self.law, self.spec, q, qr.signer(), self.spec.key_view(), &|_| false, false).as_ref()
                 == Some(owner)
         })
     }
@@ -9531,7 +9531,13 @@ pub struct RosterMemo<I, K> {
     landings: RefCell<BTreeMap<ViewKey<I>, bool>>,
     // whether a list's change has its count ([`quorum_over`]), per change, the exact view and the reading state
     counts: RefCell<BTreeMap<(ViewKey<I>, StateKey<I>), Quorum>>,
+    // the members at a head as one reading read them ([`members_at_memo`]), per reading state: a count made for each change of a list
+    // starts a reading state of its own, and each asks the members at the same heads
+    members: RefCell<BTreeMap<(StateKey<I>, MembersKey<I, K>), BTreeSet<K>>>,
 }
+
+/// The heads, the rows beside them, the changes void, the object and the question of [`MembersAt`]'s `memo`.
+type MembersKey<I, K> = (Vec<I>, Vec<I>, Vec<I>, Obj<I, K>, String);
 
 /// What a reading state adds to the rows ([`MembersAt::state_key`]): the rows void for the row being read, those void for the reader, the
 /// ends behind the reader's line, the rows left untaken, a merge's tip, and the heads of a count read again.
@@ -9540,7 +9546,7 @@ type StateKey<I> = (Vec<I>, Vec<I>, Vec<I>, Vec<I>, Option<I>, Option<Vec<I>>);
 /// A question about one row in one view: the row, every row of the graph with what the reading takes of it (concluded, counting), and the
 /// ancestry the graph was given beside its rows' names. The three fix the graph, so two readings share an answer only where nothing the
 /// answer is computed from differs.
-type ViewKey<I> = (I, Vec<(I, bool, bool)>, Vec<(I, I)>);
+type ViewKey<I> = (I, Rc<crate::graph::View<I>>);
 
 impl<I, K> Default for RosterMemo<I, K> {
     fn default() -> Self {
@@ -9548,20 +9554,14 @@ impl<I, K> Default for RosterMemo<I, K> {
             read: RefCell::new(BTreeMap::new()),
             landings: RefCell::new(BTreeMap::new()),
             counts: RefCell::new(BTreeMap::new()),
+            members: RefCell::new(BTreeMap::new()),
         }
     }
 }
 
 /// The view of row `i` over `g`: `of(j)` says what the reading takes of row `j`.
 fn view_key<R: Row>(g: &Graph<'_, R>, i: usize, of: &dyn Fn(usize) -> (bool, bool)) -> ViewKey<R::Id> {
-    let mut rows: Vec<(R::Id, bool, bool)> = (0..g.rows().len())
-        .map(|j| {
-            let (a, b) = of(j);
-            (g.row(j).id().clone(), a, b)
-        })
-        .collect();
-    rows.sort_unstable();
-    (g.row(i).id().clone(), rows, g.order().to_vec())
+    (g.row(i).id().clone(), g.view(of))
 }
 
 /// [`CutSpec::landing_stands`], kept in the spec's memo. A landing is judged over the members at its heads, whose list is read with every
@@ -9590,6 +9590,10 @@ fn rosters_known<R: SeatRow, S: CutSpec<R>>(rows: &[&R], law: &SeatLaw, spec: &S
         let shared = crate::cut::WithRosters::new(spec, &memo);
         return Rc::new(rosters_read(rows, law, &shared));
     };
+    #[cfg(test)]
+    if crate::old_reading::on() {
+        return Rc::new(rosters_read(rows, law, spec));
+    }
     let mut ids: Vec<R::Id> = rows.iter().map(|q| q.id().clone()).collect();
     ids.sort();
     if let Some(got) = memo.read.borrow().get(&ids) {
@@ -10094,6 +10098,45 @@ pub fn author_revoker_at<R: SeatRow + crate::key_end::KeyEndRow, S: CutSpec<R>>(
     author_party_at(c, at, law, spec, k, true)
 }
 
+/// Whether a row takes no part in any list of keys: of no seat kind (`Other`), no change of a list (no landing, eviction, addition, key
+/// revocation or key record, no head, row it acts on or answers), no seat (no `to`, no scope or object), and no statement or end in the key lane. The
+/// persons read over a past that holds such a row are the persons of that past without it, so a reading at the row (a vouch, a grant) keeps its
+/// person map by its past alone and shares it with every row that has the same past. Any row that states one of these fields is read with itself
+/// among the rows, as before.
+fn says_nothing_of_lists<R: SeatRow + crate::key_end::KeyEndRow>(r: &R) -> bool {
+    #[cfg(test)]
+    if crate::old_reading::on() {
+        return false;
+    }
+    r.seat_kind() == SeatKind::Other
+        && r.landing().is_none()
+        && r.evicts().is_none()
+        && r.adds().is_none()
+        && r.key_revocation().is_none()
+        && r.rotates().is_none()
+        && r.target().is_none()
+        && r.answers().is_none()
+        && r.of().is_none()
+        && r.head().is_empty()
+        && r.to().is_empty()
+        && r.scope().is_none()
+        && r.obj().is_none()
+        && r.under().is_none()
+        && r.cosigners().is_empty()
+        && r.subjects().is_empty()
+        && r.target_key().is_none()
+        && r.counted().is_none()
+        && r.policy().is_none()
+        && !r.agent_registration()
+        && !r.node_registration()
+        && !r.user_registration()
+        && !r.resigns()
+        && r.record().is_none()
+        && r.statement().is_none()
+        && r.revocation().is_none()
+        && r.roster_end().is_none()
+}
+
 // the one body: `revoking` is the M10.6' branch (a revocation reads no end), kept apart from the grant's
 fn author_party_at<R: SeatRow + crate::key_end::KeyEndRow, S: CutSpec<R>>(
     c: &Concluded<'_, R>,
@@ -10106,10 +10149,17 @@ fn author_party_at<R: SeatRow + crate::key_end::KeyEndRow, S: CutSpec<R>>(
     if !c.concluded(at) {
         return None;
     }
-    let rows: Vec<&R> = c.cs().iter().copied().filter(|&q| q == at || c.g.in_past(q, at)).map(|q| c.g.row(q)).collect();
-    let pp = Persons::over(&rows, law, spec, None, kv_of::<R, _>(spec));
+    let near: Vec<&R> = c.cs().iter().copied().filter(|&q| q != at && c.g.in_past(q, at)).map(|q| c.g.row(q)).collect();
+    // the row itself is among the rows its persons are read over, unless it is one that no list reads (a vouch, a grant): then the persons are those of
+    // its past alone, the same for every such row that has that past, and the reading is kept once for all of them
+    let pp = if says_nothing_of_lists(c.g.row(at)) {
+        Persons::over(&near, law, spec, None, kv_of::<R, _>(spec))
+    } else {
+        let rows: Vec<&R> =
+            c.cs().iter().copied().filter(|&q| q == at || c.g.in_past(q, at)).map(|q| c.g.row(q)).collect();
+        Persons::over(&rows, law, spec, None, kv_of::<R, _>(spec))
+    };
     // (a row in a room is read there: a key the room has seated as a machine is its own author, and the author a row states holds: [`lists_at_row`])
-    let near: Vec<&R> = rows.iter().copied().filter(|q| q.id() != c.g.row(at).id()).collect();
     let named = stated_author(law, &|i: &R::Id| near.iter().copied().find(|q| q.id() == i), c.g.row(at), k);
     if signs_machine(&near, law, spec, c.g.row(at), k) {
         return named.is_none_or(|a| a == k).then(|| k.clone());
@@ -14228,8 +14278,11 @@ fn quorum_over<R: SeatRow, S: CutSpec<R>>(
     let (Some(state), Some(memo)) = (state, spec.roster_memo()) else {
         return quorum_counted(g, rows, law, spec, qi, cache);
     };
-    let read: BTreeSet<usize> = rows.iter().copied().collect();
-    let key = (view_key(g, qi, &|j| (read.contains(&j), false)), state);
+    let mut read = alloc::vec![false; g.len()];
+    for &j in rows {
+        read[j] = true;
+    }
+    let key = (view_key(g, qi, &|j| (read[j], false)), state);
     let known = memo.counts.borrow().get(&key).copied();
     known.unwrap_or_else(|| {
         let got = quorum_counted(g, rows, law, spec, qi, cache);
@@ -16272,6 +16325,19 @@ fn binding_voice<'r, R: SeatRow + 'r, S: CutSpec<R>>(
     v.is_some() && v == pp.voice(a)
 }
 
+/// Whether no row the set holds founds a list of keys (a founding offer: a self roster's, or any other object's) and none is a registered key's own
+/// unseat (its end of its record). Then the persons over any rows of the set are none but keys by themselves: `core_of` finds no list and no end in
+/// its rows, and no row is named as a list's founding record by another. Read once for a set ([`Concluded`] keeps it).
+fn no_lists<R: SeatRow>(c: &Concluded<'_, R>) -> bool {
+    *c.no_lists.get_or_init(|| {
+        c.g.rows().iter().all(|r| match r.seat_kind() {
+            SeatKind::Offer => !founding(*r),
+            SeatKind::Unseat => r.scope().is_none_or(|s| s.as_ref() != "registered"),
+            _ => true,
+        })
+    })
+}
+
 /// The person key `k` speaks for as the ACT on row `at` reads it (R3 of PERSONS_AND_DEVICES.md): the link from a device to
 /// its person from every row held (and any the spec's links give), whether or not the act names it, and every end held
 /// EXCEPT one that has the act in its past (the removal reaches the act, so the act stands); an end beside the act or
@@ -16285,10 +16351,19 @@ fn act_person<R: SeatRow, S: CutSpec<R>>(
     spec: &S,
     at: usize,
     k: &R::Key,
-    kv: &dyn crate::key_end::KeyView<R::Id, R::Key>,
+    kv: Option<&dyn crate::key_end::KeyView<R::Id, R::Key>>,
     skip: &dyn Fn(usize) -> bool,
     drop_registered: bool,
 ) -> Option<R::Key> {
+    // where the set holds no list of keys, no key's record of its end, and the reader has no key lane and no links beside the rows, every key is its own
+    // person whatever rows are left out: the reading over them would find that again for each act (each withdrawal of a binding read the whole set)
+    let alone = kv.is_none() && no_lists(c) && spec.links().is_none_or(|l| l.rows.is_empty());
+    #[cfg(test)]
+    let alone = alone && !crate::old_reading::on();
+    if alone {
+        return Some(k.clone());
+    }
+    let kv = kv.unwrap_or(crate::key_end::none());
     // a key that two persons' lists hold for the act acts for nobody ([`lists_hold_two`])
     if lists_hold_two(c, law, spec, at, k, skip) {
         return None;
@@ -16322,7 +16397,7 @@ fn binding_voice_read<R: SeatRow, S: CutSpec<R>>(c: &Concluded<'_, R>, law: &Sea
     }
     let (Some(a), Some(wi)) = (t.author(), c.g.idx(w.id())) else { return false };
     let skip = |q: usize| q == wi || c.g.in_past(wi, q);
-    act_person(c, law, spec, wi, s, kv_of::<R, _>(spec), &skip, false).as_ref() == Some(a)
+    act_person(c, law, spec, wi, s, spec.key_view(), &skip, false).as_ref() == Some(a)
 }
 
 /// The owner `o` (a person, named by its first key, or a voice by its first room key) still has a live key at `at`: one key
@@ -16778,6 +16853,17 @@ fn members_at_memo<R: SeatRow, S: CutSpec<R>>(
     if let Some(m) = cache.memo.borrow().get(&key) {
         return m.clone();
     }
+    // (what another reading state of this pass with the same state read at these heads: a count starts one for each change it reads)
+    let kept = spec.roster_memo().zip(cache.state_key());
+    #[cfg(test)]
+    let kept = kept.filter(|_| !crate::old_reading::on());
+    if let Some((lists, state)) = &kept {
+        let known = lists.members.borrow().get(&(state.clone(), key.clone())).cloned();
+        if let Some(m) = known {
+            cache.memo.borrow_mut().insert(key, m.clone());
+            return m;
+        }
+    }
     // what a count asks at these heads next is read from the same build: in a room that may hold a machine, who of its roster is one ([`agents_at_with`])
     let mut asked = alloc::vec![(scope, how)];
     let rows: Vec<&R> = p.rows().collect();
@@ -16795,7 +16881,11 @@ fn members_at_memo<R: SeatRow, S: CutSpec<R>>(
     let mut memo = cache.memo.borrow_mut();
     let (hs, own, void, obj, tag) = key;
     for ((sc, h), m) in asked.iter().zip(got) {
-        memo.entry((hs.clone(), own.clone(), void.clone(), obj.clone(), h.tag(sc))).or_insert(m);
+        let k = (hs.clone(), own.clone(), void.clone(), obj.clone(), h.tag(sc));
+        if let Some((lists, state)) = &kept {
+            lists.members.borrow_mut().entry((state.clone(), k.clone())).or_insert_with(|| m.clone());
+        }
+        memo.entry(k).or_insert(m);
     }
     memo.get(&(hs, own, void, obj, tag)).cloned().unwrap_or_default()
 }

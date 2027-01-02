@@ -355,6 +355,10 @@ where
     S: CutSpec<R>,
 {
     let Some(t) = t else { return BTreeMap::new() };
+    // what is read of the device lists is kept for every vouch below: vouches with one past read one list
+    let lists = seat::RosterMemo::default();
+    let shared = crate::cut::WithRosters::new(spec, &lists);
+    let spec = &shared;
     let rows: Vec<&R> = c.cs().iter().map(|&q| c.g.row(q)).collect();
     let seats = Seats::new(c, law, spec, None);
     let nodes = seats.holders(seat::NODE, room, None);
