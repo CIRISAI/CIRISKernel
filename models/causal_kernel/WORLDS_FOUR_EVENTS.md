@@ -62,3 +62,29 @@ Beside that admission p1's list adds A. Then p1's list removes A (a row that has
 admission, and not the addition. Does that resignation end the seat that the admission gave? Read as CC 4.5.4 has it ("A person's seat is the seat of the person whose list gave the key that place ... No later eviction
 changes that"; "A machine's ends its own seat and no other") the seat is p1's, so a removed device's leaving ends nothing of it. The model reads, by the leaving's own past, a seat that was the key's own,
 and ends it. Both the text for whose a seat is (told later) and the text for a leaving (by its causal past) can be read, and the text does not say which decides. Until it says, nothing is changed.
+
+## The planted breaks of the two generators
+
+`check_worlds_votes.py 4` after the mend of the removal's name (the row is `eb`): 9,428 worlds read in 5 orders, sentences 1 to 9 all hold (comparisons made: 7,558). The four breaks the generator
+catches are the same as before, and sentence 9 now catches two of them in its own smallest world (`land after rm+y1b+y2; rm; y1b; y2`: `link_ends_all_read` and `link_end_concurrent_read`), which it did not
+before for the reason given above. The other twelve are not caught by any sentence, and each is caught by a hand-written check: `seated_agent_speaks` (check_agent_seat.py, check_key_person.py, check_window_person.py),
+`window_room_by_key` and `list_ends_all_left_out` (check_window_person.py), `withdrawal_id_only`, `any_word_withdrawn` and `landing_only` (check_window_rows.py), `holders_disagree_unread`
+(check_policy_spec.py), `window_both_ways_unread` (check_target_assent.py), `answer_by_kind` (check_count_heads.py), `vote_beside_answer` (check_agent_removal.py), `plain_withdrawal_unread` and
+`ballot_back_by_key` (check_key_in_room.py, as `w:` breaks). No sentence of the file can see them: a sentence here says what an event must not change, and each of the twelve changes an answer in the same
+way with and without the event (a table of what a word means, a count read by key, a clause of the policy table), so both sides of every comparison move together. They are not added as sentences.
+
+`check_worlds_reports.py`: 19 of its 21 breaks are not caught by a sentence, as before. `check_reports.py` (the hand table, 137 cases) catches all 30 of its breaks, the 21 among them. The reason is
+the same: the seven sentences compare a world with itself (order of arrival, a row of someone with no standing, a second report) or with an event taken out; what a report makes of its item (`removed`,
+`shown`, `gated`) is a table of answers, which the hand cases hold and a comparison cannot.
+
+## What is not settled
+
+- Sentence 12, third clause: the question above. The worlds are counted and not read (`STATS["waiting"]` of `check_worlds.py`).
+- The crate and the model differ in one world of four events, the smallest of sentences 1 and 6 (`ea after em+en+xag; em; en after em; xag`, A on p1's list). The model holds the seating `ea` void (its head
+  `en` was cut by the concurrent removal `xag`, CC 2.7.8) and reads A as p1's device: a probe signed by p2 and A concludes and A is a leaf. The crate's stale set holds `ea` void too, and says
+  A is no leaf and the probe does not conclude: it reads A as seated as a machine by a row that is void. The two answers differ in `what concludes` and `the leaves` only. The world is a hand world of
+  `check_worlds.py` and is left out of the crate's fixture by the named set `CRATE_OPEN`. 305 worlds of four events (the five hand worlds and 300 drawn at random) were read through the crate: this
+  world is the one disagreement, 4 readings of it (two orders); the other 304 agree.
+- **Question for the Constitution (the world above).** A room seats A as a machine by a row whose head was cut by a removal beside it. CC 2.7.8: "A change built on a void change is void with it". Does a key
+  that such a void seating names count as seated as a machine for the rows that have it in their past (no voice of the person whose list names it, CC 4.5.4)? The model says no (nothing seated, so A is p1's device),
+  the crate says yes. Until the text says, neither is changed.
