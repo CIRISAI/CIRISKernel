@@ -611,6 +611,23 @@ CASES += [
 ]
 
 
+# ---- a machine's seat in the past of a leaving is no seat of the person (WORLDS_FOUR_EVENTS.md, sentence 2) -----------------------------------------------------------------
+def world_rows(start, *events):
+    """The rows of one world of check_worlds.py (its room, its three persons and its agent's key A); `events`: (event, (its past...)) pairs."""
+    import check_worlds as W
+    return W.all_rows(start, tuple(sorted((e, tuple(sorted(p))) for e, p in events)))
+
+
+CASES += [
+    ("p1's list adds A; the room seats A as a machine, and admits A as a member after that; p1 leaves with the machine's seat in its past and the member's seat not: "
+     "the leaving is not of that seat (its causal past), and A's seat stays p1's, as it does where the machine's seat is not in the leaving's past",
+     world_rows(False, ("adda", ()), ("ea", ()), ("em", ("ea",)), ("p1r", ("adda", "ea"))), {"e_adda": T, "e_ea": T, "e_em": T, "e_p1r": T},
+     {("A", "member"): T, ("A", "agent"): T, ("p1", "member"): F, ("p2", "member"): T}),
+    ("the same without the machine's seat in the leaving's past",
+     world_rows(False, ("adda", ()), ("ea", ()), ("em", ("ea",)), ("p1r", ("adda",))), {"e_adda": T, "e_ea": T, "e_em": T, "e_p1r": T},
+     {("A", "member"): T, ("A", "agent"): T, ("p1", "member"): F, ("p2", "member"): T}),
+]
+
 ADDZ = ST.offer("adz", "m1", "z", "self", "Sm1", "group", ("am1b",), head=("am1b",), policy="self_roster_add", counted="self", cosigners=("z", "m1b", "AG"))      # m1's list adds z
 ZIN = CR.admit("zi", "z", M, ("ag",))                                              # the room admits z, which no list names, as a member
 ZOWN = ST.offer("rz", "z", ("z",), "self", "@", "self")                              # z's own identity: the founding record of its own list
@@ -981,7 +998,7 @@ PLANTS = ("seated_key_ends_person", "seated_agent_speaks", "seated_end_gives_voi
           "seat_goes_with_key", "leaving_of_named_key", "list_ends_all_left_out", "held_record_over_list", "own_record_takes_seat", "author_read_beside_machines",
           "reply_back_by_key", "proposal_back_by_key", "list_answer_back_by_person", "request_withdrawal_needs_head", "silent_fact_on_list", "silent_fact_over_records",
           "own_name_is_nobodys", "own_name_by_list", "own_name_held_first", "own_machine_unread", "own_word_after_counts", "act_by_every_list", "vote_by_every_list", "one_key_many_voices", "cosigner_author_unread", "taken_back_place_decides", "own_name_unread", "linked_voice_takes_seat", "w:opened_by_presented",
-          "w:ballot_back_by_key", "w:plain_withdrawal_unread", "w:plain_withdrawal_any")     # `w:`: a planted break of window.py
+          "leaving_reads_machine_seat", "w:ballot_back_by_key", "w:plain_withdrawal_unread", "w:plain_withdrawal_any")     # `w:`: a planted break of window.py
 
 
 def main():

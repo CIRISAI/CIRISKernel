@@ -2518,7 +2518,9 @@ def leavers(by, before, w, held=None):
     # the reader holds (`held`), or the row's past with the links beside it. No other leaving is read for it, so this never waits on one
     near = [x for x in by.values() if x["id"] != w["id"] and before(x, w) and x["kind"] != "withdraw"]
     gives = lambda o: o["kind"] == "offer" and o.get("obj") == room
-    seats = {k for o in near if gives(o) for k in o.get("to", ())}
+    # (a machine's seat is no seat of a person: a key that has one in the leaving's past is no more "a key with a seat there" for it than a key with none
+    # (MUTATION leaving_reads_machine_seat: it is))
+    seats = {k for o in near if gives(o) and (o.get("scope") != AGENT or "leaving_reads_machine_seat" in MUT) for k in o.get("to", ())}
     more = frozenset() if not resigns(w) or "leaving_by_signing_key" in MUT else seats - ks
     had = {x["id"] for x in near}
     rows = near if held is None else [x for x in held if x["kind"] != "withdraw" and (x["id"] in had or not gives(x))]
@@ -7744,6 +7746,11 @@ def members_at_row(S, row_id, room):
     for h in heads:
         if h not in S.by: return ("wait", h)
     if "members_at_row_self" in MUT: heads = (row_id,)
+    # a head that the room's line holds void is no counted version there, and the roster is over the rest (CC 2.7.8), as Seats.holders reads it: one function
+    # for who holds a seat (MUTATION void_head_read: a row that names a void head reads it)
+    if len(heads) > 1 and "void_head_read" not in MUT:
+        bad = Seats(S).stale & set(heads)
+        if bad and len(bad) < len(heads): heads = tuple(h for h in heads if h not in bad)
     return roster_at_heads(S, [q for q in S.Cs if q["id"] in S.anc[row_id]], room, heads)
 
 

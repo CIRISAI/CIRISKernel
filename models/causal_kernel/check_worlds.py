@@ -254,8 +254,14 @@ def core(start, po):
     R.hold = {s: frozenset(Q.holders(s, "g")) for s in ("member", "agent", "moderate")}
     R.machines = frozenset(Q.roster_keys("g", True))
     past = lambda a, b: a in S.anc[b]
-    mem, vot = ST.count_base(P, past, "g", tuple(sorted(R.tips)), "member")
-    R.base = frozenset(ST.count_persons(P, "g", mem, frozenset(), vot)[0])
+    # (the base is read as a counted row reads it: a head that the room's line holds void is no counted version there, CC 2.7.8, so the count is over the rest)
+    # (where every head is void the row is itself built on a void change and reads as it stands: the probes' outcomes are the model's answer there)
+    ST._RVOID.append(frozenset(Q.stale) if any(h not in Q.stale for h in R.tips) else frozenset())
+    try:
+        mem, vot = ST.count_base(P, past, "g", tuple(sorted(R.tips)), "member")
+        R.base = frozenset(ST.count_persons(P, "g", mem, frozenset(), vot)[0])
+    finally:
+        ST._RVOID.pop()
     # (concluded, and standing on the room's line: a change built on one that was cut beside it is void, whatever it says)
     R.c = {e: bool(S.C.get("e_" + e)) for e, _ in po}
     R.stands = {e: R.c[e] and "e_" + e not in Q.stale for e, _ in po}
@@ -385,8 +391,8 @@ def sentences(start, po):
     d = dict(po)
     bad = []
     if R.errors: bad.append((0, R.errors))
-    # 1
-    if R.c.get("ea"):
+    # 1 (a seating that does not stand on the room's line gave no seat: its head was cut by a concurrent removal, and a change built on it falls with it, CC 2.7.8)
+    if R.stands.get("ea"):
         for X, Y in PAIRS:
             if R.out[X] != R.out[Y]: bad.append((1, "signed by %s: %s; with A: %s" % (X, R.out[X], R.out[Y])))
     # 2, 3, 7: the world without a seating or an end
@@ -416,7 +422,7 @@ def sentences(start, po):
         if any(p in R.seated_persons and k in R.pk.get(p, ()) for p in PERSONS): continue
         bad.append((5, "leaf %s is a key of no seated person and holds no machine's seat" % k))
     # 6
-    if R.c.get("ea") and "A" not in R.hold["agent"] and "A" in R.leaves: bad.append((6, "A's machine seat has ended and A is a leaf: %s" % sorted(R.leaves)))
+    if R.stands.get("ea") and "A" not in R.hold["agent"] and "A" in R.leaves: bad.append((6, "A's machine seat has ended and A is a leaf: %s" % sorted(R.leaves)))
     # 8
     if "en" in d and "ea" not in d["en"] and "em" not in d["en"]:
         po2 = without(po, "en")

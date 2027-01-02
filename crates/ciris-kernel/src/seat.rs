@@ -12590,7 +12590,12 @@ fn leaves<R: SeatRow, S: CutSpec<R>>(
     let get = |i: &R::Id| near.iter().copied().find(|q| q.id() == i);
     let (Some(v), Some(room)) = (party_of(signs, w.signer()), room_of_row(law, &get, w)) else { return signs.clone() };
     let gives = |q: &R| q.seat_kind() == SeatKind::Offer && q.obj().as_ref() == Some(&room);
-    let seats: BTreeSet<&R::Key> = near.iter().filter(|q| gives(q)).flat_map(|q| q.to().iter()).collect();
+    // (a machine's seat is no seat of a person: a key that has one in the leaving's past is no more a key with a seat there for it than a key with none)
+    let seats: BTreeSet<&R::Key> = near
+        .iter()
+        .filter(|q| gives(q) && !q.scope().is_some_and(|s| s.as_ref() == AGENT))
+        .flat_map(|q| q.to().iter())
+        .collect();
     // the rows that say whose each of them is: no leaving among them, and no later seat of the room
     let had: BTreeSet<&R::Id> = near.iter().map(|q| q.id()).collect();
     let rows: Vec<&R> = held
