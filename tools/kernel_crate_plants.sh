@@ -3914,7 +3914,7 @@ plant "election: the heads, the set and the electorate of the answer are read ov
         let Some(gi) = self.community(p, obj) else { return Err(NoElection::NoCommunity) };' '        let taken = p.to_vec();
         let p = taken.as_slice();
         let Some(gi) = self.community(p, obj) else { return Err(NoElection::NoCommunity) };'
-plant "election: the early close reads the concluded rows for the electorate (early_over_concluded)" src/seat/vote/count.rs '            let rn: Vec<usize> = self.taken(rows).into_iter().filter(|&q| !is_election(self.law, self.row(q))).collect();' '            let rn: Vec<usize> = rows.iter().copied().filter(|&q| !is_election(self.law, self.row(q))).collect();'
+plant "election: the early close reads the concluded rows for the electorate (early_over_concluded)" src/seat/vote/count.rs '                self.taken(rows).into_iter().filter(|&q| !is_election(self.law, self.row(q))).collect();' '                rows.iter().copied().filter(|&q| !is_election(self.law, self.row(q))).collect();'
 plant "deputy: a withdrawn edge counts (deputy_withdrawal_unread)" src/seat.rs '        if acts_for_in(p, law, spec, w.signer(), w.id(), obj, &ends, false, cache) {' '        if false && acts_for_in(p, law, spec, w.signer(), w.id(), obj, &ends, false, cache) {'
 plant "deputy: the seat need not be live at the head (deputy_seat_live_unread)" src/seat.rs '    if !acts_for_in(p, law, spec, top.signer(), r.id(), obj, &holds, false, cache) {' '    if false && !acts_for_in(p, law, spec, top.signer(), r.id(), obj, &holds, false, cache) {'
 # a guardian's step-down (issue 229; models/causal_kernel/check_stepdown.py): the owner's seat is read by the one owner reading and its re-binding rule

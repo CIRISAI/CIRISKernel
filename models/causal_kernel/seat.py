@@ -3163,9 +3163,10 @@ def taken(rows, place=None):
     every reader has alike (`_void_of`, S''), and less nothing of a reader's line. `election_now` (its heads, its seating rows, its id, its set, its cites),
     `election_id`, the lock (`no_duty_holder`) and the seats' own reading of an acceptance (`acceptance_view`) all ask it; a row of an election's answer read over
     the concluded rows directly reads a change that the seats set aside (CIRISKernel#245: a winner told to name a change the seats set aside, an acceptance
-    that counts and seats nobody, a room that reads as not locked with no holder). MUTATION `<place>_over_concluded` (place: now, id, lock, view): that
+    that counts and seats nobody, a room that reads as not locked with no holder). MUTATIONS now_over_concluded, id_over_concluded, view_over_concluded, early_over_concluded (the lock reads `seats_of(taken(P))`, whose own seats drop the same changes, so that place alone has no break that changes an answer): that
     place reads the concluded rows. (A switch that read the rows as concluded, for every place at once, was taken out, #220.)"""
-    if place is not None and (place + "_over_concluded") in MUT: return list(rows)
+    if ((place == "now" and "now_over_concluded" in MUT) or (place == "id" and "id_over_concluded" in MUT) or (place == "view" and "view_over_concluded" in MUT)
+            or (place == "early" and "early_over_concluded" in MUT)): return list(rows)
     out = _UNTAKEN[-1] | _RVOID[-1] | _RENDS[-1]
     if "taken_void_unread" not in MUT: out = out | _void_of(rows)
     return [q for q in rows if q["id"] not in out]
