@@ -144,6 +144,8 @@ def main():
         if got[0] != want: bad.append("%s %s: stands %s, expected %s" % (cid, name, got[0], want))
         if got[1] != owed: bad.append("%s %s: owed %s, expected %s" % (cid, name, got[1], owed))
         if locked is not None and got[2] != locked: bad.append("%s %s: locked %s, expected %s" % (cid, name, got[2], locked))
+        off = answer(cid, rows, holds, law, "shortcut_off")         # the lock's shortcut and the full reading say the same (_holder_untouched asks the same predicate)
+        if off != got: bad.append("%s %s: the lock's shortcut reads %s, the full reading %s" % (cid, name, got, off))
         for o in orders(rows):
             n += 1
             g = answer(cid, [rows[0]] + o, holds, law, arrive=True)
