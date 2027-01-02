@@ -558,3 +558,50 @@ pub fn agent_first_live<R: SeatRow>(
 pub(crate) fn signs_as_agent<R: SeatRow>(law: &SeatLaw, rows: &[&R], k: &R::Key, a: &R) -> bool {
     a.signer() == k || agent_keys_at_row(law, rows, k, a.id(), &|q: &R::Key| q.clone()).contains(a.signer())
 }
+
+/// **AN AGENT'S ROW AND ITS OWNER'S SELF** (`AGENT_KEYS.md` part 3; derived 2027-01-02, CIRISConstitution#338): for the row `rid`, `None` where it is no agent's row or no owner's binding
+/// stands in its own past, else `(owner, ended)`: the owner whose binding is in the row's own past and stands there (the owner's withdrawal of it is not in that past), and whether
+/// the reader holds an end of that binding. Two owners' bindings standing there: the agent has no owner at the row (CC 2.4.1.1 rule 5). Who a key signs as at the row is
+/// [`agent_keys_at_row`]; no second reading. What a host fills [`crate::audience::AudienceRow::agent_owner`] from. The reference is `seat.agent_owner_at_row`.
+pub fn agent_owner_at_row<R: SeatRow>(
+    law: &SeatLaw,
+    rows: &[&R],
+    rid: &R::Id,
+    person: &dyn Fn(&R::Key) -> R::Key,
+) -> Option<(R::Key, bool)> {
+    let s = Rd::new(law, rows, person);
+    let k = s.by.get(rid)?.signer();
+    let agents: BTreeSet<&R::Key> = s
+        .kind
+        .values()
+        .filter_map(|kd| match kd {
+            Kind::Bind { agent, .. } if agent == k => Some(agent),
+            Kind::Add { agent, key, .. } if key == k => Some(agent),
+            _ => None,
+        })
+        .collect();
+    for a in agents {
+        if !agent_keys_at_row(law, rows, a, rid, person).contains(k) {
+            continue;
+        }
+        let mut owners: BTreeMap<R::Key, Vec<&R::Id>> = BTreeMap::new();
+        for (&bid, kd) in &s.kind {
+            let Kind::Bind { agent, owner, .. } = kd else { continue };
+            if agent != a
+                || !s.bind_ok(bid)
+                || !s.under(bid, rid)
+                || s.unbinds(bid, owner).iter().any(|e| s.under(e, rid))
+            {
+                continue;
+            }
+            owners.entry(person(owner)).or_default().push(bid);
+        }
+        if owners.len() != 1 {
+            return None;
+        }
+        let bid = *owners.values().next()?.iter().min()?;
+        let Some((_, owner, _, _, _)) = s.bind(bid) else { return None };
+        return Some((owner.clone(), !s.unbinds(bid, owner).is_empty()));
+    }
+    None
+}

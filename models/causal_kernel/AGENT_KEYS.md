@@ -185,4 +185,11 @@ new owner is outside it. The agent was within that `self` 'by ownership' (CC 6.1
 
 The rule: an agent's row is placed in the `self` of the owner whose binding is in the row's own past; the new owner is not in its audience; once that binding has ended the agent's key is not
 among those the row is for. Who a key speaks for at a row is asked of the existing reading (`agent_keys_at_row` and `person_of`); no second one is written. What the agent's node does with
-copies it holds is not said beyond that sentence of CC 1, and the kernel concludes nothing on it. Not built yet.
+copies it holds is not said beyond that sentence of CC 1, and the kernel concludes nothing on it.
+
+**Built.** `seat.agent_owner_at_row(P, rid)` (crate `seat::agent_owner_at_row`) gives, for a row signed by a key of an agent (its first key, or an added key that counts as the
+agent at the row, by `agent_keys_at_row`), `None` or `(owner, ended)`: the owner whose binding is in the row's own past and stands there (its withdrawal is not in that past), and
+whether the reader holds an end of that binding. Two owners' bindings standing there: none (CC 2.4.1.1 rule 5). The row states it as `agent_owner` (`AudienceRow::agent_owner`, default
+none), and `audience.place` reads it for a row placed at `self`: the audience is the owner's keys and its person's, and the agent's key (and the keys the row names) while the binding has not
+ended; never a later owner's. With no owner stated nothing changes. Checked by `check_agent_owner_row.py` (11 cases, each in 3 orders, 6 planted breaks). As built: the owner's self is the owner's keys
+and its person's live keys, without the nodes they own (`place` has no `nodes`); the question for the Constitution is whether the self of CC 1.13.3.4 here reaches those nodes.

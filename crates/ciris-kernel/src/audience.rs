@@ -375,6 +375,15 @@ pub enum SeatAct {
     Propose,
 }
 
+/// The owner of an agent's row, as a host states it (`AGENT_KEYS.md` part 3; derived 2027-01-02, CIRISConstitution#338): [`AudienceRow::agent_owner`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct AgentOwner<'r, K> {
+    /// The owner whose binding is in the row's own past and stands there.
+    pub owner: &'r K,
+    /// The reader holds an end of that binding (the owner's withdrawal of it): the agent's key is no longer among those the row is for.
+    pub ended: bool,
+}
+
 /// A row as this module reads it. The caller has verified and decoded it.
 pub trait AudienceRow {
     /// The row's digest; also a room's id.
@@ -404,6 +413,12 @@ pub trait AudienceRow {
     fn room(&self) -> Option<&Self::Id>;
     /// The key that signed it.
     fn signer(&self) -> &Self::Key;
+    /// On a row of an agent placed at `self`: the owner whose binding is in the row's own past and whether the reader holds an end of it, as
+    /// [`crate::seat::agent_owner_at_row`] gives them. The row is then placed in THAT owner's self (the owner's keys and its person's), never a later
+    /// owner's, and once the binding has ended the agent's key is no longer among those it is for. Default `None`: as before, the signer's own keys.
+    fn agent_owner(&self) -> Option<AgentOwner<'_, Self::Key>> {
+        None
+    }
     /// The keys the row names: attested, subjects, `for_key_id`.
     fn named(&self) -> &[Self::Key];
     /// The one key a row that states `self` is addressed to (0.6.12; CC 5.1: "There is no `addressed` value of
@@ -806,7 +821,16 @@ fn place_with<R: AudienceRow>(
     match placement {
         Placement::Commons => return Placed::Placed(placement, Audience::Everyone),
         Placement::SelfCollective => {
-            if let Some(p) = (person.voice)(r.signer()) {
+            if let Some(ao) = r.agent_owner() {
+                if ao.ended {
+                    keys.remove(r.signer());
+                    keys.extend(r.named().iter().cloned());
+                }
+                keys.insert(ao.owner.clone());
+                if let Some(p) = (person.voice)(ao.owner) {
+                    keys.extend((person.keys)(&p));
+                }
+            } else if let Some(p) = (person.voice)(r.signer()) {
                 keys.extend((person.keys)(&p));
             }
         }

@@ -269,7 +269,7 @@ GROUP_CHECKS = {
     "family_lone_admit.json": ['check_family_lone_admit'],
     "author_device.json": ['check_author_device'],
     "agent_deputy.json": ['check_agent_deputy'],
-    "agent_keys.json": ['check_agent_keys_seat', 'check_agent_keys_rooms'],
+    "agent_keys.json": ['check_agent_keys_seat', 'check_agent_keys_rooms', 'check_agent_owner_row'],
     "agent_holder.json": ['check_agent_holder'],
     "links.json": ['check_links'],
     "worlds.json": ['check_worlds'],
@@ -1469,8 +1469,9 @@ def agent_keys_cases():
     key in a duty seat, an acceptance, a removal, a count and a deputy's act), as rows the crate reads."""
     import check_agent_keys_seat as AKS
     import check_agent_keys_rooms as AKR
-    out = {"source": "models/causal_kernel/check_agent_keys_seat.py and check_agent_keys_rooms.py",
-           "flat": AKS.fixture(with_refs)["cases"], "rooms": AKR.fixture(with_refs)["cases"]}
+    import check_agent_owner_row as AOR
+    out = {"source": "models/causal_kernel/check_agent_keys_seat.py, check_agent_keys_rooms.py and check_agent_owner_row.py",
+           "flat": AKS.fixture(with_refs)["cases"], "rooms": AKR.fixture(with_refs)["cases"], "owner_rows": AOR.fixture(with_refs)["cases"]}
     out.update(seat_law_json())
     return out
 

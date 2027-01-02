@@ -159,3 +159,102 @@ fn an_added_key_acts_as_its_agent_in_a_room() {
     assert!(cases >= 200);
     assert_eq!(bad, 0);
 }
+
+/// An agent's row as the audience reads it: the family `chat:general` placed at `self`, with the owner the seat reading gives ([`AudienceRow::agent_owner`]).
+struct ARow {
+    id: String,
+    signer: String,
+    owner: Option<(String, bool)>,
+}
+
+impl ciris_kernel::audience::AudienceRow for ARow {
+    type Id = String;
+    type Key = String;
+    fn id(&self) -> &String {
+        &self.id
+    }
+    fn family(&self) -> &str {
+        "chat:general"
+    }
+    fn scope(&self) -> &str {
+        "self"
+    }
+    fn room(&self) -> Option<&String> {
+        None
+    }
+    fn signer(&self) -> &String {
+        &self.signer
+    }
+    fn named(&self) -> &[String] {
+        &[]
+    }
+    fn names(&self) -> &[String] {
+        &[]
+    }
+    fn concluded(&self) -> bool {
+        true
+    }
+    fn agent_owner(&self) -> Option<ciris_kernel::audience::AgentOwner<'_, String>> {
+        self.owner.as_ref().map(|(o, e)| ciris_kernel::audience::AgentOwner { owner: o, ended: *e })
+    }
+}
+
+#[test]
+fn an_agents_row_is_placed_in_its_owners_self() {
+    use ciris_kernel::audience::{place, Audience, Joins, PersonsOf, Placed};
+    use std::collections::BTreeSet;
+    let fx = fixture("agent_keys.json");
+    let law: SeatLaw = seat_law(&fx);
+    // the model's persons: o and its device o2 are one person P; n is the person N
+    let voice = |k: &String| match k.as_str() {
+        "o" | "o2" => Some("P".to_string()),
+        "n" => Some("N".to_string()),
+        _ => None,
+    };
+    let keys = |p: &String| -> BTreeSet<String> {
+        match p.as_str() {
+            "P" => ["o", "o2"].iter().map(|s| s.to_string()).collect(),
+            "N" => ["n"].iter().map(|s| s.to_string()).collect(),
+            _ => BTreeSet::new(),
+        }
+    };
+    let persons = PersonsOf { voice: &voice, keys: &keys };
+    let roster = |_: &String| BTreeSet::new();
+    let joins = Joins { history: &|_| None, at_head: &|_, _| Ok(BTreeSet::new()) };
+    let (mut cases, mut bad) = (0usize, 0usize);
+    for case in fx.at("owner_rows").arr() {
+        let name = case.at("name").s().to_string();
+        let refs: BTreeMap<String, String> =
+            case.at("refs").obj().iter().map(|(k, v)| (k.clone(), v.s().to_string())).collect();
+        let rows = rows_with_refs(case.at("rows").arr(), &refs);
+        let want_owner: Option<(String, bool)> = match case.at("owner") {
+            J::Arr(a) => Some((a[0].s().to_string(), a[1].b())),
+            _ => None,
+        };
+        let want_aud: BTreeSet<String> = case.at("audience").strs().into_iter().collect();
+        for rs in orders(&rows) {
+            let held: Vec<&TRow> = rs.iter().collect();
+            let x = "x".to_string();
+            let got = seat::agent_owner_at_row(&law, &held, &x, &person);
+            cases += 1;
+            if got != want_owner {
+                bad += 1;
+                eprintln!("{name}: owner {got:?}, model {want_owner:?}");
+            }
+            let signer = rs.iter().find(|r| r.id == x).unwrap().signer.clone();
+            let row = ARow { id: x.clone(), signer, owner: got };
+            let aud = match place(&row, &roster, &persons, &joins) {
+                Placed::Placed(_, Audience::Keys(k)) => k,
+                other => panic!("{name}: {other:?}"),
+            };
+            cases += 1;
+            if aud != want_aud {
+                bad += 1;
+                eprintln!("{name}: audience {aud:?}, model {want_aud:?}");
+            }
+        }
+    }
+    report("an agent's row and its owner's self (check_agent_owner_row.py)", cases, bad);
+    assert!(cases >= 60);
+    assert_eq!(bad, 0);
+}

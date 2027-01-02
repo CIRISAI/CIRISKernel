@@ -4702,6 +4702,16 @@ plant "committer duty: a KeyPackage that is not served is named" src/mls.rs '   
 plant "committer duty: a withdrawal by a key that did not sign the vouch is named" src/mls.rs ' || !withdrawals(c, vi, who).contains(&w) {' ' || false {'
 plant "committer duty: the withdrawals are not in the past the leaves are read in" src/mls.rs '    let named: Vec<R::Id> = plan.names.iter().chain(cites.iter()).cloned().collect();' '    let named: Vec<R::Id> = plan.names.to_vec();'
 
+# an agent's row and its owner's self (AGENT_KEYS.md part 3): one plant for each rule, caught by tests/agent_keys
+plant 'an agent'\''s row: a binding beside the row, not in its past, gives the owner' src/seat/agent.rs '|| !s.under(bid, rid)' '|| false'
+plant 'an agent'\''s row: two owners'\'' bindings give the least' src/seat/agent.rs 'if owners.len() != 1 {' 'if owners.is_empty() {'
+plant 'an agent'\''s row: a binding ended in the row'\''s own past still gives the owner' src/seat/agent.rs '|| s.unbinds(bid, owner).iter().any(|e| s.under(e, rid))' '|| false'
+plant 'an agent'\''s row: an end of the binding held is not read' src/seat/agent.rs '!s.unbinds(bid, owner).is_empty()));' 'false));'
+plant 'an agent'\''s row: the audience is the signer'\''s own keys' src/audience.rs 'if let Some(ao) = r.agent_owner() {' 'if let Some(ao) = r.agent_owner().filter(|_| false) {'
+plant 'an agent'\''s row: its key stays in the audience after the binding'\''s end' src/audience.rs 'if ao.ended {' 'if false {'
+plant 'an agent'\''s row: the owner is not in the audience' src/audience.rs 'keys.insert(ao.owner.clone());' 'let _ = ao.owner;'
+plant 'an agent'\''s row: the owner'\''s person is not in the audience' src/audience.rs 'if let Some(p) = (person.voice)(ao.owner) {' 'if let Some(p) = (person.voice)(ao.owner).filter(|_| false) {'
+
 if [ "$n" -eq 1 ]; then
   echo "ciris-kernel plants: $caught of $total caught"
 else

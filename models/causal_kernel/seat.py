@@ -2112,6 +2112,35 @@ class holding_agent:
     def __exit__(self, *a): AGENT_HELD.pop()
 
 
+def agent_owner_at_row(P, rid, person=None):
+    """AN AGENT'S ROW AND ITS OWNER'S SELF (AGENT_KEYS.md part 3; derived 2027-01-02, CIRISConstitution#338): for the row `rid`, signed by a key of an agent (its first key, or an
+    added key that counts as the agent at the row: `agent_keys_at_row`), None where it is no agent's row or no owner's binding stands in its own past, else (owner, ended): the
+    owner whose binding is in the row's own past and stands there (not ended in that past), and whether the reader holds an end of that binding (the owner's withdrawal of
+    it). Two owners' bindings standing there: the agent has no owner at the row (CC 2.4.1.1 rule 5), None. `P`: the rows held. Who a key speaks for at the row is asked
+    of `agent_keys_at_row`, no second reading. MUTATIONS agent_owner_past_unread (a binding held beside the row gives the owner), agent_owner_two_unread (two owners: the
+    least), agent_owner_end_in_past_unread (a binding ended in the row's past still gives the owner)."""
+    person = person or ((lambda q: q) if "agent_person_unread" in MUT else (lambda q: person_in(P, q) or q))
+    rows = agent_rows(P)
+    def fn(AK, S):
+        if rid not in S.by: return None
+        k = S.by[rid]["by"]
+        agents = sorted({b["agent"] for b in S.of("bind") if b["agent"] == k} | {d["agent"] for d in S.of("add") if d["key"] == k})
+        for a in agents:
+            if k not in agent_keys_at_row(P, a, rid, person): continue
+            owners = {}
+            for b in S.of("bind", agent=a):
+                if not AK.bind_ok(S, b): continue
+                if not (S.under(b["id"], rid) or "agent_owner_past_unread" in MUT): continue
+                if any(S.under(e["id"], rid) for e in AK.unbinds(S, b)) and "agent_owner_end_in_past_unread" not in MUT: continue
+                owners.setdefault(person(b["owner"]), []).append(b)
+            if not owners or (len(owners) > 1 and "agent_owner_two_unread" not in MUT): return None
+            o = sorted(owners)[0]
+            b = sorted(owners[o], key=lambda r: r["id"])[0]
+            return (b["owner"], bool(AK.unbinds(S, b)))
+        return None
+    return _agent_ask(P, rows, person, fn)
+
+
 def agent_live(P, k, now=0, person=None):
     """WHICH ADDS OF KEY `k` STAND NOW (AGENT_KEYS.md K10), over the rows held: the ids of the adds no other standing add of the same agent has in its past; none where
     two agents hold the key, and none for a key whose add, binding or key has ended or whose term has reached `now` (the caller's instant). Only a live key is given

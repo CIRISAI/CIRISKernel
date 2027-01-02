@@ -54,7 +54,9 @@ use alloc::vec::Vec;
 use core::cell::RefCell;
 
 mod agent;
-pub use agent::{agent_counts, agent_first_live, agent_keys_at_row, agent_live, AgentAdd, AgentCount, AgentEvict};
+pub use agent::{
+    agent_counts, agent_first_live, agent_keys_at_row, agent_live, agent_owner_at_row, AgentAdd, AgentCount, AgentEvict,
+};
 mod vote;
 pub use vote::{
     election_counts, election_now, election_stands, election_view_stop, election_wiring, room_answer, room_locked_in,
