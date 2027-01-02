@@ -10,6 +10,10 @@
 #
 # PLANTS_SINCE=<ref> runs only the plants that are new or changed since that commit or tag (tools/kernel_plants_since.py): what
 # a release has to show again. The shards are of those.
+#
+# PLANTS_ONLY_FILE=<path> runs only the plants named in that file, one name a line, exact (a run that was cut off is finished with the names
+# it did not reach). It fills the same list PLANTS_SINCE fills, so setting both is an error. A name in the file that no plant has is an error
+# at the end ("named but not in the script: ..."), so a typo cannot read as a pass. The summary line stays the last line.
 set -u
 root="$(cd "$(dirname "$0")/.." && pwd)"
 work="$(mktemp -d)"
@@ -28,12 +32,23 @@ k="${shard%/*}"; n="${shard#*/}"
 case "$k$n" in *[!0-9]*|"") echo "PLANTS_SHARD=$shard: want k/n"; exit 1 ;; esac
 [ "$n" -ge 1 ] && [ "$k" -ge 1 ] && [ "$k" -le "$n" ] || { echo "PLANTS_SHARD=$shard: want 1 <= k <= n"; exit 1; }
 only=""
+if [ -n "${PLANTS_SINCE:-}" ] && [ -n "${PLANTS_ONLY_FILE:-}" ]; then
+  echo "PLANTS_SINCE and PLANTS_ONLY_FILE are both set: name one list of plants, not two"
+  exit 1
+fi
+if [ -n "${PLANTS_ONLY_FILE:-}" ]; then
+  [ -f "$PLANTS_ONLY_FILE" ] || { echo "PLANTS_ONLY_FILE=$PLANTS_ONLY_FILE: no such file"; exit 1; }
+  only="$work/only"
+  grep -v '^$' "$PLANTS_ONLY_FILE" > "$only"
+  echo "plants named in $PLANTS_ONLY_FILE: $(wc -l < "$only")"
+fi
+names="$work/names"; : > "$names"
 if [ -n "${PLANTS_SINCE:-}" ]; then
   only="$work/only"
   python3 -I "$root/tools/kernel_plants_since.py" "$PLANTS_SINCE" > "$only" || exit 1
   echo "plants new or changed since $PLANTS_SINCE: $(wc -l < "$only")"
 fi
-listed() { [ -z "$only" ] || grep -Fxq -- "$1" "$only"; }  # true for a plant this run is asked for
+listed() { printf '%s\n' "$1" >> "$names"; [ -z "$only" ] || grep -Fxq -- "$1" "$only"; }  # true for a plant this run is asked for
 mine() {  # true when the next plant in the list belongs to this shard
   seen=$((seen + 1))
   [ $(( (seen - 1) % n )) -eq $((k - 1)) ]
@@ -4699,9 +4714,15 @@ plant "committer duty: a KeyPackage that is not served is named" src/mls.rs '   
 plant "committer duty: a withdrawal by a key that did not sign the vouch is named" src/mls.rs ' || !withdrawals(c, vi, who).contains(&w) {' ' || false {'
 plant "committer duty: the withdrawals are not in the past the leaves are read in" src/mls.rs '    let named: Vec<R::Id> = plan.names.iter().chain(cites.iter()).cloned().collect();' '    let named: Vec<R::Id> = plan.names.to_vec();'
 
+missing=0
+if [ -n "${PLANTS_ONLY_FILE:-}" ]; then
+  while IFS= read -r nm; do
+    grep -Fxq -- "$nm" "$names" || { echo "named but not in the script: $nm"; missing=1; }
+  done < "$only"
+fi
 if [ "$n" -eq 1 ]; then
   echo "ciris-kernel plants: $caught of $total caught"
 else
   echo "ciris-kernel plants: $caught of $total caught (shard $k of $n; $seen plants in all)"
 fi
-[ $total -gt 0 ] && [ $caught -eq $total ]
+[ $total -gt 0 ] && [ $caught -eq $total ] && [ $missing -eq 0 ]
