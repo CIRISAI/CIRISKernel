@@ -222,7 +222,7 @@ def quotes(constitution):
 
 def fixture():
     R.MUT.clear()
-    return [{"name": n, "fn": fn, "args": args, "want": want} for n, fn, args, want in CASES]
+    return {"cases": [{"name": n, "fn": fn, "args": args, "want": want} for n, fn, args, want in CASES]}
 
 
 def main():

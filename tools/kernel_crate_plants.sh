@@ -4059,6 +4059,77 @@ plant 'public door: a wrapped spec states no facts of the key (WithOrder)' src/c
         Vec::new()
     }'
 
+# the relays of the Anonymous Tier (RELAYS.md): the plants of check_onion.py, caught by tests/onion.rs; the name ends with the model's MUT switch
+plant 'hop key: the first half is named by the second'\''s token (tokens_swapped)' src/onion.rs 'Some(h) if h.ml_kem_reuse => HopKeyState::Refused(HopKeyRefusal::MlKem768Reuse),' 'Some(h) if h.ml_kem_reuse => HopKeyState::Refused(HopKeyRefusal::X25519Reuse),'
+plant 'hop key: a reused second half is not read (x25519_ignored)' src/onion.rs 'Some(h) if h.x25519_reuse =>' 'Some(h) if h.x25519_reuse && false =>'
+plant 'hop key: a reused first half is not read (ml_kem_ignored)' src/onion.rs 'Some(h) if h.ml_kem_reuse =>' 'Some(h) if h.ml_kem_reuse && false =>'
+plant 'hop key: no key carried is a valid key (absent_valid)' src/onion.rs 'None => HopKeyState::Absent,' 'None => HopKeyState::Valid,'
+plant 'onion route: a route that waits is no route (undecided_none)' src/onion.rs 'Answer::Undecided(i) => RouteState::Wait(i.clone()),' 'Answer::Undecided(_) => RouteState::None,'
+plant 'onion route: a contested route is live (contested_live)' src/onion.rs 'Answer::Contested(_) | Answer::None => RouteState::None,' 'Answer::Contested(_) => RouteState::Live,
+        Answer::None => RouteState::None,'
+plant 'onion route: a route not announced is live (unannounced_relays)' src/onion.rs 'Answer::InForce(_) if announced => RouteState::Live,' 'Answer::InForce(_) => RouteState::Live,
+        Answer::InForce(_) if announced => RouteState::Live,'
+plant 'onion route: a pinned route is not a seat (pinned_live)' src/onion.rs 'Answer::Pinned(_) => RouteState::Seat,' 'Answer::Pinned(_) => RouteState::Live,'
+plant 'onion placed: a node in anonymous mode is a relay (anonymous_relays)' src/onion.rs '    if n.anonymous {' '    if n.anonymous && false {'
+plant 'onion placed: an unowned node is a relay (unowned_relays)' src/onion.rs '        if n.owner.is_none() {' '        if n.owner.is_none() && false {'
+plant 'onion placed: a lineage not accepted is a relay (lineage_ignored)' src/onion.rs '        if !n.lineage_accepted {' '        if !n.lineage_accepted && false {'
+plant 'onion placed: the marker is not read (marker_ignored)' src/onion.rs '    if n.opt_out {
+        return not(Why::OptedOut, reports);' '    if false {
+        return not(Why::OptedOut, reports);'
+plant 'onion placed: a seat'\''s marker is not read (seat_marker_ok)' src/onion.rs '    if n.opt_out {
+        return not(Why::OptedOut, reports);' '    if n.opt_out && !seat {
+        return not(Why::OptedOut, reports);'
+plant 'onion placed: a seat is read as a node that needs an owner (seat_needs_owner)' src/onion.rs '    if !seat {
+        if n.owner.is_none() {' '    if true {
+        if n.owner.is_none() {'
+plant 'onion placed: a seat'\''s marker is not reported (seat_marker_unreported)' src/onion.rs '        if n.opt_out {
+            reports.push(SeatReport::OptedOut);' '        if false {
+            reports.push(SeatReport::OptedOut);'
+plant 'onion placed: a seat'\''s missing key is not reported (seat_no_key_unreported)' src/onion.rs '        if hop != HopKeyState::Valid {
+            reports.push(SeatReport::WithoutHopKey);' '        if false {
+            reports.push(SeatReport::WithoutHopKey);'
+plant 'onion placed: a seat is reported for one thing only (seat_one_report)' src/onion.rs '    let not = |w: Why, reports: Vec<SeatReport>|' '    reports.truncate(1);
+    let not = |w: Why, reports: Vec<SeatReport>|'
+plant 'onion now: a seat with no valid hop key relays (seat_skips_hop_key)' src/onion.rs '    if hop_key_valid(hop) != HopKeyState::Valid {
+        return Err(NotNow::NoValidHopKey);' '    if !seat && hop_key_valid(hop) != HopKeyState::Valid {
+        return Err(NotNow::NoValidHopKey);'
+plant 'onion now: a seat reads the owner'\''s setting (seat_reads_setting)' src/onion.rs '    if seat {
+        return Ok(());' '    if false {
+        return Ok(());'
+plant 'onion now: a phone relays by default whatever it is on (phone_always)' src/onion.rs '            if wifi && charging && !metered {' '            if true {'
+plant 'onion now: a phone on battery relays by default (phone_battery_ok)' src/onion.rs '            if wifi && charging && !metered {' '            if wifi && !metered {'
+plant 'onion now: a phone on a metered connection relays by default (phone_metered_ok)' src/onion.rs '            if wifi && charging && !metered {' '            if wifi && charging {'
+plant 'onion now: the owner'\''s on does not override a phone (setting_on_phone)' src/onion.rs '        (Setting::On, _) | (Setting::Default, Device::Fixed) => Ok(()),' '        (Setting::On, Device::Fixed) | (Setting::Default, Device::Fixed) => Ok(()),
+        (Setting::On, Device::Phone { .. }) => Err(NotNow::DevicePolicy),'
+plant 'onion deal: a relay not placed is dealt (placed_ignored)' src/onion.rs 'filter(|r| r.placed && seen.insert(&r.node))' 'filter(|r| seen.insert(&r.node))'
+plant 'onion deal: two relays of one owner are both dealt (owner_repeat_ignored)' src/onion.rs '        if group.len() > 1 {' '        if group.len() > 1 && false {'
+plant 'onion deal: of two relays of one owner the higher rank stays (owner_higher)' src/onion.rs 'if (r.rank, &r.node) < (group[best].rank, &group[best].node) {' 'if (r.rank, &r.node) > (group[best].rank, &group[best].node) {'
+plant 'onion deal: of two relays of one owner the kept one is withheld (owner_none_kept)' src/onion.rs '                if i != keep {' '                if i == keep {'
+plant 'onion deal: every relay is dealt to the first layer (all_layer_zero)' src/onion.rs '    position % LAYERS' '    0 * position'
+plant 'onion deal: the highest rank is dealt first (rank_reversed)' src/onion.rs 'dealt.sort_by(|a, b| (a.rank, &a.node).cmp(&(b.rank, &b.node)));' 'dealt.sort_by(|a, b| (b.rank, &b.node).cmp(&(a.rank, &a.node)));'
+plant 'onion walk: the sender is a candidate (sender_kept)' src/onion.rs '*n != sender && aged.contains(*n)' 'aged.contains(*n)'
+plant 'onion walk: an owner not aged is a candidate (age_ignored)' src/onion.rs 'aged.contains(*n) && answering.contains(*n)' 'answering.contains(*n)'
+plant 'onion walk: a relay that does not answer is a candidate (answering_ignored)' src/onion.rs '&& answering.contains(*n)).cloned()' ').cloned()'
+plant 'onion guards: the sender is its own guard (guard_sender)' src/onion.rs 'filter(|n| *n != sender && !in_room.contains(*n))' 'filter(|n| !in_room.contains(*n))'
+plant 'onion guards: a contact in a room the route serves is a guard (guard_in_room)' src/onion.rs 'filter(|n| *n != sender && !in_room.contains(*n))' 'filter(|n| *n != sender)'
+plant 'onion guards: with no contact there is no seat (no_last_resort)' src/onion.rs '    Guards::Seats(seats.iter().filter(dealt)' '    Guards::Seats(seats.iter().filter(|_| false)'
+plant 'onion cover: the guard may be the exit (cover_guard_kept)' src/onion.rs 'reached.iter().filter(|n| *n != guard).cloned().collect()' 'reached.iter().cloned().collect()'
+plant 'onion tier: two relays dealt to a layer are enough (floor_two)' src/onion.rs '    let unavailable = if dealt.iter().any(|x| *x < FLOOR) {' '    let unavailable = if dealt.iter().any(|x| *x < 2) {'
+plant 'onion tier: the liveness is read before the floor (liveness_first)' src/onion.rs '    let unavailable = if dealt.iter().any(|x| *x < FLOOR) {
+        Some(Unavailable::Floor)
+    } else if ans.iter().any(|x| *x < FLOOR) {
+        Some(Unavailable::Liveness)' '    let unavailable = if ans.iter().any(|x| *x < FLOOR) {
+        Some(Unavailable::Liveness)
+    } else if dealt.iter().any(|x| *x < FLOOR) {
+        Some(Unavailable::Floor)'
+plant 'onion tier: the liveness is not read (liveness_ignored)' src/onion.rs '} else if ans.iter().any(|x| *x < FLOOR) {' '} else if false {'
+plant 'onion transit: a key that is not a node is a transit identity (type_ignored)' src/onion.rs '        KeyType::Other => return Transit::IsNot,' '        KeyType::Other => {}'
+plant 'onion transit: any row in force is the row (transit_any_row)' src/onion.rs 'Answer::InForce(i) | Answer::Pinned(i) if i == row => Transit::Is,' 'Answer::InForce(_) | Answer::Pinned(_) => Transit::Is,'
+plant 'onion referral: a node not announced is listed (referral_unannounced)' src/onion.rs 'RouteState::Live | RouteState::Seat => Referral::Listed,' 'RouteState::Live | RouteState::Seat | RouteState::Unannounced => Referral::Listed,'
+plant 'onion exit: a pseudonym key offered as an identity is kept (pseudonym_allowed)' src/onion.rs 'identity_type: IdentityType::Rendezvous | IdentityType::Pseudonym,' 'identity_type: IdentityType::Rendezvous,'
+plant 'onion exit: a route whose node holds no seat is kept (route_no_seat_ok)' src/onion.rs 'ExitItem::RendezvousRoute { seat: false } => Exit::NotUsed,' 'ExitItem::RendezvousRoute { seat: false } => Exit::Store,'
+plant 'onion exit: a cover packet is handed to the store (cover_stores)' src/onion.rs 'ExitItem::Cover => Exit::Nothing,' 'ExitItem::Cover => Exit::Store,'
+
 if [ "$n" -eq 1 ]; then
   echo "ciris-kernel plants: $caught of $total caught"
 else
