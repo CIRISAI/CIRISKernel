@@ -9,7 +9,12 @@ Cases, each a hand-written answer read in every order of the rows (all orders up
     (acknowledges nothing) and a set that never held the removal get the answer of today
   - a later change that names all of today's heads, carried by two keys, brings the list to one head: every reader reads it alike
 
-Planted breaks (seat.MUT / audience.MUT), each caught by a case: reader_keys_unread, reader_void_roster_unread, reader_audience_unread.
+COUNTS (CIRISConstitution#338 on CIRISKernel#232, READER_KEYS.md "Counts"): a count reads each voice (1) in its own row's past, where that row's acknowledgement of the changes in its past voids what a
+reader that kept a removal voids (seat.ballot_void), and (2) for the reader asking (seat.count_met_as, reading_as). With no reader stated it is (1) alone. The scene is pz's: a first device taken off, and
+another key added alone by it at the early head, voting. Cases: the row's past holds the removal (nobody's, for every reader); it does not (the person's, and nobody's for a reader that kept the removal:
+two nodes differ); pz taken off by the two keys left (nobody's); an election (no reader is read: CC 4.5.13); a count of keys (no person is read).
+
+Planted breaks (seat.MUT / audience.MUT), each caught by a case: reader_keys_unread, reader_void_roster_unread, reader_audience_unread, ballot_ack_unread, count_reader_unread.
 
     python3 -I check_reader_keys.py      exit 1 on any difference
 """
@@ -48,6 +53,56 @@ CASES = [
 ]
 
 
+# ---- counts: pz's voice --------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+EV2 = K.evict("ev2", "S1", "pz", ("p1b", "p1c"), ("evg", "az"))      # pz taken off by the two keys left
+
+
+def admit(i, signers, names):
+    """The counted admission of a key z to the room `gc` (two thirds of four persons: three voices), signed by `signers` and naming `names` beside the room."""
+    return ST.offer(i, signers[0], "z", "member", "gc", "group", ("gc",) + tuple(names), head=("gc",), policy="community_invite", cosigners=tuple(signers[1:]) + ("z",))
+
+
+GCR = ST.offer("gc", "p1", ("p1", "p2", "p3", "p4"), "member", "@", "self", cosigners=("p2", "p3", "p4"), names=("a1b", "S2", "S3", "S4"))
+COUNT_WORLD = [S1, K.SP[2], K.SP[3], K.SP[4], A1B, A1C, EVG, AZ, GCR]      # (pz taken off by the two keys left is a row of its own case: a reader that signed it has kept pz's addition)
+READERS = (None, "zz", "p2", "p1b", "p1c", "pz")
+# (name, the counted row, its names beside the room, its signers, {reader: met})
+COUNT_CASES = [
+    ("the row's past holds the removal and pz's addition: pz is nobody's, for every reader: two voices of three",
+     ("evg", "az"), ("pz", "p2", "p3"), {None: False, "zz": False, "p2": False, "p1b": False, "p1c": False, "pz": False}),
+    ("the row's past holds pz's addition and not the removal: pz is the person's; a reader that kept the removal reads it as nobody's (two nodes differ)",
+     ("az",), ("pz", "p2", "p3"), {None: True, "zz": True, "p2": True, "p1b": False, "p1c": False, "pz": True}),
+    ("the same row signed by p1's own key instead of pz: every reader alike",
+     ("az",), ("p1", "p2", "p3"), {r: True for r in READERS}),
+    ("pz taken off by the two keys left, and the row after that: pz is nobody's (a reader whose own line is pz's addition, the early head, reads that line)",
+     ("ev2",), ("pz", "p2", "p3"), {None: False, "zz": False, "p2": False, "p1b": False, "p1c": False, "pz": True}),
+]
+
+
+# an election: D's list (a first key D, two devices d2 and d3, D taken off by them, and pz added alone by D at the early head); pz ranks C, and the room's other ballots tie B and C
+ED, EA2 = K.found("ED", "D"), K.add("ead2", "ED", "d2", ("D",), ("ED",))
+EA3 = K.add("ead3", "ED", "d3", ("D", "d2"), ("ead2",))
+EEV = K.evict("eevg", "ED", "D", ("d2", "d3"), ("ead3",))
+EAZ = K.add("eaz", "ED", "pz", ("D",), ("ED",))
+EBAL = [K.EL.ballot(i, k, r, ("lm", "ead2")) for i, k, r in (("ba", "A", "B"), ("bb", "B", "B"), ("bc", "C", "C"), ("be", "E", "C"))]
+
+
+def election_rows(names):
+    return [ED, EA2, EA3, EEV, EAZ, dict(K.EL.G5, names=("ead2",)), K.EL.LM] + EBAL + [K.EL.ballot("bz", "pz", "C", names), K.EL.elect("ec", "C", ("ba", "bb", "bc", "be", "bz"))]
+
+
+def election_met(names, reader):
+    S = CK.concluded(CK.kept(list(K.ELW.opened(election_rows(names)))), K.RULE)
+    P = [q for q in S.Cs if q["id"] in S.anc["ec"]]
+    with ST.reading_as(S, reader):
+        return bool(ST.election_count(S.by["ec"], P, lambda x, y: x in S.anc[y], {q["id"]: q for q in P}))
+
+
+def count_met(rows, names, signers, reader):
+    rows = list(rows) + ([EV2] if "ev2" in names else [])
+    S = CK.concluded(CK.kept(rows + [admit("adm", signers, names)]), K.RULE)
+    return ST.count_met_as(S, S.by["adm"], reader)
+
+
 def keys(rows, person, reader):
     return set(ST.person_keys(CK.concluded(CK.kept(list(rows)), K.RULE), person, reader=reader))
 
@@ -75,6 +130,18 @@ def problems():
                 n += 1
                 got = keys(o, person, rd)
                 if got != w: bad.append((name, rd, sorted(got), sorted(w))); break
+    # counts: pz's voice, each reader
+    for name, names, signers, want in COUNT_CASES:
+        for rd, w in want.items():
+            n += 1
+            got = count_met(COUNT_WORLD, names, signers, rd)
+            if got != w: bad.append((name, "count", rd, got, w))
+    # an election reads no reader (CC 4.5.13), and its ballots are read in their own past: pz's ballot with the removal in its past is nobody's, without it the person's
+    for names, w in ((("lm", "ead2", "eevg", "eaz"), False), (("lm", "ead2", "eaz"), True)):
+        for rd in (None, "d2", "d3", "zz", "pz"):
+            n += 1
+            got = election_met(names, rd)
+            if got != w: bad.append(("election", names, rd, got, w))
     # the audience's persons: the voice of a key for a reader, and the person's keys
     for name, rows, person, want in CASES:
         for rd, w in want.items():
@@ -84,7 +151,7 @@ def problems():
     return bad, n
 
 
-PLANTS = ((ST, ("reader_keys_unread", "reader_void_roster_unread")), (AU, ("reader_audience_unread",)))
+PLANTS = ((ST, ("reader_keys_unread", "reader_void_roster_unread", "ballot_ack_unread", "count_reader_unread")), (AU, ("reader_audience_unread",)))
 
 
 def fixture(with_refs):

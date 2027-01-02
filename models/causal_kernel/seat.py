@@ -7233,7 +7233,40 @@ def _with_links(P, k):
     return [q for q in more if q["id"] not in gone]
 
 
+_BALLOT_VOID = {}
+
+
+def ballot_void(near):
+    """THE CHANGES VOID IN A ROW'S OWN PAST BY ITS OWN ACKNOWLEDGEMENT (READER_KEYS.md, counts): "Any row a member signs over the group acknowledges the counted changes in that row's past"
+    (CC 2.7.8), so a vote is read there as a reader that kept a removal in that past reads it: for each counted eviction of a self roster in `near` (the row's own past, and the row), the
+    changes void for EVERY key that signed it (reader_void over `near`), and all of those together. A past that holds no eviction voids nothing, so a change made without an eviction is
+    never changed by one ("an eviction never changes a count made without it", CC 2.6.1.7). No reader is stated: this is the reading of every reader of the count."""
+    key = tuple(sorted(str(q["id"]) for q in near))
+    if key not in _BALLOT_VOID:
+        if len(_BALLOT_VOID) > 4096: _BALLOT_VOID.clear()
+        ends = [q for q in near if q["kind"] == "unseat" and q.get("policy") == "self_roster_evict"]
+        out = set()
+        if ends:
+            S = CK.State(list(near), {q["id"]: True for q in near})
+            for e in ends:
+                ks = sorted(signers(e), key=repr)
+                if ks: out |= set.intersection(*[set(reader_void(S, w)) for w in ks])
+        _BALLOT_VOID[key] = frozenset(out)
+    return _BALLOT_VOID[key]
+
+
 def rep_of(P, k, member=False, room=None, near=None, named=None, seat=None, act=False):
+    """`_rep_of`, with the row's own acknowledgement read (ballot_void) where the row is a vote of a room read in its own past. MUTATION ballot_ack_unread: it is not."""
+    if near is None or room is None or member or act or "ballot_ack_unread" in MUT or not any(q["kind"] == "unseat" for q in near):
+        return _rep_of(P, k, member, room, near, named, seat, act)
+    v = ballot_void(near)
+    if not v - _RVOID[-1]: return _rep_of(P, k, member, room, near, named, seat, act)
+    _RVOID.append(_RVOID[-1] | v)
+    try: return _rep_of(P, k, member, room, near, named, seat, act)
+    finally: _RVOID.pop()
+
+
+def _rep_of(P, k, member=False, room=None, near=None, named=None, seat=None, act=False):
     """The one voice and one member key k counts as in a count read over P (ruled on CIRISConstitution#224: "one
     voice however many live keys sign", one member however many keys are seated): the key its person is named by
     (its self roster's genesis key, person_key) where k is a live key of exactly one self roster; k itself where k is
@@ -8453,7 +8486,7 @@ def count_persons(P, obj, base, vs, voters=None, apart=None, nears=None, acts=()
         ks = frozenset() if apart is None else apart_persons(P, obj, apart)
         for x in acts: ks = ks | act_author(P, past, obj, x)
         # (who is set apart takes no key: the others are placed without them)
-        return b - ks, persons_of(vs, base if voters is None else voters, P, obj, room=obj, nears=nears, less=ks)
+        return b - ks, persons_of(vs, base if voters is None else voters, P, obj, room=obj, near=P, nears=nears, less=ks)
 
 
 def count_place(P, obj):
@@ -10048,6 +10081,16 @@ def count_met(r, P, past, table=None):
         got = [_count_under(dict(r, **g), P, past, by, table) for g in f["all"]]
         return any(got) if f["any"] else all(got)
     return _count_under(dict(r, **f), P, past, by, table)
+
+
+def count_met_as(S, r, reader=None):
+    """Whether counted row `r` is met over the rows S holds, read FOR A READER (READER_KEYS.md, counts; CIRISConstitution#338 on CIRISKernel#232): each voice is read (1) in its own row's past, where that
+    row's acknowledgement of the changes in its past voids what a reader that kept the removal voids (ballot_void), and (2) for the reader asking, by the changes void for it by its line
+    (reading_as). With no reader (None) the answer is (1) alone, the answer of every reader of the count that kept nothing of the list. An election reads no reader at all (`_alike`, CC 4.5.13:
+    one result on every node), and a count of keys (a self roster's, a weighted record's) reads no person."""
+    P = [q for q in S.Cs if q["id"] in S.anc[r["id"]]]
+    with reading_as(S, None if "count_reader_unread" in MUT else reader):
+        return bool(count_met(r, P, lambda x, y: x in S.anc[y]))
 
 
 def _count_under(r, P, past, by, table=None, again=None):
