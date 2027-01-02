@@ -331,6 +331,7 @@ fn a_consent_read_for_the_signer_is_found() {
     let bad =
         "fn acts_under_in() {\n    // r.signer() in a comment\n    let k = r.signer();\n    let s = r.signer();\n}\n";
     assert_eq!(signer_reads(bad, "acts_under_in"), 2);
+}
 
 /// Rule 4 (CIRISKernel#245): an election's answer is read over the changes the room's roster takes for every reader. Each of these functions asks `taken`, the one set;
 /// one that reads the rows it is given directly reads a change the seats set aside.
