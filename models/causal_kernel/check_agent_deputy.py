@@ -294,6 +294,12 @@ case("A52", "(4) the same where another holder of `slash` receipts the act first
       CK.row("rk", "ack", "p2", ("a",), of="a"), LATE], [("c", "a", T), ("f", "a", T)], "4")
 case("A53", "(4) M lays `moderate` down after the agent's keep: the keep goes on counting (a keep is no act in force)",
      BASE + AGENT + [edge("moderate"), ACC1, keep(), ST.withdraw("late", "p1", "g", ("g", "a"), scope="moderate")], [("keep", "a", T)], "4")
+# an end of M's seat concurrent with the agent's release or keep cuts it, as it cuts a holder's (the act stands on M's seat)
+LCON = ST.withdraw("lc", "p1", "g", ("g",), scope="slash")
+case("A54", "(4) the agent withholds, then releases its own withhold; M lays `slash` down concurrent with the release: the release is cut, the withhold goes on",
+     BASE + AGENT + [E_SL, ACC1, qw(), QR(edge_id="e1"), LCON], [("c", "r", T), ("f", "r", F)], "4")
+case("A55", "(4) the agent's keep concurrent with M's lay-down of `moderate`: it does not count, as a holder's does not",
+     BASE + AGENT + [edge("moderate"), ACC1, keep(), ST.withdraw("lc", "p1", "g", ("g",), scope="moderate")], [("keep", "a", F)], "4")
 # ---- 5. the members' check on the agent's act --------------------------------------------------------------------------------------
 def small(n):
     ks = tuple("p%d" % i for i in range(1, n + 1))

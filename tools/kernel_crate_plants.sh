@@ -1005,7 +1005,7 @@ plant "officers_by_key: two keys of one person are two officers" src/seat.rs '  
 plant "release_end_read: a release falls with its author's standing" src/seat.rs '        if release {
             if end_never_revived(c, law, &by, i, duty, &counts) {' '        if false {
             if end_never_revived(c, law, &by, i, duty, &counts) {'
-plant "release_concurrent_kept: an end concurrent with a release does not cut it" src/seat.rs 'k == r.signer() && ob == obj && sc.is_none_or(|s| s == scope || roster_word(s))' 'false && k == r.signer() && ob == obj && sc.is_none_or(|s| s == scope || roster_word(s))'
+plant "release_concurrent_kept: an end concurrent with a release does not cut it" src/seat.rs '*k == who && ob == obj && sc.is_none_or(|s| s == scope || roster_word(s))' 'false && *k == who && ob == obj && sc.is_none_or(|s| s == scope || roster_word(s))'
 plant "root_seat_stored: a lapsed root seat held from its conclusion" src/seat.rs '            if o.conf() == Some(Conf::Root) && !root_seat(spec, o, &root_rows, &root_past) {' '            if false && o.conf() == Some(Conf::Root) {'
 plant "founder_raw_head: is_founder read at the heads the row states" src/seat.rs '    let heads: Vec<R::Id> = {
         let room = room_in(&p, obj);' '    let heads: Vec<R::Id> = if !p.row().head().is_empty() {
@@ -2451,7 +2451,7 @@ plant "acts by person: a resignation concludes only for a signer that is itself 
         m.contains(r.signer())'
 plant "acts by person: an acceptance counts only when signed by the invited key itself" src/seat.rs '                if ar.seat_kind() != SeatKind::Accept || !sg(ar).contains(k) {' '                if ar.seat_kind() != SeatKind::Accept || ar.signer() != k {'
 plant "acts by person: a receipt counts only when signed by the duty holder's own key" src/seat.rs '            if !qs.iter().any(|k| duty.contains(k)) {' '            if !duty.contains(qr.signer()) {'
-plant "acts by person: a lone removal stands under its signer own seat alone" src/seat.rs '    let m_own: R::Key = sgs(xr).into_iter().find(|k| k != xr.signer()).unwrap_or_else(|| xr.signer().clone());' '    let m_own: R::Key = xr.signer().clone();'
+plant "acts by person: a lone removal stands under its signer own seat alone" src/seat.rs '    let m_own: R::Key = sgx_own.into_iter().find(|k| *k != who_k).unwrap_or_else(|| who_k.clone());' '    let m_own: R::Key = xr.signer().clone();'
 plant "acts by person: the countersign must be signed by the official's own key" src/seat.rs '        None => acts_for(pu, law, spec, k, base, o),' '        None => base.contains(k),'
 plant "acts by person: the conferrer's withdrawal of its offer is read by its signing key alone" src/seat.rs '                && voices.is_subset(&sg(w))' '                && voices.is_subset(&BTreeSet::from([w.signer().clone()]))'
 plant "acts by person: a lone conferrer's withdrawal before the acceptance ends nothing" src/seat.rs '            !voices.is_empty()
@@ -2658,7 +2658,7 @@ plant "seat: a stranger's signature is a voice of the batch" src/seat.rs 'let ow
 plant "D12c: the founding row's withdrawal ends the first key's seat" src/seat.rs '        Some(Obj::Row(i)) if &i == o.id() => matches!(kind_of(law, get, &Obj::Row(i)), Some(CommunityKind::SelfRoster)),' '        Some(Obj::Row(i)) if &i == o.id() => false,'
 plant "acts by person: a link held beside the act is not read" src/seat.rs '    if !(cs.iter().any(beside) || (bare && cs.iter().any(added))) {' '    if true {'
 plant "acts by person: a reviewer linked to the author later keeps the review in force" src/seat.rs '    !who.is_disjoint(&named)' '    !who.is_disjoint(&named) && false'
-plant "acts by person: the removal of a key that speaks for nobody stands" src/seat.rs '    let nobody = sgs(xr).is_empty();' '    let nobody = false;'
+plant "acts by person: the removal of a key that speaks for nobody stands" src/seat.rs '    let nobody = sgx_own.is_empty();' '    let nobody = false;'
 plant "key check: a final count does not keep the seats it was counted over" src/key_end.rs ' || (seat && c.g.in_past(i, fi));' ';'
 plant "key check: a replaced key loses the seats it signed" src/key_end.rs '        return (seat && crate::seat::signed_by(xr, old)).then_some(true);' '        let _ = (seat, old);
         return None;'
@@ -3773,7 +3773,7 @@ plant "reports: cannot say removes the item (cannot_say_removes)" src/moderation
                 ReportWord::CannotSay => Item::Removed,'
 
 plant "reports: a lay-down is read only for the key that signed it (lay_down_by_key)" src/seat.rs '                || lays_down(&by, pp, r, key, obj)' '                || (false && lays_down(&by, pp, r, key, obj))'
-plant "reports: an act stands on the signing key's seat, whichever key holds it (seat_of_signer)" src/seat.rs '    if holds.contains(r.signer()) {' '    if true || holds.contains(r.signer()) {'
+plant "reports: an act stands on the signing key's seat, whichever key holds it (seat_of_signer)" src/seat.rs '    if holds.contains(&signer) {' '    if true || holds.contains(&signer) {'
 plant "reports: a recalled and seated again moderator never counts again (reseat_unread)" src/seat.rs '&& !seated_after(&p, obj, key, c.g.row(e).id(), seats)) {' '&& true) {'
 
 # the life of a halt (ACCORD_HALT.md): the plants of check_accord_halt.py; tests/accord_halt.rs holds the crate to its cases
@@ -4045,6 +4045,16 @@ plant 'public door: a wrapped spec states no facts of the key (WithOrder)' src/c
     }' '    fn joiner_nodes(&self, _key: &R::Key) -> Vec<crate::public_rooms::JoinerNode> {
         Vec::new()
     }'
+
+# an agent's key as a moderator's deputy (DEPUTY_ACT.md, "An agent as a deputy"): tests/agent_deputy.rs
+plant 'agent deputy: a deputy'\''s edge is re-counted on growth' src/seat.rs '    if lone && r.under().is_some() {
+        let by: BTreeMap<&R::Id, &R> = c.cs()' '    if false && lone && r.under().is_some() {
+        let by: BTreeMap<&R::Id, &R> = c.cs()'
+plant 'agent deputy: a deputy'\''s act stands on its own signer'\''s seat, not its delegator'\''s (force)' src/seat.rs 'let who_k: R::Key = deputy_top_signer(law, by, xr).unwrap_or_else(|| xr.signer().clone());' 'let who_k: R::Key = xr.signer().clone();'
+plant 'agent deputy: a deputy'\''s release is cut by its own signer'\''s end, not its delegator'\''s' src/seat.rs 'let who = deputy_top_signer(law, by, r).unwrap_or_else(|| r.signer().clone());' 'let who = r.signer().clone();'
+plant 'agent deputy: a deputy'\''s keep stands on its own signer'\''s seat' src/seat.rs 'let signer = deputy_top_signer(law, &by, r).unwrap_or_else(|| r.signer().clone());' 'let signer = r.signer().clone();'
+plant 'agent deputy: a revoked deputy key still acts' src/seat.rs 'e.key_revocation() == Some(r.signer()) && e.signer() == r.signer() && p.past(e.id(), r.id()) && !e.revocation_spares(r, true)' 'false'
+plant 'agent deputy: a deputy'\''s act opens no window' src/window.rs '&& seat::deputy_act_counts(p, law, spec, r, &obj, r.head(), scope, None)' '&& false'
 
 if [ "$n" -eq 1 ]; then
   echo "ciris-kernel plants: $caught of $total caught"
