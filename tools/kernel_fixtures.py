@@ -294,6 +294,7 @@ GROUP_CHECKS = {
     "link.json": ['check_link'],
     "file_bytes.json": ['check_file_bytes'],
     "key_plane.json": ['check_key_plane'],
+    "mailbox.json": ['check_mailbox'],
     "public_door.json": ['check_public_door'],
     "key_end_counts.json": ['check_key_view'],
     "acts.json": ['check_acts'],
@@ -2541,6 +2542,8 @@ def main():
     dump("onion.json", under("onion.json", lambda: CRL.fixture()), out)
     import check_file_bytes as CFB
     dump("file_bytes.json", under("file_bytes.json", lambda: CFB.fixture()), out)
+    import check_mailbox as CMB
+    dump("mailbox.json", under("mailbox.json", lambda: CMB.fixture()), out)
     import check_age as CAG
     dump("age.json", under("age.json", lambda: CAG.fixture()), out)
     import check_link as CLK
