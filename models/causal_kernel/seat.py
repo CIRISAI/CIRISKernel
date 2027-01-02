@@ -9978,7 +9978,7 @@ def taken_back(P, past, q):
 # owner-binding of the node is held, live, and placed at federation scope): a function key -> (nodes, W) in the shape
 # `public_rooms.acceptance_counts` reads. None (the default): the host states nothing, and in a public room no key is known.
 JOINER_NODES = [None]
-NOT_COUNTED = "acceptance_not_counted"       # this page's own word: the text names no token (PUBLIC_ROOMS.md, Open)
+UNANNOUNCED = "membership_acceptance_unannounced"   # CC 4.4.3.6: "An acceptance from any other key is not counted". It sits beside membership_acceptance_unresolved, _mismatch and _withdrawn (CC 3.1.3.2): the acceptance row is KEPT and concluded, and the widening that cites it concludes nothing
 
 
 def joiner_asked(o):
@@ -10037,7 +10037,7 @@ def admission(r, P, past, k, a):
         return "membership_acceptance_unresolved"
     # a public room: the joiner's acceptance counts only from an announced key (public_consent)
     if "joiner_door_unread" not in MUT and not public_consent(by, obj, a["signer"]):
-        return NOT_COUNTED
+        return UNANNOUNCED
     return None
 
 

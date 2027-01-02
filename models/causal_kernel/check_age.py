@@ -24,6 +24,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True
 sys.path.insert(0, HERE)
 import age as A  # noqa: E402
+import public_rooms as PR  # noqa: E402
 import seat as ST  # noqa: E402
 
 T, F = True, False
@@ -52,6 +53,7 @@ class Ask:
     def __call__(self, S): return CALLS[self.fn](S, *self.args, **self.kw)
 
 
+PUBLIC = {"id": "r1", "kind": "community", "membership": "public", "cohort_subkind": "public"}   # a room that states `cohort_subkind: public`
 CALLS = {
     "band_of": lambda S, own, t=A.FOREVER, extra=(): A.band_of(S, own, AS | frozenset(extra), t=t),
     "reading_of": lambda S, own: A.reading(A.band_of(S, own, AS)),
@@ -72,6 +74,7 @@ CALLS = {
     "cosigned": lambda S, act, ward, widening=False: A.cosigned(S, act, ward, AS, widening),
     "protective_ok": lambda S, ward, signer: A.protective_ok(S, ward, signer, AS),
     "public_seat_ok": lambda S, own: A.public_seat_ok(S, own, AS),
+    "public_seat": lambda S, own: (lambda a: a[1] if len(a) > 1 else a[0])(PR.public_seat(PUBLIC, (), S, own, AS)),
     "public_speech_ok": lambda S, minor, signer: A.public_speech_ok(S, minor, signer, AS),
     "served_row_ok": lambda S, row, minor: A.served_row_ok(row, minor),
     "gate_open": lambda S, reader, cc, required="provider": A.gate_open(S, reader, cc, required, AS),
@@ -424,6 +427,32 @@ case("answer 12: a person with no row takes no seat until an `adult` entry is on
 case("answer 12: their own declaration is enough for that", [reg("Z"), me("sZ", "Z", "adult", 1)], (ask("public_seat_ok", "Z"), T))
 case("answer 12: a ward whose own adult raises nothing takes no seat", [x for x in G12 if x["id"] != "mM"] + [B1, me("mM", "M", "13_15", 1), me("sM", "M", "adult", 2)],
      (ask("public_seat_ok", "M"), F))
+# the public seat follows the band as the person's own node reads it (CC 3.4.13; CC 3.4.11), and no single entry: the answer is `public_rooms.public_seat`,
+# which asks `public_seat_ok`, which asks `band_of`. "seat" or the report `public_seat_band_not_adult` (to the person's own surface alone; no row is refused)
+SEAT, NOSEAT = "seat", "public_seat_band_not_adult"
+seat = lambda p: ask("public_seat", p)
+case("seat 1: no entry on the person's own node: no seat", [reg("T")], (seat("T"), NOSEAT), (band("T"), N))
+case("seat 2: their own `adult`: the seat is open, at the self level", [me("s1", "T", "adult", 1)], (seat("T"), SEAT), (ask("assured_level", "T"), "self"))
+case("seat 3: their own minor band, then their own `adult`: the newest of one signer stands", [me("s1", "T", "13_15", 1), me("s2", "T", "adult", 3)], (seat("T"), SEAT))
+case("seat 4: their own `adult`, then their own minor band: no seat", [me("s1", "T", "adult", 1), me("s2", "T", "13_15", 3)], (seat("T"), NOSEAT))
+case("seat 5: their own `16_17`: no seat", [me("s1", "T", "16_17", 1)], (seat("T"), NOSEAT))
+case("seat 6: a provider's minor band, their own `adult`: no seat (no declaration raises a witness's band)",
+     [prov("p1", "T", "13_15", 1), me("s1", "T", "adult", 5)], (seat("T"), NOSEAT), (band("T"), "13_15"))
+case("seat 7: a provider's `adult`, their own minor band: no seat (their own lower band lowers the reading)",
+     [prov("p1", "T", "adult", 1), me("s1", "T", "16_17", 5)], (seat("T"), NOSEAT), (band("T"), "16_17"))
+case("seat 8: a provider's `adult`: the seat is open (the reading is `adult`, at the provider level)", [prov("p1", "T", "adult", 1)],
+     (seat("T"), SEAT), (ask("assured_level", "T"), "provider"))
+case("seat 9: a provider's minor band that the subject withdrew, their own `adult`: no seat (it still lowers)",
+     [prov("p1", "T", "13_15", 1), A.retract("x1", "T", "p1", 2), me("s1", "T", "adult", 5)], (seat("T"), NOSEAT), (band("T"), "13_15"))
+case("seat 10: a guardian's binding stands, their own `adult`: no seat (a ward's own `adult` raises nothing)",
+     G12N + [B1, me("sM", "M", "adult", 2)], (seat("M"), NOSEAT), (band("M"), N))
+case("seat 11: a government `adult` with their own `adult` beside it: the seat is open", [gov("g1", "T", "adult", 1), me("s1", "T", "adult", 2)],
+     (seat("T"), SEAT), (ask("assured_level", "T"), "government"))
+case("seat 12: the duty seat's bar is not the seat's rule: their own `adult` opens a public seat and lifts no duty bar"
+     " only where an assured `adult` is there (a minor entry held, replaced, still bars)",
+     [prov("p1", "T", "13_15", 1), prov("p2", "T", "adult", 5), me("s1", "T", "adult", 6)], (seat("T"), SEAT), (bars("T"), F))
+case("seat 13: the two rules differ: a replaced minor entry still bars a duty seat, where a person whose own reading is `adult` takes the public seat",
+     [me("s1", "T", "13_15", 1), me("s2", "T", "adult", 3)], (seat("T"), SEAT), (bars("T"), T))
 case("what the minor says there is a row the guardian signs", PG, (ask("public_speech_ok", "M", "G1"), T))
 case("the minor's own key does not sign it", PG, (ask("public_speech_ok", "M", "M"), F))
 case("another adult who is no guardian of the minor does not sign for them", PG, (ask("public_speech_ok", "M", "G3"), F))
