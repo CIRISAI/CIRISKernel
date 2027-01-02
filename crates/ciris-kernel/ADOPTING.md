@@ -252,8 +252,14 @@ bytes (the crate cannot see them; `key_end::bytes_retained` and `withdraws::kept
   (CC 2.4.1.1, "An act a reader acknowledged keeps all three for that reader"). **A bundle this node merely held first is NOT among
   them**: "Holding a counted row first spares no voice on it." Do not pass what was only held before the revocation arrived. A spared
   voice counts in its row's count and its holder is among those that count is taken over, bounded or not ("A voice that stands counts
-  in that row's count, and its holder is among those the count is taken over"); the holder is out of every count that is not spared. The settled-act half of that sentence (receipts,
-  CC 2.7.5) is not read: no receipts are passed. A recovery and a signed rotation of one holder on two tips both count (CC 3.2 T6):
+  in that row's count, and its holder is among those the count is taken over"); the holder is out of every count that is not spared. A settled act counted over the bundle
+  spares it too, for every reader (CC 2.4.1.1, CC 2.7.5): pass the lane's receipts and t as rows of the root's lane, by two defaulted methods of
+  `RootGrant`. `acknowledges()`: the acts (bundle or grant ids) a receipt row acknowledges, its `Row::signer` the member that gives it;
+  state only receipts whose past and placement you hold. `cut_threshold()`: on a row that states, for one act, the number t of voices that can cut it
+  (no text gives t for a root's act: you state it). An act with no t is settled by nothing, and a root passed no such rows reads as before.
+  Settled: receipts from n - t + 1 of the n members the act's head seats that are not revoked with no bound, counted by holder, none by a signer of
+  the act. It spares in rule 6's double signers and in the counts read for a reader's lineage, not in the bundle's own count (the act already
+  presupposes that count). A recovery and a signed rotation of one holder on two tips both count (CC 3.2 T6):
   count holders with `Root::holder_at`, which reads the two new keys as one voice. **Caller duty:** that the new key's record is of the same
   identity as the old (its `iss` the holder's identity reference) is the store's to check; the kernel cannot (WIRE_MAP
   G43).
