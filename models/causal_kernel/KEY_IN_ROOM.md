@@ -56,6 +56,11 @@ The same holds of a row that another row judges or takes in, and it is where a r
   hold the list that says whose device signed. So a person who left under a second device is on no roster that has the leaving in its past: not for a count, not for
   an open decision, not for a lone act, not for the room's keys. And where the person has taken that device off the list BESIDE the leaving, the leaving is nobody's there
   (a removal beside an act takes its authority, R3 of `PERSONS_AND_DEVICES.md`): the person keeps the seat, and the vote.
+- **A leaving is read by the whole past, in the heads' own past too.** A row that reads a roster at the heads it names takes every leaving in its own past as its reader does: a leaving
+  under a second device in the past of the heads' rows, and not only one beside them, is read with the list that names the device and the removal beside it (`seat.seats_at_heads`;
+  the crate's `signed_beside`). A leaving ends the seats of the person's other keys that its own past holds, and a machine's seat is none of them (`seat.leavers`;
+  the crate's `leaves`): CC 4.5.4, "A person's ends every seat in the room that counts as theirs, whichever device signed, and no machine's seat".
+- **A head the room's line holds void** is no counted version there and the roster is over the rest (CC 2.7.8), in the call group's leaves as in the seats (`seat.members_at_row`).
 - **A key that the counted row names** (the holder whose duty is ended, the officer's target) is read at that row, and where the room has seated it as a machine
   it is that key and nobody whose list names it.
 
@@ -175,6 +180,10 @@ leaving for the person's seat, and a list that never had the key removes nothing
 key of a seated agent, adds no voice; no seating and no end of a machine's seat moves a base or changes whose voice a set of signatures gives; the key is
 owed the room's keys by its seat, whoever lists it, and nobody else by it; nothing new after the end, which takes the keys from that key alone; a seat with no
 consent changes nothing; no list and no end of a person's seat gives, takes or ends a machine's seat.
+
+Four events (53,298 event sets, 106,596 worlds): `WORLDS_FOUR_EVENTS.md` has the worlds that failed a sentence and how each was settled. Of the seven sentences, two were too strong (1 and 6 ask only
+where the seating stands), four were the model's (2, 4, 5 and 7: a machine's seat is no seat of a person for a leaving; the call group reads the room without a head its line holds void; a leaving
+in the heads' own past is read by the whole past), and one waits for the text (12, third clause). The smallest world of each is a HAND world of `check_worlds.py`, read in every run and with every planted break.
 
 **The one exception**, or the generator fails a right answer: a later admission of the same key is not counted over the author of a lone removal of it that is
 in force (CC 4.5.13).
