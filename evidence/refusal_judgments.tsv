@@ -301,8 +301,8 @@ occurrence_transport_not_node	kernel
 onion_cover_not_final	transport		
 onion_hop_ml_kem_768_reuse	kernel		
 onion_hop_x25519_reuse	kernel		
-onion_tier_unavailable_floor	transport		
-onion_tier_unavailable_liveness	transport		
+onion_tier_unavailable_floor	kernel		the relays of the Anonymous Tier are a kernel answer since the relays lane (Edge's ask): which seat is reported and whether the tier is available are rules over signed rows (CC 5.4.6)
+onion_tier_unavailable_liveness	kernel		the relays of the Anonymous Tier are a kernel answer since the relays lane (Edge's ask): which seat is reported and whether the tier is available are rules over signed rows (CC 5.4.6)
 own_receipt_pending	kernel		
 owner_binding_not_an_affiliation	kernel		
 owner_binding_other_key	kernel		
@@ -360,7 +360,7 @@ seat_not_node	text-only		a detail of another refusal that no code of the crate g
 seat_not_withdrawable_by_conferrer	kernel		
 seat_opted_out	kernel		
 seat_record_ended	text-only		a detail of another refusal that no code of the crate gives
-seat_without_hop_key	transport		
+seat_without_hop_key	kernel		the relays of the Anonymous Tier are a kernel answer since the relays lane (Edge's ask): which seat is reported and whether the tier is available are rules over signed rows (CC 5.4.6)
 sender_no_receipt	kernel		
 sender_receipt_pending	kernel		
 serve_seat_owner_unannounced	kernel		

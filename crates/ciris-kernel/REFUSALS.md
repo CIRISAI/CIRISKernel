@@ -882,12 +882,14 @@ A refusal the crate serves and the text states in words only. Each row is a ques
 |---|---|---|
 | `acceptance_not_counted` | `public_rooms::Acceptance::NotCounted` | What is the Constitution's token for this refusal: The key has no occurrence on a node with a live federation-scope owner-binding (acceptance_not_counted)? |
 | `already_member` | `window::LoneReason::AlreadyMember` | What is the Constitution's token for this refusal: the person is a member in the landing's past? |
+| `anonymous` | `onion::Why::Anonymous` | What is the Constitution's token for this refusal: The node is in anonymous mode? |
 | `authority_not_reached` | `trust_rows::Unhonoured::Standing#word`, `trust_rows::Unhonoured::NotReached#word` | What is the Constitution's token for this refusal: The licence is not its authority's act in force ([NOT_AUTHORITY], [LINK_WITHDRAWN])? |
 | `cited_binding_not_held` | `seat::RootReadingWhy::CitedBindingNotHeld` | What is the Constitution's token for this refusal: a binding the acceptance cites is not held: a wait? |
 | `cohort_subkind_after_founding` | `seat::FoundingRefusal::SubkindAfterFounding#token` | What is the Constitution's token for this refusal: a later version of a community's record (scope record) states another cohort_subkind than the first version's, and concludes nothing (answer 4: who reads a room is fixed by its first version)? |
 | `cosign_missing` | `age::Refusal::CosignMissing` | What is the Constitution's token for this refusal: An act of a person under 16 has no standing guardian's co-signature? |
 | `count_not_met` | `seat::KeepsWhy::CountNotMet` | What is the Constitution's token for this refusal: the count a removal of the member takes in that room is not met? |
 | `descent_undecided` | `erasure::Reason::DescentUndecided` | What is the Constitution's token for this refusal: The family's descends_on_withdrawal cell is undecided: a withdrawal drops nothing? |
+| `device_policy` | `onion::NotNow::DevicePolicy` | What is the Constitution's token for this refusal: A phone by default, not on Wi-Fi while charging on a connection that is not metered? |
 | `digest_mismatch` | `blob::FetchFailure::DigestMismatch` | What is the Constitution's token for this refusal: The bytes arrived whole and their digest is not the one the row cites? |
 | `edge_not_an_act` | `standing::Nobody::EdgeNotAnAct` | What is the Constitution's token for this refusal: The deputy edge it names (via) is a held row that is no act? |
 | `ended` | `consent_state::NotGranted::Ended` | What is the Constitution's token for this refusal: The target ended (any party's fold is [Stance::Ended])? |
@@ -904,33 +906,45 @@ A refusal the crate serves and the text states in words only. Each row is a ques
 | `grant_count_short` | `root::Why::GrantCountShort` | What is the Constitution's token for this refusal: grant_count_short? |
 | `grant_duty_not_this_seat` | `root::Why::GrantDutyNotThisSeat` | What is the Constitution's token for this refusal: grant_duty_not_this_seat? |
 | `grant_identity_not_user` | `root::Why::GrantIdentityNotUser` | What is the Constitution's token for this refusal: grant_identity_not_user? |
+| `grant_not_federation` | `signers::ShapeRefusal::GrantNotFederation` | What is the Constitution's token for this refusal: A root's grant placed at a scope other than federation? |
 | `grant_scope_not_in_force` | `root::Why::GrantScopeNotInForce` | What is the Constitution's token for this refusal: grant_scope_not_in_force? |
 | `grant_scope_not_this_room` | `root::Why::GrantScopeNotThisRoom` | What is the Constitution's token for this refusal: grant_scope_not_this_room? |
 | `grant_unknown` | `root::Why::GrantUnknown` | What is the Constitution's token for this refusal: grant_unknown? |
+| `grant_unplaced` | `signers::ShapeRefusal::GrantUnplaced` | What is the Constitution's token for this refusal: A root's grant with no cohort_scope? |
 | `grant_voices_not_in_force` | `root::Why::GrantVoicesNotInForce` | What is the Constitution's token for this refusal: grant_voices_not_in_force? |
 | `guardian_adult_unstated` | `age::Refusal::GuardianAdultUnstated` | What is the Constitution's token for this refusal: A guardian's binding that carries no statement of the guardian's own key that it is an adult at the provider level? |
 | `halt_signer_not_in_force` | `root::Why::HaltSignerNotInForce` | What is the Constitution's token for this refusal: halt_signer_not_in_force? |
 | `halt_unknown` | `root::Why::HaltUnknown` | What is the Constitution's token for this refusal: halt_unknown? |
 | `head_not_newest` | `seat::KeepsWhy::HeadNotNewest` | What is the Constitution's token for this refusal: it does not name the newest heads in its own past (H1)? |
+| `hop_key_reused` | `onion::Why::HopKeyReused` | What is the Constitution's token for this refusal: A half of the hop key is reused? |
 | `invalid_expiry` | `window::LoneReason::InvalidExpiry` | What is the Constitution's token for this refusal: the proposal states no valid end ([seat::proposal_expiry_valid])? |
 | `kept_elsewhere` | `erasure::Reason::KeptElsewhere` | What is the Constitution's token for this refusal: Another section keeps the record (CC 2.7.10): the erasure would drop what it keeps? |
 | `landing_not_standing` | `window::LoneReason::LandingNotStanding` | What is the Constitution's token for this refusal: a landing states landed and the window does not give it? |
 | `lapsed` | `copy::Reason::Lapsed`, `trust_rows::Unhonoured::Lapsed#word` | What is the Constitution's token for this refusal: It has lapsed (not retained), the caller's reading? |
 | `licensure_instant_before_its_past` | `trust_rows::NotInForce::InstantBeforeItsPast` | What is the Constitution's token for this refusal: [INSTANT_BEFORE_PAST]: the licence states an instant earlier than a row it cites? |
 | `licensure_link_withdrawn` | `trust_rows::NotInForce::LinkWithdrawn` | What is the Constitution's token for this refusal: [LINK_WITHDRAWN]: a withdrawal the reader holds, concurrent with the licence, holds it out of force? |
+| `lineage_not_accepted` | `onion::Why::LineageNotAccepted` | What is the Constitution's token for this refusal: The owner's accepted lineage is not the one the node is bound under? |
+| `location_cell_malformed` | `signers::ShapeRefusal::LocationCellMalformed` | What is the Constitution's token for this refusal: A cell_id that is not 15 lower-case hexadecimal characters, or is no H3 cell? |
+| `location_not_subjects_own` | `signers::ShapeRefusal::LocationNotSubjectsOwn` | What is the Constitution's token for this refusal: The attester, the author and the subject of a location_proof are not one name? |
+| `location_resolution_above_bound` | `signers::ShapeRefusal::LocationResolutionAboveBound` | What is the Constitution's token for this refusal: A cell_resolution above 7 (CC 2.6.6.1): the text's hard_case:location_proof_resolution_violation? |
+| `location_resolution_absent` | `signers::ShapeRefusal::LocationResolutionAbsent` | What is the Constitution's token for this refusal: A location_proof with no cell_resolution? |
+| `location_resolution_mismatch` | `signers::ShapeRefusal::LocationResolutionMismatch` | What is the Constitution's token for this refusal: A cell_resolution that is not the resolution decoded from the cell_id (CC 3.3.3)? |
 | `membership_proposal_expiry_invalid` | `seat::Refusal::ProposalExpiryInvalid#token` | What is the Constitution's token for this refusal: the proposal states no valid end ([proposal_expiry_valid]: no expires_at, no asserted_at, an end not after it, or more than 30 days after it)? |
 | `names_binding` | `standing::Nobody::NamesBinding` | What is the Constitution's token for this refusal: It names a binding row itself? |
 | `needs_consent` | `blob::Pending::NeedsConsent` | What is the Constitution's token for this refusal: Every row that serves names the blob as its own content that goes only under a consent naming the peer ([DigestKind::Consent]): ask the consent, and ask again when it is given? |
 | `no_acceptance` | `standing::Nobody::NoAcceptance`, `window::LoneReason::NoAcceptance` | What is the Constitution's token for this refusal: It names the bundle alone? |
 | `no_adult_on_record` | `age::Refusal::NoAdultOnRecord` | What is the Constitution's token for this refusal: The asking node's person has no adult entry on record, so it signs no acceptance of a public room's seat (answer 12)? |
 | `no_consent` | `copy::Reason::NoConsent` | What is the Constitution's token for this refusal: The row has no consent grant to this peer (Q15)? |
+| `no_hop_key` | `onion::Why::NoHopKey` | What is the Constitution's token for this refusal: No hop key is carried? |
 | `no_longer_admitted` | `blob::FetchFailure::NoLongerAdmitted` | What is the Constitution's token for this refusal: The bytes arrived whole and the row no longer admits them: asked again at arrival ([arrived_for]), the kernel's receive answer is not Go (the row is withdrawn, taken down, lapsed, or no longer for thi ? |
 | `no_owner` | `seat::OwnerSplit::NoOwner` | What is the Constitution's token for this refusal: The first row (in the order given; its graph index) whose own causal past reads no owner? |
 | `no_protocol` | `seat::KeepsWhy::NoProtocol` | What is the Constitution's token for this refusal: the room's record states no protocol this count reads? |
 | `no_room` | `audience::Refusal::NoRoom`, `seat::KeepsWhy::NoRoom` | What is the Constitution's token for this refusal: A targeted row names no room? |
 | `no_root_read` | `root::Why::NoRootRead`, `seat::RootReadingWhy::NoRootRead` | What is the Constitution's token for this refusal: no_root_read? |
+| `no_route` | `onion::Why::NoRoute` | What is the Constitution's token for this refusal: No route row is in force? |
 | `no_rows` | `seat::OwnerSplit::NoRows` | What is the Constitution's token for this refusal: No rows were given? |
 | `no_takedown` | `erasure::Reason::NoTakedown` | What is the Constitution's token for this refusal: No takedown notice is in force? |
+| `no_valid_hop_key` | `onion::NotNow::NoValidHopKey` | What is the Constitution's token for this refusal: No valid hop key? |
 | `not_a_community` | `seat::KeepsWhy::NotACommunity` | What is the Constitution's token for this refusal: the room is not a community? |
 | `not_a_guardian` | `age::Refusal::NotAGuardian` | What is the Constitution's token for this refusal: The signer is not a standing guardian of the ward? |
 | `not_a_recovery` | `seat::RecoveryWhy::NotARecovery` | What is the Constitution's token for this refusal: the row is not a stalled room's recovery widening? |
@@ -946,8 +960,12 @@ A refusal the crate serves and the text states in words only. Each row is a ques
 | `not_stalled` | `seat::RecoveryWhy::NotStalled` | What is the Constitution's token for this refusal: the room's founders number more than M: it is live? |
 | `not_the_grantee` | `standing::Nobody::NotTheGrantee` | What is the Constitution's token for this refusal: An act standing directly on an acceptance (a root edge) signed by a key that is not the grant's grantee ([Role::Grantee] under the grant's role): a deputy that names the acceptance itself? |
 | `not_the_signer` | `signers::Refusal::NotTheSigner` | What is the Constitution's token for this refusal: No word of the cell admits the signer, and no delegation does? |
+| `opted_out` | `onion::Why::OptedOut`, `onion::NotNow::OptedOut` | What is the Constitution's token for this refusal: The row carries the opt-out marker? |
 | `over_ceiling` | `blob::FetchFailure::OverCeiling` | What is the Constitution's token for this refusal: A blob no row declares a size for went over the receiver's own ceiling on the octets it buffers (CC 5.3.2.11, CC 2.6.1.6)? |
+| `owner_binding_outside_family` | `signers::ShapeRefusal::OwnerBindingOutsideFamily` | What is the Constitution's token for this refusal: owner_binding under a family that is not the ownership family? |
 | `owner_in_minor_band` | `age::Refusal::OwnerInMinorBand` | What is the Constitution's token for this refusal: An owner a row on record places in a minor band counts for nothing (R15, issue #105)? |
+| `ownership_purpose_not_owner_binding` | `signers::ShapeRefusal::OwnershipPurposeNotOwnerBinding` | What is the Constitution's token for this refusal: A delegates_to of the ownership family whose purpose is not owner_binding? |
+| `ownership_row_type_not_allowed` | `signers::ShapeRefusal::OwnershipRowTypeNotAllowed` | What is the Constitution's token for this refusal: A row of the ownership family whose type its verbs do not allow? |
 | `placement_not_allowed` | `audience::Refusal::PlacementNotAllowed` | What is the Constitution's token for this refusal: The family's cell does not take this placement? |
 | `plane_not_reached` | `erasure::Reason::PlaneNotReached` | What is the Constitution's token for this refusal: A takedown reaches the bytes plane only? |
 | `proposer_gone` | `window::LoneReason::ProposerGone` | What is the Constitution's token for this refusal: the proposer's seat ended by a counted removal or a resignation in the landing's past, or a counted removal of the proposer is beside the landing at the reader that holds it? |
@@ -963,6 +981,8 @@ A refusal the crate serves and the text states in words only. Each row is a ques
 | `route_none` | `erasure::Reason::RouteNone` | What is the Constitution's token for this refusal: The family's route is none? |
 | `route_undecided` | `erasure::Reason::RouteUndecided` | What is the Constitution's token for this refusal: The family's route is undecided? |
 | `scope_unknown` | `audience::Refusal::ScopeUnknown` | What is the Constitution's token for this refusal: The row states no cohort scope the table knows? |
+| `score_no_grant_named` | `signers::ShapeRefusal::ScoreNoGrantNamed` | What is the Constitution's token for this refusal: A capacity score that names no grant in refs.also.cites (CC 3.4.5)? |
+| `score_self` | `signers::ShapeRefusal::ScoreSelf` | What is the Constitution's token for this refusal: A capacity score whose signer is one of its subjects (CC 3.4.5)? |
 | `shaped_frame_limit` | `blob::Refusal::Plane` | What is the Constitution's token for this refusal: The link's plane refuses it? |
 | `signer_is_subject` | `signers::Refusal::SignerIsSubject` | What is the Constitution's token for this refusal: The family's cell has not_subject and the signer is the subject? |
 | `stalled_recovery_needs_bundle` | `seat::RecoveryWhy::NeedsBundle` | What is the Constitution's token for this refusal: no trust root is read, so the widening is undecided (it concludes nothing)? |
@@ -979,6 +999,8 @@ A refusal the crate serves and the text states in words only. Each row is a ques
 | `too_deep` | `standing::Nobody::TooDeep` | What is the Constitution's token for this refusal: Its chain of deputy edges is longer than the deputy depth allows, by more than one hop? |
 | `too_large` | `blob::Refusal::Route`, `blob::Refusal::Plane`, `blob::FetchFailure::TooLarge` | What is the Constitution's token for this refusal: The deciding file row's route discards it, with [copy::Reason::as_str]'s word? |
 | `two_owners` | `seat::OwnerSplit::Two`, `standing::Nobody::TwoOwners` | What is the Constitution's token for this refusal: The first two distinct owners met, in the order of the rows given: a count spanning an owner change? |
+| `unannounced` | `onion::Why::Unannounced` | What is the Constitution's token for this refusal: The route row in force is not announced? |
+| `unowned` | `onion::Why::Unowned` | What is the Constitution's token for this refusal: No one owner is bound to the node? |
 | `unplaced` | `copy::Reason::Unplaced` | What is the Constitution's token for this refusal: The row has no placement: the family or scope is unknown or undecided; the word is [audience::Refusal::as_str] or undecided? |
 | `wait_tree_blob` | `blob::Pending::TreeBlob` | What is the Constitution's token for this refusal: The bytes are an installer's own (or a chunk of them) and the size its tree blob's entry states is not known: the tree blob is not held and checked yet (CC 3.1.2.1)? |
 | `ward_statement_missing` | `age::Refusal::WardStatementMissing` | What is the Constitution's token for this refusal: A first guardian's binding that carries no statement of the ward's own key that it is placed in a minor band? |

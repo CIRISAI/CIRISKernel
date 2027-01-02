@@ -81,3 +81,12 @@ seat::RecoveryWhy	name-owed		CC 3.2 states the reasons a recovery widening does 
 seat::RootReadingWhy	name-owed		CC 3.1.2.1 and 4.2.1 state the reasons a root grant does not seat in words; no token
 trust_rows::NotInForce	name-owed		CC 4.4.3.34 states that a licence stated before its past, or whose link is withdrawn, is not honoured, in words; no token (CC 2.4.1.3 names the other two)
 seat::KeepsWhy	name-owed		CC 3.1.3.2 and 4.5.13 state when a keeps row does not count in words; two of its tokens (`community_locked`, `keeps_cites_no_end`) are the text's, the rest are the crate's own words for the places the function said no without a token
+erasure::Again	vocab		the answer of `offered_again` for a dropped row offered again (CC 3.1.3.4, CC 4.5.3): keep, keep without its bytes, drop: an answer, not a refusal
+blob::NotOwed	vocab		why a node owes no pull for a held file row's bytes (CC 3.1.3.3): a state of the node's own duty, not a refusal of a row
+blob::ReportState	vocab		the state a custody report names (CC 3.1.3.3): `here` is a state, not a refusal
+link::Ground	vocab		what shows a person's address to another (CC 5.4.6, "Who may be shown an address"): the ground of a yes, not a refusal
+link::Want	vocab		the row a dial still waits for (CC 2.6.8): a wait names its row, not a refusal
+onion::Exit	vocab		what the exit of a route may hand the store (CC 5.4.6): an answer, not a refusal
+onion::Why	name-owed		CC 5.4.6 states in words which node is a relay for a period (owner-bound, announced, with a hop key, not opted out); only `seat_without_hop_key` is a token
+onion::NotNow	name-owed		CC 5.4.6 states in words when a placed relay does not relay now (its owner's device policy, no valid hop key, opted out); no token
+signers::ShapeRefusal	name-owed		CC 3.3.3, CC 2.4.1.2 and CC 3.1.1 state the shape of a location proof, a capacity score and an ownership row in words; only `hard_case:location_proof_resolution_violation` is a token, and hosts serve `edition2_payload_invalid` for the rest today
