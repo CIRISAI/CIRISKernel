@@ -1859,8 +1859,10 @@ plant "single act: an officer's act is not read" src/seat.rs '    Some(if kd == 
         "officer"' '    Some(if kd == CommunityKind::Affiliation {
         return None'
 plant "single act: a family's admission that landed after its window is not read" src/seat.rs 'if says.as_ref() != "landed" || !family {' 'if true || says.as_ref() != "landed" || !family {'
-plant "single act: a key's own revocation that does not reach the row is not read" src/seat.rs '    !revoked_unreached && unreached_evictions(c, law, spec, at, k, &own).into_iter().all(kept)' '    let _ = revoked_unreached;
-    unreached_evictions(c, law, spec, at, k, &own).into_iter().all(kept)'
+plant "single act: a key's own revocation that does not reach the row is not read" src/seat.rs '    !all.is_empty() && !revoked_unreached && act_signs_in(c, law, spec, at, k, false, kept) == all' '    let _ = revoked_unreached;
+    !all.is_empty() && act_signs_in(c, law, spec, at, k, false, kept) == all'
+plant "single act: the ends of the key are not read" src/seat.rs '    !all.is_empty() && !revoked_unreached && act_signs_in(c, law, spec, at, k, false, kept) == all' '    !all.is_empty() && !revoked_unreached'
+plant "single act: an end the reader kept takes the authority all the same" src/seat.rs '    !all.is_empty() && !revoked_unreached && act_signs_in(c, law, spec, at, k, false, kept) == all' '    !all.is_empty() && !revoked_unreached && act_signs_in(c, law, spec, at, k, false, &|_| false) == all'
 # a withdrawal goes where its target went (#181; check_removal_audience.py's plants)
 plant "withdrawal: what its target names is not read" src/audience.rs '    for r in rows.iter().copied().filter(|r| r.is_withdrawal()) {' '    for r in rows.iter().copied().filter(|r| r.is_withdrawal() && false) {'
 plant "withdrawal: every key it names is allowed" src/audience.rs '            .flat_map(|t| t.named().iter().cloned())' '            .flat_map(|_| r.named().iter().cloned())'
@@ -2258,7 +2260,7 @@ plant "seat: a landing of any window is a landed window" src/seat.rs '          
                 return None;'
 plant "window: the day is always read as passed" src/window.rs '&|l, r| l.spans_window(r), law, spec, cut_counts)' '&|_, _| Some(true), law, spec, cut_counts)'
 plant "window: a landing the adapter cannot time is read as passed" src/window.rs 'table_outcome(&x, WindowRow::target_key(p), &seen, &[], false) != "landed"' 'true'
-plant "seat: a later occurrence seats the key again for the rows that have it (CC 2.6.1.7)" src/seat.rs '!end_reaches(c, e.0, at) && !reseated_before(c, law, spec, e, at, k))' '!end_reaches(c, e.0, at))'
+plant "seat: a later occurrence seats the key again for the rows that have it (CC 2.6.1.7)" src/seat.rs '!end_reaches(c, e.0, at) && !reseated_before(c, law, spec, e, at, k) && !kept(e.0))' '!end_reaches(c, e.0, at) && !kept(e.0))'
 plant "window: a voice's lone-path window concludes by self" src/window.rs '            for f in [&mut w.counted, &mut w.concluder] {
                 if f == "self" {' '            for f in [&mut w.counted, &mut w.concluder] {
                 if false {'
@@ -2735,7 +2737,7 @@ plant "device list: a change is built on every row in its past" src/seat.rs 'g.r
 plant "device list: a change beside the head named bars one that has seen it" src/seat.rs '(!list || heads.iter().any(|&h| p.past(h, q.id())))' '(!list || true)'
 plant "window: a removal in force only through a landing silences the answer to it" src/window.rs '!on.contains(x) && ks.contains' 'ks.contains'
 plant "acts by person: any withdrawal of an acceptance ends it" src/seat.rs 'wd_of(row.id()).iter().any(|w| sg(w).contains(k))' '{ let _ = k; !wd_of(row.id()).is_empty() }'
-plant "R3a: a removal that does not name an acceptance takes the seat (by the key)" src/seat.rs '    let removed = if room_acceptance(c, law, at) { eviction_seen } else { eviction_unreached };' '    let removed = if false && room_acceptance(c, law, at) { eviction_seen } else { eviction_unreached };'
+plant "R3a: a removal that does not name an acceptance takes the seat (by the key)" src/seat.rs '    let accepting = room_acceptance(c, law, at);' '    let accepting = false && room_acceptance(c, law, at);'
 plant "R3a: an acceptance that has the removal in its past seats" src/seat.rs '    evictions_from(c, law, spec, k, lists)
         .iter()
         .any(|e| c.g.in_past(e.0, at) && !reseated_before(c, law, spec, e, at, k))' '    let _ = (law, spec, at, k, lists, &c.g);
