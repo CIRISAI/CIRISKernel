@@ -102,7 +102,7 @@ shard_set models_a \
   tla rchange keyview key_end trustrows election roomkey selfline winrows lean elnow devlinks two fold \
   epoch root keeps polspec cosignend rkvec tassent rootdescent targets retain nextnames keyplane \
   m_admission m_blind m_blob m_claims m_commit m_config m_consent_state m_copy m_erasure \
-  meshconfig publicrooms publicdoor agebands
+  meshconfig publicrooms publicdoor agebands reftokens
 # (0.20.0 adds meshconfig, publicrooms and agebands here; agebands took about 4 min on the build box, the others are short.)
 # models_b: the old steps took 2637 s on the runner (44 min); the 8 m_* steps are new: on the build box they took 38 s
 # (family_lone_admit), 32 s (key_grant) and under 8 s each for the rest; not yet timed on the runner.
@@ -290,6 +290,7 @@ step "kernel_vectors (the neutral cases, #224)" kvectors python3 -I tools/kernel
 step "claims table (data/claims.tsv)"     claims    python3 -I tools/claims_table.py --check
 step "ties table (data/ties.tsv)"         ties      python3 -I tools/ties_table.py --check
 step "parent paths (data/parent_paths.tsv)" parents python3 -I tools/parent_paths.py --check
+step "refusal tokens (evidence/refusal_tokens.tsv)" reftokens python3 -I tools/refusal_tokens.py --check
 # Model checks that existed in models/causal_kernel/ but no step ran (added to the run 2026-12-31). Their run times are not
 # known yet: the shard table says where each runs, and the times are to be read from the first run and written there.
 step "check_admission (not run before)"  m_admission python3 -I models/causal_kernel/check_admission.py
