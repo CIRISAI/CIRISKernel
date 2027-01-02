@@ -25,8 +25,11 @@ A2 = KP.add("a2", "S", "k2", ("k1",), ("S",))
 VC = KP.voice_in("vC", ["k1", "c1"], "C")
 VD = KP.voice_in("vD", ["k1", "d1"], "D")
 AT = lambda *n: KP.at(n)
-WORLD_A = [S, A2] + VC
-WORLD_B = VC + VD
+# the two rooms are private rooms of their own, founded by a key of no list here (a voice's `room` names a row, as a room is one)
+RC = ST.found("C", "z1", ("z1",), {}, membership="private")
+RD = ST.found("D", "z1", ("z1",), {}, membership="private")
+WORLD_A = [S, A2, RC, RD] + VC
+WORLD_B = [RC, RD] + VC + VD
 READ_A = AT("a2", "vC+1")
 READ_B = AT("vC+1", "vD+1")
 
@@ -111,7 +114,7 @@ AGENTS = lambda node: ["ag1"] if node == "n1" else []               # n1 serves 
 RECIPIENTS = [
     ("a private room: the room keys of the voices placed in it; the self's device and every other list left out", [GP2] + SELF + TSELF + VP, "g", {},
      ["m1", "m1b", "m2", "m2b"]),
-    ("an ordinary room: the keys of the identities' own lists; a voice's key of another room left out", [GH] + SELF + TSELF + VH, "h", {},
+    ("an ordinary room: the keys of the identities' own lists; a voice's key of another room left out", [GH, GP2] + SELF + TSELF + VH, "h", {},
      ["m1", "m2", "s2", "t2"]),
     ("an ordinary room, nodes of the identity's key: the node whose owner's allow list does not name the room is left out", [GH] + SELF + TSELF + [B1, B2], "h",
      {"allows": ALLOWS, "agents_on": AGENTS}, ["m1", "m2", "n1", "s2", "t2"]),
