@@ -2435,7 +2435,10 @@ pub enum VouchDoor<I> {
 
 /// **The door of a leaf** (A67): whether the presented vouch is in force for a leaf of `room`, or the FIRST refusal, in the order [`VouchRefusal`] holds. Every way the vouch
 /// is refused is read and the first in the order is answered; the ways it is not in force are the one reading [`leaf_vouch_live`] and [`members_at`] use (so a vouch is live
-/// exactly where it has none). `stop`: the instant at which 0x004D stops, where the release states one. The reference is `mls_door.vouch_door`.
+/// exactly where it has none). `stop`: the instant at which 0x004D stops, where the release states one. `max_term`: `leaf_vouch_max_secs` (2,592,000 s) in the unit of the
+/// host's instants, or `None` to read no bound: a vouch whose `valid_until - valid_from` is over it is refused `leaf_vouch_presentation_invalid`, the first of the leaf's
+/// refusals, read from the row alone (derived by the Constitution's session, 2027-01-02, CIRISConstitution#338; the steward may overturn it, #328). The reference is
+/// `mls_door.vouch_door`.
 #[allow(clippy::too_many_arguments)]
 pub fn vouch_door<R, S>(
     c: &Concluded<'_, R>,
@@ -2446,6 +2449,7 @@ pub fn vouch_door<R, S>(
     presented: &Presented<'_, R::Id>,
     at: At<'_, R::Id, <R as KeyEndRow>::T>,
     stop: Option<<R as KeyEndRow>::T>,
+    max_term: Option<<R as KeyEndRow>::T>,
 ) -> VouchDoor<R::Id>
 where
     R: LeafVouchRow + Dated<Instant = <R as KeyEndRow>::T>,
@@ -2464,6 +2468,11 @@ where
             let r = c.g.row(v);
             if !matches!(r.vouch_suite(), Some(SUITE_CLASSICAL | SUITE_COMPOSITE)) {
                 why.insert(VouchRefusal::PresentationInvalid);
+            }
+            if let (Some(m), Some(f), Some(u)) = (max_term, r.vouch_from(), r.vouch_until()) {
+                if u > f && u - f > m {
+                    why.insert(VouchRefusal::PresentationInvalid);
+                }
             }
             // the vouches of the vouch's own room: a later one of the device replaces it
             let same_room: Vec<usize> = c
@@ -2521,35 +2530,45 @@ where
     }
 }
 
-/// The refusals of a Commit message. The text gives no token for them: the names are the crate's own, owed by the text (`REFUSALS.md`), and `Ord` is the order they are read in.
+/// The checks of a Commit message that a member makes, and the names the kernel gives for the reports. The text gives no token for them, and none is a refusal at a
+/// door: the row is admitted, since only a member can read `message`; the member does not apply it, and for that member the Commit does not stand, with no token
+/// (derived by the Constitution's session, 2027-01-02, CIRISConstitution#338; the steward may overturn it, #328). The names are the kernel's own, owed by the text
+/// (`REFUSALS.md`), and `Ord` is the order the text states the checks in: the message against its row (group id, suite, tree, sender), then the leaf's door, then the Adds.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum CommitRefusal {
-    /// `mls_commit_external`: an external Commit ("No family carries a GroupInfo, so no member rejoins by an external commit").
-    External,
     /// `mls_commit_group_not_the_rows`: the group id inside the message is not the id the row derives.
     GroupNotTheRows,
     /// `mls_commit_suite_not_the_rows`: the suite of the message is not the row's `mls.suite`.
     SuiteNotTheRows,
+    /// `mls_commit_tree_not_the_rows`: the tree of the message is not the row's.
+    TreeNotTheRows,
+    /// `mls_commit_external`: the sender is no leaf of the tree, an external Commit ("No family carries a GroupInfo, so no member rejoins by an external commit"): the
+    /// sender check.
+    External,
+    /// The leaf's door refuses a leaf the Commit carries: the [`VouchRefusal`] the host was answered by [`vouch_door`], under its own token.
+    Leaf(VouchRefusal),
     /// `mls_commit_add_not_cited`: an Add's KeyPackage is not byte for byte one the Commit cites.
     AddNotCited,
 }
 
 impl CommitRefusal {
-    /// The crate's own name of the refusal.
+    /// The name of the report.
     pub fn as_str(self) -> &'static str {
         match self {
-            CommitRefusal::External => "mls_commit_external",
             CommitRefusal::GroupNotTheRows => "mls_commit_group_not_the_rows",
             CommitRefusal::SuiteNotTheRows => "mls_commit_suite_not_the_rows",
+            CommitRefusal::TreeNotTheRows => "mls_commit_tree_not_the_rows",
+            CommitRefusal::External => "mls_commit_external",
+            CommitRefusal::Leaf(v) => v.as_str(),
             CommitRefusal::AddNotCited => "mls_commit_add_not_cited",
         }
     }
 }
 
-/// What the host states of a Commit message (or, for the group id, of a Welcome): four byte comparisons.
+/// What the host states of a Commit message (or, for the group id, of a Welcome): byte comparisons, and the answer of the leaf's door.
 #[derive(Clone, Copy, Debug)]
 pub struct MessageFacts {
-    /// It is an external Commit.
+    /// It is an external Commit: its sender is no leaf of the tree.
     pub external: bool,
     /// The group id inside the message is the id the row derives (its room, `mls.gen` and `call`).
     pub group_is_rows: bool,
@@ -2557,19 +2576,44 @@ pub struct MessageFacts {
     pub suite_is_rows: bool,
     /// Every Add's KeyPackage is byte for byte one the Commit cites.
     pub adds_cited: bool,
+    /// The tree of the message is the tree the row states. A host that states no such fact passes `true` ([`MessageFacts::passing`]): it reads no refusal of the tree.
+    pub tree_is_rows: bool,
+    /// The refusal [`vouch_door`] answered for a leaf the Commit carries (the first it names), or `None` where the door reads each. A host that asks none passes `None`.
+    pub leaf: Option<VouchRefusal>,
 }
 
-/// **The door of a Commit message** (D01, D02, D04, D42): `Ok` where none of the four refuses, or the first refusal in the order external, group, suite, Add. The reference is
-/// `mls_door.commit_door`.
-pub fn commit_door(f: &MessageFacts) -> Result<(), CommitRefusal> {
-    if f.external {
-        return Err(CommitRefusal::External);
+impl MessageFacts {
+    /// Facts under which no check refuses: the base of `MessageFacts { external: true, ..MessageFacts::passing() }`.
+    pub const fn passing() -> Self {
+        MessageFacts {
+            external: false,
+            group_is_rows: true,
+            suite_is_rows: true,
+            adds_cited: true,
+            tree_is_rows: true,
+            leaf: None,
+        }
     }
+}
+
+/// **The checks of a Commit message** (D01, D02, D04, D42): `Ok` where none of them refuses, or the first in the order the text states them: the message against its row
+/// (group id, suite, tree, sender), then the leaf's door, then the Adds. An `Err` is no refusal at a door: the member does not apply the Commit, and for that member it does
+/// not stand. The reference is `mls_door.commit_door`.
+pub fn commit_door(f: &MessageFacts) -> Result<(), CommitRefusal> {
     if !f.group_is_rows {
         return Err(CommitRefusal::GroupNotTheRows);
     }
     if !f.suite_is_rows {
         return Err(CommitRefusal::SuiteNotTheRows);
+    }
+    if !f.tree_is_rows {
+        return Err(CommitRefusal::TreeNotTheRows);
+    }
+    if f.external {
+        return Err(CommitRefusal::External);
+    }
+    if let Some(v) = f.leaf {
+        return Err(CommitRefusal::Leaf(v));
     }
     if !f.adds_cited {
         return Err(CommitRefusal::AddNotCited);

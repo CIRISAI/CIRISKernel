@@ -109,7 +109,7 @@ DEAL_CASES = [
      {"period": 7, "layers": [["a"], ["b"], ["c"]], "withheld": []}),
     ("deal: a relay not placed is not dealt", [rl("a1", 1), rl("a2", 2, placed=False)],
      {"period": 7, "layers": [["a1"], [], []], "withheld": []}),
-    ("deal: two relays of one owner: the lower rank stays (as built, Q3)", [rl("a1", 3, "p"), rl("a2", 1, "p"), rl("a3", 2)],
+    ("deal: two relays of one owner: the lower rank stays (derived by the Constitution's session)", [rl("a1", 3, "p"), rl("a2", 1, "p"), rl("a3", 2)],
      {"period": 7, "layers": [["a2"], ["a3"], []], "withheld": ["a1"]}),
     ("deal: the rule reaches across layers: three relays of one owner, one stays", [rl("a1", 1, "p"), rl("a2", 2, "p"), rl("a3", 3, "p"), rl("b1", 4)],
      {"period": 7, "layers": [["a1"], ["b1"], []], "withheld": ["a2", "a3"]}),
@@ -126,6 +126,27 @@ for _n, _rows, _want in DEAL_CASES:
             break
         case(_n + ("" if _i == 0 else " (order %d)" % _i), "deal", [7, list(_perm)], _want)
 
+# ---- the period, and the ranks a host states (RELAYS.md R9): the host hashes; the scene carries ranks made that way
+case("period: the instant 0 is period 0", "period_of", [0], 0)
+case("period: the last second of the first hour is period 0", "period_of", [3599], 0)
+case("period: 3,600 s is period 1", "period_of", [3600], 1)
+case("period: a later instant", "period_of", [1798848000], 499680)
+# SHA-256 over the 25 bytes of the tag, the key id as UTF-8, the period as eight bytes big-endian; the first eight bytes, as a number
+RANK_VECTORS = [("n1", 7, 0x044737B0319A6BB6), ("n2", 7, 0x01CFFF60E4CE0086), ("n3", 7, 0x944069AB849221DD),
+                ("n4", 7, 0x2DD461046B683A9E), ("n5", 7, 0xBDFCE09697D53070), ("n6", 7, 0x02C90ED0D75DE0AA)]
+HROWS = [rl(k, R.rank(k, p)) for k, p, _r in RANK_VECTORS]
+for _i, _perm in enumerate(itertools.permutations(HROWS)):
+    if _i >= 12:
+        break
+    case("deal: relays ranked by the hash of tag, key and period" + ("" if _i == 0 else " (order %d)" % _i), "deal", [7, list(_perm)],
+         {"period": 7, "layers": [["n2", "n4"], ["n3", "n6"], ["n1", "n5"]], "withheld": []})
+# two relays of one owner take turns by period: the lower rank of the period stays
+for _p, _keep, _out in ((7, "r1", "r2"), (10, "r2", "r1")):
+    _rows = [rl(k, R.rank(k, _p), "own") for k in ("r1", "r2")]
+    for _i, _perm in enumerate(itertools.permutations(_rows)):
+        case("deal: two relays of one owner take turns by period (period %d keeps %s)%s" % (_p, _keep, "" if _i == 0 else " (order 1)"), "deal",
+             [_p, list(_perm)], {"period": _p, "layers": [[_keep], [], []], "withheld": [_out]})
+
 D = {"period": 7, "layers": [["a1", "a2", "a3", "a4"], ["b1", "b2", "b3"], ["c1", "c2", "c3"]], "withheld": []}
 D_THIN = {"period": 7, "layers": [["a1", "a2", "a3"], ["b1", "b2"], ["c1", "c2", "c3"]], "withheld": []}
 ALL = ["a1", "a2", "a3", "a4", "b1", "b2", "b3", "c1", "c2", "c3"]
@@ -134,6 +155,8 @@ case("walk: the dealt relays that answer, each layer", "walk", [D, "me", ALL, AL
 case("walk: never the sender itself", "walk", [D, "a2", ALL, ALL], [["a1", "a3", "a4"], ["b1", "b2", "b3"], ["c1", "c2", "c3"]])
 case("walk: a relay that does not answer is left out", "walk", [D, "me", ALL, ["a1", "a2", "b1", "c1"]], [["a1", "a2"], ["b1"], ["c1"]])
 case("walk: an owner not aged is left out", "walk", [D, "me", ["a1", "b1", "c1"], ALL], [["a1"], ["b1"], ["c1"]])
+case("walk: with every owner stated as aged (no least age exists), no relay is left out for age", "walk", [D, "me", ALL, ALL],
+     [["a1", "a2", "a3", "a4"], ["b1", "b2", "b3"], ["c1", "c2", "c3"]])
 case("walk: a relay not dealt is never a candidate, though it answers", "walk", [D, "me", ALL + ["z9"], ALL + ["z9"]],
      [["a1", "a2", "a3", "a4"], ["b1", "b2", "b3"], ["c1", "c2", "c3"]])
 # ---- the guard
@@ -188,12 +211,12 @@ PLANTS = [
     "seat_no_key_unreported", "seat_one_report", "seat_skips_hop_key", "seat_reads_setting", "phone_always", "phone_battery_ok", "phone_metered_ok",
     "owner_repeat_ignored", "owner_higher", "owner_none_kept", "all_layer_zero", "rank_reversed", "sender_kept", "age_ignored", "answering_ignored", "guard_sender", "guard_in_room", "no_last_resort",
     "cover_guard_kept", "floor_two", "liveness_first", "liveness_ignored", "type_ignored", "transit_any_row", "pseudonym_allowed",
-    "route_no_seat_ok", "cover_stores",
+    "route_no_seat_ok", "cover_stores", "period_secs_off", "tag_dropped", "period_little_endian",
 ]
 
 
 def answers():
-    return [R.__dict__[fn](*args) for _n, fn, args, _w in CASES]
+    return [R.__dict__[fn](*args) for _n, fn, args, _w in CASES] + [R.rank(k, p) for k, p, _r in RANK_VECTORS]
 
 
 def problems():
@@ -203,6 +226,11 @@ def problems():
         got = R.__dict__[fn](*args)
         if got != want:
             bad.append("%s: model %r, want %r" % (n, got, want))
+    for k, p, want in RANK_VECTORS:
+        if R.rank(k, p) != want:
+            bad.append("rank of %s for period %d: model %#x, want %#x" % (k, p, R.rank(k, p), want))
+    if len(R.LAYER_DEAL_TAG) != 25:
+        bad.append("the tag is not 25 bytes")
     return bad
 
 

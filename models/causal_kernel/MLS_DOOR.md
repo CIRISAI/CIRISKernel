@@ -11,8 +11,9 @@ function each (`mls._refusals`, `mls._asks`, `mls._ask_answered`, `mls.leaves_be
 The kernel reads no MLS bytes and compares none. The host states, as facts:
 - of a presented vouch: that its presentation is well formed (the array's length 1, 8 or 32, the leaf key's width under the suite, one entry disclosed, and the leaf key not the signer's), and
   that the leaf key the LeafNode carries is the entry's (`leaf_is_entry`);
-- of a Commit message or a Welcome: that it is an external Commit; that the group id inside it is the id the row derives; that its suite is the row's; that each Add's KeyPackage is byte
-  for byte one the Commit cites;
+- of a Commit message or a Welcome: that the group id inside it is the id the row derives; that its suite is the row's; that its tree is the row's (a host that states no such fact
+  states it true, and no refusal of the tree is read); that it is an external Commit (its sender is no leaf of the tree); the answer of the leaf's door for the leaf it carries
+  (none, where the door reads each); that each Add's KeyPackage is byte for byte one the Commit cites;
 - of a device: the Commits it applied; that it holds its seat; that its host asks to be added again; that it cannot follow its group's line; the leaves of the tree it holds.
 The signature checks stay the host's (whether a vouch is signed by the member's device key; whether a Welcome opens).
 
@@ -21,7 +22,8 @@ A presented vouch, a room, a leaf: the vouch read, or the FIRST refusal in the o
 only where they are in its causal past.
 - **D1** The refusals, in this order: `leaf_vouch_presentation_invalid`, `leaf_vouch_absent`, `leaf_vouch_ended`, `leaf_vouch_other_room`, `leaf_vouch_other_leaf`,
   `leaf_vouch_not_by_member`, `leaf_vouch_suite_retired`. The first six are the text's order; the stop is named last here (see Asked).
-- **D2 Presentation.** The host's fact, and a vouch row that states a `suite` other than 77 or 61517.
+- **D2 Presentation.** The host's fact; a vouch row that states a `suite` other than 77 or 61517; and a vouch whose term is over the bound (`valid_until - valid_from` over
+  `leaf_vouch_max_secs`, 2,592,000 s, read from the row alone; a term of exactly the bound stands). It is the first of the leaf's refusals (see Asked 8).
 - **D3 Absent.** The vouch is not held, or is no vouch; or it states no `valid_from` or no `valid_until`; or the instant is before `valid_from`.
 - **D4 Ended.** Its term is over at the instant (`valid_until <= t`); its device key is revoked or evicted; its signer withdrew it; a later vouch of the device replaces it; or its
   member is not seated (the removal or resignation of the member ends the leaf). At a Commit, only ends in the Commit's causal past count.
@@ -32,9 +34,12 @@ only where they are in its causal past.
 All seven are read, and the first in the order is answered; one reading (`mls._refusals`) serves the door and the leaf's liveness, so a vouch is live exactly where it has no refusal.
 
 ## commit_door (D01, D02, D04, D42)
-Four facts of a Commit message (or, for the group id, of a Welcome): external; group id not the row's; suite not the row's; an Add not cited. Ok, or the first refusal. The text gives no
-token: the crate's own names are `mls_commit_external`, `mls_commit_group_not_the_rows`, `mls_commit_suite_not_the_rows`, `mls_commit_add_not_cited`, listed in `evidence/crate_own_tokens.tsv` as
-owed by the text. The order (external, group, suite, Add) is the crate's (see Asked).
+The facts of a Commit message (or, for the group id, of a Welcome): group id not the row's; suite not the row's; tree not the row's; external (the sender is no leaf: the sender check); the
+leaf's door refuses a leaf it carries; an Add not cited. Ok, or the first in the order the text states the checks: the message against its row (group id, suite, tree, sender), then the
+leaf's door (`leaf_vouch_presentation_invalid`, then the five), then the Adds. None of them has a token and none is a refusal at a door: the row is admitted, since only a member can
+read `message`, and the member does not apply it. For that member the Commit does not stand. The kernel's own names are `mls_commit_group_not_the_rows`, `mls_commit_suite_not_the_rows`,
+`mls_commit_tree_not_the_rows`, `mls_commit_external` and `mls_commit_add_not_cited`, listed in `evidence/crate_own_tokens.tsv` as owed by the text; a leaf's refusal is reported under
+its own token (see Asked 5).
 
 ## device_duty (D22, D23, D24, D27)
 A device's starts (`welcome_starts`, read with the ends of the senders' leaves) and what it holds; a list of duties, none where nothing is asked.
@@ -92,7 +97,11 @@ A device about to make a Commit, naming the roster heads `heads` and the rows `n
 2. **The line.** "CC 5.1 says a device asks where 'it cannot follow its group's line'. Which rows does a device read to know it cannot, and is it the case that a listed Commit names in `refs.further_prev` a Commit the device applied and in `refs.prev` one it did not, and the device cannot apply that line itself (EDGE_PATH.md line D27)?" The kernel takes it as the host's fact `cannot_follow`.
 3. **The stop against the five.** "CC 5.1 names the five refusals in order and names `leaf_vouch_suite_retired` under the stop. Is a vouch for a 0x004D leaf that ends after the stop refused `leaf_vouch_suite_retired` before or after the five, when more than one holds?" Built: after.
 4. **A member who is not seated.** "Which of the five refusals is a leaf whose vouch's member is no longer seated in the room (removed, or resigned), where the vouch's own term runs on?" Built: `leaf_vouch_ended`.
-5. **The Commit refusals.** "CC 5.1 states four checks of a Commit message (an external Commit; the group id inside `message`; its suite; each Add's KeyPackage) and gives no token for a refusal. Which tokens, and in which order?" Built with the crate's own names, in the order external, group, suite, Add.
+5. **The Commit refusals.** Derived by the Constitution's session, 2027-01-02, CIRISConstitution#338; the steward may overturn it (#328). None of the three checks (an external Commit; the
+   group id inside `message`; an Add's KeyPackage) has a token, and none is a refusal at a door: the row is admitted, and the member does not apply it, so that for that member the Commit
+   does not stand, with no token. The text gives no order between these checks and the six leaf-vouch names, and the outcome is the same in any order; where the kernel reports one reason it
+   takes the order the text states them in: the checks of `message` against its row (group id, suite, tree, sender), then the leaf's door, then the Adds. An external Commit is one whose
+   sender is no leaf, and it fails the sender check. Names for the reasons are the kernel's own until the text has them.
 6. **A fresh KeyPackage and the window.** "CC 5.1 says a committer that holds the withdrawal and no fresh KeyPackage of the device removes the leaf only. Is a KeyPackage fresh where it is held, served and states the Commit's suite, and is there a wait for one (Edge states a coalescing window)?" Built: held, served, of the suite, no wait.
 7. **More than one withdrawal answered.** "A withdrawal is answered where a Commit, Welcome or KeyPackage row the reader signed has it in its causal past. Is a KeyPackage row a device places BEFORE its withdrawal (as 'a fresh vouch and a fresh KeyPackage, then the withdrawal' orders them) the same as one placed after, when it is read?" Built as the text reads: only a row that has the withdrawal in its causal past answers.
 
@@ -100,6 +109,9 @@ A device about to make a Commit, naming the roster heads `heads` and the rows `n
 Each is in `mls_door.MUT` (listed there), and `check_mls_door.py` fails on each.
 
 ## Cases
-`check_mls_door.py`: 64 cases over the room of `check_mls_ended.py`, each in both arrival orders: the seven refusals one by one and in every pair of the order; a vouch at a Commit; the four facts of a Commit
-message and their order; a device's start that goes, waits, holds and asks; a committer with nothing to do, with a member removed, with a withdrawal (with and without a KeyPackage, spent and answered), and with its own
+`check_mls_door.py`: 74 cases over the room of `check_mls_ended.py`, each in both arrival orders: the seven refusals one by one and in every pair of the order; a vouch at a Commit; the facts of a Commit
+message and their order (group id, suite, tree, sender, the leaf's door, the Adds); a term over the bound; a device's start that goes, waits, holds and asks; a committer with nothing to do, with a member removed, with a withdrawal (with and without a KeyPackage, spent and answered), and with its own
 leaf lapsed, withdrawn and in force.
+8. **A term over 30 days.** Derived by the Constitution's session, 2027-01-02, CIRISConstitution#338; the steward may overturn it (#328). The text names no token for a vouch whose term is
+   over `leaf_vouch_max_secs`. The bound is read from the row alone (`valid_from`, `valid_until`), at the door where the row is admitted, and the text's one name for a vouch that is wrongly
+   made is `leaf_vouch_presentation_invalid`, so that is the name taken: such a vouch is refused under it, first among the leaf's refusals. A name of its own is owed.
