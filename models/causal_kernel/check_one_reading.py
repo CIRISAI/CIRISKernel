@@ -41,6 +41,43 @@ WITHOUT = {
 }
 
 
+# WHICH KEYS ARE A PERSON'S, FOR A READER (READER_KEYS.md): a function that maps a key to the person's keys for a reader's own surface says the reader (`reader=`, or in its place), or is
+# listed here with its reason. Up to 0.22.0 none said: every reader read the lists as the rows alone give them, and a caller that states no reader still does (the answer of today)
+READER = {"person_keys": ("reader", 3), "persons_over": ("reader", 1)}
+# (file, calling function): why it states no reader
+READER_UNSTATED = {
+    ("mls.py", "_refusals"): "the keys a room's own places name: the room's lists, as the rows give them",
+    ("mls.py", "members_at"): "the keys a room's own places name: the room's lists, as the rows give them",
+    ("mls_door.py", "committer_duty"): "a device of a person in the door's own past: the lists, as the rows give them",
+    ("quarantine.py", "group_of"): "the audience of a marker: the lists, as the rows give them",
+    ("refused_peer.py", "admission_peers"): "who a refusal is owed to: delivery, read over every list ever held",
+    ("refused_peer.py", "devices_of"): "who a refusal is owed to: delivery",
+    ("refused_peer.py", "n_keys"): "who a refusal is owed to: delivery",
+    ("refused_peer_gather.py", "unreadable_wait"): "who a refusal is owed to: delivery",
+    ("seat.py", "keys_standing"): "the keys a person's count stands on: a count reads the lists one way for every reader of the room, and the Constitution has not said whose acknowledgements (READER_KEYS.md, Asked)",
+    ("seat.py", "linked_keys"): "who a node's key belongs to: the links a key ever had",
+    ("seat.py", "person_keys_ever"): "delivery only: every key ever seated",
+    ("seat.py", "room_key_recipients"): "who is given a room's key: the room's own place, a count of the room (READER_KEYS.md, Asked)",
+}
+
+
+def reader_calls(path):
+    tree = ast.parse(open(path).read())
+    stack, out = [], []
+
+    def walk(n):
+        named = isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))
+        if named: stack.append(n.name)
+        if isinstance(n, ast.Call):
+            f = n.func
+            name = f.id if isinstance(f, ast.Name) else f.attr if isinstance(f, ast.Attribute) else None
+            if name in READER: out.append((name, stack[0] if stack else "<module>", n))
+        for c in ast.iter_child_nodes(n): walk(c)
+        if named: stack.pop()
+    walk(tree)
+    return out
+
+
 def calls(path):
     tree = ast.parse(open(path).read())
     stack = []
@@ -216,8 +253,19 @@ def main():
             if (f, fn) in WITHOUT: seen.add((f, fn)); continue
             bad.append("%s:%d %s calls %s and names no room" % (f, c.lineno, fn, name))
     for k in sorted(set(WITHOUT) - seen): bad.append("%s %s is on the list and makes no such call" % k)
+    rseen, rn = set(), 0
+    for f in FILES + ("mls_door.py", "quarantine.py", "refused_peer.py", "refused_peer_gather.py"):
+        p = os.path.join(HERE, f)
+        if not os.path.exists(p): continue
+        for name, fn, c in reader_calls(p):
+            rn += 1
+            kw, pos = READER[name]
+            if len(c.args) > pos or any(k.arg == kw for k in c.keywords): continue
+            if (f, fn) in READER_UNSTATED: rseen.add((f, fn)); continue
+            bad.append("%s:%d %s calls %s and states no reader" % (f, c.lineno, fn, name))
+    for k in sorted(set(READER_UNSTATED) - rseen): bad.append("%s %s is on the reader list and makes no such call" % k)
     for b in bad: print("  " + b)
-    print("RESULT: %s: %d calls read, %d callers without a room, each with its reason" % ("ok" if not bad else "%d problems" % len(bad), n, len(WITHOUT)))
+    print("RESULT: %s: %d calls read, %d callers without a room, each with its reason; %d calls of a person's keys read, %d callers without a reader, each with its reason" % ("ok" if not bad else "%d problems" % len(bad), n, len(WITHOUT), rn, len(READER_UNSTATED)))
     return 1 if bad else 0
 
 

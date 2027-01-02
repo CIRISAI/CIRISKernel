@@ -365,11 +365,16 @@ def contains(a, b, person):
     return all(reach(x) for x in b)
 
 
-def persons_over(S):
-    """The Persons a concluded seat-model set S gives: seat.rep_of over its rows, seat.person_keys over it."""
+def persons_over(S, reader=None):
+    """The Persons a concluded seat-model set S gives: seat.rep_of over its rows, seat.person_keys over it. `reader`: the key of the reader whose acknowledgements read the lists
+    (seat.reading_as); None: the lists as the rows alone give them."""
     import seat as ST
     P = list(S.Cs)
-    return Persons(lambda k: ST.rep_of(P, k), lambda p: ST.person_keys(S, p))
+
+    def voice(k):
+        with ST.reading_as(S, None if "reader_audience_unread" in MUT else reader):
+            return ST.rep_of(P, k)
+    return Persons(voice, lambda p: ST.person_keys(S, p, reader=None if "reader_audience_unread" in MUT else reader))
 
 
 # The leaves of a family the text alone places outside a group (the table's cell has no per-leaf arm). CC 3.1.2.1, at
