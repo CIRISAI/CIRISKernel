@@ -302,6 +302,9 @@ impl PurgeWhy {
         match self {
             PurgeWhy::HeadNotInForce => "purge_head_not_in_force",
             PurgeWhy::Root(w) => w.as_str(),
+        }
+    }
+}
 
 /// A record the node holds about a row it is offered again ([`offered_again`]).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -337,7 +340,6 @@ impl Again {
         }
     }
 }
-
 
 /// What a node does with a row it is offered again. `file_with_bytes`: the row is a file row that carries its bytes
 /// ([`crate::blob::FileRow::carries_bytes`]). `has_bytes`: the row has bytes-plane objects a cut reaches. `own`: the node is
