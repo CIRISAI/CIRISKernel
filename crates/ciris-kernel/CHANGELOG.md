@@ -1,5 +1,63 @@
 # Changelog — ciris-kernel
 
+## [0.22.3] (2027-01-02)
+
+One mend, asked by Persist (CIRISKernel#247). Nothing changes to compile: every new fact a row type may state has a default.
+
+### What a row waits for: the five namings
+
+The text (CC 2.7.3, word for word the same at `v1.0-rc24`, `rc25` and `rc26`): "A row waits for what it names. Five namings make no row
+wait." The five: `refs.prev` and `refs.further_prev` on a content row; `refs.trusted_through` on a row that ends a seat, on a key revocation
+and on a `keeps` row; `refs.also.cites` on a held row; `refs.head` on an `identity:occurrence` placed wider than a family or a room;
+`refs.answers` on a content row. A name under one of them is not waited for and is not in the past of the row that names it; a rule that
+reads it reads it by its name once it is held.
+
+Up to 0.22.2 `window::is_parent_of` knew the third, and the second only on an end of a list. So a removal from a room's seat that named a
+row only under `refs.trusted_through` waited for that row, which the text says it does not.
+
+Now one function holds the rule, `naming::is_parent(namer, roles)`, and `window::is_parent_of` (signature unchanged) asks it. A second
+answer is new: `held::kept_of(row, lookup, bound)` says whether a row is kept over the rows a host has stored: `Kept`, `Waits(id)` with the
+least id that is lacking at any depth, or `Bound` where more rows than the bound would have to be read. The rules page is
+`models/causal_kernel/HELD.md`; the host's section is at the end of `ADOPTING.md`.
+
+### What a host states
+
+Four new facts on `window::WindowRow`, each with a default that gives the answer of 0.22.2:
+
+- `content_prev()` (default empty): on a content row, the ids under `refs.prev` and `refs.further_prev`.
+- `replies_to()` (default none): on a content row, the id under `refs.answers`, the message a reply or a reaction answers. (The name is new
+  because `SeatRow::answers` already means the proposal an acceptance answers, which stays a parent.)
+- `wide_occurrence_head()` (default none): on an `identity:occurrence` placed wider than a family or a room, the id under `refs.head`.
+- `ends_or_keeps()` (default false): true on a `membership:keeps` row, and on a row that ends a seat where the row type states neither an
+  unseat, a resignation nor a key revocation for it.
+
+### What reads differently on rows already stored
+
+- **A host that states nothing new.** A removal from a room's seat (an unseat of a scope other than `self` or `key`), a resignation, and a
+  revocation of a key by its owner, each naming a row only under `refs.trusted_through` that the host does not hold, waited before and are
+  kept now. Where the host holds that row, it is no longer in the removal's past; what the removal holds good is read by its name.
+- **A host that states the new facts.** A reply or a reaction no longer waits for the message it answers, a revised file for its earlier
+  version, a wide occurrence for its head, a `keeps` row for its tips. None of these is in the row's past.
+- **No kept row starts to wait, with one exception the text decides.** An end that names one row under both `refs.trusted_through` and
+  `refs.also.cites` now waits for it, because `cites` on a row that is no held row is a parent.
+- **What an end of a key reaches** (`seat::end_reaches`) reads through the past of each row the end holds good. For a host that states
+  `content_prev`, a content row's earlier version is no longer in its past (the first naming), so the end reaches that earlier version only
+  where it names it too. Pinned by four cases of `check_held_answer.py`.
+
+### The checks
+
+- `check_held_answer.py` (381 checks, 15 planted breaks) and `check_named_rows.py`; a new scene file, `held_answer.json`, the 118th; a
+  check over the source (`tests/one_reading.rs`, `check_one_reading.py`) fails where other code decides which names are parents.
+- The runner of the crate's planted breaks (`tools/kernel_crate_plants.sh`) copied the crate without `evidence/`, which a test added in
+  0.21.0 reads. So from 0.21.0 to 0.22.2 the copy's whole suite failed with no break planted, and a break that no near test caught read as
+  caught. The copy now holds `evidence/`, a catch by the whole suite names its failing tests, and the run fails where the copy with no break
+  does not pass. The breaks since 0.20.0 are being run again; two so far are caught by no test and are getting cases
+  (`the root: rule 6 does not ask the settled act`, `mls: a node key is a leaf`).
+- The scene-file generator makes each file in a process of its own, so a partial run writes the same bytes as the full one
+  (`--check-alone`, `--names`).
+- Two shards of the model checks (`models_b`, `seat_table`) were cut at their limit of 120 minutes on the release commits of 0.22.1 and
+  0.22.2, with nothing red before the cut. Their limits are 240 minutes now.
+
 ## [0.22.2] (2027-01-02)
 
 One mend, reported by Server (CIRISKernel#245). Nothing changes to compile, and no signature changed.
