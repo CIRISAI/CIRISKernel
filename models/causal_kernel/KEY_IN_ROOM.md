@@ -272,3 +272,8 @@ plants `duty_seat_by_name`, `removal_standing_by_name`, `remover_receipt_by_name
 person's receipt from such a seat kept nothing. Not yet asked: a seat that is given before the row that adds the device to the list is held (the list told later), read at the seat
 row's own past alone.
 
+**The scene of the report, and what a producer writes.** The scene behind CIRISKernel#241 is a case of the check and of the replay: a room founded by the device, its map naming the device for
+`moderate`, `takedown` and `slash`, the person's first key named nowhere in the room. The person's first key and the device both act and are in force. For a producer, `seat.name_for`
+(model) and `seat::name_for(&concluded, &law, &spec, &key) -> Name<Key>` (crate) answer what to write for a key from the same reading: the key itself where it is a first key, is on no list or
+was taken off its list; the first key of the list that gave it a person's place; a wait where a held row that adds it does not conclude; and "cannot say" where two persons' lists have it.
+

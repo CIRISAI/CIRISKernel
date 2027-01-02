@@ -4695,11 +4695,6 @@ plant "committer duty: a KeyPackage that is not served is named" src/mls.rs '   
 plant "committer duty: a withdrawal by a key that did not sign the vouch is named" src/mls.rs ' || !withdrawals(c, vi, who).contains(&w) {' ' || false {'
 plant "committer duty: the withdrawals are not in the past the leaves are read in" src/mls.rs '    let named: Vec<R::Id> = plan.names.iter().chain(cites.iter()).cloned().collect();' '    let named: Vec<R::Id> = plan.names.to_vec();'
 
-if [ "$n" -eq 1 ]; then
-  echo "ciris-kernel plants: $caught of $total caught"
-else
-  echo "ciris-kernel plants: $caught of $total caught (shard $k of $n; $seen plants in all)"
-fi
 plant "duty seat: a key a seat names acts by the name, whoever's the seat is" src/seat.rs 'if base.contains(k) && (pers.member(k) == *k || pers.seated.contains(k)) {' 'if base.contains(k) {'
 plant "duty seat: a duty seat stands on a member by its stated name" src/seat.rs 'mem.contains(&(x.clone(), whose_here(x, k)))' 'mem.contains(&(x.clone(), k.clone()))'
 plant "duty seat: the remover's standing is collected by the seat's stated name" src/seat.rs '.filter(|r| seat_is_m(&machines, &r.k) && r.obj == obj && q.has(r, scope))' '.filter(|r| r.k == *m && r.obj == obj && q.has(r, scope))'
@@ -4715,4 +4710,9 @@ plant "name_for: a key on two lists is named by a guess" src/seat.rs '_ => Name:
 plant "name_for: a change held and not concluded is not waited for" src/seat.rs '    if pending {
         return Name::Wait;' '    if false && pending {
         return Name::Wait;'
+if [ "$n" -eq 1 ]; then
+  echo "ciris-kernel plants: $caught of $total caught"
+else
+  echo "ciris-kernel plants: $caught of $total caught (shard $k of $n; $seen plants in all)"
+fi
 [ $total -gt 0 ] && [ $caught -eq $total ]
