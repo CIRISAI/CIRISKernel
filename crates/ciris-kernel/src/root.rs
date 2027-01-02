@@ -189,7 +189,7 @@ pub trait RootGrant: crate::Row {
     /// For a receipt of a root's act (CC 2.7.5, family `act:ack`): the acts it acknowledges, bundles or grants, by id; its signer
     /// ([`crate::Row::signer`]) is the member that gives it. The kernel reads no more of it: its placement, its past and the cuts
     /// of its signer are the host's to hold (it states only receipts that are). Default: none, and no act is then settled
-    /// ([`Root::settled_over`]). The reference is `root.receipt`.
+    /// (`Root::settled_over`). The reference is `root.receipt`.
     fn acknowledges(&self) -> &[Self::Id] {
         &[]
     }
