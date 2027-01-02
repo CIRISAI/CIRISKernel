@@ -2482,6 +2482,7 @@ def check_alone():
     n = max([int(a.split("=", 1)[1]) for a in sys.argv if a.startswith("--check-alone=")] or [os.cpu_count() or 1])
     me = os.path.abspath(__file__)
     names = subprocess.run([sys.executable, "-I", "-B", me, "--names"], capture_output=True, text=True, check=True).stdout.split()
+    names = [x for x in names if not ONLY or x in ONLY]      # `--only=a.json` narrows the check, to try it
     keep = tempfile.mkdtemp(prefix="fixtures.alone.")
     todo, live, bad, since = list(names), {}, [], time.time()
     env = dict(os.environ, KERNEL_FIXTURES_KEEP=keep)
