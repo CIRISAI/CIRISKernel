@@ -96,4 +96,4 @@ mailbox::Wait	name-owed		CC 5.4.6 states in words that a room's mailbox is two n
 epoch::Why	vocab		the reasons a key is owed no epoch: answer states, not refusals (the two the text names, key_grant_recipient_not_seat and key_grant_key_not_of_voice, are its tokens)
 end_not_after_start	crate-only		2.6.2: "an equal end covers nothing": the text states the rule in words and names no token for a key record whose end is at or before its start (key_end::WellFormedWhy)
 signature_missing	crate-only		2.6.1.8: a key record is signed by its own key and, for a rotation, by the old key: the text names no token for the break (key_end::WellFormedWhy)
-mls::CommitRefusal	name-owed		CC 5.1 states four checks of a Commit message in words (an external Commit, the group id, the suite, each Add's KeyPackage); no token
+mls::CommitRefusal	name-owed		CC 5.1 states the checks of a Commit message in words (the group id, the suite, the tree, the sender, each Add's KeyPackage); no token, and none is a refusal at a door (the row is admitted, the member does not apply it; CC#338)

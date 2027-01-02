@@ -3130,6 +3130,7 @@ def _windows_beside(P, sub):
     """The window rows (`window:held`, `window:landed`) of P that the sub-reading `sub` of it lacks: a reading of the seats at a
     head or on a line reads them with the window rows its reading row holds, since an election's acceptance counts only
     where the node holds the landing that closes the ballot window (CC 4.5.13)."""
+    if "windows_beside_unread" in MUT: return []        # MUTATION: a seat's stated end that landed in an act's own past, beside the head it names, is not read
     have = {q["id"] for q in sub}
     return [q for q in P if q["kind"] in ("ewin", "eland") and q["id"] not in have]
 

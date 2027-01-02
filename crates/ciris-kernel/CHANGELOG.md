@@ -1,6 +1,6 @@
 # Changelog — ciris-kernel
 
-## [0.21.0] (unreleased)
+## [0.21.0] (2027-01-02)
 
 What the lanes corrected after 0.20.0, and the first answers on Edge's store path. The tables are still pinned to `rc25`; the re-pin to `rc26`
 (#182) is a release of its own. Each rule was read at `rc26`, and where the text does not decide a point the answer is the closed reading nearest
@@ -42,6 +42,16 @@ text's names.
   down and a deputy's withhold holds, in an ordinary, a private and a public room. Three more corrections with it: an edge is not voided when the
   roster grows beside a second duty holder; a deputy's lone removal of an agent's key concludes; a deputy key that was revoked no longer acts.
   An agent may be the deputy (`DEPUTY_ACT.md`; 110 cases in the model, 3,744 through the crate).
+- **An agent may hold a conferred duty seat** (CC 4.5.4), in an ordinary, a private and a public room: by its own acceptance and its owner's
+  signature, with its agent seat as the seat's membership condition. It does each lone act of the duty; it is no voice in a conferral, a
+  withdrawal, a recall or a lift; it keeps no room from locking; its seat ends with its owner's binding, its key's revocation, its own
+  withdrawal, a moderator's lone removal of its key, or the end the seat states (`DEPUTY_ACT.md`, "holder"; 73 cases in the model, each through
+  the crate in three arrival orders). Not built: an owner in a minor band, an owner who leaves the room, an agent as a candidate of an election.
+- **A holder whose seat's stated end has landed acts no more.** In 0.20.0 an act that had the landing of its signer's own stated end in its past
+  still concluded where it named a head before the landing, for a person's seat as for an agent's. The seats at an act's heads are now read with
+  the window rows of the act's own past, as with its withdrawals.
+- **A holder's key that revoked itself acts no more from the crate's own reading**, where the revocation is in the act's past. (A host that
+  supplies the key view already refused such an act.)
 - **A key grant minted by a device that was taken off its person's list concludes nothing** (`key_grant_signer_not_sealer`), and a seat that names a
   further key of a person's list is that person's seat for a grant (#234, part A).
 - **A Commit by a leaf that has ended** waits, settles or falls (CC 5.1, #172): it is settled where a standing Commit that realises the end has it
@@ -88,7 +98,10 @@ function would serve it.
 
 ### Not in this release
 
-- An agent as the HOLDER of a conferred moderator's seat: in work.
+- Four answers of the Constitution's session of 2027-01-02 on a deputy's act and on public rooms differ from what this release reads, and are
+  built next (#238): the holder a deputy acts under stands apart in the members' check as the author does; an agent's deputy act needs its owner's
+  trace consent whether or not the agent holds a seat; in a public room a deputy's key must be announced; a seated asker is told that a row is
+  not held, which is no refusal.
 - A further room key that leaves by its own row (#234, parts B and C); a list that removes a key it never had (#222); one act read once (#226);
   the statement voice (#228); a withdrawal's reach (#181); one list per reading (#230); an agent with several keys (#225).
 - The re-pin to `rc26` (#182), with `adult` on a duty acceptance and the rule for a repeated notify or drill (#237).

@@ -238,8 +238,12 @@ plant "a count over another room concludes (H2)"       src/seat.rs '            
                         return false;
                     }' ''
 plant "a lone removal read before the newest-heads rule (H4)" src/seat.rs 'if newer_head_in_past_g(p, law, &obj, r.head(), &cache.current_void(), &landed, &force, false)' 'if !(!is_offer && lone_removal(r, p, law, spec, Some(cache))) && newer_head_in_past_g(p, law, &obj, r.head(), &cache.current_void(), &landed, &force, false)'
-plant "the withdrawals of a row's past not read with its heads (H4)" src/seat.rs '            || g.row(q).seat_kind() == SeatKind::Withdraw
-            || acc.contains(g.row(q).id())' '            || acc.contains(g.row(q).id())'
+plant "the withdrawals of a row's past not read with its heads (H4)" src/seat.rs '            || matches!(g.row(q).seat_kind(), SeatKind::Withdraw | SeatKind::WindowHeld | SeatKind::WindowLanded)
+            || acc.contains(g.row(q).id())' '            || matches!(g.row(q).seat_kind(), SeatKind::WindowHeld | SeatKind::WindowLanded)
+            || acc.contains(g.row(q).id())'
+plant "the window rows of a row's own past not read with its heads (a seat's stated end that landed in the act's past)" src/seat.rs '            || matches!(g.row(q).seat_kind(), SeatKind::Withdraw | SeatKind::WindowHeld | SeatKind::WindowLanded)
+            || acc.contains(g.row(q).id())' '            || g.row(q).seat_kind() == SeatKind::Withdraw
+            || acc.contains(g.row(q).id())'
 plant "a holder's own acceptance in a row's past not read (acceptances, (a))" src/seat.rs '            || acc.contains(g.row(q).id())
             || ans.contains(g.row(q).id())' '            || ans.contains(g.row(q).id())'
 plant "an ended offer completed by an acceptance (acceptances, bound 2)" src/seat.rs '        if stands {
@@ -1785,7 +1789,7 @@ plant "place: a list with several first records takes its kind from the one with
                 Some(h) => cs' '            match hm.get(o.id()).filter(|_| false) {
                 Some(h) => cs'
 plant "place: the seats at a row's heads read only the first record a row names (first_records_by_name)" src/seat.rs '            || first_record(q)
-            || g.row(q).seat_kind() == SeatKind::Withdraw' '            || g.row(q).seat_kind() == SeatKind::Withdraw'
+            || matches!(g.row(q).seat_kind(), SeatKind::Withdraw | SeatKind::WindowHeld | SeatKind::WindowLanded)' '            || matches!(g.row(q).seat_kind(), SeatKind::Withdraw | SeatKind::WindowHeld | SeatKind::WindowLanded)'
 plant "place: a list change's standing reads only the first record it names (first_records_by_name)" src/seat.rs 'rows.iter().copied().filter(|&x| anc.contains(&x) || first_record(x)).collect()' 'rows.iter().copied().filter(|&x| anc.contains(&x)).collect()'
 plant "place: a member whose seat is an agent's place is counted in a window's base" src/seat.rs '        machines.extend(seats.roster_keys(obj, true));' ''
 plant "place: a key whose place on a list is a machine's is counted in a window over the list" src/seat.rs '                out.extend(seats.placed(own.as_ref().map_or(*scope, |w| w.as_ref()), obj, false));' ''
@@ -2266,7 +2270,7 @@ plant "erasure: a route none erases" src/erasure.rs '        Route::Nothing => r
 plant "erasure: a gap route erases" src/erasure.rs '        Route::Undecided => return Erase::Refuse(Reason::RouteUndecided),' '        Route::Undecided => false,'
 plant "erasure: a steward purge naming a bundle not in force counts" src/erasure.rs '    if !hs.contains(head) {' '    if false {'
 # a dropped row offered again (tests/erasure.rs, offered_again.json)
-plant "erasure: a dropped small file row offered again is kept" src/erasure.rs '    if whole && file_with_bytes {' '    if false && file_with_bytes {'
+plant "erasure: a dropped row offered again is kept" src/erasure.rs '    if whole {' '    if false {'
 plant "erasure: a tombstone of the bytes plane drops the whole row when offered again" src/erasure.rs '                    Plane::Bytes => cut = true,' '                    Plane::Bytes => whole = true,'
 plant "erasure: a lifted tombstone still stands when the row is offered again" src/erasure.rs '                if records.iter().any(|q| matches!(q, Record::Lift(l) if l == id)) {' '                if false {'
 plant "erasure: a lift counts only after its notice" src/erasure.rs '                if records.iter().any(|q| matches!(q, Record::Lift(l) if l == id)) {' '                if records.iter().skip_while(|q| !matches!(q, Record::Tombstone(_, t) if t == id)).any(|q| matches!(q, Record::Lift(l) if l == id)) {'
@@ -2274,7 +2278,7 @@ plant "erasure: the signer's own node is dropped by its withdrawal when the row 
 plant "erasure: a withdrawal that cuts the bytes is unread when the row is offered again" src/erasure.rs '                Descent::BytesAndWords => cut = true,' '                Descent::BytesAndWords => {}'
 plant "erasure: a withdrawal that drops nothing cuts the bytes when the row is offered again" src/erasure.rs '                Descent::Nothing | Descent::Undecided => {}' '                Descent::Nothing | Descent::Undecided => cut = true,'
 plant "erasure: a row with no bytes is answered keep without bytes" src/erasure.rs '    } else if (cut || whole) && has_bytes {' '    } else if cut || whole {'
-plant "erasure: a row that is no file row is dropped when offered again" src/erasure.rs '    if whole && file_with_bytes {' '    if whole {'
+plant "erasure: only a file row is dropped when offered again (files_only)" src/erasure.rs '    if whole {' '    if whole && _file_with_bytes {'
 plant "erasure: a purge tombstone of the statement plane does not drop the row when offered again" src/erasure.rs '                    Plane::Statement | Plane::Row => whole = true,' '                    Plane::Statement | Plane::Row => {}'
 # one row's shape by family (tests/signers.rs, row_shape.json)
 plant "signers: a cell_id that is not 15 lower-case hexadecimal characters reads as a cell" src/signers.rs '    if !hexed {' '    if false {'
@@ -4549,7 +4553,6 @@ plant 'agent deputy: a deputy'\''s edge is re-counted on growth' src/seat.rs '  
 plant 'agent deputy: a deputy'\''s act stands on its own signer'\''s seat, not its delegator'\''s (force)' src/seat.rs 'let who_k: R::Key = deputy_top_signer(law, by, xr).unwrap_or_else(|| xr.signer().clone());' 'let who_k: R::Key = xr.signer().clone();'
 plant 'agent deputy: a deputy'\''s release is cut by its own signer'\''s end, not its delegator'\''s' src/seat.rs 'let who = deputy_top_signer(law, by, r).unwrap_or_else(|| r.signer().clone());' 'let who = r.signer().clone();'
 plant 'agent deputy: a deputy'\''s keep stands on its own signer'\''s seat' src/seat.rs 'let signer = deputy_top_signer(law, &by, r).unwrap_or_else(|| r.signer().clone());' 'let signer = r.signer().clone();'
-plant 'agent deputy: a revoked deputy key still acts' src/seat.rs '            && !e.revocation_spares(r, true)' '            && false'
 plant 'agent deputy: a deputy'\''s act opens no window' src/window.rs '&& seat::deputy_act_counts(p, law, spec, r, &obj, r.head(), scope, None)' '&& false'
 # the reasons of the yes-or-no functions, as the text's tokens (tests/token_reasons.rs)
 plant "key record: an end at the start is named out of window" src/key_end.rs 'return Err(WellFormedWhy::EndNotAfterStart);' 'return Err(WellFormedWhy::OutOfWindow);'
@@ -4560,12 +4563,48 @@ plant "key record: an end over the ceiling stands" src/key_end.rs 'if u - x.from
 plant "accord halt: a standing halt does not refuse an admitted unit's effect" src/accord_halt.rs 'matches!(self, HaltState::ToLatch | HaltState::Stands(_)).then_some(AdmissionWhy::Halted)' 'matches!(self, HaltState::ToLatch).then_some(AdmissionWhy::Halted)'
 plant "accord halt: the token of the halt is another word" src/accord_halt.rs 'AdmissionWhy::Halted => "admission_halted",' 'AdmissionWhy::Halted => "halted",'
 
-if [ "$n" -eq 1 ]; then
-  echo "ciris-kernel plants: $caught of $total caught"
-else
-  echo "ciris-kernel plants: $caught of $total caught (shard $k of $n; $seen plants in all)"
-fi
-[ $total -gt 0 ] && [ $caught -eq $total ]
+# an agent's key as a holder of a duty seat (tests/agent_holder.rs)
+plant "agent holder: a holder's key revoked by itself still acts" src/seat.rs '            && !e.revocation_spares(r, true)
+    }) {
+        return false;
+    }
+    lone_holder(' '            && false
+    }) {
+        return false;
+    }
+    lone_holder('
+# the period and the tag of the layer deal (RELAYS.md R9): caught by tests/onion.rs
+plant "onion period: a period is one second longer (period_secs_off)" src/onion.rs '    unix_seconds / PERIOD_SECS' '    unix_seconds / (PERIOD_SECS + 1)'
+plant "onion period: the tag of the layer deal is another word (tag_dropped)" src/onion.rs 'b"ciris:onion:layer-deal:v1";' 'b"ciris:onion:layer-deal:v2";'
+
+# the checks of a Commit message in the order the text states them, and a vouch's term (MLS_DOOR.md, Asked 5 and 8): caught by tests/mls_commit.rs
+plant "commit door: the tree of the message is not read (tree_unread)" src/mls.rs '    if !f.tree_is_rows {' '    if false && !f.tree_is_rows {'
+plant "commit door: the leaf's door is not read (leaf_door_unread)" src/mls.rs '    if let Some(v) = f.leaf {' '    if let Some(v) = f.leaf.filter(|_| false) {'
+plant "commit door: an external Commit is named before the group id (external_first)" src/mls.rs '    if !f.group_is_rows {
+        return Err(CommitRefusal::GroupNotTheRows);' '    if f.external {
+        return Err(CommitRefusal::External);
+    }
+    if !f.group_is_rows {
+        return Err(CommitRefusal::GroupNotTheRows);'
+plant "commit door: the leaf's door is named after the Adds (leaf_last)" src/mls.rs '    if let Some(v) = f.leaf {
+        return Err(CommitRefusal::Leaf(v));
+    }
+    if !f.adds_cited {
+        return Err(CommitRefusal::AddNotCited);
+    }' '    if !f.adds_cited {
+        return Err(CommitRefusal::AddNotCited);
+    }
+    if let Some(v) = f.leaf {
+        return Err(CommitRefusal::Leaf(v));
+    }'
+plant "vouch door: a term over the bound is read (term_bound_unread)" src/mls.rs '                if u > f && u - f > m {' '                if false && u > f && u - f > m {'
+plant "vouch door: a term of exactly the bound is refused (term_bound_closed)" src/mls.rs '                if u > f && u - f > m {' '                if u > f && u - f >= m {'
+plant "vouch door: a term over the bound is named absent (term_bound_absent)" src/mls.rs '                if u > f && u - f > m {
+                    why.insert(VouchRefusal::PresentationInvalid);' '                if u > f && u - f > m {
+                    why.insert(VouchRefusal::Absent);'
+
+plant "erasure: a reversal of another notice lifts a tombstone when the row is offered again (lift_any)" src/erasure.rs '                if records.iter().any(|q| matches!(q, Record::Lift(l) if l == id)) {' '                if records.iter().any(|q| matches!(q, Record::Lift(_))) {'
+
 # a direct link, a dialled node and the rows a stranger needs (DIRECT_LINK.md): one plant for each rule of src/link.rs, caught by tests/link.rs (the name ends with the model's name for the break).
 plant "link: the refusal that stands is read after the grounds (refusal_last)" src/link.rs '        Yes::Ended(i) => return Show::No(NoShow::Refused(i.clone())),' '        Yes::Ended(_) => {}'
 plant "link: a refusal that waits is read as standing (refusal_wait_unread)" src/link.rs '        Yes::Waits(i) => return Show::Waits(alloc::vec![i.clone()]),' '        Yes::Waits(_) => {}'

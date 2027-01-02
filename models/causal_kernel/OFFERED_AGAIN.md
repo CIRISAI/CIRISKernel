@@ -13,13 +13,18 @@ row a replay brings. The host does not read the records itself.
 
 ## What the text rules
 
-1. **A small file row is dropped whole, and stays dropped (CC 3.1.3.4, "Erasing a small file").** "A file row that
+1. **A row that goes whole is dropped, and stays dropped (CC 3.1.3.4, "Erasing a small file").** "A file row that
    carries `bytes` is erased by dropping the whole row ... The withdrawal or the purge's tombstone stays as the record.
    A node that holds that record does not keep the dropped row if it is offered again, a deletion duty and not a
-   verdict on the row (CC 2.7.3)." So: the row is a file row that carries bytes, and a record drops it whole: an
-   admitted withdrawal whose family descent is `row` (CC 2.7.10: "where the whole row drops, its withdrawal or its
-   tombstone stands in its place"), or a standing tombstone of a purge that reaches the statement. The answer is
-   **drop**. It says nothing against the row or its signer.
+   verdict on the row (CC 2.7.3)." So: a record drops the row whole: an admitted withdrawal whose family descent is `row`
+   (CC 2.7.10: "where the whole row drops, its withdrawal or its tombstone stands in its place"), or a standing tombstone
+   of a purge that reaches the statement. The answer is **drop**. It says nothing against the row or its signer. It holds
+   for every row that goes whole (a row of any family whose `descends_on_withdrawal` cell says the row goes), not for
+   files only: derived by the Constitution's session, 2027-01-02, CIRISConstitution#338; the steward may overturn it (#328).
+   It is a duty and no verdict: the row is not refused as wrong, and its withdrawal or tombstone stands in its place.
+   Two holders with the same rows hold the same, in whatever order the rows came, so a holder of the withdrawal or the
+   tombstone does not keep the row whether it came before or after. A holder that has the tombstone and not yet the
+   reversal still does not keep it.
 2. **A tombstone cuts the bytes (CC 4.5.3, `purge_tombstoned`).** "While a tombstone stands, a node never serves the
    record's bytes, reason `purge_tombstoned` ... This is a deletion duty, not a verdict on the row, and a reversal lifts
    it." A duty-holder's takedown reaches the bytes plane only: "the row's statement is still served, with no disclosure
@@ -36,12 +41,10 @@ row a replay brings. The host does not read the records itself.
    (CC 2.7.3: "the same in every arrival order"). The reversal lifts the notice it names whether it arrived before or
    after the notice.
 
-## What the text does not rule (open, question 7 on `EDGE_PATH.md`)
+## What the text does not rule
 
-CC 3.1.3.4 names file rows. Whether any other row that goes whole is refused when offered again, or only not served,
-is not stated. The model keeps such a row (its withdrawal or tombstone still ends its effect by the kept layer) and
-plants the wider reading as a break. CC 5.2 lets a node evict a stranger's row and never takes that as a refusal; that
-is a node's own choice and is no record, so it is no input here.
+CC 5.2 lets a node evict a stranger's row and never takes that as a refusal; that is a node's own choice and is no
+record, so it is no input here.
 
 A purge's reversal has no kernel answer today (a takedown's has: `withdraws::taken_down` drops a lifted notice). The
 host states a purge as standing only while it is not reversed. Legal hold (CC 2.7.10) is not modelled: it freezes what
@@ -49,17 +52,17 @@ the node holds and does not change what is offered.
 
 ## The answer
 
-`("keep",)`, `("keep_without_bytes",)` or `("drop",)`. The order is: drop, then without bytes, then keep.
+`("keep",)`, `("keep_without_bytes",)` or `("drop",)`. The order is: drop, then without bytes, then keep. The first argument of `offered_again` (the row is a file row that carries bytes)
+is no longer read.
 
 | the row | the standing records | the signer's own node | answer |
 |---|---|---|---|
-| a file row that carries bytes | a withdrawal of descent `row`, or a purge tombstone that reaches the statement | a withdrawal: keep | drop |
+| any row that goes whole (a file row that carries bytes, or a row of any other family) | a withdrawal of descent `row`, or a purge tombstone that reaches the statement | a withdrawal: keep | drop |
 | any row with bytes (a file row that carries bytes too, where no whole-row record stands) | a takedown tombstone; a withdrawal of descent `bytes_and_words` | a withdrawal: keep | keep without bytes |
-| a row that is no file row, with bytes | a record that dropped the whole row (open, question 7) | a withdrawal: keep | keep without bytes: the row is kept and its bytes-plane objects are cut |
 | any row | none of the above, or every one lifted | | keep |
 
 ## Checks
 
 `check_offered_again.py`: the named cases, every history of up to four events (the row, a withdrawal, a takedown, a
 purge, a reversal of the takedown or the purge, in every order) whose answer must not depend on the order of the
-records, and the planted breaks, each of which must change a named case or a history.
+records (for a file row, the signer's own node and a row that is no file row), and the planted breaks, each of which must change a named case or a history.
