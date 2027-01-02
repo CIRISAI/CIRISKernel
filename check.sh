@@ -111,7 +111,7 @@ shard_set models_b \
   agent refpeer inforce roomkeys actsperson quarantine rootseed check elrows dutyseat nodeclaims rosters \
   acts reports namedrows route lockshort charter key_kind fork winperson devlist manifrows deleg recall \
   manifends claims m_family_lone_admit m_half_binding m_kept m_key_grant m_location m_mls m_moderation \
-  m_owner_lane seatend lockwin countvoice deputyact stepdown takedownreach actinforce mls_ended agentdeputy
+  m_owner_lane seatend lockwin countvoice deputyact stepdown takedownreach actinforce mls_ended agentdeputy agentholder
 # models_c: the old steps took 2636 s on the runner (44 min), in many short steps; the 8 m_* steps are new: on the build
 # box each took under 6 s. The whole shard took 31 minutes with 0.18.0. 0.19.0 adds four: keyinroom (3 min on the build box),
 # worlds (6 min: every room of up to three events) and two short ones.
