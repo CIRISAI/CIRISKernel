@@ -3160,15 +3160,20 @@ Ask one function at every such door instead of reading the records at each:
 and no verdict on the row or its signer), `Again::KeepWithoutBytes` (keep the row, and never serve or store its bytes:
 `purge_tombstoned`) or `Again::Keep`. The rules: `models/causal_kernel/OFFERED_AGAIN.md`.
 
-- **Hand in** `file_with_bytes` (a file row that carries its bytes, at most 16,384 bytes; `blob::FileRow::carries_bytes`),
+- **Hand in** `file_with_bytes` (no longer read: pass what you had; the signature is unchanged),
   `has_bytes` (the row has a blob, in-row bytes or disclosures a cut reaches), `own` (this node is the signer's own) and the
   records: `Record::Withdrawn(descent)` for each admitted withdrawal of the row (`may_erase` with `Act::Withdraws` answered
   `Erase`; the descent is `erasure::descent_of(family)`), `Record::Tombstone(plane, notice)` for each standing tombstone
   (`Plane::Bytes` for a takedown that `withdraws::taken_down` reads in force; `Plane::Statement` for a steward purge that
   `erasure::purge_counted` counts), and `Record::Lift(notice)` for a counted reversal. The answer does not depend on the order.
 - **A purge's reversal** has no kernel answer yet: state a purge tombstone only while it is not reversed, or state its `Lift`.
-- **Only a file row is dropped** where a record dropped its whole row (CC 3.1.3.4). Any other row of the same kind is kept,
-  its bytes cut: whether the text wants more is question 7 of `EDGE_PATH.md`.
+- **Every row that goes whole is dropped** where a record dropped its whole row: a row of any family whose `descends_on_withdrawal`
+  cell says the row goes (`Descent::Row`), or a purge tombstone that reaches the statement, not files only (derived by the
+  Constitution's session, 2027-01-02, CIRISConstitution#338; the steward may overturn it, #328). It is a duty and no verdict: the
+  row is not refused as wrong, and its withdrawal or tombstone stands in its place. Two holders with the same records answer the
+  same, whatever order the records came in. A holder that has the tombstone and not yet its reversal does not keep the row; after
+  the reversal (`Record::Lift(notice)`, whether it came before or after the tombstone) it keeps it. A row that is no file row used
+  to be kept with its bytes cut: it is now dropped where its whole row went.
 - **Not read here:** legal hold (it freezes what the node holds, not what it is offered) and a node's own eviction of a
   stranger's row (CC 5.2: never a refusal, and no record).
 
@@ -3208,7 +3213,7 @@ Rules page: `models/causal_kernel/DIRECT_LINK.md`; model `link.py`; scene file `
 
 **May this node show the peer its address, and may the link go direct** (Edge's `may_go_direct`, Persist's `may_show_address`).
 - Ask `link::may_show_address` for this end, and `link::may_go_direct(mine, theirs)` for the link. The link goes direct only where both ends say yes; the peer's end is the peer's node's answer, which you state (`None`: not stated, a wait).
-- State: the yes your person gave, if any (`YesGiven::Person` for a contact's acceptance or a room of two, `YesGiven::Room` for allowing a room's members by name; it is a fact on the person's devices, no row); whether the peer is a node of your own person (`seat::live_owner` with the persons reading); for a room yes, whether the peer's seat still stands; the contact reading (`contact_end::contact`); the refusal reading (`refused_peer`'s `Yes`).
+- State: the yes your person gave, if any (`YesGiven::Person` for a contact's acceptance or a room of two, `YesGiven::Room` for allowing a room's members by name; it is a fact on the person's devices, no row: state it only where this device holds the acceptance row, or has its own person's word from another device of that person; what the other person's node says counts none, and until one of the two holds you state `YesGiven::No` and the address is not shown, the link staying on its forwarder (derived by the Constitution's session, 2027-01-02, CIRISConstitution#338; the steward may overturn it, #328; DIRECT_LINK.md D2a)); whether the peer is a node of your own person (`seat::live_owner` with the persons reading); for a room yes, whether the peer's seat still stands; the contact reading (`contact_end::contact`); the refusal reading (`refused_peer`'s `Yes`).
 - A refusal is read first and ends the yes. A yes for a room ends with the peer's seat unless the two are contacts. Sharing a room is no yes (`copy::between`'s `SharedRoom` is a different question).
 - Do not read a yes from an owner-binding addressed to the peer or from a route row: the text says the yes is no row. Where you do today, that is a difference from the text (DIRECT_LINK.md, 2.2).
 

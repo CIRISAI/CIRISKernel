@@ -2267,7 +2267,7 @@ plant "erasure: a route none erases" src/erasure.rs '        Route::Nothing => r
 plant "erasure: a gap route erases" src/erasure.rs '        Route::Undecided => return Erase::Refuse(Reason::RouteUndecided),' '        Route::Undecided => false,'
 plant "erasure: a steward purge naming a bundle not in force counts" src/erasure.rs '    if !hs.contains(head) {' '    if false {'
 # a dropped row offered again (tests/erasure.rs, offered_again.json)
-plant "erasure: a dropped small file row offered again is kept" src/erasure.rs '    if whole && file_with_bytes {' '    if false && file_with_bytes {'
+plant "erasure: a dropped row offered again is kept" src/erasure.rs '    if whole {' '    if false {'
 plant "erasure: a tombstone of the bytes plane drops the whole row when offered again" src/erasure.rs '                    Plane::Bytes => cut = true,' '                    Plane::Bytes => whole = true,'
 plant "erasure: a lifted tombstone still stands when the row is offered again" src/erasure.rs '                if records.iter().any(|q| matches!(q, Record::Lift(l) if l == id)) {' '                if false {'
 plant "erasure: a lift counts only after its notice" src/erasure.rs '                if records.iter().any(|q| matches!(q, Record::Lift(l) if l == id)) {' '                if records.iter().skip_while(|q| !matches!(q, Record::Tombstone(_, t) if t == id)).any(|q| matches!(q, Record::Lift(l) if l == id)) {'
@@ -2275,7 +2275,7 @@ plant "erasure: the signer's own node is dropped by its withdrawal when the row 
 plant "erasure: a withdrawal that cuts the bytes is unread when the row is offered again" src/erasure.rs '                Descent::BytesAndWords => cut = true,' '                Descent::BytesAndWords => {}'
 plant "erasure: a withdrawal that drops nothing cuts the bytes when the row is offered again" src/erasure.rs '                Descent::Nothing | Descent::Undecided => {}' '                Descent::Nothing | Descent::Undecided => cut = true,'
 plant "erasure: a row with no bytes is answered keep without bytes" src/erasure.rs '    } else if (cut || whole) && has_bytes {' '    } else if cut || whole {'
-plant "erasure: a row that is no file row is dropped when offered again" src/erasure.rs '    if whole && file_with_bytes {' '    if whole {'
+plant "erasure: only a file row is dropped when offered again (files_only)" src/erasure.rs '    if whole {' '    if whole && _file_with_bytes {'
 plant "erasure: a purge tombstone of the statement plane does not drop the row when offered again" src/erasure.rs '                    Plane::Statement | Plane::Row => whole = true,' '                    Plane::Statement | Plane::Row => {}'
 # one row's shape by family (tests/signers.rs, row_shape.json)
 plant "signers: a cell_id that is not 15 lower-case hexadecimal characters reads as a cell" src/signers.rs '    if !hexed {' '    if false {'
@@ -4575,6 +4575,8 @@ plant "vouch door: a term of exactly the bound is refused (term_bound_closed)" s
 plant "vouch door: a term over the bound is named absent (term_bound_absent)" src/mls.rs '                if u > f && u - f > m {
                     why.insert(VouchRefusal::PresentationInvalid);' '                if u > f && u - f > m {
                     why.insert(VouchRefusal::Absent);'
+
+plant "erasure: a reversal of another notice lifts a tombstone when the row is offered again (lift_any)" src/erasure.rs '                if records.iter().any(|q| matches!(q, Record::Lift(l) if l == id)) {' '                if records.iter().any(|q| matches!(q, Record::Lift(_))) {'
 
 if [ "$n" -eq 1 ]; then
   echo "ciris-kernel plants: $caught of $total caught"
