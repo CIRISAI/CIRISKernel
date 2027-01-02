@@ -3,6 +3,7 @@
 //! its holders and seats, the grants as rows and as they resolve for the reader; and stalled recoveries judged by
 //! the seat rule against the root (`seat::recovery_verdict`).
 
+#![allow(deprecated)] // the string twins are held to the same answers as the typed ones: one reading, two shapes
 use crate::common;
 use ciris_kernel::cut::CutSpec;
 use ciris_kernel::layers::{conclude, kept, Past};
@@ -98,6 +99,8 @@ struct TG {
     signers: Vec<String>,
     identity: Vec<String>,
     duty: String,
+    acts: Vec<String>,
+    cut: Option<(String, usize)>,
 }
 
 impl ciris_kernel::Row for TG {
@@ -127,6 +130,12 @@ impl RootGrant for TG {
     }
     fn cosigns(&self) -> Option<&String> {
         self.of.as_ref()
+    }
+    fn acknowledges(&self) -> &[String] {
+        &self.acts
+    }
+    fn cut_threshold(&self) -> Option<(&String, usize)> {
+        self.cut.as_ref().map(|(a, t)| (a, *t))
     }
     fn bundles(&self) -> &[String] {
         &self.bundles
@@ -196,6 +205,8 @@ fn grants(j: &J) -> Vec<TG> {
             signers: ss(g, "signers"),
             identity: ss(g, "identity"),
             duty: st(g, "duty"),
+            acts: ss(g, "acts"),
+            cut: g.get("t").filter(|t| !t.is_null()).map(|t| (g.at("act").s().into(), t.i() as usize)),
         })
         .collect()
 }

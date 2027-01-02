@@ -351,7 +351,7 @@ own reader has acknowledged nothing unless the row says so.
 | 8b | A, B; B removed beside the act, the removal doesn't name it and still stands | B | no authority. A vote counts, unless it met the count alone (R3b). A seat it accepted stands (R3a) |
 | 8c | row 8b, read by someone who acknowledged the act before the removal | B | stands for that reader |
 | 9 | A, B; B removed, then added back, and the act names the new place | B | is the person's |
-| 9a | the same, and the act doesn't name it | B | no authority. A vote is read as in 4 if the row has the removal in its past, and as in 8b if not |
+| 9a | the same, and the act doesn't name it | B | no authority for an act (a leaving, a moderation act): "A statement signed as the identity keeps its authority where every other held, concluded eviction of its key reaches it, or is followed by a place on the roster that the statement has in its past" (CC 2.6.1.7). A vote is read as in 4 if the row has the removal in its past, and as in 8b if not. A seat it accepted is read so too: it stands if the removal is not in the acceptance's past (R3a, as 8b), and takes no seat if it is, "unless it has a later place of that key on the roster in its past too" (CC 2.6.1.7) |
 | 9b | row 9, and then B is removed again by a removal that has the act in its past | B | stands: each removal is read apart |
 | 9c | row 9, and then B is removed again beside the act | B | no authority. A vote: as in 8b |
 | 10 | A, B; B removed by a removal that still stands, the act, then B added back | B | no authority |
@@ -370,6 +370,12 @@ own reader has acknowledged nothing unless the row says so.
 | 17a | A, B; A revoked its own key and stated no moment | B | is the person's; A's own acts are void |
 | 18 | the reader holds nothing that links B to anyone | B | waits |
 | 18a | the same, beside a vote of the room | B | the act waits; the vote has its answer |
+
+**Row 9a, where the model answers otherwise.** `check_acts_by_person.py` pins the model's answers (`TEXT_DIFFERS`) beside the text's. The model reads the list from every row the reader
+holds, so a device that was added back by a row the act does not have in its past is the person's for the act. The text reads an eviction by what reaches the act and a place the act has in
+its own past. So, over the world of row 9a, the model answers "stands" where the text says "no authority" for a leaving and for a moderation act, whether the act has the removal in its
+past (`r9past`) or not (`r9old`), and for a vote and an acceptance that have the removal in their past (`r9past`). It answers as the text does for a vote and an acceptance beside the removal
+(`r9old`), and for every act that names the new place (`r9`). Not adjusted here; reported.
 
 And these whole stories, with two devices and no others:
 

@@ -612,9 +612,25 @@ fn is_dead<R: StandingRow>(r: &R) -> bool {
     r.kind() == Kind::Binding && (r.on_behalf() == OnBehalf::NotAffiliation || !r.cosigned_by_key())
 }
 
+/// A detail beside an answer `Nobody(AcceptanceOtherBinding)` ([`detail_why`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Detail {
+    /// `owner_binding_not_an_affiliation` (CC 3.2): the binding names a group that is no affiliation.
+    NotAnAffiliation,
+}
+
+impl Detail {
+    /// The token ([`NOT_AN_AFFILIATION`]).
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Detail::NotAnAffiliation => NOT_AN_AFFILIATION, // CC 3.2
+        }
+    }
+}
+
 /// The detail beside an answer `Nobody(AcceptanceOtherBinding)` for `act`: [`NOT_AN_AFFILIATION`] where the binding its acceptance
 /// cites names a group that is no affiliation, else `None`. `index`: the rows by id.
-pub fn detail<R: StandingRow>(act: &R, index: &BTreeMap<&R::Id, &R>) -> Option<&'static str> {
+pub fn detail_why<R: StandingRow>(act: &R, index: &BTreeMap<&R::Id, &R>) -> Option<Detail> {
     let Ok(Ok(root)) = root_edge(act, index, 64) else { return None };
     let a = index.get(root.on()?).copied()?;
     let one = a.on().map(core::slice::from_ref);
@@ -624,5 +640,11 @@ pub fn detail<R: StandingRow>(act: &R, index: &BTreeMap<&R::Id, &R>) -> Option<&
         .get(b)
         .copied()
         .filter(|b| b.kind() == Kind::Binding && b.cosigned_by_key() && b.on_behalf() == OnBehalf::NotAffiliation)
-        .map(|_| NOT_AN_AFFILIATION)
+        .map(|_| Detail::NotAnAffiliation)
+}
+
+/// [`detail_why`] as the token string: one reading, two shapes.
+#[deprecated(note = "use detail_why: one reading, typed")]
+pub fn detail<R: StandingRow>(act: &R, index: &BTreeMap<&R::Id, &R>) -> Option<&'static str> {
+    detail_why(act, index).map(Detail::as_str)
 }

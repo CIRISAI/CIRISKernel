@@ -8,7 +8,8 @@
 
 use crate::Row;
 use alloc::collections::BTreeMap;
-use core::cell::{Cell, OnceCell};
+use alloc::rc::Rc;
+use core::cell::{Cell, OnceCell, RefCell};
 
 /// How many rows a point question of the past searches before it computes and keeps the whole past.
 const SEARCH_BUDGET: usize = 256;
@@ -312,6 +313,16 @@ pub struct Graph<'a, R: Row> {
     recomputed: Cell<u64>,
     /// Rows a past's walk expanded one by one because their own past was not kept.
     walked: Cell<u64>,
+    /// The views [`Graph::view`] made, each with the flags it was made for: a reading asks the same view of one graph again and again.
+    views: RefCell<Vec<(Vec<(bool, bool)>, Rc<View<R::Id>>)>>,
+}
+
+/// The rows of a graph, each id with what a reading takes of it, ascending by id, and the ancestry the graph was given beside its rows' names: what two
+/// readings must agree on for a question about one row to have one answer ([`Graph::view`]).
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) struct View<I> {
+    pub(crate) rows: Vec<(I, bool, bool)>,
+    pub(crate) order: Vec<(I, I)>,
 }
 
 impl<R: crate::Dated> Graph<'_, R> {
@@ -338,6 +349,7 @@ impl<R: Row> Clone for Graph<'_, R> {
             computed: self.computed.clone(),
             recomputed: self.recomputed.clone(),
             walked: self.walked.clone(),
+            views: RefCell::new(Vec::new()),
         }
     }
 }
@@ -485,7 +497,35 @@ impl<'a, R: Row> Graph<'a, R> {
             computed: Cell::new(0),
             recomputed: Cell::new(0),
             walked: Cell::new(0),
+            views: RefCell::new(Vec::new()),
         }
+    }
+
+    /// The view of this graph where `of(j)` is what a reading takes of row `j`: every row's id with those two flags, ascending, and the extra ancestry. Made
+    /// once for each set of flags and shared after that.
+    pub(crate) fn view(&self, of: &dyn Fn(usize) -> (bool, bool)) -> Rc<View<R::Id>> {
+        let flags: Vec<(bool, bool)> = (0..self.rows.len()).map(of).collect();
+        #[cfg(test)]
+        let fresh = crate::old_reading::on();
+        #[cfg(not(test))]
+        let fresh = false;
+        if let Some((_, v)) = self.views.borrow().iter().find(|(f, _)| *f == flags).filter(|_| !fresh) {
+            return Rc::clone(v);
+        }
+        let mut rows: Vec<(R::Id, bool, bool)> =
+            flags.iter().enumerate().map(|(j, &(a, b))| (self.rows[j].id().clone(), a, b)).collect();
+        rows.sort_unstable();
+        let view = Rc::new(View { rows, order: self.order.clone() });
+        if fresh {
+            return view;
+        }
+        let mut kept = self.views.borrow_mut();
+        // (a few are kept: a reading asks the views of its own rows)
+        if kept.len() >= 4 {
+            kept.remove(0);
+        }
+        kept.push((flags, Rc::clone(&view)));
+        view
     }
 
     /// The extra ancestry this graph was built with ([`Graph::with_order`]), each `(b, a)` with `a` in `b`'s past, both rows here. Empty for
@@ -542,6 +582,7 @@ impl<'a, R: Row> Graph<'a, R> {
         self.off.push(self.names.len());
         self.level.push(if waits { WAITING } else { 1 + top });
         self.anc.push(OnceCell::new());
+        self.views.borrow_mut().clear();
         self.rows.push(r);
         self.pushed.insert(r.id().clone(), i);
         Some(i)

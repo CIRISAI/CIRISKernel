@@ -239,28 +239,75 @@ def seated_before(S, room, heads, names=()):
     return sorted(persons), sorted(agents)
 
 
+def leaves_before(S, room, heads, names, t):
+    """The leaves a Commit that is not yet a row may carry, asked BEFORE it exists: a Commit naming the roster heads `heads` of `room` and the rows
+    `names` besides, standing at the instant `t`. What members_for_commit reads once the row is there, by the same steps: the roster at the heads
+    (seat.roster_at_heads), the vouches held and their ends read in the rows named and what lies under them. A sorted list of device keys, or
+    ("wait", id) for the least of `heads` and `names` not held."""
+    ids = tuple(heads) + tuple(names)
+    lack = sorted(i for i in ids if i not in S.by)
+    if lack: return ("wait", lack[0])
+    under = set(ids).union(*(S.anc[i] for i in ids)) if ids else set()
+    P = [q for q in S.Cs if q["id"] in under]
+    sub = CK.State(P, {q["id"]: True for q in P})
+    roster = ST.roster_at_heads(S, P, room, tuple(heads))
+    return sorted(_live(sub, room, roster, t, V=S if "vouch_in_past_only" not in MUT else sub, commit=True))
+
+
 def _live(S, room, roster, t, V=None, commit=False):
     """{device: ids of its live vouches} over the concluded state S, for the members `roster` counts as, at `t`. The seat
     side (persons, node seats, the device's keys, its revocation) is read over S; the vouches, their withdrawals and
     their ends (M11'': the withdrawal, a later vouch of the device) over V (default S): a Commit's tree reader presents the
-    vouches it holds, and reads their ends only where they are in the Commit's past, S (`commit`)."""
+    vouches it holds, and reads their ends only where they are in the Commit's past, S (`commit`). A vouch is live where
+    `_refusals` finds no refusal of it: the door's reading and this one are one function."""
     if t is None:
         return {}
     V = S if V is None else V
+    vs = [q for q in V.Cs if q["kind"] == "leaf_vouch"
+          and (q.get("room") == room or (commit and "other_room_vouch" in MUT))]
+    out = {}
+    for v, why in _refusals(S, room, roster, t, V, commit, vs, first=True).items():
+        if not why:
+            out.setdefault(V.by[v]["signer"], set()).add(v)
+    return out
+
+
+# the ways a presented vouch is not in force for a leaf (CC 5.1, "The door of a leaf"); the door reads them in the order the text names the
+# refusals, whichever of them hold
+ABSENT, LAPSED, ENDED, NOT_BY_MEMBER = "absent", "lapsed", "ended", "not_by_member"
+
+
+def _refusals(S, room, roster, t, V, commit, vs, first=False):
+    """{vouch id: the set of reasons it is not live} for each vouch `vs` (rows held in V) over the concluded state S, for the members
+    `roster` counts as, at `t`: ABSENT (no instant, no term, or not yet begun), LAPSED (its term is over),
+    ENDED (its member is not seated, its device key is revoked or evicted, it is withdrawn, or a later vouch of the device replaces it), NOT_BY_MEMBER (no member named,
+    a node's key, a key the room seated as a machine, a device that is not the member's). `first`: stop at the first, in the order these are read
+    here (the liveness reading needs only whether there is one). Live is the empty set. The one reading `_live` and the door share."""
     P = list(S.Cs)
     persons, machines, nodes = _seated(S, room, roster)
     persons = persons | machines
-    vs = [q for q in V.Cs if q["kind"] == "leaf_vouch"
-          and (q.get("room") == room or (commit and "other_room_vouch" in MUT))]
     keys, out, was = {}, {}, {}
     # M11'': a Commit reads an END of a vouch (its withdrawal, its replacement) only where it is in the Commit's causal past
     past = None if commit and "vouch_end_held_whole" in MUT else ({q["id"] for q in P} if commit else None)
     for v in vs:
-        m, d = v.get("member"), v["signer"]
-        if m is None or (m not in persons and "seat_unread" not in MUT) or m in nodes or d in nodes:
+        why = out.setdefault(v["id"], set())
+        if t is None:
+            why.add(ABSENT)
             continue
+        m, d = v.get("member"), v["signer"]
+        if m is None or m in nodes or d in nodes:
+            why.add(NOT_BY_MEMBER)
+        elif m not in persons and "seat_unread" not in MUT:
+            why.add(ENDED)
+        if first and why: continue
         vf, vu = v.get("valid_from"), v.get("valid_until")
-        if "term_unread" not in MUT and (vf is None or vu is None or not (vf <= t < vu)):
+        if "term_unread" not in MUT:
+            if vf is None or vu is None or t < vf:
+                why.add(ABSENT)
+            elif not (vf <= t < vu):
+                why.add(LAPSED)
+        if first and why: continue
+        if m is None:
             continue
         # the leaf of a machine's seat, vouched by that key under its own name: no person's list is read for it, neither a link nor an
         # eviction (a further key of an agent, vouched under the agent's name, is read by the agent's own list below, as before)
@@ -270,7 +317,9 @@ def _live(S, room, roster, t, V=None, commit=False):
         # receives nothing new"). MUTATION ended_machine_leaf: once its seat has ended the key is read as a device of the person whose list names it
         if not own and "ended_machine_leaf" not in MUT:
             if d not in was: was[d] = ST.machine_here(P, P, room, d)
-            if was[d]: continue
+            if was[d]:
+                why.add(NOT_BY_MEMBER)
+                if first: continue
         if own:
             pass
         elif "not_by_member_unread" not in MUT and commit and "vouch_link_in_head_past" not in MUT:
@@ -278,8 +327,10 @@ def _live(S, room, roster, t, V=None, commit=False):
             # add is never in the Commit's past), through the authored-row reading (M10.5: a held end that does not reach
             # the vouch ends the link); an eviction of the device in the Commit's own past still removes the leaf
             # CC 3.3.6.4: an eviction of the device ends the leaf unless a standing return is in the VOUCH's own past
-            if _link_person(S, V, v["id"], d) != m or _evicted_for(S, V, v["id"], d):
-                continue
+            if _link_person(S, V, v["id"], d) != m:
+                why.add(NOT_BY_MEMBER)
+            if _evicted_for(S, V, v["id"], d):
+                why.add(ENDED)
         elif "not_by_member_unread" not in MUT:
             if m not in keys:
                 if "revocation_unread" in MUT:
@@ -288,18 +339,20 @@ def _live(S, room, roster, t, V=None, commit=False):
                     keys[m] = ST.person_keys(S, m)
                 finally:
                     ST.MUT.discard("person_end_unread")
-            if d not in keys[m] or _evicted_for(S, V, v["id"], d):
-                continue
+            if d not in keys[m]:
+                why.add(NOT_BY_MEMBER)
+            if _evicted_for(S, V, v["id"], d):
+                why.add(ENDED)
+        if first and why: continue
         if "revocation_unread" not in MUT and ST.key_revoked(P, d, t):
-            continue
+            why.add(ENDED)
         if "withdraw_unread" not in MUT and not (commit and ("withdrawn_vouch_counts" in MUT or "vouch_end_unread" in MUT)) \
                 and _withdrawn(V, v, past):
-            continue
+            why.add(ENDED)
         if "supersede_unread" not in MUT and not (commit and "vouch_end_unread" in MUT) \
                 and any(w["id"] != v["id"] and w["signer"] == d and v["id"] in V.anc[w["id"]]
                         and (past is None or w["id"] in past) for w in vs):
-            continue
-        out.setdefault(d, set()).add(v["id"])
+            why.add(ENDED)
     return out
 
 
@@ -737,12 +790,21 @@ def _group(r):
     return ((r.get("mls") or {}).get("gen"), r.get("call"))
 
 
+class _Loose:
+    """`_Stands.loose` under the name `stands`."""
+
+    def __init__(self, base): self.stands = base.loose
+
+
 class _ArmsCtx:
     """What the start arms read over S, found once per call: the Commits that stand by the full reading."""
 
-    def __init__(self, S, room, me):
+    def __init__(self, S, room, me, ends=None):
+        # `ends` (mls_ended.Ended): "stands" is read with the ends of the senders' leaves (CC 5.1), in the full reading and in the one that needs no tree
         full = _Stands(S, room)
         self.S, self.room, self.full, self.me = S, room, full, me
+        self.loose = full.loose if ends is None else ends(S, room, _Loose(full)).stands
+        if ends is not None: full = ends(S, room, full)
         self.commits = [r for r in S.Cs if r["kind"] == "commit"]
         self.standing = {r["id"] for r in self.commits if full.stands(r["id"]) is True}
         self.mine = [r for r in S.Cs if r["signer"] in me]                    # every held row signed by a key of `me` (by DEVICE)
@@ -865,10 +927,20 @@ def welcome_start_arms(S, room, me, w, ctx):
     if "asked_unread" in MUT:
         return False
     anc = S.anc[c]
+    for a in _asks(S, room, me, anc):
+        if not _ask_answered(S, ctx, a, c, anc):
+            return True
+    return False
+
+
+def _asks(S, room, me, within=None):
+    """The asks of the reader `me` (A reader's start, "Asked"): its acceptance of a seat in the room, placed as a row, and its withdrawal of its own
+    vouch for the room, a vouch whose term has ended as any other. Those rows held among `within` (a set of ids: the cited Commit's past; none: all).
+    MUTATIONS asked_any_signer (an ask by any signer counts), asked_acceptance_unread (an acceptance is no ask)."""
     anyone = "asked_any_signer" in MUT
     asks = []
     for q in S.Cs:
-        if q["id"] not in anc or not (anyone or q["signer"] in me):
+        if (within is not None and q["id"] not in within) or not (anyone or q["signer"] in me):
             continue
         # an acceptance PLACED as a row (the acceptances the seat reading derives from an offer's cosigners, ids with "~", are not rows)
         if q["kind"] == "accept" and "~" not in q["id"] and "asked_acceptance_unread" not in MUT:
@@ -877,20 +949,27 @@ def welcome_start_arms(S, room, me, w, ctx):
             t = S.by.get(q.get("target"))
             if t and t["kind"] == "leaf_vouch" and t.get("room") == room and (anyone or t["signer"] in me):
                 asks.append(q["id"])
-    for a in asks:
-        b1 = not any(
-            x["id"] != c and ctx.cites_mine(x) and a in S.anc[x["id"]]
-            and ((x["id"] in anc and "asked_reused" not in MUT) or (x["id"] in ctx.standing and "asked_answer_by_full_only" not in MUT))
-            for x in ctx.commits)
-        b3 = "asked_own_row_unread" in MUT or not any(
-            a in S.anc[y["id"]] and ("asked_own_row_standing" not in MUT or y["id"] in ctx.standing)
-            and ("ack_past_causal" in MUT or y["kind"] in ("commit", "welcome", "key_package")) for y in ctx.mine)
-        if b1 and b3:
-            return True
-    return False
+    return asks
 
 
-def welcome_starts(S, room, me):
+def _ask_answered(S, ctx, a, c=None, anc=frozenset()):
+    """Whether the ask `a` is answered (A reader's start, "Asked"): (b1) a Commit that cites a KeyPackage row of the reader has it in its past, that Commit
+    one that stands for the reader by the reading that uses no start or, where a Commit `c` is cited, one in the cited Commit's past (`anc`), C excluded;
+    (b3) a Commit, Welcome or KeyPackage row the reader signed has it in its causal past. `c` none: an ask read beside no cited Commit, as a device
+    reads its own (the duty of a device that withdrew). MUTATIONS asked_reused (b1 counts only Commits that stand fully), asked_answer_by_full_only (b1
+    counts only Commits in C's past), asked_own_row_unread ((b3) is not read), asked_own_row_standing ((b3) counts only rows that stand by the
+    full reading), ack_past_causal."""
+    b1 = any(
+        x["id"] != c and ctx.cites_mine(x) and a in S.anc[x["id"]]
+        and ((x["id"] in anc and "asked_reused" not in MUT) or (x["id"] in ctx.standing and "asked_answer_by_full_only" not in MUT))
+        for x in ctx.commits)
+    b3 = "asked_own_row_unread" not in MUT and any(
+        a in S.anc[y["id"]] and ("asked_own_row_standing" not in MUT or y["id"] in ctx.standing)
+        and ("ack_past_causal" in MUT or y["kind"] in ("commit", "welcome", "key_package")) for y in ctx.mine)
+    return b1 or b3
+
+
+def welcome_starts(S, room, me, ends=None):
     """The starts for the reader holding the device keys `me` (a SET: the union over all of them): the Commits cited by a held
     Welcome whose Commit spends a KeyPackage signed by a key of `me`, that key a device serving the Welcome's member (CC 5.1:
     a Welcome for a sibling device of the same member gives no start; `_welcome_devices`), and which counts (a wait does not make a start) and for which
@@ -913,7 +992,7 @@ def welcome_starts(S, room, me):
         cands = [w for w in S.Cs if w["kind"] == "welcome" and w.get("cites") is not None and spends_mine(w) and mine(w)]
     if not cands:
         return set()
-    ctx = _ArmsCtx(S, room, me)
+    ctx = _ArmsCtx(S, room, me, ends)
     ctx.cands = {w["cites"] for w in cands}
     base = {w["cites"] for w in cands if welcome_start_arms(S, room, me, w, ctx)}
     if "decided_against_off" in MUT:
@@ -969,7 +1048,7 @@ def decided_against_arm(S, me, w, ctx, starts):
     elif "da_x_not_standing" in MUT:                     # X stands alone
         stands = lambda i: ctx.full.alone(i) is True
     else:                                                # X and its chain stand by every check that needs no tree
-        stands = lambda i: ctx.full.loose(i) is True
+        stands = lambda i: ctx.loose(i) is True
     xs = sorted(x["id"] for x in ctx.commits if stands(x["id"]))
     xs = [i for i in xs if "da_cited_unrelated" in MUT or i == y or i in past(y)]
     if "da_head_unread" not in MUT:
@@ -1134,10 +1213,10 @@ class _StandsFrom:
     for the candidate Welcomes). `only_start`: the Commit stands for the reader ONLY because it is a start (M13': it shadows
     none of the Commits it names in the head reading)."""
 
-    def __init__(self, S, room, me):
+    def __init__(self, S, room, me, ends=None):
         self.base = _Stands(S, room)
         self.S, self.memo = S, {}
-        self.starts = welcome_starts(S, room, me)       # found once per call
+        self.starts = welcome_starts(S, room, me, ends)       # found once per call
 
     def only_start(self, i):
         return i in self.starts and self.base.stands(i) is not True

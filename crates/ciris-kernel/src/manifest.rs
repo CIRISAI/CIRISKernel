@@ -318,18 +318,32 @@ pub enum Count {
 /// `genesis_bundle_not_anchored` and `grant_bundles_not_antichain` are [`Count::BundleNotHeld`], the unresolved wait.
 /// A reason this function does not know is read as that wait too, never as a count met. `root.py` has no twin; the
 /// table is `models/causal_kernel/manifest.py` `count_of`.
-pub fn count_of(r: Result<(), crate::root::Reason>) -> Option<Count> {
+pub fn count_of_why(r: Result<(), crate::root::Why>) -> Option<Count> {
+    use crate::root::Why;
     match r {
         Ok(()) => Some(Count::Met),
-        Err("grant_unknown") => None,
-        Err("grant_count_short") => Some(Count::Short),
-        Err("grant_voices_not_in_force") => Some(Count::VoicesNotInForce),
-        Err("grant_scope_not_in_force") => Some(Count::ScopeNotInForce),
-        Err("genesis_bundle_not_anchored") | Err("grant_bundle_void") => Some(Count::BundleNotHeld),
+        Err(Why::GrantUnknown) => None,
+        Err(Why::GrantCountShort) => Some(Count::Short),
+        Err(Why::GrantVoicesNotInForce) => Some(Count::VoicesNotInForce),
+        Err(Why::GrantScopeNotInForce) => Some(Count::ScopeNotInForce),
+        Err(Why::GenesisBundleNotAnchored) | Err(Why::GrantBundleVoid) => Some(Count::BundleNotHeld),
         // no verdict line: bundles a grant names that are not an antichain (an ancestor of a named bundle is no tip,
         // CC 2.6.1.9, CC 2.7.8) leave the grant uncounted at this reader: the unresolved wait
-        Err("grant_bundles_not_antichain") => Some(Count::BundleNotHeld),
+        Err(Why::GrantBundlesNotAntichain) => Some(Count::BundleNotHeld),
         Err(_) => Some(Count::BundleNotHeld),
+    }
+}
+
+/// [`count_of_why`] over the token string a reader held: one reading, two shapes. A token that is none of the reasons is
+/// read as the unresolved wait too.
+#[deprecated(note = "use count_of_why: one reading, typed")]
+pub fn count_of(r: Result<(), crate::root::Reason>) -> Option<Count> {
+    match r {
+        Ok(()) => count_of_why(Ok(())),
+        Err(s) => match crate::root::Why::parse(s) {
+            Some(w) => count_of_why(Err(w)),
+            None => Some(Count::BundleNotHeld),
+        },
     }
 }
 
@@ -1622,7 +1636,7 @@ where
 
     fn grant(&self, m: &RId<R>, gid: &RId<R>) -> Option<Grant<RId<R>, RKey<R>>> {
         let g = self.root.grant(gid)?;
-        let count = count_of(self.root.grant_in_force(gid, self.reader))?;
+        let count = count_of_why(self.root.grant_in_force_why(gid, self.reader))?;
         let (_, answers) = self.counted_ends(gid);
         Some(Grant {
             sub: g.to().clone(),

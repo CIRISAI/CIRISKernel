@@ -49,6 +49,17 @@
 //! [`LEGAL_HOLD_VIOLATION_ATTEMPT`] (`hard_case:legal_hold_violation_attempt`) where it was asked to drop anyway. It waits only
 //! where the erasure would stand: a refused act refuses, held or not.
 //!
+//! **A dropped row offered again** ([`offered_again`]; CC 3.1.3.4 "Erasing a small file", CC 2.7.10, CC 4.5.3;
+//! `models/causal_kernel/OFFERED_AGAIN.md`, `offered_again.py`): what a node does with a row it is offered while it holds a
+//! record that the row, or its bytes, were dropped. [`Again::Drop`]: a file row that carries its bytes, whose whole row a
+//! standing record dropped (a withdrawal of descent [`Descent::Row`], or a purge tombstone that reaches the statement): "a
+//! node that holds that record does not keep the dropped row if it is offered again, a deletion duty and not a verdict on the
+//! row". [`Again::KeepWithoutBytes`]: a tombstone stands (`purge_tombstoned`, CC 4.5.3) or a withdrawal cuts the bytes
+//! ([`Descent::BytesAndWords`]), and the row has bytes-plane objects. [`Again::Keep`]: the rest. The signer's own node keeps
+//! what a withdrawal would drop; a tombstone reaches it too. A [`Record::Lift`] names the notice whose tombstone it lifts,
+//! whether it came before or after. The answer is a function of the records held, in no arrival order. Whether a row that
+//! is no file row is refused when offered again is not stated in the text (question 7 of `EDGE_PATH.md`): it is kept.
+//!
 //! A pure function of the row, the act and the caller's readings: no clock, nothing ranked, and with every reading held the
 //! answer does not change when another row arrives except by the monotone readings it is built from.
 
@@ -274,11 +285,120 @@ pub fn may_erase<R: WithdrawRow, P: Past<R::Id>>(
     }
 }
 
+/// Why a `steward_purge` does not count ([`purge_counted_why`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PurgeWhy {
+    /// `purge_head_not_in_force`: the bundle its `refs.head` names is not one of the reader's bundles in force. The
+    /// crate's own word: the text states it in words (CC 4.5.3).
+    HeadNotInForce,
+    /// The root's reason: `genesis_bundle_not_anchored`, `rebind_bundle_void`, `rebind_bundle_not_in_line`,
+    /// `rebind_count_short` ([`Root::rebind_counts_why`]).
+    Root(crate::root::Why),
+}
+
+impl PurgeWhy {
+    /// The token.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            PurgeWhy::HeadNotInForce => "purge_head_not_in_force",
+            PurgeWhy::Root(w) => w.as_str(),
+        }
+    }
+}
+
+/// A record the node holds about a row it is offered again ([`offered_again`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Record<I> {
+    /// An admitted withdrawal of the row ([`may_erase`]'s `Act::Withdraws` reading), with the family's descent cell.
+    Withdrawn(Descent),
+    /// A tombstone naming the row, executing the notice `I`: [`Plane::Bytes`] for a duty holder's takedown, [`Plane::Statement`]
+    /// for a steward purge (which reaches any plane). The host states only tombstones whose notice stands
+    /// ([`crate::withdraws::taken_down`], [`purge_counted`]).
+    Tombstone(Plane, I),
+    /// A counted reversal naming the notice `I`: the tombstone of that notice no longer stands (CC 4.5.3).
+    Lift(I),
+}
+
+/// The answer of [`offered_again`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Again {
+    /// Keep the row whole.
+    Keep,
+    /// Keep the row, and not its bytes: `purge_tombstoned` (CC 4.5.3), or the family's descent cuts them.
+    KeepWithoutBytes,
+    /// Do not keep the row: a deletion duty, no verdict on the row or its signer (CC 3.1.3.4).
+    Drop,
+}
+
+impl Again {
+    /// The answer's name in `models/causal_kernel/offered_again.py` and the fixture.
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Again::Keep => "keep",
+            Again::KeepWithoutBytes => "keep_without_bytes",
+            Again::Drop => "drop",
+        }
+    }
+}
+
+/// What a node does with a row it is offered again. `file_with_bytes`: the row is a file row that carries its bytes
+/// ([`crate::blob::FileRow::carries_bytes`]). `has_bytes`: the row has bytes-plane objects a cut reaches. `own`: the node is
+/// the signer's own. See the module, "A dropped row offered again".
+pub fn offered_again<I: PartialEq>(file_with_bytes: bool, has_bytes: bool, records: &[Record<I>], own: bool) -> Again {
+    let (mut whole, mut cut) = (false, false);
+    for r in records {
+        match r {
+            Record::Withdrawn(_) if own => {}
+            Record::Withdrawn(d) => match d {
+                Descent::Row => whole = true,
+                Descent::BytesAndWords => cut = true,
+                Descent::Nothing | Descent::Undecided => {}
+            },
+            Record::Tombstone(plane, id) => {
+                if records.iter().any(|q| matches!(q, Record::Lift(l) if l == id)) {
+                    continue;
+                }
+                match plane {
+                    Plane::Statement | Plane::Row => whole = true,
+                    Plane::Bytes => cut = true,
+                }
+            }
+            Record::Lift(_) => {}
+        }
+    }
+    if whole && file_with_bytes {
+        Again::Drop
+    } else if (cut || whole) && has_bytes {
+        Again::KeepWithoutBytes
+    } else {
+        Again::Keep
+    }
+}
+
 /// Whether a `steward_purge` counts for the reader (CC 4.5.3, CC 3.3.2): `head`, the bundle its `refs.head` names, is one of
 /// the reader's bundles in force ([`Root::heads`]), and `signers` are a strict majority of that bundle's holders (the root's
 /// count, as [`Root::rebind_counts`] reads it). `Ok` where it counts; else the root's reason: `genesis_bundle_not_anchored`,
 /// `purge_head_not_in_force`, `rebind_bundle_void`, `rebind_bundle_not_in_line`, `rebind_count_short`. A head that is in force
 /// beside a concurrent head not in its line is refused by the line check (fail closed).
+pub fn purge_counted_why<B, G>(
+    root: &Root<'_, B, G>,
+    head: &B::Id,
+    signers: &[B::Key],
+    rd: &Reader<B::Id, B::Key>,
+) -> Result<(), PurgeWhy>
+where
+    B: RootBundle,
+    G: RootGrant<Id = B::Id, Key = B::Key, Word = B::Word>,
+{
+    let hs = root.heads(rd).ok_or(PurgeWhy::Root(crate::root::Why::GenesisBundleNotAnchored))?;
+    if !hs.contains(head) {
+        return Err(PurgeWhy::HeadNotInForce);
+    }
+    root.rebind_counts_why(head, signers, rd).map_err(PurgeWhy::Root)
+}
+
+/// [`purge_counted_why`] as the token string: one reading, two shapes.
+#[deprecated(note = "use purge_counted_why: one reading, typed")]
 pub fn purge_counted<B, G>(
     root: &Root<'_, B, G>,
     head: &B::Id,
@@ -289,9 +409,5 @@ where
     B: RootBundle,
     G: RootGrant<Id = B::Id, Key = B::Key, Word = B::Word>,
 {
-    let hs = root.heads(rd).ok_or("genesis_bundle_not_anchored")?;
-    if !hs.contains(head) {
-        return Err("purge_head_not_in_force");
-    }
-    root.rebind_counts(head, signers, rd)
+    purge_counted_why(root, head, signers, rd).map_err(PurgeWhy::as_str)
 }

@@ -186,6 +186,19 @@ pub trait RootGrant: crate::Row {
     fn halts(&self) -> bool {
         false
     }
+    /// For a receipt of a root's act (CC 2.7.5, family `act:ack`): the acts it acknowledges, bundles or grants, by id; its signer
+    /// ([`crate::Row::signer`]) is the member that gives it. The kernel reads no more of it: its placement, its past and the cuts
+    /// of its signer are the host's to hold (it states only receipts that are). Default: none, and no act is then settled
+    /// (`Root::settled_over`). The reference is `root.receipt`.
+    fn acknowledges(&self) -> &[Self::Id] {
+        &[]
+    }
+    /// The host's fact t for an act (CC 2.7.5: "receipts are held from n - t + 1 of the n members at its head, where t can cut it"):
+    /// this row states that `t` voices can cut the act it names. No text states it for a root's act, so the kernel guesses none: an
+    /// act with no such row is settled by nothing. Default: none. The reference is `root.cut_t`.
+    fn cut_threshold(&self) -> Option<(&Self::Id, usize)> {
+        None
+    }
     /// The bundles a grant names, and is counted over: one, or several.
     fn bundles(&self) -> &[Self::Id];
     /// The key a grant names.
@@ -324,21 +337,257 @@ enum Standing {
 /// Why a bundle or a grant does not stand.
 pub type Reason = &'static str;
 
-/// The refusal a detail is a detail of (the Constitution's token table, `manifests/refusal_tokens.tsv`, and CC
-/// 2.6.1.11's table of a malformed bundle's details); None for a refusal name.
-pub fn detail_of(d: Reason) -> Option<Reason> {
-    match d {
-        // further_prev_not_newest: a detail, as CIRISVerify returns it (the Constitution's commit after rc23-next
-        // 0e80f21; that table still lists it as a refusal of its own: re-pin the table at the tag)
-        "version_prev_mismatch"
-        | "further_prev_not_newest"
-        | "holder_key_retired"
-        | "family_key_id_changed"
-        | "recovery_commitments_not_holders"
-        | "recovery_changes_other_seat" => Some("genesis_bundle_malformed"),
-        "recovery_commitment_mismatch" | "recovery_commitment_spent" => Some("genesis_bundle_count_unmet"),
-        _ => None,
+/// Why a bundle or a grant does not stand, as a type: [`Why::as_str`] is the token the strings of this module have always
+/// been (`Reason`). Each variant is `the token`; the text's own tokens (`refusal_tokens.tsv`) are marked in `REFUSALS.md`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Why {
+    /// `genesis_bundle_malformed`.
+    GenesisBundleMalformed,
+    /// `genesis_bundle_count_unmet`.
+    GenesisBundleCountUnmet,
+    /// `genesis_bundle_schema`.
+    GenesisBundleSchema,
+    /// `genesis_bundle_prev_not_valid`.
+    GenesisBundlePrevNotValid,
+    /// `genesis_bundle_not_anchored`.
+    GenesisBundleNotAnchored,
+    /// `genesis_join_contested`.
+    GenesisJoinContested,
+    /// `void`.
+    Void,
+    /// `cycle`.
+    Cycle,
+    /// `unknown`.
+    Unknown,
+    /// `waiting`.
+    Waiting,
+    /// `version_prev_mismatch`.
+    VersionPrevMismatch,
+    /// `further_prev_not_newest`.
+    FurtherPrevNotNewest,
+    /// `holder_key_retired`.
+    HolderKeyRetired,
+    /// `family_key_id_changed`.
+    FamilyKeyIdChanged,
+    /// `recovery_commitments_not_holders`.
+    RecoveryCommitmentsNotHolders,
+    /// `recovery_changes_other_seat`.
+    RecoveryChangesOtherSeat,
+    /// `recovery_commitment_mismatch`.
+    RecoveryCommitmentMismatch,
+    /// `recovery_commitment_spent`.
+    RecoveryCommitmentSpent,
+    /// `recovery_behind_head`.
+    RecoveryBehindHead,
+    /// `grant_unknown`.
+    GrantUnknown,
+    /// `grant_bundle_void`.
+    GrantBundleVoid,
+    /// `grant_bundles_not_antichain`.
+    GrantBundlesNotAntichain,
+    /// `grant_count_short`.
+    GrantCountShort,
+    /// `grant_voices_not_in_force`.
+    GrantVoicesNotInForce,
+    /// `grant_scope_not_in_force`.
+    GrantScopeNotInForce,
+    /// `halt_unknown`.
+    HaltUnknown,
+    /// `halt_signer_not_in_force`.
+    HaltSignerNotInForce,
+    /// `withdrawal_head_not_held`.
+    WithdrawalHeadNotHeld,
+    /// `withdrawal_count_not_met`.
+    WithdrawalCountNotMet,
+    /// `withdrawal_bundle_void`.
+    WithdrawalBundleVoid,
+    /// `withdrawal_not_from_grant_bundle`.
+    WithdrawalNotFromGrantBundle,
+    /// `withdrawal_not_in_line`.
+    WithdrawalNotInLine,
+    /// `withdrawal_count_short`.
+    WithdrawalCountShort,
+    /// `rebind_bundle_void`.
+    RebindBundleVoid,
+    /// `rebind_bundle_not_in_line`.
+    RebindBundleNotInLine,
+    /// `rebind_count_short`.
+    RebindCountShort,
+    /// `grant_scope_not_this_room`.
+    GrantScopeNotThisRoom,
+    /// `grant_identity_not_user`.
+    GrantIdentityNotUser,
+    /// `grant_duty_not_this_seat`.
+    GrantDutyNotThisSeat,
+    /// `grantee_has_no_owner`.
+    GranteeHasNoOwner,
+    /// `no_root_read`.
+    NoRootRead,
+}
+
+impl Why {
+    /// Every reason, in the order of the type.
+    pub const ALL: [Why; 41] = [
+        Why::GenesisBundleMalformed,
+        Why::GenesisBundleCountUnmet,
+        Why::GenesisBundleSchema,
+        Why::GenesisBundlePrevNotValid,
+        Why::GenesisBundleNotAnchored,
+        Why::GenesisJoinContested,
+        Why::Void,
+        Why::Cycle,
+        Why::Unknown,
+        Why::Waiting,
+        Why::VersionPrevMismatch,
+        Why::FurtherPrevNotNewest,
+        Why::HolderKeyRetired,
+        Why::FamilyKeyIdChanged,
+        Why::RecoveryCommitmentsNotHolders,
+        Why::RecoveryChangesOtherSeat,
+        Why::RecoveryCommitmentMismatch,
+        Why::RecoveryCommitmentSpent,
+        Why::RecoveryBehindHead,
+        Why::GrantUnknown,
+        Why::GrantBundleVoid,
+        Why::GrantBundlesNotAntichain,
+        Why::GrantCountShort,
+        Why::GrantVoicesNotInForce,
+        Why::GrantScopeNotInForce,
+        Why::HaltUnknown,
+        Why::HaltSignerNotInForce,
+        Why::WithdrawalHeadNotHeld,
+        Why::WithdrawalCountNotMet,
+        Why::WithdrawalBundleVoid,
+        Why::WithdrawalNotFromGrantBundle,
+        Why::WithdrawalNotInLine,
+        Why::WithdrawalCountShort,
+        Why::RebindBundleVoid,
+        Why::RebindBundleNotInLine,
+        Why::RebindCountShort,
+        Why::GrantScopeNotThisRoom,
+        Why::GrantIdentityNotUser,
+        Why::GrantDutyNotThisSeat,
+        Why::GranteeHasNoOwner,
+        Why::NoRootRead,
+    ];
+
+    /// The token, exactly the string [`Reason`] carried.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Why::GenesisBundleMalformed => "genesis_bundle_malformed",
+            Why::GenesisBundleCountUnmet => "genesis_bundle_count_unmet",
+            Why::GenesisBundleSchema => "genesis_bundle_schema",
+            Why::GenesisBundlePrevNotValid => "genesis_bundle_prev_not_valid",
+            Why::GenesisBundleNotAnchored => "genesis_bundle_not_anchored",
+            Why::GenesisJoinContested => "genesis_join_contested",
+            Why::Void => "void",
+            Why::Cycle => "cycle",
+            Why::Unknown => "unknown",
+            Why::Waiting => "waiting",
+            Why::VersionPrevMismatch => "version_prev_mismatch",
+            Why::FurtherPrevNotNewest => "further_prev_not_newest",
+            Why::HolderKeyRetired => "holder_key_retired",
+            Why::FamilyKeyIdChanged => "family_key_id_changed",
+            Why::RecoveryCommitmentsNotHolders => "recovery_commitments_not_holders",
+            Why::RecoveryChangesOtherSeat => "recovery_changes_other_seat",
+            Why::RecoveryCommitmentMismatch => "recovery_commitment_mismatch",
+            Why::RecoveryCommitmentSpent => "recovery_commitment_spent",
+            Why::RecoveryBehindHead => "recovery_behind_head",
+            Why::GrantUnknown => "grant_unknown",
+            Why::GrantBundleVoid => "grant_bundle_void",
+            Why::GrantBundlesNotAntichain => "grant_bundles_not_antichain",
+            Why::GrantCountShort => "grant_count_short",
+            Why::GrantVoicesNotInForce => "grant_voices_not_in_force",
+            Why::GrantScopeNotInForce => "grant_scope_not_in_force",
+            Why::HaltUnknown => "halt_unknown",
+            Why::HaltSignerNotInForce => "halt_signer_not_in_force",
+            Why::WithdrawalHeadNotHeld => "withdrawal_head_not_held",
+            Why::WithdrawalCountNotMet => "withdrawal_count_not_met",
+            Why::WithdrawalBundleVoid => "withdrawal_bundle_void",
+            Why::WithdrawalNotFromGrantBundle => "withdrawal_not_from_grant_bundle",
+            Why::WithdrawalNotInLine => "withdrawal_not_in_line",
+            Why::WithdrawalCountShort => "withdrawal_count_short",
+            Why::RebindBundleVoid => "rebind_bundle_void",
+            Why::RebindBundleNotInLine => "rebind_bundle_not_in_line",
+            Why::RebindCountShort => "rebind_count_short",
+            Why::GrantScopeNotThisRoom => "grant_scope_not_this_room",
+            Why::GrantIdentityNotUser => "grant_identity_not_user",
+            Why::GrantDutyNotThisSeat => "grant_duty_not_this_seat",
+            Why::GranteeHasNoOwner => "grantee_has_no_owner",
+            Why::NoRootRead => "no_root_read",
+        }
     }
+
+    /// The reason a token names; `None` for a word that is none.
+    pub fn parse(s: &str) -> Option<Why> {
+        match s {
+            "genesis_bundle_malformed" => Some(Why::GenesisBundleMalformed),
+            "genesis_bundle_count_unmet" => Some(Why::GenesisBundleCountUnmet),
+            "genesis_bundle_schema" => Some(Why::GenesisBundleSchema),
+            "genesis_bundle_prev_not_valid" => Some(Why::GenesisBundlePrevNotValid),
+            "genesis_bundle_not_anchored" => Some(Why::GenesisBundleNotAnchored),
+            "genesis_join_contested" => Some(Why::GenesisJoinContested),
+            "void" => Some(Why::Void),
+            "cycle" => Some(Why::Cycle),
+            "unknown" => Some(Why::Unknown),
+            "waiting" => Some(Why::Waiting),
+            "version_prev_mismatch" => Some(Why::VersionPrevMismatch),
+            "further_prev_not_newest" => Some(Why::FurtherPrevNotNewest),
+            "holder_key_retired" => Some(Why::HolderKeyRetired),
+            "family_key_id_changed" => Some(Why::FamilyKeyIdChanged),
+            "recovery_commitments_not_holders" => Some(Why::RecoveryCommitmentsNotHolders),
+            "recovery_changes_other_seat" => Some(Why::RecoveryChangesOtherSeat),
+            "recovery_commitment_mismatch" => Some(Why::RecoveryCommitmentMismatch),
+            "recovery_commitment_spent" => Some(Why::RecoveryCommitmentSpent),
+            "recovery_behind_head" => Some(Why::RecoveryBehindHead),
+            "grant_unknown" => Some(Why::GrantUnknown),
+            "grant_bundle_void" => Some(Why::GrantBundleVoid),
+            "grant_bundles_not_antichain" => Some(Why::GrantBundlesNotAntichain),
+            "grant_count_short" => Some(Why::GrantCountShort),
+            "grant_voices_not_in_force" => Some(Why::GrantVoicesNotInForce),
+            "grant_scope_not_in_force" => Some(Why::GrantScopeNotInForce),
+            "halt_unknown" => Some(Why::HaltUnknown),
+            "halt_signer_not_in_force" => Some(Why::HaltSignerNotInForce),
+            "withdrawal_head_not_held" => Some(Why::WithdrawalHeadNotHeld),
+            "withdrawal_count_not_met" => Some(Why::WithdrawalCountNotMet),
+            "withdrawal_bundle_void" => Some(Why::WithdrawalBundleVoid),
+            "withdrawal_not_from_grant_bundle" => Some(Why::WithdrawalNotFromGrantBundle),
+            "withdrawal_not_in_line" => Some(Why::WithdrawalNotInLine),
+            "withdrawal_count_short" => Some(Why::WithdrawalCountShort),
+            "rebind_bundle_void" => Some(Why::RebindBundleVoid),
+            "rebind_bundle_not_in_line" => Some(Why::RebindBundleNotInLine),
+            "rebind_count_short" => Some(Why::RebindCountShort),
+            "grant_scope_not_this_room" => Some(Why::GrantScopeNotThisRoom),
+            "grant_identity_not_user" => Some(Why::GrantIdentityNotUser),
+            "grant_duty_not_this_seat" => Some(Why::GrantDutyNotThisSeat),
+            "grantee_has_no_owner" => Some(Why::GranteeHasNoOwner),
+            "no_root_read" => Some(Why::NoRootRead),
+            _ => None,
+        }
+    }
+
+    /// The refusal a detail is a detail of (the Constitution's token table, `manifests/refusal_tokens.tsv`, and CC
+    /// 2.6.1.11's table of a malformed bundle's details); `None` for a refusal name.
+    pub fn refusal_of(self) -> Option<Why> {
+        match self {
+            // further_prev_not_newest: a detail, as CIRISVerify returns it (the Constitution's commit after rc23-next
+            // 0e80f21; that table still lists it as a refusal of its own: re-pin the table at the tag)
+            Why::VersionPrevMismatch
+            | Why::FurtherPrevNotNewest
+            | Why::HolderKeyRetired
+            | Why::FamilyKeyIdChanged
+            | Why::RecoveryCommitmentsNotHolders
+            | Why::RecoveryChangesOtherSeat => Some(Why::GenesisBundleMalformed),
+            Why::RecoveryCommitmentMismatch | Why::RecoveryCommitmentSpent => Some(Why::GenesisBundleCountUnmet),
+            _ => None,
+        }
+    }
+}
+
+/// The refusal a detail is a detail of, as a string: [`Why::refusal_of`] read from the token.
+#[deprecated(note = "use Why::refusal_of: one reading, typed")]
+pub fn detail_of(d: Reason) -> Option<Reason> {
+    Why::parse(d)?.refusal_of().map(Why::as_str)
 }
 
 /// One root: its bundles, revocations, and the rows of its lane (grants and acceptance edges).
@@ -347,13 +596,16 @@ pub struct Root<'a, B: RootBundle, G: RootGrant> {
     order: Vec<&'a B::Id>,
     revs: &'a [Revocation<B::Id, B::Key>],
     grants: BTreeMap<&'a B::Id, &'a G>,
+    // the receipts of the root's acts and the host's t per act (CC 2.7.5)
+    receipts: Vec<&'a G>,
+    cut_of: BTreeMap<&'a B::Id, usize>,
     lane: crate::graph::Graph<'a, G>,
     // the owner maps: from every concluded bundle (read once the counts are done), and per bundle being counted, from
     // the concluded bundles in its own past (review-53's r116 K2: a row that concludes nothing merges no keys)
     own_all: RefCell<Option<BTreeMap<B::Key, B::Key>>>,
     own_at: RefCell<BTreeMap<B::Id, BTreeMap<B::Key, B::Key>>>,
     past_memo: RefCell<BTreeMap<B::Id, BTreeSet<B::Id>>>,
-    counted_memo: RefCell<BTreeMap<B::Id, Result<(), Reason>>>,
+    counted_memo: RefCell<BTreeMap<B::Id, Result<(), Why>>>,
     void_memo: RefCell<Option<(BTreeSet<B::Id>, BTreeSet<B::Id>)>>,
 }
 
@@ -369,6 +621,8 @@ where
             order: bundles.iter().map(|b| b.id()).collect(),
             revs,
             grants: grants.iter().filter(|g| g.is_grant()).map(|g| (g.id(), g)).collect(),
+            receipts: grants.iter().filter(|g| !g.acknowledges().is_empty()).collect(),
+            cut_of: grants.iter().filter_map(|g| g.cut_threshold()).collect(),
             lane: crate::graph::Graph::new(grants.iter()),
             own_all: RefCell::new(None),
             own_at: RefCell::new(BTreeMap::new()),
@@ -401,7 +655,7 @@ where
             }
         };
         for i in self.order.iter().copied() {
-            if !ids.contains(i) || self.counted(i).is_err() {
+            if !ids.contains(i) || self.counted_why(i).is_err() {
                 continue;
             }
             let Some(b) = self.b(i) else { continue };
@@ -472,31 +726,82 @@ where
         r.past.contains(b.id()) || r.acknowledged_first.contains(b.id())
     }
 
+    /// A settled act was counted over bundle `b` (CC 2.4.1.1: "or a settled act was counted over it"): a counted bundle built on
+    /// `b`, or a grant that names `b` and is counted over the holders of the bundles it names, each of them counted, with receipts
+    /// held from n - t + 1 of the n members at `b` ([`Root::settled`]). The reference is `root.Root.settled_over`.
+    fn settled_over(&self, b: &B) -> bool {
+        if matches!(self.counted_memo.borrow().get(b.id()), Some(Err(Why::Cycle))) {
+            return false; // `b` is being counted right now: an act over it cannot be asked yet
+        }
+        let built = self.order.iter().filter_map(|i| self.b(i)).any(|c| {
+            if !c.prev().contains(b.id()) {
+                return false;
+            }
+            // one being counted right now is no act yet (its answer would be asked of itself)
+            let mid = matches!(self.counted_memo.borrow().get(c.id()), Some(Err(Why::Cycle)));
+            !mid && self.counted_why(c.id()).is_ok()
+                && self.settled(c.id(), &c.statements().iter().map(|(k, _)| k.clone()).collect::<BTreeSet<_>>(), b)
+        });
+        built
+            || self.grants.values().any(|g| {
+                g.bundles().contains(b.id())
+                    && g.bundles().iter().all(|n| self.counted_why(n).is_ok())
+                    && self.counted_over(g.signers(), g.bundles())
+                    && self.settled(g.id(), &g.signers().iter().cloned().collect(), b)
+            })
+    }
+
+    /// `act` is settled at `head`: receipts held from n - t + 1 of the n members at the head, t the host's fact
+    /// ([`RootGrant::cut_threshold`]; none: not settled). The members are the holders `head` seats that are not ended; a holder
+    /// is counted once (owner class), and a receipt by a signer of the act (`signed`) keeps nothing (CC 2.7.5, CC 2.7.3). The
+    /// reference is `root.Root.settled`.
+    fn settled(&self, act: &B::Id, signed: &BTreeSet<B::Key>, head: &B) -> bool {
+        let Some(&t) = self.cut_of.get(act) else { return false };
+        let members = self.live(head.holders().iter().cloned());
+        let n = members.len();
+        if t < 1 || t > n {
+            return false;
+        }
+        let out = self.owners(signed.iter());
+        let got: BTreeSet<B::Key> = self
+            .receipts
+            .iter()
+            .filter(|r| {
+                r.acknowledges().contains(act) && members.contains(r.signer()) && !out.contains(&self.owner(r.signer()))
+            })
+            .map(|r| self.owner(r.signer()))
+            .collect();
+        got.len() > n - t
+    }
+
     /// Key `k` is out of the holders the count of `b` is taken over: revoked with no bound, and its statement on `b` (among
     /// `voices`, those of `b`) is not a voice that stands (every such revocation spares `b`). "A voice that stands counts in that
     /// row's count, and its holder is among those the count is taken over" (CC 2.4.1.1). The reference is `root.Root.ended_at`.
-    fn ended_in(&self, k: &B::Key, b: &B, voices: &BTreeSet<B::Key>) -> bool {
+    fn ended_in(&self, k: &B::Key, b: &B, voices: &BTreeSet<B::Key>, settled: bool) -> bool {
         self.unbounded().contains(k)
             && !(voices.contains(k)
-                && self.own_revs().filter(|r| &r.key == k && r.bound.is_none()).all(|r| self.spared(r, b)))
+                && self
+                    .own_revs()
+                    .filter(|r| &r.key == k && r.bound.is_none())
+                    .all(|r| self.spared(r, b) || (settled && self.settled_over(b))))
     }
 
     /// [`Root::live`], for the count of `b`: a holder whose voice on `b` stands stays among those the count is taken over.
     /// The reference is `root.Root.live_at`.
     fn live_at(&self, hs: impl IntoIterator<Item = B::Key>, b: &B) -> BTreeSet<B::Key> {
         let v = self.voices(b);
-        hs.into_iter().filter(|k| !self.ended_in(k, b, &v)).collect()
+        hs.into_iter().filter(|k| !self.ended_in(k, b, &v, false)).collect()
     }
 
     /// The keys whose statement on `b` counts as the holder's say: [`Root::voices`], less a key that is out of the holders
     /// `b`'s count is taken over. Read by rule 6's double signers as the count reads it. The reference is
     /// `root.Root.counting_voices`.
-    fn counting_voices(&self, b: &B) -> BTreeSet<B::Key> {
-        let v = self.voices(b);
+    fn counting_voices(&self, b: &B, settled: bool) -> BTreeSet<B::Key> {
+        let v = self.voices_s(b, settled);
         if b.prev().is_empty() {
             return v;
         }
-        v.iter().filter(|k| !self.ended_in(k, b, &v)).cloned().collect()
+        v.iter().filter(|k| !self.ended_in(k, b, &v, settled)).cloned().collect()
     }
 
     fn live(&self, hs: impl IntoIterator<Item = B::Key>) -> BTreeSet<B::Key> {
@@ -506,6 +811,12 @@ where
 
     /// The keys whose statement on b counts: iat agreeing, not voided by a bound.
     fn voices(&self, b: &B) -> BTreeSet<B::Key> {
+        self.voices_s(b, false)
+    }
+
+    /// [`Root::voices`]; with `settled`, a settled act counted over `b` spares as well ([`Root::settled_over`]), for every
+    /// reader. The reference is `root.Root.voices(b, settled)`.
+    fn voices_s(&self, b: &B, settled: bool) -> BTreeSet<B::Key> {
         let mut out = BTreeSet::new();
         for (k, iat) in b.statements() {
             if *iat != b.iat() {
@@ -516,11 +827,13 @@ where
             // any bound (CC 2.6.1.11)
             // a revocation that has b in its own past spares the statement, bounded or not (CC 2.4.1.1)
             let first = b.prev().is_empty();
-            let stands = self
-                .own_revs()
-                .filter(|r| &r.key == k)
-                .filter_map(|r| r.bound.as_ref().map(|x| (r, x)))
-                .all(|(r, x)| (self.by.contains_key(x) && self.line(x).contains(b.id())) || self.spared(r, b));
+            let stands = self.own_revs().filter(|r| &r.key == k).filter_map(|r| r.bound.as_ref().map(|x| (r, x))).all(
+                |(r, x)| {
+                    (self.by.contains_key(x) && self.line(x).contains(b.id()))
+                        || self.spared(r, b)
+                        || (settled && self.settled_over(b))
+                },
+            );
             if !first && !stands {
                 continue; // after the bound
             }
@@ -531,39 +844,39 @@ where
 
     /// Why b is Invalid or waits, by the text's tokens (CC 2.6.1.11, CC 3.2), or None: a refusal name, or a detail
     /// ([`detail_of`]), which [`Root::counted`] reports under its refusal name and [`Root::refusal`] gives apart.
-    fn inconsistency(&self, b: &B) -> Option<Reason> {
+    fn inconsistency(&self, b: &B) -> Option<Why> {
         let ps: Vec<&B> = b.prev().iter().filter_map(|p| self.b(p)).collect();
         if ps.len() != b.prev().len() {
-            return Some("waiting"); // one not held: the verdict Waiting, no token ([`Root::waits_on`])
+            return Some(Why::Waiting); // one not held: the verdict Waiting, no token ([`Root::waits_on`])
         }
         let rk: BTreeSet<&B::Key> = b.recovery().iter().map(|(h, _)| h).collect();
         let hk: BTreeSet<&B::Key> = b.holders().iter().collect();
         if rk != hk {
-            return Some("recovery_commitments_not_holders"); // a detail of genesis_bundle_malformed
+            return Some(Why::RecoveryCommitmentsNotHolders); // a detail of genesis_bundle_malformed
         }
         // CC 2.6.1.13: a `suites` member with a kind that has no suite is a schema fault, whatever it extends
         if b.suites().is_some_and(|s| !s.well_formed()) {
-            return Some("genesis_bundle_schema");
+            return Some(Why::GenesisBundleSchema);
         }
         if ps.is_empty() {
             return None;
         }
         let top = ps.iter().map(|p| p.version()).max().unwrap_or(0);
         if b.version() != top + 1 {
-            return Some("version_prev_mismatch");
+            return Some(Why::VersionPrevMismatch);
         }
         if !ps.iter().all(|p| p.family() == b.family()) {
-            return Some("family_key_id_changed");
+            return Some(Why::FamilyKeyIdChanged);
         }
         if ps.len() >= 2 {
             // the join's wire: refs.prev is the greatest version, least id among equals; refs.further_prev the
             // rest; a named predecessor in the lineage past of another is Invalid
             let first = ps.iter().min_by(|x, y| (y.version(), x.id()).cmp(&(x.version(), y.id())));
             if first.map(|q| q.id()) != Some(&b.prev()[0]) {
-                return Some("version_prev_mismatch");
+                return Some(Why::VersionPrevMismatch);
             }
             if b.prev().iter().any(|a| b.prev().iter().any(|c| self.in_past(a, c))) {
-                return Some("further_prev_not_newest");
+                return Some(Why::FurtherPrevNotNewest);
             }
         }
         // a join inherits the union of its branches, and any later bundle reads its predecessors' lines: a key retired
@@ -572,7 +885,7 @@ where
         let retired = self.retired(b.prev());
         let left = self.left(b.prev());
         if b.holders().iter().any(|k| retired.contains(k) || left.contains(k)) {
-            return Some("holder_key_retired");
+            return Some(Why::HolderKeyRetired);
         }
         None
     }
@@ -656,7 +969,7 @@ where
         let lines: BTreeSet<B::Id> = tips.iter().flat_map(|t| self.line(t)).collect();
         let mut own: BTreeMap<B::Key, B::Key> = BTreeMap::new();
         for i in self.order.iter().copied() {
-            if !lines.contains(i) || self.counted(i).is_err() {
+            if !lines.contains(i) || self.counted_why(i).is_err() {
                 continue;
             }
             let mut links = self.b(i).map(|b| self.signed_rotations(b)).unwrap_or_default();
@@ -790,7 +1103,7 @@ where
     /// are no joins and fold as tips; two joins under the same charter fold as any tips do.
     fn contested_join(&self, i: &B::Id) -> bool {
         let Some(b) = self.b(i) else { return false };
-        if b.prev().len() < 2 || self.counted(i).is_err() {
+        if b.prev().len() < 2 || self.counted_why(i).is_err() {
             return false;
         }
         let ps: BTreeSet<&B::Id> = b.prev().iter().collect();
@@ -801,7 +1114,7 @@ where
                 && x.charter() != b.charter()
                 && !self.in_past(x.id(), i)
                 && !self.in_past(i, x.id())
-                && self.counted(x.id()).is_ok()
+                && self.counted_why(x.id()).is_ok()
         })
     }
 
@@ -827,15 +1140,15 @@ where
     }
 
     /// A holder's own key recovery: None where b is none.
-    fn recovery_ok(&self, b: &B) -> Option<Result<(), Reason>> {
+    fn recovery_ok(&self, b: &B) -> Option<Result<(), Why>> {
         let (h, new) = b.recovers()?;
         if b.prev().len() != 1 {
-            return Some(Err("recovery_changes_other_seat"));
+            return Some(Err(Why::RecoveryChangesOtherSeat));
         }
         let p = self.b(&b.prev()[0])?;
-        let Some(rk) = Self::commitment(p, h) else { return Some(Err("recovery_commitment_mismatch")) };
+        let Some(rk) = Self::commitment(p, h) else { return Some(Err(Why::RecoveryCommitmentMismatch)) };
         if !b.statements().iter().any(|(k, iat)| *k == rk && *iat == b.iat()) {
-            return Some(Err("recovery_commitment_mismatch"));
+            return Some(Err(Why::RecoveryCommitmentMismatch));
         }
         // a recovery behind a bundle its holder signed (as a holder, under either key; `behind`: its prev strictly in
         // the past of what that bundle extends, so a sibling on the same predecessor is a fork, both valid) concludes
@@ -848,7 +1161,7 @@ where
                 && x.statements().iter().any(|(k, _)| self.owner_at(k, b.id()) == self.owner_at(h, b.id()))
         });
         if behind_head {
-            return Some(Err("recovery_behind_head"));
+            return Some(Err(Why::RecoveryBehindHead));
         }
         let want: Vec<B::Key> = p.holders().iter().map(|k| if k == h { new.clone() } else { k.clone() }).collect();
         let others = |r: &[(B::Key, B::Key)], skip: &B::Key| -> BTreeSet<(B::Key, B::Key)> {
@@ -861,13 +1174,13 @@ where
             && b.suites() == p.suites()
             && others(b.recovery(), new) == others(p.recovery(), h);
         if !same {
-            return Some(Err("recovery_changes_other_seat"));
+            return Some(Err(Why::RecoveryChangesOtherSeat));
         }
         for x in self.past(b.id()) {
             let q = self.b(&x)?;
             if let Some((qh, _)) = q.recovers() {
                 if self.b(&q.prev()[0]).and_then(|qp| Self::commitment(qp, qh)).as_ref() == Some(&rk) {
-                    return Some(Err("recovery_commitment_spent"));
+                    return Some(Err(Why::RecoveryCommitmentSpent));
                 }
             }
         }
@@ -876,8 +1189,14 @@ where
 
     /// The bundle's own count, its predecessors concluded; refused, the refusal NAME (the detail, where the token
     /// table gives the refusal one, is [`Root::refusal`]'s).
+    pub fn counted_why(&self, i: &B::Id) -> Result<(), Why> {
+        self.counted_raw(i).map_err(|why| why.refusal_of().unwrap_or(why))
+    }
+
+    /// [`Root::counted_why`] as the token string: one reading, two shapes.
+    #[deprecated(note = "use Root::counted_why: one reading, typed")]
     pub fn counted(&self, i: &B::Id) -> Result<(), Reason> {
-        self.counted_raw(i).map_err(|why| detail_of(why).unwrap_or(why))
+        self.counted_why(i).map_err(Why::as_str)
     }
 
     /// The predecessors bundle `i` names that are not held: it is Waiting on them (CC 2.6.1.11, the order of
@@ -890,38 +1209,44 @@ where
     /// none: a malformed bundle's (`genesis_bundle_malformed`, `version_prev_mismatch`), a recovery's statement that
     /// does not count (`genesis_bundle_count_unmet`, `recovery_commitment_mismatch`), as the Constitution's token
     /// table names them; `further_prev_not_newest` and `holder_key_retired` are details of the malformed bundle.
-    pub fn refusal(&self, i: &B::Id) -> Option<(Reason, Option<Reason>)> {
+    pub fn refusal_why(&self, i: &B::Id) -> Option<(Why, Option<Why>)> {
         let why = self.counted_raw(i).err()?;
-        Some(match detail_of(why) {
+        Some(match why.refusal_of() {
             Some(name) => (name, Some(why)),
             None => (why, None),
         })
     }
 
-    fn counted_raw(&self, i: &B::Id) -> Result<(), Reason> {
+    /// [`Root::refusal_why`] as the token strings: one reading, two shapes.
+    #[deprecated(note = "use Root::refusal_why: one reading, typed")]
+    pub fn refusal(&self, i: &B::Id) -> Option<(Reason, Option<Reason>)> {
+        self.refusal_why(i).map(|(n, d)| (n.as_str(), d.map(Why::as_str)))
+    }
+
+    fn counted_raw(&self, i: &B::Id) -> Result<(), Why> {
         if let Some(c) = self.counted_memo.borrow().get(i) {
             return *c;
         }
-        self.counted_memo.borrow_mut().insert(i.clone(), Err("cycle"));
+        self.counted_memo.borrow_mut().insert(i.clone(), Err(Why::Cycle));
         let out = match self.b(i) {
-            None => Err("unknown"),
+            None => Err(Why::Unknown),
             Some(b) => self.counted_of(b),
         };
         self.counted_memo.borrow_mut().insert(i.clone(), out);
         out
     }
 
-    fn counted_of(&self, b: &B) -> Result<(), Reason> {
+    fn counted_of(&self, b: &B) -> Result<(), Why> {
         if let Some(why) = self.inconsistency(b) {
             return Err(why);
         }
-        if b.prev().iter().any(|p| self.counted(p).is_err()) {
-            return Err("genesis_bundle_prev_not_valid");
+        if b.prev().iter().any(|p| self.counted_why(p).is_err()) {
+            return Err(Why::GenesisBundlePrevNotValid);
         }
         let v = self.voices(b);
         if b.prev().is_empty() {
             let all = !b.holders().is_empty() && b.holders().iter().all(|k| v.contains(k));
-            return if all { Ok(()) } else { Err("genesis_bundle_count_unmet") };
+            return if all { Ok(()) } else { Err(Why::GenesisBundleCountUnmet) };
         }
         if let Some(r) = self.recovery_ok(b) {
             return r;
@@ -930,7 +1255,7 @@ where
         // concludes nothing, genesis_bundle_count_unmet with the detail recovery_commitment_spent
         let spent = self.spent(b.prev());
         if b.recovery().iter().any(|(_, c)| spent.contains(c)) {
-            return Err("recovery_commitment_spent");
+            return Err(Why::RecoveryCommitmentSpent);
         }
         if self.bounded_settler(b) {
             // the bounded settler (the ruling on the genesis stall): counted over the head's holders who have a say
@@ -942,9 +1267,9 @@ where
             // concludes nothing (a target that did not conclude would wipe the head).
             let kids = self.head_successors(b.prev());
             let target = b.settles().and_then(|x| kids.iter().copied().find(|k| k.id() == x));
-            let Some(x) = target else { return Err("genesis_bundle_count_unmet") };
+            let Some(x) = target else { return Err(Why::GenesisBundleCountUnmet) };
             if !kids.iter().any(|c| self.siblings(x, c) && (self.cuts_kept(x, c) || self.cuts_kept(c, x))) {
-                return Err("genesis_bundle_count_unmet");
+                return Err(Why::GenesisBundleCountUnmet);
             }
             // the double signers at that head, over every successor there that concluded (one base per head: two
             // settlers toward different siblings cannot both conclude, whatever order they are read in)
@@ -959,13 +1284,13 @@ where
             return if !base.is_empty() && self.meets_with(b, &v, Some(&base), None, false) {
                 Ok(())
             } else {
-                Err("genesis_bundle_count_unmet")
+                Err(Why::GenesisBundleCountUnmet)
             };
         }
         if self.meets(b, &v, None) {
             Ok(())
         } else {
-            Err("genesis_bundle_count_unmet")
+            Err(Why::GenesisBundleCountUnmet)
         }
     }
 
@@ -977,7 +1302,7 @@ where
         self.by
             .values()
             .copied()
-            .filter(|x| same_set(x.prev(), prev) && !self.bounded_settler(x) && self.counted(x.id()).is_ok())
+            .filter(|x| same_set(x.prev(), prev) && !self.bounded_settler(x) && self.counted_why(x.id()).is_ok())
             .collect()
     }
 
@@ -1011,7 +1336,7 @@ where
     }
 
     fn concluded(&self) -> Vec<&'a B> {
-        self.order.iter().filter(|i| self.counted(i).is_ok()).filter_map(|i| self.b(i)).collect()
+        self.order.iter().filter(|i| self.counted_why(i).is_ok()).filter_map(|i| self.b(i)).collect()
     }
 
     // ---- S'' and T on a forked bundle ----------------------------------------------------------------------
@@ -1088,11 +1413,17 @@ where
 
     /// Why bundle `i` is void, where it is: `genesis_join_contested` for a join a rival under another charter
     /// contests (the text's report token, CC 3.2), `void` otherwise; None where it is not void.
-    pub fn void_reason(&self, i: &B::Id) -> Option<Reason> {
+    pub fn void_why(&self, i: &B::Id) -> Option<Why> {
         if !self.void().contains(i) {
             return None;
         }
-        Some(if self.contested_join(i) { "genesis_join_contested" } else { "void" })
+        Some(if self.contested_join(i) { Why::GenesisJoinContested } else { Why::Void })
+    }
+
+    /// [`Root::void_why`] as the token string: one reading, two shapes.
+    #[deprecated(note = "use Root::void_why: one reading, typed")]
+    pub fn void_reason(&self, i: &B::Id) -> Option<Reason> {
+        self.void_why(i).map(Why::as_str)
     }
 
     /// S'' and T: the bundles void (and contested recoveries).
@@ -1491,9 +1822,10 @@ where
             for c in bs {
                 if self.siblings(b, c) && (self.cuts_kept(b, c) || self.cuts_kept(c, b)) {
                     // the holder is the voice, under its key or its recovery key
-                    let oc: BTreeSet<B::Key> = self.counting_voices(c).iter().map(|k| self.owner_opt(k, at)).collect();
+                    let oc: BTreeSet<B::Key> =
+                        self.counting_voices(c, at.is_none()).iter().map(|k| self.owner_opt(k, at)).collect();
                     let ks: Vec<B::Key> = self
-                        .counting_voices(b)
+                        .counting_voices(b, at.is_none())
                         .iter()
                         .map(|k| self.owner_opt(k, at))
                         .filter(|k| oc.contains(k))
@@ -1914,7 +2246,7 @@ where
     /// Whether the scope in force at the reader carries sub_delegation for the grant's duty (what every bundle in
     /// force carries); None: the grant does not resolve for this reader.
     pub fn sub_delegation(&self, gid: &B::Id, rd: &Reader<B::Id, B::Key>) -> Option<bool> {
-        self.grant_in_force(gid, rd).ok()?;
+        self.grant_in_force_why(gid, rd).ok()?;
         let g = self.grants.get(gid)?;
         let hs = self.heads(rd)?;
         Some(hs.iter().all(|h| self.b(h).is_some_and(|b| carries(b.sub_delegation(), g.duty()))))
@@ -1960,18 +2292,18 @@ where
     /// force at that reader (the fold at unjoined tips, the common holders where charters differ; live, under the
     /// same key) and the scope in force there carries its duty. A grant lapses when enough of its signers leave,
     /// and is re-issued.
-    pub fn grant_in_force(&self, gid: &B::Id, rd: &Reader<B::Id, B::Key>) -> Result<(), Reason> {
-        let Some(g) = self.grants.get(gid) else { return Err("grant_unknown") };
-        let hs = self.heads(rd).ok_or("genesis_bundle_not_anchored")?;
+    pub fn grant_in_force_why(&self, gid: &B::Id, rd: &Reader<B::Id, B::Key>) -> Result<(), Why> {
+        let Some(g) = self.grants.get(gid) else { return Err(Why::GrantUnknown) };
+        let hs = self.heads(rd).ok_or(Why::GenesisBundleNotAnchored)?;
         let valid: BTreeSet<&B::Id> = self.valid().into_iter().map(|b| b.id()).collect();
         if g.bundles().iter().any(|n| !valid.contains(n)) {
-            return Err("grant_bundle_void");
+            return Err(Why::GrantBundleVoid);
         }
         if !self.antichain(g.bundles()) {
-            return Err("grant_bundles_not_antichain");
+            return Err(Why::GrantBundlesNotAntichain);
         }
         if !self.grant_row(gid) {
-            return Err("grant_count_short");
+            return Err(Why::GrantCountShort);
         }
         // (i) its voices (its issuance and every cosignature since) are a strict majority of ALL the holders in force
         // at this reader (live, under the same key)
@@ -1983,12 +2315,18 @@ where
             self.grant_voices(gid).into_iter().filter(|k| held.contains(k) && !ns.contains(&self.owner(k))).collect();
         // counted over holders, not keys (0.5.2): a holder in force under two keys at unjoined tips is one
         if !self.majority(&voices, &held, &listed, &hs) {
-            return Err("grant_voices_not_in_force");
+            return Err(Why::GrantVoicesNotInForce);
         }
         if !hs.iter().all(|h| self.b(h).is_some_and(|b| carries(b.duties(), g.duty()))) {
-            return Err("grant_scope_not_in_force");
+            return Err(Why::GrantScopeNotInForce);
         }
         Ok(())
+    }
+
+    /// [`Root::grant_in_force_why`] as the token string: one reading, two shapes.
+    #[deprecated(note = "use Root::grant_in_force_why: one reading, typed")]
+    pub fn grant_in_force(&self, gid: &B::Id, rd: &Reader<B::Id, B::Key>) -> Result<(), Reason> {
+        self.grant_in_force_why(gid, rd).map_err(Why::as_str)
     }
 
     /// The live holder keys of any bundle in force for the reader: who may fire a halt there. Beside an open sibling, a holder
@@ -2046,13 +2384,19 @@ where
     /// seats it at: beside an open sibling, a holder one tip rotated halts under either key (0.5.2). A halt counts
     /// nobody, so a double signer's halt at that head still halts, under any of its keys there (the old key and the
     /// keys its two rotations seat: `double_signer_key`): losing a say never removes the stop.
-    pub fn halt_in_force(&self, hid: &B::Id, rd: &Reader<B::Id, B::Key>) -> Result<(), Reason> {
-        let h = self.lane.idx(hid).map(|i| self.lane.row(i)).filter(|r| r.halts()).ok_or("halt_unknown")?;
-        let hs = self.heads(rd).ok_or("genesis_bundle_not_anchored")?;
+    pub fn halt_in_force_why(&self, hid: &B::Id, rd: &Reader<B::Id, B::Key>) -> Result<(), Why> {
+        let h = self.lane.idx(hid).map(|i| self.lane.row(i)).filter(|r| r.halts()).ok_or(Why::HaltUnknown)?;
+        let hs = self.heads(rd).ok_or(Why::GenesisBundleNotAnchored)?;
         if !self.fires(h.signer(), &hs, rd) {
-            return Err("halt_signer_not_in_force");
+            return Err(Why::HaltSignerNotInForce);
         }
         Ok(())
+    }
+
+    /// [`Root::halt_in_force_why`] as the token string: one reading, two shapes.
+    #[deprecated(note = "use Root::halt_in_force_why: one reading, typed")]
+    pub fn halt_in_force(&self, hid: &B::Id, rd: &Reader<B::Id, B::Key>) -> Result<(), Reason> {
+        self.halt_in_force_why(hid, rd).map_err(Why::as_str)
     }
 
     /// A double signer at the reader's head halts under ANY of its keys there (the 0.5.2 ruling: the old key and both
@@ -2101,7 +2445,7 @@ where
         if path.contains(i) {
             return Standing::Invalid;
         }
-        match self.counted(i) {
+        match self.counted_why(i) {
             Ok(()) => {
                 if self.void().contains(i) {
                     Standing::Invalid
@@ -2109,8 +2453,8 @@ where
                     Standing::Ok
                 }
             }
-            Err("waiting") => Standing::Waiting,
-            Err("genesis_bundle_prev_not_valid") => {
+            Err(Why::Waiting) => Standing::Waiting,
+            Err(Why::GenesisBundlePrevNotValid) => {
                 path.push(i.clone());
                 let sts: Vec<Standing> = b.prev().iter().map(|p| self.descend_standing(p, path)).collect();
                 path.pop();
@@ -2121,7 +2465,7 @@ where
                 }
                 Standing::Invalid
             }
-            Err("genesis_bundle_count_unmet") => Standing::Unmet,
+            Err(Why::GenesisBundleCountUnmet) => Standing::Unmet,
             Err(_) => Standing::Invalid,
         }
     }
@@ -2184,28 +2528,28 @@ where
         signers: &[B::Key],
         rd: &Reader<B::Id, B::Key>,
     ) -> WithdrawalCount {
-        let Some(g) = self.grants.get(gid) else { return WithdrawalCount::Waits("grant_unknown") };
+        let Some(g) = self.grants.get(gid) else { return WithdrawalCount::Waits(Why::GrantUnknown.as_str()) };
         if self.b(head).is_none() {
-            return WithdrawalCount::Waits("withdrawal_head_not_held");
+            return WithdrawalCount::Waits(Why::WithdrawalHeadNotHeld.as_str());
         }
         let standing = self.descend_standing(head, &mut Vec::new());
         match standing {
-            Standing::Waiting => return WithdrawalCount::Waits("withdrawal_head_not_held"),
-            Standing::Unmet => return WithdrawalCount::Waits("withdrawal_count_not_met"),
-            Standing::Invalid => return WithdrawalCount::Nothing("withdrawal_bundle_void"),
+            Standing::Waiting => return WithdrawalCount::Waits(Why::WithdrawalHeadNotHeld.as_str()),
+            Standing::Unmet => return WithdrawalCount::Waits(Why::WithdrawalCountNotMet.as_str()),
+            Standing::Invalid => return WithdrawalCount::Nothing(Why::WithdrawalBundleVoid.as_str()),
             Standing::Ok => {}
         }
-        let Some(hs) = self.heads(rd) else { return WithdrawalCount::Waits("genesis_bundle_not_anchored") };
+        let Some(hs) = self.heads(rd) else { return WithdrawalCount::Waits(Why::GenesisBundleNotAnchored.as_str()) };
         if !g.bundles().iter().any(|n| self.descends(head, n) == Descent::Yes) {
-            return WithdrawalCount::Nothing("withdrawal_not_from_grant_bundle");
+            return WithdrawalCount::Nothing(Why::WithdrawalNotFromGrantBundle.as_str());
         }
         if !hs.iter().any(|h| h == head || self.past(h).contains(head)) {
-            return WithdrawalCount::Nothing("withdrawal_not_in_line");
+            return WithdrawalCount::Nothing(Why::WithdrawalNotInLine.as_str());
         }
         if self.counted_over(signers, core::slice::from_ref(head)) {
             WithdrawalCount::Counts
         } else {
-            WithdrawalCount::Nothing("withdrawal_count_short")
+            WithdrawalCount::Nothing(Why::WithdrawalCountShort.as_str())
         }
     }
 
@@ -2219,23 +2563,34 @@ where
     ///
     /// Reasons: `genesis_bundle_not_anchored`, `rebind_bundle_void`, `rebind_bundle_not_in_line`,
     /// `rebind_count_short`.
+    pub fn rebind_counts_why(
+        &self,
+        rebind_head: &B::Id,
+        signers: &[B::Key],
+        rd: &Reader<B::Id, B::Key>,
+    ) -> Result<(), Why> {
+        let hs = self.heads(rd).ok_or(Why::GenesisBundleNotAnchored)?;
+        if !self.valid().iter().any(|b| b.id() == rebind_head) {
+            return Err(Why::RebindBundleVoid);
+        }
+        if !hs.iter().all(|h| h == rebind_head || self.past(h).contains(rebind_head)) {
+            return Err(Why::RebindBundleNotInLine);
+        }
+        if !self.counted_over(signers, core::slice::from_ref(rebind_head)) {
+            return Err(Why::RebindCountShort);
+        }
+        Ok(())
+    }
+
+    /// [`Root::rebind_counts_why`] as the token string: one reading, two shapes.
+    #[deprecated(note = "use Root::rebind_counts_why: one reading, typed")]
     pub fn rebind_counts(
         &self,
         rebind_head: &B::Id,
         signers: &[B::Key],
         rd: &Reader<B::Id, B::Key>,
     ) -> Result<(), Reason> {
-        let hs = self.heads(rd).ok_or("genesis_bundle_not_anchored")?;
-        if !self.valid().iter().any(|b| b.id() == rebind_head) {
-            return Err("rebind_bundle_void");
-        }
-        if !hs.iter().all(|h| h == rebind_head || self.past(h).contains(rebind_head)) {
-            return Err("rebind_bundle_not_in_line");
-        }
-        if !self.counted_over(signers, core::slice::from_ref(rebind_head)) {
-            return Err("rebind_count_short");
-        }
-        Ok(())
+        self.rebind_counts_why(rebind_head, signers, rd).map_err(Why::as_str)
     }
 
     /// A counted re-bind over `head` stands under every later bundle on the reader's line (`hs`, the heads in force)
@@ -2288,7 +2643,7 @@ where
         }
         let play: Vec<&B::Id> = sorted
             .iter()
-            .filter(|(_, h, sg)| self.rebind_counts(h, sg, rd).is_ok() && self.rebind_stands(h, seat, &hs, renames))
+            .filter(|(_, h, sg)| self.rebind_counts_why(h, sg, rd).is_ok() && self.rebind_stands(h, seat, &hs, renames))
             .map(|r| &r.0)
             .collect();
         let n = play.len();
@@ -2346,22 +2701,58 @@ pub struct RootReading<'r, 'a, B: RootBundle, G: RootGrant> {
     pub identity: &'r dyn Fn(&B::Key) -> Identity,
 }
 
+impl<B, G> RootReading<'_, '_, B, G>
+where
+    B: RootBundle,
+    G: RootGrant<Id = B::Id, Key = B::Key, Word = B::Word>,
+{
+    /// [`RootView::recovery_grant`], typed: one reading, two shapes.
+    pub fn recovery_grant_why(&self, grant: &B::Id, room: &crate::seat::Obj<B::Id, B::Key>) -> Result<B::Key, Why> {
+        self.root.grant_in_force_why(grant, &self.reader)?;
+        let g = self.root.grant(grant).ok_or(Why::GrantUnknown)?;
+        if *room != crate::seat::Obj::Row(g.scope().clone()) {
+            return Err(Why::GrantScopeNotThisRoom);
+        }
+        let id = (self.identity)(g.to());
+        if !id.user || id.node {
+            return Err(Why::GrantIdentityNotUser);
+        }
+        Ok(g.to().clone())
+    }
+
+    /// [`RootView::seat_grant`], typed: one reading, two shapes.
+    pub fn seat_grant_why(
+        &self,
+        grant: &B::Id,
+        room: &crate::seat::Obj<B::Id, B::Key>,
+        duty: &str,
+    ) -> Result<B::Key, Why> {
+        self.root.grant_in_force_why(grant, &self.reader)?;
+        let g = self.root.grant(grant).ok_or(Why::GrantUnknown)?;
+        if *room != crate::seat::Obj::Row(g.scope().clone()) {
+            return Err(Why::GrantScopeNotThisRoom);
+        }
+        if g.duty().as_ref() != duty {
+            return Err(Why::GrantDutyNotThisSeat);
+        }
+        // CC 3.1.2.1: "A pipeline's key is a `node` or an `agent` key, because its grant needs an owner's acceptance and
+        // an owner-binding binds only those": a person's key has no owner, so its grant has no acceptance and confers
+        // nothing
+        let id = (self.identity)(g.to());
+        if id.user && !id.node {
+            return Err(Why::GranteeHasNoOwner);
+        }
+        Ok(g.to().clone())
+    }
+}
+
 impl<B, G> RootView<B::Id, B::Key, crate::seat::Obj<B::Id, B::Key>> for RootReading<'_, '_, B, G>
 where
     B: RootBundle,
     G: RootGrant<Id = B::Id, Key = B::Key, Word = B::Word>,
 {
     fn recovery_grant(&self, grant: &B::Id, room: &crate::seat::Obj<B::Id, B::Key>) -> Result<B::Key, Reason> {
-        self.root.grant_in_force(grant, &self.reader)?;
-        let g = self.root.grant(grant).ok_or("grant_unknown")?;
-        if *room != crate::seat::Obj::Row(g.scope().clone()) {
-            return Err("grant_scope_not_this_room");
-        }
-        let id = (self.identity)(g.to());
-        if !id.user || id.node {
-            return Err("grant_identity_not_user");
-        }
-        Ok(g.to().clone())
+        self.recovery_grant_why(grant, room).map_err(Why::as_str)
     }
 
     fn sub_delegation(&self, grant: &B::Id) -> Option<bool> {
@@ -2373,22 +2764,7 @@ where
     }
 
     fn seat_grant(&self, grant: &B::Id, room: &crate::seat::Obj<B::Id, B::Key>, duty: &str) -> Result<B::Key, Reason> {
-        self.root.grant_in_force(grant, &self.reader)?;
-        let g = self.root.grant(grant).ok_or("grant_unknown")?;
-        if *room != crate::seat::Obj::Row(g.scope().clone()) {
-            return Err("grant_scope_not_this_room");
-        }
-        if g.duty().as_ref() != duty {
-            return Err("grant_duty_not_this_seat");
-        }
-        // CC 3.1.2.1: "A pipeline's key is a `node` or an `agent` key, because its grant needs an owner's acceptance and
-        // an owner-binding binds only those": a person's key has no owner, so its grant has no acceptance and confers
-        // nothing
-        let id = (self.identity)(g.to());
-        if id.user && !id.node {
-            return Err("grantee_has_no_owner");
-        }
-        Ok(g.to().clone())
+        self.seat_grant_why(grant, room, duty).map_err(Why::as_str)
     }
 }
 
@@ -2417,7 +2793,7 @@ pub trait RootView<I, K, O> {
     /// person's: `grantee_has_no_owner`); or why not. The seat lane reads the grant's acceptance beside it, through the
     /// standing reading ([`crate::standing::owner_of`]). Default: no root is read.
     fn seat_grant(&self, _grant: &I, _room: &O, _duty: &str) -> Result<K, Reason> {
-        Err("no_root_read")
+        Err(Why::NoRootRead.as_str())
     }
 }
 

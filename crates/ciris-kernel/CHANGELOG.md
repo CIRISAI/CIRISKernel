@@ -63,7 +63,8 @@ where the room is reached only through the second key has its case (#85).
 - The end a duty seat's own row states closes by a held row and a landing, signed by the same key of a member; an edge's own stated end closes the
   same way (#185, `SEAT_END.md`).
 - A deputy's act counts under the seat it hangs from, within the edge's scope; a deputy is no voice in any count and does nothing that is the seat's
-  own (#186, `DEPUTY_ACT.md`). The cases have a person who is a member as the deputy.
+  own (#186, `DEPUTY_ACT.md`). The cases have a person who is a member as the deputy. The act concludes; it is not yet read as in force (see "Not in
+  this release").
 - **The lock stops exactly four windows**: `default_content`, `default_standing`, `default_irreversible` and `community_invite`. The ballot window, a
   candidate's grace, the members' fallback on a report, the members' check on a holder's act and the end a seat's row states go on (#187,
   `LOCK_WINDOWS.md`). 0.19.1 stopped the members' check.
@@ -107,13 +108,18 @@ reading the person's band (#105).
 
 ### Not in this release
 
-- An agent as a moderator's deputy, and a deputy in a private or a public room: the rule is built, and cases of their own are being written.
+- **A deputy's act in force.** In this release a deputy's act concludes, but it is not read as in force: a deputy's takedown takes nothing down and a
+  deputy's withhold holds nothing, because the reading asked the deputy's own seat and a deputy has none. The cases for an agent as a deputy in an
+  ordinary, a private and a public room found it after this release was cut, with three more: a deputy's edge was voided when the roster grew
+  beside a second duty holder, a deputy's lone removal of an agent's key never concluded, and a revoked deputy key still acted in the crate. All
+  four are mended in the next release. Do not build on a deputy's act with 0.20.0.
 - The lock table's own cell for the windows that go on in a locked room (`data/lock_table.tsv`).
 - Public rooms: the names the text gives four refusals, and the public seat by the band as the person's own node reads it.
 - The statement of `adult` on an acceptance of a duty seat, and the rest of the re-pin to `rc26` (#182).
 - The trust root: a settled act that spares a statement for every reader. The root's rows carry no receipts yet.
-- Two planted breaks of the public rooms door that no test catches yet (`joiner_signature_unread`, `public_consent_refused_counts`), and the crate
-  plants of #221 and #215.
+- Three planted breaks that no test catches yet: two of the public rooms door (`joiner_signature_unread`, `public_consent_refused_counts`) and one of
+  the lock (`lock_election_window_stopped`: the crate does not find the room of an election's window, so a break that made the lock stop one would
+  go unseen; no answer differs, since the lock does not stop that window; #235); and the crate plants of #221 and #215.
 - One act read once across a room's copies (#226), and the speed work on `seat::person_keys` and `mls::members_for_commit` (#203).
 
 ## [0.19.1]

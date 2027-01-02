@@ -116,7 +116,7 @@ the place the reference kernel is to follow the text.
 - **A statement under a revoked key, and the revocation's past** (answer 11): "Its voice on any other counted row stands only where the revocation has that row in its
   past, or a settled act was counted over it" (CC 2.4.1.1), whether or not the revocation states `revoked_after`; a bundle is a counted row. So a revocation row has a
   past (`revoke(..., past=)`; `Root.spared`): a statement under its key on a bundle in that past stands against it, bounded or not. Also: "A bound on a holder's key never
-  unmakes the first bundle" (CC 2.6.1.11): already read (`first_bound_read`), case P4. Cases P1 to P3. The settled-act half: see "Not built".
+  unmakes the first bundle" (CC 2.6.1.11): already read (`first_bound_read`), case P4. Cases P1 to P3. The settled-act half: see "The settled act".
 - **The bounded settler** (answer 12): leave it as it is. The text has no settler: CC 8.3.4 lists that no sentence names which contested sibling stands. A join that names
   both is a counted row, and the voice rule above reads it as any other. `settler_double_signers` keeps `voices`.
 
@@ -134,7 +134,7 @@ the place the reference kernel is to follow the text.
   over it; or, for one reader, that reader acknowledged the act ("An act a reader acknowledged keeps all three for that reader"). **"Holding a counted row first spares
   no voice on it."** and, with no bound, "Absent member = revoke-all, whatever the reader held first." So the store's fact is `acknowledged_first` of a revocation: the
   bundles the reader acknowledged by a row of its own that has no such revocation in its own past (`Root.spared`; cases P5, P6; breaks `acknowledged_first_unread` and
-  `held_first_spares`). The earlier `held_first` (bundles merely held before the revocation) is gone: it spared what the text says it does not. The settled act is "Not built".
+  `held_first_spares`). The earlier `held_first` (bundles merely held before the revocation) is gone: it spared what the text says it does not. The settled act is read below ("The settled act").
 - **What a spared voice does** (CC 2.4.1.1): "A voice that stands counts in that row's count, and its holder is among those the count is taken over." So a spared
   statement counts in its bundle's count and its holder is in that count's base, bounded or not (`Root.ended_at`, `live_at`, and `counting_voices` for rule 6: one function
   asked by both). The holder is out of the live holders for every count that is not spared (CC 3.2 T8 (viii)). Cases P7 (holders h1 h2 h3 at b0, c by h1 and h3, h3's
@@ -146,12 +146,36 @@ the place the reference kernel is to follow the text.
   whatever a settled act was counted over, and the first bundle of a lineage (CC 2.6.1.11, `first_bound_read`, case P4). A later revocation restores nothing: each end cuts.
   Case P6 (nothing spared by an acknowledgement of another bundle): nothing spared.
 
-## Not built
+## The settled act (rules; CC 2.4.1.1 and CC 2.7.5 at `origin/rc26`)
 
-- **The settled act.** The model has no receipts (`act:ack` rows, CC 2.7.5), so "n - t + 1 of the n members at the act's head" cannot be read. Missing input: the receipts held
-  for a grant or a join, counted over the members at the head the act names. A grant or a join over the bundle therefore spares nothing yet.
-- **A key roster's row** is not a bundle and is not read here.
+**The text.**
+- "Its voice on any other counted row stands only where the revocation has that row in its past, or a settled act was counted over it." (CC 2.4.1.1)
+- "An act is **settled** once receipts are held from n − t + 1 of the n members at its head, where t can cut it (CC 2.7.7 rule 6). Its n members are those the cut is counted over,
+  and only their receipts count, so a member that cut would remove gives none toward it." (CC 2.7.5, *settled, and receipts*)
+- "A **receipt** names each act it acknowledges and names no head. It has those acts in its past, and no cut of them by its own key. Its family is `act:ack`." and "A receipt signed
+  by a node's key, or by the signer of an act it names, is kept and keeps nothing in force." (same place)
+- "A body's counted receipt is counted over the members at the head that the act it names names." (same place)
+- "Final by acknowledgement: whether an act counts at the head it names, once n − t + 1 of the n members there have given receipts". (CC 2.7.5 closing paragraph)
+
+**What a receipt of a root act is on the wire today.** The root's lane rows of the model are bundles, grants, acceptance edges (`ack`), cosignatures and halts. None is an
+`act:ack` receipt, and nothing states t. So the host states two facts, both rows of the lane, built in the model (`receipt`, `cut_t`), the crate (`RootGrant::acknowledges`,
+`RootGrant::cut_threshold`) and the scene files:
+- a **receipt**: its signer, and the acts (bundle or grant ids) it acknowledges. The kernel reads no more of it: its placement, its past and the cuts of its signer are the host's to hold.
+- the **t of an act**: the number of voices that can cut it. No default: an act with no `t` is settled by nothing, which reads as before.
+
+**The reading** (`Root.settled_over`, `Root.settled`). A settled act was counted over bundle b where a counted bundle is built on b, or a grant that exists names b, and it is settled at head b:
+n is the number of holders b seats that are not ended (a holder revoked with no bound is out), receipts are counted by holder (owner class), only from those members, and not from a signer of the
+act; n − t + 1 of them settle it (1 ≤ t ≤ n). A settled act spares every statement under a key revoked, bounded or not, on b **for every reader** (`voices(b, settled=True)`, `ended_at(k, b, settled=True)`),
+where an acknowledgement spares it for one reader alone. It is read by rule 6's double signers (`counting_voices`) and not by b's own count: a settled act presupposes that b counted, so on the voices that stand
+without it; asking it there would ask the count its own answer. Cases T1 to T10; breaks `settled_act_unread`, `settled_any_counted`, `receipts_short_by_one`, `receipt_of_ended_counted`,
+`receipt_by_signer_counted`.
 
 ## Asked
 
-1. The bound's comparison with a bundle's instant is not asked; the model keeps T8 (viii) as before.
+1. **What is t for a root act?** CC 2.7.5: "where t can cut it (CC 2.7.7 rule 6)". Rule 6 speaks of a voice that acknowledged an act and voted to cut it; it gives no number. For a bundle or a grant of the
+   root, is t the number of voices that can cut it: the members at its head less those whose cut it would not survive; the strict-majority threshold of the head's count; or the count of voices a concurrent sibling
+   can carry? The kernel builds the reading over a host-stated t and guesses none.
+2. **The n members "at its head" for a root act**: read as the holders the head bundle seats that are not revoked with no bound. Is a holder revoked with a BOUND a member (T7 reads so: only a key out of the
+   live holders gives no receipt)? And does "a member that cut would remove gives none" remove a holder that a concurrent sibling removes?
+3. **Which acts are "counted over" a bundle**: read as a counted bundle built on it (a join included, at each named predecessor) or a grant naming it. Is a cosignature, or an acceptance edge, an act?
+4. The bound's comparison with a bundle's instant is not asked; the model keeps T8 (viii) as before.

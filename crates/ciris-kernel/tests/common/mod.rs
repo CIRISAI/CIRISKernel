@@ -1741,6 +1741,12 @@ impl LeafVouchRow for TRow {
             None
         }
     }
+    fn vouch_suite(&self) -> Option<u64> {
+        match self.m.get("suite") {
+            Some(J::Int(i)) if self.kind == "leaf_vouch" => Some(*i as u64),
+            _ => None,
+        }
+    }
 }
 
 impl ciris_kernel::key_grant::KeyGrantRow for TRow {

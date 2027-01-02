@@ -85,6 +85,12 @@
 //! with every Commit it names standing for the reader; recursion stops at a start. No counting Welcome for `me`: exactly the
 //! plain readings, at the cost of one pass over the held rows.
 //!
+//! **A Commit of a leaf that has ended** (0.17.0, CC 5.1; `models/causal_kernel/MLS_ENDED_LEAF.md`, `mls_ended.py`). A leaf ends by a held row: the removal or
+//! resignation of its member, the removal or revocation of its device's key, the withdrawal of its vouch. A Commit whose sender's leaf has such an end that is not in
+//! the Commit's past waits ([`CommitWait::Unrealised`]) until a Commit of the same group that has the end in its past, and is not itself such a Commit, stands: beneath
+//! that one it stands as history, elsewhere it does not stand, nor does what is built on it. A Commit that has its own sender's end in its past stands only with a return
+//! after it there too. A line is read back to a reader's start and no further. A reader that holds no such end reads as before.
+//!
 //! **A Commit that arrives before something it names does not stand until that arrives** (RULE.md: "No refusal is named
 //! for it"): a Commit with an unheld name (head, prev, further_prev or a cite) is no candidate in [`commit_head`] and
 //! spends no KeyPackage, so no Commit of anyone's can freeze a group's head by naming a row nobody holds. On a single
@@ -174,6 +180,11 @@ pub trait LeafVouchRow: SeatRow + KeyEndRow {
     fn vouch_withdraws(&self) -> Option<&Self::Id> {
         None
     }
+    /// On a vouch: the `suite` it states, 77 or 61517 and no other value. Only [`vouch_door`] reads it (a vouch that states none is a presentation
+    /// that is not valid; a vouch of 77 is retired by the release's stop). Default: none.
+    fn vouch_suite(&self) -> Option<u64> {
+        None
+    }
 }
 
 /// The leaves added and removed between two heads: device keys.
@@ -213,6 +224,11 @@ fn withdrawn<R: LeafVouchRow>(
     who: &Parties<'_, R::Key, R::Id>,
     only: Option<&Concluded<'_, R>>,
 ) -> bool {
+    withdrawals(c, v, who).into_iter().any(|w| only.is_none_or(|p| p.g.idx(c.g.row(w).id()).is_some()))
+}
+
+// the admitted withdrawals of the vouch `v` among the concluded rows of `c`
+fn withdrawals<R: LeafVouchRow>(c: &Concluded<'_, R>, v: usize, who: &Parties<'_, R::Key, R::Id>) -> Vec<usize> {
     let vr = c.g.row(v);
     let past = |a: &R::Id, b: &R::Id| -> Result<bool, R::Id> {
         match (c.g.idx(a), c.g.idx(b)) {
@@ -221,12 +237,11 @@ fn withdrawn<R: LeafVouchRow>(
             (_, None) => Err(b.clone()),
         }
     };
-    c.cs().iter().any(|&w| {
-        let wr = c.g.row(w);
-        wr.vouch_withdraws() == Some(vr.id())
-            && only.is_none_or(|p| p.g.idx(wr.id()).is_some())
-            && withdraws::admits(&AsWithdraw(wr), &AsWithdraw(vr), &past, who).is_ok()
-    })
+    let ends = |w: &usize| {
+        let wr = c.g.row(*w);
+        wr.vouch_withdraws() == Some(vr.id()) && withdraws::admits(&AsWithdraw(wr), &AsWithdraw(vr), &past, who).is_ok()
+    };
+    c.cs().iter().copied().filter(ends).collect()
 }
 
 // The person the device `d` vouches for by the vouch at `v` of `vc`, for a Commit whose past is `c` (CC 5.1): the authored-row reading (M10, M10.5)
@@ -332,12 +347,132 @@ where
     Ok(seated_of(&Seats::new(&sub, law, spec, None), &rows, law, spec, &roster, room))
 }
 
-// the live vouches over the concluded set `c`: each device key with the ids of its live vouches for `room` at `t`,
-// for the members `roster` counts as. The one reading [`leaf_vouch_live`] and [`members_at`] share.
-//
-// The seat side (persons, node seats, a device's keys and revocation) is read over `c`; the vouches, their withdrawals and
-// their ends over `vc`. They are the same set for [`members_at`]; for a Commit's tree ([`members_for_commit`]) `vc` is the
-// whole held set, `c` the Commit's past, and an end (a withdrawal, a replacing vouch) counts only where it is in `c` (M11'').
+// The ways a vouch is not in force for a leaf (CC 5.1, "The door of a leaf"), as bits: the door reads them in the order the text names the refusals, whichever of them hold.
+const W_ABSENT: u8 = 1; // no `valid_from` or `valid_until`, or the instant is before `valid_from`
+const W_LAPSED: u8 = 2; // its term is over
+const W_ENDED: u8 = 4; // its member is not seated, its device key is revoked or evicted, it is withdrawn, or a later vouch of the device replaces it
+const W_NOT_BY_MEMBER: u8 = 8; // it names no member, a node's key, a key the room seated as a machine, or a device that is not the member's
+
+// For each of `vouches` (rows of `vc`), the ways it is not in force for the members `roster` counts as, over the concluded set `c`, at `t` (none: all absent): a set of bits,
+// empty where it is live. The seat side (persons, node seats, a device's keys and revocation) is read over `c`; the vouches, their withdrawals and their ends over `vc`. They
+// are the same set for [`members_at`]; for a Commit's tree ([`members_for_commit`]) `vc` is the whole held set, `c` the Commit's past, and an end (a withdrawal, a replacing
+// vouch) counts only where it is in `c` (M11''). `first`: stop at the first way found (liveness needs only whether there is one). The one reading [`live_in`] and
+// [`vouch_door`] share. The reference is `mls._refusals`.
+#[allow(clippy::too_many_arguments)]
+fn refusals_in<'a, 'b, R, S>(
+    c: &Concluded<'a, R>,
+    vc: &Concluded<'b, R>,
+    law: &SeatLaw,
+    spec: &S,
+    who: &Parties<'_, R::Key, R::Id>,
+    roster: &BTreeSet<R::Key>,
+    room: &Obj<R::Id, R::Key>,
+    t: Option<<R as KeyEndRow>::T>,
+    vouch_link: bool,
+    vouches: &[usize],
+    first: bool,
+) -> BTreeMap<usize, u8>
+where
+    R: LeafVouchRow,
+    S: CutSpec<R>,
+{
+    let Some(t) = t else { return vouches.iter().map(|&v| (v, W_ABSENT)).collect() };
+    // what is read of the device lists is kept for every vouch below: vouches with one past read one list
+    let lists = seat::RosterMemo::default();
+    let shared = crate::cut::WithRosters::new(spec, &lists);
+    let spec = &shared;
+    let rows: Vec<&R> = c.cs().iter().map(|&q| c.g.row(q)).collect();
+    let seats = Seats::new(c, law, spec, None);
+    let nodes = seats.holders(seat::NODE, room, None);
+    let Seated { mut persons, agents: machines } = seated_of(&seats, &rows, law, spec, roster, room);
+    // a key the room HAS seated as a machine is owed the room's keys by that seat alone and as itself: no device of a person there while the seat stands, and
+    // owed nothing new once it has ended, also where the key itself holds a member's seat (`KEY_IN_ROOM.md` 6; CC 4.4.3.16)
+    let mut was: BTreeMap<R::Key, bool> = BTreeMap::new();
+    persons.extend(machines.iter().cloned());
+    let mut keys: BTreeMap<R::Key, BTreeSet<R::Key>> = BTreeMap::new();
+    let mut out: BTreeMap<usize, u8> = BTreeMap::new();
+    for &v in vouches {
+        let r = vc.g.row(v);
+        let d = r.signer();
+        let mut why = 0u8;
+        'w: {
+            let m = r.vouch_member();
+            match m {
+                None => why |= W_NOT_BY_MEMBER,
+                Some(m) if nodes.contains(m) || nodes.contains(d) => why |= W_NOT_BY_MEMBER,
+                Some(m) if !persons.contains(m) => why |= W_ENDED,
+                Some(_) => {}
+            }
+            if first && why != 0 {
+                break 'w;
+            }
+            match (r.vouch_from(), r.vouch_until()) {
+                (Some(from), Some(until)) => {
+                    if !covers_at(Some(from), Some(until), &t) {
+                        why |= if t < from { W_ABSENT } else { W_LAPSED };
+                    }
+                }
+                _ => why |= W_ABSENT,
+            }
+            if first && why != 0 {
+                break 'w;
+            }
+            let Some(m) = m else { break 'w };
+            // the leaf of a machine's seat, vouched by that key under its own name: no person's list is read for it, neither a link nor
+            // an eviction (a further key of an agent, vouched under the agent's name, is read by the agent's own list below, as before)
+            let own = machines.contains(m) && d == m;
+            if !own && *was.entry(d.clone()).or_insert_with(|| seat::machine_seated_in(&rows, law, spec, room, d)) {
+                why |= W_NOT_BY_MEMBER;
+                if first {
+                    break 'w;
+                }
+            }
+            if own {
+            } else if vouch_link {
+                // M10: a Commit reads each vouch's member-to-device link in the VOUCH's own causal past (the device's self-roster
+                // add is never in the Commit's past), through the authored-row reading (`link_person`); an eviction of the device
+                // in the Commit's own past still removes the leaf.
+                if link_person(c, vc, law, spec, v, d).as_ref() != Some(m) {
+                    why |= W_NOT_BY_MEMBER;
+                }
+                if seat::key_evicted_for(c, vc, law, spec, r.id(), d) {
+                    why |= W_ENDED;
+                }
+            } else {
+                if !keys.entry(m.clone()).or_insert_with(|| seat::person_keys(c, law, spec, m)).contains(d) {
+                    why |= W_NOT_BY_MEMBER;
+                }
+                // CC 3.3.6.4: at a head, an eviction of the device ends the vouch unless a standing return is in the vouch's own past
+                if seat::key_evicted_for(c, vc, law, spec, r.id(), d) {
+                    why |= W_ENDED;
+                }
+            }
+            if first && why != 0 {
+                break 'w;
+            }
+            // M11'': a Commit reads an END of a vouch (its withdrawal, a later vouch of the device that replaces it) only where
+            // it is a row of the Commit's causal past `c`; the instant reading (`vouch_link` false) reads `vc`, the same set
+            let ends = vouch_link.then_some(c);
+            if key_end::revoked_at(c, d, Some(t)) || withdrawn(vc, v, who, ends) {
+                why |= W_ENDED;
+            }
+            // superseded: a vouch of the same device for the room that has this one in its past
+            if vouches.iter().any(|&w| {
+                w != v
+                    && vc.g.row(w).signer() == d
+                    && vc.g.in_past(v, w)
+                    && ends.is_none_or(|p| p.g.idx(vc.g.row(w).id()).is_some())
+            }) {
+                why |= W_ENDED;
+            }
+        }
+        out.insert(v, why);
+    }
+    out
+}
+
+// the live vouches over the concluded set `c`: each device key with the ids of its live vouches for `room` at `t`, for the members `roster` counts as. The one
+// reading [`leaf_vouch_live`] and [`members_at`] share: a vouch is live where [`refusals_in`] finds no way it is not.
 #[allow(clippy::too_many_arguments)]
 fn live_in<'a, 'b, R, S>(
     c: &Concluded<'a, R>,
@@ -354,15 +489,9 @@ where
     R: LeafVouchRow,
     S: CutSpec<R>,
 {
-    let Some(t) = t else { return BTreeMap::new() };
-    let rows: Vec<&R> = c.cs().iter().map(|&q| c.g.row(q)).collect();
-    let seats = Seats::new(c, law, spec, None);
-    let nodes = seats.holders(seat::NODE, room, None);
-    let Seated { mut persons, agents: machines } = seated_of(&seats, &rows, law, spec, roster, room);
-    // a key the room HAS seated as a machine is owed the room's keys by that seat alone and as itself: no device of a person there while the seat stands, and
-    // owed nothing new once it has ended, also where the key itself holds a member's seat (`KEY_IN_ROOM.md` 6; CC 4.4.3.16)
-    let mut was: BTreeMap<R::Key, bool> = BTreeMap::new();
-    persons.extend(machines.iter().cloned());
+    if t.is_none() {
+        return BTreeMap::new();
+    }
     let vouches: Vec<usize> = vc
         .cs()
         .iter()
@@ -372,58 +501,12 @@ where
             r.is_leaf_vouch() && r.vouch_room().as_ref() == Some(room)
         })
         .collect();
-    let mut keys: BTreeMap<R::Key, BTreeSet<R::Key>> = BTreeMap::new();
     let mut out: BTreeMap<R::Key, BTreeSet<R::Id>> = BTreeMap::new();
-    for &v in &vouches {
-        let r = vc.g.row(v);
-        let Some(m) = r.vouch_member() else { continue };
-        let d = r.signer();
-        if !persons.contains(m) || nodes.contains(m) || nodes.contains(d) {
-            continue;
+    for (v, why) in refusals_in(c, vc, law, spec, who, roster, room, t, vouch_link, &vouches, true) {
+        if why == 0 {
+            let r = vc.g.row(v);
+            out.entry(r.signer().clone()).or_default().insert(r.id().clone());
         }
-        let (Some(from), Some(until)) = (r.vouch_from(), r.vouch_until()) else { continue };
-        if !covers_at(Some(from), Some(until), &t) {
-            continue;
-        }
-        // the leaf of a machine's seat, vouched by that key under its own name: no person's list is read for it, neither a link nor
-        // an eviction (a further key of an agent, vouched under the agent's name, is read by the agent's own list below, as before)
-        let own = machines.contains(m) && d == m;
-        if !own && *was.entry(d.clone()).or_insert_with(|| seat::machine_seated_in(&rows, law, spec, room, d)) {
-            continue;
-        }
-        if own {
-        } else if vouch_link {
-            // M10: a Commit reads each vouch's member-to-device link in the VOUCH's own causal past (the device's self-roster
-            // add is never in the Commit's past), through the authored-row reading (`link_person`); an eviction of the device
-            // in the Commit's own past still removes the leaf.
-            if link_person(c, vc, law, spec, v, d).as_ref() != Some(m)
-                || seat::key_evicted_for(c, vc, law, spec, r.id(), d)
-            {
-                continue;
-            }
-        } else if !keys.entry(m.clone()).or_insert_with(|| seat::person_keys(c, law, spec, m)).contains(d) {
-            continue;
-        }
-        // CC 3.3.6.4: at a head, an eviction of the device ends the vouch unless a standing return is in the vouch's own past
-        if !own && !vouch_link && seat::key_evicted_for(c, vc, law, spec, r.id(), d) {
-            continue;
-        }
-        // M11'': a Commit reads an END of a vouch (its withdrawal, a later vouch of the device that replaces it) only where
-        // it is a row of the Commit's causal past `c`; the instant reading (`vouch_link` false) reads `vc`, the same set
-        let ends = vouch_link.then_some(c);
-        if key_end::revoked_at(c, d, Some(t)) || withdrawn(vc, v, who, ends) {
-            continue;
-        }
-        // superseded: a vouch of the same device for the room that has this one in its past
-        if vouches.iter().any(|&w| {
-            w != v
-                && vc.g.row(w).signer() == d
-                && vc.g.in_past(v, w)
-                && ends.is_none_or(|p| p.g.idx(vc.g.row(w).id()).is_some())
-        }) {
-            continue;
-        }
-        out.entry(d.clone()).or_default().insert(r.id().clone());
     }
     out
 }
@@ -530,6 +613,57 @@ where
     let sub = Concluded::with(c.g.sub(past.iter().copied()), None);
     let t = c.g.row(i).asserted_at();
     Ok(live_in(&sub, c, law, spec, who, &roster, room, t, true))
+}
+
+/// The leaves a Commit that is not yet a row may carry, asked BEFORE it exists: a Commit naming the roster heads `heads` of `room` and the rows `names` besides, standing at the
+/// instant `t`. What [`members_for_commit`] reads once the row is there, by the same steps: the roster at the heads ([`crate::seat::roster_at_heads`]), the vouches held and their
+/// ends read in the rows named and what lies under them, as [`seated_before`] reads who is seated. `Err(Wait(x))`: the least of `heads` and `names` not held. A committer asks it
+/// for the tree it is about to state ([`committer_duty`]). The reference is `mls.leaves_before`.
+#[allow(clippy::too_many_arguments)]
+pub fn leaves_before<R, S>(
+    c: &Concluded<'_, R>,
+    law: &SeatLaw,
+    spec: &S,
+    who: &Parties<'_, R::Key, R::Id>,
+    room: &Obj<R::Id, R::Key>,
+    heads: &[R::Id],
+    names: &[R::Id],
+    t: &<R as KeyEndRow>::T,
+) -> Result<BTreeSet<R::Key>, Wait<R::Id>>
+where
+    R: LeafVouchRow,
+    S: CutSpec<R>,
+{
+    over_draft(c, law, spec, room, heads, names, |sub, roster| {
+        live_in(sub, c, law, spec, who, roster, room, Some(*t), true).into_keys().collect()
+    })
+}
+
+// What a Commit not yet a row reads: the set of rows of its past (the rows it names, `heads` and `names`, and what lies under them) and the roster at its heads, handed to `f`.
+// `Err(Wait(x))`: the least of `heads` and `names` not held. The one place the draft's past is found ([`leaves_before`], the duty of a committer).
+fn over_draft<R, S, T>(
+    c: &Concluded<'_, R>,
+    law: &SeatLaw,
+    spec: &S,
+    room: &Obj<R::Id, R::Key>,
+    heads: &[R::Id],
+    names: &[R::Id],
+    f: impl FnOnce(&Concluded<'_, R>, &BTreeSet<R::Key>) -> T,
+) -> Result<T, Wait<R::Id>>
+where
+    R: LeafVouchRow,
+    S: CutSpec<R>,
+{
+    if let Some(lack) = heads.iter().chain(names).filter(|i| c.g.idx(i).is_none()).min() {
+        return Err(Wait(lack.clone()));
+    }
+    let named: Vec<usize> = heads.iter().chain(names.iter()).filter_map(|i| c.g.idx(i)).collect();
+    let p: Vec<usize> =
+        c.cs().iter().copied().filter(|&q| named.iter().any(|&n| n == q || c.g.in_past(q, n))).collect();
+    let sub = Concluded::with(c.g.sub(p.iter().map(|&q| c.g.row(q))), None);
+    let Some(&at) = named.first() else { return Ok(f(&sub, &BTreeSet::new())) };
+    let roster = seat::roster_at_heads(c, law, spec, at, &p, room, heads);
+    Ok(f(&sub, &roster))
 }
 
 /// The leaves added and removed between two heads of `room`: [`members_at`] at `to` less [`members_at`] at `from`, and
@@ -662,6 +796,355 @@ pub enum CommitHead<I> {
     Fork(BTreeSet<I>),
     /// No Commit stands and at least one waits on a name not held (the least missing id).
     Waits(I),
+}
+
+/// The heads of a group's Commits and, beside them, the tips of the lines that wait ([`commit_head`], [`commit_head_from`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct GroupHead<I: Ord> {
+    /// The heads over the Commits that stand. A Commit beneath a waiting line may be one of them: extending it leaves that line.
+    pub head: CommitHead<I>,
+    /// The tips of the lines that wait for an end to be realised, each with the ends (row ids). A device stays on its line; a member realises an
+    /// end by a Commit on the tip with that end in its past. Empty where nothing waits.
+    pub waiting: BTreeMap<I, BTreeSet<I>>,
+}
+
+/// Why a Commit does not stand yet ([`branch_standing`], [`branch_standing_from`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum CommitWait<I: Ord> {
+    /// A row is not held (the least missing id): ask for it. Said before anything else.
+    Row(I),
+    /// A sender on the Commit's line has ended, the reader holds these ends (row ids), and no standing Commit has realised one: nothing to ask
+    /// for. The Commit heads nothing, spends nothing and gives no new key; a key derived before stays in use, and nobody leaves the line.
+    Unrealised(BTreeSet<I>),
+}
+
+// "stands by the other rules" (CC 5.1), what the reading of ended leaves ([`Ended`]) is read over
+trait Base<R: CommitRow> {
+    fn stands(&mut self, id: &R::Id) -> Result<bool, R::Id>;
+    // whether the Commit stands ONLY because it is a start of the reader: its line ends there
+    fn only_start(&mut self, _: &R::Id) -> bool {
+        false
+    }
+}
+
+impl<R, S> Base<R> for Stands<'_, '_, '_, R, S>
+where
+    R: CommitRow + Dated<Instant = <R as KeyEndRow>::T>,
+    S: CutSpec<R>,
+{
+    fn stands(&mut self, id: &R::Id) -> Result<bool, R::Id> {
+        Stands::stands(self, id)
+    }
+}
+
+// [`Stands::loose`] as a base: the reading that needs no tree
+struct Loose<'x, 'a, 'b, 'w, R: CommitRow, S>(&'x mut Stands<'a, 'b, 'w, R, S>);
+
+impl<R, S> Base<R> for Loose<'_, '_, '_, '_, R, S>
+where
+    R: CommitRow + Dated<Instant = <R as KeyEndRow>::T>,
+    S: CutSpec<R>,
+{
+    fn stands(&mut self, id: &R::Id) -> Result<bool, R::Id> {
+        self.0.loose(id)
+    }
+}
+
+impl<R, S> Base<R> for StandsFrom<'_, '_, '_, R, S>
+where
+    R: WelcomeRow + Dated<Instant = <R as KeyEndRow>::T>,
+    S: CutSpec<R>,
+{
+    fn stands(&mut self, id: &R::Id) -> Result<bool, R::Id> {
+        StandsFrom::stands(self, id)
+    }
+    fn only_start(&mut self, id: &R::Id) -> bool {
+        StandsFrom::only_start(self, id)
+    }
+}
+
+// one group of a room: the objects its Commits' heads are of, the generation, the call
+type GroupOf<R> = (BTreeSet<Obj<<R as crate::Row>::Id, <R as crate::Row>::Key>>, Option<u64>, Option<[u8; 32]>);
+// what the reading of one group's ended leaves finds: the Commits kept, and those of them that wait with the ends
+type Kept = (BTreeSet<usize>, BTreeMap<usize, BTreeSet<usize>>);
+
+// The Commits of a leaf that has ended (CC 5.1; `models/causal_kernel/MLS_ENDED_LEAF.md` E1 to E10), read over a [`Base`]. The ends are read once;
+// `clear` drops what depends on the base. The reference is `mls_ended.Ended`.
+struct Ended<'a, 'b, 'w, R: CommitRow, S> {
+    c: &'b Concluded<'a, R>,
+    law: &'b SeatLaw,
+    spec: &'b S,
+    who: &'b Parties<'w, R::Key, R::Id>,
+    room: &'b Obj<R::Id, R::Key>,
+    // the rows that unseat a member from the room, with whom
+    unseats: Option<Vec<(usize, BTreeSet<R::Key>)>>,
+    // the ends of a device: of its key, and of its vouches for the room
+    device: BTreeMap<R::Key, BTreeSet<usize>>,
+    ends: BTreeMap<usize, BTreeSet<usize>>,
+    // whether a Commit of the line down from this one has an end of its sender's leaf held (depends on the base: a line ends at a start)
+    touched: BTreeMap<usize, bool>,
+    groups: BTreeMap<GroupOf<R>, Kept>,
+}
+
+impl<'a, 'b, 'w, R, S> Ended<'a, 'b, 'w, R, S>
+where
+    R: CommitRow + Dated<Instant = <R as KeyEndRow>::T>,
+    S: CutSpec<R>,
+{
+    fn new(
+        c: &'b Concluded<'a, R>,
+        law: &'b SeatLaw,
+        spec: &'b S,
+        who: &'b Parties<'w, R::Key, R::Id>,
+        room: &'b Obj<R::Id, R::Key>,
+    ) -> Self {
+        Ended {
+            c,
+            law,
+            spec,
+            who,
+            room,
+            unseats: None,
+            device: BTreeMap::new(),
+            ends: BTreeMap::new(),
+            touched: BTreeMap::new(),
+            groups: BTreeMap::new(),
+        }
+    }
+
+    // forget what was read over one base, before another is read; the ends stay
+    fn clear(&mut self) {
+        self.touched.clear();
+        self.groups.clear();
+    }
+
+    // E1: the held ends of the leaf that sent the Commit at `i`: a removal or resignation of the member it spoke for in the Commit's own past, the
+    // removal or revocation of its key, the withdrawal of its vouch for the room. A term's lapse and a replaced vouch are none.
+    fn ends_of(&mut self, i: usize) -> BTreeSet<usize> {
+        if let Some(e) = self.ends.get(&i) {
+            return e.clone();
+        }
+        let (c, room) = (self.c, self.room);
+        let d = c.g.row(i).signer();
+        let mut out = self.ends_of_device(d);
+        if self.unseats.is_none() {
+            let seats = Seats::new(c, self.law, self.spec, None);
+            let of = |(id, ch): (R::Id, seat::RosterChange<R::Key>)| {
+                ch.unseats().then(|| Some((c.g.idx(&id)?, ch.removed())))?
+            };
+            self.unseats = Some(seat::roster_changes(&seats, room).into_iter().filter_map(of).collect());
+        }
+        let unseats = self.unseats.as_deref().unwrap_or(&[]);
+        if !unseats.is_empty() {
+            let member = seat::voice_in_past(c, i, self.law, self.spec, d).unwrap_or_else(|| d.clone());
+            out.extend(unseats.iter().filter(|(_, ks)| ks.contains(d) || ks.contains(&member)).map(|e| e.0));
+        }
+        self.ends.insert(i, out.clone());
+        out
+    }
+
+    fn ends_of_device(&mut self, d: &R::Key) -> BTreeSet<usize> {
+        if let Some(e) = self.device.get(d) {
+            return e.clone();
+        }
+        let (c, room) = (self.c, self.room);
+        let mut out: BTreeSet<usize> = seat::key_evictions(c, self.law, self.spec, d).into_iter().collect();
+        out.extend(seat::key_revocations(c, d));
+        for &v in c.cs() {
+            let r = c.g.row(v);
+            if r.is_leaf_vouch() && r.signer() == d && r.vouch_room().as_ref() == Some(room) {
+                out.extend(withdrawals(c, v, self.who));
+            }
+        }
+        self.device.insert(d.clone(), out.clone());
+        out
+    }
+
+    // E2b: the Commit's own past ends its sender's leaf and holds no return after that end: the leaf is none that a tree read at that past may hold
+    fn sender_ended(&mut self, i: usize) -> bool {
+        let c = self.c;
+        if !self.ends_of(i).iter().any(|&e| c.g.in_past(e, i)) {
+            return false;
+        }
+        // the roster is the whole past's, not the one at the head the Commit names: a leaf that has ended may name an older head
+        let r = c.g.row(i);
+        let past: Vec<&R> =
+            c.g.ancestors(i).iter().filter(|q| c.cs().binary_search(q).is_ok()).map(|q| c.g.row(q)).collect();
+        let sub = Concluded::with(c.g.sub(past), None);
+        let roster = seat::live_roster(&sub, self.law, self.spec, self.room);
+        !live_in(&sub, c, self.law, self.spec, self.who, &roster, self.room, r.asserted_at(), true)
+            .contains_key(r.signer())
+    }
+
+    // the Commits (held) that the one at `i` names, where its line goes on: none at a start (E9)
+    fn below(&self, base: &mut dyn Base<R>, i: usize) -> Vec<usize> {
+        let r = self.c.g.row(i);
+        if base.only_start(r.id()) {
+            return Vec::new();
+        }
+        r.commit_prev().into_iter().chain(r.commit_further_prev()).filter_map(|n| self.c.g.idx(n)).collect()
+    }
+
+    fn touched(&mut self, base: &mut dyn Base<R>, i: usize) -> bool {
+        if let Some(&t) = self.touched.get(&i) {
+            return t;
+        }
+        self.touched.insert(i, false);
+        let t = !self.ends_of(i).is_empty() || self.below(base, i).into_iter().any(|n| self.touched(base, n));
+        self.touched.insert(i, t);
+        t
+    }
+
+    // E3: the group of a Commit. Of a head that founds a room the object is the row itself
+    fn group(&self, i: usize) -> GroupOf<R> {
+        let g = &self.c.g;
+        let r = g.row(i);
+        let of = |h: &R::Id| g.idx(h).map(|x| g.row(x).obj().unwrap_or_else(|| Obj::Row(h.clone())));
+        (r.head().iter().filter_map(of).collect(), r.commit_mls().map(|m| m.gen), r.commit_call())
+    }
+
+    // E4 to E7 over one group: from every Commit that stands by the other rules, down to the largest set
+    fn read(
+        &self,
+        base: &mut dyn Base<R>,
+        of: &GroupOf<R>,
+        ended: &mut dyn FnMut(usize) -> (BTreeSet<usize>, bool),
+    ) -> Kept {
+        let c = self.c;
+        let st: Vec<usize> = c
+            .cs()
+            .iter()
+            .copied()
+            .filter(|&i| c.g.row(i).is_commit() && self.group(i) == *of && base.stands(c.g.row(i).id()) == Ok(true))
+            .collect();
+        let below: BTreeMap<usize, Vec<usize>> = st.iter().map(|&i| (i, self.below(base, i))).collect();
+        // `st` with what a Commit names before it: the order the lines are walked up in
+        let order = up_the_lines(&below);
+        // E2b: what names an end of its own sender's leaf, and no return, falls with all that is built on it
+        let mut lacks: BTreeMap<usize, BTreeSet<usize>> = BTreeMap::new();
+        for &i in &order {
+            let (ends, own) = ended(i);
+            if !own && below[&i].iter().all(|n| lacks.contains_key(n)) {
+                lacks.insert(i, ends.into_iter().filter(|&e| !c.g.in_past(e, i)).collect());
+            }
+        }
+        let all: BTreeSet<usize> = lacks.values().flatten().copied().collect();
+        // E3: what each Commit that is not stale realises
+        let realises: BTreeMap<usize, BTreeSet<usize>> = lacks
+            .iter()
+            .filter(|(_, l)| l.is_empty())
+            .map(|(&i, _)| (i, all.iter().copied().filter(|&e| c.g.in_past(e, i)).collect()))
+            .collect();
+        let done: BTreeSet<usize> = realises.values().flatten().copied().collect();
+        let mut keep: BTreeSet<usize> = lacks.keys().copied().collect();
+        let mut settled: BTreeSet<usize>;
+        loop {
+            // the ends realised at or above each Commit by the kept ones, walked down the lines
+            let mut above: BTreeMap<usize, BTreeSet<usize>> = BTreeMap::new();
+            for i in order.iter().rev().filter(|i| keep.contains(i)) {
+                let mut mine = above.remove(i).unwrap_or_default();
+                mine.extend(realises.get(i).into_iter().flatten().copied());
+                for n in &below[i] {
+                    above.entry(*n).or_default().extend(mine.iter().copied());
+                }
+                above.insert(*i, mine);
+            }
+            settled =
+                keep.iter().copied().filter(|i| above.get(i).is_some_and(|a| !a.is_disjoint(&lacks[i]))).collect();
+            // E5: out where an end it lacks is realised and it is not settled, with what is built on it
+            let mut next: BTreeSet<usize> = BTreeSet::new();
+            for &i in order.iter().filter(|i| keep.contains(i)) {
+                if below[&i].iter().all(|n| next.contains(n)) && (lacks[&i].is_disjoint(&done) || settled.contains(&i))
+                {
+                    next.insert(i);
+                }
+            }
+            if next == keep {
+                break;
+            }
+            keep = next;
+        }
+        // E6: what lacks only ends nobody realised waits, and so does what is built on it
+        let mut waits: BTreeMap<usize, BTreeSet<usize>> = BTreeMap::new();
+        for &i in order.iter().filter(|i| keep.contains(i)) {
+            let mut w = if settled.contains(&i) { BTreeSet::new() } else { lacks[&i].clone() };
+            for n in &below[&i] {
+                w.extend(waits.get(n).into_iter().flatten().copied());
+            }
+            if !w.is_empty() {
+                waits.insert(i, w);
+            }
+        }
+        (keep, waits)
+    }
+
+    // the verdict of a Commit: E8 a row not held first, then the base, then the ends
+    fn stands(&mut self, base: &mut dyn Base<R>, id: &R::Id) -> Result<bool, CommitWait<R::Id>> {
+        if !base.stands(id).map_err(CommitWait::Row)? {
+            return Ok(false);
+        }
+        let i = self.c.g.idx(id).expect("a standing Commit is held");
+        // no end of a sender on its line is held: nothing here says otherwise (E10)
+        if !self.touched(base, i) {
+            return Ok(true);
+        }
+        let of = self.group(i);
+        if !self.groups.contains_key(&of) {
+            let mut facts: BTreeMap<usize, (BTreeSet<usize>, bool)> = BTreeMap::new();
+            for &q in self.c.cs() {
+                if self.c.g.row(q).is_commit() && self.group(q) == of {
+                    facts.insert(q, (self.ends_of(q), self.sender_ended(q)));
+                }
+            }
+            let kept = self.read(base, &of, &mut |q| facts.remove(&q).unwrap_or_default());
+            self.groups.insert(of.clone(), kept);
+        }
+        let (keep, waits) = &self.groups[&of];
+        match waits.get(&i) {
+            _ if !keep.contains(&i) => Ok(false),
+            None => Ok(true),
+            Some(w) => Err(CommitWait::Unrealised(w.iter().map(|&e| self.c.g.row(e).id().clone()).collect())),
+        }
+    }
+
+    // the heads of `commits` over what stands, and the tips of the lines that wait
+    fn head(&mut self, base: &mut dyn Base<R>, commits: &BTreeSet<R::Id>) -> GroupHead<R::Id> {
+        let mut tips: BTreeMap<R::Id, BTreeSet<R::Id>> = BTreeMap::new();
+        let head = head_by(self.c, commits, |id| {
+            let only = base.only_start(id);
+            match self.stands(base, id) {
+                Ok(b) => (Ok(b), only),
+                Err(CommitWait::Row(w)) => (Err(w), only),
+                Err(CommitWait::Unrealised(e)) => {
+                    tips.insert(id.clone(), e);
+                    (Ok(false), only)
+                }
+            }
+        });
+        // a waiting Commit that a kept one builds on is no tip (what is built on it waits too)
+        let named: BTreeSet<usize> =
+            tips.keys().filter_map(|id| self.c.g.idx(id)).flat_map(|i| self.below(base, i)).collect();
+        tips.retain(|id, _| self.c.g.idx(id).is_some_and(|i| !named.contains(&i)));
+        GroupHead { head, waiting: tips }
+    }
+}
+
+// The keys of `below` in an order that puts what a Commit names before it (names outside the map are left out of the walk)
+fn up_the_lines(below: &BTreeMap<usize, Vec<usize>>) -> Vec<usize> {
+    let mut seen: BTreeSet<usize> = BTreeSet::new();
+    let mut out: Vec<usize> = Vec::with_capacity(below.len());
+    for &top in below.keys() {
+        let mut todo: Vec<(usize, bool)> = alloc::vec![(top, false)];
+        while let Some((i, done)) = todo.pop() {
+            if done {
+                out.push(i);
+            } else if below.contains_key(&i) && seen.insert(i) {
+                todo.push((i, true));
+                todo.extend(below[&i].iter().map(|&n| (n, false)));
+            }
+        }
+    }
+    out
 }
 
 // whether Commits stand over the concluded set `c`, memoised: `Err(id)` is a wait on `id`
@@ -912,9 +1395,10 @@ where
 }
 
 /// Whether the Commit `commit` stands (see the module): a call key is derived only from a standing branch. A standing
-/// Commit need not be a head. `Err(Wait(x))` (the least missing id) where the Commit, a row it cites (head, prev,
+/// Commit need not be a head. `Err(CommitWait::Unrealised(ends))` where a sender on its line has ended and no standing Commit has realised it (0.17.0; read
+/// after every row is held). `Err(CommitWait::Row(x))` (the least missing id) where the Commit, a row it cites (head, prev,
 /// further_prev, a KeyPackage) or a Commit it names, through its lineage, is not held; that is per Commit. The
-/// reference is `mls.branch_standing`.
+/// reference is `mls_ended.branch_standing` over `mls.branch_standing`.
 pub fn branch_standing<R, S>(
     c: &Concluded<'_, R>,
     law: &SeatLaw,
@@ -922,20 +1406,20 @@ pub fn branch_standing<R, S>(
     who: &Parties<'_, R::Key, R::Id>,
     room: &Obj<R::Id, R::Key>,
     commit: &R::Id,
-) -> Result<bool, Wait<R::Id>>
+) -> Result<bool, CommitWait<R::Id>>
 where
     R: CommitRow + Dated<Instant = <R as KeyEndRow>::T>,
     S: CutSpec<R>,
 {
-    Stands::new(c, law, spec, who, room).stands(commit).map_err(Wait)
+    Ended::new(c, law, spec, who, room).stands(&mut Stands::new(c, law, spec, who, room), commit)
 }
 
 /// The heads of the Commits `commits` (the group's, as the caller gathered them): the standing Commits that no standing
 /// Commit names in `prev` or `further_prev`. [`CommitHead::Empty`] where none stands. Two Commits on one predecessor are
 /// both heads ([`CommitHead::Fork`]) until a later Commit names both; no instant, arrival order or digest picks one.
 /// A Commit with an unheld name (or not held itself) does not stand and is no candidate: the others are decided without
-/// it. [`CommitHead::Waits`] (the least missing id) only where none stands and one waits. The reference is
-/// `mls.commit_head`.
+/// it. [`CommitHead::Waits`] (the least missing id) only where none stands and one waits. Beside the heads, [`GroupHead::waiting`]: the tips of the lines
+/// that wait for an end to be realised (0.17.0), which are no heads. The reference is `mls_ended.heads` over `mls.commit_head`.
 pub fn commit_head<R, S>(
     c: &Concluded<'_, R>,
     law: &SeatLaw,
@@ -943,13 +1427,12 @@ pub fn commit_head<R, S>(
     who: &Parties<'_, R::Key, R::Id>,
     room: &Obj<R::Id, R::Key>,
     commits: &BTreeSet<R::Id>,
-) -> CommitHead<R::Id>
+) -> GroupHead<R::Id>
 where
     R: CommitRow + Dated<Instant = <R as KeyEndRow>::T>,
     S: CutSpec<R>,
 {
-    let mut st = Stands::new(c, law, spec, who, room);
-    head_by(c, commits, |id| (st.stands(id), false))
+    Ended::new(c, law, spec, who, room).head(&mut Stands::new(c, law, spec, who, room), commits)
 }
 
 // the heads of `commits`, standing read by `stands` ([`commit_head`], [`commit_head_from`]): the answer, and whether the
@@ -1041,6 +1524,7 @@ where
         return out;
     }
     let mut st = Stands::new(c, law, spec, who, room);
+    let mut ended = Ended::new(c, law, spec, who, room);
     for id in commits {
         let Some(i) = st.held(id) else { continue };
         let r = c.g.row(i);
@@ -1050,7 +1534,7 @@ where
         if c.g.idx(package).is_some_and(|x| !kp_suite_is(c.g.row(x), r)) {
             continue;
         }
-        if matches!(st.stands(id), Ok(true)) {
+        if ended.stands(&mut st, id) == Ok(true) {
             out.insert(id.clone());
         }
     }
@@ -1226,6 +1710,100 @@ where
 // whether Commits stand FOR a reader whose Welcomes start it (M13), memoised. A Commit stands for the reader where it stands
 // by the full reading, OR it is a start, OR it stands alone and every Commit it names stands for the reader: the recursion
 // stops at a start. With no start the answer is the full reading's and nothing more is read.
+// The Commits held and concluded, and those of them that stand with the ends of the senders' leaves read (CC 5.1): a Commit that waits or is out answers no ask.
+fn standing_commits<'a, 'b, 'w, R, S>(
+    c: &Concluded<'a, R>,
+    base: &mut Stands<'a, 'b, 'w, R, S>,
+    ended: &mut Ended<'a, 'b, 'w, R, S>,
+) -> (Vec<usize>, BTreeSet<usize>)
+where
+    R: CommitRow + Dated<Instant = <R as KeyEndRow>::T>,
+    S: CutSpec<R>,
+{
+    let commits: Vec<usize> = c.cs().iter().copied().filter(|&q| c.g.row(q).is_commit()).collect();
+    let standing: BTreeSet<usize> =
+        commits.iter().copied().filter(|&q| ended.stands(base, c.g.row(q).id()) == Ok(true)).collect();
+    (commits, standing)
+}
+
+// whether the Commit at `e` cites a KeyPackage row signed by a key of `me`
+fn cites_a_package_of<R: CommitRow>(c: &Concluded<'_, R>, me: &[R::Key], e: usize) -> bool {
+    c.g.row(e).is_commit()
+        && c.g
+            .row(e)
+            .commit_cites()
+            .iter()
+            .any(|k| c.g.idx(k).is_some_and(|x| c.g.row(x).is_key_package() && me.contains(c.g.row(x).signer())))
+}
+
+// whether the row at `q` is an ask of the reader `me` (A reader's start, "Asked"): its acceptance of a seat in the room, placed as a row, or its `withdraws` of its own
+// vouch for the room (no liveness is read: a vouch whose term has ended is asked as any other is). The reference is `mls._asks`.
+fn is_ask<R: CommitRow>(c: &Concluded<'_, R>, me: &[R::Key], room: &Obj<R::Id, R::Key>, q: usize) -> bool {
+    let signed = |r: &R| me.contains(r.signer());
+    let r = c.g.row(q);
+    (r.is_acceptance() && signed(r))
+        || (signed(r)
+            && r.vouch_withdraws().and_then(|t| c.g.idx(t)).is_some_and(|ti| {
+                let v = c.g.row(ti);
+                v.is_leaf_vouch() && v.vouch_room().as_ref() == Some(room) && signed(v)
+            }))
+}
+
+// whether the ask at `a` is answered (A reader's start, "Asked"): (b1) a Commit that cites a KeyPackage row of the reader has it in its past, that Commit one that stands
+// for the reader by the reading that uses no start (`standing`) or, where a Commit `within` is cited, one in its past, that Commit excluded; (b3) a Commit, Welcome or
+// KeyPackage row the reader signed has it in its causal past. `within` none: an ask read beside no cited Commit, as a device reads its own. The reference is
+// `mls._ask_answered`.
+fn ask_answered<R: WelcomeRow>(
+    c: &Concluded<'_, R>,
+    me: &[R::Key],
+    a: usize,
+    commits: &[usize],
+    standing: &BTreeSet<usize>,
+    within: Option<usize>,
+) -> bool {
+    let b1 = commits.iter().any(|&e| {
+        Some(e) != within
+            && cites_a_package_of(c, me, e)
+            && c.g.in_past(a, e)
+            && (within.is_some_and(|ci| c.g.in_past(e, ci)) || standing.contains(&e))
+    });
+    let b3 = c.cs().iter().copied().filter(|&y| me.contains(c.g.row(y).signer())).any(|y| {
+        let r = c.g.row(y);
+        (r.is_commit() || r.is_welcome() || r.is_key_package()) && c.g.in_past(a, y)
+    });
+    b1 || b3
+}
+
+// what each row of the reader ACKNOWLEDGES: a row acknowledges a Commit only where it names it, and only an MLS row does. A KeyPackage (a join row, an ask) the Commits it
+// names; a Welcome the Commit it cites; a Commit its prev and further_prev, and where the reader signed it every Commit on its prev line (not through further_prev). Nothing is
+// followed further, and no other row acknowledges anything: not a message, a resignation, a grant or a roster row. The Commits SOME row of the reader acknowledges: one set,
+// the union over its rows (the arms ask only "does any row of the reader acknowledge it"; a row of the reader that is C itself is its signer's, and the caller leaves that out).
+// A walk down prev stops at a Commit whose line was already walked, so it is linear. The reference is `mls._ArmsCtx.direct`.
+fn acknowledged_by<R: WelcomeRow>(c: &Concluded<'_, R>, me: &[R::Key]) -> BTreeSet<usize> {
+    let own = |e: usize| me.contains(c.g.row(e).signer());
+    let held_c = |id: &R::Id| c.g.idx(id).filter(|i| c.cs().binary_search(i).is_ok() && c.g.row(*i).is_commit());
+    let mut acked_set: BTreeSet<usize> = BTreeSet::new();
+    let mut walked: BTreeSet<usize> = BTreeSet::new();
+    for y in c.cs().iter().copied().filter(|&q| own(q)) {
+        let r = c.g.row(y);
+        if r.is_commit() {
+            acked_set.extend(r.commit_prev().into_iter().chain(r.commit_further_prev()).filter_map(held_c));
+            if own(y) {
+                let mut at = r.commit_prev().and_then(held_c);
+                while let Some(i) = at.filter(|i| walked.insert(*i)) {
+                    acked_set.insert(i);
+                    at = c.g.row(i).commit_prev().and_then(held_c);
+                }
+            }
+        } else if r.is_welcome() {
+            acked_set.extend(r.welcome_commit().and_then(held_c));
+        } else if r.is_key_package() {
+            acked_set.extend(r.names().iter().filter_map(held_c));
+        }
+    }
+    acked_set
+}
+
 struct StandsFrom<'a, 'b, 'w, R: CommitRow, S> {
     base: Stands<'a, 'b, 'w, R, S>,
     starts: BTreeSet<R::Id>,
@@ -1283,68 +1861,20 @@ where
         let cands = starts.clone();
         if !starts.is_empty() {
             let c = base.c;
+            // "stands" is asked here with the ends of the senders' leaves read (CC 5.1): a Commit that waits or is out answers no ask
+            let mut ended = Ended::new(c, law, spec, who, room);
             let group = |r: &R| (r.commit_mls().map(|m| m.gen), r.commit_call());
-            let commits: Vec<usize> = c.cs().iter().copied().filter(|&q| c.g.row(q).is_commit()).collect();
-            let standing: BTreeSet<usize> =
-                commits.iter().copied().filter(|&q| base.stands(c.g.row(q).id()) == Ok(true)).collect();
-            let signed = |r: &R| me.contains(r.signer());
+            let (commits, standing) = standing_commits(c, &mut base, &mut ended);
             let own = |e: usize| me.contains(c.g.row(e).signer());
-            let mine: Vec<usize> = c.cs().iter().copied().filter(|&q| own(q)).collect();
-            let cites_mine = |e: usize| {
-                c.g.row(e).is_commit()
-                    && c.g.row(e).commit_cites().iter().any(|k| {
-                        c.g.idx(k).is_some_and(|x| c.g.row(x).is_key_package() && me.contains(c.g.row(x).signer()))
-                    })
-            };
-            let is_ask = |q: usize| {
-                let r = c.g.row(q);
-                (r.is_acceptance() && signed(r))
-                    || (signed(r)
-                        && r.vouch_withdraws().and_then(|t| c.g.idx(t)).is_some_and(|ti| {
-                            let v = c.g.row(ti);
-                            v.is_leaf_vouch() && v.vouch_room().as_ref() == Some(room) && signed(v)
-                        }))
-            };
+            let cites_mine = |e: usize| cites_a_package_of(c, me, e);
             let asked = |ci: usize| {
-                c.cs().iter().copied().filter(|&a| a != ci && c.g.in_past(a, ci) && is_ask(a)).any(|a| {
-                    let b1 = !commits.iter().any(|&e| {
-                        e != ci && cites_mine(e) && c.g.in_past(a, e) && (c.g.in_past(e, ci) || standing.contains(&e))
-                    });
-                    let b3 = !mine.iter().any(|&y| {
-                        let r = c.g.row(y);
-                        (r.is_commit() || r.is_welcome() || r.is_key_package()) && c.g.in_past(a, y)
-                    });
-                    b1 && b3
-                })
+                c.cs()
+                    .iter()
+                    .copied()
+                    .filter(|&a| a != ci && c.g.in_past(a, ci) && is_ask(c, me, room, a))
+                    .any(|a| !ask_answered(c, me, a, &commits, &standing, Some(ci)))
             };
-            // what each row of the reader ACKNOWLEDGES: a row acknowledges a Commit only where it names it, and only an MLS row does. A
-            // KeyPackage (a join row, an ask) the Commits it names; a Welcome the Commit it cites; a Commit its prev and further_prev, and
-            // where the reader signed it every Commit on its prev line (not through further_prev). Nothing is followed further, and no
-            // other row acknowledges anything: not a message, a resignation, a grant or a roster row
-            let held_c =
-                |id: &R::Id| c.g.idx(id).filter(|i| c.cs().binary_search(i).is_ok() && c.g.row(*i).is_commit());
-            // the Commits SOME row of the reader acknowledges: one set, the union over its rows (the two arms ask only "does any row of the reader
-            // acknowledge it"; a row of the reader that is C itself is its signer's, and `!own(ci)` leaves that out already). A Commit the reader
-            // signed acknowledges every Commit on its prev line: a walk down prev stops at a Commit whose line was already walked, so it is linear
-            let mut acked_set: BTreeSet<usize> = BTreeSet::new();
-            let mut walked: BTreeSet<usize> = BTreeSet::new();
-            for &y in &mine {
-                let r = c.g.row(y);
-                if r.is_commit() {
-                    acked_set.extend(r.commit_prev().into_iter().chain(r.commit_further_prev()).filter_map(held_c));
-                    if own(y) {
-                        let mut at = r.commit_prev().and_then(held_c);
-                        while let Some(i) = at.filter(|i| walked.insert(*i)) {
-                            acked_set.insert(i);
-                            at = c.g.row(i).commit_prev().and_then(held_c);
-                        }
-                    }
-                } else if r.is_welcome() {
-                    acked_set.extend(r.welcome_commit().and_then(held_c));
-                } else if r.is_key_package() {
-                    acked_set.extend(r.names().iter().filter_map(held_c));
-                }
-            }
+            let acked_set = acknowledged_by(c, me);
             starts.retain(|s| {
                 let Some(ci) = c.g.idx(s) else { return false };
                 let grp = group(c.g.row(ci));
@@ -1356,7 +1886,7 @@ where
                 (!founded && !acked) || acknowledged || asked(ci)
             });
             // the fourth case, "decided against": read over the starts of the three cases above only, never over a start it gives
-            let given = decided_against(&mut base, &commits, me, &starts, &cands);
+            let given = decided_against(&mut base, &mut ended, &commits, me, &starts, &cands);
             starts.extend(given);
         }
         StandsFrom { base, starts, memo: BTreeMap::new() }
@@ -1486,6 +2016,7 @@ impl<'a, 'b, R: WelcomeRow> Desc<'a, 'b, R> {
 // further_prev: one scan and nothing more. The reference is `mls.decided_against_arm`.
 fn decided_against<R, S>(
     st: &mut Stands<'_, '_, '_, R, S>,
+    ended: &mut Ended<'_, '_, '_, R, S>,
     commits: &[usize],
     me: &[R::Key],
     base: &BTreeSet<R::Id>,
@@ -1517,7 +2048,10 @@ where
     let held = |id: &R::Id| c.g.idx(id).filter(|i| c.cs().binary_search(i).is_ok());
     let base_ix: Vec<usize> = base.iter().filter_map(&held).collect();
     // the deciders that stand as the reader reads them, found once
-    let loose: Vec<usize> = deciders.iter().copied().filter(|&x| st.loose(c.g.row(x).id()) == Ok(true)).collect();
+    // ... with the ends read over that same reading: a Commit that waits, or is out, decides against nothing
+    ended.clear();
+    let loose: Vec<usize> =
+        deciders.iter().copied().filter(|&x| ended.stands(&mut Loose(&mut *st), c.g.row(x).id()) == Ok(true)).collect();
     // a row's person: where the rows show whose key it is, else the key
     let person = |i: usize| {
         let r = c.g.row(i);
@@ -1769,12 +2303,12 @@ pub fn branch_standing_from<R, S>(
     room: &Obj<R::Id, R::Key>,
     me: &[R::Key],
     commit: &R::Id,
-) -> Result<bool, Wait<R::Id>>
+) -> Result<bool, CommitWait<R::Id>>
 where
     R: WelcomeRow + Dated<Instant = <R as KeyEndRow>::T>,
     S: CutSpec<R>,
 {
-    StandsFrom::new(c, law, spec, who, room, me).stands(commit).map_err(Wait)
+    Ended::new(c, law, spec, who, room).stands(&mut StandsFrom::new(c, law, spec, who, room, me), commit)
 }
 
 /// [`commit_head`] with standing for the reader holding `me` ([`branch_standing_from`]; M13). A Commit that stands for the
@@ -1789,13 +2323,12 @@ pub fn commit_head_from<R, S>(
     room: &Obj<R::Id, R::Key>,
     me: &[R::Key],
     commits: &BTreeSet<R::Id>,
-) -> CommitHead<R::Id>
+) -> GroupHead<R::Id>
 where
     R: WelcomeRow + Dated<Instant = <R as KeyEndRow>::T>,
     S: CutSpec<R>,
 {
-    let mut st = StandsFrom::new(c, law, spec, who, room, me);
-    head_by(c, commits, |id| (st.stands(id), st.only_start(id)))
+    Ended::new(c, law, spec, who, room).head(&mut StandsFrom::new(c, law, spec, who, room, me), commits)
 }
 
 /// [`commit_delta`] for the reader holding `me` (M13). A Commit that is a start whose `prev` is not held has no earlier
@@ -1826,4 +2359,455 @@ where
         }
     }
     commit_delta(c, law, spec, who, room, commit)
+}
+
+// ---- the Welcome and Commit door (EDGE_PATH.md row G2; CC 5.1; `models/causal_kernel/MLS_DOOR.md`) ---------------------------------------------------------------------
+// Four questions a host asks at the door of a group, each asked of the readings above and worked out beside none of them: `vouch_door` (a presented vouch, a room, a leaf: the
+// vouch read, or the FIRST refusal in the order CC 5.1 names them), `commit_door` (four facts a host states of a Commit message), `device_duty` (a device's starts and what it
+// holds: wait, go, hold its sends, ask to be added again) and `committer_duty` (a device about to make a Commit: its own leaf, the leaves it removes, those it adds again, the
+// withdrawals it names). The kernel reads no MLS bytes and compares none: the byte comparisons, the well-formedness of a presentation and the signatures are the host's, and the
+// host states the result as a fact.
+
+/// The refusals of a presented vouch, in the order CC 5.1 names them (`Ord` is that order): the presentation first, the five, and the stop last as the release states it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum VouchRefusal {
+    /// `leaf_vouch_presentation_invalid`: the presentation is not well formed (the host's fact), or the vouch states a suite that is none of the text's.
+    PresentationInvalid,
+    /// `leaf_vouch_absent`: the vouch is not held or is no vouch, states no term, or is presented before its `valid_from`.
+    Absent,
+    /// `leaf_vouch_ended`: its term is over, its member is no longer seated, its device key is revoked or evicted, it is withdrawn, or a later vouch of the device replaces it.
+    Ended,
+    /// `leaf_vouch_other_room`: the vouch names another room.
+    OtherRoom,
+    /// `leaf_vouch_other_leaf`: the leaf key the LeafNode carries is not the vouch's entry's (the host's fact).
+    OtherLeaf,
+    /// `leaf_vouch_not_by_member`: a node's key, a key the room seated as a machine, or a device that is not one of the member's keys.
+    NotByMember,
+    /// `leaf_vouch_suite_retired`: a vouch for a 0x004D leaf whose `valid_until` is after the stop.
+    SuiteRetired,
+}
+
+impl VouchRefusal {
+    /// The token of the Constitution.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            VouchRefusal::PresentationInvalid => "leaf_vouch_presentation_invalid",
+            VouchRefusal::Absent => "leaf_vouch_absent",
+            VouchRefusal::Ended => "leaf_vouch_ended",
+            VouchRefusal::OtherRoom => "leaf_vouch_other_room",
+            VouchRefusal::OtherLeaf => "leaf_vouch_other_leaf",
+            VouchRefusal::NotByMember => "leaf_vouch_not_by_member",
+            VouchRefusal::SuiteRetired => "leaf_vouch_suite_retired",
+        }
+    }
+}
+
+/// A vouch a leaf presents, with what the host states of it.
+#[derive(Clone, Debug)]
+pub struct Presented<'a, I> {
+    /// The presented vouch row.
+    pub vouch: &'a I,
+    /// The presentation is well formed: the array's length is 1, 8 or 32, the leaf key's width fits the suite, one entry is disclosed, and the leaf key is not the signer's.
+    pub presentation_ok: bool,
+    /// The leaf key the LeafNode carries is the entry's: a byte comparison.
+    pub leaf_is_entry: bool,
+}
+
+/// When a vouch is read: at an instant, or for a Commit that is held, at its own instant with the ends read only where they are in its causal past (M11'').
+#[derive(Clone, Debug)]
+pub enum At<'a, I, T> {
+    /// At this instant, every end held.
+    Instant(T),
+    /// For the Commit with this id.
+    Commit(&'a I),
+}
+
+/// What the door of a leaf says of a presented vouch.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum VouchDoor<I> {
+    /// The vouch is in force for the leaf: its id.
+    Read(I),
+    /// The first refusal in the order of the text.
+    Refused(VouchRefusal),
+    /// The Commit it is read for, or a row it names, is not held (the id).
+    Waits(I),
+}
+
+/// **The door of a leaf** (A67): whether the presented vouch is in force for a leaf of `room`, or the FIRST refusal, in the order [`VouchRefusal`] holds. Every way the vouch
+/// is refused is read and the first in the order is answered; the ways it is not in force are the one reading [`leaf_vouch_live`] and [`members_at`] use (so a vouch is live
+/// exactly where it has none). `stop`: the instant at which 0x004D stops, where the release states one. The reference is `mls_door.vouch_door`.
+#[allow(clippy::too_many_arguments)]
+pub fn vouch_door<R, S>(
+    c: &Concluded<'_, R>,
+    law: &SeatLaw,
+    spec: &S,
+    who: &Parties<'_, R::Key, R::Id>,
+    room: &Obj<R::Id, R::Key>,
+    presented: &Presented<'_, R::Id>,
+    at: At<'_, R::Id, <R as KeyEndRow>::T>,
+    stop: Option<<R as KeyEndRow>::T>,
+) -> VouchDoor<R::Id>
+where
+    R: LeafVouchRow + Dated<Instant = <R as KeyEndRow>::T>,
+    S: CutSpec<R>,
+{
+    let mut why: BTreeSet<VouchRefusal> = BTreeSet::new();
+    if !presented.presentation_ok {
+        why.insert(VouchRefusal::PresentationInvalid);
+    }
+    let held = c.g.idx(presented.vouch).filter(|i| c.cs().binary_search(i).is_ok() && c.g.row(*i).is_leaf_vouch());
+    match held {
+        None => {
+            why.insert(VouchRefusal::Absent);
+        }
+        Some(v) => {
+            let r = c.g.row(v);
+            if !matches!(r.vouch_suite(), Some(SUITE_CLASSICAL | SUITE_COMPOSITE)) {
+                why.insert(VouchRefusal::PresentationInvalid);
+            }
+            // the vouches of the vouch's own room: a later one of the device replaces it
+            let same_room: Vec<usize> = c
+                .cs()
+                .iter()
+                .copied()
+                .filter(|&i| c.g.row(i).is_leaf_vouch() && c.g.row(i).vouch_room() == r.vouch_room())
+                .collect();
+            let ways = match at {
+                At::Instant(t) => {
+                    let roster: BTreeSet<R::Key> = seat::live_roster(c, law, spec, room);
+                    refusals_in(c, c, law, spec, who, &roster, room, Some(t), false, &same_room, false)
+                }
+                At::Commit(id) => {
+                    let roster = match seat::members_at_row(c, law, spec, id, room) {
+                        Ok(x) => x,
+                        Err(Wait(x)) => return VouchDoor::Waits(x),
+                    };
+                    let Some(i) = c.g.idx(id) else { return VouchDoor::Waits(id.clone()) };
+                    let past: Vec<&R> =
+                        c.g.ancestors(i)
+                            .iter()
+                            .filter(|q| c.cs().binary_search(q).is_ok())
+                            .map(|q| c.g.row(q))
+                            .collect();
+                    let sub = Concluded::with(c.g.sub(past.iter().copied()), None);
+                    let t = c.g.row(i).asserted_at();
+                    refusals_in(&sub, c, law, spec, who, &roster, room, t, true, &same_room, false)
+                }
+            };
+            let bits = ways.get(&v).copied().unwrap_or(0);
+            if bits & W_ABSENT != 0 {
+                why.insert(VouchRefusal::Absent);
+            }
+            if bits & (W_LAPSED | W_ENDED) != 0 {
+                why.insert(VouchRefusal::Ended);
+            }
+            if bits & W_NOT_BY_MEMBER != 0 {
+                why.insert(VouchRefusal::NotByMember);
+            }
+            if r.vouch_room().as_ref() != Some(room) {
+                why.insert(VouchRefusal::OtherRoom);
+            }
+            if !presented.leaf_is_entry {
+                why.insert(VouchRefusal::OtherLeaf);
+            }
+            if r.vouch_suite() == Some(SUITE_CLASSICAL) && stop.zip(r.vouch_until()).is_some_and(|(s, u)| u > s) {
+                why.insert(VouchRefusal::SuiteRetired);
+            }
+        }
+    }
+    match why.iter().next() {
+        Some(w) => VouchDoor::Refused(*w),
+        None => VouchDoor::Read(presented.vouch.clone()),
+    }
+}
+
+/// The refusals of a Commit message. The text gives no token for them: the names are the crate's own, owed by the text (`REFUSALS.md`), and `Ord` is the order they are read in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum CommitRefusal {
+    /// `mls_commit_external`: an external Commit ("No family carries a GroupInfo, so no member rejoins by an external commit").
+    External,
+    /// `mls_commit_group_not_the_rows`: the group id inside the message is not the id the row derives.
+    GroupNotTheRows,
+    /// `mls_commit_suite_not_the_rows`: the suite of the message is not the row's `mls.suite`.
+    SuiteNotTheRows,
+    /// `mls_commit_add_not_cited`: an Add's KeyPackage is not byte for byte one the Commit cites.
+    AddNotCited,
+}
+
+impl CommitRefusal {
+    /// The crate's own name of the refusal.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            CommitRefusal::External => "mls_commit_external",
+            CommitRefusal::GroupNotTheRows => "mls_commit_group_not_the_rows",
+            CommitRefusal::SuiteNotTheRows => "mls_commit_suite_not_the_rows",
+            CommitRefusal::AddNotCited => "mls_commit_add_not_cited",
+        }
+    }
+}
+
+/// What the host states of a Commit message (or, for the group id, of a Welcome): four byte comparisons.
+#[derive(Clone, Copy, Debug)]
+pub struct MessageFacts {
+    /// It is an external Commit.
+    pub external: bool,
+    /// The group id inside the message is the id the row derives (its room, `mls.gen` and `call`).
+    pub group_is_rows: bool,
+    /// The suite of the message is the row's `mls.suite`.
+    pub suite_is_rows: bool,
+    /// Every Add's KeyPackage is byte for byte one the Commit cites.
+    pub adds_cited: bool,
+}
+
+/// **The door of a Commit message** (D01, D02, D04, D42): `Ok` where none of the four refuses, or the first refusal in the order external, group, suite, Add. The reference is
+/// `mls_door.commit_door`.
+pub fn commit_door(f: &MessageFacts) -> Result<(), CommitRefusal> {
+    if f.external {
+        return Err(CommitRefusal::External);
+    }
+    if !f.group_is_rows {
+        return Err(CommitRefusal::GroupNotTheRows);
+    }
+    if !f.suite_is_rows {
+        return Err(CommitRefusal::SuiteNotTheRows);
+    }
+    if !f.adds_cited {
+        return Err(CommitRefusal::AddNotCited);
+    }
+    Ok(())
+}
+
+/// Why a device asks to be added again ("Asking to be added again").
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum AskWhy {
+    /// It applied a Commit whose tree lacks a leaf of its own that the Commit it extends held.
+    Removed,
+    /// Its host asks.
+    Host,
+    /// It cannot follow its group's line (the host's fact).
+    Line,
+}
+
+/// What the host states of a device.
+#[derive(Clone, Debug)]
+pub struct DeviceFacts<'a, I> {
+    /// The Commits the device applied.
+    pub applied: &'a BTreeSet<I>,
+    /// The device holds its seat.
+    pub seated: bool,
+    /// Its host asks to be added again.
+    pub host_asks: bool,
+    /// It cannot follow its group's line.
+    pub cannot_follow: bool,
+}
+
+/// One thing a device does next.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Duty<I> {
+    /// The start's Commit names a row that is not held (the least such): the device waits to apply it, and the Welcome is not refused.
+    Wait {
+        /// The start.
+        start: I,
+        /// The least row it names in `refs.prev` or `refs.further_prev` that is not held.
+        row: I,
+    },
+    /// Every row the start names is held and the device has not applied it: apply its group.
+    Go(I),
+    /// The device applied the start and no row it signed acknowledges that Commit: it places a KeyPackage row naming it before any other row in the room.
+    Hold(I),
+    /// The device asks to be added again.
+    Ask(AskWhy),
+    /// A withdrawal of the device's own vouch is not answered (its id): it places no further one.
+    Asked(I),
+}
+
+/// **What a device does next** (D22, D23 not built, D24, D27): the duties, none where nothing is asked of it. The starts are [`welcome_starts`]; what acknowledges a start is the reading
+/// of a reader's start; an ask and whether it is answered are the readings of "Asked". The reference is `mls_door.device_duty`.
+pub fn device_duty<R, S>(
+    c: &Concluded<'_, R>,
+    law: &SeatLaw,
+    spec: &S,
+    who: &Parties<'_, R::Key, R::Id>,
+    room: &Obj<R::Id, R::Key>,
+    me: &[R::Key],
+    facts: &DeviceFacts<'_, R::Id>,
+) -> BTreeSet<Duty<R::Id>>
+where
+    R: WelcomeRow + Dated<Instant = <R as KeyEndRow>::T>,
+    S: CutSpec<R>,
+{
+    let starts = welcome_starts(c, law, spec, who, room, me);
+    let acked = acknowledged_by(c, me);
+    let held = |id: &R::Id| c.g.idx(id).is_some_and(|i| c.cs().binary_search(&i).is_ok());
+    let mut out = BTreeSet::new();
+    for s in &starts {
+        let Some(ci) = c.g.idx(s) else { continue };
+        if facts.applied.contains(s) {
+            if !acked.contains(&ci) {
+                out.insert(Duty::Hold(s.clone()));
+            }
+            continue;
+        }
+        let r = c.g.row(ci);
+        match r.commit_prev().into_iter().chain(r.commit_further_prev()).filter(|n| !held(n)).min() {
+            Some(n) => out.insert(Duty::Wait { start: s.clone(), row: n.clone() }),
+            None => out.insert(Duty::Go(s.clone())),
+        };
+    }
+    let (commits, standing) = {
+        let mut base = Stands::new(c, law, spec, who, room);
+        let mut ended = Ended::new(c, law, spec, who, room);
+        standing_commits(c, &mut base, &mut ended)
+    };
+    let open: Vec<usize> = c
+        .cs()
+        .iter()
+        .copied()
+        .filter(|&q| {
+            is_ask(c, me, room, q)
+                && c.g.row(q).vouch_withdraws().is_some()
+                && !ask_answered(c, me, q, &commits, &standing, None)
+        })
+        .collect();
+    for &a in &open {
+        out.insert(Duty::Asked(c.g.row(a).id().clone()));
+    }
+    if facts.seated && open.is_empty() {
+        if facts.applied.iter().any(|x| took_out(c, x, me)) {
+            out.insert(Duty::Ask(AskWhy::Removed));
+        }
+        if facts.host_asks {
+            out.insert(Duty::Ask(AskWhy::Host));
+        }
+        if facts.cannot_follow {
+            out.insert(Duty::Ask(AskWhy::Line));
+        }
+    }
+    out
+}
+
+// whether the applied Commit left a key of `me` out of the tree the Commit it extends held
+fn took_out<R: CommitRow>(c: &Concluded<'_, R>, x: &R::Id, me: &[R::Key]) -> bool {
+    let Some(r) = c.g.idx(x).map(|i| c.g.row(i)).filter(|r| r.is_commit()) else { return false };
+    let Some(prev) = r.commit_prev().and_then(|p| c.g.idx(p)).map(|i| c.g.row(i)) else { return false };
+    match (prev.commit_leaves(), r.commit_leaves()) {
+        (Some(before), Some(after)) => before.iter().any(|k| me.contains(k) && !after.contains(k)),
+        _ => false,
+    }
+}
+
+/// The duty of a device's own leaf ([`committer_duty`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Own {
+    /// Its own leaf has a vouch in force at the Commit: it may make any Commit.
+    Commit,
+    /// Its vouch has lapsed (its term is over, and nothing else ended it): it signs exactly the Update that replaces its leaf, under a vouch placed first that is in force at the
+    /// Update's instant.
+    Update,
+    /// Otherwise: it makes no Commit (it asks to be added again, or has left).
+    None,
+}
+
+/// A Commit a device is about to make.
+#[derive(Clone, Debug)]
+pub struct Plan<'a, K, I, T> {
+    /// The device's own key.
+    pub me: &'a K,
+    /// The roster heads the Commit names (`refs.head`).
+    pub heads: &'a [I],
+    /// The rows it names besides (`refs.prev`, `refs.further_prev`, `refs.also.cites`, ...).
+    pub names: &'a [I],
+    /// The Commit's instant.
+    pub t: T,
+    /// The device keys the group's tree holds now (the host's).
+    pub tree: &'a BTreeSet<K>,
+    /// The Commits the KeyPackages are read among ([`key_package_served`]).
+    pub commits: &'a [I],
+    /// The `mls.suite` the Commit states.
+    pub suite: u64,
+}
+
+/// What a committer does.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CommitterDuty<K: Ord, I: Ord> {
+    /// What its own leaf allows.
+    pub own: Own,
+    /// The leaves of the tree that are no leaf the Commit may carry (a lapsed leaf of its own, which its Update replaces, included).
+    pub removes: BTreeSet<K>,
+    /// Each device that asked and holds its seat, with the KeyPackages of it that are held, served and of the Commit's suite; the committer picks one. A device with none is removed only.
+    pub adds: BTreeMap<K, BTreeSet<I>>,
+    /// The withdrawals the Commit names under `refs.also.cites`.
+    pub cites: BTreeSet<I>,
+}
+
+/// **What a committer does** (D34, D35): `Err(Wait(x))` for the least of `plan.heads` and `plan.names` not held, or its own leaf's duty, the leaves it removes, the devices it adds
+/// again and the withdrawals it names. The withdrawals are the held, admitted ones of a vouch for the room whose device holds its seat ([`seated_before`]) and that are not answered
+/// (the reading of "Asked" of a reader's start); the leaves that may be carried are [`leaves_before`] over the rows named with them. The reference is `mls_door.committer_duty`.
+pub fn committer_duty<R, S>(
+    c: &Concluded<'_, R>,
+    law: &SeatLaw,
+    spec: &S,
+    who: &Parties<'_, R::Key, R::Id>,
+    room: &Obj<R::Id, R::Key>,
+    plan: &Plan<'_, R::Key, R::Id, <R as KeyEndRow>::T>,
+) -> Result<CommitterDuty<R::Key, R::Id>, Wait<R::Id>>
+where
+    R: WelcomeRow + Dated<Instant = <R as KeyEndRow>::T>,
+    S: CutSpec<R>,
+{
+    let Seated { persons, agents } = seated_before(c, law, spec, room, plan.heads, plan.names)?;
+    let (commits, standing) = {
+        let mut base = Stands::new(c, law, spec, who, room);
+        let mut ended = Ended::new(c, law, spec, who, room);
+        standing_commits(c, &mut base, &mut ended)
+    };
+    let mut adds: BTreeMap<R::Key, BTreeSet<R::Id>> = BTreeMap::new();
+    let mut cites: BTreeSet<R::Id> = BTreeSet::new();
+    for &w in c.cs() {
+        let Some(vi) = c.g.row(w).vouch_withdraws().and_then(|t| c.g.idx(t)) else { continue };
+        let v = c.g.row(vi);
+        if !v.is_leaf_vouch() || v.vouch_room().as_ref() != Some(room) || !withdrawals(c, vi, who).contains(&w) {
+            continue;
+        }
+        let d = v.signer();
+        let seated = agents.contains(d) || persons.iter().any(|p| seat::person_keys(c, law, spec, p).contains(d));
+        if !seated || ask_answered(c, core::slice::from_ref(d), w, &commits, &standing, None) {
+            continue;
+        }
+        cites.insert(c.g.row(w).id().clone());
+        adds.entry(d.clone()).or_default();
+    }
+    for (d, packages) in adds.iter_mut() {
+        for &k in c.cs() {
+            let r = c.g.row(k);
+            if r.is_key_package()
+                && r.signer() == d
+                && r.key_package_suite() == Some(plan.suite)
+                && key_package_served(c, law, spec, who, room, plan.commits, r.id())
+            {
+                packages.insert(r.id().clone());
+            }
+        }
+    }
+    let named: Vec<R::Id> = plan.names.iter().chain(cites.iter()).cloned().collect();
+    let seen = leaves_before(c, law, spec, who, room, plan.heads, &named, &plan.t)?;
+    let removes: BTreeSet<R::Key> = plan.tree.difference(&seen).cloned().collect();
+    let vs: Vec<usize> = c
+        .cs()
+        .iter()
+        .copied()
+        .filter(|&i| c.g.row(i).is_leaf_vouch() && c.g.row(i).vouch_room().as_ref() == Some(room))
+        .collect();
+    let ways = over_draft(c, law, spec, room, plan.heads, &named, |sub, roster| {
+        refusals_in(sub, c, law, spec, who, roster, room, Some(plan.t), true, &vs, false)
+    })?;
+    let mine: Vec<u8> = vs.iter().filter(|&&i| c.g.row(i).signer() == plan.me).map(|i| ways[i]).collect();
+    let own = if mine.contains(&0) {
+        Own::Commit
+    } else if mine.contains(&W_LAPSED) {
+        Own::Update
+    } else {
+        Own::None
+    };
+    Ok(CommitterDuty { own, removes, adds, cites })
 }

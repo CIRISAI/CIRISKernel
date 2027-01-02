@@ -80,6 +80,53 @@ def DM(minter, signer, names=(), sub="b", rk="b", id="g"):
     return G(id=id, axis="epoch", minter=minter, signer=signer, sub=sub, rk=rk, names=("a4",) + tuple(names))
 
 
+DSEAT = ST.offer("addd", "a", "k2", "member", "f", "group", ("f",), head=("f",), cosigners=("k2", "a", "b"))   # a seat that names device k2
+FP = ST.found("fp", "a", ["a", "b"], cosigners=("b",), membership="private")                                  # a private room
+DEV_PRIV = [FP, S0, A2, A4]
+DSEAT_P = ST.offer("addp", "a", "k2", "member", "fp", "group", ("fp",), head=("fp",), cosigners=("k2", "a", "b"))
+
+
+FR = ST.found("fr", "a", ["a", "k2", "c"], cosigners=("k2", "c"))                                 # a room that names k2, and not its person k1
+
+
+def MINT(minter, sub, rk, names=()):
+    """An epoch grant of room fr, minted and signed by `minter`, to voice `sub`'s key `rk`."""
+    return G(axis="epoch", minter=minter, signer=minter, sub=sub, rk=rk, room="fr", head=("fr",), names=("a4",) + tuple(names))
+
+
+F0 = ST.found("f0", "a", ["a", "k1", "c"], cosigners=("k1", "c"))                                 # the control: the record names k1, the person
+
+
+def _scene():
+    """Persist's scene (CIRISKernel#234): a room founded by A, a person's device D1 (k2) or the person P (k1), and C; P's list is P, D1, E (k3);
+    P and E may take D1 off it. Every minter (A, P, E, D1) mints an epoch to every live key of every voice (A, C, P's keys), the grant naming the
+    founding as its head and the newest row of P's list. All conclude, except D1's own mint after it was taken off the list."""
+    out = []
+    for names_d1 in (False, True):
+        for off in (False, True):
+            room = FR if names_d1 else F0
+            rows = DEV + [room] + ([RM(names=(room["id"],))] if off else [])
+            tip = ("rm",) if off else ("a4",)
+            for mname, m in (("A", "a"), ("P", "k1"), ("E", "k3"), ("D1", "k2")):
+                good = not (off and m == "k2")
+                for vname, sub, rk in (("A", "a", "a"), ("C", "c", "c"), ("P for P", "k1", "k1"), ("P for E", "k1", "k3")) + (
+                        () if off else (("P for D1", "k1", "k2"),)):
+                    g = G(axis="epoch", minter=m, signer=m, sub=sub, rk=rk, room=room["id"], head=(room["id"],), names=("a4",) + tip)
+                    out.append(case("scene: the seat names %s, D1 %s: %s mints to %s" % ("D1" if names_d1 else "P", "off the list" if off else "on the list", mname, vname),
+                                    rows + [g], "g", SEALER if good else NOTHING(NSL)))
+    return out
+
+
+SCENE_CASES = _scene()
+
+
+def GD(sub="k1", rk="k2", names=(), epoch=False, room="f", seat="addd"):
+    """A grant to person k1 naming the device k2's key, in a room whose seat is the device's (room f, seat addd; or the private room fp,
+    seat addp)."""
+    kw = dict(axis="epoch", minter="a") if epoch else {}
+    return G(sub=sub, rk=rk, room=room, head=(seat,), names=("a4",) + tuple(names), **kw)
+
+
 SEAL = dict(KG.sealing("s1", "a", "dg", head=("addk",)), scope_room="f")
 CASES = [
     case("stream: the owner signs for a voice on the roster", BASE + [G()], "g", SEALER),
@@ -154,6 +201,45 @@ CASES = [
     case("content: a grant stands where the device that sealed the row is removed beside both",
          DEV + [KG.sealing("s3", "k2", "dg", head=("addk",), names=("a4",)), D(axis="content", at_rest="dg", names=("s3",)), RM()],
          "g", SEALER, placed={"s3": ("placed", "f")}),
+    # a seat that names a further key of the person's list is the person's seat (CC 4.5.4); the host names the person as the voice
+    case("a seat names the person's device: a grant to the person, naming the device's key, concludes", DEV + [DSEAT, GD()], "g", SEALER),
+    case("a seat names the person's device: a grant to the device as the voice concludes nothing", DEV + [DSEAT, GD(sub="k2")], "g",
+         NOTHING(NV)),
+    case("a seat names the person's device: an epoch grant to the person's device concludes", DEV + [DSEAT, GD(epoch=True)], "g", SEALER),
+    case("a seat names the person's device: a grant to the person's other key concludes", DEV + [DSEAT, GD(rk="k1")], "g", SEALER),
+    case("a seat names the person's device: a grant to another voice concludes nothing", DEV + [DSEAT, GD(sub="z", rk="z")], "g",
+         NOTHING(NS)),
+    case("a seat names the person's device: the device's removal is in the grant's past: the seat stays the person's (it was theirs when given), "
+         "and the device's key is no longer theirs to wrap to",
+         DEV + [DSEAT, RM(names=("addd",)), GD(names=("rm",))], "g", NOTHING(NV)),
+    case("a seat names the person's device: the device's removal is in the seat's own past, the seat is the device's own and seats no voice",
+         DEV + [RM(), dict(DSEAT, names=("rm",) + tuple(DSEAT["names"])), GD(names=("rm",))], "g", NOTHING(NS)),
+    case("a seat names the person's device: the device's removal is concurrent, the seat stands",
+         DEV + [DSEAT, RM(names=("addd",)), GD()], "g", SEALER),
+    case("a seat names the person's device: the device's removal comes after the grant, the seat stands",
+         DEV + [DSEAT, GD(), RM(names=("addd", "g"))], "g", SEALER),
+    case("a seat names the person's device in a private room: a grant to the person, naming the device's key, concludes",
+         DEV_PRIV + [DSEAT_P, GD(room="fp", seat="addp")], "g", SEALER),
+    case("a seat names the person's device in a private room: a grant to the device as the voice concludes nothing",
+         DEV_PRIV + [DSEAT_P, GD(sub="k2", room="fp", seat="addp")], "g", NOTHING(NV)),
+    case("a seat names the person's first key in a private room: a grant naming the device's key concludes",
+         DEV_PRIV + [ST.offer("addq", "a", "k1", "member", "fp", "group", ("fp",), head=("fp",), cosigners=("k1", "a", "b")),
+                     GD(room="fp", seat="addq")],
+         "g", SEALER),
+    # a room whose record names the device k2 and not its person k1 (CC 4.5.4: the seat is the person's); who mints there
+    case("a room seats the person's device: a seated key of another person mints to the person's other key", DEV + [FR, MINT("a", "k1", "k3")], "g", SEALER),
+    case("a room seats the person's device: the person's first key mints, for itself", DEV + [FR, MINT("k1", "a", "a")], "g", SEALER),
+    case("a room seats the person's device: the person's other device mints, for itself", DEV + [FR, MINT("k3", "c", "c")], "g", SEALER),
+    case("a room seats the person's device: the device mints while it is on the list", DEV + [FR, MINT("k2", "a", "a")], "g", SEALER),
+    case("a room seats the person's device: the device, taken off the list before the grant, mints nothing",
+         DEV + [FR, RM(names=("fr",)), MINT("k2", "a", "a", names=("rm",))], "g", NOTHING(NSL)),
+    case("a room seats the person's device: the device's removal is concurrent with its grant: it stands",
+         DEV + [FR, RM(names=("fr",)), MINT("k2", "a", "a")], "g", SEALER),
+    case("a room seats the person's device: the device's removal comes after its grant: it stands",
+         DEV + [FR, MINT("k2", "a", "a"), RM(names=("fr", "g"))], "g", SEALER),
+    case("a room seats the person's device: the person's first key mints to the person's other key after the device's removal",
+         DEV + [FR, RM(names=("fr",)), MINT("k1", "k1", "k3", names=("rm",))], "g", SEALER),
+    *SCENE_CASES,
     case("epoch: a mint concurrent with the removal of the minter's device stands",
          DEV + [dict(E(signer="k2", names=("a4",)), kg=dict(E()["kg"], minter="k1")), RM()], "g", SEALER),
     # forwards (epoch only)
@@ -582,6 +668,8 @@ def head_problems(n=6):
 
 PLANTS = [
     ("seat_unread", "the voice is not on the room's roster"),
+    ("minter_seat_ended_unread", "a room seats the person's device: the device, taken off the list before the grant, mints nothing"),
+    ("seat_key_unread", "a seat names the person's device: a grant to the person, naming the device's key, concludes"),
     ("key_of_voice_unread", "a key of another person"),
     ("author_fallback_unread", "a key no roster seats is its own voice"),
     ("concurrent_eviction_cuts", "a grant concurrent with the removal of the device that signed it stands"),
