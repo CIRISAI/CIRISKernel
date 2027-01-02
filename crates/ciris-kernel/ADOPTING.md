@@ -3287,14 +3287,19 @@ row is announced (its scope is not `self`); the hop key's two reuse facts (each 
 the transit pair, the row's `encryption_pubkeys`, the transport x25519 and ed25519, the signer's pinned keys); the opt-out marker;
 whether the node is in anonymous mode; its owner, `seat::live_owner`; whether the owner's lineage is the one the owner accepted;
 the owner's setting and the device (Wi-Fi, charging, metered: `constants.tsv`, `phone_relay_default`); for each relay its rank for
-the period (the text's is `H(key_id || period)`: the host hashes), whether it answers (the sender's own probes) and whether its
-owner has the least age; the period as a number (`floor(unix / 3600)`).
+the period (the host hashes: SHA-256 over the 25 bytes of `onion::LAYER_DEAL_TAG` (`ciris:onion:layer-deal:v1`), then the key id as
+its UTF-8 bytes, then the period as eight bytes, big-endian; the rank is the first eight bytes of the digest as a big-endian
+number), whether it answers (the sender's own probes) and whether its owner is old enough (`constants.tsv` has no row for a least
+age: until it has, state every owner as old enough; `walk` never stops for want of an age); the period as a number
+(`onion::period_of(unix_seconds)`, `unix_seconds / 3600`, 3,600 s from 1970-01-01T00:00:00Z).
 
 **What changes for Edge.** The deal has no steward cap (the text: "there is no steward cap on who relays"); a set naming two
 relays of one owner is no longer refused whole: the relay of lower rank stays; a seat's two reports are both given; owner age is
-a filter of the walk's other hops, not a leg of who is a relay. **Three points are open** (CIRISConstitution#338), each the one
-place in the crate to change: which relay of an owner stays (`onion::owner_keeps`), the layer deal (`onion::layer_of`, with the hash,
-the period's length and its origin, which the host states), and the least owner age (the host's `aged` fact).
+a filter of the walk's other hops, not a leg of who is a relay. Three points were answered by the
+Constitution's session (2027-01-02, CIRISConstitution#338; the steward may overturn them, #328), each the one place in the crate to
+change: which relay of an owner stays (`onion::owner_keeps`: the lowest rank for the period), the period and the hash (`onion::period_of`,
+`onion::LAYER_DEAL_TAG`; the layers are dealt in turn, `onion::layer_of`), and the least owner age (no constant exists: the host's
+`aged` fact states every owner).
 - **An agent's deputy act, in each of the three rooms** (`models/causal_kernel/DEPUTY_ACT.md`, "An agent as a deputy"). In an ordinary room, a private room and a public room the host passes the same things. The edge is a duty-scoped offer by M (`Conf::Seat`) whose `under()` names M's seat row; the agent's own key signs the acceptance; the agent's act is signed by that key and names the edge, the acceptance, the agent's own record and owner-binding, and fills `under_edge()` from `refs.also.under`. Three things to know: (1) where the agent's key is also on a person's device list, its own record must be among the rows the act names, or the key is read as the person's device and the act is the person's; (2) the act is in force on the seat the edge hangs from (`act_in_force`, `keep_counts`, `item_state` read the delegator), so no standing of the agent's own need exist; (3) in a public room the host states facts (`joiner_nodes`) only for a key that takes a seat; a deputy's key that takes none needs none, and a `CutSpec` that wraps another must delegate `joiner_nodes`. In a private room the agent's act names its edge in `refs.also.under` and no owner-binding: that is a node's row.
 
 ## What a person owes, and which key is owed which epoch (`epoch::grants_owed`, `owed::owed`): what a host hands in and asks

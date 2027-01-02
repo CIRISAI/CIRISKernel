@@ -131,6 +131,7 @@ fn answer(f: &str, a: &[J]) -> J {
                 .collect();
             deal_j(&deal(a[0].i() as u64, &listed))
         }
+        "period_of" => J::Int(period_of(a[0].i() as u64) as i64),
         "walk" => layers3(&walk(&deal_of(&a[0]), &a[1].s().to_string(), &set(&a[2]), &set(&a[3]))),
         "guards" => match guards(&deal_of(&a[0]), &set(&a[1]), &a[2].s().to_string(), &set(&a[3]), &set(&a[4])) {
             Guards::Contacts(s) => J::Arr(vec![st("contacts"), strs(&s)]),
@@ -213,4 +214,18 @@ fn the_tokens() {
     assert_eq!(Unavailable::Floor.as_str(), "onion_tier_unavailable_floor");
     assert_eq!(Unavailable::Liveness.as_str(), "onion_tier_unavailable_liveness");
     assert_eq!(NOT_AN_IDENTITY, "federation_rendezvous_key_not_an_identity");
+}
+
+#[test]
+fn the_tag_of_the_layer_deal_is_25_bytes() {
+    assert_eq!(LAYER_DEAL_TAG.len(), 25);
+    assert_eq!(&LAYER_DEAL_TAG[..], b"ciris:onion:layer-deal:v1");
+}
+
+#[test]
+fn a_period_is_3600_seconds_from_the_epoch() {
+    assert_eq!(PERIOD_SECS, 3600);
+    assert_eq!(period_of(0), 0);
+    assert_eq!(period_of(3599), 0);
+    assert_eq!(period_of(3600), 1);
 }

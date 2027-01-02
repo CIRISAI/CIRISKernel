@@ -4546,6 +4546,10 @@ plant "key record: an end over the ceiling stands" src/key_end.rs 'if u - x.from
 plant "accord halt: a standing halt does not refuse an admitted unit's effect" src/accord_halt.rs 'matches!(self, HaltState::ToLatch | HaltState::Stands(_)).then_some(AdmissionWhy::Halted)' 'matches!(self, HaltState::ToLatch).then_some(AdmissionWhy::Halted)'
 plant "accord halt: the token of the halt is another word" src/accord_halt.rs 'AdmissionWhy::Halted => "admission_halted",' 'AdmissionWhy::Halted => "halted",'
 
+# the period and the tag of the layer deal (RELAYS.md R9): caught by tests/onion.rs
+plant "onion period: a period is one second longer (period_secs_off)" src/onion.rs '    unix_seconds / PERIOD_SECS' '    unix_seconds / (PERIOD_SECS + 1)'
+plant "onion period: the tag of the layer deal is another word (tag_dropped)" src/onion.rs 'b"ciris:onion:layer-deal:v1";' 'b"ciris:onion:layer-deal:v2";'
+
 if [ "$n" -eq 1 ]; then
   echo "ciris-kernel plants: $caught of $total caught"
 else
