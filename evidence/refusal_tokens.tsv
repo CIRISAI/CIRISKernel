@@ -252,13 +252,13 @@ key_record_bad_pq_custody	refusal	4.2.2.1	kernel	missing
 key_record_out_of_window	refusal	2.4.1.1	kernel	missing		
 key_revocation_no_standing	concludes_nothing	2.4.1.1	kernel	untyped signers::may_sign		signers::Answer is typed now, but its NotTheSigner serves `not_the_signer` for every family; the text's word is for the revocation family only (CC 2.4.1.1)
 kid_not_of_iss	refusal	2.6.1.7	kernel	seat::StatementVoice::KidNotOfIss	causal_kernel/seat.py:6599:statement_voice; causal_kernel/check_key_person.py:1810:author_answer; causal_kernel/check_key_person.py:2478:_ra_cases	
-leaf_vouch_absent	refusal	5.1	kernel	missing		
-leaf_vouch_ended	refusal	5.1	kernel	missing		
-leaf_vouch_not_by_member	refusal	5.1	kernel	untyped mls::leaf_vouch_live		
-leaf_vouch_other_leaf	refusal	5.1	kernel	missing		
-leaf_vouch_other_room	refusal	5.1	kernel	missing		
-leaf_vouch_presentation_invalid	refusal	5.1	kernel	missing		
-leaf_vouch_suite_retired	refusal	5.1	kernel	missing		
+leaf_vouch_absent	refusal	5.1	kernel	mls::VouchRefusal::Absent	causal_kernel/mls_door.py:59	
+leaf_vouch_ended	refusal	5.1	kernel	mls::VouchRefusal::Ended	causal_kernel/mls_door.py:59	
+leaf_vouch_not_by_member	refusal	5.1	kernel	mls::VouchRefusal::NotByMember	causal_kernel/mls_door.py:60	
+leaf_vouch_other_leaf	refusal	5.1	kernel	mls::VouchRefusal::OtherLeaf	causal_kernel/mls_door.py:59	
+leaf_vouch_other_room	refusal	5.1	kernel	mls::VouchRefusal::OtherRoom	causal_kernel/mls_door.py:59	
+leaf_vouch_presentation_invalid	refusal	5.1	kernel	mls::VouchRefusal::PresentationInvalid	causal_kernel/mls_door.py:59	
+leaf_vouch_suite_retired	refusal	5.1	kernel	mls::VouchRefusal::SuiteRetired	causal_kernel/mls_door.py:60	
 lease_ended	detail	2.7.11	text-only			a detail of another refusal that no code of the crate gives
 legal_hold_lifted	hard_case	3.1.9.4	text-only			a hard case: a record kind the substrate emits, not a refusal
 legal_hold_violation_attempt	hard_case	3.1.9.4	text-only			a hard case: a record kind the substrate emits, not a refusal

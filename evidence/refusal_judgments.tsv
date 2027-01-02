@@ -254,7 +254,7 @@ key_revocation_no_standing	kernel	signers::may_sign	signers::Answer is typed now
 kid_not_of_iss	kernel		
 leaf_vouch_absent	kernel		
 leaf_vouch_ended	kernel		
-leaf_vouch_not_by_member	kernel	mls::leaf_vouch_live	
+leaf_vouch_not_by_member	kernel		
 leaf_vouch_other_leaf	kernel		
 leaf_vouch_other_room	kernel		
 leaf_vouch_presentation_invalid	kernel		
