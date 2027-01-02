@@ -122,3 +122,7 @@ vote read of a person's keys, `person_keys_ever`'s neighbours, `agent_consent`, 
 What a stored row reads differently (nothing fails to parse: no row gains a required field): a key removed from one list that begins another list in ANOTHER place is no longer
 live through that other list when it is read in the place of the first (a self's device read in a private room that has a voice placed in it; a voice's device read outside
 every room); a key that begins a self and a voice is a person in each place it is read in, and nobody's in a place it has no record in.
+
+An existing case that reads differently, as the rule says it must: `tests/fixtures/private_room.json` (0.12.1, kept by hand, not written by the model) has voices whose founding records name a room `group` that
+no row of the scene founds, and seats them in the room under test. Read by place they have no standing there (point 1), so the room's additions did not conclude. `tests/private_room.rs` now places
+those voices in the room it counts (the fixture's expected answers are unchanged). A stored voice seated in a private room other than the one its founding record names reads so: nobody's there.
