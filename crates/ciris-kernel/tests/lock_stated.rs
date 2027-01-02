@@ -12,6 +12,7 @@ use std::collections::BTreeSet;
 const NOT_READ: &[(&str, &str)] = &[
     ("acts.json", "check_acts.py: the acts table over counted rows of a roster"),
     ("acts_person.json", "check_acts_by_person.py: who acts as whom, over a roster's counts"),
+    ("duty_seat_device.json", "check_duty_seat_device.py: whose a duty seat is that names a person's device, over a roster's counts"),
     ("device_list.json", "check_key_person.py: a person's device list is a roster's count (with check_device_list.py)"),
     ("founding.json", "check_key_person.py: the founding of a roster by a person's keys"),
     ("founding_refusal.json", "check_duty_seats.py: the founding record's refusals, read at the count (its lock worlds state the lock themselves)"),

@@ -4,7 +4,10 @@
 It reads the SOURCE of the model and fails where
   1. `machine_seated`, the seat lookup itself, is called anywhere but in `machine_here`, the one reading;
   2. a function that maps a key to a person (rep_of, person_for, persons_of, count_persons, acts_for) is called without saying which room, outside the list
-     below. Each line of the list gives the reason, and a line that no call needs any more is a failure too.
+     below. Each line of the list gives the reason, and a line that no call needs any more is a failure too;
+  3. a function reads the stated key of a seat (`rec["k"]`) outside the list SEAT_NAMES: a seat's stated name is no person ("A person's seat is the seat of the person whose
+     list gave the key that place, unless the row's past has the eviction that ends it", CC 4.5.4), so no code compares it with a person's key by itself; the ones that
+     do ask `seat_person`.
 
     python3 -I check_one_reading.py      exit 1 on any call that is neither
 """
@@ -53,8 +56,61 @@ def calls(path):
     return out
 
 
+# (file, function): what it does with the stated key of a seat. The first group asks whose the seat is (`seat_person`); the rest answer by name, each for its reason
+SEAT_NAMES = {
+    ("seat.py", "_member"): "a duty seat follows the folded roster: its holder by whose the seat is, or the agent fold by name",
+    ("seat.py", "removal_in_force"): "the remover's standing: each seat by whose it is (seat_person), never by its stated name",
+    ("seat.py", "seat_person"): "THE answer to whose a seat is, for a caller that holds a seat and a person",
+    ("seat.py", "holders"): "the names of the seats of a scope: the caller reads them by person (as_persons, acts_for)",
+    ("seat.py", "tips_common"): "the names of the seats of one tip, for the fold",
+    ("seat.py", "tips_fold"): "the names of the seats of each tip, for the fold",
+    ("seat.py", "_out"): "the names of the seats of one line, for the fold",
+    ("seat.py", "roster_keys"): "a roster split into its persons and its machines, by name (a machine's seat is its name's)",
+    ("seat.py", "contested_out"): "the names a counted removal cuts, for the voices it takes",
+    ("seat.py", "roster_change"): "the names a roster row adds and takes off: a roster is a set of names",
+    ("seat.py", "__init__"): "a planted break's own reading, and the build's own walk of a family's lone admission",
+    ("seat.py", "deputy_act_reason"): "whether the delegator's seat is live: the seat of the key the top edge hangs from",
+    ("seat.py", "snapshot"): "the seats as a host is given them, by name",
+    ("seat.py", "agent_places"): "a machine's place: the name",
+    ("seat.py", "agent_keys"): "an agent's or a node's key: a machine is its own name",
+    ("seat.py", "owner_rows"): "an owner-binding names the owner's key, no room's duty seat",
+    ("seat.py", "_class_rows"): "the same",
+    ("seat.py", "owner_binding"): "the same",
+    ("seat.py", "owners_ever"): "the same",
+    ("seat.py", "live_binding"): "the same",
+    ("seat.py", "rebinding_drops"): "the same",
+    ("seat.py", "binding_authored"): "the same",
+    ("seat.py", "owner_revoked"): "the same",
+    ("seat.py", "_ender"): "a node's or key's owner who steps down: the owner's own key",
+}
+
+
+def seat_key_reads(path):
+    """The functions that read `x["k"]` (the stated key of a seat), each with how often."""
+    tree = ast.parse(open(path).read())
+    stack, out = [], {}
+
+    def walk(n):
+        named = isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))
+        if named: stack.append(n.name)
+        if isinstance(n, ast.Subscript) and isinstance(n.slice, ast.Constant) and n.slice.value == "k":
+            out[stack[0] if stack else "<module>"] = out.get(stack[0] if stack else "<module>", 0) + 1
+        for c in ast.iter_child_nodes(n): walk(c)
+        if named: stack.pop()
+    walk(tree)
+    return out
+
+
 def main():
     bad, seen, n = [], set(), 0
+    used = set()
+    for f in FILES:
+        p = os.path.join(HERE, f)
+        if not os.path.exists(p): continue
+        for fn, c in seat_key_reads(p).items():
+            if (f, fn) in SEAT_NAMES: used.add((f, fn))
+            else: bad.append("%s: %s reads the stated key of a seat %d time(s): a seat that names a further key of a person's list is that person's" % (f, fn, c))
+    for k in sorted(set(SEAT_NAMES) - used): bad.append("%s %s is on the seat list and reads no seat's stated key" % k)
     for f in FILES:
         p = os.path.join(HERE, f)
         if not os.path.exists(p): continue

@@ -3402,3 +3402,10 @@ What to ask: `seat::agent_keys_at_row(law, rows, a, rid, person)` says which key
 **The persons read an added key at the row asked about** (`Persons::of_row` is given the row): an end the reader holds beside it (`CutSpec::held_agent_ends`) that names the row in `trusted_through` holds it good, as the model answers.
 
 Not decided here: what a host does with an added key's content (it is given to a live key only), the order of two adds that do not know of each other (both are named), and a former owner's rows after a change of owner (part 3 of the page).
+## The name a producer writes for a key (`seat::name_for`, CIRISKernel#241): what a host asks before it writes a founder or a duty holder
+
+A room names a person by the first key of their list, and a producer MUST name them so (CC 3.3.6.4, CC 4.5.4). A host does not read a list itself: it asks
+`seat::name_for(&concluded, &law, &spec, &key) -> seat::Name<Key>` over the rows it holds, the same reading the kernel reads a seat by, and writes what comes back.
+`Name::Named(k)`: write `k`, which is the key itself where it is a first key, is on no list, or was taken off its list, and the first key of the list that gave it a person's
+place otherwise. `Name::Wait`: a held row that adds the key to a person's list does not conclude yet; write nothing until it does. `Name::CannotSay`: two persons' lists have the key;
+the rows do not say, and the host asks its person. A seat that names a further key is read as its person's all the same (`KEY_IN_ROOM.md` 13); the answer here is for what the host writes.
