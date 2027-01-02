@@ -63,19 +63,38 @@ pub fn is_revocation(family: &str) -> bool {
     REVOCATIONS.contains(&family)
 }
 
+/// What the peer holds of keys (K3): a value the host MUST state. [`PeerHolds::Unknown`] is "not known" and requires every revocation, as before K3;
+/// [`PeerHolds::Keys`] narrows a revocation to the keys of which the peer holds the key's record, a row the key signed, or a row that names it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum PeerHolds<K> {
+    /// Not known: every revocation is required of the peer.
+    Unknown,
+    /// Known: the keys the peer holds something of. Empty, no revocation is required of it.
+    Keys(BTreeSet<K>),
+}
+
+impl<K: Ord> PeerHolds<K> {
+    /// The peer holds something of the key, or it is not known what it holds (so the key's revocation is required).
+    pub fn requires(&self, k: &K) -> bool {
+        match self {
+            PeerHolds::Unknown => true,
+            PeerHolds::Keys(s) => s.contains(k),
+        }
+    }
+}
+
 /// The identities whose rows a node requires: the PEOPLE (the persons a key acts for) and the KEYS (the node, its live owner, and the
-/// persons' live keys and nodes). A row that names one of them is required ([`required_row`]). `holds` is a fact about the peer (K3): the
-/// keys of which it holds the key's record, a row the key signed, or a row that names it; a revocation is required only of a peer that
-/// holds the key it revokes. [`required_identities`] leaves it empty (it is the host's to state, and [`moved_closure`] adds to it what
-/// the rows it moves show); an empty `holds` means no revocation is required by it.
+/// persons' live keys and nodes). A row that names one of them is required ([`required_row`]). `holds` is a fact about the peer (K3) the host
+/// MUST state ([`PeerHolds`]): a revocation is required only of a peer that holds the key it revokes, or of every peer where what it holds is not
+/// known. [`required_identities`] takes it; [`moved_closure`] adds to a known set what the rows it moves show, and never to an unknown one.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Required<K> {
     /// The persons.
     pub people: BTreeSet<K>,
     /// The other identities.
     pub keys: BTreeSet<K>,
-    /// The keys the peer holds something of (K3).
-    pub holds: BTreeSet<K>,
+    /// What the peer holds of keys (K3).
+    pub holds: PeerHolds<K>,
 }
 
 impl<K: Ord + Clone> Required<K> {
@@ -98,7 +117,7 @@ pub struct SeatReadings<'a, K> {
 /// Which identities' rows `node` requires (A53): itself, its live owner, the person its key acts for and the person its owner acts for,
 /// and those persons' live devices (their live keys and their nodes). The one answer [`required_row`] reads; a host no longer hands in its
 /// own. `key_plane.py`'s `required_identities`.
-pub fn required_identities<K: Ord + Clone>(node: &K, s: &SeatReadings<'_, K>) -> Required<K> {
+pub fn required_identities<K: Ord + Clone>(node: &K, s: &SeatReadings<'_, K>, holds: PeerHolds<K>) -> Required<K> {
     let owner = (s.owner_of)(node);
     let mut persons: Vec<K> = Vec::new();
     if let Some(p) = (s.person.voice)(node) {
@@ -121,7 +140,7 @@ pub fn required_identities<K: Ord + Clone>(node: &K, s: &SeatReadings<'_, K>) ->
     for p in &persons {
         keys.remove(p);
     }
-    Required { people: persons.into_iter().collect(), keys, holds: BTreeSet::new() }
+    Required { people: persons.into_iter().collect(), keys, holds }
 }
 
 /// A row that is required for a node with this required set: of the key plane, and a revocation or naming one of its identities. Any other
@@ -135,7 +154,7 @@ pub fn required_row<R: AudienceRow>(row: &R, req: &Required<R::Key>) -> bool {
     }
     if is_revocation(fam) {
         // K3: only where the peer holds the key's record, a row the key signed, or a row that names it
-        return row.named().iter().any(|n| req.holds.contains(n));
+        return row.named().iter().any(|n| req.holds.requires(n));
     }
     row.named().iter().any(|n| req.knows(n))
 }
@@ -273,8 +292,10 @@ pub fn moved_closure<R: AudienceRow>(
                 req.keys.insert(k);
             }
             // the peer now holds a row this row's signer signed and a row that names what it names (K3)
-            req.holds.insert(r.signer().clone());
-            req.holds.extend(r.named().iter().cloned());
+            if let PeerHolds::Keys(h) = &mut req.holds {
+                h.insert(r.signer().clone());
+                h.extend(r.named().iter().cloned());
+            }
             changed = true;
         }
         if !changed {

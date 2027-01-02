@@ -4679,8 +4679,8 @@ else
   echo "ciris-kernel plants: $caught of $total caught (shard $k of $n; $seen plants in all)"
 fi
 plant 'key plane: the prefixes `key:`, `identity:` and `ownership:` are the key plane (plane_prefixes)' src/key_plane.rs '    KEY_PLANE_FAMILIES.iter().any(|f| f.split_once('\'':'\'').is_some_and(|(x, y)| x == a && y == b))' '    matches!(a, "key" | "identity" | "ownership")'
-plant 'required row: a revocation is required of every peer (rr_revocation_all)' src/key_plane.rs '        return row.named().iter().any(|n| req.holds.contains(n));' '        return true;'
-plant 'required row: a revocation is required of a peer that knows the key, not one that holds it (rr_revocation_holds_unread)' src/key_plane.rs '        return row.named().iter().any(|n| req.holds.contains(n));' '        return row.named().iter().any(|n| req.knows(n));'
+plant 'required row: a revocation is required of every peer (rr_revocation_all)' src/key_plane.rs '        return row.named().iter().any(|n| req.holds.requires(n));' '        return true;'
+plant 'required row: a revocation is required of a peer that knows the key, not one that holds it (rr_revocation_holds_unread)' src/key_plane.rs '        return row.named().iter().any(|n| req.holds.requires(n));' '        return row.named().iter().any(|n| req.knows(n));'
 plant 'moves unasked: a revocation moves to every peer (mv_revocation_everyone)' src/key_plane.rs '    if asked {
         return Unasked::Moves(Basis::Asked);
     }
@@ -4706,8 +4706,10 @@ plant 'signer joins: a party a row names joins where it names a person (join_nam
         }
     }
     out'
-plant 'closure: a row that moved adds nothing to what the peer holds (closure_holds_unread)' src/key_plane.rs '            req.holds.insert(r.signer().clone());
-            req.holds.extend(r.named().iter().cloned());' ''
+plant 'closure: a row that moved adds nothing to what the peer holds (closure_holds_unread)' src/key_plane.rs '            if let PeerHolds::Keys(h) = &mut req.holds {
+                h.insert(r.signer().clone());
+                h.extend(r.named().iter().cloned());
+            }' ''
 plant 'mailbox: M6 a room that places more than two holds for none of them (cap_of_two)' src/mailbox.rs '        Naming::Yes => Answer::Yes { last_resort: false },' '        Naming::Yes if cands.iter().filter(|c| (f.named)(room, c) != Naming::No).count() > 2 => Answer::No(Refusal::NotPlaced),
         Naming::Yes => Answer::Yes { last_resort: false },'
 plant 'mailbox: M7 the forwarders are in the order the peers are handed in (order_given)' src/mailbox.rs '    out.sort_by(|a, b| (a.0, &a.1).cmp(&(b.0, &b.1)));' ''
@@ -4751,4 +4753,15 @@ plant 'required row: an owner-binding is not required (rr_binding_unread)' src/k
 plant 'required row: a key record is not required (rr_record_unread)' src/key_plane.rs '    row.named().iter().any(|n| req.knows(n))
 }' '    fam != "key:record" && row.named().iter().any(|n| req.knows(n))
 }'
+plant 'peer holds: what is not known requires no revocation (rr_unknown_narrows)' src/key_plane.rs '            PeerHolds::Unknown => true,' '            PeerHolds::Unknown => false,'
+plant 'closure: what the peer holds, not known, becomes a known set (closure_unknown_known)' src/key_plane.rs '            if let PeerHolds::Keys(h) = &mut req.holds {
+                h.insert(r.signer().clone());
+                h.extend(r.named().iter().cloned());
+            }' '            if matches!(req.holds, PeerHolds::Unknown) {
+                req.holds = PeerHolds::Keys(BTreeSet::new());
+            }
+            if let PeerHolds::Keys(h) = &mut req.holds {
+                h.insert(r.signer().clone());
+                h.extend(r.named().iter().cloned());
+            }'
 [ $total -gt 0 ] && [ $caught -eq $total ]

@@ -89,7 +89,9 @@ def required_identities(node, S):
             keys.update((S.get("keys") or {}).get(pr, ()))
         if "req_no_person_nodes" not in MUT:
             keys.update((S.get("nodes") or {}).get(pr, ()))
-    return {"people": sorted(persons), "keys": sorted(keys - set(persons)), "holds": []}
+    # `holds`: what the peer holds of keys (K3), a value the host MUST state: None is "not known" and requires every revocation (as before K3);
+    # a list narrows to the keys of which the peer holds the record, a row the key signed or a row naming it
+    return {"people": sorted(persons), "keys": sorted(keys - set(persons)), "holds": S.get("holds")}
 
 
 def _knows(req, k):
@@ -114,7 +116,7 @@ def required_row(row, req):
     if revocation(fam):
         # K3: a revocation is required only of a peer for which it is required: one that holds the key's record, a row the key
         # signed, or a row that names it (`holds`, a fact about the peer); the revoked key is the one the row names
-        if "rr_revocation_all" in MUT:
+        if "rr_revocation_all" in MUT or (req.get("holds") is None and "rr_unknown_narrows" not in MUT):
             return True
         if "rr_revocation_holds_unread" in MUT:
             return any(_knows(req, n) for n in names)
@@ -189,7 +191,8 @@ def moved_closure(rows, placed, peer, req, asked_ids=()):
     """The ids of `rows` that move, and the final required set, where each row that moves joins its signer (and named parties)
     and every row is asked again until none changes: the answer does not depend on the order the rows come.
     MUTATIONS closure_once (one pass, in the order given), closure_holds_unread."""
-    req = {"people": list(req["people"]), "keys": list(req["keys"]), "holds": list(req.get("holds") or ())}
+    h = req.get("holds")
+    req = {"people": list(req["people"]), "keys": list(req["keys"]), "holds": None if h is None and "closure_unknown_known" not in MUT else list(h or ())}
     moved = []
     while True:
         changed = False
@@ -203,13 +206,13 @@ def moved_closure(rows, placed, peer, req, asked_ids=()):
             for k in signer_joins(r, req):
                 req["keys"].append(k)
             # the peer now holds a row this row's signer signed and a row that names what it names (K3)
-            if "closure_holds_unread" not in MUT:
+            if "closure_holds_unread" not in MUT and req["holds"] is not None:
                 req["holds"].extend([r["signer"]] + list(r.get("named") or ()))
             changed = True
         if not changed or "closure_once" in MUT:
             break
     return sorted(moved), {"people": sorted(req["people"]), "keys": sorted(set(req["keys"])),
-                           "holds": sorted(set(req["holds"]))}
+                           "holds": None if req["holds"] is None else sorted(set(req["holds"]))}
 
 
 # ---- 4. the first frame
