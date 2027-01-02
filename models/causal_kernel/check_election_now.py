@@ -89,6 +89,9 @@ def without(rows, i):
 
 
 def worlds():
+    import check_election_void as EV      # the worlds with a change void by its own past (CIRISKernel#245), read alike
+    for name, rows in EV.voted_worlds():
+        yield name, rows, {"early": "on"}, None
     for mod in (CE, CC):
         for cid, name, rows, _asks, _rule, fl in mod.CASES:
             rows = FX.name_landings(rows)
