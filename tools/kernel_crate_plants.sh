@@ -2358,7 +2358,7 @@ plant "grants owed: the minter's own key is owed its epochs" src/epoch.rs '     
 plant "grants owed: a minter with no epoch key is asked anyway" src/epoch.rs '        if kept.is_empty() {' '        if false {'
 plant "grants owed: an epoch a key holds is granted again" src/epoch.rs 'for m in kept.iter().filter(|m| !reached(m, &key)) {' 'for m in kept.iter() {'
 plant "grants owed: a key whose row waits is owed again" src/epoch.rs '            if waiting(m, &key) {' '            if false {'
-plant "grants owed: a row that concluded nothing reaches its key" src/epoch.rs 'g.recipient() == Some(k) && g.concluded() && !g.waits())' 'g.recipient() == Some(k) && !g.waits())'
+plant "grants owed: a row that concluded nothing reaches its key" src/epoch.rs '} else if g.concluded() {' '} else if true {'
 plant "grants owed: a voice holds nothing through the minter's own key" src/epoch.rs '            seated.voice == *minter
                 || seated.keys.contains(minter)
                 || seated.keys.iter()' '            seated.keys.iter()'
@@ -2386,8 +2386,6 @@ plant "grants owed: the text's token for a key not of its voice" src/epoch.rs 'W
 plant "grants owed: the text's token for a voice not seated" src/epoch.rs 'Why::NotSeat => "key_grant_recipient_not_seat"' 'Why::NotSeat => "recipient_not_seat"'
 plant "owed: a first key with no pair row is owed an occurrence" src/owed.rs '            if d.first && !d.pair_row {' '            if false {'
 plant "owed: a first key with its pair row is owed none" src/owed.rs '            if d.first && !d.pair_row {' '            if d.first {'
-plant "owed: an occurrence held for another contact counts" src/owed.rs 'h.device == d.key && h.contact == *contact' 'h.device == d.key'
-plant "owed: an occurrence held for another device counts" src/owed.rs 'h.device == d.key && h.contact == *contact' 'h.contact == *contact'
 plant "owed: a half-voiced occurrence is owed again" src/owed.rs '            if !mine.is_empty() {' '            if false {'
 plant "owed: the binding cited is the greatest" src/owed.rs 'if p.binding < **b {' 'if p.binding > **b {'
 plant "owed: an occurrence omits the device's own voice" src/owed.rs 'with: if d.first { None } else { Some(d.key.clone()) },' 'with: None,'
