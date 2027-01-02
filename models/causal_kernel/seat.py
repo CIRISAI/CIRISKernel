@@ -2112,6 +2112,20 @@ class holding_agent:
     def __exit__(self, *a): AGENT_HELD.pop()
 
 
+def agent_live(P, k, now=0, person=None):
+    """WHICH ADDS OF KEY `k` STAND NOW (AGENT_KEYS.md K10), over the rows held: the ids of the adds no other standing add of the same agent has in its past; none where
+    two agents hold the key, and none for a key whose add, binding or key has ended or whose term has reached `now` (the caller's instant). Only a live key is given
+    content. This asks about the rows held now, never about one row. MUTATION agent_live_now_unread: no term is read."""
+    person = person or ((lambda q: q) if "agent_person_unread" in MUT else (lambda q: person_in(P, q) or q))
+    return _agent_ask(P, agent_rows(P), person, lambda AK, S: AK.live(S, k, -1 << 60 if "agent_live_now_unread" in MUT else now))
+
+
+def agent_first_live(P, a, person=None):
+    """Whether the first key of agent `a` is live now: no end of it is held (AGENT_KEYS.md K10: the first key may be ended while its added keys go on)."""
+    person = person or ((lambda q: q) if "agent_person_unread" in MUT else (lambda q: person_in(P, q) or q))
+    return _agent_ask(P, agent_rows(P), person, lambda AK, S: AK.first_live(S, a))
+
+
 def agent_keys_at_row(P, a, rid, person=None):
     """THE KEYS THAT COUNT AS AGENT `a` AT THE ROW `rid` (by the row's own past): the keys whose row at `rid` would be the agent's. Its first key, unless an
     end of it stands against the row; each added key of it whose add is in the row's past and stands against every end of the add, of the binding it

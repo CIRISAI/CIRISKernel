@@ -716,7 +716,7 @@ impl SeatRow for TRow {
     }
     fn key_end_through(&self) -> Option<(&String, &[String])> {
         match (self.kind.as_str(), self.m.get("key")) {
-            ("revoke", Some(J::Str(k))) => Some((k, &self.trusted)),
+            ("key_end", Some(J::Str(k))) => Some((k, &self.trusted)),
             _ => None,
         }
     }
@@ -1259,6 +1259,11 @@ impl TRow {
 pub struct DictCut;
 
 thread_local! {
+    /// The rows the reader holds beside a row's own past that end an agent's added key (`CutSpec::held_agent_ends`), set by a case that states them.
+    pub static HELD_ENDS: std::cell::Cell<&'static [TRow]> = const { std::cell::Cell::new(&[]) };
+}
+
+thread_local! {
     /// The host's facts of a joiner's key (`public_door.json`): the nodes it has an occurrence on that hold an owner-binding, per key. What
     /// [`DictCut`] answers to `joiner_nodes`; a key with none stated has none. A test sets it for a case and clears it (the thread is the test's).
     pub static JOINER_NODES: std::cell::RefCell<BTreeMap<String, Vec<ciris_kernel::public_rooms::JoinerNode>>> =
@@ -1268,6 +1273,9 @@ thread_local! {
 impl CutSpec<TRow> for DictCut {
     type Slot = J;
     type Say = J;
+    fn held_agent_ends(&self) -> &[TRow] {
+        HELD_ENDS.with(|h| h.get())
+    }
     fn joiner_nodes(&self, key: &String) -> Vec<ciris_kernel::public_rooms::JoinerNode> {
         JOINER_NODES.with(|m| m.borrow().get(key).cloned().unwrap_or_default())
     }

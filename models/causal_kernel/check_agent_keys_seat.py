@@ -10,7 +10,7 @@ import check_agent_keys as C  # noqa: E402
 import agent_keys as M  # noqa: E402
 import seat as S  # noqa: E402
 
-PLANTS = ("add_word_unread", "added_key_unread", "agent_person_unread")
+PLANTS = ("add_word_unread", "added_key_unread", "agent_person_unread", "agent_live_now_unread")
 
 
 def seat_rows(rows):
@@ -51,6 +51,16 @@ def problems():
         if any(r["id"] == "x" for r in rows) and any(r["kind"] == "x" and r["id"] == "x" for r in rows):
             got = "k" in keys_at(rows) if not any(r["id"] == "xz" for r in rows) else None
             if got is not None and got != (want == C.A): bad.append((name, "seat.agent_keys_at_row", got, want == C.A))
+    for name, rows, want, live in [(n, r, w, l) for n, r, w, l in C.CASES]:
+        P = seat_rows(rows)
+        person = (lambda k: k) if "agent_person_unread" in S.MUT else M.person
+        got = tuple(S.agent_live(P, "k", 0, person))
+        if got != live: bad.append((name, "seat.agent_live", got, live))
+        if S.agent_first_live(P, "a", person) != M.first_live(M.Held(rows), "a"): bad.append((name, "seat.agent_first_live"))
+    terms = [(C.RA, C.T, C.add("d", "o", "t", until=5))]
+    for now, want in ((4, ("d",)), (5, ())):
+        got = tuple(S.agent_live(seat_rows(list(terms[0])), "k", now, M.person))
+        if got != want: bad.append(("the add's term against the caller's instant", now, got, want))
     for name, rows, wt, wz in C.TWO:
         got = asked(rows, "xz")
         if got != wz: bad.append((name, "seat.agent_counts kz", got, wz))
@@ -94,8 +104,10 @@ def rep_cases():
 
 
 def stated(rows):
-    """A row's stated instant `at` is `asserted_at` to the crate (SeatRow::asserted)."""
-    return [dict(r, asserted_at=r["at"]) if r.get("at") is not None else r for r in rows]
+    """A row's stated instant `at` is `asserted_at` to the crate (SeatRow::asserted); an end of a key that names the rows it holds good is `key_end` there
+    (`SeatRow::key_end_through`), which the key lane's own `revoke` (revoke-all) is not."""
+    rows = [dict(r, asserted_at=r["at"]) if r.get("at") is not None else r for r in rows]
+    return [dict(r, kind="key_end") if r["kind"] == "revoke" else r for r in rows]
 
 
 def fixture(with_refs):
@@ -103,8 +115,8 @@ def fixture(with_refs):
     agent `a` at it (seat.agent_keys_at_row); the crate replays them (tests/agent_keys.rs)."""
     assert not problems() and not rep_cases()
     out = []
-    both = [(n, r, w, None) for n, r, w, _ in C.CASES] + [(n, r, wt, wz) for n, r, wt, wz in C.TWO]
-    for name, rows, want, want_z in both:
+    both = [(n, r, w, None, lv) for n, r, w, lv in C.CASES] + [(n, r, wt, wz, None) for n, r, wt, wz in C.TWO]
+    for name, rows, want, want_z, live in both:
         P = S.present(seat_rows(rows))
         for who, w in (("x", want), ("xz", want_z)):
             if w is None or not any(r["id"] == who for r in rows): continue
@@ -114,7 +126,9 @@ def fixture(with_refs):
             keys = sorted(S.agent_keys_at_row(P, "a", who, M.person))
             refs = {}
             out.append({"name": name + ("" if who == "x" else " (the rival's row)"), "rows": stated(with_refs(P, refs)), "refs": refs, "ask": who,
-                        "want": list(w), "keys": keys})
+                        "want": list(w), "keys": keys,
+                        "words": {q["id"]: (list(S.word_of(q))[0] if S.word_of(q) is not None and "agent" in S.word_of(q)[1] else None) for q in P if q["kind"] == "add"},
+                        "live": None if live is None or who != "x" else list(live), "first_live": S.agent_first_live(P, "a", M.person)})
     return {"source": "models/causal_kernel/check_agent_keys_seat.py", "cases": out}
 
 

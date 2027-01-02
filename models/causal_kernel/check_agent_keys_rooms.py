@@ -188,8 +188,10 @@ def arrivals():
 
 
 def stated(rows):
-    """A row's stated instant `at` is `asserted_at` to the crate (SeatRow::asserted)."""
-    return [dict(r, asserted_at=r["at"]) if r.get("at") is not None else r for r in rows]
+    """A row's stated instant `at` is `asserted_at` to the crate (SeatRow::asserted); an end of a key that names the rows it holds good is `key_end` there
+    (`SeatRow::key_end_through`), which the key lane's own `revoke` (revoke-all) is not."""
+    rows = [dict(r, asserted_at=r["at"]) if r.get("at") is not None else r for r in rows]
+    return [dict(r, kind="key_end") if r["kind"] == "revoke" else r for r in rows]
 
 
 def fixture(with_refs):

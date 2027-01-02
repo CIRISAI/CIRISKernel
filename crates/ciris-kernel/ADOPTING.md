@@ -3327,3 +3327,24 @@ whose own voice the row waits for). Wait on `occurrences.waits`. Do each `epoch_
   `InvitationSeal` and `RoomSeat` stay Persist's read; the text does not rule them.
 - Not read: a holder's forward (the text says MAY), and a scheduled rotation (no schedule is stated).
 - The acceptances owed for duty seats are another lane's; `owed::Owed` is where their part is added.
+
+## An agent with several keys (`seat::agent_keys_at_row`): what a host states
+
+Rules page: `models/causal_kernel/AGENT_KEYS.md`; model `seat.py` over `agent_keys.py`; scene file `tests/fixtures/agent_keys.json`. An owner adds a further key to its agent by one row, and ends it by another; an agent's row of an added key counts as the agent's only where the add stands in that row's own past.
+
+**A host that states none of the facts below compiles and reads as before**: every method has a default, and with no add among the rows nothing new is read.
+
+- **`SeatRow::agent_add`**: on the owner's `identity:occurrence` row that states the class `agent`: `AgentAdd { agent, key, class_agent, own, binding, head, until }`: the agent's identity (its first key), the added key, whether the row states the class `agent`, whether the added key made its own verified statement over the same payload, the owner-binding it names, the first key record it names in `refs.head`, and the end of the term it states (`valid_until`). Default `None`.
+- **`SeatRow::agent_evict`**: on the owner's `identity:occurrence_revocation` of an added key: `AgentEvict { agent, key, trusted_through }`. Default `None`.
+- **`SeatRow::key_end_through`**: on a revocation of a key (the agent's first key or an added key) that names the rows it holds good in `trusted_through`: the key and those rows. Default `None`. Whoever revokes an agent's first key names the binding (or a row that has it in its past) there, or the added keys fall with it.
+- **`SeatRow::agent_cosigned`** and **`SeatRow::stated_until`**: on an owner-binding, the agent's own statement (its cosignature), and the instant it states for its own end. The agent as the binding's signer or among `cosigners()` is read without the first. Defaults `false` and `None`: an add under a binding with no cosign of the agent waits.
+- **`CutSpec::held_agent_ends`**: the rows the reader holds beside a row's own past that end an added key (an eviction, the withdrawal of its binding, a revocation that names rows): an end there that does not reach the row takes its authority. Default none: an end counts only in the row's own past.
+- **The instant of a row** is `SeatRow::asserted`: a term (the add's, the binding's) is read against the instant the row states, and for "now" against the instant the caller hands to `agent_live`.
+
+What to ask: `seat::agent_keys_at_row(law, rows, a, rid, person)` says which keys count as agent `a` at row `rid`; `seat::agent_counts` whose a row of an added key is (`Agent(a)`, `No`, or `Wait(row)`: a row that decides it is named and not held; waiting is never counting); `seat::agent_live(law, rows, key, now, person)` the adds that stand now (give content only to a live key; none where two agents hold the key); `seat::agent_first_live`. The seat readings (`Seats`, a lone act of a duty holder, a deputy's act, a conferred seat's acceptance) ask the same function: a host states the rows and asks the seat as before.
+
+**Where the owner withdraws the binding and binds the agent again, every added key has to be added again**, or the agent's other places stop without a visible reason. An end of the agent's first key that does not reach the binding ends the binding and with it every added key.
+
+**Not built in the persons reading** (a difference from the model, stated): the persons read an added key over a row's own past, and the end the reader holds BESIDE that past is given by `CutSpec::held_agent_ends` (default none). An end beside a row that names the row in `trusted_through` holds it good (K4); the persons have no id for the row they are asked about, so they read such an end as not reaching it. `seat::agent_keys_at_row` and `agent_counts`, asked of a row by id, read it as the model does.
+
+Not decided here: what a host does with an added key's content (it is given to a live key only), the order of two adds that do not know of each other (both are named), and a former owner's rows after a change of owner (part 3 of the page).

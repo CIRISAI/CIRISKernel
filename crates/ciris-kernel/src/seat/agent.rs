@@ -65,8 +65,6 @@ struct Rd<'a, R: SeatRow> {
     by: BTreeMap<&'a R::Id, &'a R>,
     kind: BTreeMap<&'a R::Id, Kind<R::Key, R::Id>>,
     person: &'a dyn Fn(&R::Key) -> R::Key,
-    /// a planted break of the reference's rules, named as `seat::AGENT_PLANTS`; none in a reading of the crate
-    plants: &'a [&'static str],
 }
 
 /// The one mapping of a row into the reading's vocabulary (`seat.agent_rows`).
@@ -98,8 +96,20 @@ fn classify<R: SeatRow>(law: &SeatLaw, q: &R) -> Kind<R::Key, R::Id> {
                 }
             }
             match super::word_of(law, q) {
-                Some((key, n, a)) if q.scope().is_some_and(|s| s.as_ref() == "registered") || matches!(q.obj(), Some(Obj::Row(ref i)) if i == q.id()) => {
-                    Kind::Rec { key, says: if a { Some(true) } else if n { Some(false) } else { None } }
+                Some((key, n, a))
+                    if q.scope().is_some_and(|s| s.as_ref() == "registered")
+                        || matches!(q.obj(), Some(Obj::Row(ref i)) if i == q.id()) =>
+                {
+                    Kind::Rec {
+                        key,
+                        says: if a {
+                            Some(true)
+                        } else if n {
+                            Some(false)
+                        } else {
+                            None
+                        },
+                    }
                 }
                 _ => Kind::Other,
             }
@@ -113,7 +123,7 @@ fn classify<R: SeatRow>(law: &SeatLaw, q: &R) -> Kind<R::Key, R::Id> {
 }
 
 impl<'a, R: SeatRow> Rd<'a, R> {
-    fn new(law: &SeatLaw, rows: &[&'a R], person: &'a dyn Fn(&R::Key) -> R::Key, plants: &'a [&'static str]) -> Self {
+    fn new(law: &SeatLaw, rows: &[&'a R], person: &'a dyn Fn(&R::Key) -> R::Key) -> Self {
         let mut by = BTreeMap::new();
         let mut kind = BTreeMap::new();
         for &q in rows {
@@ -125,16 +135,15 @@ impl<'a, R: SeatRow> Rd<'a, R> {
             }
             kind.insert(q.id(), k);
         }
-        Rd { by, kind, person, plants }
-    }
-    fn on(&self, p: &str) -> bool {
-        self.plants.contains(&p)
+        Rd { by, kind, person }
     }
     /// The ids row `i` names; an unbind that names none names its target (`seat.agent_rows`).
     fn names_of(&self, i: &R::Id) -> Vec<&R::Id> {
         let Some(r) = self.by.get(i) else { return Vec::new() };
         match (r.names().is_empty(), self.kind.get(i)) {
-            (true, Some(Kind::Unbind { binding })) => self.by.get_key_value(binding).map(|(k, _)| vec![*k]).unwrap_or_default(),
+            (true, Some(Kind::Unbind { binding })) => {
+                self.by.get_key_value(binding).map(|(k, _)| vec![*k]).unwrap_or_default()
+            }
             _ => r.names().iter().collect(),
         }
     }
@@ -166,7 +175,7 @@ impl<'a, R: SeatRow> Rd<'a, R> {
         if self.under(i, e) || i == e {
             return true;
         }
-        !self.on("tt_unread") && tt.iter().any(|t| t == i || (self.by.contains_key(t) && self.under(i, t)))
+        tt.iter().any(|t| t == i || (self.by.contains_key(t) && self.under(i, t)))
     }
     /// The ends of key `k`: its own revocation, or its owner's under a binding of `k` that the row names.
     fn revocations(&self, k: &R::Key) -> Vec<(&R::Id, &[R::Id])> {
@@ -193,7 +202,10 @@ impl<'a, R: SeatRow> Rd<'a, R> {
     fn unbinds(&self, b: &R::Id, owner: &R::Key) -> Vec<&'a R::Id> {
         self.kind
             .iter()
-            .filter(|(id, k)| matches!(k, Kind::Unbind { binding } if binding == b) && (self.person)(self.by[*id].signer()) == (self.person)(owner))
+            .filter(|(id, k)| {
+                matches!(k, Kind::Unbind { binding } if binding == b)
+                    && (self.person)(self.by[*id].signer()) == (self.person)(owner)
+            })
             .map(|(id, _)| *id)
             .collect()
     }
@@ -208,7 +220,7 @@ impl<'a, R: SeatRow> Rd<'a, R> {
         if !cosign {
             return false;
         }
-        if !self.on("first_key_end_unread") && !self.by_live_key(b, agent) {
+        if !self.by_live_key(b, agent) {
             return false;
         }
         self.by_live_key(b, self.by[b].signer())
@@ -240,11 +252,13 @@ impl<'a, R: SeatRow> Rd<'a, R> {
     }
     /// What the row `d` is (K1, K2): an add, no add, or the row it waits on.
     fn add_word(&self, d: &R::Id) -> AddWord<R::Id> {
-        let Some(Kind::Add { agent, class_agent, own, binding, head, .. }) = self.kind.get(d) else { return AddWord::No };
-        if !class_agent && !self.on("class_unread") {
+        let Some(Kind::Add { agent, class_agent, own, binding, head, .. }) = self.kind.get(d) else {
+            return AddWord::No;
+        };
+        if !class_agent {
             return AddWord::No;
         }
-        if !own && !self.on("statement_unread") {
+        if !own {
             return AddWord::No;
         }
         let dsig = self.by[d].signer();
@@ -253,7 +267,7 @@ impl<'a, R: SeatRow> Rd<'a, R> {
         if bagent != agent || !self.under(bk, d) {
             return AddWord::No;
         }
-        if (self.person)(dsig) != (self.person)(bowner) && !self.on("any_author") {
+        if (self.person)(dsig) != (self.person)(bowner) {
             return AddWord::No;
         }
         if !bcosign {
@@ -274,12 +288,10 @@ impl<'a, R: SeatRow> Rd<'a, R> {
         if !self.stands_in(bk, bowner, d) {
             return AddWord::No;
         }
-        if !self.on("two_owners_unread") {
-            for (&cid, c) in &self.kind {
-                if let Kind::Bind { agent: ca, owner: co, cosign: true, .. } = c {
-                    if ca == agent && (self.person)(co) != (self.person)(bowner) && self.stands_in(cid, co, d) {
-                        return AddWord::No;
-                    }
+        for (&cid, c) in &self.kind {
+            if let Kind::Bind { agent: ca, owner: co, cosign: true, .. } = c {
+                if ca == agent && (self.person)(co) != (self.person)(bowner) && self.stands_in(cid, co, d) {
+                    return AddWord::No;
                 }
             }
         }
@@ -299,7 +311,12 @@ impl<'a, R: SeatRow> Rd<'a, R> {
         self.kind
             .iter()
             .filter_map(|(&e, k)| match k {
-                Kind::Evict { agent: ea, key: ek, tt } if ea == agent && ek == key && (self.person)(self.by[e].signer()) == (self.person)(owner) && !self.under(e, d) => {
+                Kind::Evict { agent: ea, key: ek, tt }
+                    if ea == agent
+                        && ek == key
+                        && (self.person)(self.by[e].signer()) == (self.person)(owner)
+                        && !self.under(e, d) =>
+                {
                     Some((e, tt.as_slice()))
                 }
                 _ => None,
@@ -316,22 +333,19 @@ impl<'a, R: SeatRow> Rd<'a, R> {
         }
         out
     }
-    fn add_counts_for(&self, d: &R::Id, x: Option<&R::Id>, xp: &BTreeSet<&R::Id>, x_at: Option<i64>) -> bool {
+    fn add_counts_for(&self, d: &R::Id, x: Option<&R::Id>, _xp: &BTreeSet<&R::Id>, x_at: Option<i64>) -> bool {
         let Some(Kind::Add { key, binding, until: dun, .. }) = self.kind.get(d) else { return false };
         if !self.bind_ok(binding) {
             return false;
         }
         let mut ends = self.ends(d);
         ends.extend(self.revocations(key));
-        if self.on("ends_in_past_only") {
-            return !ends.iter().any(|(e, _)| xp.contains(e));
-        }
         if !ends.iter().all(|(e, tt)| self.reaches(e, tt, x)) {
             return false;
         }
         let bun = self.bind(binding).and_then(|b| b.4);
         let late = |u: Option<i64>| matches!((u, x_at), (Some(u), Some(a)) if a >= u);
-        self.on("terms_unread") || !(late(*dun) || late(bun))
+        !(late(*dun) || late(bun))
     }
 }
 
@@ -350,7 +364,7 @@ pub fn agent_counts<R: SeatRow>(
     person: &dyn Fn(&R::Key) -> R::Key,
 ) -> AgentCount<R::Key, R::Id> {
     match rows.iter().find(|q| q.id() == x) {
-        Some(q) => counts_as(&Rd::new(law, rows, person, &[]), x, q.signer(), q.asserted()),
+        Some(q) => counts_as(&Rd::new(law, rows, person), x, q.signer(), q.asserted()),
         None => AgentCount::Wait(x.clone()),
     }
 }
@@ -371,7 +385,7 @@ fn counts_in<'s, R: SeatRow>(
 ) -> AgentCount<R::Key, R::Id> {
     let mut adds: BTreeMap<&R::Key, Vec<&R::Id>> = BTreeMap::new();
     let mut wait: Option<R::Id> = None;
-    let pool: Vec<&R::Id> = if s.on("add_beside") { s.kind.keys().copied().collect() } else { past.iter().copied().collect() };
+    let pool: Vec<&R::Id> = past.iter().copied().collect();
     for d in pool {
         if !matches!(s.kind.get(d), Some(Kind::Add { key, .. }) if key == by) {
             continue;
@@ -386,10 +400,12 @@ fn counts_in<'s, R: SeatRow>(
     // an add that ended in the row's own past is not counted (K8)
     let here: Vec<(&R::Key, Vec<&R::Id>)> = adds
         .into_iter()
-        .map(|(a, ds)| (a, ds.into_iter().filter(|d| !s.ends(d).iter().any(|(e, _)| past.contains(e))).collect::<Vec<_>>()))
+        .map(|(a, ds)| {
+            (a, ds.into_iter().filter(|d| !s.ends(d).iter().any(|(e, _)| past.contains(e))).collect::<Vec<_>>())
+        })
         .filter(|(_, ds)| !ds.is_empty())
         .collect();
-    if here.len() > 1 && !s.on("two_agents_unread") {
+    if here.len() > 1 {
         return AgentCount::No;
     }
     for (a, ds) in &here {
@@ -417,19 +433,7 @@ pub fn agent_keys_at_row<R: SeatRow>(
     rid: &R::Id,
     person: &dyn Fn(&R::Key) -> R::Key,
 ) -> BTreeSet<R::Key> {
-    agent_keys_at_row_with(law, rows, a, rid, person, &[])
-}
-
-#[doc(hidden)]
-pub fn agent_keys_at_row_with<R: SeatRow>(
-    law: &SeatLaw,
-    rows: &[&R],
-    a: &R::Key,
-    rid: &R::Id,
-    person: &dyn Fn(&R::Key) -> R::Key,
-    plants: &[&'static str],
-) -> BTreeSet<R::Key> {
-    let s = Rd::new(law, rows, person, plants);
+    let s = Rd::new(law, rows, person);
     let mut out = BTreeSet::new();
     let Some(r0) = s.by.get(rid) else { return out };
     if s.by_live_key(rid, a) {
@@ -452,31 +456,61 @@ pub fn agent_keys_at_row_with<R: SeatRow>(
     out
 }
 
-/// The agent whose identity key `k` signs as over `rows`, taken as the row's own past (`own`: their ids; the rest of `rows` are held beside it): a row of `k` that names
-/// every tip of `own` would count as the agent's, or `None`. What a voice reads of an added key. The reference is `seat.agent_of_added`.
+/// The agent whose identity key `k` signs as over `rows`, taken as the row's own past (`own`: their ids; the rest of `rows` are held beside it), and the instant its
+/// terms end (`None`: no term; a row that states an instant at or after it is not the agent's): a row of `k` that names every tip of `own` would count as the agent's,
+/// or `None`. What a voice reads of an added key. The reference is `seat.agent_of_added`.
 pub(crate) fn agent_of_added<R: SeatRow>(
     law: &SeatLaw,
     rows: &[&R],
     own: &BTreeSet<&R::Id>,
     k: &R::Key,
     person: &dyn Fn(&R::Key) -> R::Key,
-) -> Option<R::Key> {
-    let s = Rd::new(law, rows, person, &[]);
+) -> Option<(R::Key, Option<i64>)> {
+    let s = Rd::new(law, rows, person);
     let own_past: BTreeSet<&R::Id> = s.by.keys().copied().filter(|i| own.contains(*i)).collect();
-    match counts_in(&s, None, own_past, None, k, None) {
-        AgentCount::Agent(a) => Some(a),
-        _ => None,
+    let AgentCount::Agent(a) = counts_in(&s, None, own_past.clone(), None, k, None) else { return None };
+    // the row counts while one of the adds that count for it is in term: the latest end among them
+    let mut term: Option<Option<i64>> = None;
+    for (&d, kd) in &s.kind {
+        let Kind::Add { agent, key, binding, until, .. } = kd else { continue };
+        if key != k || agent != &a || !matches!(s.add_word(d), AddWord::Yes) || !own_past.contains(d) {
+            continue;
+        }
+        if s.ends(d).iter().any(|(e, _)| own_past.contains(e)) || !s.add_counts_for(d, None, &own_past, None) {
+            continue;
+        }
+        let t = match (until, s.bind(binding).and_then(|b| b.4)) {
+            (Some(x), Some(y)) => Some((*x).min(y)),
+            (x, y) => x.or(y),
+        };
+        term = Some(match (term, t) {
+            (None, t) => t,
+            (Some(None), _) | (Some(_), None) => None,
+            (Some(Some(x)), Some(y)) => Some(x.max(y)),
+        });
     }
+    Some((a, term.flatten()))
 }
 
 /// The adds of key `k` that stand now (K10): none where two agents hold it; each add no other standing add of its agent has in its past. `now` is the caller's
 /// instant: a term that has reached it is over. Only a live key is given content. The reference is `agent_keys.live`.
-pub fn agent_live<R: SeatRow>(law: &SeatLaw, rows: &[&R], k: &R::Key, now: i64, person: &dyn Fn(&R::Key) -> R::Key) -> Vec<R::Id> {
-    let s = Rd::new(law, rows, person, &[]);
+pub fn agent_live<R: SeatRow>(
+    law: &SeatLaw,
+    rows: &[&R],
+    k: &R::Key,
+    now: i64,
+    person: &dyn Fn(&R::Key) -> R::Key,
+) -> Vec<R::Id> {
+    let s = Rd::new(law, rows, person);
     let mut ok: Vec<(&R::Id, &R::Key)> = Vec::new();
     for (&d, kd) in &s.kind {
         let Kind::Add { agent, key, binding, until, .. } = kd else { continue };
-        if key != k || !matches!(s.add_word(d), AddWord::Yes) || !s.bind_ok(binding) || !s.ends(d).is_empty() || !s.revocations(k).is_empty() {
+        if key != k
+            || !matches!(s.add_word(d), AddWord::Yes)
+            || !s.bind_ok(binding)
+            || !s.ends(d).is_empty()
+            || !s.revocations(k).is_empty()
+        {
             continue;
         }
         let bun = s.bind(binding).and_then(|b| b.4);
@@ -488,12 +522,20 @@ pub fn agent_live<R: SeatRow>(law: &SeatLaw, rows: &[&R], k: &R::Key, now: i64, 
     if ok.iter().map(|(_, a)| *a).collect::<BTreeSet<_>>().len() > 1 {
         return Vec::new();
     }
-    ok.iter().filter(|(d, a)| !ok.iter().any(|(e, b)| b == a && e != d && s.under(d, e))).map(|(d, _)| (*d).clone()).collect()
+    ok.iter()
+        .filter(|(d, a)| !ok.iter().any(|(e, b)| b == a && e != d && s.under(d, e)))
+        .map(|(d, _)| (*d).clone())
+        .collect()
 }
 
 /// Whether the first key of `a` is live: no end of it is held.
-pub fn agent_first_live<R: SeatRow>(law: &SeatLaw, rows: &[&R], a: &R::Key, person: &dyn Fn(&R::Key) -> R::Key) -> bool {
-    Rd::new(law, rows, person, &[]).revocations(a).is_empty()
+pub fn agent_first_live<R: SeatRow>(
+    law: &SeatLaw,
+    rows: &[&R],
+    a: &R::Key,
+    person: &dyn Fn(&R::Key) -> R::Key,
+) -> bool {
+    Rd::new(law, rows, person).revocations(a).is_empty()
 }
 
 /// The row `a`, signed by a key of an agent's, is the agent `k`'s own: its signer is `k`, or one of the keys that count as `k` at the row ([`agent_keys_at_row`]).

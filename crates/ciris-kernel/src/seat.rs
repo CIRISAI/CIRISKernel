@@ -54,9 +54,7 @@ use alloc::vec::Vec;
 use core::cell::RefCell;
 
 mod agent;
-pub use agent::{
-    agent_counts, agent_first_live, agent_keys_at_row, agent_live, AgentAdd, AgentCount, AgentEvict,
-};
+pub use agent::{agent_counts, agent_first_live, agent_keys_at_row, agent_live, AgentAdd, AgentCount, AgentEvict};
 mod vote;
 pub use vote::{
     election_counts, election_now, election_stands, election_view_stop, election_wiring, room_answer, room_locked_in,
@@ -12076,6 +12074,8 @@ pub struct Persons<'r, R: SeatRow> {
     named: BTreeMap<R::Key, (R::Key, Rc<Listed<R::Key>>)>,
     // the keys seated in the count's room that have lost their place on a list since, each with whose its seat is ([`seats_given`])
     given: BTreeMap<R::Key, R::Key>,
+    // the instant the row states ([`SeatRow::asserted`]): a term of an added key is read against it
+    at: Option<i64>,
     _rows: core::marker::PhantomData<&'r R>,
 }
 
@@ -12239,6 +12239,7 @@ impl<'r, R: SeatRow + 'r> Persons<'r, R> {
             seated: BTreeSet::new(),
             named: BTreeMap::new(),
             given,
+            at: None,
             _rows: core::marker::PhantomData,
         }
     }
@@ -12269,6 +12270,7 @@ impl<'r, R: SeatRow + 'r> Persons<'r, R> {
         room: &ObjOf<R>,
         row: Option<&R>,
     ) -> Self {
+        self.at = row.and_then(|r| r.asserted());
         if !self.keys {
             self.seated = machine_seated_keys(near, law, spec, room, None);
             if let Some(r) = row {
@@ -12286,6 +12288,7 @@ impl<'r, R: SeatRow + 'r> Persons<'r, R> {
 
     /// The voice of `k` over `core`, a key the room has seated as a machine read as itself ([`Persons::of_row`]).
     fn voice_in(&self, core: &PersonsCore<R>, k: &R::Key) -> Option<R::Key> {
+        core.at.set(self.at);
         let named = self.named.get(k);
         if self.seated.contains(k) {
             return core.voice(k).map(|_| k.clone()).filter(|k| named.is_none_or(|(a, _)| a == k));
@@ -12338,12 +12341,15 @@ impl<'r, R: SeatRow + 'r> Persons<'r, R> {
     ) -> PersonsCore<R> {
         let mut core = Self::core_base(own, links, law, spec, keys, kv);
         // an agent's added keys (`AGENT_KEYS.md`): with no add among the rows nothing is read (`SeatRow::agent_add` states none by default)
-        if !keys && own.iter().chain(links).any(|q| q.agent_add().is_some()) {
-            let all: Vec<&R> = own.iter().chain(links).copied().collect();
+        if !keys
+            && (own.iter().chain(links).any(|q| q.agent_add().is_some())
+                || spec.held_agent_ends().iter().any(|q| q.agent_add().is_some()))
+        {
+            let all: Vec<&R> = own.iter().chain(links).copied().chain(spec.held_agent_ends().iter()).collect();
             let past: BTreeSet<&R::Id> = own.iter().map(|q| q.id()).collect();
             let adds: BTreeSet<R::Key> = all.iter().filter_map(|q| q.agent_add().map(|a| a.key.clone())).collect();
             let person = |q: &R::Key| core.voice(q).unwrap_or_else(|| q.clone());
-            let added: BTreeMap<R::Key, R::Key> = adds
+            let added: BTreeMap<R::Key, (R::Key, Option<i64>)> = adds
                 .into_iter()
                 .filter_map(|k| agent::agent_of_added(law, &all, &past, &k, &person).map(|a| (k, a)))
                 .collect();
@@ -12395,6 +12401,7 @@ impl<'r, R: SeatRow + 'r> Persons<'r, R> {
             founders: BTreeSet::new(),
             words: BTreeSet::new(),
             added: BTreeMap::new(),
+            at: Default::default(),
         };
         if keys || (!any_self && revoked.is_empty()) {
             return PersonsCore { revoked, ..none };
@@ -12419,7 +12426,15 @@ impl<'r, R: SeatRow + 'r> Persons<'r, R> {
             .collect();
         // a key whose every place on a list is a machine's is its own key: no voice and no key of the list's person (`KEY_KIND.md` 5c,
         // 5d; `rosters_read`). A word of a key that the row adding it does not have in its past changes nothing here
-        let core = PersonsCore { rosters, revoked, machines, founders, words: BTreeSet::new(), added: BTreeMap::new() };
+        let core = PersonsCore {
+            rosters,
+            revoked,
+            machines,
+            founders,
+            words: BTreeSet::new(),
+            added: BTreeMap::new(),
+            at: Default::default(),
+        };
         // (a key's word that it is a machine's is asked for only where a person's list has the key, which is rare: [`PersonsCore::listed`])
         let said: Vec<(&R, R::Key)> = rows
             .iter()
@@ -16838,7 +16853,9 @@ struct PersonsCore<R: Row> {
     // the keys a person's list names that say of themselves that they are a machine's, by a row signed while no list had them ([`PersonsCore::listed`])
     words: BTreeSet<R::Key>,
     // an agent's ADDED keys that read as the agent's identity over the row's own past (`AGENT_KEYS.md` K4; [`agent::agent_of_added`]): key to agent
-    added: BTreeMap<R::Key, R::Key>,
+    added: BTreeMap<R::Key, (R::Key, Option<i64>)>,
+    // the instant of the row asked about, set by [`Persons`] before it asks (a term of an added key)
+    at: core::cell::Cell<Option<i64>>,
 }
 
 /// Whose key `k` is by what some rows say ([`PersonsCore::listed`]): the OTHER persons whose lists have it, and whether it has an IDENTITY OF ITS OWN: a first record that it signed
@@ -16882,8 +16899,10 @@ impl<R: Row> PersonsCore<R> {
             return None;
         }
         // an agent's added key reads as the agent's identity over this row's own past (`AGENT_KEYS.md` K4; `seat._rep`)
-        if let Some(a) = self.added.get(k) {
-            return Some(a.clone());
+        if let Some((a, term)) = self.added.get(k) {
+            if !matches!((term, self.at.get()), (Some(t), Some(at)) if at >= *t) {
+                return Some(a.clone());
+            }
         }
         // a machine's key is out before the map: never the voice of the person whose list names it, an agent's or a node's alike; it stays
         // its own key, which no count's base holds (CC 4.5.4: "in no count and in no base of any count"; CC 3.2: "Infrastructure does not vote")

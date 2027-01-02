@@ -1,4 +1,4 @@
-# An agent with several keys (rules page, draft 4: a first model, nothing built in the crate yet)
+# An agent with several keys (rules page, draft 5: model and crate built; part 3 below)
 
 Text: CIRISConstitution `rc25` `59a7f514`, CC 3.3.6 ("An agent in several places", "What an added key signs", "How an added key ends"), CC 2.6.1.7,
 CC 2.4.1.1, and the wording on two agents settled on 2026-12-27. No clock and no arrival order: every answer is read from the rows held and
@@ -141,3 +141,43 @@ The rules are `agent_keys.py`'s and stay there; `agent_rows` only maps `seat.py`
 with the agent's cosign as `cosigned`; a `registered` offer or a first record is a key record; a withdrawal of a binding is its end), so
 there is one algorithm. The crate (`seat::agent_keys` and the `SeatRow` facts) is not written: it waits on the build result of the earlier
 pieces.
+
+## Built (lane-freeze-built): K10 to K12 and the three readings
+
+The model is `seat.py` (the one reading) over `agent_keys.py` (the rules); the checks are `check_agent_keys.py`, `check_agent_keys_seat.py` and
+`check_agent_keys_rooms.py`. The crate is `seat::agent_keys_at_row` (and `agent_counts`, `agent_live`, `agent_first_live`) in `src/seat/agent.rs`, replayed from
+`tests/fixtures/agent_keys.json` (`tests/agent_keys.rs`).
+
+| question | function | where it is read |
+|---|---|---|
+| K10 which adds of `K` stand now | `agent_live(P, k, now)`, `agent_first_live(P, a)` | the caller's instant reads a term; the first key may be ended while an added key is live |
+| K4 to K9 which keys count as `A` at a row | `agent_keys_at_row(P, a, rid)` | the one function; every reading below asks it |
+| a deputy's act (DEPUTY_ACT.md R2) | `_rep` (so `acts_for`, `rep_for_act`) | an act signed by an added key is the agent's where its add stands in the act's own past |
+| a duty seat (the agent holds a duty; a lone act of a holder) | `_rep` | the same; a lone removal of another agent's key by an added key of an agent that holds `moderate` |
+| a conferred seat's acceptance by `A` | `carriers` of the duty walk | an acceptance signed by an added key, the add in its past, is the agent's own statement |
+| K11 a removal of `A`'s seat | `_rep` | a key that signs as `A` is out where a removal of `A`'s seat is in the row's past, as the first key is |
+| K12 an added key's kind | `word_of`, `_rep` | it is an agent's key: in no count, no voter, no owner, no founder |
+
+As built, where the text does not say (each is marked here and nowhere else):
+- **The reader's held ends.** K4 says an end that is beside a row and does not reach it takes the row's authority. `_rep` reads the row's own past, so the
+  reader hands in the rows it holds beside it (`seat.holding_agent`, in the crate the `links` of the persons reading); an end there that does not reach the row ends it.
+- **The agent's own cosign on a binding** is the agent as the binding's signer or among its cosigners, or the fact `cosigned` (default false: the add waits).
+- **The owner's device** is read by the persons reading (`person_in`); the crate passes the persons' voice.
+- With no `add` among the rows nothing is read: every answer is what it was.
+
+## Asked (for the Constitution, word for word)
+
+1. "Where an added key of an agent signs the agent's own acceptance of a duty seat conferred on the agent, and the agent's owner cosigns it, does the duty seat stand as it does when the agent's first key signs it?"
+2. "Is the agent's own statement on an owner-binding its signature as the binding's signer or a cosigner, or a member the binding states?"
+3. "A row of an added key has, beside it and not in its past, the owner's eviction of the key, which does not name the row. Does the row count for the agent?" (built as: it does not, K4.)
+
+## Part 3: a former owner's record (derived, 2027-01-02, CIRISConstitution#338; the steward may overturn it, #328)
+
+"It is for the former owner's `self`, and never for the new owner's. Who a key speaks for is read at the row and 'never at a later head' (CC 5.1, of CC 4.4.3.30),
+and an owner is one at a time: 'the outgoing owner's binding is withdrawn, superseded or lapsed before the new owner binds' (CC 7.5.7). So the row was placed in the `self` of the
+owner whose binding is in its past. 'An owned agent discloses its owner's `self` content to no one outside that `self`, whatever the owner has done' (CC 1.13.3.4), and the
+new owner is outside it. The agent was within that `self` 'by ownership' (CC 6.1.5.3), so once the binding has ended the agent's key is no longer among those the row is for."
+
+The rule: an agent's row is placed in the `self` of the owner whose binding is in the row's own past; the new owner is not in its audience; once that binding has ended the agent's key is not
+among those the row is for. Who a key speaks for at a row is asked of the existing reading (`agent_keys_at_row` and `person_of`); no second one is written. What the agent's node does with
+copies it holds is not said beyond that sentence of CC 1, and the kernel concludes nothing on it. Not built yet.
