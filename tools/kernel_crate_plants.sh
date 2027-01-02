@@ -2328,7 +2328,7 @@ plant "mls ended: a waiting Commit is a head" src/mls.rs '                    ti
 plant "mls ended: every waiting Commit is a tip" src/mls.rs 'is_some_and(|i| !named.contains(&i))' 'is_some_and(|i| named.contains(&i) || true)'
 plant "mls ended: a waiting Commit says it does not stand" src/mls.rs '            Some(w) => Err(CommitWait::Unrealised(w.iter().map(|&e| self.c.g.row(e).id().clone()).collect())),' '            Some(_) => Ok(false),'
 plant "mls ended: the line of a reader's start is read on below it" src/mls.rs '        if base.only_start(r.id()) {' '        if false {'
-plant "mls ended: an ask is answered by a Commit that is out" src/mls.rs 'filter(|&q| ended.stands(&mut base, c.g.row(q).id()) == Ok(true)).collect();' 'filter(|&q| base.stands(c.g.row(q).id()) == Ok(true)).collect();'
+plant "mls ended: an ask is answered by a Commit that is out" src/mls.rs 'filter(|&q| ended.stands(base, c.g.row(q).id()) == Ok(true)).collect();' 'filter(|&q| base.stands(c.g.row(q).id()) == Ok(true)).collect();'
 # what a person owes, and which key is owed which epoch (tests/owed.rs, owed.json)
 plant "grants owed: a voice that is not seated is any voice" src/epoch.rs 'roster.iter().find(|v| v.voice == voice)' 'roster.iter().find(|_| true)'
 plant "grants owed: a key that is not of the voice is asked" src/epoch.rs 'if !seated.keys.contains(&key) {' 'if false {'
@@ -2383,7 +2383,6 @@ plant "owed: one key of a voice only is asked" src/owed.rs 'v.keys.iter().map(|k
 plant "owed: the device list is not carried" src/owed.rs '        device_list: f.device_list.iter().cloned().collect(),' '        device_list: Vec::new(),'
 plant "owed: the occurrences are not carried" src/owed.rs '        occurrences: occurrences_owed(&f.devices, &f.places, &f.held),' '        occurrences: Occurrences { owed: Vec::new(), waits: Vec::new() },'
 
-plant "mls ended: an ask is answered by a Commit that is out" src/mls.rs 'filter(|&q| ended.stands(base, c.g.row(q).id()) == Ok(true)).collect();' 'filter(|&q| base.stands(c.g.row(q).id()) == Ok(true)).collect();'
 # 0.6.11: the MLS Commit readings (tests/mls_commit.rs)
 plant "mls commit: a Commit stands without realising a removal concluded in its head's past" src/mls.rs '.map(|at| tree.iter().all(|k| at.contains(k)))' '.map(|_| tree.iter().all(|_| true))'
 plant "mls commit: a held end of a device's key fells the Commits before it" src/mls.rs 'if link_person(c, vc, law, spec, v, d).as_ref() != Some(m)' 'if seat::author_person_at(vc, v, law, spec, d).as_ref() != Some(m)'
@@ -4612,13 +4611,6 @@ plant "link: a key record waits on its own key's records (self_record_cycle)" sr
             }' '            if false {
                 continue;
             }'
-
-if [ "$n" -eq 1 ]; then
-  echo "ciris-kernel plants: $caught of $total caught"
-else
-  echo "ciris-kernel plants: $caught of $total caught (shard $k of $n; $seen plants in all)"
-fi
-[ $total -gt 0 ] && [ $caught -eq $total ]
 # 2027-01-01: the Welcome and Commit door (tests/mls_commit.rs, mls_door.json)
 plant "door: a presentation that is not well formed is read" src/mls.rs '    if !presented.presentation_ok {' '    if false && !presented.presentation_ok {'
 plant "door: a vouch that states no suite of the text is read" src/mls.rs '            if !matches!(r.vouch_suite(), Some(SUITE_CLASSICAL | SUITE_COMPOSITE)) {' '            if false && !matches!(r.vouch_suite(), Some(SUITE_CLASSICAL | SUITE_COMPOSITE)) {'
@@ -4655,3 +4647,10 @@ plant "committer duty: a withdrawal answered is named again" src/mls.rs '       
 plant "committer duty: a KeyPackage that is not served is named" src/mls.rs '                && key_package_served(c, law, spec, who, room, plan.commits, r.id())' '                && true'
 plant "committer duty: a withdrawal by a key that did not sign the vouch is named" src/mls.rs ' || !withdrawals(c, vi, who).contains(&w) {' ' || false {'
 plant "committer duty: the withdrawals are not in the past the leaves are read in" src/mls.rs '    let named: Vec<R::Id> = plan.names.iter().chain(cites.iter()).cloned().collect();' '    let named: Vec<R::Id> = plan.names.to_vec();'
+
+if [ "$n" -eq 1 ]; then
+  echo "ciris-kernel plants: $caught of $total caught"
+else
+  echo "ciris-kernel plants: $caught of $total caught (shard $k of $n; $seen plants in all)"
+fi
+[ $total -gt 0 ] && [ $caught -eq $total ]
