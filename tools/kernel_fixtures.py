@@ -124,6 +124,9 @@ Sources (all under models/):
     file_bytes causal_kernel/check_file_bytes.py (CC 3.1.3.3, CC 3.1.3.4, CC 6.1.5.3; FILE_BYTES.md): whether a file row carries its bytes rightly, the node's own
               drop of a blob, the receipt this node signs for a held file row, and the held file rows it still owes a pull for; each case's rows,
               the facts of the host and the answer. tests/file_bytes.rs replays it through blob.
+    key_plane causal_kernel/check_key_plane.py (KEY_PLANE.md): what a node hands and takes on the key plane: the identities a node requires, whether a key-plane row moves
+              unasked, the signers that join, the first frame, the lists a store lacks, the rows that want a disclosure set; each case as the model answers
+              it (the function, its arguments, the answer). tests/key_plane.rs replays it through key_plane.
     public_door causal_kernel/check_public_door.py (CIRISConstitution#338, answers 4 and 5; CC 4.4.3.6): where the seat rule asks public_rooms: the joiner rule
               at the admission door (the acceptance of a key on a node with a federation-scope owner-binding, the host's facts of the key), a
               founding record that states private seating and a public reading, a later version that states another subkind; each case's rows, the
@@ -290,6 +293,7 @@ GROUP_CHECKS = {
     "onion.json": ['check_onion'],
     "link.json": ['check_link'],
     "file_bytes.json": ['check_file_bytes'],
+    "key_plane.json": ['check_key_plane'],
     "public_door.json": ['check_public_door'],
     "key_end_counts.json": ['check_key_view'],
     "acts.json": ['check_acts'],
@@ -2541,6 +2545,8 @@ def main():
     dump("age.json", under("age.json", lambda: CAG.fixture()), out)
     import check_link as CLK
     dump("link.json", under("link.json", lambda: CLK.fixture()), out)
+    import check_key_plane as CKP
+    dump("key_plane.json", under("key_plane.json", lambda: CKP.fixture()), out)
     import check_public_door as CPD
     dump("public_door.json", under("public_door.json", lambda: dict(CPD.fixture(with_refs), law=key_person_cases()["law"])), out)
     import check_charter as CHC
