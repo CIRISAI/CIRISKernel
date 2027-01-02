@@ -108,7 +108,7 @@ shard_set models_a \
 # (family_lone_admit), 32 s (key_grant) and under 8 s each for the rest; not yet timed on the runner.
 # (0.20.0 adds the duty seats' five and the takedown's two here, all short.)
 shard_set models_b \
-  agent refpeer inforce roomkeys actsperson quarantine rootseed check elrows dutyseat nodeclaims rosters \
+  agent refpeer inforce roomkeys actsperson quarantine rootseed check elrows dutyseat dutydevice nodeclaims rosters \
   acts reports namedrows route lockshort charter key_kind fork winperson devlist manifrows deleg recall \
   manifends claims m_family_lone_admit m_half_binding m_kept m_key_grant m_location m_mls m_moderation \
   m_owner_lane seatend lockwin countvoice deputyact stepdown takedownreach actinforce singleact mls_ended agentdeputy mls_door agentholder dutyadult
@@ -205,6 +205,7 @@ step "check_route_row (a node key's route)" route    python3 -I models/causal_ke
 step "check_amendment (an agent's profile)" amend    python3 -I models/causal_kernel/check_amendment.py
 step "check_delegation (a chain)"         deleg     python3 -I models/causal_kernel/check_delegation.py
 step "check_duty_seats (on a member)"     dutyseat  python3 -I models/causal_kernel/check_duty_seats.py
+step "check_duty_seat_device (a duty seat that names a person's device)" dutydevice python3 -I models/causal_kernel/check_duty_seat_device.py
 step "check_accord_halt (the life of a halt)" accord_halt python3 -I models/causal_kernel/check_accord_halt.py
 step "check_reports (a report after a withhold)" reports python3 -I models/causal_kernel/check_reports.py
 step "check_keeps (a keeps row counts)"   keeps     python3 -I models/causal_kernel/check_keeps.py

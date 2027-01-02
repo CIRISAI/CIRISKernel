@@ -41,7 +41,7 @@ mine() {  # true when the next plant in the list belongs to this shard
 near() {  # near <source file>: the test files that read it. They catch nearly every break planted in it, and run in seconds
   local t
   case "$1" in
-    src/seat.rs) echo seat worlds key_person key_kind founding founding_refusal public_door acts_person node_claims links mls ;;
+    src/seat.rs) echo seat worlds key_person key_kind founding founding_refusal public_door acts_person duty_seat_device node_claims links mls ;;
     src/seat/vote*) echo seat worlds vote_count vote_grace election_now ;;
     src/window.rs) echo seat window_person key_person family_lone_admit private_room ;;
     src/mls.rs) echo mls node_claims seat ;;
@@ -488,7 +488,9 @@ plant "a deputy's edges not passed to conferral" src/standing.rs '(self.kind == 
 plant "a root edge by a key that is not the grantee" src/standing.rs 'if (grant.role)(x.signer()) != Role::Grantee {' 'if false {'
 plant "two owners read on the deputy's act, not its root edge" src/standing.rs 'Ok(Ok((e, b))) => match two_owners(e, b, rows, past) {' 'Ok(Ok((_e, b))) => match two_owners(x, b, rows, past) {'
 plant "two live owners still give an owner"          src/standing.rs 'Ok(true) => drop(out.insert(x.id().clone(), Answer::Nobody(Nobody::TwoOwners))),' 'Ok(true) => at.push((x, b)),'
-plant "a remover seated again revives its removal"   src/seat.rs 'if now.stands(m, scope, &obj, None) && standing.iter().any(|s| live.contains(&(&s.0, &s.1)) && !ended.contains(s)) {' 'if now.stands(m, scope, &obj, None) && (standing.is_empty() || !live.is_empty() || !ended.is_empty()) {'
+plant "a remover seated again revives its removal"   src/seat.rs 'if now.stands_as(&|k| seat_is_m(&now_machines, k), scope, &obj, None)
+        && standing.iter().any(|s| live.contains(&(&s.0, &s.1)) && !ended.contains(s))
+    {' 'if now.stands_as(&|k| seat_is_m(&now_machines, k), scope, &obj, None) && (standing.is_empty() || !live.is_empty() || !ended.is_empty()) {'
 plant "a lone removal reaches a key with no agent's seat (a re-seating then admits a key never seated)" src/seat.rs 'if !agent || !members_at_with(p, law, spec, &obj, r.head(), AGENT, cache).contains(&r.to()[0]) {' 'if !agent {'
 plant "an election's tie broken by list order"         src/ranked.rs 'back: if declared { -(index(o) as i64) } else { 0 }' 'back: -(index(o) as i64)'
 plant "a version counts though what it builds on does not" src/line.rs 'if builds_on(i).iter().all(|e| out.contains(e)) {' 'if true {'
@@ -504,7 +506,9 @@ plant "a removal from the roster cuts the member seat only (revival)" src/seat.r
                         || (false'
 plant "a holder's end of its stay ends another key's duty seats" src/seat.rs 'k2 == k && oo.as_ref() == Some(room) && g.in_past(oi, *w) && (duty ||' '(k2 == k || duty) && oo.as_ref() == Some(room) && g.in_past(oi, *w) && (duty ||'
 plant "at tips a duty seat does not follow the folded roster" src/seat.rs '!self.duty[i]
-            || self.tips_fold("member", &r.obj).is_none_or(|c| c.contains(&r.k))' 'true || self.tips_fold("member", &r.obj).is_none_or(|c| c.contains(&r.k))'
+            || self
+                .tips_fold("member", &r.obj)
+                .is_none_or(|c| c.contains(&r.k) || c.contains(&self.whose_seat(&r.obj, &r.k)))' 'true || self.tips_fold("member", &r.obj).is_none_or(|c| c.contains(&r.k))'
 plant "the founding seat is no member seat" src/seat.rs 'let own = (o.obj() == Some(Obj::Row(o.id().clone())) && o.scope().map(|x| x.as_ref()) == Some(s)) || roster;' 'let own = roster;'
 plant "every seat over a community asks for membership" src/seat.rs 'community(by, &obj) && !founding(o) && !roster && law.is_duty(sc, &declared(by, &obj))' 'community(by, &obj) && !founding(o) && !roster'
 plant "the duty-seat rule reaches duty rooms only" src/seat.rs 'community(by, &obj) && !founding(o) && !roster && law.is_duty' 'duty_room(by, &obj) && !founding(o) && !roster && law.is_duty'
@@ -525,7 +529,9 @@ plant "a withdrawal's scope unread (laying down a duty ends every seat)" src/sea
 plant "a roster cut ends duty seats of a key that holds no such seat" src/seat.rs '                            && oo.as_ref().is_some_and(|x| holds_roster(c, law, u, k, x))));' '                            && oo.is_some()));'
 plant "a withdrawal naming a roster scope ends the stay whatever its target gives" src/seat.rs '
             && seat_scopes(t, k, signed_by(t, k)).iter().any(|s| s.s() == ws.as_ref()))' ')'
-plant "E7 read from any standing now" src/seat.rs 'if now.stands(m, scope, &obj, None) && standing.iter().any(|s| live.contains(&(&s.0, &s.1)) && !ended.contains(s)) {' 'if now.stands(m, scope, &obj, None) && !standing.is_empty() && !live.is_empty() && !ended.is_empty() && false {'
+plant "E7 read from any standing now" src/seat.rs 'if now.stands_as(&|k| seat_is_m(&now_machines, k), scope, &obj, None)
+        && standing.iter().any(|s| live.contains(&(&s.0, &s.1)) && !ended.contains(s))
+    {' 'if now.stands_as(&|k| seat_is_m(&now_machines, k), scope, &obj, None) && !standing.is_empty() && !live.is_empty() && !ended.is_empty() && false {'
 plant "a removal the count carries is read as a lone act" src/seat.rs '&& !count_met(&p, law, spec, Some(cache))' ''
 plant "room-key finality unread (a removed room key seated again)" src/seat.rs 'if !row_of(by, &obj).is_some_and(|g| community(by, &obj) && g.private_room()) {' 'if true {'
 plant "room-key finality reaches a public room" src/seat.rs '|g| community(by, &obj) && g.private_room())' '|_| community(by, &obj))'
@@ -3310,7 +3316,7 @@ plant "agent removal: a family reads moderate as a community does (family_standi
         "member"' '    if false {
         "member"'
 plant "agent removal: a family's lift window is opened by a moderator (family_standing_unread, the window)" src/window.rs 'Some("moderate") => seat::removing_standing(law, &|i: &R::Id| p.get(i), &obj),' 'Some("moderate") => "moderate",'
-plant "agent removal: a family's receipts are the duty holders' alone (family_receipt_unread)" src/seat.rs '                    q.holders(if scope == "member" { "member" } else { "duty" }, &obj, None),' '                    q.holders("duty", &obj, None),'
+plant "agent removal: a family's receipts are the duty holders' alone (family_receipt_unread)" src/seat.rs 'q.holders(if scope == "member" { "member" } else { "duty" }, &obj, None)' 'q.holders("duty", &obj, None)'
 plant "agent removal: the author's withdrawal of its lone removal ends nothing (withdraw_unread)" src/seat.rs '    let wd: BTreeSet<usize> = acts.iter().copied().filter(|&u| withdrawn_by_author(c, law, spec, u)).collect();' '    let wd: BTreeSet<usize> = BTreeSet::new();'
 plant "agent removal: the withdrawal is read by the author's own key, not its person (withdraw_by_key)" src/seat.rs '            && (wr.signer() == ur.signer() || !person_at(w, wr.signer()).is_disjoint(&person_at(u, ur.signer())))' '            && wr.signer() == ur.signer()'
 plant "agent removal: a lone removal in force binds no admission (binding_unread)" src/seat.rs '    if rems.is_empty() {' '    if true {'
@@ -4816,6 +4822,21 @@ plant 'a wrapping spec: the spec that asks a deputy'\''s consent leaves the held
     }
 '
 
+plant "duty seat: a key a seat names acts by the name, whoever's the seat is" src/seat.rs 'if base.contains(k) && (pers.member(k) == *k || pers.seated.contains(k)) {' 'if base.contains(k) {'
+plant "duty seat: a duty seat stands on a member by its stated name" src/seat.rs 'mem.contains(&(x.clone(), whose_here(x, k)))' 'mem.contains(&(x.clone(), k.clone()))'
+plant "duty seat: the remover's standing is collected by the seat's stated name" src/seat.rs '.filter(|r| seat_is_m(&machines, &r.k) && r.obj == obj && q.has(r, scope))' '.filter(|r| r.k == *m && r.obj == obj && q.has(r, scope))'
+plant "duty seat: the remover's standing now is read by the seat's stated name" src/seat.rs '.filter(|r| seat_is_m(&now_machines, &r.k) && r.obj == obj)' '.filter(|r| r.k == *m && r.obj == obj)'
+plant "duty seat: the remover's seat stands by its stated name" src/seat.rs 'if now.stands_as(&|k| seat_is_m(&now_machines, k), scope, &obj, None)
+        && standing' 'if now.stands(m, scope, &obj, None)
+        && standing'
+plant "duty seat: the receipt holders are read by the seat's stated name" src/seat.rs '.map(|k| if machines.contains(k) { k.clone() } else { persons.member(k) })' '.map(|k| k.clone())'
+plant "duty seat: a duty seat follows the folded roster by its stated name" src/seat.rs 'c.contains(&r.k) || c.contains(&self.whose_seat(&r.obj, &r.k))' 'c.contains(&r.k)'
+plant "duty seat: whose a seat is is read by the list as it stands now" src/seat.rs 'seats_given(&all_rows, law, spec, room, &near, kv) }' 'BTreeMap::new() }'
+plant "name_for: a further key is written by itself" src/seat.rs '1 => Name::Named(core.member(key)),' '1 => Name::Named(key.clone()),'
+plant "name_for: a key on two lists is named by a guess" src/seat.rs '_ => Name::CannotSay,' '_ => Name::Named(core.member(key)),'
+plant "name_for: a change held and not concluded is not waited for" src/seat.rs '    if pending {
+        return Name::Wait;' '    if false && pending {
+        return Name::Wait;'
 if [ "$n" -eq 1 ]; then
   echo "ciris-kernel plants: $caught of $total caught"
 else
