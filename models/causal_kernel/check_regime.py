@@ -20,7 +20,6 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, HERE)
 import causal_kernel as CK  # noqa: E402
 import seat as ST  # noqa: E402
-ST.LAW_ADULT[0] = "not_read"      # law.duty_adult: these worlds are about something else; the statement has its own check (check_duty_adult.py)
 
 ACC = lambda r, P, past: True
 COMMON, FOLD = frozenset("ade"), frozenset("abde")

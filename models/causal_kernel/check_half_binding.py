@@ -22,7 +22,6 @@ import blob as BL  # noqa: E402
 import causal_kernel as CK  # noqa: E402
 import copy_row as CP  # noqa: E402
 import seat as ST  # noqa: E402
-ST.LAW_ADULT[0] = "not_read"      # law.duty_adult: these worlds are about something else; the statement has its own check (check_duty_adult.py)
 
 MUT = set()
 RULE = lambda r, P, past: True if "half_concludes" in MUT else ST.seat_rule(r, P, past)

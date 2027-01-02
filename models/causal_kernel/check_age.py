@@ -26,7 +26,6 @@ sys.path.insert(0, HERE)
 import age as A  # noqa: E402
 import public_rooms as PR  # noqa: E402
 import seat as ST  # noqa: E402
-ST.LAW_ADULT[0] = "not_read"      # law.duty_adult: these worlds are about something else; the statement has its own check (check_duty_adult.py)
 
 T, F = True, False
 N = A.NONE

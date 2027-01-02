@@ -28,7 +28,6 @@ import check_refused_peer as C  # noqa: E402
 import refused_peer as RP  # noqa: E402
 import refused_peer_gather as GA  # noqa: E402
 import seat as ST  # noqa: E402
-ST.LAW_ADULT[0] = "not_read"      # law.duty_adult: these worlds are about something else; the statement has its own check (check_duty_adult.py)
 import window as WN  # noqa: E402
 
 N = C.N

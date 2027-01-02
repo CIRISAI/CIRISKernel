@@ -1559,12 +1559,12 @@ pub fn lock_of(j: &J) -> ciris_kernel::seat::LockLaw {
     }
 }
 
-/// The duty-seat statement a fixture states (`duty_adult`: `asked` or `not_read`), refused where it states none.
+/// The duty-seat statement a fixture states (`duty_adult`: `asked`); a fixture that states none reads as not read.
 pub fn adult_of(j: &J) -> ciris_kernel::seat::AdultLaw {
     match j.get("duty_adult").map(|l| l.s()) {
         Some("asked") => ciris_kernel::seat::AdultLaw::Asked,
-        Some("not_read") => ciris_kernel::seat::AdultLaw::NotRead,
-        other => panic!("a fixture must state its duty_adult (asked or not_read), not {other:?}: regenerate it with tools/kernel_fixtures.py"),
+        Some("not_read") | None => ciris_kernel::seat::AdultLaw::NotRead,
+        other => panic!("a fixture states its duty_adult as asked or not_read, not {other:?}: regenerate it with tools/kernel_fixtures.py"),
     }
 }
 

@@ -27,7 +27,6 @@ import copy_row as CP  # noqa: E402
 import key_end as KE  # noqa: E402
 import quarantine as Q  # noqa: E402
 import seat as ST  # noqa: E402
-ST.LAW_ADULT[0] = "not_read"      # law.duty_adult: these worlds are about something else; the statement has its own check (check_duty_adult.py)
 
 CK = ST.CK
 OBJ = "g"

@@ -24,7 +24,6 @@ import check_duty_seats as C  # noqa: E402
 
 ST, T, F = C.ST, C.T, C.F
 ST.LAW_LOCK[0] = "not_read"      # law.lock: these worlds test a count's end; the lock has its own checks (check_election.py)
-ST.LAW_ADULT[0] = "not_read"      # law.duty_adult: these worlds are about something else; the statement has its own check (check_duty_adult.py)
 G = C.G
 MD = C.admit("md", "D", ("A", "B"), ("g",))
 CD = C.confer("cd", "D", "moderate", ("A", "B"), ("md",), accepted=False)       # a counted conferral: A and B, two of three

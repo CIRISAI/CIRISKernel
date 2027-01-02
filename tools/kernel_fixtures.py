@@ -370,15 +370,15 @@ def group_lock(name):
 
 
 def group_adult(name):
-    """`law.duty_adult` a group is made under (CC 4.5.4, "The holder's own statement"): `not_read` where its check modules state `LAW_ADULT[0] = "not_read"` (worlds about something
-    else), else `asked`."""
+    """`law.duty_adult` a group is made under (CC 4.5.4, "The holder's own statement"): `asked` where its check modules state `LAW_ADULT[0] = "asked"` (check_duty_adult.py), else `not_read`
+    (this release does not read the rule: the kernel is pinned to rc25)."""
     import glob
     def stated(m):
         paths = glob.glob(os.path.join(ROOT, "models", "*", m + ".py"))
         assert len(paths) == 1, "the check module %s is not found once under models/" % m
-        return 'LAW_ADULT[0] = "not_read"' in open(paths[0], encoding="utf-8").read()
+        return 'LAW_ADULT[0] = "asked"' in open(paths[0], encoding="utf-8").read()
     mods = GROUP_CHECKS.get(name, ())
-    return "not_read" if not mods or any(stated(m) for m in mods) else "asked"
+    return "asked" if mods and any(stated(m) for m in mods) else "not_read"
 
 
 JOBS = max([int(a.split("=", 1)[1]) for a in sys.argv if a.startswith("--jobs=")] or [1])
@@ -436,6 +436,15 @@ def under(name, make):
     return obj
 
 
+def _unread_adult(o):
+    """A scene file states `duty_adult` only where it is `asked`: a file that does not state it reads as not read (the default of this release)."""
+    if isinstance(o, dict):
+        return {k: _unread_adult(v) for k, v in o.items() if not (k == "duty_adult" and v == "not_read")}
+    if isinstance(o, list):
+        return [_unread_adult(v) for v in o]
+    return o
+
+
 def made(name, make):
     import seat as _ST
     lock = group_lock(name)
@@ -455,7 +464,7 @@ def made(name, make):
 
 
 def text_of(obj):
-    return json.dumps(obj, sort_keys=True, separators=(",", ":")) + "\n"
+    return json.dumps(_unread_adult(obj), sort_keys=True, separators=(",", ":")) + "\n"
 
 
 def dump(name, obj, out):
@@ -760,7 +769,7 @@ def seat_cases():
         """The law a check's worlds are read under: `not_read` where the module states it once at its top, else the text's."""
         src = inspect.getsource(mod)
         return {"lock": "not_read" if "LAW_LOCK[0] = \"not_read\"" in src else "text", "early_close": "on",
-                "duty_adult": "not_read" if "LAW_ADULT[0] = \"not_read\"" in src else "asked"}
+                "duty_adult": "asked" if "LAW_ADULT[0] = \"asked\"" in src else "not_read"}
     import attacks as A
     import seat as ST
     import window as WN

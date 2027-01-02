@@ -19,7 +19,6 @@ sys.path.insert(0, HERE)
 import causal_kernel as CK  # noqa: E402
 import agent_consent as AC  # noqa: E402
 import seat as ST  # noqa: E402
-ST.LAW_ADULT[0] = "not_read"      # law.duty_adult: these worlds are about something else; the statement has its own check (check_duty_adult.py)
 import window as WN  # noqa: E402
 
 G, GRANT, COMMONS = "g", AC.GRANT, AC.COMMONS

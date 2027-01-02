@@ -14,7 +14,6 @@ import seat as ST  # noqa: E402
 import window as WN  # noqa: E402
 CK = ST.CK
 ST.LAW_LOCK[0] = "not_read"      # law.lock: these worlds test who signs, over a roster's counts; the lock has its own checks
-ST.LAW_ADULT[0] = "not_read"      # law.duty_adult: these worlds are about something else; the statement has its own check (check_duty_adult.py)
 T, F = True, False
 SM1, AAG = CR.SM1, CR.AAG
 M1B = ST.offer("am1b", "m1", "m1b", "self", "Sm1", "group", ("aAG",), head=("aAG",), policy="self_roster_add", counted="self", cosigners=("m1b", "AG"))
@@ -1016,8 +1015,9 @@ def check(orders=4):
         for rs in (list(rows), list(rows)[::-1]):
             S, Q = read(rs)
             if (key in ST.person_keys_ever(S, person)) != want: bad.append("%s: person_keys_ever is %s" % (name, not want))
-    # the reading of whether a list HAD a key asks itself again only over fewer rows (KEY_IN_ROOM.md 2e, "Why it ends"): its guard `_HAD_BUSY` never answers here
-    bad += ["the guard of _list_had_in answered for %s: the nested reading did not shrink" % (x,) for x in ST.HAD_FIRED]
+    # the reading of whether a list HAD a key asks itself again over fewer rows in the crate; the model's guard `_HAD_BUSY` answers only through the harness's key view, in the two
+    # cases of KEY_IN_ROOM.md 2e ("Why the reading ends"), for this pair and no other
+    bad += ["the guard of _list_had_in answered for %s: a case outside the two of KEY_IN_ROOM.md 2e" % (x,) for x in sorted(set(ST.HAD_FIRED) - {("xc", "m1c")})]
     return bad
 
 

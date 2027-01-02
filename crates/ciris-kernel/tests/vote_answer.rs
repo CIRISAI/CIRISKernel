@@ -57,11 +57,16 @@ fn room_answers() {
                 let want_tips = (!tips.at(room).is_null()).then(|| tips.at(room).strs());
                 // the acceptances owed (CC 4.5.4), where the scenario states them: (row, duty, person) per room
                 let owed_ok = sc.get("owed").is_none_or(|o| {
-                    let want: Vec<(String, String, String)> = o
+                    let want: Vec<ciris_kernel::seat::Owed<String, String>> = o
                         .at(room)
                         .arr()
                         .iter()
-                        .map(|t| (t.arr()[0].s().to_string(), t.arr()[1].s().to_string(), t.arr()[2].s().to_string()))
+                        .map(|t| ciris_kernel::seat::Owed {
+                            row: t.arr()[0].s().to_string(),
+                            duty: t.arr()[1].s().to_string(),
+                            person: t.arr()[2].s().to_string(),
+                            why: ciris_kernel::seat::OwedWhy::AdultUnstated,
+                        })
                         .collect();
                     got.owed == want
                 });

@@ -175,15 +175,45 @@ pub enum LockLaw {
 }
 
 /// What `law.duty_adult` reads (CC 4.5.4, "The holder's own statement"): a person's acceptance of a conferred or elected duty seat states `adult`,
-/// or it takes no duty seat (`duty_acceptance_adult_unstated`). The default, and any setting a caller forgets, is [`AdultLaw::Asked`]. Only a check about
-/// something else states [`AdultLaw::NotRead`]. The reference is `seat.LAW_ADULT`.
+/// or it takes no duty seat (`duty_acceptance_adult_unstated`). The default, and any setting a caller forgets, is [`AdultLaw::NotRead`]: this release
+/// does not read the rule (the kernel is pinned to `rc25`, which has none); it is read from the re-pin release on. A host that wants to show which acceptances will be
+/// owed states [`AdultLaw::Asked`]. The reference is `seat.LAW_ADULT`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum AdultLaw {
-    /// The statement is asked as the text has it.
-    #[default]
+    /// The statement is asked as the text has it (`rc26`).
     Asked,
-    /// It is not asked: a duty seat is taken by any acceptance (the worlds about something else).
+    /// It is not asked: a duty seat is taken by any acceptance (the default of this release).
+    #[default]
     NotRead,
+}
+
+/// Why an acceptance is owed (CC 4.5.4, "The holder's own statement"). There is one reason: the person's acceptance exists and states no `adult`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum OwedWhy {
+    /// An acceptance by a person that does not state `adult` takes no duty seat.
+    AdultUnstated,
+}
+
+impl OwedWhy {
+    /// The text's token for it (`manifests/refusal_tokens.tsv`).
+    pub fn as_str(self) -> &'static str {
+        match self {
+            OwedWhy::AdultUnstated => "duty_acceptance_adult_unstated",
+        }
+    }
+}
+
+/// One acceptance owed ([`Seats::acceptances_owed`]): the conferral or election row, the duty, the person who must sign and why.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Owed<I, K> {
+    /// The conferral or the election row whose holder took no duty seat.
+    pub row: I,
+    /// The duty.
+    pub duty: String,
+    /// The person who must sign an acceptance that states `adult`.
+    pub person: K,
+    /// Why it is owed.
+    pub why: OwedWhy,
 }
 
 /// What `law.early_close` reads (CC 4.5.13, as ruled): where the set holds, from every person of the electorate, one ballot that
@@ -1015,7 +1045,7 @@ pub struct SeatLaw {
     pub lock: LockLaw,
     /// `law.early_close` (CC 4.5.13). Built by hand it must be stated; left out it is on ([`EarlyClose::default`]).
     pub early_close: EarlyClose,
-    /// `law.duty_adult` (CC 4.5.4). Built by hand it must be stated; left out it is asked ([`AdultLaw::default`]).
+    /// `law.duty_adult` (CC 4.5.4). Left out it is not read ([`AdultLaw::default`]); state [`AdultLaw::Asked`] to read the rule.
     pub duty_adult: AdultLaw,
 }
 
@@ -7096,12 +7126,12 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
     /// election row, the duty, the person who must sign), in order of row, duty and person. Empty where nothing is owed: a holder who accepted again, a conferral
     /// withdrawn or ended, and a holder who left are not on it. Built by the seat rule's own pass, never a second reading of who holds what.
     /// Always empty under [`AdultLaw::NotRead`].
-    pub fn acceptances_owed(&self, obj: &ObjOf<R>) -> Vec<(R::Id, String, R::Key)> {
-        let mut out: Vec<(R::Id, String, R::Key)> = self
+    pub fn acceptances_owed(&self, obj: &ObjOf<R>) -> Vec<Owed<R::Id, R::Key>> {
+        let mut out: Vec<Owed<R::Id, R::Key>> = self
             .owed
             .iter()
             .filter(|(i, _, _)| self.by.get(i).is_some_and(|o| o.obj().as_ref() == Some(obj)))
-            .map(|(i, k, sc)| (i.clone(), sc.clone(), k.clone()))
+            .map(|(i, k, sc)| Owed { row: i.clone(), duty: sc.clone(), person: k.clone(), why: OwedWhy::AdultUnstated })
             .collect();
         out.sort();
         out

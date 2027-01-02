@@ -25,17 +25,21 @@ The text (`origin/rc26`, checked at `a12d360f`):
 - **D6. The acceptances owed.** `Seats.acceptances_owed(room)`: for each conferral or election outcome that stands and whose person holder took no duty seat by
   `duty_acceptance_adult_unstated` (an acceptance of theirs exists and states nothing), the triple (the conferral or election row, the duty, the person who must sign). Empty where
   nothing is owed; a holder who accepted again is not on it; a conferral withdrawn, ended or whose holder left is not on it. It is built in the same pass as the seats (`placed`), from
-  the seat rule's own reading, not a second copy of who holds what. A conferral that NO row of the holder's accepts is not owed in this sense (nothing was stated wrongly): see Asked.
+  the seat rule's own reading, not a second copy of who holds what. A conferral that NO row of the holder's accepts is not owed in this sense (nothing was stated wrongly): see Settled, 1.
 - **D7. The reason.** `duty_acceptance_adult_unstated` is the name the model gives for the seat not taken; a host reads it through D6.
 
 ## The law switch
 
-`law.duty_adult` (model `LAW_ADULT`): `asked` (the default: the rule above) or `not_read` (a check about something else says so once, at its top, as `law.lock` is stated: a duty
-seat is taken by any acceptance, as before the rule). Every scene records the law it was read under.
+`law.duty_adult` (model `LAW_ADULT`, crate `SeatLaw::duty_adult`): `not_read` (**the default of this release**: the kernel is pinned to `rc25`, which has no such rule; a duty seat is
+taken by any acceptance, as before) or `asked` (the rule above; read from the re-pin release on). `check_duty_adult.py` states `asked` once at its top. A scene file states
+`duty_adult` only where it is `asked`; a file that does not state it reads as not read. Until the re-pin, a host that wants to show a person which acceptances WILL be owed asks the
+room answer with the law set to `asked`.
 
-## Asked
+## Settled (the maintainer's decisions)
 
-1. A conferral that the holder never accepted in any form (no second signature, no row) is not in the acceptances owed by D6 as built: the text says "the conferral stands meanwhile" of
-   an unstated acceptance. Should Server raise the request for it too (the holder has not accepted at all yet)? As built it is not on the list; a host that wants it reads the conferrals that hold no seat.
-2. A deputy's edge to a person: "A person takes a duty seat by the row alone" is stated for a duty seat; the edge seats nobody (CC 4.5.5), so no `adult` is asked of its acceptance.
-3. A lone duty holder's conferral (`conf` `seat`, "with the new holder's acceptance") is read as every conferral under line (iv): the acceptance row states `adult`.
+1. **A conferral that no row of the holder's accepts, in any form, is not on the owed list.** The list is for a holder whose acceptance exists and states nothing. An unaccepted
+   conferral is already an offer to sign: the host shows it as it shows any conferral.
+2. **`owed` is read over every concluded row, not per head.** With heads asked, only the offers in the heads' past are kept; acceptances are not re-read at the heads.
+3. **An agent's or a node's key seated by a conferral is asked no `adult`** (its acceptance is its owner's, CC 4.5.4).
+4. **The reason.** The text's token list (`manifests/refusal_tokens.tsv`) names `duty_acceptance_adult_unstated` for "an acceptance by a person that does not state it". Each owed
+   entry carries that reason as a type (`OwedWhy::AdultUnstated`), and its `as_str` is exactly that token. Where a person's rows accept and one states it, the entry is gone.

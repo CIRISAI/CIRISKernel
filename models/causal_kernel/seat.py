@@ -2994,9 +2994,10 @@ LAW_LOCK = ["text"]
 # `law.early_close`: "on" (the default, the rules author having taken it) or "off": where the set holds, from every person of the
 # electorate, one ballot that counts, the acceptance needs no landing of the ballot window.
 LAW_EARLY = ["on"]
-# `law.duty_adult`: "asked" (the default, CC 4.5.4 "The holder's own statement": a person's acceptance of a conferred or elected duty seat states `adult`, or it takes no duty seat,
-# `duty_acceptance_adult_unstated`) or "not_read" (a check about something else says so once, at its top: a duty seat is taken by any acceptance, as before the rule).
-LAW_ADULT = ["asked"]
+# `law.duty_adult`: "not_read" (the default of this release: the kernel is pinned to rc25, which has no such rule; a duty seat is taken by any acceptance) or "asked" (CC 4.5.4
+# "The holder's own statement": a person's acceptance of a conferred or elected duty seat states `adult`, or it takes no duty seat, `duty_acceptance_adult_unstated`;
+# check_duty_adult.py says so once, at its top).
+LAW_ADULT = ["not_read"]
 
 # The count reads no age row and no guardian's binding, and the lock neither; a duty seat's stated end does nothing until a landing closes
 # it (CC 4.5.13, ruled at pin rc24 53f85465; the landing is read since SEAT_END.md, send_held, send_land, seat_end_closed): a member in a minor band is barred at their own node, which
