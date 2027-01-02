@@ -1,0 +1,19 @@
+Two runs of the kernel's proof gate, 2 January 2027.
+
+1. On branch capped-counter of CIRISKernel, which has proofs/CappedCounter.lean in its build list:
+   commit: 43bf739faf7dd73c428fbb08acebf9a7ff32dcfd
+   command: bash proofs/build.sh
+   file: 9be57f3522e9f47b06975e49eda68c359cb3b31c404543f16c156a3a335a5ee1  proofs/CappedCounter.lean
+   lean: Lean (version 4.14.0, x86_64-unknown-linux-gnu, commit 410fab728470, Release)
+   proofs: 35 files, 827 theorems reported, 5341 declarations audited, plant caught, rc=0
+   audit: 5341 declarations in 35 modules, every one on core axioms only
+
+2. On main, which does not have the file, with the file added by check.sh (for a copy sent as an attachment):
+   kernel commit: 34f78bedcf5c55df7e1a209d5554fdc207d89d8b
+   kernel tree changed: 0 lines
+   file: 9be57f3522e9f47b06975e49eda68c359cb3b31c404543f16c156a3a335a5ee1  CappedCounter.lean
+   lean: Lean (version 4.14.0, x86_64-unknown-linux-gnu, commit 410fab728470, Release)
+   proofs: 35 files, 827 theorems reported, 5341 declarations audited, plant caught, rc=0
+
+Without the file, main at 34f78bedcf5c55df7e1a209d5554fdc207d89d8b prints:
+   proofs: 34 files, 763 theorems reported, 5066 declarations audited, plant caught, rc=0
