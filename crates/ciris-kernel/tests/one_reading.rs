@@ -22,7 +22,11 @@ const BY_HAND: &[&str] = &[
 /// (file, function): why it does so itself.
 const LISTED: &[(&str, &str, &str)] = &[
     ("mls.rs", "seated_of", "the base by the list, and a machine's leaf by its own seat: the one split of a roster"),
-    ("mls.rs", "refusals_in", "whether the room has seated the key, for a leaf a person's vouch asks for (`live_in` and the door ask it)"),
+    (
+        "mls.rs",
+        "refusals_in",
+        "whether the room has seated the key, for a leaf a person's vouch asks for (`live_in` and the door ask it)",
+    ),
     ("seat.rs", "person_set_over", "what the lists say a key signs as: `signs_on` holds it to the room"),
     ("seat.rs", "signs_on", "THE answer to who signed a row"),
     ("seat.rs", "signs_machine", "its half for a machine, asked of the row's own room"),
@@ -49,7 +53,11 @@ const LISTED: &[(&str, &str, &str)] = &[
     ("seat.rs", "lists_holding", "about the lists"),
     ("seat.rs", "listed_by", "about the lists"),
     ("seat.rs", "person_keys", "a person's keys: about the lists"),
-    ("seat.rs", "room_key_recipients", "who is given a room's key: the persons of the room's own place (ONE_LIST.md point 3, step e)"),
+    (
+        "seat.rs",
+        "room_key_recipients",
+        "who is given a room's key: the persons of the room's own place (ONE_LIST.md point 3, step e)",
+    ),
     ("seat.rs", "linked_keys", "what links an identity's keys: about the lists"),
     ("seat.rs", "persons_of", "for a host: the persons behind keys, by the lists"),
     ("seat.rs", "statement_voice_at", "for a host: what a statement's key speaks for, in no room"),

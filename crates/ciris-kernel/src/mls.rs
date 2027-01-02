@@ -439,7 +439,11 @@ where
                     why |= W_ENDED;
                 }
             } else {
-                if !keys.entry(m.clone()).or_insert_with(|| seat::person_keys(c, law, spec, m, &seat::room_place(c, law, room))).contains(d) {
+                if !keys
+                    .entry(m.clone())
+                    .or_insert_with(|| seat::person_keys(c, law, spec, m, &seat::room_place(c, law, room)))
+                    .contains(d)
+                {
                     why |= W_NOT_BY_MEMBER;
                 }
                 // CC 3.3.6.4: at a head, an eviction of the device ends the vouch unless a standing return is in the vouch's own past
@@ -2770,7 +2774,8 @@ where
             continue;
         }
         let d = v.signer();
-        let seated = agents.contains(d) || persons.iter().any(|p| seat::person_keys(c, law, spec, p, &seat::room_place(c, law, room)).contains(d));
+        let seated = agents.contains(d)
+            || persons.iter().any(|p| seat::person_keys(c, law, spec, p, &seat::room_place(c, law, room)).contains(d));
         if !seated || ask_answered(c, core::slice::from_ref(d), w, &commits, &standing, None) {
             continue;
         }

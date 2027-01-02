@@ -39,9 +39,8 @@ fn a_key_and_a_person_read_in_a_place() {
                     eprintln!("  {}: rep({k}) is {got:?}, want {:?}", case.at("name").s(), want.opt_s());
                 }
             }
-            let got: Vec<String> = person_keys(&c, &law, &DictCut, &case.at("person").s().to_string(), &place)
-                .into_iter()
-                .collect();
+            let got: Vec<String> =
+                person_keys(&c, &law, &DictCut, &case.at("person").s().to_string(), &place).into_iter().collect();
             let want: Vec<String> = case.at("keys").strs();
             cases += 1;
             if got != want {

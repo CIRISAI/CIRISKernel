@@ -514,7 +514,12 @@ fn a_landed_lone_eviction_is_an_end_everywhere() {
                     format!("{:?}", want.opt_s()),
                 ),
                 "person_keys" => (
-                    format!("{:?}", person_keys(&c, &law, &spec, &key, &ciris_kernel::seat::Place::Any).into_iter().collect::<Vec<_>>()),
+                    format!(
+                        "{:?}",
+                        person_keys(&c, &law, &spec, &key, &ciris_kernel::seat::Place::Any)
+                            .into_iter()
+                            .collect::<Vec<_>>()
+                    ),
                     format!("{:?}", want.strs()),
                 ),
                 "stands" => (format!("{}", stands(&c, &law, &spec, at.unwrap())), format!("{}", want.b())),
@@ -609,7 +614,10 @@ fn an_eviction_naming_the_second_record_is_over_the_one_head() {
     let c = conclude(kept(&rows, |_| true), |p| seat_rule(p, &law, &DictCut, &|_| true), None);
     let i = c.g.idx(&"at".to_string()).expect("the row asked at");
     assert_eq!(person_at(&c, i, &law, &DictCut, &"k3".to_string(), &ciris_kernel::seat::Place::Any), None);
-    assert_eq!(person_at(&c, i, &law, &DictCut, &"k2".to_string(), &ciris_kernel::seat::Place::Any), Some(Obj::Key("k1".to_string())));
+    assert_eq!(
+        person_at(&c, i, &law, &DictCut, &"k2".to_string(), &ciris_kernel::seat::Place::Any),
+        Some(Obj::Key("k1".to_string()))
+    );
 }
 
 /// Asking for the second record's holders is asking for the head's; the second record has no tips of its own.

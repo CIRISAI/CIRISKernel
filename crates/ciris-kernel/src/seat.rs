@@ -11925,7 +11925,8 @@ pub fn room_key_recipients<R: SeatRow + crate::key_end::KeyEndRow, S: CutSpec<R>
 ) -> BTreeSet<R::Key> {
     let rows: Vec<&R> = c.cs().iter().map(|&q| c.g.row(q)).collect();
     let place = count_place(law, &rows, room);
-    let own_room = matches!(kind_of(law, &|i: &R::Id| c.g.idx(i).map(|p| c.g.row(p)), room), Some(CommunityKind::SelfRoster));
+    let own_room =
+        matches!(kind_of(law, &|i: &R::Id| c.g.idx(i).map(|p| c.g.row(p)), room), Some(CommunityKind::SelfRoster));
     let persons: BTreeSet<R::Key> = if own_room {
         // a person's own room: the person whose list it is
         match room {
@@ -12355,7 +12356,8 @@ impl<'r, R: SeatRow + 'r> Persons<'r, R> {
             Obj::Key(_) => true,
             Obj::Row(_) => is_self_kind(kind_of(law, &get, o)),
         });
-        let memo_key = cache.map(|_| (rows.iter().map(|q| q.id().clone()).collect::<Vec<R::Id>>(), keys, place.clone()));
+        let memo_key =
+            cache.map(|_| (rows.iter().map(|q| q.id().clone()).collect::<Vec<R::Id>>(), keys, place.clone()));
         let hit = match (cache, memo_key.as_ref()) {
             (Some(c), Some(k)) => c.persons.borrow().get(k).cloned(),
             _ => None,
@@ -12554,7 +12556,11 @@ impl<'r, R: SeatRow + 'r> Persons<'r, R> {
             BTreeSet::new()
         } else {
             let (every, _) = read(&Place::Any);
-            every.into_keys().chain(founded(&Place::Any)).filter(|k| !rosters.contains_key(k) && !founders.contains(k)).collect()
+            every
+                .into_keys()
+                .chain(founded(&Place::Any))
+                .filter(|k| !rosters.contains_key(k) && !founders.contains(k))
+                .collect()
         };
         let rosters = rosters.into_iter().map(|(k, gs)| (k, gs.iter().map(|g| g.signer().clone()).collect())).collect();
         // a key whose every place on a list is a machine's is its own key: no voice and no key of the list's person (`KEY_KIND.md` 5c,
@@ -14901,7 +14907,15 @@ fn quorum_read<R: SeatRow, S: CutSpec<R>>(
         vot.retain(|k| !q.to().contains(k));
     }
     let rows: Vec<&R> = p.rows().collect();
-    let pp = Persons::over_in(&rows, law, spec, Some(&obj), kv_of::<R, _>(spec), Some(cache), &count_place(law, &rows, &obj));
+    let pp = Persons::over_in(
+        &rows,
+        law,
+        spec,
+        Some(&obj),
+        kv_of::<R, _>(spec),
+        Some(cache),
+        &count_place(law, &rows, &obj),
+    );
     let raised = answer_keys(q, p, &|_| true).1;
     let (base, said) = pp.count(&mem, &raised, Some(&vot), core::slice::from_ref(q.signer()));
     if !base.is_empty() && 2 * said.len() > base.len() {
@@ -15066,7 +15080,15 @@ fn acts_for_in<R: SeatRow, S: CutSpec<R>>(
     };
     // kept per row set for every build that shares the cache: a chain of removals asks it of each earlier one again
     acts_by(
-        &Persons::of_row(&rows, law, spec, obj, p.get(rid).or_else(|| (p.row().id() == rid).then(|| p.row())), cache, &Place::Any),
+        &Persons::of_row(
+            &rows,
+            law,
+            spec,
+            obj,
+            p.get(rid).or_else(|| (p.row().id() == rid).then(|| p.row())),
+            cache,
+            &Place::Any,
+        ),
         signer,
         base,
         person,
@@ -18037,7 +18059,8 @@ fn count_under<R: SeatRow, S: CutSpec<R>>(
         // the author is not among the members the majority is taken of, and its own keys are the author: the
         // objections and the members by person, the author apart by person
         let rows: Vec<&R> = p.rows().collect();
-        let pp = Persons::over_in(&rows, law, spec, Some(&obj), kv_of::<R, _>(spec), cache, &count_place(law, &rows, &obj));
+        let pp =
+            Persons::over_in(&rows, law, spec, Some(&obj), kv_of::<R, _>(spec), cache, &count_place(law, &rows, &obj));
         let (mem, v) = lift_votes(p, law, spec, &pp, &mem, &os, &act_author(p, law, spec, &pp, removal));
         return count_of(pol, is_offer, to, &mem, &v, None, |_| 0);
     }

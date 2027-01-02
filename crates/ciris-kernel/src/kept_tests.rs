@@ -478,7 +478,10 @@ fn the_cases_of_the_fixtures_are_read_the_same_kept_or_not() {
                         let c = conclude(kept(&rows, |_| true), |_| true, None);
                         let mut out: Vec<StdString> = Vec::new();
                         for k in &keys {
-                            out.push(format!("keys {k}: {:?}", seat::person_keys(&c, &law, &DictCut, k, &crate::seat::Place::Any)));
+                            out.push(format!(
+                                "keys {k}: {:?}",
+                                seat::person_keys(&c, &law, &DictCut, k, &crate::seat::Place::Any)
+                            ));
                             out.push(format!("ever {k}: {:?}", seat::person_keys_ever(&c, &law, &DictCut, k)));
                         }
                         let s = Seats::new(&c, &law, &DictCut, None);
