@@ -1385,7 +1385,7 @@ plant "a key removal's walk crosses rooms"            src/content.rs 'if from.is
 plant "a key removal keeps its causal past only"      src/content.rs 'if kept.contains(r.id()) || past.in_past(r.id(), q.id())? {' 'if past.in_past(r.id(), q.id())? {'
 plant "an undecided family takes the default"           src/audience.rs 'FamilyPlacement::Undecided => return Placed::Undecided(fam),' 'FamilyPlacement::Undecided => &[Placement::SelfCollective, Placement::TargetedFamily, Placement::TargetedRoom, Placement::Commons][..],'
 plant "a pinned family takes any placement"             src/audience.rs 'if !allowed.contains(&placement) || leaf_refused(' 'if false && !allowed.contains(&placement) || leaf_refused('
-plant "a targeted row names keys off the roster"        src/audience.rs 'if !r.named().iter().all(|k| !party(k) || within.contains(k) || seats.contains(&k)) {' 'if false {'
+plant "a targeted row names keys off the roster"        src/audience.rs 'if !r.named().iter().all(|k| !party(k) || within.contains(k) || seats.contains(&k) || may_name.contains(k))' 'if false'
 plant "the producer of a targeted row held to named_within" src/audience.rs '!party(k) || within.contains(k)' 'within.contains(k)'
 plant "the producer written as its person held to named_within" src/audience.rs 'producer.as_ref() != Some(k)' 'true'
 plant "a seat row's own keys held to named_within"      src/audience.rs 'within.contains(k) || seats.contains(&k)' 'within.contains(k)'
@@ -1836,6 +1836,12 @@ plant "takedown: a notice of another room reaches a row" src/withdraws.rs 'if n.
 plant "takedown: a notice reaches no row but the one it names" src/withdraws.rs '(Some(x), Some(s)) if n.obj()' '(Some(x), Some(s)) if false && n.obj()'
 plant "takedown: every digest of the reached row is cut" src/withdraws.rs 'x.commits_to().iter().filter(|d| s.commits_to().contains(d)).cloned().collect()' 'x.commits_to().to_vec()'
 plant "takedown: a basis requires destruction on receipt whatever it is" src/seat.rs '        Some((_, Some(secs))) => Requires::WithholdThenDelete { secs: *secs },' '        Some((_, Some(_))) => Requires::DestroyOnReceipt,'
+# a withdrawal goes where its target went (#181; check_removal_audience.py's plants)
+plant "withdrawal: what its target names is not read" src/audience.rs '    for r in rows.iter().copied().filter(|r| r.is_withdrawal()) {' '    for r in rows.iter().copied().filter(|r| r.is_withdrawal() && false) {'
+plant "withdrawal: every key it names is allowed" src/audience.rs '            .flat_map(|t| t.named().iter().cloned())' '            .flat_map(|_| r.named().iter().cloned())'
+plant "withdrawal: a target that was refused gives its names too" src/audience.rs '            .filter(|n| matches!(out.get(*n), Some(Placed::Placed(..))))' '            .filter(|n| out.contains_key(*n))'
+plant "withdrawal: a row that is no withdrawal is given them too" src/audience.rs '    for r in rows.iter().copied().filter(|r| r.is_withdrawal()) {' '    for r in rows.iter().copied() {'
+plant "withdrawal: the withdrawal of the request itself is not owed" src/audience.rs 'Some(Over::Answer | Over::Proposal))) =>' 'Some(Over::Answer))) =>'
 # what each report makes of the item, and the lift by objections (0.16.2; check_reports.py's plants)
 plant "reports: the lift by objections is not read" src/moderation.rs '            *word = ReportWord::Lifted;' '            let _ = word;'
 plant "reports: one objection of a lift in a report's past makes it a new matter" src/moderation.rs '!by.is_empty() && by.iter().all(|o| c.g.idx(o)' '!by.is_empty() && by.iter().any(|o| c.g.idx(o)'
@@ -2589,7 +2595,7 @@ plant "removal audience: a held row and a landing are not owed" src/audience.rs 
 plant "removal audience: an answer over the proposal is not owed" src/audience.rs 'Some(f) if f == REMOVAL_ANSWERS => Some(Over::Answer),' 'Some(f) if f == REMOVAL_ANSWERS => None,'
 plant "removal audience: an answer is owed the nodes only, not everyone the proposal is owed to" src/audience.rs 'Over::Proposal | Over::Answer | Over::Withdrawal => &whole,' 'Over::Proposal => &whole,
                 Over::Answer | Over::Withdrawal => &extra,'
-plant "removal audience: a withdrawal of an answer is not owed" src/audience.rs '_ if r.is_withdrawal() &&' '_ if false &&'
+plant "removal audience: a withdrawal of an answer is not owed" src/audience.rs '_ if r.is_withdrawal()' '_ if false'
 plant "placement: the leaf rule unread, every membership stage placed at the commons" src/audience.rs '|| leaf_refused(fam, r.family(), placement)' ''
 plant "placement: the leaf rule read at every placement, not the commons alone" src/audience.rs 'if placement != Placement::Commons {' 'if false {'
 plant "removal audience: the nodes a key of the person bound are its live keys' only" src/seat.rs '    let keys = person_keys_ever(c, law, spec, person);
