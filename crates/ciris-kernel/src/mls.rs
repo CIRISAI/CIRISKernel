@@ -616,7 +616,7 @@ where
 }
 
 /// The leaves a Commit that is not yet a row may carry, asked BEFORE it exists: a Commit naming the roster heads `heads` of `room` and the rows `names` besides, standing at the
-/// instant `t`. What [`members_for_commit`] reads once the row is there, by the same steps: the roster at the heads ([`crate::seat::roster_at_heads`]), the vouches held and their
+/// instant `t`. What [`members_for_commit`] reads once the row is there, by the same steps: the roster at the heads (`seat::roster_at_heads`), the vouches held and their
 /// ends read in the rows named and what lies under them, as [`seated_before`] reads who is seated. `Err(Wait(x))`: the least of `heads` and `names` not held. A committer asks it
 /// for the tree it is about to state ([`committer_duty`]). The reference is `mls.leaves_before`.
 #[allow(clippy::too_many_arguments)]
