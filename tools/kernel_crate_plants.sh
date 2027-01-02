@@ -18,6 +18,7 @@ trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/crates"
 cp -a "$root/crates/ciris-kernel" "$work/crates/ciris-kernel"
 cp -a "$root/data" "$work/data"
+cp -a "$root/evidence" "$work/evidence"   # tests/refusal_tokens.rs reads ../../evidence
 export CARGO_TARGET_DIR="$work/target"
 # no wall-clock bound in this run (tests/seat.rs's chain test): shards run side by side on a loaded machine, and a
 # plant counts as caught only by a wrong answer
