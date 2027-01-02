@@ -4234,6 +4234,149 @@ plant "file bytes: the budget is unread" src/blob.rs 'if !facts.within_budget {'
 plant "file bytes: a row over the budget is a final no" src/blob.rs 'return Owed::Wait(PullWait::OverBudget);' 'return Owed::Not(NotOwed::Route("over_budget"));'
 plant "file bytes: the list of pulls owed is not sorted" src/blob.rs 'out.sort();' ''
 plant "file bytes: the list of pulls owed lists a row that is not owed" src/blob.rs '== Owed::Owed)' '!= Owed::Not(NotOwed::BytesInRow))'
+# what a node hands and takes on the key plane (KEY_PLANE.md): the plants of check_key_plane.py, caught by tests/key_plane.rs.
+plant 'required identities: the node itself is not required (req_no_self)' src/key_plane.rs '    keys.insert(node.clone());
+' ''
+plant 'required identities: the live owner is not required (req_no_owner)' src/key_plane.rs '    if let Some(o) = owner {
+        keys.insert(o);
+    }' '    if let Some(_o) = owner {}'
+plant 'required identities: the person the node'\''s key acts for is unread (req_no_person)' src/key_plane.rs '    if let Some(p) = (s.person.voice)(node) {
+        persons.push(p);
+    }' '    if let Some(_p) = (s.person.voice)(node) {}'
+plant 'required identities: the person'\''s live keys are not required (req_no_person_keys)' src/key_plane.rs '        keys.extend((s.person.keys)(p));
+' ''
+plant 'required identities: the person'\''s nodes are not required (req_no_person_nodes)' src/key_plane.rs '        keys.extend((s.nodes_of)(p));
+' ''
+plant 'required identities: the owner'\''s person is unread (req_owner_person_unread)' src/key_plane.rs 'owner.as_ref().and_then(|o| (s.person.voice)(o))' 'owner.as_ref().and_then(|_o| None::<K>)'
+plant 'required row: a row off the key plane is required (rr_off_plane)' src/key_plane.rs '    if !on_key_plane(fam) {
+        return false;
+    }
+    is_revocation(fam)' '    if false {
+        return false;
+    }
+    is_revocation(fam)'
+plant 'required row: a revocation is required only where it names a required identity (rr_revocation_unread)' src/key_plane.rs '    is_revocation(fam) || row.named().iter().any(|n| req.knows(n))' '    row.named().iter().any(|n| req.knows(n))'
+plant 'required row: the signer counts as a name (rr_signer_counts)' src/key_plane.rs '    is_revocation(fam) || row.named().iter().any(|n| req.knows(n))' '    is_revocation(fam) || row.named().iter().chain(core::iter::once(row.signer())).any(|n| req.knows(n))'
+plant 'required row: only a person is a name (rr_people_only)' src/key_plane.rs '    is_revocation(fam) || row.named().iter().any(|n| req.knows(n))' '    is_revocation(fam) || row.named().iter().any(|n| req.people.contains(n))'
+plant 'key plane: only `key:` is the key plane (plane_key_only)' src/key_plane.rs 'KEY_PLANE_PREFIXES.iter().any(|p| family.starts_with(p))' 'family.starts_with("key:")'
+plant 'moves unasked: a row off the key plane is narrowed too (mv_off_plane_narrowed)' src/key_plane.rs '    if !on_key_plane(fam) {
+        return Unasked::ByAudience(Why::OffPlane);
+    }' '    if false {
+        return Unasked::ByAudience(Why::OffPlane);
+    }'
+plant 'moves unasked: a row placed for keys is read as placed for everyone (mv_keys_as_everyone)' src/key_plane.rs '        Placed::Placed(_, Audience::Keys(_)) => return Unasked::ByAudience(Why::Audience),' '        Placed::Placed(_, Audience::Keys(_)) => {}'
+plant 'moves unasked: a placement that waits is a no (mv_wait_as_no)' src/key_plane.rs '        Placed::Wait(w) => return Unasked::Wait(w.clone()),' '        Placed::Wait(_) => return Unasked::NotRequired,'
+plant 'moves unasked: a row that states no scope is placed for everyone (mv_bundle_as_everyone)' src/key_plane.rs '        Placed::WaitBundle => return Unasked::WaitBundle,
+        Placed::Undecided(_) => return Unasked::Unplaced("undecided"),' '        Placed::WaitBundle => {}
+        Placed::Undecided(_) => return Unasked::Unplaced("undecided"),'
+plant 'moves unasked: a family with no placement is placed for everyone (mv_undecided_as_everyone)' src/key_plane.rs '        Placed::Undecided(_) => return Unasked::Unplaced("undecided"),
+        Placed::Refused(r) => return Unasked::Unplaced(r.as_str()),' '        Placed::Undecided(_) => {}
+        Placed::Refused(_) => {}'
+plant 'moves unasked: a serve seat is narrowed too (mv_seat_narrowed)' src/key_plane.rs '    if peer == Peer::ServeSeat {
+        return Unasked::Moves(Basis::ServeSeat);
+    }' '    if false {
+        return Unasked::Moves(Basis::ServeSeat);
+    }'
+plant 'moves unasked: a revocation is narrowed too (mv_revocation_narrowed)' src/key_plane.rs '    if is_revocation(fam) {
+        return Unasked::Moves(Basis::Revocation);
+    }' '    if false {
+        return Unasked::Moves(Basis::Revocation);
+    }'
+plant 'moves unasked: a row asked for is narrowed too (mv_asked_ignored)' src/key_plane.rs '    if asked {
+        return Unasked::Moves(Basis::Asked);
+    }' '    if false {
+        return Unasked::Moves(Basis::Asked);
+    }'
+plant 'moves unasked: a row placed for everyone moves because of its tier (mv_everyone_moves)' src/key_plane.rs '    if required_row(row, req) {
+        return Unasked::Moves(Basis::Required);
+    }
+    Unasked::NotRequired' '    Unasked::Moves(Basis::Required)'
+plant 'signer joins: the signer does not join (join_no_signer)' src/key_plane.rs '    add(row.signer());
+    if by_people {' '    if by_people {'
+plant 'signer joins: a row that names a person brings no party (join_named_never)' src/key_plane.rs 'let by_people = named.iter().any(|n| req.people.contains(*n));' 'let by_people = false;'
+plant 'signer joins: every row brings the parties it names (join_named_always)' src/key_plane.rs 'let by_people = named.iter().any(|n| req.people.contains(*n));' 'let by_people = true;'
+plant 'signer joins: a row that names a required key brings the parties it names (join_named_by_keys)' src/key_plane.rs 'let by_people = named.iter().any(|n| req.people.contains(*n));' 'let by_people = named.iter().any(|n| req.knows(*n));'
+plant 'signer joins: a signer already required joins again (join_known_again)' src/key_plane.rs '        if !out.contains(k) && !req.knows(k) {' '        if !out.contains(k) {'
+plant 'signer joins: the named parties come before the signer (join_named_first)' src/key_plane.rs '    add(row.signer());
+    if by_people {
+        for n in named {
+            add(n);
+        }
+    }
+    out' '    if by_people {
+        for n in named {
+            add(n);
+        }
+    }
+    add(row.signer());
+    out'
+plant 'closure: rows are asked once, in the order given (closure_once)' src/key_plane.rs '        if !changed {
+            break;
+        }' '        if true {
+            break;
+        }'
+plant 'first frame: a bundle whose count is not met is handed (fr_uncounted_in)' src/key_plane.rs '        if let Held::Bundle { id, counts, prev: p, cites } = h {
+            if *counts {' '        if let Held::Bundle { id, counts, prev: p, cites } = h {
+            if *counts || true {'
+plant 'first frame: only a bundle whose count is not met is read (fr_cites_of_uncounted)' src/key_plane.rs '        if let Held::Bundle { id, counts, prev: p, cites } = h {
+            if *counts {' '        if let Held::Bundle { id, counts, prev: p, cites } = h {
+            if !*counts {'
+plant 'first frame: a halt is rank 1 (fr_halt_rank1)' src/key_plane.rs '            if audience::family_of(family).is_some_and(|f| f.0 == HALT_FAMILY) {' '            if false && audience::family_of(family).is_some_and(|f| f.0 == HALT_FAMILY) {'
+plant 'first frame: a cited record is rank 0 (fr_records_rank0)' src/key_plane.rs 'Handed { id: i, kind: Kind::Record, rank: 1 }' 'Handed { id: i, kind: Kind::Record, rank: 0 }'
+plant 'first frame: the bindings a bundle cites come before its records (fr_bindings_first)' src/key_plane.rs '        items.extend(records.into_iter().map(|i| Handed { id: i, kind: Kind::Record, rank: 1 }));
+        items.extend(bindings.into_iter().map(|i| Handed { id: i, kind: Kind::Binding, rank: 1 }));' '        items.extend(bindings.into_iter().map(|i| Handed { id: i, kind: Kind::Binding, rank: 1 }));
+        items.extend(records.into_iter().map(|i| Handed { id: i, kind: Kind::Record, rank: 1 }));'
+plant 'first frame: a row cited twice is handed twice (fr_cited_twice)' src/key_plane.rs '            if !seen.insert(c.id.clone()) {
+                continue;
+            }' '            if false && !seen.insert(c.id.clone()) {
+                continue;
+            }'
+plant 'first frame: a cited row of another shape is handed as a record (fr_other_cited_in)' src/key_plane.rs '                CiteShape::Record => records.push(c.id.clone()),' '                CiteShape::Record | CiteShape::Other => records.push(c.id.clone()),'
+plant 'first frame: a row of no accord family is handed (fr_any_family)' src/key_plane.rs '            if !accord_row(family) {' '            if false && !accord_row(family) {'
+plant 'first frame: items that do not depend on each other keep the order they arrived in (fr_no_tie_by_id)' src/key_plane.rs '    left.sort();
+    left.dedup();' '    left.dedup();'
+plant 'first frame: the halts are ordered by id, not by ancestry (fr_halt_by_id)' src/key_plane.rs '    items.extend(ancestry(&halts, &names).into_iter().map(|i| Handed { id: i, kind: Kind::Halt, rank: 0 }));' '    items.extend({ let mut h = halts.clone(); h.sort(); h }.into_iter().map(|i| Handed { id: i, kind: Kind::Halt, rank: 0 }));'
+plant 'first frame: the bundles are handed in the order they arrived (fr_arrival_order)' src/key_plane.rs '    let order = ancestry(&ids, &prev);' '    let order = ids.clone();'
+plant 'lists missing: a person with no claim is a person here (lm_no_claim_gate)' src/key_plane.rs '        if !p.claim {
+            continue;
+        }' '        if false {
+            continue;
+        }'
+plant 'lists missing: a row that waits on a key is asked for (lm_waiting_asked)' src/key_plane.rs '            out.push(Missing { person: p.person.clone(), lacks, waiting });' '            out.push(Missing { person: p.person.clone(), lacks: lacks.into_iter().chain(waiting.iter().cloned()).collect::<BTreeSet<I>>().into_iter().collect(), waiting });'
+plant 'lists missing: a row already held is asked for (lm_held_asked)' src/key_plane.rs 'p.named.difference(&p.held).cloned().collect();' 'p.named.iter().cloned().collect();'
+plant 'lists missing: a person with nothing lacking is listed (lm_complete_listed)' src/key_plane.rs '        if !lacks.is_empty() || !waiting.is_empty() {' '        if true {'
+plant 'lists missing: the persons are not in person order (lm_unordered)' src/key_plane.rs '    ps.sort_by(|a, b| a.person.cmp(&b.person));
+' ''
+plant 'lists missing: what the owed rows name is unread (lm_owed_unread)' src/key_plane.rs '        let lacks: Vec<I> = p.named.difference(&p.held).cloned().collect();' '        let lacks: Vec<I> = Vec::new();'
+plant 'lists missing: any row that waits on a key is said to wait (lm_wait_any)' src/key_plane.rs 'p.key_wait.intersection(&p.owed).cloned().collect();' 'p.key_wait.iter().cloned().collect();'
+plant 'disclosure set: a row that commits to no blind digest wants one (ds_blind_unread)' src/key_plane.rs '    if !f.blind {
+        return SetWant::NotBlind;
+    }' '    if false {
+        return SetWant::NotBlind;
+    }'
+plant 'disclosure set: a row whose set is held wants one (ds_has_unread)' src/key_plane.rs '    if f.holds_set {
+        return SetWant::HasSet;
+    }' '    if false {
+        return SetWant::HasSet;
+    }'
+plant 'disclosure set: a withdrawn row wants one (ds_withdrawn_unread)' src/key_plane.rs '        Ok(true) => return SetWant::Withdrawn,' '        Ok(true) => {}'
+plant 'disclosure set: a withdrawal that cannot be read is read as none (ds_withdrawal_wait_as_none)' src/key_plane.rs '        Err(w) => return SetWant::Wait(w.clone()),' '        Err(_) => {}'
+plant 'disclosure set: a row with a tombstone wants one (ds_tombstone_unread)' src/key_plane.rs '    if f.tombstone {
+        return SetWant::Tombstoned;
+    }' '    if false {
+        return SetWant::Tombstoned;
+    }'
+plant 'disclosure set: a row of self or a family wants one (ds_self_family_wanted)' src/key_plane.rs '        Placed::Placed(Placement::SelfCollective | Placement::TargetedFamily, _) => return SetWant::SelfOrFamily,' '        Placed::Placed(Placement::SelfCollective | Placement::TargetedFamily, _) => {}'
+plant 'disclosure set: a row for another audience wants one (ds_audience_unread)' src/key_plane.rs '    if !f.receives {
+        return SetWant::NotAudience;
+    }' '    if false {
+        return SetWant::NotAudience;
+    }'
+plant 'disclosure set: a placement that waits is read as a yes (ds_placement_wait_as_no)' src/key_plane.rs '        Placed::Wait(w) => return SetWant::Wait(w.clone()),
+        Placed::WaitBundle => return SetWant::WaitBundle,
+        Placed::Undecided(_) => return SetWant::Unplaced("undecided"),' '        Placed::Wait(_) => {}
+        Placed::WaitBundle => return SetWant::WaitBundle,
+        Placed::Undecided(_) => return SetWant::Unplaced("undecided"),'
 
 if [ "$n" -eq 1 ]; then
   echo "ciris-kernel plants: $caught of $total caught"

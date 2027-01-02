@@ -19,6 +19,7 @@ Facts a host states, as plain data here (the crate's types are in key_plane.rs):
   S        {"owner": {node: owner}, "person": {key: person}, "keys": {person: [live keys]}, "nodes": {person|owner: [nodes]}}
   row      {"id", "family", "signer", "named": [keys the row names]}
   placed   ("everyone",) | ("keys", [..]) | ("wait", row_id) | ("wait_bundle",) | ("undecided", pattern) | ("refused", token)
+           (`audience.place`'s answer; an undecided family has the word `undecided`, a refusal its token)
   req      {"people": [..], "keys": [..]}
 
 Planted breaks (MUT), each must change a case of check_key_plane.py; the list is PLANTS there.
@@ -33,6 +34,12 @@ REVOCATIONS = ("key:revocation", "identity:occurrence_revocation")
 HALT_FAMILY = "accord:invoke:constitutional:{halt_id}"
 ACCORD_ROWS = (HALT_FAMILY, "accord:invoke:drill:{drill_id}", "accord:invoke:notify:{notify_id}", "accord:lifecycle",
                "accord:lifecycle:{kind}")
+
+
+def family_is(pattern, family):
+    """A concrete family name matches a family pattern (`{x}` is any one segment), as `audience.family_of` reads it."""
+    p, f = pattern.split(":"), family.split(":")
+    return len(p) == len(f) and all(a.startswith("{") or a == b for a, b in zip(p, f))
 
 
 def key_plane(family):
@@ -120,7 +127,7 @@ def moves_unasked(row, placed, peer, req, asked=False):
     if kind == "wait_bundle" and "mv_bundle_as_everyone" not in MUT:
         return ("wait_bundle",)
     if kind in ("undecided", "refused") and "mv_undecided_as_everyone" not in MUT:
-        return ("unplaced", placed[1])
+        return ("unplaced", "undecided" if kind == "undecided" else placed[1])
     if "mv_everyone_moves" in MUT:
         return ("moves", "required")
     if peer == "serve_seat" and "mv_seat_narrowed" not in MUT:
@@ -232,13 +239,13 @@ def first_frame(held):
         order = _topo([b["id"] for b in counted], prev, keep_order=True)
     else:
         order = _topo([b["id"] for b in counted], prev)
-    accord = [r for r in rows if r["family"] in ACCORD_ROWS or "fr_any_family" in MUT]
+    accord = [r for r in rows if any(family_is(p, r["family"]) for p in ACCORD_ROWS) or "fr_any_family" in MUT]
     for r in rows:
         if r not in accord:
             left_out.append([r["id"], "not_accord"])
     names = {r["id"]: r.get("names", []) for r in accord}
-    halts = [r["id"] for r in accord if r["family"] == HALT_FAMILY]
-    others = [r["id"] for r in accord if r["family"] != HALT_FAMILY]
+    halts = [r["id"] for r in accord if family_is(HALT_FAMILY, r["family"])]
+    others = [r["id"] for r in accord if not family_is(HALT_FAMILY, r["family"])]
     if "fr_halt_rank1" in MUT:
         others, halts = others + halts, []
     halts = sorted(halts) if "fr_halt_by_id" in MUT else _topo(halts, names)
@@ -272,7 +279,7 @@ def lists_missing(persons):
     """The receiver's side of `seat.device_list_owed`: for each person whose list this node has a claim on (a held row signed as
     the person that it may receive by name; a public row alone gives none), the ids the owed rows name that are not held (ask
     for them) and the owed rows held that wait on a key (nothing to ask). A person with neither is not listed. In person order.
-    MUTATIONS lm_no_claim_gate, lm_waiting_asked, lm_held_asked, lm_complete_listed, lm_unordered, lm_owed_unread."""
+    MUTATIONS lm_no_claim_gate, lm_waiting_asked, lm_held_asked, lm_complete_listed, lm_unordered, lm_owed_unread, lm_wait_any."""
     out = []
     for p in (persons if "lm_unordered" in MUT else sorted(persons, key=lambda p: p["person"])):
         if not p["claim"] and "lm_no_claim_gate" not in MUT:
@@ -283,6 +290,8 @@ def lists_missing(persons):
             named = set()
         lacks = sorted(named if "lm_held_asked" in MUT else named - held)
         waiting = sorted(set(p["key_wait"]) & set(p["owed"]))
+        if "lm_wait_any" in MUT:
+            waiting = sorted(set(p["key_wait"]))
         if "lm_waiting_asked" in MUT:
             lacks = sorted(set(lacks) | set(waiting))
         if lacks or waiting or "lm_complete_listed" in MUT:
