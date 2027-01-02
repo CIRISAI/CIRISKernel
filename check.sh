@@ -101,7 +101,7 @@ shard_set heads \
 shard_set models_a \
   tla rchange keyview key_end trustrows election roomkey selfline winrows lean elnow elvoid devlinks two fold \
   epoch root keeps polspec cosignend rkvec tassent rootdescent targets retain nextnames keyplane \
-  m_admission m_blind m_blob m_claims m_commit m_config m_consent_state m_copy m_erasure m_offered_again m_row_shape m_session m_owed tokenreasons \
+  m_admission m_blind m_blob m_claims m_commit m_config m_consent_state m_copy m_erasure m_offered_again m_count_waits m_row_shape m_session m_owed tokenreasons \
   meshconfig publicrooms publicdoor agebands reftokens relays link filebytes keyplanerules mailbox
 # (0.20.0 adds meshconfig, publicrooms and agebands here; agebands took about 4 min on the build box, the others are short.)
 # models_b: the old steps took 2637 s on the runner (44 min); the 8 m_* steps are new: on the build box they took 38 s
@@ -321,6 +321,8 @@ step "check_consent_state (not run before)"  m_consent_state python3 -I models/c
 step "check_copy (not run before)"      m_copy python3 -I models/causal_kernel/check_copy.py
 step "check_erasure (not run before)"   m_erasure python3 -I models/causal_kernel/check_erasure.py
 step "check_offered_again"              m_offered_again python3 -I models/causal_kernel/check_offered_again.py
+step "check_count_waits (the held rows a count waits for)" m_count_waits python3 -I models/causal_kernel/check_count_waits.py
+step "check_count_waits (the held rows a count waits for)" m_count_waits python3 -I models/causal_kernel/check_count_waits.py
 step "check_row_shape"                  m_row_shape python3 -I models/causal_kernel/check_row_shape.py
 step "check_session"                    m_session python3 -I models/causal_kernel/check_session.py
 step "check_owed"                       m_owed python3 -I models/causal_kernel/check_owed.py
