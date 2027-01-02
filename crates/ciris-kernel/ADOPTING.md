@@ -2887,10 +2887,12 @@ CC 4.2.1, 4.2.1.1, 4.2.1.3; the rules page is `models/causal_kernel/ACCORD_HALT.
 - **Present** each `accord:invoke:constitutional` row held as a `HeldHalt` (its signer; `edge`: whether the node held a live acceptance edge when it admitted the row; `latch`: what the node
   recorded), and each `accord:lifecycle:confirmed` or `accord:lifecycle:active` row as a `LifecycleRow` (the halt its `refs.target` names, the bundles its `refs.head` names, the keys whose
   statements are held, `counted`: what the node recorded). Present no notify and no drill: they pause nothing. Present the charter's `halt_fuse_secs` on the bundle.
-- **The drills owed (H12, H13).** Present each notify and drill row held as an `Invocation` (its kind, signer, `invocation_id`, `nonce`, `valid_until`, `seq`: the place in the order in which this node
-  admitted rows, and `at`: the instant it admitted the row, in the unit of `valid_until`; the kernel reads no clock). `accord_halt::replayed(rows)` names the second rows: kept, and they change
+- **The drills owed (H12, H13).** Present each notify and drill row held as an `Invocation` (its kind, signer, `invocation_id`, `nonce`, `valid_until` and `asserted_at`, all the row's own fields; the kernel
+  reads no clock). **From the re-pin to rc26 (CC 4.2.1.1): `seq` and `at` are gone; add `asserted_at`, the row's own field, in the unit of `valid_until`. Stop recording the place and the instant at which you admitted a row: nothing reads them.**
+  `accord_halt::replayed(rows)` names the second rows: a row is one only against a row of the same key and kind, and only where its `asserted_at` is before the other's `valid_until`; of two such rows the
+  one with the later `asserted_at`, at a tie the greater id, is the second. Another holder's row with a copied id or nonce is a row of its own. The answer is the same in every order you hold the rows. They are kept and change
   nothing (`accord_invocation_replayed`); never refuse one. `Halts::drill_less(rows)` names the holders of the bundles in force with no drill of their own key held. The 7 days from the genesis
-  bundle's publication stay with the host. Record `seq` and `at` when the row is admitted and never change them.
+  bundle's publication stay with the host.
 - **Present every constitutional row held, each under its own row id.** Two rows that share an `invocation_id` or a nonce are two halts. Never rank them, keep one of them, join them, or clear a latch
   because another row came. The same holds for lifecycle rows: present each one held, with its own statements only.
 - **Record.** After every accord row and every bundle admitted, and once at start, call `record()` and store what it says before the next one: each latch (elapsed 0, the fuse in force) and each row counted,

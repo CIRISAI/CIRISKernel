@@ -269,25 +269,29 @@ pub struct Invocation<I, K, N> {
     pub invocation_id: N,
     /// Its `nonce`.
     pub nonce: N,
-    /// Its `valid_until`, in the unit of `at`.
+    /// Its `valid_until`.
     pub valid_until: u64,
-    /// The place of the row in the order in which this node admitted rows.
-    pub seq: u64,
-    /// The instant at which this node admitted the row, in the unit of `valid_until`.
-    pub at: u64,
+    /// Its `asserted_at`, in the unit of `valid_until`. The row's own field: no order of admission and no instant of admission is read (CC 4.2.1.1 at
+    /// rc26; the rule before the re-pin read the place and the instant of admission, which a node recorded).
+    pub asserted_at: u64,
 }
 
-/// H12: the notify and drill rows that are a second row: kept, and they change nothing (`accord_invocation_replayed`). A row is one when an earlier
-/// row of the same kind, itself not a second row, has the same `invocation_id` or the same `nonce`, and this row was admitted when that earlier row's
-/// `valid_until` had not passed. Read in the order of admission. The reference is `accord_halt.replayed`.
+/// H12 (CC 4.2.1.1 at rc26): the notify and drill rows that are a second row: kept, and they change nothing (`accord_invocation_replayed`). The row
+/// already held is one the SAME key signed, of the same kind, itself not a second row, with the same `invocation_id` or the same `nonce`: another
+/// holder's row is a row of its own. Of the two the second is the one with the later `asserted_at`, and at a tie the one with the greater row id; it is
+/// a second row only where its `asserted_at` is before the other's `valid_until`. The answer is the same in every order the rows are held in. The
+/// reference is `accord_halt.replayed`.
 pub fn replayed<I: Ord + Clone, K: PartialEq, N: PartialEq>(rows: &[Invocation<I, K, N>]) -> BTreeSet<I> {
     let mut order: Vec<&Invocation<I, K, N>> = rows.iter().collect();
-    order.sort_by_key(|r| r.seq);
+    order.sort_by(|a, b| (a.asserted_at, &a.id).cmp(&(b.asserted_at, &b.id)));
     let (mut out, mut kept): (BTreeSet<I>, Vec<&Invocation<I, K, N>>) = (BTreeSet::new(), Vec::new());
     for r in order {
         if r.kind != InvocationKind::Constitutional
             && kept.iter().any(|e| {
-                e.kind == r.kind && (e.invocation_id == r.invocation_id || e.nonce == r.nonce) && r.at <= e.valid_until
+                e.kind == r.kind
+                    && e.signer == r.signer
+                    && (e.invocation_id == r.invocation_id || e.nonce == r.nonce)
+                    && r.asserted_at < e.valid_until
             })
         {
             out.insert(r.id.clone());

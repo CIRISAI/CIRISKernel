@@ -371,8 +371,7 @@ fn invocations(rows: &J) -> Vec<Invocation<S, S, S>> {
                 invocation_id: a[2].s().into(),
                 nonce: a[3].s().into(),
                 valid_until: a[4].i() as u64,
-                seq: a[5].i() as u64,
-                at: a[6].i() as u64,
+                asserted_at: a[5].i() as u64,
             }
         })
         .collect()
@@ -384,11 +383,19 @@ fn the_notify_and_the_drill() {
     let fx = fixture("accord_halt.json");
     let (mut n, mut bad) = (0, 0);
     for c in fx.at("replays").arr() {
-        n += 1;
-        let got: Vec<S> = replayed(&invocations(c.at("rows"))).into_iter().collect();
-        if got != c.at("want").strs() {
-            bad += 1;
-            eprintln!("{}: got {got:?}", c.at("name").s());
+        // the answer is the same in every order the rows are held in: as listed, reversed, and with each row first in turn
+        let rows = invocations(c.at("rows"));
+        let mut orders = vec![rows.clone(), rows.iter().rev().cloned().collect()];
+        for i in 1..rows.len() {
+            orders.push(rows.iter().cycle().skip(i).take(rows.len()).cloned().collect());
+        }
+        for o in orders {
+            n += 1;
+            let got: Vec<S> = replayed(&o).into_iter().collect();
+            if got != c.at("want").strs() {
+                bad += 1;
+                eprintln!("{}: got {got:?}", c.at("name").s());
+            }
         }
     }
     for c in fx.at("owed").arr() {

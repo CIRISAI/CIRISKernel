@@ -57,18 +57,24 @@ Q7 a halt runs the fuse in force when it latches, and a later bundle changes no 
 A confirmation held before the halt it names arrives confirms that halt when it latches (H6).
 
 ## The drill and the second row (H12, H13; CIRISKernel #191)
-Text: CC 4.2.1.1 as of `rc25`. (At `rc24` the second sentence below reads "A second row of one kind with an `invocation_id` or a `nonce` already held within
-`valid_until` is kept and changes nothing, reason `accord_invocation_replayed`." and the sentences after it are absent. The drill paragraph is the same.)
+Text: CC 4.2.1.1 as of `rc26` (CIRISKernel#237). Word for word: "A second row of one kind, `notify` or `drill`, with an `invocation_id` or a `nonce` already held within
+`valid_until` is kept and changes nothing, reason `accord_invocation_replayed`. It is never refused, since that reads held rows. The row already held is one that the
+same key signed, and another holder's row with the same id or nonce is a row of its own. Of the two the second is the one with the later `asserted_at`, and at a tie the
+one with the greater row id. It is a second row only where its `asserted_at` is before the other's `valid_until`." (At `rc25` the last three sentences were absent; the kernel
+up to the 0.20.0 work read any signer, ordered by the place and instant at which the node admitted each row, and counted `asserted_at` equal to `valid_until` as inside.)
 
-What the host records and hands in, for each notify and drill row held: its kind, its signer's key, its `invocation_id`, its `nonce`, its `valid_until`, the
-place of the row in the order in which this node admitted rows, and the instant at which it admitted the row. The kernel reads no clock; the instant is the
-node's, in the same unit as `valid_until`. (The issue says the instant "now" is a fact the caller gives. One "now" for the whole question would let a row's answer change
-as time passes, so each row carries its own admission instant. This is a choice of the model, and open question 1 asks for it.)
+What the host hands in, for each notify and drill row held: its kind, its signer's key, its `invocation_id`, its `nonce`, its `valid_until` and its `asserted_at`. All six
+are the row's own fields; the kernel reads no clock and no order of arrival, so the answer is the same in every order a node holds the rows. (`asserted_at` is in the unit
+of `valid_until`.)
 
-12. **H12 A second row is kept and changes nothing.** Read in the order of admission, a notify or a drill is a second row when an earlier row of the same
-    kind, itself not a second row, has the same `invocation_id` or the same `nonce`, and this row was admitted when the earlier row's `valid_until` had
-    not passed (at that instant or before). The answer is `accord_invocation_replayed`. The row stays held and is never refused. A row of family
-    `constitutional` is never a second row, whatever it shares. Rests on:
+12. **H12 A second row is kept and changes nothing.** Read in the order of `asserted_at`, and at a tie of the row id (the greater is the second), a notify or a drill is a
+    second row when an earlier row of the SAME KEY and the same kind, itself not a second row, has the same `invocation_id` or the same `nonce`, and this row's `asserted_at`
+    is before the earlier row's `valid_until`. The answer is `accord_invocation_replayed`. The row stays held and is never refused. Another holder's row that copies an id or a
+    nonce is a row of its own. A row of family `constitutional` is never a second row, whatever it shares. An `asserted_at` equal to `valid_until` is outside. Planted breaks:
+    `replay_any_key` (another key's row is a second row), `tie_lesser_id`, `until_inclusive`, `order_by_id`, `replay_any_kind`, `replay_id_only`, `replay_nonce_only`,
+    `replay_forever`, `replay_chain`, `replay_halts`, `second_window`. Every case is asked in every order the rows can be held in (permutations). No planted break reads
+    `replayed` inside `drill_less`: a second row is of the same key and kind as a kept one, so it adds no holder (the break "a second row counts as a drill" is equal to the rule and is gone).
+    Rests on:
     > "A second row of one kind, `notify` or `drill`, with an `invocation_id` or a `nonce` already held within `valid_until` is kept and changes nothing, reason `accord_invocation_replayed`. It is never refused, since that reads held rows." (CC 4.2.1.1)
 
     > "A `constitutional` row that shares an `invocation_id` or a `nonce` with another is a halt of its own: it latches at its own receipt" (CC 4.2.1.1)

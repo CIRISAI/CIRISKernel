@@ -108,36 +108,44 @@ def tick(f, n=1):
 
 
 # --- the notify and the drill (ACCORD_HALT.md H12, H13) -------------------------------------------------------------------------------------------
-# invocation rows: {row id: (kind, signer key, invocation_id, nonce, valid_until, seq, at)}; `seq` is the order in which this node admitted the rows,
-# `at` the instant it admitted this one: both are facts the node records (the kernel reads no clock). Only the first one is read before the second.
-KIND, KEY, INV, NONCE, UNTIL, SEQ, AT = range(7)
+# invocation rows: {row id: (kind, signer key, invocation_id, nonce, valid_until, asserted_at)}: every fact is the row's own (CC 4.2.1.1 at rc26); no
+# order of admission and no admission instant is read, so the answer is the same in every order a node holds the rows.
+KIND, KEY, INV, NONCE, UNTIL, AT = range(6)
 
 
 def replayed(rows):
-    """H12: the ids of the notify and drill rows that are a second row: a row of the same kind with the same invocation_id or the same nonce,
-    admitted while the earlier row's `valid_until` had not passed. Read in the order of admission; a row that is itself a second row opens no window."""
+    """H12 (CC 4.2.1.1, rc26): the ids of the notify and drill rows that are a second row. The row already held is one that the SAME KEY signed: another
+    holder's row with the same id or nonce is a row of its own. Of two such rows the second is the one with the later `asserted_at`, and at a tie the one with
+    the greater row id. It is a second row only where its `asserted_at` is before the other's `valid_until`. A row that is itself a second row opens no window.
+    Before the re-pin the rule read any signer and the place of admission."""
     out, kept = set(), []
-    for r in sorted(rows, key=(lambda r: r) if "order_by_id" in MUT else (lambda r: rows[r][SEQ])):
+    for r in sorted(rows, key=(lambda r: r) if "order_by_id" in MUT else (lambda r: (rows[r][AT], _desc(r) if "tie_lesser_id" in MUT else r))):
         row = rows[r]
         if row[KIND] in ("notify", "drill") or "replay_halts" in MUT:
             def same(e):
                 if "replay_any_kind" not in MUT and e[KIND] != row[KIND]: return False
-                if "replay_same_key_only" in MUT and e[KEY] != row[KEY]: return False
+                if "replay_any_key" in MUT: pass
+                elif e[KEY] != row[KEY]: return False
                 if "replay_id_only" in MUT: return e[INV] == row[INV]
                 if "replay_nonce_only" in MUT: return e[NONCE] == row[NONCE]
                 return e[INV] == row[INV] or e[NONCE] == row[NONCE]
             until = lambda e: (row if "second_window" in MUT else e)[UNTIL]
-            if any(same(e) and (row[AT] <= until(e) or "replay_forever" in MUT) for e in kept):
+            if any(same(e) and ((row[AT] <= until(e) if "until_inclusive" in MUT else row[AT] < until(e)) or "replay_forever" in MUT) for e in kept):
                 out.add(r)
                 if "replay_chain" not in MUT: continue
         kept.append(row)
     return out
 
 
+def _desc(r):
+    """The id ordered the other way round (the planted tie that goes to the lesser id)."""
+    return tuple(-ord(c) for c in r)
+
+
 def drill_less(w, rows):
     """H13: the holders of the bundles in force that have no drill of their own key held, sorted. A drill counts for the holder whose key some bundle in
     force seats and signed it; a second row (H12), a notify and a key no bundle in force seats count for nobody."""
-    gone = set() if "replayed_counts" in MUT else replayed(rows)
+    gone = replayed(rows)     # no planted break reads it: a second row is of the same key as a kept one of the same kind, so it adds no holder (CC 4.2.1.1, rc26)
     bs = list(w.rosters) if "removed_holder_owes" in MUT else (w.tips[:1] if "one_tip_drill" in MUT else w.tips)
     ident = (lambda k: k) if "by_key_drill" in MUT else w.ident
     owed = {ident(k) for b in bs for k in w.rosters[b]}

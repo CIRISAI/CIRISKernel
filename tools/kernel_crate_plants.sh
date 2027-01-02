@@ -3817,8 +3817,10 @@ plant "halt: only the first halt pauses (one_latch)" src/accord_halt.rs '.filter
 plant "halt: the shorter fuse of two siblings (shorter_fuse)" src/root.rs 'hs.iter().map(of).max()' 'hs.iter().map(of).min()'
 
 # the notify and the drill (ACCORD_HALT.md H12, H13): the plants of check_accord_halt.py, caught by the_notify_and_the_drill
-plant "drill: a second row of another kind counts (replay_any_kind)" src/accord_halt.rs 'e.kind == r.kind && (e.invocation_id' '(e.invocation_id'
-plant "drill: a second row is replayed for ever (replay_forever)" src/accord_halt.rs '&& r.at <= e.valid_until' '&& (true || r.at <= e.valid_until)'
+plant "drill: a second row of another kind counts (replay_any_kind)" src/accord_halt.rs 'e.kind == r.kind
+' 'true
+'
+plant "drill: a second row is replayed for ever (replay_forever)" src/accord_halt.rs '&& r.asserted_at < e.valid_until' '&& (true || r.asserted_at < e.valid_until)'
 plant "drill: a second row is read by the id alone (replay_id_only)" src/accord_halt.rs ' || e.nonce == r.nonce)' ')'
 plant "drill: a second row is read by the nonce alone (replay_nonce_only)" src/accord_halt.rs '(e.invocation_id == r.invocation_id || e.nonce' '(e.nonce'
 plant "drill: a second row opens a window (replay_chain)" src/accord_halt.rs 'out.insert(r.id.clone());
@@ -3826,10 +3828,11 @@ plant "drill: a second row opens a window (replay_chain)" src/accord_halt.rs 'ou
 plant "drill: a halt row can be a second row (replay_halts)" src/accord_halt.rs 'r.kind != InvocationKind::Constitutional
 ' 'true
 '
-plant "drill: rows are read in the order of their ids (order_by_id)" src/accord_halt.rs 'order.sort_by_key(|r| r.seq);' 'order.sort_by_key(|r| r.id.clone());'
-plant "drill: the window is the later row's (second_window)" src/accord_halt.rs 'r.at <= e.valid_until' 'r.at <= r.valid_until'
+plant "drill: rows are read in the order of their ids (order_by_id)" src/accord_halt.rs 'order.sort_by(|a, b| (a.asserted_at, &a.id).cmp(&(b.asserted_at, &b.id)));' 'order.sort_by(|a, b| a.id.cmp(&b.id));'
+plant "drill: a tie in asserted_at goes to the lesser id (tie_lesser_id)" src/accord_halt.rs '(a.asserted_at, &a.id).cmp(&(b.asserted_at, &b.id))' '(a.asserted_at, &b.id).cmp(&(b.asserted_at, &a.id))'
+plant "drill: a row asserted at valid_until is a second row (until_inclusive)" src/accord_halt.rs '&& r.asserted_at < e.valid_until' '&& r.asserted_at <= e.valid_until'
+plant "drill: the window is the later row's (second_window)" src/accord_halt.rs 'r.asserted_at < e.valid_until' 'r.asserted_at < r.valid_until'
 plant "drill: a notify counts as a drill (notify_counts)" src/accord_halt.rs 'r.kind == InvocationKind::Drill &&' 'r.kind != InvocationKind::Constitutional &&'
-plant "drill: a second row counts as a drill (replayed_counts)" src/accord_halt.rs '!gone.contains(&r.id)' '(gone.is_empty() || true)'
 plant "drill: one drill clears every holder (any_drill_clears)" src/accord_halt.rs '        owed.difference(&done)' '        if !done.is_empty() {
             return Vec::new();
         }
@@ -3838,7 +3841,8 @@ plant "drill: a holder is a key (by_key_drill)" src/accord_halt.rs 'seated.value
 plant "drill: only the first bundle in force is asked (one_tip_drill)" src/accord_halt.rs 'halter_holders(&self.heads)' 'halter_holders(&self.heads[..self.heads.len().min(1)])'
 plant "drill: a drill under a key no bundle seats counts (left_key_counts)" src/accord_halt.rs '.filter_map(|r| seated.get(&r.signer))' '.map(|r| seated.get(&r.signer).unwrap_or(&r.signer))'
 
-plant "drill: a second row is read by the same key only (replay_same_key_only)" src/accord_halt.rs 'e.kind == r.kind &&' 'e.kind == r.kind && e.signer == r.signer &&'
+plant "drill: another holder's row is a second row (replay_any_key)" src/accord_halt.rs '                    && e.signer == r.signer
+' ''
 plant "drill: a holder a bundle removed still owes a drill (removed_holder_owes)" src/root.rs 'self.halters(hs).into_iter().map(|k| (k.clone(), Self::find_in(&idn, &k))).collect()' 'self.live(self.order.iter().flat_map(|t| self.fold(core::slice::from_ref(*t)).0)).into_iter().map(|k| (k.clone(), Self::find_in(&idn, &k))).collect()'
 # emergency relief and lasting settings (MESH_CONFIG.md): the plants of check_mesh_config.py, caught by tests/mesh_config.rs. The plants of the count
 # (head_unread, one_tip) are those of the life of a halt above: one reading of the count serves both (accord_halt::count_over, root::majority_at_each).
