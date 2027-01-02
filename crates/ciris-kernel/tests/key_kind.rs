@@ -110,7 +110,7 @@ fn answers(c: &Concluded<'_, TRow>, law: &SeatLaw, spec: &Linked<'_>, probes: &[
             let key = probe.at("key").s().to_string();
             match ask {
                 "stands" => J::Bool(c.g.idx(&key).is_some_and(|i| stands(c, law, spec, i))),
-                "keys" => J::Arr(person_keys(c, law, spec, &key).into_iter().map(J::Str).collect()),
+                "keys" => J::Arr(person_keys(c, law, spec, &key, &ciris_kernel::seat::Place::Any).into_iter().map(J::Str).collect()),
                 "roster" => keys(seats.roster(&Obj::Row(key))),
                 "holders" => keys(seats.holders("moderate", &Obj::Row(key), None)),
                 "founders" => keys(seats.holders("founder", &Obj::Row(key), None)),

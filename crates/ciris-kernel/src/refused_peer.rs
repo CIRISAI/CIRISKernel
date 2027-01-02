@@ -538,11 +538,11 @@ impl<'c, 'a, R: RefusedPeerRow, S: CutSpec<R>> Reader<'c, 'a, R, S> {
         let mut keys: BTreeSet<R::Key> = BTreeSet::new();
         keys.insert(self.node.clone());
         if let Some(o) = seat::live_owner(c, self.law, self.spec, &self.node) {
-            keys.extend(seat::person_keys(c, self.law, self.spec, &o));
+            keys.extend(seat::person_keys(c, self.law, self.spec, &o, &seat::Place::Any));
             keys.insert(o);
         }
         for v in self.facts.voices.values().flatten() {
-            keys.extend(seat::person_keys(c, self.law, self.spec, v));
+            keys.extend(seat::person_keys(c, self.law, self.spec, v, &seat::Place::Any));
             keys.insert(v.clone());
         }
         keys
@@ -636,7 +636,7 @@ impl<'c, 'a, R: RefusedPeerRow, S: CutSpec<R>> Reader<'c, 'a, R, S> {
         let owner = seat::live_owner(c, self.law, self.spec, &self.node);
         let mut owner_keys: BTreeSet<R::Key> = BTreeSet::new();
         if let Some(o) = &owner {
-            owner_keys.extend(seat::person_keys(c, self.law, self.spec, o));
+            owner_keys.extend(seat::person_keys(c, self.law, self.spec, o, &seat::Place::Any));
             owner_keys.insert(o.clone());
         }
         let live = owner.as_ref().and_then(|_| seat::live_binding(c, self.law, self.spec, &self.node));
@@ -976,7 +976,7 @@ impl<'c, 'a, R: RefusedPeerRow, S: CutSpec<R>> Reader<'c, 'a, R, S> {
         let mut out = BTreeSet::new();
         out.insert(x.clone());
         if let Some(Obj::Key(p)) = seat::person_in_all(self.c, self.law, self.spec, x) {
-            out.extend(seat::person_keys(self.c, self.law, self.spec, &p));
+            out.extend(seat::person_keys(self.c, self.law, self.spec, &p, &seat::Place::Any));
             out.insert(p);
         }
         out

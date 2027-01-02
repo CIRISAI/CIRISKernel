@@ -68,7 +68,7 @@ fn roster_change_replay() {
             in_rooms += 1;
             cmp(got == want.strs(), format!("in room {}: the removals {got:?}", r.s()));
             // who a room's key may go to: the member's keys now, however each other one went off (epoch::seal_under_entitled)
-            let keys = person_keys(&cc, &law, &DictCut, &"g1".to_string());
+            let keys = person_keys(&cc, &law, &DictCut, &"g1".to_string(), &ciris_kernel::seat::Place::Any);
             cmp(keys == case.at("keys_now").str_set(), format!("the member's keys now {keys:?}"));
         }
         // every change of the roster is reported once, by the row that makes it: the changes fold to the roster (approvals beside

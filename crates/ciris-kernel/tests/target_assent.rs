@@ -80,7 +80,7 @@ fn the_cell_target_voice_is_read_by_both_twins() {
                         },
                         None,
                     );
-                    let got: Vec<String> = person_keys(&c, &law, &spec, &row).into_iter().collect();
+                    let got: Vec<String> = person_keys(&c, &law, &spec, &row, &ciris_kernel::seat::Place::Any).into_iter().collect();
                     (format!("{got:?}"), format!("{:?}", case.at("want").strs()))
                 }
                 other => panic!("unknown kind {other}"),

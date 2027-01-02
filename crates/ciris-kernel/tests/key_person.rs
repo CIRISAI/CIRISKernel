@@ -31,7 +31,7 @@ fn a_key_to_its_person_at_a_row() {
             }
             let c = conclude(kept(&rs, |_| true), |p| seat_rule(p, &law, &DictCut, &|_| true), None);
             let i = c.g.idx(&"at".to_string()).expect("the row asked at");
-            let got = person_at(&c, i, &law, &DictCut, &key);
+            let got = person_at(&c, i, &law, &DictCut, &key, &ciris_kernel::seat::Place::Any);
             cases += 1;
             if got != want {
                 bad += 1;
@@ -245,7 +245,7 @@ fn a_persons_keys_and_an_owners_nodes() {
                 }
                 let c = conclude(kept(&rs, |_| true), |p| seat_rule(p, &law, &DictCut, &|_| true), None);
                 let got = if section == "person_keys" {
-                    person_keys(&c, &law, &DictCut, &k)
+                    person_keys(&c, &law, &DictCut, &k, &ciris_kernel::seat::Place::Any)
                 } else {
                     nodes_of(&c, &law, &DictCut, &k)
                 };
@@ -334,7 +334,7 @@ fn a_nodes_reception_is_the_owner_self_composition() {
             let held: Vec<&TRow> = c.cs().iter().map(|&i| c.g.row(i)).collect();
             let pp = Persons::over(&held, &law, &DictCut, None, ciris_kernel::key_end::none());
             let voice = |k: &String| pp.voice(k);
-            let pkeys = |p: &String| person_keys(&c, &law, &DictCut, p);
+            let pkeys = |p: &String| person_keys(&c, &law, &DictCut, p, &ciris_kernel::seat::Place::Any);
             let person = PersonsOf { voice: &voice, keys: &pkeys };
             let nodes = |k: &String| nodes_of(&c, &law, &DictCut, k);
             let selves: BTreeMap<&String, BTreeSet<String>> =
@@ -506,7 +506,7 @@ fn a_landed_lone_eviction_is_an_end_everywhere() {
             let at = rid.as_ref().map(|r| c.g.idx(r).expect("the row asked at"));
             let (got, expected): (String, String) = match read.as_str() {
                 "person_at" => (
-                    format!("{:?}", person_at(&c, at.unwrap(), &law, &spec, &key)),
+                    format!("{:?}", person_at(&c, at.unwrap(), &law, &spec, &key, &ciris_kernel::seat::Place::Any)),
                     format!("{:?}", want.opt_s().map(Obj::<String, _>::Key)),
                 ),
                 "author" => (
@@ -514,7 +514,7 @@ fn a_landed_lone_eviction_is_an_end_everywhere() {
                     format!("{:?}", want.opt_s()),
                 ),
                 "person_keys" => (
-                    format!("{:?}", person_keys(&c, &law, &spec, &key).into_iter().collect::<Vec<_>>()),
+                    format!("{:?}", person_keys(&c, &law, &spec, &key, &ciris_kernel::seat::Place::Any).into_iter().collect::<Vec<_>>()),
                     format!("{:?}", want.strs()),
                 ),
                 "stands" => (format!("{}", stands(&c, &law, &spec, at.unwrap())), format!("{}", want.b())),
@@ -608,8 +608,8 @@ fn an_eviction_naming_the_second_record_is_over_the_one_head() {
     let rows = head_rows(&[ev, at]);
     let c = conclude(kept(&rows, |_| true), |p| seat_rule(p, &law, &DictCut, &|_| true), None);
     let i = c.g.idx(&"at".to_string()).expect("the row asked at");
-    assert_eq!(person_at(&c, i, &law, &DictCut, &"k3".to_string()), None);
-    assert_eq!(person_at(&c, i, &law, &DictCut, &"k2".to_string()), Some(Obj::Key("k1".to_string())));
+    assert_eq!(person_at(&c, i, &law, &DictCut, &"k3".to_string(), &ciris_kernel::seat::Place::Any), None);
+    assert_eq!(person_at(&c, i, &law, &DictCut, &"k2".to_string(), &ciris_kernel::seat::Place::Any), Some(Obj::Key("k1".to_string())));
 }
 
 /// Asking for the second record's holders is asking for the head's; the second record has no tips of its own.

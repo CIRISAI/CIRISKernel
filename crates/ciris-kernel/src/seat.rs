@@ -9680,6 +9680,56 @@ fn is_self_kind(k: Option<CommunityKind>) -> bool {
     matches!(k, Some(CommunityKind::SelfRoster) | Some(CommunityKind::Voice))
 }
 
+/// **The place a list of keys is read in** (`models/causal_kernel/ONE_LIST.md`, CIRISKernel#230): each record stands in its own place. A voice's list is placed in
+/// the one private room its founding record names in `room`; a self's list, and every list whose founding record names no room, is placed [`Place::Outside`]
+/// every private room. A reading in a place reads the lists placed there and no others; a reading given [`Place::Any`] reads every list of a key together, as
+/// every reading did before the page (the callers and the scenes that ask no place). The reference is `seat.in_place` with `seat.list_place`.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Place<I> {
+    /// No place is read: every list of a key, together.
+    Any,
+    /// Outside every private room: the lists whose founding record names no room (a self's).
+    Outside,
+    /// The private room with this id: the voices' lists placed in it.
+    Room(I),
+}
+
+/// **THE ONE READING of a list's place**: where the list founded by `g` is placed ([`Place`], never [`Place::Any`]): the room a voice's founding record names
+/// in `room`, and [`Place::Outside`] for a self's and for a voice's record that names none. The reference is `seat.list_place`.
+fn list_place<'r, R: SeatRow + 'r>(law: &SeatLaw, get: &dyn Fn(&R::Id) -> Option<&'r R>, g: &R) -> Place<R::Id> {
+    match (kind_of(law, get, &Obj::Row(g.id().clone())), g.room()) {
+        (Some(CommunityKind::Voice), Some(Obj::Row(r))) => Place::Room(r),
+        _ => Place::Outside,
+    }
+}
+
+/// Whether the list founded by `g` is read in `place` (every list where [`Place::Any`]). The reference is `seat.in_this_place`.
+fn in_place<'r, R: SeatRow + 'r>(
+    law: &SeatLaw,
+    get: &dyn Fn(&R::Id) -> Option<&'r R>,
+    place: &Place<R::Id>,
+    g: &R,
+) -> bool {
+    *place == Place::Any || list_place(law, get, g) == *place
+}
+
+/// The place a room's own readings are made in over the concluded set `c` ([`count_place`] over its rows): what a caller that answers for a room passes to
+/// [`person_keys`] (the Commit's leaves, a withdrawn vouch's device). The reference is `seat.count_place` over the state's rows.
+pub fn room_place<R: SeatRow>(c: &Concluded<'_, R>, room: &ObjOf<R>) -> Place<R::Id> {
+    let rows: Vec<&R> = c.cs().iter().map(|&q| c.g.row(q)).collect();
+    count_place(&rows, room)
+}
+
+/// **THE ONE READING of the place a count over `obj` reads its persons in**: the room itself where `obj` is a private room, else outside every private room
+/// (a key, or an object no row of `rows` founds, is outside too). A count reads the voices' lists placed in its room (ONE_LIST.md point 2). The reference is `seat.count_place`.
+pub(crate) fn count_place<R: SeatRow>(rows: &[&R], obj: &ObjOf<R>) -> Place<R::Id> {
+    let Obj::Row(id) = obj else { return Place::Outside };
+    match rows.iter().find(|q| q.id() == id) {
+        Some(f) if f.private_room() => Place::Room(id.clone()),
+        _ => Place::Outside,
+    }
+}
+
 /// What [`rosters_by_key`] reads of a set of rows: for each key the founding rows of the lists it is a PERSON's key on (a live place
 /// that is no machine's), and `machines`: the keys that hold a live place on a list where every such place is a machine's (the row
 /// that added the key is its own word or has it in its past; for a first key, the list's first record: `KEY_KIND.md` 5c, 5d). Such a
@@ -9696,7 +9746,7 @@ struct RostersRead<I, K> {
 /// An entry is a function of the rows, the law and the spec's facts, so a memo serves one law and one state of those facts.
 #[derive(Debug)]
 pub struct RosterMemo<I, K> {
-    read: RefCell<BTreeMap<Vec<I>, Rc<RostersRead<I, K>>>>,
+    read: RefCell<BTreeMap<(Vec<I>, Place<I>), Rc<RostersRead<I, K>>>>,
     // whether a landing of a list's one-day change stands ([`CutSpec::landing_stands`]), per landing and the exact view it is judged in
     landings: RefCell<BTreeMap<ViewKey<I>, bool>>,
     // whether a list's change has its count ([`quorum_over`]), per change, the exact view and the reading state
@@ -9754,23 +9804,29 @@ fn landing_stands_known<R: SeatRow, S: CutSpec<R>>(
 }
 
 /// [`rosters_read`] through the spec's memo, or through one made here and handed to every reading below.
-fn rosters_known<R: SeatRow, S: CutSpec<R>>(rows: &[&R], law: &SeatLaw, spec: &S) -> Rc<RostersRead<R::Id, R::Key>> {
+fn rosters_known<R: SeatRow, S: CutSpec<R>>(
+    rows: &[&R],
+    law: &SeatLaw,
+    spec: &S,
+    place: &Place<R::Id>,
+) -> Rc<RostersRead<R::Id, R::Key>> {
     let Some(memo) = spec.roster_memo() else {
         let memo = RosterMemo::default();
         let shared = crate::cut::WithRosters::new(spec, &memo);
-        return Rc::new(rosters_read(rows, law, &shared));
+        return Rc::new(rosters_read(rows, law, &shared, place));
     };
     #[cfg(test)]
     if crate::old_reading::on() {
-        return Rc::new(rosters_read(rows, law, spec));
+        return Rc::new(rosters_read(rows, law, spec, place));
     }
     let mut ids: Vec<R::Id> = rows.iter().map(|q| q.id().clone()).collect();
     ids.sort();
-    if let Some(got) = memo.read.borrow().get(&ids) {
+    let key = (ids, place.clone());
+    if let Some(got) = memo.read.borrow().get(&key) {
         return Rc::clone(got);
     }
-    let got = Rc::new(rosters_read(rows, law, spec));
-    memo.read.borrow_mut().insert(ids, Rc::clone(&got));
+    let got = Rc::new(rosters_read(rows, law, spec, place));
+    memo.read.borrow_mut().insert(key, Rc::clone(&got));
     got
 }
 
@@ -9785,7 +9841,20 @@ pub(crate) fn rosters_by_key<'r, R: SeatRow + 'r, S: CutSpec<R>>(
     spec: &S,
     keep: &dyn Fn(&ObjOf<R>, &str, &R::Key) -> bool,
 ) -> (BTreeMap<R::Key, Vec<&'r R>>, BTreeSet<R::Key>) {
-    let read = rosters_known(rows, law, spec);
+    rosters_by_key_in(rows, law, spec, &Place::Any, keep)
+}
+
+/// [`rosters_by_key`] read in `place` ([`Place`]): the lists placed there alone, and the keys whose every place on a list placed there is a machine's.
+/// The one body of both; [`Place::Any`] reads every list together, as before.
+#[allow(clippy::type_complexity)]
+pub(crate) fn rosters_by_key_in<'r, R: SeatRow + 'r, S: CutSpec<R>>(
+    rows: &[&'r R],
+    law: &SeatLaw,
+    spec: &S,
+    place: &Place<R::Id>,
+    keep: &dyn Fn(&ObjOf<R>, &str, &R::Key) -> bool,
+) -> (BTreeMap<R::Key, Vec<&'r R>>, BTreeSet<R::Key>) {
+    let read = rosters_known(rows, law, spec, place);
     let mut out: BTreeMap<R::Key, Vec<&'r R>> = BTreeMap::new();
     for g in rows.iter().copied() {
         let Some(s) = g.scope() else { continue };
@@ -9800,7 +9869,12 @@ pub(crate) fn rosters_by_key<'r, R: SeatRow + 'r, S: CutSpec<R>>(
 }
 
 /// The reading [`rosters_by_key`] gives, for every roster: the seats over `rows` built, and each self roster's holders read.
-fn rosters_read<R: SeatRow, S: CutSpec<R>>(rows: &[&R], law: &SeatLaw, spec: &S) -> RostersRead<R::Id, R::Key> {
+fn rosters_read<'r, R: SeatRow + 'r, S: CutSpec<R>>(
+    rows: &[&'r R],
+    law: &SeatLaw,
+    spec: &S,
+    place: &Place<R::Id>,
+) -> RostersRead<R::Id, R::Key> {
     let by: BTreeMap<&R::Id, &R> = rows.iter().map(|q| (q.id(), *q)).collect();
     let get = |i: &R::Id| by.get(i).copied();
     let sc = concluded_in(spec.order(), rows.iter().copied());
@@ -9817,7 +9891,7 @@ fn rosters_read<R: SeatRow, S: CutSpec<R>>(rows: &[&R], law: &SeatLaw, spec: &S)
             continue;
         }
         let o = Obj::Row(g.id().clone());
-        if !is_self_kind(kind_of(law, &get, &o)) {
+        if !is_self_kind(kind_of(law, &get, &o)) || !in_place(law, &get, place, g) {
             continue;
         }
         let Some(s) = g.scope() else { continue };
@@ -9919,8 +9993,9 @@ pub fn person_at<R: SeatRow, S: CutSpec<R>>(
     law: &SeatLaw,
     spec: &S,
     k: &R::Key,
+    place: &Place<R::Id>,
 ) -> Option<ObjOf<R>> {
-    person_kept(c, at, law, spec, k, &|g, s| !evicted_from(c, law, spec, at, g, s, k))
+    person_kept(c, at, law, spec, k, place, &|g, s| !evicted_from(c, law, spec, at, g, s, k))
 }
 
 /// The person key `k` is in row `at`'s OWN causal past ([`person_at`] with no rule 4): an eviction concurrent with the row is
@@ -9933,7 +10008,7 @@ pub(crate) fn person_in_past<R: SeatRow, S: CutSpec<R>>(
     spec: &S,
     k: &R::Key,
 ) -> Option<ObjOf<R>> {
-    person_kept(c, at, law, spec, k, &|_, _| true)
+    person_kept(c, at, law, spec, k, &Place::Any, &|_, _| true)
 }
 
 /// The persons the keys `keys` of `room`'s roster count as, read over row `at`'s OWN causal past: a seat that names a further key of a person's list is
@@ -9958,13 +10033,14 @@ fn person_kept<R: SeatRow, S: CutSpec<R>>(
     law: &SeatLaw,
     spec: &S,
     k: &R::Key,
+    place: &Place<R::Id>,
     keep: &dyn Fn(&ObjOf<R>, &str) -> bool,
 ) -> Option<ObjOf<R>> {
     if !c.concluded(at) {
         return None;
     }
     let rows: Vec<&R> = c.cs().iter().copied().filter(|&q| c.g.in_past(q, at)).map(|q| c.g.row(q)).collect();
-    person_over(&rows, law, spec, k, keep)
+    person_over(&rows, law, spec, k, place, keep)
 }
 
 /// The person `k` is over EVERY concluded row held, with no row's past and no end rule: the reading of a node that asks now
@@ -9976,7 +10052,7 @@ pub(crate) fn person_in_all<R: SeatRow, S: CutSpec<R>>(
     k: &R::Key,
 ) -> Option<ObjOf<R>> {
     let rows: Vec<&R> = c.cs().iter().map(|&q| c.g.row(q)).collect();
-    person_over(&rows, law, spec, k, &|_, _| true)
+    person_over(&rows, law, spec, k, &Place::Any, &|_, _| true)
 }
 
 // the person `k` is over `rows` alone, by the self rosters `keep` leaves in play for it
@@ -9985,10 +10061,11 @@ fn person_over<R: SeatRow, S: CutSpec<R>>(
     law: &SeatLaw,
     spec: &S,
     k: &R::Key,
+    place: &Place<R::Id>,
     keep: &dyn Fn(&ObjOf<R>, &str) -> bool,
 ) -> Option<ObjOf<R>> {
     let keep = |g: &ObjOf<R>, s: &str, key: &R::Key| key != k || keep(g, s);
-    let (mut rosters, machines) = rosters_by_key(rows, law, spec, &keep);
+    let (mut rosters, machines) = rosters_by_key_in(rows, law, spec, place, &keep);
     let hit = rosters.remove(k).unwrap_or_default();
     // a key whose every place on a list is a machine's (an agent's voice's own room key; a key added by a row with its word in its
     // past) is its own key, as [`Persons::voice`] reads it: no key of the list's person, and never nobody (`KEY_KIND.md` 5c, 5d)
@@ -10429,9 +10506,21 @@ pub(crate) fn rosters_less_ends<'r, R: SeatRow + 'r, S: CutSpec<R>>(
     spec: &S,
     known: &dyn Fn(&R) -> bool,
 ) -> (BTreeMap<R::Key, Vec<&'r R>>, BTreeSet<R::Key>) {
+    rosters_less_ends_in(rows, law, spec, &Place::Any, known)
+}
+
+/// [`rosters_less_ends`] read in `place` ([`Place`]).
+#[allow(clippy::type_complexity)]
+pub(crate) fn rosters_less_ends_in<'r, R: SeatRow + 'r, S: CutSpec<R>>(
+    rows: &[&'r R],
+    law: &SeatLaw,
+    spec: &S,
+    place: &Place<R::Id>,
+    known: &dyn Fn(&R) -> bool,
+) -> (BTreeMap<R::Key, Vec<&'r R>>, BTreeSet<R::Key>) {
     let by: BTreeMap<&R::Id, &R> = rows.iter().map(|q| (q.id(), *q)).collect();
     let get = |i: &R::Id| by.get(i).copied();
-    let (mut rosters, mut machines) = rosters_by_key(rows, law, spec, &|_, _, _| true);
+    let (mut rosters, mut machines) = rosters_by_key_in(rows, law, spec, place, &|_, _, _| true);
     let ends: Vec<&R> = rows.iter().copied().filter(|q| ends_key(&get, *q) && !known(q)).collect();
     let mut ended: BTreeSet<&R::Key> = BTreeSet::new();
     for e in &ends {
@@ -10440,7 +10529,7 @@ pub(crate) fn rosters_less_ends<'r, R: SeatRow + 'r, S: CutSpec<R>>(
     }
     for k in ended {
         let less: Vec<&'r R> = rows.iter().copied().filter(|q| known(q) || !ends_of_key(&get, *q, k)).collect();
-        let (mut lists, own) = rosters_by_key(&less, law, spec, &|_, _, _| true);
+        let (mut lists, own) = rosters_by_key_in(&less, law, spec, place, &|_, _, _| true);
         match lists.remove(k) {
             Some(gs) => rosters.insert(k.clone(), gs),
             None => rosters.remove(k),
@@ -10964,15 +11053,20 @@ pub(crate) fn end_reaches_body<R: SeatRow>(
 /// [`person_at`] reads them) that count as that person ([`Persons`]: a key of two persons, an agent's key, a key
 /// that revoked itself are none of its keys), and the genesis key itself while it counts as itself. A person whose
 /// genesis key revoked itself keeps its other live keys. With `audience::audiences` and [`nodes_of`] it gives the keys a row
-/// reaches: the node set = audiences ∘ person_keys ∘ nodes_of (ADOPTING.md). The reference is `seat.person_keys`.
+/// reaches: the node set = audiences ∘ person_keys ∘ nodes_of (ADOPTING.md).
+///
+/// **`place`: the place read** ([`Place`], ONE_LIST.md): the lists placed there alone, so a key removed from one list is not live through another list it
+/// begins. A caller that answers for a private room passes [`Place::Room`], one that answers for an ordinary room or for no room [`Place::Outside`]; [`Place::Any`]
+/// reads every list of the person together, as every reading did before the page. The reference is `seat.person_keys`.
 pub fn person_keys<R: SeatRow + crate::key_end::KeyEndRow, S: CutSpec<R>>(
     c: &Concluded<'_, R>,
     law: &SeatLaw,
     spec: &S,
     person: &R::Key,
+    place: &Place<R::Id>,
 ) -> BTreeSet<R::Key> {
     let rows: Vec<&R> = c.cs().iter().map(|&q| c.g.row(q)).collect();
-    let pp = Persons::over(&rows, law, spec, None, kv_of::<R, _>(spec));
+    let pp = Persons::over_placed(&rows, law, spec, None, kv_of::<R, _>(spec), place);
     let mut cand: BTreeSet<R::Key> =
         pp.near.rosters.iter().filter(|(_, gs)| gs.contains(person)).map(|(k, _)| k.clone()).collect();
     cand.insert(person.clone());
@@ -11120,7 +11214,7 @@ pub fn linked_keys<R: SeatRow + crate::key_end::KeyEndRow, S: CutSpec<R>>(
     let rows: Vec<&R> = c.cs().iter().map(|&q| c.g.row(q)).collect();
     let pp = Persons::over(&rows, law, spec, None, kv_of::<R, _>(spec));
     if let Some(p) = pp.voice(key) {
-        out.extend(person_keys(c, law, spec, &p));
+        out.extend(person_keys(c, law, spec, &p, &Place::Any));
         out.insert(p);
     }
     out.remove(key);
@@ -12067,6 +12161,7 @@ fn seats_given<R: SeatRow, S: CutSpec<R>>(
     room: &ObjOf<R>,
     near: &PersonsCore<R>,
     kv: &dyn crate::key_end::KeyView<R::Id, R::Key>,
+    place: &Place<R::Id>,
 ) -> BTreeMap<R::Key, R::Key> {
     let mut out = BTreeMap::new();
     // (the cheap test first: no list of keys; no row that could end a place on one, and no key that two lists name)
@@ -12105,7 +12200,7 @@ fn seats_given<R: SeatRow, S: CutSpec<R>>(
     let past = |a: &R, b: &R| in_past(a.id(), b.id());
     // who the lists say a member's key is of, or `None` where none names it
     let listed = |rows: Vec<&R>, k: &R::Key| -> Option<R::Key> {
-        let core = Persons::core_of(&rows, &[], law, spec, false, kv);
+        let core = Persons::core_of(&rows, &[], law, spec, false, kv, place);
         let named = if core.revoked.contains(k) || core.machines.contains(k) { Vec::new() } else { core.named(k) };
         (!named.is_empty()).then(|| core.member(k))
     };
@@ -12146,7 +12241,20 @@ impl<'r, R: SeatRow + 'r> Persons<'r, R> {
         obj: Option<&ObjOf<R>>,
         kv: &dyn crate::key_end::KeyView<R::Id, R::Key>,
     ) -> Self {
-        Self::over_in(rows, law, spec, obj, kv, None)
+        Self::over_in(rows, law, spec, obj, kv, None, &Place::Any)
+    }
+
+    /// [`Persons::over`] read in `place` ([`Place`]): the lists placed there alone. What a count over a room reads ([`count_place`]), and the reading of
+    /// [`person_keys`] in a place. Given [`Place::Any`] it is [`Persons::over`].
+    pub fn over_placed<S: CutSpec<R>>(
+        rows: &[&'r R],
+        law: &SeatLaw,
+        spec: &S,
+        obj: Option<&ObjOf<R>>,
+        kv: &dyn crate::key_end::KeyView<R::Id, R::Key>,
+        place: &Place<R::Id>,
+    ) -> Self {
+        Self::over_in(rows, law, spec, obj, kv, None, place)
     }
 
     /// [`Persons::over`], what it reads of `rows` kept in `cache` (it reads `rows` alone: every count over the same past
@@ -12159,6 +12267,7 @@ impl<'r, R: SeatRow + 'r> Persons<'r, R> {
         obj: Option<&ObjOf<R>>,
         kv: &dyn crate::key_end::KeyView<R::Id, R::Key>,
         cache: Option<&MembersAt<R>>,
+        place: &Place<R::Id>,
     ) -> Self {
         // a change void for the reader by its line adds no key to the roster it reads (CC 3.3.6.4 and CC 2.7.9; the reference is
         // `seat.rosters_of`, which drops the reader's void rows from P; MUTATION reader_void_roster_unread: it does not)
@@ -12177,7 +12286,7 @@ impl<'r, R: SeatRow + 'r> Persons<'r, R> {
             Obj::Key(_) => true,
             Obj::Row(_) => is_self_kind(kind_of(law, &get, o)),
         });
-        let memo_key = cache.map(|_| (rows.iter().map(|q| q.id().clone()).collect::<Vec<R::Id>>(), keys));
+        let memo_key = cache.map(|_| (rows.iter().map(|q| q.id().clone()).collect::<Vec<R::Id>>(), keys, place.clone()));
         let hit = match (cache, memo_key.as_ref()) {
             (Some(c), Some(k)) => c.persons.borrow().get(k).cloned(),
             _ => None,
@@ -12185,7 +12294,7 @@ impl<'r, R: SeatRow + 'r> Persons<'r, R> {
         let near = match hit {
             Some(core) => core,
             None => {
-                let core = Rc::new(Self::core_of(rows, &[], law, spec, keys, kv));
+                let core = Rc::new(Self::core_of(rows, &[], law, spec, keys, kv, place));
                 if let (Some(c), Some(k)) = (cache, memo_key) {
                     c.persons.borrow_mut().insert(k, core.clone());
                 }
@@ -12195,12 +12304,12 @@ impl<'r, R: SeatRow + 'r> Persons<'r, R> {
         let far = match spec.links() {
             // (the middle pass's value holds no device link: the persons are those of the rows)
             Some(l) if !keys && !l.rows.is_empty() => {
-                l.core(rows, &near.revoked, |extra| Self::core_of(rows, extra, law, spec, keys, kv))
+                l.core(rows, &near.revoked, |extra| Self::core_of(rows, extra, law, spec, keys, kv, place))
             }
             _ => None,
         };
         let given = match obj {
-            Some(o @ Obj::Row(_)) if !keys => seats_given(rows, law, spec, o, &near, kv),
+            Some(o @ Obj::Row(_)) if !keys => seats_given(rows, law, spec, o, &near, kv, place),
             _ => BTreeMap::new(),
         };
         Persons {
@@ -12228,7 +12337,7 @@ impl<'r, R: SeatRow + 'r> Persons<'r, R> {
         row: Option<&R>,
         cache: Option<&MembersAt<R>>,
     ) -> Self {
-        Self::over_in(near, law, spec, Some(room), kv_of::<R, _>(spec), cache).seen(near, law, spec, room, row)
+        Self::over_in(near, law, spec, Some(room), kv_of::<R, _>(spec), cache, &Place::Any).seen(near, law, spec, room, row)
     }
 
     /// These persons as the row whose past is `near` sees them in `room` ([`Persons::of_row`]): for a reader that holds more than that past.
@@ -12306,6 +12415,7 @@ impl<'r, R: SeatRow + 'r> Persons<'r, R> {
         spec: &S,
         keys: bool,
         kv: &dyn crate::key_end::KeyView<R::Id, R::Key>,
+        place: &Place<R::Id>,
     ) -> PersonsCore<R> {
         let all: Vec<&R> = own.iter().chain(links).copied().collect();
         let rows: &[&R] = &all;
@@ -12341,31 +12451,45 @@ impl<'r, R: SeatRow + 'r> Persons<'r, R> {
             machines: BTreeSet::new(),
             founders: BTreeSet::new(),
             words: BTreeSet::new(),
+            elsewhere: BTreeSet::new(),
         };
         if keys || (!any_self && revoked.is_empty()) {
             return PersonsCore { revoked, ..none };
         }
         let held: BTreeSet<&R::Id> = own.iter().map(|q| q.id()).collect();
-        let (rosters, machines) = if links.is_empty() {
-            rosters_by_key(rows, law, spec, &|_, _, _| true)
+        let read = |place: &Place<R::Id>| {
+            if links.is_empty() {
+                rosters_by_key_in(rows, law, spec, place, &|_, _, _| true)
+            } else {
+                rosters_less_ends_in(rows, law, spec, place, &|q| held.contains(q.id()))
+            }
+        };
+        let (rosters, machines) = read(place);
+        let founded = |place: &Place<R::Id>| -> BTreeSet<R::Key> {
+            rows.iter()
+                .filter(|g| {
+                    // every self kind: a person's self roster and a voice's roster of room keys alike, so a voice's
+                    // evicted first room key is no voice of it (0.5.1, review-48 r120)
+                    g.seat_kind() == SeatKind::Offer
+                        && founding(**g)
+                        && is_self_kind(kind_of(law, &get, &Obj::Row(g.id().clone())))
+                        && in_place(law, &get, place, g)
+                })
+                .map(|g| g.signer().clone())
+                .collect()
+        };
+        let founders = founded(place);
+        // a key with a list or a first record in another place than the one read, and none in it: no standing here
+        let elsewhere: BTreeSet<R::Key> = if *place == Place::Any {
+            BTreeSet::new()
         } else {
-            rosters_less_ends(rows, law, spec, &|q| held.contains(q.id()))
+            let (every, _) = read(&Place::Any);
+            every.into_keys().chain(founded(&Place::Any)).filter(|k| !rosters.contains_key(k) && !founders.contains(k)).collect()
         };
         let rosters = rosters.into_iter().map(|(k, gs)| (k, gs.iter().map(|g| g.signer().clone()).collect())).collect();
-        let founders: BTreeSet<R::Key> = rows
-            .iter()
-            .filter(|g| {
-                // every self kind: a person's self roster and a voice's roster of room keys alike, so a voice's
-                // evicted first room key is no voice of it (0.5.1, review-48 r120)
-                g.seat_kind() == SeatKind::Offer
-                    && founding(**g)
-                    && is_self_kind(kind_of(law, &get, &Obj::Row(g.id().clone())))
-            })
-            .map(|g| g.signer().clone())
-            .collect();
         // a key whose every place on a list is a machine's is its own key: no voice and no key of the list's person (`KEY_KIND.md` 5c,
         // 5d; `rosters_read`). A word of a key that the row adding it does not have in its past changes nothing here
-        let core = PersonsCore { rosters, revoked, machines, founders, words: BTreeSet::new() };
+        let core = PersonsCore { rosters, revoked, machines, founders, words: BTreeSet::new(), elsewhere };
         // (a key's word that it is a machine's is asked for only where a person's list has the key, which is rare: [`PersonsCore::listed`])
         let said: Vec<(&R, R::Key)> = rows
             .iter()
@@ -12380,7 +12504,7 @@ impl<'r, R: SeatRow + 'r> Persons<'r, R> {
             sc.g.idx(q.id()).is_some_and(|at| {
                 let past: Vec<&R> =
                     sc.cs().iter().copied().filter(|&p| sc.g.in_past(p, at)).map(|p| sc.g.row(p)).collect();
-                Self::core_of(&past, &[], law, spec, false, crate::key_end::none()).named(k).is_empty()
+                Self::core_of(&past, &[], law, spec, false, crate::key_end::none(), place).named(k).is_empty()
             })
         };
         let words = said.into_iter().filter(|(q, k)| begins(q, k)).map(|(_, k)| k).collect();
@@ -14707,7 +14831,7 @@ fn quorum_read<R: SeatRow, S: CutSpec<R>>(
         vot.retain(|k| !q.to().contains(k));
     }
     let rows: Vec<&R> = p.rows().collect();
-    let pp = Persons::over_in(&rows, law, spec, Some(&obj), kv_of::<R, _>(spec), Some(cache));
+    let pp = Persons::over_in(&rows, law, spec, Some(&obj), kv_of::<R, _>(spec), Some(cache), &count_place(&rows, &obj));
     let raised = answer_keys(q, p, &|_| true).1;
     let (base, said) = pp.count(&mem, &raised, Some(&vot), core::slice::from_ref(q.signer()));
     if !base.is_empty() && 2 * said.len() > base.len() {
@@ -16836,7 +16960,7 @@ pub(crate) struct MembersAt<R: SeatRow> {
     // build below the one that made it, the re-counts' own fresh states included
     regates: Rc<RefCell<BTreeMap<ReGateKey<R>, bool>>>,
     // the persons over a past's rows ([`Persons::over_in`]): per (the rows' ids, whether the count reads keys)
-    persons: RefCell<BTreeMap<(Vec<<R as Row>::Id>, bool), Rc<PersonsCore<R>>>>,
+    persons: RefCell<BTreeMap<(Vec<<R as Row>::Id>, bool, Place<<R as Row>::Id>), Rc<PersonsCore<R>>>>,
     // [`lone_act`] per row, its past and the reading state (as `gates`)
     lone_acts: RefCell<BTreeMap<GateKey<R>, bool>>,
     // [`quorum_standing`] per self-roster change, the rows it is read over (its past and its answers) and the reading
@@ -16857,6 +16981,9 @@ struct PersonsCore<R: Row> {
     founders: BTreeSet<R::Key>,
     // the keys a person's list names that say of themselves that they are a machine's, by a row signed while no list had them ([`PersonsCore::listed`])
     words: BTreeSet<R::Key>,
+    // the keys that have a list or a first record of their own in a place other than the one read, and none in it: no standing here (ONE_LIST.md 4, 5;
+    // CC 3.1.3.2 "the key has standing in that room only"). Empty where no place is read. The reference is `seat.elsewhere`
+    elsewhere: BTreeSet<R::Key>,
 }
 
 /// Whose key `k` is by what some rows say ([`PersonsCore::listed`]): the OTHER persons whose lists have it, and whether it has an IDENTITY OF ITS OWN: a first record that it signed
@@ -16908,7 +17035,7 @@ impl<R: Row> PersonsCore<R> {
         match names.as_slice() {
             // a genesis key its own roster evicted is no voice of its person (G33: an eviction ends a key AS THE
             // PERSON'S); its own rows read as a bare key's, and the identity the room seats is no voice of it
-            [] if self.founders.contains(k) => None,
+            [] if self.founders.contains(k) || self.elsewhere.contains(k) => None,
             [] => Some(k.clone()),
             // the name outlives a revoked genesis key as it outlives an evicted one (CC 3.3.6.4: "Nothing is reserved to
             // the genesis key"): the revocation ends that key only
@@ -17840,7 +17967,7 @@ fn count_under<R: SeatRow, S: CutSpec<R>>(
         // the author is not among the members the majority is taken of, and its own keys are the author: the
         // objections and the members by person, the author apart by person
         let rows: Vec<&R> = p.rows().collect();
-        let pp = Persons::over_in(&rows, law, spec, Some(&obj), kv_of::<R, _>(spec), cache);
+        let pp = Persons::over_in(&rows, law, spec, Some(&obj), kv_of::<R, _>(spec), cache, &count_place(&rows, &obj));
         let (mem, v) = lift_votes(p, law, spec, &pp, &mem, &os, &act_author(p, law, spec, &pp, removal));
         return count_of(pol, is_offer, to, &mem, &v, None, |_| 0);
     }

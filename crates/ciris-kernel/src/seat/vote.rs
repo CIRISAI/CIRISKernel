@@ -136,7 +136,7 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
     /// revoked leaves the person none (CC 2.4.1.1). `seat.py` `keys_standing`.
     fn keys_standing(&self, p: &[usize], person: &R::Key) -> BTreeSet<R::Key> {
         let sub = self.np(p);
-        let keys = super::person_keys(&sub, self.law, self.spec, person);
+        let keys = super::person_keys(&sub, self.law, self.spec, person, &super::Place::Any);
         let roster = super::self_roster_ends(&sub, self.law, self.spec);
         let revoked = |k: &R::Key| {
             crate::key_end::key_ends(&sub, k, &roster).iter().any(|&(e, _)| {

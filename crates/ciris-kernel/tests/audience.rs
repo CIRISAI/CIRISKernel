@@ -634,7 +634,7 @@ fn persons_from_the_seat_model() {
     let held: Vec<&TRow> = c.cs().iter().map(|&i| c.g.row(i)).collect();
     let pp = Persons::over(&held, &law, &DictCut, None, ciris_kernel::key_end::none());
     let vo = |k: &String| pp.voice(k);
-    let pk = |p: &String| person_keys(&c, &law, &DictCut, p);
+    let pk = |p: &String| person_keys(&c, &law, &DictCut, p, &ciris_kernel::seat::Place::Any);
     let (mut n, mut bad) = (0, 0);
     // the tables the reference read
     for (k, v) in fx.at("voice").obj() {

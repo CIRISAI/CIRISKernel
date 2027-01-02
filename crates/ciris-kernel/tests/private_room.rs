@@ -430,7 +430,7 @@ fn the_rooms_answers_are_those_of_0_12_0() {
                 }
                 for x in want["person_keys"].arr() {
                     let k = x.arr()[0].s().to_string();
-                    let got: Vec<String> = seat::person_keys(c, &law, spec, &k).into_iter().collect();
+                    let got: Vec<String> = seat::person_keys(c, &law, spec, &k, &ciris_kernel::seat::Place::Any).into_iter().collect();
                     assert_eq!(got, x.arr()[1].strs(), "{n} people: the keys of {k}'s person");
                 }
             });
