@@ -490,6 +490,23 @@ pub(crate) fn agent_of_added<R: SeatRow>(
     Some((a, term.flatten()))
 }
 
+/// [`agent_of_added`] for the row `row` itself: the agent whose identity key `k` signs as at that row, read over `rows` (the row's own past, the row, and the rows the
+/// reader holds beside it), by the row's own id and its stated instant. An end held beside the row that names it in `trusted_through` reaches it here. The reference is
+/// `seat.agent_of_added` with the row judged.
+pub(crate) fn agent_of_added_at<R: SeatRow>(
+    law: &SeatLaw,
+    rows: &[&R],
+    row: &R,
+    k: &R::Key,
+    person: &dyn Fn(&R::Key) -> R::Key,
+) -> Option<R::Key> {
+    let s = Rd::new(law, rows, person);
+    match counts_as(&s, row.id(), k, row.asserted()) {
+        AgentCount::Agent(a) => Some(a),
+        _ => None,
+    }
+}
+
 /// The adds of key `k` that stand now (K10): none where two agents hold it; each add no other standing add of its agent has in its past. `now` is the caller's
 /// instant: a term that has reached it is over. Only a live key is given content. The reference is `agent_keys.live`.
 pub fn agent_live<R: SeatRow>(

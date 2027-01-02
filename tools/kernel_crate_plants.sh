@@ -4559,6 +4559,7 @@ plant 'an added key: the first key is an agent'\''s key whatever ends it' src/se
 plant 'an added key: its own statement over the class agent is no word of its kind' src/seat.rs 'return (a.class_agent && a.own).then(|| (a.key.clone(), false, true));' 'return None;'
 plant 'an added key: it reads as the agent in no voice' src/seat.rs 'if let Some((a, term)) = self.added.get(k) {' 'if let Some((a, term)) = self.added.get(k).filter(|_| false) {'
 plant 'an added key: the persons read no add among the rows' src/seat.rs '&& (own.iter().chain(links).any(|q| q.agent_add().is_some())' '&& false && (own.iter().chain(links).any(|q| q.agent_add().is_some())'
+plant 'an added key: an end held beside the row that names it in trusted_through does not reach it' src/seat/agent.rs 'match counts_as(&s, row.id(), k, row.asserted()) {' 'match counts_in(&s, None, s.past(row.id()).0, None, k, row.asserted()) {'
 plant 'an added key: a conferred seat acceptance by it is not the agent own' src/seat.rs '|| (any_add && agent::signs_as_agent(law, &crows, k, ar)))' '|| false)'
 
 # an agent's key as a holder of a duty seat (tests/agent_holder.rs)

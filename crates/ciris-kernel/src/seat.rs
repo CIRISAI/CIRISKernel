@@ -12076,6 +12076,8 @@ pub struct Persons<'r, R: SeatRow> {
     given: BTreeMap<R::Key, R::Key>,
     // the instant the row states ([`SeatRow::asserted`]): a term of an added key is read against it
     at: Option<i64>,
+    // the added keys read at the row: each key of an add among the rows, to the agent it signs as there, or to none
+    rowed: Option<Rc<BTreeMap<R::Key, Option<R::Key>>>>,
     _rows: core::marker::PhantomData<&'r R>,
 }
 
@@ -12240,6 +12242,7 @@ impl<'r, R: SeatRow + 'r> Persons<'r, R> {
             named: BTreeMap::new(),
             given,
             at: None,
+            rowed: None,
             _rows: core::marker::PhantomData,
         }
     }
@@ -12271,6 +12274,23 @@ impl<'r, R: SeatRow + 'r> Persons<'r, R> {
         row: Option<&R>,
     ) -> Self {
         self.at = row.and_then(|r| r.asserted());
+        // an agent's added keys, read at the row by its id: an end the reader holds beside it that names it in `trusted_through` reaches it
+        if let Some(r) = row {
+            let held = spec.held_agent_ends();
+            if near.iter().any(|q| q.agent_add().is_some()) || held.iter().any(|q| q.agent_add().is_some()) {
+                let all: Vec<&R> = near.iter().copied().chain(held.iter()).chain(core::iter::once(r)).collect();
+                let keys: BTreeSet<R::Key> = all.iter().filter_map(|q| q.agent_add().map(|a| a.key.clone())).collect();
+                let person = |q: &R::Key| self.near.voice(q).unwrap_or_else(|| q.clone());
+                let m: BTreeMap<R::Key, Option<R::Key>> = keys
+                    .into_iter()
+                    .map(|k| {
+                        let a = agent::agent_of_added_at(law, &all, r, &k, &person);
+                        (k, a)
+                    })
+                    .collect();
+                self.rowed = Some(Rc::new(m));
+            }
+        }
         if !self.keys {
             self.seated = machine_seated_keys(near, law, spec, room, None);
             if let Some(r) = row {
@@ -12289,6 +12309,7 @@ impl<'r, R: SeatRow + 'r> Persons<'r, R> {
     /// The voice of `k` over `core`, a key the room has seated as a machine read as itself ([`Persons::of_row`]).
     fn voice_in(&self, core: &PersonsCore<R>, k: &R::Key) -> Option<R::Key> {
         core.at.set(self.at);
+        *core.rowed.borrow_mut() = self.rowed.clone();
         let named = self.named.get(k);
         if self.seated.contains(k) {
             return core.voice(k).map(|_| k.clone()).filter(|k| named.is_none_or(|(a, _)| a == k));
@@ -12402,6 +12423,7 @@ impl<'r, R: SeatRow + 'r> Persons<'r, R> {
             words: BTreeSet::new(),
             added: BTreeMap::new(),
             at: Default::default(),
+            rowed: RefCell::new(None),
         };
         if keys || (!any_self && revoked.is_empty()) {
             return PersonsCore { revoked, ..none };
@@ -12434,6 +12456,7 @@ impl<'r, R: SeatRow + 'r> Persons<'r, R> {
             words: BTreeSet::new(),
             added: BTreeMap::new(),
             at: Default::default(),
+            rowed: RefCell::new(None),
         };
         // (a key's word that it is a machine's is asked for only where a person's list has the key, which is rare: [`PersonsCore::listed`])
         let said: Vec<(&R, R::Key)> = rows
@@ -16860,6 +16883,8 @@ struct PersonsCore<R: Row> {
     added: BTreeMap<R::Key, (R::Key, Option<i64>)>,
     // the instant of the row asked about, set by [`Persons`] before it asks (a term of an added key)
     at: core::cell::Cell<Option<i64>>,
+    // the added keys read AT THE ROW asked about, by its id ([`Persons::seen`]): a key here is read by this and not by `added`; set by [`Persons`] before it asks
+    rowed: RefCell<Option<Rc<BTreeMap<R::Key, Option<R::Key>>>>>,
 }
 
 /// Whose key `k` is by what some rows say ([`PersonsCore::listed`]): the OTHER persons whose lists have it, and whether it has an IDENTITY OF ITS OWN: a first record that it signed
@@ -16903,9 +16928,16 @@ impl<R: Row> PersonsCore<R> {
             return None;
         }
         // an agent's added key reads as the agent's identity over this row's own past (`AGENT_KEYS.md` K4; `seat._rep`)
-        if let Some((a, term)) = self.added.get(k) {
-            if !matches!((term, self.at.get()), (Some(t), Some(at)) if at >= *t) {
-                return Some(a.clone());
+        let rowed = self.rowed.borrow().as_ref().and_then(|m| m.get(k).cloned());
+        match rowed {
+            Some(Some(a)) => return Some(a),
+            Some(None) => {}
+            None => {
+                if let Some((a, term)) = self.added.get(k) {
+                    if !matches!((term, self.at.get()), (Some(t), Some(at)) if at >= *t) {
+                        return Some(a.clone());
+                    }
+                }
             }
         }
         // a machine's key is out before the map: never the voice of the person whose list names it, an agent's or a node's alike; it stays

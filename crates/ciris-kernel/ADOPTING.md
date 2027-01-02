@@ -3360,6 +3360,6 @@ What to ask: `seat::agent_keys_at_row(law, rows, a, rid, person)` says which key
 
 **Where the owner withdraws the binding and binds the agent again, every added key has to be added again**, or the agent's other places stop without a visible reason. An end of the agent's first key that does not reach the binding ends the binding and with it every added key.
 
-**Not built in the persons reading** (a difference from the model, stated): the persons read an added key over a row's own past, and the end the reader holds BESIDE that past is given by `CutSpec::held_agent_ends` (default none). An end beside a row that names the row in `trusted_through` holds it good (K4); the persons have no id for the row they are asked about, so they read such an end as not reaching it. `seat::agent_keys_at_row` and `agent_counts`, asked of a row by id, read it as the model does.
+**The persons read an added key at the row asked about** (`Persons::of_row` is given the row): an end the reader holds beside it (`CutSpec::held_agent_ends`) that names the row in `trusted_through` holds it good, as the model answers.
 
 Not decided here: what a host does with an added key's content (it is given to a live key only), the order of two adds that do not know of each other (both are named), and a former owner's rows after a change of owner (part 3 of the page).

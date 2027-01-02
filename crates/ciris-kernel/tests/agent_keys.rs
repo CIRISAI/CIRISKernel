@@ -106,12 +106,6 @@ fn an_added_key_acts_as_its_agent_in_a_room() {
     let (mut cases, mut bad) = (0usize, 0usize);
     for case in fx.at("rooms").arr() {
         let name = case.at("name").s().to_string();
-        // NOT BUILT in the crate: an eviction held BESIDE a row that names the row in `trusted_through` holds it good (K4), but the persons read an added key over the
-        // row's own past and have no id for the row they are asked about, so such an end is read as not reaching it: the row does not count. The model answers
-        // yes; these cases are not replayed until the persons reading is given the row (see ADOPTING.md, "An agent with several keys").
-        if name.contains("`trusted_through`") {
-            continue;
-        }
         let refs: BTreeMap<String, String> =
             case.at("refs").obj().iter().map(|(k, v)| (k.clone(), v.s().to_string())).collect();
         let rows = rows_with_refs(case.at("rows").arr(), &refs);
