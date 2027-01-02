@@ -8,6 +8,7 @@ mod admission;
 mod age;
 mod author_device;
 mod device_list;
+mod duty_seat_device;
 mod family_lone_admit;
 mod family_lone_scaling;
 mod half_binding;
