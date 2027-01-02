@@ -1,16 +1,33 @@
 # Changelog — ciris-kernel
 
-## [Unreleased]
+## [Unreleased] (the release after 0.21.0)
 
-The Constitution's answers of 2027-01-02 (CIRISConstitution#338, derived from the text of `v1.0-rc26`; the steward may overturn any, #328), built
-as page, model, crate and scene file. Twelve differ from what 0.21.0 reads or add a condition (CIRISKernel#240); the rest are marked "answered as built"
-on their pages.
+The answers of the Constitution's session of 2027-01-02, built (CIRISConstitution#338; derived from the text of `v1.0-rc26`, the steward may
+overturn any, #328). Each rules page marks its answer as derived, in one place. The tables are still pinned to `rc25`.
+
+### What a host must state, or an agent's deputy act concludes nothing
+
+An agent that acts as a moderator's deputy is read by two facts the host states. Both default to the closed answer, so a host that states
+neither reads every such act as concluding nothing:
+
+- **`cut::CutSpec::deputy_consent`**: the owner's trace consent for the act, seat or none. A host whose row is an `AgentConsentRow` answers
+  `Some(agent_consent::deputy_acts_under(past, law, self))`. A spec that wraps another forwards it.
+- **`cut::CutSpec::joiner_nodes`**: in a public room, now also asked of the key that signs a deputy's act. A key no node announces is
+  `seat::DeputyKey::Unannounced` (`deputy_key_unannounced`, the kernel's own word).
 
 ### What a host has to change to compile
 
 | Where | Change |
 |---|---|
-| `key_plane::Required` | a third field, `holds`: the keys of which the peer holds the key's record, a row the key signed, or a row that names it. `required_identities` leaves it empty. Empty, no revocation is required of the peer (a revocation is no longer read as required for every peer) |
+| `mls::vouch_door` | a new last argument `max_term: Option<T>`: `leaf_vouch_max_secs` (2,592,000 s) in the unit of your instants, or `None` to read no bound |
+| `mls::CommitRefusal` | new variants `TreeNotTheRows` and `Leaf(VouchRefusal)`: a `match` with no catch-all needs two arms. The order of the checks changed (below) |
+| `mls::MessageFacts` | new fields `tree_is_rows` and `leaf`. `MessageFacts::passing()` is the base with no refusal: `MessageFacts { external: true, ..MessageFacts::passing() }` |
+| `erasure::offered_again` | its first argument is no longer read: pass what you had (the signature is unchanged) |
+| `public_rooms::Read` | a new variant `NotHeld` (a member's node tells an asker the roster seats that it holds no such row: no refusal, no token; the answer P3 of 2027-01-02, derived): a `match` with no catch-all needs an arm |
+| `public_rooms::Asker` | a new field `seated: bool`: a host fills it from the new `public_rooms::seated(roster, asker_key, owner_of_asker)`. Read only where a member's node holds no such row |
+| `cut::CutSpec::deputy_consent` | new, defaulted `None`. An agent's deputy act is bound by its owner's trace consent, seat or none (D5, derived): a host whose row is an `AgentConsentRow` answers `Some(agent_consent::deputy_acts_under(past, law, self))`. **A host that states none reads an agent's deputy act as concluding nothing** (no default is permissive). A spec that wraps another must forward it (`cut::WithOrder`, `WithRosters` do) |
+| `cut::CutSpec::joiner_nodes` | now also asked of the key that signs a deputy's act in a public room (D8, derived): a host that states none reads every deputy's key there as unannounced, and the act concludes nothing (`seat::DeputyKey::Unannounced`, `deputy_key_unannounced`: the kernel's own word) |
+| `key_plane::Required` | a third field, `holds`: the keys of which the peer holds the key's record, a row the key signed, or a row that names it. the host MUST state it: `PeerHolds::Unknown` requires every revocation (as before), `PeerHolds::Keys(set)` narrows to the Constitution's answer. `required_identities` takes it as a third argument |
 | `key_plane::KEY_PLANE_PREFIXES` | gone: `KEY_PLANE_FAMILIES` (the key record, the occurrence, the revocation) |
 | `mailbox::Wait::RoomChoseMoreThanTwo` | gone (no cap of two); its word `room_chose_more_than_two` is no longer served |
 | `mailbox::forwarders_for` | the peers come in the text's order (`mailbox::rank_of`, `Rank`); the host follows it |
@@ -19,10 +36,31 @@ on their pages.
 | `owed::Facts` | three fields: `nodes`, `contacts`, `bindings_held`; `owed::Owed` a part `bindings` |
 | `mls::CommitRow::key_package_vouch` | a new method; the default states none, so a KeyPackage with none is not fresh |
 
-### What reads differently
+New, nothing to change: `onion::period_of(unix_seconds)`, `onion::PERIOD_SECS`, `onion::LAYER_DEAL_TAG`; the reason
+`mls_commit_tree_not_the_rows`; `public_rooms::seated`; `seat::DeputyKey`; `agent_consent::deputy_acts_under`.
+
+### What reads differently on rows already stored
+
+A deputy's act and a public room (four answers that differ from 0.21.0, #238):
+
+- **D1.** In the members' check of an act signed by a deputy (the lift, the objections, the base they are counted over) the holder whose seat the act counts under is apart as the author is; where the deputy is a member too, both are (the crate's `act_author`, not public). A room of four: M's own act is lifted by two of the three others, and now so is the same act by M's deputy (it took all three).
+- **D5 with D2.** An agent's deputy act concludes only where its owner's grant is in force for it, read in the act's own past, seat or none (`agent_consent::deputy_acts_under`, `CutSpec::deputy_consent`). An act with the end of the owner-binding in its past and no grant of a later owner concludes nothing; the edge stands across that end.
+- **D8.** In a public room a deputy's act counts only from an announced key (`seat::deputy_key_announced`, the one reading the door uses for a joiner).
+- **P3.** A member's node asked for a row it does not hold by an asker the roster seats says so: `public_rooms::Read::NotHeld`.
+
+The door, the relays and a dropped row (the eight answers of 01:58Z):
+
+- **A Commit's checks come in the text's order**: the group id, the suite, the tree, the sender, the leaf's door, the Adds. An external Commit was read
+  first and is now read at the sender's place. None is a refusal at a door: the row is admitted and the member does not apply it.
+- **A vouch stated for longer than 30 days** is `leaf_vouch_presentation_invalid` where the host hands `max_term`.
+- **A dropped row offered again is dropped for every row that goes whole**, not for file rows only, and is kept again after a reversal.
+- **Of one owner's relays, the one of lowest rank for the period stays** (`onion::owner_keeps`); the period is `unix_seconds / 3600`, and the rank
+  is the first eight bytes, big-endian, of SHA-256 over `onion::LAYER_DEAL_TAG`, the key id and the period. The owner's age removes nobody.
+
+The Constitution's answers of 2027-01-02 on the key plane, the mailbox, the relays, epoch keys, what a person owes and the door (CIRISKernel#240):
 
 - **K2.** The key plane is the key record, the occurrence and the revocation; an owner-binding and `identity:canonical_binding` are off it.
-- **K3.** A revocation moves unasked only to a peer that holds the key's record, a row the key signed, or a row that names it.
+- **K3.** A revocation moves unasked only to a peer that holds the key's record, a row the key signed, or a row that names it, where the host states what the peer holds; where that is `PeerHolds::Unknown` every revocation moves, as before.
 - **K5.** A row that moved brings its signer; a party it names does not join.
 - **M1.** Every always-on member-owned node the room's consent places holds the mailbox: no cap of two.
 - **M7.** The forwarders are named in the text's order: a direct link first, a consented contact, a serve seat as last resort.
