@@ -139,7 +139,7 @@ fn an_agent_is_a_moderators_deputy() {
                         cmp(got == want.b(), format!("{} stands in {}: crate {got}", a[1].s(), a[2].s()));
                     }
                     "roster" => {
-                        let got = q.roster(&room).contains(&a[1].s().to_string());
+                        let got = q.roster(&room).contains(a[1].s());
                         cmp(got == want.b(), format!("{} on the roster: crate {got}", a[1].s()));
                     }
                     "locked" => {

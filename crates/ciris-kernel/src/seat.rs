@@ -3135,10 +3135,7 @@ pub fn seat_key<R: SeatRow, S: CutSpec<R>>(
     if holds.contains(&signer) {
         return signer;
     }
-    act_signs_held(c, law, spec, act, &signer)
-        .into_iter()
-        .find(|k| holds.contains(k))
-        .unwrap_or(signer)
+    act_signs_held(c, law, spec, act, &signer).into_iter().find(|k| holds.contains(k)).unwrap_or(signer)
 }
 
 /// The withdrawal `r` is the lay-down, by the person of `key`, of a seat of theirs over `obj` that carries `moderate` (the duty or the member
@@ -14701,7 +14698,10 @@ pub(crate) fn deputy_act_counts<R: SeatRow, S: CutSpec<R>>(
     // the deputy's own key is not revoked by itself with the revocation in the act's past: a revoked key speaks for nobody (`seat.py` `rep_for_act`
     // reads the end of the key's record in the act's past; CC 2.4.1.1). The act of a key whose revocation states a moment it spares stands
     if p.rows().any(|e| {
-        e.key_revocation() == Some(r.signer()) && e.signer() == r.signer() && p.past(e.id(), r.id()) && !e.revocation_spares(r, true)
+        e.key_revocation() == Some(r.signer())
+            && e.signer() == r.signer()
+            && p.past(e.id(), r.id())
+            && !e.revocation_spares(r, true)
     }) {
         return false; // `deputy_key_revoked`
     }
