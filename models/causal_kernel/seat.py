@@ -6793,7 +6793,7 @@ def rep_of(P, k, member=False, room=None, near=None, named=None, seat=None, act=
     # itself stays nobody's. `named`: the author the row names (`author`, the wire's `iss`): a row that names somebody else than its signer signs as is kept and is nobody's
     # (KEY_IN_ROOM.md 2a, rule 1; MUTATION named_author_unread). By which lists that is read: lists_at_row
     if room is not None and (not member or "seated_key_own_seat" in MUT) and x != k and (
-            x is not None or (len(persons_named(P, k)) > 1 and not key_record_ended(P, k))) and machine_here(P, P_in if near is None else near, room, k): x = k
+            x is not None or (len(_named_anywhere(P, k)) > 1 and not key_record_ended(P, k))) and machine_here(P, P_in if near is None else near, room, k): x = k
     elif room is not None and not member:
         L, named = lists_at_row(P, P_in if near is None else near, k, named, act)
         if len(L) < len(P): x = _past_rep(L, k)
@@ -6846,6 +6846,11 @@ def founded_self(P, k):
     kinds = ("self",) if "voice_founder_unread" in MUT else SELF_KINDS
     return any(g["kind"] == "offer" and g.get("obj") == g["id"] and g["signer"] == k and kind_of(by, g["id"]) in kinds and in_this_place(g)
                for g in P)
+
+
+def _named_anywhere(P, k):
+    """persons_named over every list together (the reading the machine test below has always used: whether two persons' lists hold the key, wherever they are placed)."""
+    with in_place(ANY): return persons_named(P, k)
 
 
 def persons_named(P, k):
