@@ -4549,14 +4549,14 @@ plant 'an added key: the rows an end holds good (trusted_through) are unread' sr
 plant 'an added key: a term that has passed at the row'\''s instant is unread' src/seat/agent.rs '!(late(*dun) || late(bun))' 'true'
 plant 'an added key: a key added to two agents counts for the first' src/seat/agent.rs '    if here.len() > 1 {' '    if false {'
 plant 'an added key: an add that ended in the row'\''s own past counts' src/seat/agent.rs '.filter(|d| !s.ends(d).iter().any(|(e, _)| past.contains(e)))' '.filter(|_| true)'
-plant 'an added key: an eviction in the row'\''s own past is read as an end of a new add' src/seat/agent.rs '!self.under(e, d) => {' 'true => {'
+plant 'an added key: an eviction in the row'\''s own past is read as an end of a new add' src/seat/agent.rs '&& !self.under(e, d) =>' '&& true =>'
 plant 'an added key: a key is live though the caller'\''s instant has reached its term' src/seat/agent.rs 'if until.is_some_and(|u| now >= u) || bun.is_some_and(|u| now >= u) {' 'if false {'
 plant 'an added key: a key added to two agents is live' src/seat/agent.rs 'if ok.iter().map(|(_, a)| *a).collect::<BTreeSet<_>>().len() > 1 {' 'if false {'
-plant 'an added key: a key whose eviction is held is live' src/seat/agent.rs '|| !s.ends(d).is_empty() ||' '||'
+plant 'an added key: a key whose eviction is held is live' src/seat/agent.rs '|| !s.ends(d).is_empty()' '|| false'
 plant 'an added key: the first key is an agent'\''s key whatever ends it' src/seat/agent.rs 'if s.by_live_key(rid, a) {' 'if true {'
 plant 'an added key: its own statement over the class agent is no word of its kind' src/seat.rs 'return (a.class_agent && a.own).then(|| (a.key.clone(), false, true));' 'return None;'
-plant 'an added key: it reads as the agent in no voice' src/seat.rs 'if let Some(a) = self.added.get(k) {' 'if let Some(a) = self.added.get(k).filter(|_| false) {'
-plant 'an added key: the persons read no add among the rows' src/seat.rs 'if !keys && own.iter().chain(links).any(|q| q.agent_add().is_some()) {' 'if false {'
+plant 'an added key: it reads as the agent in no voice' src/seat.rs 'if let Some((a, term)) = self.added.get(k) {' 'if let Some((a, term)) = self.added.get(k).filter(|_| false) {'
+plant 'an added key: the persons read no add among the rows' src/seat.rs '&& (own.iter().chain(links).any(|q| q.agent_add().is_some())' '&& false && (own.iter().chain(links).any(|q| q.agent_add().is_some())'
 plant 'an added key: a conferred seat acceptance by it is not the agent own' src/seat.rs '|| (any_add && agent::signs_as_agent(law, &crows, k, ar)))' '|| false)'
 
 if [ "$n" -eq 1 ]; then
