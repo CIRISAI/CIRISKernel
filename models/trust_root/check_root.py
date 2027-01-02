@@ -1342,6 +1342,10 @@ CASES += [
 RDR = RD(anchor="b0", acks=("rc", "am"))
 AMDC2 = nxt("am2", "b0", H3 + ("h5",), ("h1", "h2"), charter=C3)                  # a second regime, no recovery
 AMDC3 = nxt("am", "b0", H3 + ("h4",), ("h1", "h2", "h3"), charter=C1)            # h3 signs the other successor
+SD = nxt("d", "am", H3 + ("h4",), ("h1", "h2"), version=2)                       # an act counted over am
+SD4 = nxt("d", "am", H3 + ("h4",), ("h1", "h2", "h4"), version=2)
+CUT = lambda act, t: RT.cut_t("cut_" + act, act, t)
+RCPT = lambda i, k, act: RT.receipt(i, k, (act,))
 ROT3 = nxt("rot", "b0", ("h1", "h2", "h3x"), ("h1", "h2", "h3"), charter=C1, rotates=("h3", "h3x"),
            recovery={"h1": "r:h1", "h2": "r:h2", "h3x": "r:h3x"})
 AMS3 = nxt("am", "b0", H3 + ("h4",), ("h1", "h2", "h3"))                          # the same under one charter
@@ -1456,6 +1460,50 @@ CASES += [
                   "Issue #65's sentence 'a halt under it does not take hold there' is the one to change",
      [B0, REC, AMD], (), (HALT("hr", "h3"),), RD(anchor="b0", acks=("rc", "am")),
      {"heads": ("am", "rc"), "halt": {"hr": (True, None)}}),
+    # -- a settled act counted over the bundle (CC 2.4.1.1 "or a settled act was counted over it"; CC 2.7.5 "settled once receipts are held
+    # from n - t + 1 of the n members at its head, where t can cut it"; the Constitution session's answers of 2027-01-01 on
+    # CIRISConstitution#338, follow-up 3). A settled act spares for EVERY reader. t is the host's fact (`cut_t`, ROOT_RECOVERY.md "Asked")
+    ("recovery2", "T1: d is counted over am (by h1 and h2, of the live h1 h2 h4: h3 revoked itself with no bound), n = 3 members at am, t = 3 "
+                  "so 2 - no: n - t + 1 = 1 receipt settles it; h4, who did not sign d, gives one: the act is settled, h3's statement on "
+                  "am stands for every reader, h3 voiced both successors and its recovery rc does not count: the reader is at d alone",
+     [B0, REC, AMS3, SD], (RV("h3"),), (CUT("d", 3), RCPT("p", "h4", "d")), RD(anchor="b0", acks=("rc", "am")),
+     {"heads": ("d",), "holders": {"h1", "h2", "h3", "h4"}}),
+    ("recovery2", "T2: the same with t = 2: n - t + 1 = 2 receipts are needed, one is held (n - t): not settled, nothing is spared, rc counts",
+     [B0, REC, AMS3, SD], (RV("h3"),), (CUT("d", 2), RCPT("p", "h4", "d")), RD(anchor="b0", acks=("rc", "am")),
+     {"heads": ("d", "rc"), "holders": {"h1", "h2", "h3b", "h4"}}),
+    ("recovery2", "T3: the only receipt is h3's, a holder who is itself ended (revoked with no bound): not a member, it gives none: not settled",
+     [B0, REC, AMS3, SD], (RV("h3"),), (CUT("d", 3), RCPT("p", "h3", "d")), RD(anchor="b0", acks=("rc", "am")),
+     {"heads": ("d", "rc"), "holders": {"h1", "h2", "h3b", "h4"}}),
+    ("recovery2", "T4: a receipt by d's own signer (h1) keeps nothing (CC 2.7.5, 2.7.3): with h1's alone, not settled",
+     [B0, REC, AMS3, SD], (RV("h3"),), (CUT("d", 3), RCPT("p", "h1", "d")), RD(anchor="b0", acks=("rc", "am")),
+     {"heads": ("d", "rc"), "holders": {"h1", "h2", "h3b", "h4"}}),
+    ("recovery2", "T5: no t stated for the act: nothing is settled (reads as before), rc counts",
+     [B0, REC, AMS3, SD], (RV("h3"),), (RCPT("p", "h4", "d"),), RD(anchor="b0", acks=("rc", "am")),
+     {"heads": ("d", "rc"), "holders": {"h1", "h2", "h3b", "h4"}}),
+    ("recovery2", "T6: the receipt is held before the revocation and the act (rows in any order): settled all the same, as in T1",
+     [SD, AMS3, REC, B0], (RV("h3"),), (RCPT("p", "h4", "d"), CUT("d", 3)), RD(anchor="b0", acks=("rc", "am")),
+     {"heads": ("d",), "holders": {"h1", "h2", "h3", "h4"}}),
+    ("recovery2", "T7: a revocation with a bound (b0) that voids h3's statement on am: d (by h1 h2 h4, of the four live holders) is settled "
+                  "by h3's receipt (a member: only a key revoked with no bound is out), n = 4, t = 4: the statement stands, rc does not count",
+     [B0, REC, AMS3, SD4], (RV("h3", bound="b0"),), (CUT("d", 4), RCPT("p", "h3", "d")), RD(anchor="b0", acks=("rc", "am")),
+     {"heads": ("d",), "holders": {"h1", "h2", "h3", "h4"}}),
+    ("recovery2", "T8: the same with t = 3: two receipts are needed, one is held: not settled, the bounded revocation voids the statement, rc counts",
+     [B0, REC, AMS3, SD4], (RV("h3", bound="b0"),), (CUT("d", 3), RCPT("p", "h3", "d")), RD(anchor="b0", acks=("rc", "am")),
+     {"heads": ("d", "rc"), "holders": {"h1", "h2", "h3b", "h4"}}),
+    ("recovery2", "T9: a reader's acknowledgement and a settled act together (T2's rows, t = 2, not settled; the reader acknowledged am): the "
+                  "acknowledgement spares alone, for this reader",
+     [B0, REC, AMS3, SD], (RV("h3", acknowledged_first=("am",)),), (CUT("d", 2), RCPT("p", "h4", "d")), RD(anchor="b0", acks=("rc", "am")),
+     {"heads": ("d",), "holders": {"h1", "h2", "h3", "h4"}}),
+    ("recovery2", "T10: and both (t = 3, settled; the reader acknowledged am): the same answer",
+     [B0, REC, AMS3, SD], (RV("h3", acknowledged_first=("am",)),), (CUT("d", 3), RCPT("p", "h4", "d")), RD(anchor="b0", acks=("rc", "am")),
+     {"heads": ("d",), "holders": {"h1", "h2", "h3", "h4"}}),
+    ("recovery2", "T11: the act is a grant g that names am (by h1 and h2, a strict majority of the live h1 h2 h4), settled by h4's receipt (n = 3, "
+                  "t = 3): the same as T1",
+     [B0, REC, AMS3], (RV("h3"),), (GR("g", "am", "uX", "room", ("h1", "h2")), CUT("g", 3), RCPT("p", "h4", "g")), RD(anchor="b0", acks=("rc", "am")),
+     {"heads": ("am",), "holders": {"h1", "h2", "h3", "h4"}}),
+    ("recovery2", "T12: the grant with t = 2: not settled, rc counts",
+     [B0, REC, AMS3], (RV("h3"),), (GR("g", "am", "uX", "room", ("h1", "h2")), CUT("g", 2), RCPT("p", "h4", "g")), RD(anchor="b0", acks=("rc", "am")),
+     {"heads": ("am", "rc"), "holders": {"h1", "h2", "h3b", "h4"}}),
 ]
 
 CASES = [(r, n, resign(bs), rv, gs, rd, w) for r, n, bs, rv, gs, rd, w in CASES]
@@ -1609,7 +1657,8 @@ PLANTS = ("rule5_unread", "rotation_first_only", "rotation_all_or_none", "bound_
           "rotation_is_removal", "fold_by_key", "rotation_outlives_removal", "rotation_shape_unread", "grant_count_by_key",
           "double_rotation_say", "double_signer_tips_unread", "double_signer_halt_by_key", "halt_at_fold",
           "double_rotation_consent_dropped", "subscope_unread", "subscope_widens",
-          "recovered_holder_unread", "revoked_statement_voiced", "revocation_past_unread", "rotation_keeps_key", "recovery_removes_rotator", "majority_recovery_unread", "acknowledged_first_unread", "held_first_spares", "spared_voice_base_unread")
+          "recovered_holder_unread", "revoked_statement_voiced", "revocation_past_unread", "rotation_keeps_key", "recovery_removes_rotator", "majority_recovery_unread", "acknowledged_first_unread", "held_first_spares", "spared_voice_base_unread",
+          "settled_act_unread", "settled_any_counted", "receipts_short_by_one", "receipt_of_ended_counted", "receipt_by_signer_counted")
 
 
 def answer(bs, rv, gs, rd, want):
@@ -1838,6 +1887,8 @@ def benc(b):
             "stmts": [[k, i] for k, i in b["stmts"]]}
 def genc(g):
     if g["kind"] == "ack": return {"id": g["id"], "kind": "ack", "head": g["head"], "names": list(g["names"])}
+    if g["kind"] == "receipt": return {"id": g["id"], "kind": "receipt", "signers": [g["signer"]], "acts": list(g["acts"]), "names": list(g["names"])}
+    if g["kind"] == "cut": return {"id": g["id"], "kind": "cut", "act": g["act"], "t": g["t"], "names": list(g["names"])}
     if g["kind"] == "halt": return {"id": g["id"], "kind": "halt", "signers": [g["signer"]], "names": list(g["names"])}
     if g["kind"] == "cosign": return {"id": g["id"], "kind": "cosign", "of": g["of"], "signers": [g["signer"]],
                                       "names": list(g["names"])}

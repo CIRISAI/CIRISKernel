@@ -19,6 +19,13 @@ impl fmt::Display for Tie {
     }
 }
 
+impl Tie {
+    /// The refusal's token: the crate's own word; the text has no token for a tie of extremes.
+    pub fn as_str(&self) -> &'static str {
+        "tie"
+    }
+}
+
 /// select: the elements that match a predicate. `kernel_lib.sel` with the pattern written as a predicate.
 pub fn sel<T, P>(rows: &[T], pat: P) -> Vec<&T>
 where

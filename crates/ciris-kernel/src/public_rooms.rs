@@ -18,6 +18,7 @@
 //! | who reads the content | [`reads`] |
 //! | is a record's declaration refused | [`declaration`] |
 //! | may a node serve a row of the room | [`serves`] |
+//! | what is a request for a row answered | [`ask_row`] |
 //! | may this asker read this row | [`may_read`] |
 //! | does a joiner's acceptance count | [`acceptance_counts`] |
 //! | which listings of a room are live | [`live_listings`] |
@@ -26,7 +27,7 @@
 //! | is an outsider's reply shown | [`reply_shown`] |
 //! | what is a viewer's link to a stream | [`viewer_link`] |
 //! | where is a holding claim placed, and does it count | [`holding`] |
-//! | may a person take a seat | [`public_seat`] |
+//! | may a person take a seat | [`crate::age::public_seat`] (it asks the band, and no other source names the age module) |
 //! | may a key publish a stream there | [`publisher_allowed`] |
 //! | does a leaving force a new key | [`leave_forces_rotation`] |
 //!
@@ -192,7 +193,7 @@ pub fn declaration(rec: &Version<'_>, founding: Option<&Version<'_>>) -> Declare
 /// Why a node does not serve a row of the room.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum NotServed {
-    /// The node's owner is not on the roster (`not_a_member_node`).
+    /// The node's owner is not on the roster (`public_room_not_a_member_node`): a refusal of the request, and of no row.
     NotAMembersNode,
 }
 
@@ -200,7 +201,7 @@ impl NotServed {
     /// The token.
     pub fn as_str(self) -> &'static str {
         match self {
-            NotServed::NotAMembersNode => "not_a_member_node",
+            NotServed::NotAMembersNode => "public_room_not_a_member_node",
         }
     }
 }
@@ -217,14 +218,18 @@ pub fn serves<K: Ord>(roster: &BTreeSet<K>, owner_of_node: Option<&K>, _held: bo
     }
 }
 
-/// Why a row is not read by an asker.
+/// Why a row is not read by an asker. Each is the answer to a REQUEST for a row, and none refuses a row.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum NotRead {
-    /// The row's placement is refused, waits or is undecided (`not_placed`).
+    /// A row of a room read by its roster, whose placement is refused, waits or is undecided (`not_placed`: the kernel's own word, as before).
     NotPlaced,
-    /// A row of a public room, asked of a node that is not a member's (`not_a_member_node`).
+    /// A public room's row that is not placed in the room, asked of a member's node (`public_room_row_not_placed`): a refusal of the request.
+    /// The node "gives the same answer for a row it does not hold" (CC 3.2), so it tells no stranger of a row placed elsewhere.
+    PublicRoomRowNotPlaced,
+    /// A request of a public room's rows, made of a node that is not a member's (`public_room_not_a_member_node`): a refusal of the request. "A node
+    /// outside the roster serves the room's rows to nobody" (CC 3.2).
     NotAMembersNode,
-    /// The asker is not in the row's audience (`not_audience`).
+    /// The asker is not in the row's audience, in a room read by its roster (`not_audience`: as before).
     NotAudience,
 }
 
@@ -233,7 +238,8 @@ impl NotRead {
     pub fn as_str(self) -> &'static str {
         match self {
             NotRead::NotPlaced => "not_placed",
-            NotRead::NotAMembersNode => "not_a_member_node",
+            NotRead::PublicRoomRowNotPlaced => "public_room_row_not_placed",
+            NotRead::NotAMembersNode => "public_room_not_a_member_node",
             NotRead::NotAudience => "not_audience",
         }
     }
@@ -267,13 +273,50 @@ pub struct Asker<'a, K> {
     pub person: &'a PersonsOf<'a, K>,
 }
 
-/// Whether `asker` may read `row` of the room, asked at a node `node_serves` says is (or is not) a member's ([`serves`]). `placed` is
-/// [`crate::audience::place`]'s answer for the row. The reference is `public_rooms.may_read`.
+/// The answer to a request for a row of the room, asked of a node `node_serves` says is (or is not) a member's ([`serves`]). `held` is the row the
+/// node holds and [`crate::audience::place`]'s answer for it, or `None` where the node holds no such row. The reference is `public_rooms.ask_row`.
 ///
-/// Every row placed in a public room is read by anyone who asks a member's node ("A non-member ... may read the content and the roster by
-/// asking a member's node", CC 3.2; "The only plaintext bodies at community scope are an authorized `infrastructure` community's and a
-/// `public` room's, decided by the community record", CC 4.4.3.4: the answer 8 of 2027-01-01). Any other row, and every row of a room read by
-/// its roster, is read by the keys of its audience, as before.
+/// Every row placed in a public room is read by anyone who asks a member's node ("A non-member ... may read the content and the roster by asking a
+/// member's node", CC 3.2; "The only plaintext bodies at community scope are an authorized `infrastructure` community's and a `public` room's, decided
+/// by the community record", CC 4.4.3.4: the answer 8 of 2027-01-01). Any other row, and every row of a room read by its roster, is read by the keys
+/// of its audience, as before.
+///
+/// In a public room a row that is unplaced, placed elsewhere, or not held, asked by one outside its audience, is answered one way by a member's node,
+/// [`NotRead::PublicRoomRowNotPlaced`], and one way by any other node, [`NotRead::NotAMembersNode`]: "a member's node gives the same answer for a row it
+/// does not hold", because "an answer that tells a held row from an unknown one tells a stranger of a row placed elsewhere" (CC 3.2). An asker in the
+/// audience of a row placed elsewhere reads it as before. A room read by its roster keeps its own words ([`NotRead::NotPlaced`], [`NotRead::NotAudience`]),
+/// and a row it does not hold is answered `not_audience`, as a row the asker is not in the audience of is.
+pub fn ask_row<R: AudienceRow>(
+    reading: Reading,
+    room: &R::Id,
+    held: Option<(&R, &Placed<R::Id, R::Key>)>,
+    asker: &Asker<'_, R::Key>,
+    node_serves: bool,
+) -> Read {
+    let public = reading == Reading::Anyone;
+    let stranger = || {
+        Read::No(match (public, node_serves) {
+            (false, _) => NotRead::NotAudience,
+            (true, true) => NotRead::PublicRoomRowNotPlaced,
+            (true, false) => NotRead::NotAMembersNode,
+        })
+    };
+    let Some((row, placed)) = held else { return stranger() };
+    let Placed::Placed(_, audience) = placed else {
+        return if public { stranger() } else { Read::No(NotRead::NotPlaced) };
+    };
+    if public && in_room(room, row, placed) {
+        return if node_serves { Read::OnAsk } else { Read::No(NotRead::NotAMembersNode) };
+    }
+    if receives(audience, asker.key, asker.person, asker.owner) {
+        Read::ByAudience
+    } else {
+        stranger()
+    }
+}
+
+/// Whether `asker` may read `row` of the room, asked at a node `node_serves` says is (or is not) a member's ([`serves`]): [`ask_row`] for a row the node
+/// holds. `placed` is [`crate::audience::place`]'s answer for the row. The reference is `public_rooms.may_read`.
 pub fn may_read<R: AudienceRow>(
     reading: Reading,
     room: &R::Id,
@@ -282,15 +325,7 @@ pub fn may_read<R: AudienceRow>(
     asker: &Asker<'_, R::Key>,
     node_serves: bool,
 ) -> Read {
-    let Placed::Placed(_, audience) = placed else { return Read::No(NotRead::NotPlaced) };
-    if reading == Reading::Anyone && in_room(room, row, placed) {
-        return if node_serves { Read::OnAsk } else { Read::No(NotRead::NotAMembersNode) };
-    }
-    if receives(audience, asker.key, asker.person, asker.owner) {
-        Read::ByAudience
-    } else {
-        Read::No(NotRead::NotAudience)
-    }
+    ask_row(reading, room, Some((row, placed)), asker, node_serves)
 }
 
 /// One node of a joiner's key, as the host reads it: the node's owner-binding, if it has one.
@@ -309,8 +344,9 @@ pub struct JoinerNode {
 pub enum Acceptance {
     /// It counts.
     Counts,
-    /// The key has no occurrence on a node with a live federation-scope owner-binding (`acceptance_not_counted`).
-    NotCounted,
+    /// The key has no occurrence on a node with a live federation-scope owner-binding (`membership_acceptance_unannounced`): the acceptance is NOT COUNTED.
+    /// The row is kept and is never refused ("A row is never refused for what another row says", CC 2.7.3); the widening that cites it concludes nothing.
+    Unannounced,
 }
 
 impl Acceptance {
@@ -318,7 +354,7 @@ impl Acceptance {
     pub fn as_str(self) -> &'static str {
         match self {
             Acceptance::Counts => "counts",
-            Acceptance::NotCounted => "acceptance_not_counted",
+            Acceptance::Unannounced => "membership_acceptance_unannounced",
         }
     }
 }
@@ -333,7 +369,7 @@ pub fn acceptance_counts(reading: Reading, nodes: &[JoinerNode]) -> Acceptance {
     if nodes.iter().any(|n| n.live && n.owner_binding && n.placed == Some(Placement::Commons)) {
         Acceptance::Counts
     } else {
-        Acceptance::NotCounted
+        Acceptance::Unannounced
     }
 }
 
@@ -486,40 +522,24 @@ pub fn holding(reading: Reading, holder_owner_on_roster: bool) -> Holding {
     }
 }
 
-/// An age entry of a person, as the asking node holds it.
+/// The answer to whether a person may take a seat in a public room ([`crate::age::public_seat`]).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct AgeEntry {
-    /// The entry states the band `adult`.
-    pub adult: bool,
-    /// The person made the entry by their own declaration (a witness's entry is the other kind).
-    pub own_declaration: bool,
+pub enum Seat {
+    /// The seat is open: the person's own node signs the acceptance.
+    Open,
+    /// The person's band does not read `adult`: the node signs no acceptance and reports `public_seat_band_not_adult` to that person's own surface
+    /// alone (CC 3.4.13). It is a REPORT, not a refusal of a row: "A signer that declines to sign makes no row, and nothing is refused" (CC 2.7.3). No
+    /// other node is told it.
+    BandNotAdult,
 }
 
-/// Why a person has no seat in a public room.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum NoSeat {
-    /// No `adult` entry of the person is on record (`public_seat_no_adult_entry`; the token is this crate's).
-    NoAdultEntry,
-}
-
-impl NoSeat {
-    /// The token.
-    pub fn as_str(self) -> &'static str {
+impl Seat {
+    /// The token of the report, or `None` where the seat is open.
+    pub fn token(self) -> Option<&'static str> {
         match self {
-            NoSeat::NoAdultEntry => "public_seat_no_adult_entry",
+            Seat::Open => None,
+            Seat::BandNotAdult => Some("public_seat_band_not_adult"),
         }
-    }
-}
-
-/// Whether a person may take a seat in the room: "No seat until an `adult` entry is on record, and their own declaration is enough" (the
-/// answer 3 of 2027-01-01). `own_entries` are the entries of the person that the asking node holds: it is answered on the asking node for its
-/// own person. A room read by its roster asks nothing here (the seat rules are [`crate::seat`]'s). How a guardian speaks for a ward with
-/// several guardians is not read. The reference is `public_rooms.public_seat`.
-pub fn public_seat(reading: Reading, own_entries: &[AgeEntry]) -> Result<(), NoSeat> {
-    if reading != Reading::Anyone || own_entries.iter().any(|e| e.adult) {
-        Ok(())
-    } else {
-        Err(NoSeat::NoAdultEntry)
     }
 }
 

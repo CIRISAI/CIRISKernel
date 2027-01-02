@@ -187,25 +187,20 @@ pub trait RouteRow {
         false
     }
     /// On an eviction whose conclusion the self roster's lane cannot tell yet: the row it waits on (that lane's
-    /// `Wait`). Read before [`RouteRow::concludes`]. `None` where the caller does not say.
-    fn waits(&self) -> Option<&Self::Id> {
-        None
-    }
+    /// `Wait`). Read before [`RouteRow::concludes`]. **Required** since 0.21.0, so an adapter cannot leave it
+    /// unsaid: an adapter that never presents an eviction (`Kind::Evicts`) has no removal of a device in its reading at all.
+    fn waits(&self) -> Option<&Self::Id>;
     /// On an eviction: it is of the genesis pair, its `identity_key_id` equal to its `occurrence_key_id` (CC 3.3.6.4:
     /// "the genesis key's eviction is an `identity_occurrence` revocation of the pair (fedID, fedID)"). Signed by
     /// another key and concluded, it is final for the bindings under the evicted genesis identity: it ends every
     /// binding of the key whose [`RouteRow::identity`] is the key or is not stated, those with it in their past
     /// included. A binding under another identity it ends by the ordinary rule (one with it in its past stands).
-    /// `false` where the caller does not say.
-    fn genesis_pair(&self) -> bool {
-        false
-    }
+    /// **Required** since 0.21.0.
+    fn genesis_pair(&self) -> bool;
     /// On a binding: the identity it is an occurrence of, its `identity_key_id`. Read only against a genesis pair's
-    /// eviction ([`RouteRow::genesis_pair`]): a binding under another identity is that roster's to end. `None` where
-    /// the caller does not say, read as the evicted genesis identity (fail closed).
-    fn identity(&self) -> Option<&Self::Key> {
-        None
-    }
+    /// eviction ([`RouteRow::genesis_pair`]): a binding under another identity is that roster's to end. `None` is read
+    /// as the evicted genesis identity (fail closed). **Required** since 0.21.0.
+    fn identity(&self) -> Option<&Self::Key>;
     /// On a binding or an owner-binding ([`Kind::OwnerBinding`]): its scope (`cohort_scope`) is `self`, the key's own
     /// roster. **Required**, so an adapter cannot leave it unsaid (a default would read a self-scoped binding as one that
     /// announces). Read only by [`ever_bound`]: a binding at scope `self` announces nothing; one at any other scope does.

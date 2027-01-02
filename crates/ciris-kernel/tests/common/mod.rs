@@ -1448,6 +1448,10 @@ pub struct ElectCut;
 impl CutSpec<TRow> for ElectCut {
     type Slot = J;
     type Say = J;
+    // the host's facts of a joiner's key (a public room's door): delegated as every method is, or a room read under this wrapper asks the door of nobody
+    fn joiner_nodes(&self, key: &String) -> Vec<ciris_kernel::public_rooms::JoinerNode> {
+        DictCut.joiner_nodes(key)
+    }
     fn landing_stands(
         &self,
         c: &ciris_kernel::layers::Concluded<'_, TRow>,
@@ -1739,6 +1743,12 @@ impl LeafVouchRow for TRow {
             self.target.as_ref()
         } else {
             None
+        }
+    }
+    fn vouch_suite(&self) -> Option<u64> {
+        match self.m.get("suite") {
+            Some(J::Int(i)) if self.kind == "leaf_vouch" => Some(*i as u64),
+            _ => None,
         }
     }
 }

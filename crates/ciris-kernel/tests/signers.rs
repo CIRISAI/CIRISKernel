@@ -3,7 +3,8 @@
 
 use crate::common;
 use ciris_kernel::signers::{
-    may_sign, reads, Answer, Refusal, SignerCell, SignerFacts, SignerRule, Via, Who, SIGNER_RULE,
+    location_door, may_sign, ownership_door, reads, score_door, Answer, Refusal, SignerCell, SignerFacts, SignerRule,
+    Via, Who, SIGNER_RULE,
 };
 use common::{fixture, report, J};
 use std::collections::BTreeSet;
@@ -128,4 +129,63 @@ fn signer_table_covers_every_family() {
     }
     let rules = SIGNER_RULE.iter().filter(|(_, c)| matches!(c, SignerCell::Rule(_))).count();
     assert!(rules > 0 && rules < SIGNER_RULE.len());
+}
+
+fn shape_word(r: Result<(), ciris_kernel::signers::ShapeRefusal>) -> Vec<String> {
+    match r {
+        Ok(()) => vec!["ok".to_string()],
+        Err(e) => vec!["refuse".to_string(), e.as_str().to_string()],
+    }
+}
+
+/// One row's shape by family (`location_door`, `score_door`, `ownership_door`) against `check_row_shape.py` (fixture `row_shape.json`).
+#[test]
+fn row_shape_replay() {
+    let fx = fixture("row_shape.json");
+    let (mut n, mut bad) = (0, 0);
+    assert_eq!(fx.at("bound").i() as u64, ciris_kernel::signers::LOCATION_PROOF_MAX_RESOLUTION);
+    for c in fx.at("location").arr() {
+        let name = |k: &str| c.at(k).opt_s();
+        let (a, i, s) = (name("author"), name("iss"), name("sub"));
+        let stated = if c.at("stated").is_null() { None } else { Some(c.at("stated").i() as u64) };
+        let got = shape_word(location_door(c.at("cell_id").s(), stated, a.as_ref(), i.as_ref(), s.as_ref()));
+        n += 1;
+        if got != c.at("want").strs() {
+            bad += 1;
+            eprintln!("{}: crate {got:?}, fixture {:?}", c.at("name").s(), c.at("want").strs());
+        }
+    }
+    for c in fx.at("score").arr() {
+        let fam = c.at("family").opt_s();
+        let got = shape_word(score_door(
+            fam.as_deref(),
+            c.at("is_score").b(),
+            &c.at("signers").strs(),
+            &c.at("subjects").strs(),
+            c.at("cites_grant").b(),
+        ));
+        n += 1;
+        if got != c.at("want").strs() {
+            bad += 1;
+            eprintln!("{}: crate {got:?}, fixture {:?}", c.at("name").s(), c.at("want").strs());
+        }
+    }
+    for c in fx.at("ownership").arr() {
+        let (fam, purpose, dim, scope) =
+            (c.at("family").opt_s(), c.at("purpose").opt_s(), c.at("dimension").opt_s(), c.at("cohort_scope").opt_s());
+        let got = shape_word(ownership_door(
+            fam.as_deref(),
+            c.at("row_type").s(),
+            purpose.as_deref(),
+            dim.as_deref(),
+            scope.as_deref(),
+        ));
+        n += 1;
+        if got != c.at("want").strs() {
+            bad += 1;
+            eprintln!("{}: crate {got:?}, fixture {:?}", c.at("name").s(), c.at("want").strs());
+        }
+    }
+    report("one row's shape by family (check_row_shape.py)", n, bad);
+    assert_eq!(bad, 0);
 }
