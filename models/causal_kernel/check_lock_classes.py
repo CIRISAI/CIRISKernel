@@ -31,9 +31,19 @@ def value(t, fam, label):
     return None
 
 
-def problems(lock_table):
+def phrases(t, fam):
+    """The phrases of a by_act family's cell: (label, value)."""
+    return [tuple(x.split("=")) for x in t[fam][2].split("; ")]
+
+
+def problems(lock_table, family=None):
+    family = ST.LOCK_FAMILY if family is None else family
     t, out = rows(), []
-    for cls, (fam, label) in ST.LOCK_FAMILY.items():
+    # every phrase of the cell of `window:{state}` is named by a class (the cell is the kernel's own, CC 4.5.13; the value each class says is asked below)
+    for label, v in phrases(t, "window:{state}"):
+        if not any(f == "window:{state}" and l and l in label for f, l in family.values()):
+            out.append("no class names the phrase %r of window:{state}" % label)
+    for cls, (fam, label) in family.items():
         v = value(t, fam, label)
         if v is None: out.append("%s: no label %r in %s" % (cls, label, fam)); continue
         if (v in ("free", "exempt")) != lock_table[cls][0]: out.append("%s: table says %s, model says %s" % (cls, v, lock_table[cls][0]))
@@ -47,6 +57,10 @@ def main():
         t = dict(ST.LOCK_TABLE); t[cls] = (not t[cls][0], t[cls][1])
         caught += bool(problems(t))
     bad += ["class %s turned and not caught" % c for c in ST.LOCK_FAMILY if not problems(dict(ST.LOCK_TABLE, **{c: (not ST.LOCK_TABLE[c][0], "")}))]
+    # a phrase of the cell that no class names is caught: the class of the end a seat's row states taken out of the family table
+    for cls in ("check_window", "seat_end_window", "fallback_window", "window_row", "other_window"):
+        fam = {c: v for c, v in ST.LOCK_FAMILY.items() if c != cls}
+        if not problems(ST.LOCK_TABLE, fam): bad.append("the phrase of %s taken out and not caught" % cls)
     for b in bad: print(b)
     print("RESULT: %s: %d classes against data/lock_table.tsv, %d of %d turned classes caught"
           % ("ok" if not bad else "%d problems" % len(bad), len(ST.LOCK_FAMILY), caught, len(ST.LOCK_FAMILY)))

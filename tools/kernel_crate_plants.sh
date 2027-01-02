@@ -3757,8 +3757,8 @@ plant "lock: any other window of the room concludes (lock_window_all_exempt)" sr
         may_conclude: false,' '        class: "other_window",
         may_conclude: true,'
 plant "lock: every window is stopped (lock_every_window_stopped)" src/window.rs '        && stopped_window(o, &|i: &R::Id| p.get(i), law)' '        && true'
-plant "lock: the election's ballot window and grace are stopped (lock_election_window_stopped)" src/seat/vote.rs '    if election || seat {' '    if seat {'
-plant "lock: the end a seat's row states is stopped (lock_seat_end_window_stopped)" src/seat/vote.rs '    if election || seat {' '    if election {'
+plant "lock: the election's ballot window and grace are stopped (lock_election_window_stopped)" src/seat/vote.rs '    if election {' '    if election && false {'
+plant "lock: the end a seat's row states is stopped (lock_seat_end_window_stopped)" src/seat/vote.rs '    } else if seat {' '    } else if seat && false {'
 
 # what a report is after a withhold (REPORTS.md): the plants of check_reports.py; tests/moderation.rs holds the crate to its cases
 plant "reports: an unvoted second report removes an item whose other report was voted on (r10_no_inherit)" src/moderation.rs 'filter(|&o| counted(o) && count_answers(k, o))' 'filter(|&o| counted(o) && count_answers(k, o) && k == o)'

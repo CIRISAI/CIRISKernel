@@ -3003,6 +3003,7 @@ LOCK_TABLE = {
     "window_row":      (True,  "a window:held or window:landed row of the election"),
     "fallback_window": (True,  "a window:held or window:landed row of the members' fallback on a report (CC 4.5.13: what the members' vote concludes takes effect)"),
     "check_window":    (True,  "a window:held or window:landed row of the members' check on a holder's act (answer 4: what the members' vote concludes takes effect)"),
+    "seat_end_window": (True,  "a window:held or window:landed row of the end a seat's row (or a deputy's edge) states (answer 5: it goes on)"),
     "other_window":    (False, "a window:held or window:landed row of default_content, default_standing, default_irreversible or community_invite (answer 5): stopped, and it does not land after the lock"),
     "resignation":     (True,  "a member's resignation (a lock traps nobody)"),
     "own_withdrawal":  (True,  "a person's withdrawal of their own row"),
@@ -3042,8 +3043,8 @@ LOCK_STOPPED_WINDOWS = ("default_content", "default_standing", "default_irrevers
 def window_class(r, by=None):
     """The class (LOCK_TABLE) of a `window:held` or `window:landed` row in a locked room. The Constitution session's answers of 2027-01-01 on
     CIRISConstitution#338 (5): exactly four windows are stopped, `default_content`, `default_standing`, `default_irreversible` and `community_invite`
-    (`other_window`); the others go on: the election's ballot window and a candidate's grace and the end a seat's row states or a deputy's edge states
-    (`window_row`), the members' fallback on a report (`fallback_window`) and the members' check on a holder's act (`check_window`, answer 4).
+    (`other_window`); the others go on: the election's ballot window and a candidate's grace (`window_row`), the end a seat's row states or a deputy's edge states
+    (`seat_end_window`, "the end a seat's row states" in the cell of `data/lock_table.tsv`), the members' fallback on a report (`fallback_window`) and the members' check on a holder's act (`check_window`, answer 4).
     MUTATIONS lock_window_all_exempt (every window row exempt), lock_fallback_stopped, lock_check_stopped, lock_election_window_stopped,
     lock_seat_end_window_stopped, lock_every_window_stopped (every window but the election's stopped: the reading of the table's cell)."""
     if "lock_window_all_exempt" in MUT: return "window_row"
@@ -3051,7 +3052,7 @@ def window_class(r, by=None):
         h = by.get(r.get("held")) if (by is not None and r["kind"] == "eland") else r
         if h is None: return "window_row" if r.get("eid") is not None else "other_window"
         if h.get("eid") is not None: return "other_window" if "lock_election_window_stopped" in MUT else "window_row"   # an election's window
-        if h.get("seat") is not None: return "other_window" if "lock_seat_end_window_stopped" in MUT else "window_row"  # a seat's or an edge's end
+        if h.get("seat") is not None: return "other_window" if "lock_seat_end_window_stopped" in MUT else "seat_end_window"  # a seat's or an edge's end
         return "other_window"
     o = window_opener(r, by)
     name = ((o or {}).get("window") or "").split("@")[0]
@@ -10687,7 +10688,8 @@ def lists_of(Q, members):
 LOCK_FAMILY = {
     "ballot": ("ballot:moderator", None), "decline": ("ballot:moderator_decline", None),
     "acceptance": ("ballot:moderator_acceptance", None), "window_row": ("window:{state}", "the ballot window and a candidate's grace"),
-    "fallback_window": ("window:{state}", "the members' fallback on a report"), "other_window": ("window:{state}", "any other window of the room"),
+    "fallback_window": ("window:{state}", "the members' fallback on a report"),
+    "check_window": ("window:{state}", "the members' check on a holder's act"), "seat_end_window": ("window:{state}", "the end a seat's row states"), "other_window": ("window:{state}", "any other window of the room"),
     "resignation": ("membership:{stage}", "resignation"), "own_withdrawal": ("membership:{stage}", "withdrawal of one's own row"),
     "admit": ("membership:{stage}", "proposal"), "admit_proposal": ("membership:{stage}", "proposal"), "admit_acceptance": ("membership:{stage}", "acceptance of an admission"),
     "report_vote": ("ballot:moderation_action", None), "keeps": ("membership:{stage}", "keeps"), "duty_confer": ("duty_seat:end", None), "duty_end": ("duty_seat:end", None),

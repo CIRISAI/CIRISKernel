@@ -576,6 +576,16 @@ pub const LOCK_CLASSES: &[LockClass] = &[
         family: Some(("window:{state}", Some("the members' fallback on a report"))),
     },
     LockClass {
+        class: "check_window",
+        may_conclude: true,
+        family: Some(("window:{state}", Some("the members' check on a holder's act"))),
+    },
+    LockClass {
+        class: "seat_end_window",
+        may_conclude: true,
+        family: Some(("window:{state}", Some("the end a seat's row states"))),
+    },
+    LockClass {
         class: "other_window",
         may_conclude: false,
         family: Some(("window:{state}", Some("any other window of the room"))),
@@ -758,7 +768,7 @@ fn window_room<'a, R: SeatRow + 'a>(p: &crate::layers::Past<'_, 'a, R>, r: &R) -
 }
 
 /// The class of a `window:held` or `window:landed` row presented as [`SeatKind::WindowHeld`] or [`SeatKind::WindowLanded`]: the election's ballot
-/// window and a candidate's grace (it names an election: [`SeatRow::election_id`], on a landing through its held row) are `window_row`, which
+/// window and a candidate's grace (it names an election: [`SeatRow::election_id`], on a landing through its held row) are `window_row`, and the end a seat's row (a deputy's edge) states is `seat_end_window`, which
 /// the lock lets conclude; any other window of the room is `other_window`, which it stops (CC 4.5.13, the cell `window:{state}` of
 /// `data/lock_table.tsv`). The members' fallback on a report is no such row here: its receipt and landing are window rows
 /// ([`crate::window::rule`]), which ask [`LOCK_CLASSES`] `other_window` themselves unless they are the fallback's. `seat.py` `window_class`.
@@ -773,8 +783,10 @@ fn window_class<'a, R: SeatRow + 'a>(r: &R, get: &dyn Fn(&R::Id) -> Option<&'a R
     } else {
         (r.election_id().is_some(), r.window_seat().is_some())
     };
-    if election || seat {
+    if election {
         "window_row"
+    } else if seat {
+        "seat_end_window"
     } else {
         "other_window"
     }
