@@ -51,6 +51,8 @@ near() {  # near <source file>: the test files that read it. They catch nearly e
     src/ops.rs|src/ranked.rs) echo lib_ops fast_paths ;;
     src/erasure_table.rs) echo erasure ;;
     src/blob.rs) echo blob file_bytes ;;
+    src/key_end.rs) echo key_end token_reasons ;;
+    src/accord_halt.rs) echo accord_halt token_reasons ;;
     src/suites.rs) echo root_suites ;;
     *) for t in "$root/crates/ciris-kernel/tests/$(basename "$1" .rs)"*.rs; do t="$(basename "$t" .rs)"; grep -qx "mod $t;" "$root"/crates/ciris-kernel/tests/*.rs && echo "$t"; done ;;
   esac

@@ -20,6 +20,15 @@ Total 167. The 38 `not_kernel` tokens moved to another layer in `refusal_judgmen
 - `not_kernel`: storage 26, verify 9, app 3
 - `text_unclear`: census 3, - 2, review 1, seat 1
 
+## Served by this lane (part 2)
+
+- `admission_halted`: `accord_halt::HaltState::admission_why`; `pauses` is one line of it.
+- `key_record_out_of_window`: `key_end::well_formed_why`; `well_formed` is one line of it. Two crate words beside it: `end_not_after_start`, `signature_missing`.
+
+Model: `models/causal_kernel/check_token_reasons.py`, scene `token_reasons.json`, test `tests/token_reasons.rs` (a mod of `tests/base.rs`), seven planted breaks in `tools/kernel_crate_plants.sh`.
+
+The other `decided` rows outside `seat.rs`, `mls.rs` and `moderation.rs` are renames (the crate serves the refusal under its own word, which cannot change without changing an existing answer) or need a public typed answer that does not exist yet (`session::Nothing` is private to the fold: serving `session_claim_out_of_window` and `session_renewal_mismatch` needs a public per-claim function, a design left in `needs`). Those in the three files are designs in `needs`.
+
 ## The ten largest groups of `to_build`
 
 Modules marked new have no EDGE_PATH line. Tokens are those of the table.
