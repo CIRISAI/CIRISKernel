@@ -348,7 +348,11 @@ case("A68", "(6) the resignation concurrent with the act: counts", MW([RES, qw()
 XM = FX.remove("xm", "p1", ("p2", "p3", "p4", "p5"), ("g",))
 case("A69", "(6) the room's count removes M, in the act's past: its seat is over, nothing", MW([XM, qw(names=("xm",), head=("xm",))]), NONE, "6")
 RVA = ST.R("rv", "revoke", "AG", ("rag",), key="AG")
-case("A70", "(6) the agent's key is revoked, the revocation in the act's past: nothing", MW([RVA, qw(names=("rv",))]), NONE, "6")
+case("A70", "(6) the agent's key is revoked, the revocation in the act's past: nothing",
+     MW([RVA, qw(names=("rv",))]), NONE + [("f", "a", F)], "6")
+RVH = ST.R("rvh", "revoke", "p1", ("g",), key="p1")
+case("A70h", "(6) for comparison, M's own key is revoked, the revocation in a lone act's past: the holder's act is out of force (the model concludes nothing for it, the crate concludes it and reads it out of force: ASKED 7)",
+     BASE + [RVH, act("quarantine:withhold", "a", signer="p1", edge_id=None, target="p4", names=("rvh",))], NONE + [("f", "a", F)], "6", skip_c=True)
 case("A71", "(6) the revocation concurrent with the act: counts", MW([RVA, qw()]), [("c", "a", T)], "6")
 case("A72", "(6) O withdraws the owner-binding of the agent, in the act's past: the edge stands, the act counts (ASKED 2)",
      MW([ST.withdraw("wb", "o9", "bAG", ("bAG",)), qw(names=("wb",))]), [("c", "a", T)], "6")
@@ -500,6 +504,42 @@ def consent_problems():
     for cid, name, got, want in consent_answers():
         if got != want: bad.append("%s %s: got %s, expected %s" % (cid, name, got, want))
     return bad
+
+
+CREATE_ONLY = ("voted",)          # asks the crate does not compute (the election's count of ballots): model only
+
+
+def fixture(with_refs):
+    """Each case: its rows, the host's facts of the key the door asks about (`nodes`), the model's answer to each ask the crate computes
+    (`asks`: [kind, args..., answer]) and the conclusion of every row (`c`). The crate replays them (tests/agent_deputy.rs)."""
+    import audience as AU
+    out = []
+    for cid, name, rows, asks, rule, kw in CASES:
+        refs = {}
+        facts = kw.get("facts")
+        nodes = {}
+        if facts is not None:
+            key, (ns, W) = facts
+            lst = []
+            for n in ns:
+                b = (W.get("bindings") or {}).get(n)
+                if b is None:
+                    continue
+                pl = AU.place(b, lambda room: (), CP._persons(W))
+                lst.append({"live": (W.get("owners") or {}).get(n) is not None, "binding": bool(AU.is_owner_binding(b)),
+                            "placed": pl[1] if pl[0] == "placed" else None})
+            nodes[key] = lst
+        got = run_case((cid, name, rows, asks, rule, kw))
+        with FX.planted(None), FX.flags(early="off"):
+            ST.JOINER_NODES.append(None if facts is None else (lambda k, f=facts: f[1] if k == f[0] else ((), {})))
+            try:
+                S = FX.world(rows)
+                c = {} if kw.get("skip_c") else {r["id"]: bool(S.C.get(r["id"])) for r in rows}
+            finally:
+                ST.JOINER_NODES.pop()
+        out.append({"id": cid, "name": name, "rule": rule, "rows": with_refs(rows, refs), "refs": refs, "nodes": nodes, "c": c,
+                    "asks": [list(a[:-1]) + [g] for a, g in zip(asks, got) if a[0] not in CREATE_ONLY and not (kw.get("skip_c") and a[0] == "c")]})
+    return {"source": "models/causal_kernel/check_agent_deputy.py", "cases": out}
 
 
 def main():

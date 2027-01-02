@@ -1213,6 +1213,15 @@ fn rule_with<R: WindowRow, S: CutSpec<R>>(
             Some(o) => o,
             None => &w.counted,
         };
+        // a deputy's act opens the window on the seat it hangs from (CC 4.5.4: "A deputy does every act a holder does alone, within the scope of its
+        // edge"): its signer holds no seat, so the opener's seat is asked of the act, as the seat rule asks it. `window.py` `rule`, MUTATION
+        // `deputy_opener_unread`
+        if w.opener.as_deref() == Some("moderate")
+            && r.under_edge().is_some()
+            && seat::deputy_act_counts(p, law, spec, r, &obj, r.head(), scope, None)
+        {
+            return Some(Ok(true));
+        }
         let (ms, none) = (members_in(&rows, &past, law, spec, &obj, r.head(), scope), BTreeSet::new());
         // any counted signer of the opener seated there opens it: who is presented as its signer changes nothing (G2)
         let any = proposers(r).iter().any(|k| k != r.signer() && ms.contains(k))
