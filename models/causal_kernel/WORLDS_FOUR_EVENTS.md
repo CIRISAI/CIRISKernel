@@ -23,3 +23,16 @@ past (sentences 1, 2, 4, 6), and a resignation of p1 (`p1r`) after an add to p1'
 second seating of one key in a past is for its owner; the model lets it conclude (KEY_IN_ROOM.md section 8, the note to sentence 8). The script prints each world in full.
 
 Read again with: `python3 -I -B models/causal_kernel/check_worlds.py 4 --part=0/4` (and 1 to 3), then take for each sentence the smallest world of the four parts.
+
+## The window and the report generators (four events)
+
+`check_worlds_votes.py 4` (9,428 worlds, 8 kinds of event, each read in 5 orders of arrival): sentences 1 to 8 hold. Sentence 9 fails: the removal of p1b that the
+landing has in its past, and the answer of p1b does not, takes the answer's voice: the decision reads `open` with the removal and `fallback` without it.
+Smallest world (four events, all three of the others beside each other): `land` after `rm`+`y1b`+`y2`; `rm`; `y1b`; `y2`. The hand cases of
+check_window_person.py have the removal beside the landing or after it, and the removal before the answer and named by it; none has it in the landing's past alone.
+Whether a voice is read at the answer's past (that file's head) or at the landing's past (PERSONS_AND_DEVICES.md R3b, "the row's past") is for the text's owner.
+Caught planted breaks: `link_ends_all_read`, `link_end_concurrent_read` (sentence 3), `ballot_withdrawal_unread`, `withdrawal_not_recounted` (sentence 8): 4 of 16.
+
+`check_worlds_reports.py 4` (31,950 world reads, 9 kinds of event, 3 starts): sentences 1 to 7 hold. Its planted breaks are run at up to three events:
+`r10_no_inherit`, `out_shows` (sentence 6): 2 of 21. The others change an answer and no comparison, so no sentence of the file is about them; the table of
+check_reports.py catches them.
