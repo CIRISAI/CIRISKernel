@@ -618,7 +618,7 @@ fn the_welcome_and_commit_door() {
     for case in fx.at("commit").arr() {
         let f = case.at("facts").arr();
         // the four facts of the first writing; the tree and the leaf's refusal are stated where the case has them
-        let tree = f.get(4).map_or(true, |b| b.b());
+        let tree = f.get(4).is_none_or(|b| b.b());
         let leaf = f.get(5).and_then(|l| l.opt_s()).map(|l| match l.as_str() {
             "leaf_vouch_presentation_invalid" => VouchRefusal::PresentationInvalid,
             "leaf_vouch_absent" => VouchRefusal::Absent,
