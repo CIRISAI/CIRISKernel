@@ -48,7 +48,7 @@ fn an_agent_with_several_keys_flat() {
             "no" => AgentCount::No,
             _ => AgentCount::Wait(w[1].s().to_string()),
         };
-        if let J::Arr(at) = case.at("live_at") {
+        if let Some(J::Arr(at)) = case.get("live_at") {
             let held: Vec<&TRow> = rows.iter().collect();
             for t in at {
                 let want: Vec<String> = t.arr()[1].strs();
