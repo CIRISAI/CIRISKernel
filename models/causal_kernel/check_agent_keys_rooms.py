@@ -187,6 +187,30 @@ def arrivals():
     return bad, n
 
 
+def stated(rows):
+    """A row's stated instant `at` is `asserted_at` to the crate (SeatRow::asserted)."""
+    return [dict(r, asserted_at=r["at"]) if r.get("at") is not None else r for r in rows]
+
+
+def fixture(with_refs):
+    """The room cases (a duty seat, an acceptance, a removal, a count) and the deputy cases, as the crate replays them (tests/agent_keys.rs): each case's rows, the
+    conclusion of every row (`c`) and the asks (`stands`: key, scope, answer; `f`: the act is in force)."""
+    assert not problems()
+    out = []
+    for name, rows, concl, stands in CASES:
+        got, st = ans(rows, concl, stands)
+        refs = {}
+        out.append({"name": name, "rows": stated(with_refs(rows, refs)), "refs": refs, "c": got,
+                    "asks": [["stands", k, sc, g] for (k, sc, _), g in zip(stands, st)]})
+    for name, rows, w in DEP:
+        refs = {}
+        with ST.holding_agent(rows):
+            S = CD.state(rows)
+            c = {r["id"]: bool(S.C.get(r["id"])) for r in rows}
+        out.append({"name": name, "rows": stated(with_refs(rows, refs)), "refs": refs, "c": c, "asks": [["f", "a", dans(rows)]]})
+    return {"source": "models/causal_kernel/check_agent_keys_rooms.py", "cases": out}
+
+
 SEAT_PLANTS = ("added_key_unread", "agent_keys_of_unread") + tuple(sorted(ST.AGENT_PLANTS - {"add_beside"}))         # add_word_unread and agent_person_unread are check_agent_keys_seat.py's
 RULE_PLANTS = ()
 

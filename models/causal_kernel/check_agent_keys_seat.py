@@ -93,6 +93,31 @@ def rep_cases():
     return bad
 
 
+def stated(rows):
+    """A row's stated instant `at` is `asserted_at` to the crate (SeatRow::asserted)."""
+    return [dict(r, asserted_at=r["at"]) if r.get("at") is not None else r for r in rows]
+
+
+def fixture(with_refs):
+    """Each case of check_agent_keys.py as seat.py's rows (after `seat.present`), with the row asked, whose it is (seat.agent_counts), and the keys that count as
+    agent `a` at it (seat.agent_keys_at_row); the crate replays them (tests/agent_keys.rs)."""
+    assert not problems() and not rep_cases()
+    out = []
+    both = [(n, r, w, None) for n, r, w, _ in C.CASES] + [(n, r, wt, wz) for n, r, wt, wz in C.TWO]
+    for name, rows, want, want_z in both:
+        P = S.present(seat_rows(rows))
+        for who, w in (("x", want), ("xz", want_z)):
+            if w is None or not any(r["id"] == who for r in rows): continue
+            by = {q["id"]: q for q in P}
+            got = S.agent_counts(P, by[who], M.person)
+            assert got == w, (name, who, got, w)
+            keys = sorted(S.agent_keys_at_row(P, "a", who, M.person))
+            refs = {}
+            out.append({"name": name + ("" if who == "x" else " (the rival's row)"), "rows": stated(with_refs(P, refs)), "refs": refs, "ask": who,
+                        "want": list(w), "keys": keys})
+    return {"source": "models/causal_kernel/check_agent_keys_seat.py", "cases": out}
+
+
 def main():
     bad = problems() + rep_cases()
     for b in bad[:20]: print("DIFF", b)

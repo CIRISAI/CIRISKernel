@@ -685,6 +685,47 @@ impl SeatRow for TRow {
     fn word(s: &'static str) -> String {
         s.into()
     }
+    // an agent's added keys (`AGENT_KEYS.md`): the model's `add`, `evict` and `revoke` rows
+    fn agent_add(&self) -> Option<ciris_kernel::seat::AgentAdd<'_, String, String>> {
+        if self.kind != "add" {
+            return None;
+        }
+        let s = |k: &str| match self.m.get(k) {
+            Some(J::Str(x)) => Some(x),
+            _ => None,
+        };
+        Some(ciris_kernel::seat::AgentAdd {
+            agent: s("agent")?,
+            key: s("key")?,
+            class_agent: self.fs("cls") == Some("agent"),
+            own: self.f("own").is_some_and(|x| x.b()),
+            binding: s("binding")?,
+            head: s("head"),
+            until: self.fi("until"),
+        })
+    }
+    fn agent_evict(&self) -> Option<ciris_kernel::seat::AgentEvict<'_, String, String>> {
+        if self.kind != "evict" {
+            return None;
+        }
+        let s = |k: &str| match self.m.get(k) {
+            Some(J::Str(x)) => Some(x),
+            _ => None,
+        };
+        Some(ciris_kernel::seat::AgentEvict { agent: s("agent")?, key: s("key")?, trusted_through: &self.trusted })
+    }
+    fn key_end_through(&self) -> Option<(&String, &[String])> {
+        match (self.kind.as_str(), self.m.get("key")) {
+            ("revoke", Some(J::Str(k))) => Some((k, &self.trusted)),
+            _ => None,
+        }
+    }
+    fn agent_cosigned(&self) -> bool {
+        self.f("cosigned").is_some_and(|x| x.b())
+    }
+    fn stated_until(&self) -> Option<i64> {
+        self.fi("until")
+    }
     fn seat_kind(&self) -> SeatKind {
         ROW_READS.with(|c| c.set(c.get() + 1));
         match self.kind.as_str() {

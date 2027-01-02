@@ -1,0 +1,122 @@
+//! An agent with several keys (`AGENT_KEYS.md`, K1 to K13), replayed from `models/causal_kernel/check_agent_keys_seat.py` and
+//! `check_agent_keys_rooms.py` (fixture `agent_keys.json`). Two parts. The flat cases ask the functions of `seat` over the rows held: whose a row of an added
+//! key is (`agent_counts`) and which keys count as the agent at it (`agent_keys_at_row`); each in three arrival orders of the rows. The room cases are read
+//! through the seat rule as an adopter does: an added key acts in a duty seat, accepts a conferred seat, removes another agent's key, signs in a count and is a
+//! deputy; each asks what a row concludes, whether a deputy's act is in force, and what a key holds.
+
+use crate::common;
+use ciris_kernel::layers::{conclude, kept};
+use ciris_kernel::seat::{self, agent_counts, agent_keys_at_row, seat_rule, AgentCount, Obj, SeatLaw, Seats};
+use ciris_kernel::window::{self, WindowSpec};
+use common::*;
+use std::collections::BTreeMap;
+
+fn person(k: &String) -> String {
+    // the model's devices: o2 is a device of o
+    if k == "o2" { "o".to_string() } else { k.clone() }
+}
+
+fn orders(rows: &[TRow]) -> Vec<Vec<TRow>> {
+    let mut out = vec![rows.to_vec(), rows.iter().rev().cloned().collect()];
+    let mut r = rows.to_vec();
+    let n = r.len() / 2;
+    r.rotate_left(n);
+    out.push(r);
+    out
+}
+
+#[test]
+fn an_agent_with_several_keys_flat() {
+    let fx = fixture("agent_keys.json");
+    let law: SeatLaw = seat_law(&fx);
+    let (mut cases, mut bad) = (0usize, 0usize);
+    for case in fx.at("flat").arr() {
+        let name = case.at("name").s().to_string();
+        let refs: BTreeMap<String, String> =
+            case.at("refs").obj().iter().map(|(k, v)| (k.clone(), v.s().to_string())).collect();
+        let rows = rows_with_refs(case.at("rows").arr(), &refs);
+        let ask = case.at("ask").s().to_string();
+        let w = case.at("want").arr();
+        let want: AgentCount<String, String> = match w[0].s() {
+            "agent" => AgentCount::Agent(w[1].s().to_string()),
+            "no" => AgentCount::No,
+            _ => AgentCount::Wait(w[1].s().to_string()),
+        };
+        let keys: Vec<String> = case.at("keys").strs();
+        for rs in orders(&rows) {
+            let held: Vec<&TRow> = rs.iter().collect();
+            let got = agent_counts(&law, &held, &ask, &person);
+            cases += 1;
+            if got != want {
+                bad += 1;
+                eprintln!("{name}: agent_counts {got:?}, model {want:?}");
+            }
+            let got: Vec<String> = agent_keys_at_row(&law, &held, &"a".to_string(), &ask, &person).into_iter().collect();
+            cases += 1;
+            if got != keys {
+                bad += 1;
+                eprintln!("{name}: agent_keys_at_row {got:?}, model {keys:?}");
+            }
+        }
+    }
+    report("an agent with several keys, flat (check_agent_keys_seat.py)", cases, bad);
+    assert!(cases >= 200);
+    assert_eq!(bad, 0);
+}
+
+#[test]
+fn an_added_key_acts_as_its_agent_in_a_room() {
+    let fx = fixture("agent_keys.json");
+    let mut law: SeatLaw = seat_law(&fx);
+    law.early_close = seat::EarlyClose::Off;
+    let windows = windows_of(fixture("seat.json").at("windows"));
+    let table = |w: &String| windows.get(w).cloned();
+    let _: Option<WindowSpec<i64>> = windows.get("moderation_overturn").cloned();
+    let room = Obj::Row("g".to_string());
+    let (mut cases, mut bad) = (0usize, 0usize);
+    for case in fx.at("rooms").arr() {
+        let name = case.at("name").s().to_string();
+        let refs: BTreeMap<String, String> =
+            case.at("refs").obj().iter().map(|(k, v)| (k.clone(), v.s().to_string())).collect();
+        let rows = rows_with_refs(case.at("rows").arr(), &refs);
+        for rs in orders(&rows) {
+            let spec = DictCut;
+            let c = conclude(
+                kept(&rs, |_| true),
+                |p| window::rule(p, &table, &law, &spec).unwrap_or_else(|| seat_rule(p, &law, &spec, &|_| true)),
+                None,
+            );
+            let mut cmp = |ok: bool, what: String| {
+                cases += 1;
+                if !ok {
+                    bad += 1;
+                    eprintln!("{name}: {what}");
+                }
+            };
+            for (id, want) in case.at("c").obj() {
+                let got = c.g.idx(id).is_some_and(|i| c.concluded(i));
+                cmp(got == want.b(), format!("row {id} concludes {got}, model {}", want.b()));
+            }
+            let q = Seats::new(&c, &law, &spec, None);
+            for a in case.at("asks").arr() {
+                let a = a.arr();
+                let want = a[a.len() - 1].b();
+                match a[0].s() {
+                    "f" => {
+                        let id = a[1].s().to_string();
+                        let got = c.g.idx(&id).is_some_and(|i| c.concluded(i)) && seat::act_in_force(&c, &law, &spec, &id, None);
+                        cmp(got == want, format!("{id} in force: crate {got}, model {want}"));
+                    }
+                    "stands" => {
+                        let got = q.stands(&a[1].s().to_string(), a[2].s(), &room, None);
+                        cmp(got == want, format!("{} stands in {}: crate {got}, model {want}", a[1].s(), a[2].s()));
+                    }
+                    k => panic!("an ask {k}"),
+                }
+            }
+        }
+    }
+    report("an added key acts as its agent in a room (check_agent_keys_rooms.py)", cases, bad);
+    assert!(cases >= 200);
+    assert_eq!(bad, 0);
+}

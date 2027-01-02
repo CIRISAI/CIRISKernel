@@ -53,6 +53,10 @@ use alloc::string::String;
 use alloc::vec::Vec;
 use core::cell::RefCell;
 
+mod agent;
+pub use agent::{
+    agent_counts, agent_first_live, agent_keys_at_row, agent_live, AgentAdd, AgentCount, AgentEvict,
+};
 mod vote;
 pub use vote::{
     election_counts, election_now, election_stands, election_view_stop, election_wiring, room_answer, room_locked_in,
@@ -317,6 +321,29 @@ pub trait SeatRow: Row {
     /// Read like it: the signature is the named person's voice where that person's list has the key, and no voice where it names somebody the key does not sign as. `None`
     /// (the default) says nothing, and the signature is read by the lists of keys alone, as before: then a key that two persons' lists hold is no voice.
     fn cosigner_author(&self, _k: &Self::Key) -> Option<&Self::Key> {
+        None
+    }
+    /// **An agent's added key** (from 0.21, `AGENT_KEYS.md` K1): on an `identity:occurrence` row that states the class `agent` over an agent's identity, the
+    /// facts of the add ([`AgentAdd`]). Default `None`: a host that states none reads an agent by its first key alone, as before.
+    fn agent_add(&self) -> Option<AgentAdd<'_, Self::Key, Self::Id>> {
+        None
+    }
+    /// On the owner's `identity:occurrence_revocation` of an added key: the facts of the eviction ([`AgentEvict`]). Default `None`.
+    fn agent_evict(&self) -> Option<AgentEvict<'_, Self::Key, Self::Id>> {
+        None
+    }
+    /// On a revocation of a key that names the rows it holds good (`trusted_through`): the key and those rows (`AGENT_KEYS.md` K5, the end of a first key or of an
+    /// added key). Default `None`.
+    fn key_end_through(&self) -> Option<(&Self::Key, &[Self::Id])> {
+        None
+    }
+    /// On an owner-binding: the agent's own statement (its cosignature) is on it. The agent as signer or among [`SeatRow::cosigners`] is read without this fact.
+    /// Default `false`: an add under a binding with no cosign of the agent waits.
+    fn agent_cosigned(&self) -> bool {
+        false
+    }
+    /// On an owner-binding: the instant it states for its own end (`delegation_valid_until`), read against the instant a row states. Default `None`.
+    fn stated_until(&self) -> Option<i64> {
         None
     }
     /// The keys an offer or unseat names.
@@ -6820,6 +6847,9 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
                 // the owner's signature on the seating is carried either way: the owner cosigns the conferral row, or
                 // the owner cosigns the agent's own acceptance of it; the binding in the signed row's past (a row that
                 // only cites the binding is no signature)
+                // (an acceptance by one of an agent's added keys is the agent's own where the add stands in its past: the one reading, `agent::agent_keys_at_row`)
+                let crows: Vec<&R> = c.cs().iter().map(|&i| g.row(i)).collect();
+                let any_add = crows.iter().any(|q| q.agent_add().is_some());
                 let bound = |oi: usize, k: &R::Key| {
                     let Some(ws) = owners.get(&Obj::Key(k.clone())) else { return false };
                     let one = ws.iter().all(|(w, _)| *w == ws[0].0);
@@ -6827,7 +6857,9 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
                     let carriers: Vec<usize> = core::iter::once(oi)
                         .chain(c.cs().iter().copied().filter(|&a| {
                             let ar = g.row(a);
-                            ar.seat_kind() == SeatKind::Accept && ar.signer() == k && ar.of() == Some(o.id())
+                            ar.seat_kind() == SeatKind::Accept
+                                && ar.of() == Some(o.id())
+                                && (ar.signer() == k || (any_add && agent::signs_as_agent(law, &crows, k, ar)))
                         }))
                         .collect();
                     // the duty is tied to the binding: the binding is in the CONFERRAL's own past (a new binding
@@ -9355,6 +9387,10 @@ pub(crate) fn registered_agents<'r, R: SeatRow + 'r>(
 /// key signed whose [`SeatRow::target_kind`] is a machine's, live or ended. Only a row the key itself signed is its word: a row another
 /// key signs over it is none. The reference is `seat.word_of`.
 pub fn word_of<R: SeatRow>(law: &SeatLaw, q: &R) -> Option<(R::Key, bool, bool)> {
+    // an added key's OWN statement over an occurrence of class `agent` that names it (`AGENT_KEYS.md` K3): its word that it is an agent's
+    if let Some(a) = q.agent_add() {
+        return (a.class_agent && a.own).then(|| (a.key.clone(), false, true));
+    }
     if q.seat_kind() != SeatKind::Offer {
         return None;
     }
@@ -12300,6 +12336,30 @@ impl<'r, R: SeatRow + 'r> Persons<'r, R> {
         keys: bool,
         kv: &dyn crate::key_end::KeyView<R::Id, R::Key>,
     ) -> PersonsCore<R> {
+        let mut core = Self::core_base(own, links, law, spec, keys, kv);
+        // an agent's added keys (`AGENT_KEYS.md`): with no add among the rows nothing is read (`SeatRow::agent_add` states none by default)
+        if !keys && own.iter().chain(links).any(|q| q.agent_add().is_some()) {
+            let all: Vec<&R> = own.iter().chain(links).copied().collect();
+            let past: BTreeSet<&R::Id> = own.iter().map(|q| q.id()).collect();
+            let adds: BTreeSet<R::Key> = all.iter().filter_map(|q| q.agent_add().map(|a| a.key.clone())).collect();
+            let person = |q: &R::Key| core.voice(q).unwrap_or_else(|| q.clone());
+            let added: BTreeMap<R::Key, R::Key> = adds
+                .into_iter()
+                .filter_map(|k| agent::agent_of_added(law, &all, &past, &k, &person).map(|a| (k, a)))
+                .collect();
+            core.added = added;
+        }
+        core
+    }
+
+    fn core_base<S: CutSpec<R>>(
+        own: &[&R],
+        links: &[&R],
+        law: &SeatLaw,
+        spec: &S,
+        keys: bool,
+        kv: &dyn crate::key_end::KeyView<R::Id, R::Key>,
+    ) -> PersonsCore<R> {
         let all: Vec<&R> = own.iter().chain(links).copied().collect();
         let rows: &[&R] = &all;
         let by: BTreeMap<&R::Id, &R> = rows.iter().map(|q| (q.id(), *q)).collect();
@@ -12334,6 +12394,7 @@ impl<'r, R: SeatRow + 'r> Persons<'r, R> {
             machines: BTreeSet::new(),
             founders: BTreeSet::new(),
             words: BTreeSet::new(),
+            added: BTreeMap::new(),
         };
         if keys || (!any_self && revoked.is_empty()) {
             return PersonsCore { revoked, ..none };
@@ -12358,7 +12419,7 @@ impl<'r, R: SeatRow + 'r> Persons<'r, R> {
             .collect();
         // a key whose every place on a list is a machine's is its own key: no voice and no key of the list's person (`KEY_KIND.md` 5c,
         // 5d; `rosters_read`). A word of a key that the row adding it does not have in its past changes nothing here
-        let core = PersonsCore { rosters, revoked, machines, founders, words: BTreeSet::new() };
+        let core = PersonsCore { rosters, revoked, machines, founders, words: BTreeSet::new(), added: BTreeMap::new() };
         // (a key's word that it is a machine's is asked for only where a person's list has the key, which is rare: [`PersonsCore::listed`])
         let said: Vec<(&R, R::Key)> = rows
             .iter()
@@ -16776,6 +16837,8 @@ struct PersonsCore<R: Row> {
     founders: BTreeSet<R::Key>,
     // the keys a person's list names that say of themselves that they are a machine's, by a row signed while no list had them ([`PersonsCore::listed`])
     words: BTreeSet<R::Key>,
+    // an agent's ADDED keys that read as the agent's identity over the row's own past (`AGENT_KEYS.md` K4; [`agent::agent_of_added`]): key to agent
+    added: BTreeMap<R::Key, R::Key>,
 }
 
 /// Whose key `k` is by what some rows say ([`PersonsCore::listed`]): the OTHER persons whose lists have it, and whether it has an IDENTITY OF ITS OWN: a first record that it signed
@@ -16817,6 +16880,10 @@ impl<R: Row> PersonsCore<R> {
     fn voice_by(&self, k: &R::Key, lists: Option<&BTreeSet<R::Key>>) -> Option<R::Key> {
         if self.revoked.contains(k) {
             return None;
+        }
+        // an agent's added key reads as the agent's identity over this row's own past (`AGENT_KEYS.md` K4; `seat._rep`)
+        if let Some(a) = self.added.get(k) {
+            return Some(a.clone());
         }
         // a machine's key is out before the map: never the voice of the person whose list names it, an agent's or a node's alike; it stays
         // its own key, which no count's base holds (CC 4.5.4: "in no count and in no base of any count"; CC 3.2: "Infrastructure does not vote")
