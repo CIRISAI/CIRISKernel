@@ -45,6 +45,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, HERE)
 import seat as ST  # noqa: E402
 ST.LAW_LOCK[0] = "not_read"      # the count of a keeps row is the subject here; the lock has its own checks (check_election.py)
+ST.LAW_ADULT[0] = "not_read"      # law.duty_adult: these worlds are about something else; the statement has its own check (check_duty_adult.py)
 
 CK = ST.CK
 T, F = True, False

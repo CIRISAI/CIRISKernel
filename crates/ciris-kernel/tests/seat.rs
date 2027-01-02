@@ -101,6 +101,7 @@ fn seat_scenarios() {
         }
         if let Some(l) = sc.get("law") {
             own.law.lock = if l.at("lock").s() == "not_read" { seat::LockLaw::NotRead } else { seat::LockLaw::AsText };
+            own.law.duty_adult = adult_of(l);
             own.law.early_close =
                 if l.at("early_close").s() == "off" { seat::EarlyClose::Off } else { seat::EarlyClose::On };
         }

@@ -28,6 +28,7 @@ sys.path.insert(0, HERE)
 import check_lone_acts as LA  # noqa: E402
 import one_chat as OC  # noqa: E402
 import seat as ST  # noqa: E402
+ST.LAW_ADULT[0] = "not_read"      # law.duty_adult: these worlds are about something else; the statement has its own check (check_duty_adult.py)
 
 CK = ST.CK
 RULE = LA.RULE

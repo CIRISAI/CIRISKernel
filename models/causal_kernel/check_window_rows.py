@@ -64,6 +64,7 @@ import window as WN  # noqa: E402
 
 CK, K = WN.CK, WN.K
 WN.ST.LAW_LOCK[0] = "not_read"      # law.lock: these worlds test the count of a window; the lock has its own checks (check_lock_windows.py)
+WN.ST.LAW_ADULT[0] = "not_read"      # law.duty_adult: these worlds are about something else; the statement has its own check (check_duty_adult.py)
 LEDGER = "CIRISConstitution#221"
 
 OPEN = (

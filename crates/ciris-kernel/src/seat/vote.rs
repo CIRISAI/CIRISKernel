@@ -484,6 +484,11 @@ pub struct RoomAnswer<I, K> {
     pub since: Option<LockSince<I>>,
     /// The election's id read at the heads; `None` where the room is no community there.
     pub election: Option<ElectionId<I, K>>,
+    /// THE ACCEPTANCES OWED (CC 4.5.4, "The holder's own statement"): for each conferral or election outcome that stands and whose person holder took no duty seat
+    /// because no acceptance of theirs states `adult` (`duty_acceptance_adult_unstated`): (the conferral or election row, the duty, the person who must sign). Empty
+    /// where nothing is owed (and under `law.duty_adult` not read). The host asks it to raise the request to the person (CIRISServer#1184). Read over every concluded
+    /// row of the reader (the seats a head-limited read would show are the host's own question: see `ADOPTING.md`); with heads, only the offers in their past are kept.
+    pub owed: Vec<(I, String, K)>,
 }
 
 /// Why a room's answer waits: the question names no head, or heads the reader does not hold or holds and has not concluded. A
@@ -533,7 +538,19 @@ pub fn room_answer<R: SeatRow + KeyEndRow, S: CutSpec<R>>(
     let election = ctx.election_id(&p, room);
     let in_room = election.is_some();
     let since = ctx.lock_since(&p, room);
-    Ok(RoomAnswer { locked: in_room.then(|| since.is_some()), since, election })
+    let owed = if in_room {
+        let seats = Seats::new(c, law, spec, None);
+        seats
+            .acceptances_owed(room)
+            .into_iter()
+            .filter(|(i, _, _)| {
+                c.g.idx(i).is_some_and(|x| hs.as_ref().is_none_or(|h| h.iter().any(|&y| y == x || c.g.in_past(x, y))))
+            })
+            .collect()
+    } else {
+        Vec::new()
+    };
+    Ok(RoomAnswer { locked: in_room.then(|| since.is_some()), since, election, owed })
 }
 
 /// An acceptance of the election: a counted offer under the ranked count.

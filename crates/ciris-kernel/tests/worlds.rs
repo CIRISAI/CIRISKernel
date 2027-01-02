@@ -99,6 +99,7 @@ fn every_small_room_reads_as_the_model_reads_it() {
     let seat = fixture("seat.json");
     let mut law = law_of(seat.at("law"));
     law.lock = LockLaw::NotRead; // who signs is under test, not the lock
+    law.duty_adult = ciris_kernel::seat::AdultLaw::NotRead; // about something else; check_duty_adult.py asks it
     let windows = windows_of(seat.at("windows"));
     let fx = fixture(&std::env::var("KERNEL_WORLDS").unwrap_or_else(|_| "worlds.json".into()));
     let (mut cases, mut bad) = (0usize, 0usize);

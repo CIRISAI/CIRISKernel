@@ -174,6 +174,18 @@ pub enum LockLaw {
     NotRead,
 }
 
+/// What `law.duty_adult` reads (CC 4.5.4, "The holder's own statement"): a person's acceptance of a conferred or elected duty seat states `adult`,
+/// or it takes no duty seat (`duty_acceptance_adult_unstated`). The default, and any setting a caller forgets, is [`AdultLaw::Asked`]. Only a check about
+/// something else states [`AdultLaw::NotRead`]. The reference is `seat.LAW_ADULT`.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum AdultLaw {
+    /// The statement is asked as the text has it.
+    #[default]
+    Asked,
+    /// It is not asked: a duty seat is taken by any acceptance (the worlds about something else).
+    NotRead,
+}
+
 /// What `law.early_close` reads (CC 4.5.13, as ruled): where the set holds, from every person of the electorate, one ballot that
 /// counts, the acceptance needs no landing of the ballot window. The default is [`EarlyClose::On`].
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -614,6 +626,12 @@ pub trait SeatRow: Row {
     fn merge(&self) -> bool {
         false
     }
+    /// On an acceptance row: the row states `adult` (CC 4.5.4, "The holder's own statement": a person's acceptance of a conferred or elected duty seat states their
+    /// own word that they are an adult, and no band). The host's fact; default false (not stated): under [`AdultLaw::Asked`] such an acceptance takes no duty seat,
+    /// `duty_acceptance_adult_unstated`. Read on an acceptance row, and on an election's acceptance offer (which is the acceptance). The reference is `seat.states_adult`.
+    fn states_adult(&self) -> bool {
+        false
+    }
     /// A roster merge's member seats ([`SeatRow::to`] is every key it seats in any scope).
     fn merge_members(&self) -> &[Self::Key] {
         &[]
@@ -997,6 +1015,8 @@ pub struct SeatLaw {
     pub lock: LockLaw,
     /// `law.early_close` (CC 4.5.13). Built by hand it must be stated; left out it is on ([`EarlyClose::default`]).
     pub early_close: EarlyClose,
+    /// `law.duty_adult` (CC 4.5.4). Built by hand it must be stated; left out it is asked ([`AdultLaw::default`]).
+    pub duty_adult: AdultLaw,
 }
 
 /// CC 3.1.3.2 "Decline, withdrawal, expiry": a proposal's `expires_at` is "at most 30 days" after its `asserted_at`.
@@ -5679,6 +5699,8 @@ pub struct Seats<'c, 'a, R: SeatRow, S: CutSpec<R>> {
     lone_tips: Vec<(usize, ObjOf<R>)>,
     common_memo: CommonMemo<R>,
     fold_memo: CommonMemo<R>,
+    /// The acceptances owed, read in the same pass as the seats ([`Seats::acceptances_owed`]): (the conferral or election row, the key, the duty).
+    owed: Vec<(R::Id, R::Key, String)>,
 }
 
 impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
@@ -6313,11 +6335,44 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
                     && g.idx(w.id()).is_some_and(|wi| g.in_past(wi, a) || (lone && g.concurrent(wi, a)))
             })
         };
-        let accepted = |oi: usize, o: &R, k: &R::Key, signed: bool| {
+        // THE HOLDER'S OWN STATEMENT (CC 4.5.4; `seat.Seats.needs_adult`): the seat offer `o` gives key `k` is a PERSON's conferred or elected duty seat, whose
+        // acceptance must state `adult`. Not a founding record, not a deputy's edge, not a machine's place (an agent's acceptance is its owner's), not a merge
+        let needs_adult = |o: &R, k: &R::Key| {
+            if law.duty_adult != AdultLaw::Asked
+                || o.seat_kind() != SeatKind::Offer
+                || o.merge()
+                || o.conf() == Some(Conf::Root)
+            {
+                return false;
+            }
+            if founds_itself(o) {
+                return false;
+            }
+            o.scope().is_some_and(|sc| duty_held(law, &by_get, o, sc.as_ref()))
+                && !deputy_edge(law, &by_get, o)
+                && !machine_place(
+                    law,
+                    &by_get,
+                    &|a: &R::Id, b: &R::Id| match (g.idx(a), g.idx(b)) {
+                        (Some(a), Some(b)) => g.in_past(a, b),
+                        _ => false,
+                    },
+                    o,
+                    k,
+                )
+        };
+        let accepted = |oi: usize, o: &R, k: &R::Key, signed: bool, asked: bool| {
             // a roster merge restates seats each key already took by its own consent on a named tip
             if o.merge() {
                 return true;
             }
+            let adult = asked && needs_adult(o, k);
+            // a person's duty seat takes the acceptance ROW that states `adult`: an election's own acceptance states it on itself, and a second signature on a
+            // conferral takes no seat (`duty_acceptance_adult_unstated`); the conferral stands meanwhile, and a later acceptance that states it seats the holder
+            if adult && signed && vote::is_election(law, o) {
+                return o.states_adult() && !own_void(oi, o, k);
+            }
+            let signed = signed && !adult;
             // a root grant's seat stands on the owner's acceptance of the grant (the offer's signer, read by
             // `root_seat`), not on the grantee's own: the grantee node consents by its owner's
             if signed || o.conf() == Some(Conf::Root) {
@@ -6353,7 +6408,12 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
                         && o.names().contains(ar.id())
                         && ar.scope() == o.scope()
                         && ar.obj().is_none_or(|x| Some(x) == o.obj()));
-                paired && !ended(ar, k) && cut.counts(a) && !own_void(a, o, k) && !offer_withdrawn_before(a, o)
+                paired
+                    && !ended(ar, k)
+                    && cut.counts(a)
+                    && !own_void(a, o, k)
+                    && !offer_withdrawn_before(a, o)
+                    && !(adult && !ar.states_adult())
             })
         };
         // a roster merge states the roster outright: a member or duty seat placed in its past that it does not state
@@ -6468,6 +6528,8 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
         };
         // keys and scopes are borrowed from the rows through the walk, and copied once into each live seat
         let mut base: Vec<BaseSeat<'a, R>> = Vec::new();
+        // the acceptances owed (`seat.Seats.acceptances_owed`): (offer, key, duty) of each seat whose person's acceptance states no `adult`
+        let mut owed: Vec<(usize, R::Key, String)> = Vec::new();
         // a concluded dissolution of a group ends every seat over it (it reads as the withdrawal of the group's record)
         // (one contested by rule 5, or carried out of force into this line's reading, ends nothing)
         let gone: Vec<ObjOf<R>> = cs
@@ -6519,7 +6581,10 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
                 if many { o.cosigners().iter().chain(core::iter::once(o.signer())).collect() } else { BTreeSet::new() };
             for k in o.to() {
                 let signed = if many { sig.contains(k) } else { signed_by(o, k) };
-                if !(accepted(oi, o, k, signed) || founded_node(o, k)) {
+                // the seat the acceptance takes; or, where only the statement is missing, the acceptance OWED (read below, the same pass)
+                let took = accepted(oi, o, k, signed, true) || founded_node(o, k);
+                let owes = !took && needs_adult(o, k) && accepted(oi, o, k, signed, false);
+                if !took && !owes {
                     continue;
                 }
                 for sc in scopes_of(o, k, signed) {
@@ -6535,7 +6600,11 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
                         && !o.obj().is_some_and(|ob| first_back(oi, &ob, k))
                         && !node_barred(o, k, sc)
                     {
-                        base.push((oi, k, sc));
+                        if took {
+                            base.push((oi, k, sc));
+                        } else if o.obj().is_some_and(|ob| law.is_duty(sc.s(), &declared(&by, &ob))) {
+                            owed.push((oi, k.clone(), sc.s().to_string()));
+                        }
                     }
                 }
             }
@@ -6832,7 +6901,24 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
             lone_tips,
             common_memo: RefCell::default(),
             fold_memo: RefCell::default(),
+            owed: owed.into_iter().map(|(oi, k, sc)| (g.row(oi).id().clone(), k, sc)).collect(),
         }
+    }
+
+    /// THE ACCEPTANCES OWED over room `obj` (CC 4.5.4, "The holder's own statement"; reference `seat.Seats.acceptances_owed`): for each conferral or election outcome
+    /// that stands and whose person holder took no duty seat, because no acceptance of theirs states `adult` (`duty_acceptance_adult_unstated`), (the conferral or
+    /// election row, the duty, the person who must sign), in order of row, duty and person. Empty where nothing is owed: a holder who accepted again, a conferral
+    /// withdrawn or ended, and a holder who left are not on it. Built by the seat rule's own pass, never a second reading of who holds what.
+    /// Always empty under [`AdultLaw::NotRead`].
+    pub fn acceptances_owed(&self, obj: &ObjOf<R>) -> Vec<(R::Id, String, R::Key)> {
+        let mut out: Vec<(R::Id, String, R::Key)> = self
+            .owed
+            .iter()
+            .filter(|(i, _, _)| self.by.get(i).is_some_and(|o| o.obj().as_ref() == Some(obj)))
+            .map(|(i, k, sc)| (i.clone(), sc.clone(), k.clone()))
+            .collect();
+        out.sort();
+        out
     }
 
     /// `o` is a founding record that reads as another (its family's genesis head) and is not that head.

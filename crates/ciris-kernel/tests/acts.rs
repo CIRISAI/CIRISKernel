@@ -309,6 +309,7 @@ fn no_table_binds_nothing() {
     let law = SeatLaw {
         lock: ciris_kernel::seat::LockLaw::NotRead,
         early_close: ciris_kernel::seat::EarlyClose::On,
+        duty_adult: ciris_kernel::seat::AdultLaw::NotRead,
         ..SeatLaw::default()
     };
     assert_eq!(policy_for(&law, Act::Admit, ScopeClass::Member, CommunityKind::Community), None);
@@ -327,6 +328,7 @@ fn a_confirmation_names_a_halt_on_its_own_object() {
     // the tables of seat.json's law, the lock and the early close STATED here (a count on a roster: the lock has its own tests)
     let mut law = common::law_of(fixture("seat.json").at("law"));
     law.lock = ciris_kernel::seat::LockLaw::NotRead;
+    law.duty_adult = ciris_kernel::seat::AdultLaw::NotRead; // about something else; check_duty_adult.py asks it
     law.early_close = ciris_kernel::seat::EarlyClose::On;
     let accord = r#"[-16, "11e387a44fc20668d913038925287bee84ecb229ed2af59ed61f914a87cf1092"]"#;
     let other = r#"[-16, "22e387a44fc20668d913038925287bee84ecb229ed2af59ed61f914a87cf1092"]"#;

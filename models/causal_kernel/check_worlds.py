@@ -70,6 +70,7 @@ import mls as M  # noqa: E402
 import window as WN  # noqa: E402
 CK = ST.CK
 ST.LAW_LOCK[0] = "not_read"      # law.lock: these worlds test who signs; the lock has its own checks
+ST.LAW_ADULT[0] = "not_read"      # law.duty_adult: these worlds are about something else; the statement has its own check (check_duty_adult.py)
 
 N_DEFAULT = 3
 EVENTS = ("ea", "en", "em", "res", "wdr", "xag", "lone", "lift", "p1r", "d1r", "eva", "adda")

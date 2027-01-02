@@ -26,6 +26,7 @@ import key_grant as KG  # noqa: E402
 import refused_peer as RP  # noqa: E402
 import roomkey as RK  # noqa: E402
 import seat as ST  # noqa: E402
+ST.LAW_ADULT[0] = "not_read"      # law.duty_adult: these worlds are about something else; the statement has its own check (check_duty_adult.py)
 
 def RULE(r, P, past):
     """The seat model's own conclusion for the seat rows (offers, evictions, acceptances: a binding one side stated concludes nothing); a

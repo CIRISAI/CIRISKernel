@@ -332,6 +332,18 @@ def group_lock(name):
     return "not_read" if any(stated_lock(m) == "not_read" for m in GROUP_CHECKS.get(name, ())) else "text"
 
 
+def group_adult(name):
+    """`law.duty_adult` a group is made under (CC 4.5.4, "The holder's own statement"): `not_read` where its check modules state `LAW_ADULT[0] = "not_read"` (worlds about something
+    else), else `asked`."""
+    import glob
+    def stated(m):
+        paths = glob.glob(os.path.join(ROOT, "models", "*", m + ".py"))
+        assert len(paths) == 1, "the check module %s is not found once under models/" % m
+        return 'LAW_ADULT[0] = "not_read"' in open(paths[0], encoding="utf-8").read()
+    mods = GROUP_CHECKS.get(name, ())
+    return "not_read" if not mods or any(stated(m) for m in mods) else "asked"
+
+
 JOBS = max([int(a.split("=", 1)[1]) for a in sys.argv if a.startswith("--jobs=")] or [1])
 RUNNING, TOOK, FAILED = {}, {}, []          # the files being made apart, by process; what each took; the ones whose maker failed
 
@@ -392,13 +404,16 @@ def made(name, make):
     lock = group_lock(name)
     _ST.LAW_LOCK.append(lock)
     _ST.LAW_EARLY.append("on")
+    adult = group_adult(name)
+    _ST.LAW_ADULT.append(adult)
     try:
         obj = make()
     finally:
+        _ST.LAW_ADULT.pop()
         _ST.LAW_EARLY.pop()
         _ST.LAW_LOCK.pop()
     if isinstance(obj, dict) and not name.startswith(".."):
-        obj = dict(obj, lock=lock, early_close="on")
+        obj = dict(obj, lock=lock, early_close="on", duty_adult=adult)
     return obj
 
 
@@ -689,14 +704,14 @@ def keeps_recorded():
     out = []
     for name, rows, lw, kid, want in keeps_scenarios():
         rows = ST.present(rows)
-        ST.LAW_LOCK.append(lw["lock"]); ST.LAW_EARLY.append(lw["early_close"])
+        ST.LAW_LOCK.append(lw["lock"]); ST.LAW_EARLY.append(lw["early_close"]); ST.LAW_ADULT.append(lw.get("duty_adult", "not_read"))
         try:
             ST.forget_memos()
             with ST.holding_all(rows):
                 S = CK.concluded(CK.kept(list(rows)), A.SEAT)
             out.append((name, bool(S.C[kid]), want))
         finally:
-            ST.LAW_LOCK.pop(); ST.LAW_EARLY.pop()
+            ST.LAW_LOCK.pop(); ST.LAW_EARLY.pop(); ST.LAW_ADULT.pop()
     return out
 
 
@@ -707,7 +722,8 @@ def seat_cases():
     def lawof(mod):
         """The law a check's worlds are read under: `not_read` where the module states it once at its top, else the text's."""
         src = inspect.getsource(mod)
-        return {"lock": "not_read" if "LAW_LOCK[0] = \"not_read\"" in src else "text", "early_close": "on"}
+        return {"lock": "not_read" if "LAW_LOCK[0] = \"not_read\"" in src else "text", "early_close": "on",
+                "duty_adult": "not_read" if "LAW_ADULT[0] = \"not_read\"" in src else "asked"}
     import attacks as A
     import seat as ST
     import window as WN
@@ -732,6 +748,7 @@ def seat_cases():
         rows = ST.present(rows)     # the rows the admission and owner rules need (seat.present)
         members = tuple((o, tuple(h), sc, tuple(sorted(w))) for o, h, sc, w in members)
         law = dict(law or cur["law"] or {"lock": "text", "early_close": "on"})
+        law.setdefault("duty_adult", "not_read")         # the worlds about something else; check_duty_adult.py's cases say `asked`
         if any(r.get("lockread") for r in rows): law["lock"] = "text"
         key = (name, table, closed, tuple(founders), tuple(in_force), json.dumps([row_enc(r) for r in rows], sort_keys=True),
                json.dumps(law, sort_keys=True), json.dumps(enc(facts), sort_keys=True))
@@ -858,6 +875,11 @@ def seat_cases():
     for _cid, _name, rows, asks, _rule, fl in SEC.CASES:
         record(FX.name_landings(rows), A.SEAT, [(k, sc, FX.OBJ) for k, sc, _ in asks if sc not in ("stands", "concludes")],
                law={"lock": "text", "early_close": fl.get("early", "off")}, facts={"election": True})
+    # a person's acceptance of a conferred or elected duty seat states `adult` (CC 4.5.4): check_duty_adult.py's cases, under the seat rule and `law.duty_adult` asked, each with
+    # the standing it asks for and the acceptances owed (`owed`: per room, the row, the duty, the person who must sign)
+    import check_duty_adult as DUA
+    for _cid, _name, rows, holds, _owed, _locked, lk in DUA.CASES:
+        record(rows, A.SEAT, [(k, sc, "g") for k, sc, _ in holds], law={"lock": lk, "early_close": "off", "duty_adult": "asked"}, facts={"election": True, "adult": True})
     # a deputy's act counts under the seat it hangs from (CC 4.5.4): check_deputy_act.py's cases, under the window rule
     import check_deputy_act as DAC
     cur["law"] = lawof(DAC)
@@ -964,7 +986,7 @@ def seat_cases():
     for i, (name, rows, asks, tab, rdrs, closed, founders, in_force, members, lw, fc) in enumerate(scen):
         check_rows(rows, problems, "scenario %d" % i)
         # the law the scenario is read under (`law.lock`, `law.early_close`); the crate replays each under the same law
-        ST.LAW_LOCK.append(lw["lock"]); ST.LAW_EARLY.append(lw["early_close"])
+        ST.LAW_LOCK.append(lw["lock"]); ST.LAW_EARLY.append(lw["early_close"]); ST.LAW_ADULT.append(lw["duty_adult"])
         with DS.table(tab):
             ST.forget_memos()
             with ST.holding_all(rows):      # a keeps row reads the end it cites whether or not it counts (check_keeps.py reads so too)
@@ -980,6 +1002,10 @@ def seat_cases():
                 nm = lambda x: refs.get(x, x)
                 e["lock_since"] = {o: (lambda v: None if v is None else [v[0]] + ([[nm(i) for i in v[1]]] if len(v) > 1 else []))(
                     ST.lock_since(list(S.Cs), pst, o)) for o in e["locked"]}
+                if fc.get("adult"):
+                    # the acceptances owed (CC 4.5.4, `Seats.acceptances_owed`): per room, (the conferral or election row, the duty, the person who must sign)
+                    Qo = ST.Seats(S)
+                    e["owed"] = {o: [[nm(i), sc, k] for i, sc, k in Qo.acceptances_owed(o)] for o in e["locked"]}
                 e["election_tips"] = {o: (lambda v: None if v is None else [nm(i) for i in v[2]])(ST.election_id(list(S.Cs), pst, o))
                                       for o in e["locked"]}
             if asks:
@@ -997,10 +1023,10 @@ def seat_cases():
                     got = sorted(CH.members_read(S, o, heads, sc))
                     assert got == list(want), ("members at", heads, sc, got, want)
                     e["members"].append([CH.ASKER, o, list(heads), sc, got])
-        ST.LAW_LOCK.pop(); ST.LAW_EARLY.pop()
+        ST.LAW_LOCK.pop(); ST.LAW_EARLY.pop(); ST.LAW_ADULT.pop()
         out.append(e)
     law = {"duties": list(ST.DUTIES), "holds": enc(ST.HOLDS), "confers": enc(ST.CONFERS), "ends": enc(ST.ENDS),
-           "lock": ST.LAW_LOCK[-1], "early_close": ST.LAW_EARLY[-1], "final": list(ST.FINAL), "roster_seats": list(ST.ROSTER_SEATS), "depth": ST.DEPTH, "removal_floor": ST.REMOVAL_FLOOR,
+           "lock": ST.LAW_LOCK[-1], "early_close": ST.LAW_EARLY[-1], "duty_adult": ST.LAW_ADULT[-1], "final": list(ST.FINAL), "roster_seats": list(ST.ROSTER_SEATS), "depth": ST.DEPTH, "removal_floor": ST.REMOVAL_FLOOR,
            "policy": {k: list(v) for k, v in ST.POLICY.items()},
            "acts": [[a, sc, kd, list(pol), ch] for a, sc, kd, pol, ch in ST.ACTS], "kinds": dict(ST.KINDS),
            "lock_classes": {k: [v[0], list(ST.LOCK_FAMILY[k]) if k in ST.LOCK_FAMILY else None] for k, v in sorted(ST.LOCK_TABLE.items())},
@@ -1144,7 +1170,7 @@ def table_cases():
                                "c": [S.C[r["id"]] for r in S.rows], "c_settled": [P.C[r["id"]] for r in P.rows],
                                "arrivals": arr, "d": enc(derived_of(P, ST, WN, CUT))})
     out["law"] = {"duties": list(ST.DUTIES), "holds": enc(ST.HOLDS), "confers": enc(ST.CONFERS), "ends": enc(ST.ENDS),
-                  "lock": ST.LAW_LOCK[-1], "early_close": ST.LAW_EARLY[-1], "final": list(ST.FINAL), "roster_seats": list(ST.ROSTER_SEATS), "depth": ST.DEPTH,
+                  "lock": ST.LAW_LOCK[-1], "early_close": ST.LAW_EARLY[-1], "duty_adult": ST.LAW_ADULT[-1], "final": list(ST.FINAL), "roster_seats": list(ST.ROSTER_SEATS), "depth": ST.DEPTH,
                   "policy": {k: list(v) for k, v in ST.POLICY.items()}}
     out["windows"] = windows_now(WN)
     return out
@@ -1255,7 +1281,7 @@ def key_view_cases():
         refs = {}
         cases.append(dict(c, rows=with_refs(c["rows"], refs), refs=refs, seat=seat_ids(c["rows"], set(c["seat"]))))
     law = {"duties": list(ST.DUTIES), "holds": enc(ST.HOLDS), "confers": enc(ST.CONFERS), "ends": enc(ST.ENDS),
-           "lock": ST.LAW_LOCK[-1], "early_close": ST.LAW_EARLY[-1], "final": list(ST.FINAL), "roster_seats": list(ST.ROSTER_SEATS), "depth": ST.DEPTH, "removal_floor": ST.REMOVAL_FLOOR,
+           "lock": ST.LAW_LOCK[-1], "early_close": ST.LAW_EARLY[-1], "duty_adult": ST.LAW_ADULT[-1], "final": list(ST.FINAL), "roster_seats": list(ST.ROSTER_SEATS), "depth": ST.DEPTH, "removal_floor": ST.REMOVAL_FLOOR,
            "policy": {k: list(v) for k, v in ST.POLICY.items()},
            "acts": [[a, sc, kd, list(pol), ch] for a, sc, kd, pol, ch in ST.ACTS], "kinds": dict(ST.KINDS),
            "lock_classes": {k: [v[0], list(ST.LOCK_FAMILY[k]) if k in ST.LOCK_FAMILY else None] for k, v in sorted(ST.LOCK_TABLE.items())},
@@ -1301,7 +1327,7 @@ def consent_cases():
         c["model_rows"] = with_refs(c["model_rows"], refs)
         c["refs"] = refs
     fx["law"] = {"duties": list(ST.DUTIES), "holds": enc(ST.HOLDS), "confers": enc(ST.CONFERS), "ends": enc(ST.ENDS),
-                 "lock": ST.LAW_LOCK[-1], "early_close": ST.LAW_EARLY[-1], "final": list(ST.FINAL), "roster_seats": list(ST.ROSTER_SEATS), "depth": ST.DEPTH,
+                 "lock": ST.LAW_LOCK[-1], "early_close": ST.LAW_EARLY[-1], "duty_adult": ST.LAW_ADULT[-1], "final": list(ST.FINAL), "roster_seats": list(ST.ROSTER_SEATS), "depth": ST.DEPTH,
                  "removal_floor": ST.REMOVAL_FLOOR, "policy": {k: list(v) for k, v in ST.POLICY.items()},
                  "acts": [[a, sc, kd, list(pol), ch] for a, sc, kd, pol, ch in ST.ACTS], "kinds": dict(ST.KINDS),
            "lock_classes": {k: [v[0], list(ST.LOCK_FAMILY[k]) if k in ST.LOCK_FAMILY else None] for k, v in sorted(ST.LOCK_TABLE.items())},
@@ -1330,7 +1356,7 @@ def election_close_cases():
                       "keys": keys is not None, "seating": sid,
                       "ask": [ask[0], ask[1], CC.OBJ], "reader": kw.get("reader"), "want": list(want)})
     law = {"duties": list(ST.DUTIES), "holds": enc(ST.HOLDS), "confers": enc(ST.CONFERS), "ends": enc(ST.ENDS),
-           "lock": ST.LAW_LOCK[-1], "early_close": ST.LAW_EARLY[-1], "final": list(ST.FINAL), "roster_seats": list(ST.ROSTER_SEATS), "depth": ST.DEPTH,
+           "lock": ST.LAW_LOCK[-1], "early_close": ST.LAW_EARLY[-1], "duty_adult": ST.LAW_ADULT[-1], "final": list(ST.FINAL), "roster_seats": list(ST.ROSTER_SEATS), "depth": ST.DEPTH,
            "removal_floor": ST.REMOVAL_FLOOR,
            "policy": {k: list(v) for k, v in ST.POLICY.items()},
            "acts": [[a, sc, kd, list(pol), ch] for a, sc, kd, pol, ch in ST.ACTS], "kinds": dict(ST.KINDS),
@@ -1378,7 +1404,7 @@ def seat_law_json():
     import seat as ST
     import window as WN
     law = {"duties": list(ST.DUTIES), "holds": enc(ST.HOLDS), "confers": enc(ST.CONFERS), "ends": enc(ST.ENDS),
-           "lock": ST.LAW_LOCK[-1], "early_close": ST.LAW_EARLY[-1], "final": list(ST.FINAL), "roster_seats": list(ST.ROSTER_SEATS), "depth": ST.DEPTH,
+           "lock": ST.LAW_LOCK[-1], "early_close": ST.LAW_EARLY[-1], "duty_adult": ST.LAW_ADULT[-1], "final": list(ST.FINAL), "roster_seats": list(ST.ROSTER_SEATS), "depth": ST.DEPTH,
            "removal_floor": ST.REMOVAL_FLOOR,
            "policy": {k: list(v) for k, v in ST.POLICY.items()},
            "acts": [[a, sc, kd, list(pol), ch] for a, sc, kd, pol, ch in ST.ACTS], "kinds": dict(ST.KINDS),
@@ -1526,7 +1552,7 @@ def key_person_cases():
         refs = {}
         counts.append({"name": name, "rows": with_refs(rows, refs), "refs": refs, "row": rid, "concludes": concludes})
     law = {"duties": list(ST.DUTIES), "holds": enc(ST.HOLDS), "confers": enc(ST.CONFERS), "ends": enc(ST.ENDS),
-           "lock": ST.LAW_LOCK[-1], "early_close": ST.LAW_EARLY[-1], "final": list(ST.FINAL), "roster_seats": list(ST.ROSTER_SEATS), "depth": ST.DEPTH,
+           "lock": ST.LAW_LOCK[-1], "early_close": ST.LAW_EARLY[-1], "duty_adult": ST.LAW_ADULT[-1], "final": list(ST.FINAL), "roster_seats": list(ST.ROSTER_SEATS), "depth": ST.DEPTH,
            "removal_floor": ST.REMOVAL_FLOOR,
            "policy": {k: list(v) for k, v in ST.POLICY.items()},
            "acts": [[a, sc, kd, list(pol), ch] for a, sc, kd, pol, ch in ST.ACTS], "kinds": dict(ST.KINDS),
@@ -1864,7 +1890,7 @@ def window_bound_cases():
     import check_policy_spec as PS
     with ST.binding(True):
         law = {"duties": list(ST.DUTIES), "holds": enc(ST.HOLDS), "confers": enc(ST.CONFERS), "ends": enc(ST.ENDS),
-               "lock": ST.LAW_LOCK[-1], "early_close": ST.LAW_EARLY[-1], "final": list(ST.FINAL), "roster_seats": list(ST.ROSTER_SEATS), "depth": ST.DEPTH,
+               "lock": ST.LAW_LOCK[-1], "early_close": ST.LAW_EARLY[-1], "duty_adult": ST.LAW_ADULT[-1], "final": list(ST.FINAL), "roster_seats": list(ST.ROSTER_SEATS), "depth": ST.DEPTH,
                "removal_floor": ST.REMOVAL_FLOOR, "policy": {k: list(v) for k, v in ST.POLICY.items()},
                "acts": [[a, sc, kd, list(pol), ch] for a, sc, kd, pol, ch in ST.ACTS], "kinds": dict(ST.KINDS),
            "lock_classes": {k: [v[0], list(ST.LOCK_FAMILY[k]) if k in ST.LOCK_FAMILY else None] for k, v in sorted(ST.LOCK_TABLE.items())},
@@ -2300,7 +2326,7 @@ def admission_cases():
     ADM.ST.LAW_LOCK.append("text")     # its rooms have a moderator and are read with the lock (the check reads it so, alone)
     try:
         adm = ADM.fixture(with_refs)
-        adm["lock"], adm["early_close"] = "text", "on"      # the lock the cases were made under: the replay reads the same
+        adm["lock"], adm["early_close"], adm["duty_adult"] = "text", "on", "not_read"      # the lock the cases were made under: the replay reads the same
         # a proposal's stated end (CC 3.1.3.2: "`expires_at` is REQUIRED on a proposal, after its `asserted_at` and at most 30
         # days later"): check_admission.py's expiry cases, in the same shapes (the model's instants are seconds: the replay's
         # law states one tick per second), and its states
@@ -2365,7 +2391,7 @@ def root_chain_cases():
                        "now": {"bundles": [CR.benc(b) for b in CR.resign(now[0])], "reader": CR.renc(now[1])},
                        "grants": [CR.genc(CD.GA)], "stands": [[k, sc, w] for (k, sc, _), w in zip(asks, got)]})
     return {"about": "check_delegation.py's root chains: the seat a root grant gives, and the onward gate read from the charter in force",
-            "cases": chains, "reread": reread, "lock": "text", "early_close": "on"}
+            "cases": chains, "reread": reread, "lock": "text", "early_close": "on", "duty_adult": "not_read"}
 
 
 def main():

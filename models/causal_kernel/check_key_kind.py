@@ -25,6 +25,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, HERE)
 import key_end as KE  # noqa: E402
 import seat as ST  # noqa: E402
+ST.LAW_ADULT[0] = "not_read"      # law.duty_adult: these worlds are about something else; the statement has its own check (check_duty_adult.py)
 
 CK = ST.CK
 RULE = lambda r, P, past: ST.seat_rule(r, P, past)

@@ -26,6 +26,7 @@ sys.path.insert(0, HERE)
 sys.dont_write_bytecode = True
 import attacks as A   # noqa: E402
 import seat as _SEAT; _SEAT.LAW_LOCK[0] = "not_read"   # law.lock: these worlds test the count; the lock has its own checks (check_election.py)  # noqa: E402,E702
+_SEAT.LAW_ADULT[0] = "not_read"      # law.duty_adult: these worlds are about something else; the statement has its own check (check_duty_adult.py)
 
 PROCS = 3
 EXPECTED = os.path.join(HERE, "attack_expected.tsv")

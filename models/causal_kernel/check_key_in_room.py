@@ -14,6 +14,7 @@ import seat as ST  # noqa: E402
 import window as WN  # noqa: E402
 CK = ST.CK
 ST.LAW_LOCK[0] = "not_read"      # law.lock: these worlds test who signs, over a roster's counts; the lock has its own checks
+ST.LAW_ADULT[0] = "not_read"      # law.duty_adult: these worlds are about something else; the statement has its own check (check_duty_adult.py)
 T, F = True, False
 SM1, AAG = CR.SM1, CR.AAG
 M1B = ST.offer("am1b", "m1", "m1b", "self", "Sm1", "group", ("aAG",), head=("aAG",), policy="self_roster_add", counted="self", cosigners=("m1b", "AG"))

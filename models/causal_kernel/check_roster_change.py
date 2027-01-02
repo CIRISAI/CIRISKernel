@@ -72,6 +72,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, HERE)
 import seat as ST  # noqa: E402
 ST.LAW_LOCK[0] = "not_read"      # law.lock: these worlds test the count on a roster; the lock has its own checks (check_election.py)
+ST.LAW_ADULT[0] = "not_read"      # law.duty_adult: these worlds are about something else; the statement has its own check (check_duty_adult.py)
 import window as WN  # noqa: E402
 import check_resignation as RS  # noqa: E402
 import check_roster_merge as RM  # noqa: E402
