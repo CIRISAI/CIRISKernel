@@ -3087,3 +3087,24 @@ no seat; a founding record is no acceptance and states nothing; a count reads th
 tables, and the name of the member and of the refusal come with the `rc26` text. `age::acceptance_takes_seat` is the question with its place held. A node whose person is barred (`bars_duty_seat`) signs no such acceptance.
 
 Three points stay open and are not decided here: which band a node other than the minor's own reads for a court order's table; the guardian's statement in a private room, where a roster seats voices; and, with several guardians, whose word a guardian needs to speak for the ward in a public room (`public_speech_ok` takes any one standing guardian).
+
+## A direct link, and a dialled node (`link`): what a host states and asks
+
+Rules page: `models/causal_kernel/DIRECT_LINK.md`; model `link.py`; scene file `tests/fixtures/link.json`. Each answer has two readings: a **wait** names the rows not yet held (ask again when they arrive), a **no** is final until a row about the same thing changes. Do not turn a wait into a no, or a no into a wait.
+
+**May this node show the peer its address, and may the link go direct** (Edge's `may_go_direct`, Persist's `may_show_address`).
+- Ask `link::may_show_address` for this end, and `link::may_go_direct(mine, theirs)` for the link. The link goes direct only where both ends say yes; the peer's end is the peer's node's answer, which you state (`None`: not stated, a wait).
+- State: the yes your person gave, if any (`YesGiven::Person` for a contact's acceptance or a room of two, `YesGiven::Room` for allowing a room's members by name; it is a fact on the person's devices, no row); whether the peer is a node of your own person (`seat::live_owner` with the persons reading); for a room yes, whether the peer's seat still stands; the contact reading (`contact_end::contact`); the refusal reading (`refused_peer`'s `Yes`).
+- A refusal is read first and ends the yes. A yes for a room ends with the peer's seat unless the two are contacts. Sharing a room is no yes (`copy::between`'s `SharedRoom` is a different question).
+- Do not read a yes from an owner-binding addressed to the peer or from a route row: the text says the yes is no row. Where you do today, that is a difference from the text (DIRECT_LINK.md, 2.2).
+
+**Does this node answer for this identity key** (A24): `link::answers_for`. State the four readings named in `AnswersFacts`. `CannotSay` concludes nothing (deliver nothing, say nothing); `Waits` names the rows; `No` is final.
+
+**Which room a room key is in** (A25): ask `audience::key_room_of_records` with the `room` of each held record of the key. `RecordNotHeld` is a wait for the record.
+
+**A dialled node** (A60, B40, B41).
+- Before the seal: `link::dial_before_seal` with the code's node key, the fact that the plain hello names it, and the key record and route row that crossed (None until they arrive). `Proceeds { keyed_to }`: key the link to that node and to no other. `Refused(r)`: close the link with `r.as_str()` (the text's token) and store nothing. `Waits`: hold until the handshake deadline; a wait never refuses.
+- After the seal, only where `link::owner_step(kind)` is true (a `user` code): `link::owner_rows` with the code's identity key and node key and the owner's key record and binding voices. `Admitted`, `Refused(r)` (a token) or `Waits`.
+- The number of rows a stranger may hand in is yours (your resource limit); the text gives none. A full bucket puts a row back and refuses no one.
+
+**Which rows a stranger needs to admit a route row** (F38): `link::admission_set` with the route row in force (`route::in_force`), the held rows (what each names and who signed it), the key records of each key, and the set the receiver holds. `Admission::Set { order, lacks }`: send `order`; a set with lacks is not whole, so wait. `Cyclic` is final. The size bound is yours: over it, refuse the whole set and never truncate.

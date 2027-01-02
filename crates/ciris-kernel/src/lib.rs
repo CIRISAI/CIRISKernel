@@ -120,6 +120,7 @@ pub mod key_end;
 pub mod key_grant;
 pub mod layers;
 pub mod line;
+pub mod link;
 pub mod location;
 pub mod manifest;
 pub mod mesh_config;
