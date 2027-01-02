@@ -6789,7 +6789,7 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
                         if took {
                             base.push((oi, k, sc));
                         } else if o.obj().is_some_and(|ob| law.is_duty(sc.s(), &declared(&by, &ob))) {
-                            owed.push((oi, k.clone(), sc.s().to_string()));
+                            owed.push((oi, k.clone(), String::from(sc.s())));
                         }
                     }
                 }
