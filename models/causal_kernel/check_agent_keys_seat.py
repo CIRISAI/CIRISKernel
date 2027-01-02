@@ -10,7 +10,7 @@ import check_agent_keys as C  # noqa: E402
 import agent_keys as M  # noqa: E402
 import seat as S  # noqa: E402
 
-PLANTS = ("add_word_unread", "added_key_unread", "agent_person_unread", "agent_live_now_unread")
+PLANTS = ("add_word_unread", "added_key_unread", "agent_person_unread", "agent_live_now_unread", "agent_first_kept")
 
 
 def seat_rows(rows):
@@ -48,9 +48,13 @@ def problems():
     for name, rows, want in both:
         got = asked(rows)
         if got != want: bad.append((name, "seat.agent_counts", got, want))
-        if any(r["id"] == "x" for r in rows) and any(r["kind"] == "x" and r["id"] == "x" for r in rows):
-            got = "k" in keys_at(rows) if not any(r["id"] == "xz" for r in rows) else None
-            if got is not None and got != (want == C.A): bad.append((name, "seat.agent_keys_at_row", got, want == C.A))
+        if any(r["id"] == "x" for r in rows) and any(r["kind"] == "x" and r["id"] == "x" for r in rows) and not any(r["id"] == "xz" for r in rows):
+            # the whole set: the first key where no end of it stands against the row, and the added key where the row counts
+            held = M.Held(rows)
+            first = all(M.reaches(held, e, "x") for e in M.revocations(held, "a"))
+            want_keys = ({"a"} if first else set()) | ({"k"} if want == C.A else set())
+            got = set(keys_at(rows))
+            if got != want_keys: bad.append((name, "seat.agent_keys_at_row", sorted(got), sorted(want_keys)))
     for name, rows, want, live in [(n, r, w, l) for n, r, w, l in C.CASES]:
         P = seat_rows(rows)
         person = (lambda k: k) if "agent_person_unread" in S.MUT else M.person

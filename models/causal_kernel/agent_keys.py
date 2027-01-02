@@ -93,7 +93,7 @@ def add_word(S, d):
     b = S.by.get(d["binding"])
     if b is None: return ("wait", d["binding"])
     if b["kind"] != "bind" or b["agent"] != d["agent"]: return "no"
-    if not S.under(b["id"], d["id"]): return "no"
+    if not S.under(b["id"], d["id"]) and "binding_past_unread" not in MUT: return "no"
     if person(d["by"]) != person(b["owner"]) and "any_author" not in MUT: return "no"
     if not b.get("cosign"): return ("wait", b["id"])
     if d.get("head") not in S.by: return ("wait", d.get("head"))
@@ -101,17 +101,17 @@ def add_word(S, d):
     if agent_word(S, d["agent"]) != "agent":
         need = S.past(d["id"])[1]
         return ("wait", need) if need else "no"
-    if not stands_in(S, b, d["id"]): return "no"
+    if not stands_in(S, b, d["id"]): return "no"       # (no break is planted here: an end of the binding in the add's past is also read by `counts` and `live`)
     if "two_owners_unread" not in MUT:
         for c in S.of("bind", agent=d["agent"]):
             if c.get("cosign") and person(c["owner"]) != person(b["owner"]) and stands_in(S, c, d["id"]): return "no"
-    return "yes" if by_live_key(S, d, d["by"]) else "no"
+    return "yes" if by_live_key(S, d, d["by"]) or "add_signer_end_unread" in MUT else "no"
 
 
 def evicts(S, d):
     """The evictions of the key d adds that end d: the owner's, and not one d has in its past (a new add after it: K6)."""
     b = S.by[d["binding"]]
-    return [e for e in S.of("evict", agent=d["agent"], key=d["key"]) if person(e["by"]) == person(b["owner"]) and not S.under(e["id"], d["id"])]
+    return [e for e in S.of("evict", agent=d["agent"], key=d["key"]) if person(e["by"]) == person(b["owner"]) and (not S.under(e["id"], d["id"]) or "evict_past_unread" in MUT)]
 
 
 def ends(S, d):
@@ -138,7 +138,7 @@ def counts(S, x):
         if w == "yes": adds.setdefault(d["agent"], []).append(d)
         elif w != "no": wait = wait or w
     # an add that ended in the row's own past is not counted (K8)
-    standing = {a: [d for d in ds if not any(S.under(e["id"], x["id"]) for e in ends(S, d))] for a, ds in adds.items()}
+    standing = {a: [d for d in ds if "standing_unread" in MUT or not any(S.under(e["id"], x["id"]) for e in ends(S, d))] for a, ds in adds.items()}
     here = [a for a in standing if standing[a]]
     if len(here) > 1 and "two_agents_unread" not in MUT: return ("no",)
     for a in sorted(here):
@@ -154,10 +154,10 @@ def live(S, k, now=0):
     for d in S.of("add", key=k):
         if add_word(S, d) != "yes": continue
         b = S.by[d["binding"]]
-        if not bind_ok(S, b) or ends(S, d) or revocations(S, k): continue
+        if not bind_ok(S, b) or (ends(S, d) and "live_ends_unread" not in MUT) or revocations(S, k): continue
         if any(r.get("until") is not None and now >= r["until"] for r in (d, b)): continue
         ok.append(d)
-    if len({d["agent"] for d in ok}) > 1: return ()
+    if len({d["agent"] for d in ok}) > 1 and "live_two_agents_unread" not in MUT: return ()
     return tuple(sorted(d["id"] for d in ok if not any(S.under(d["id"], e["id"]) for e in ok if e["agent"] == d["agent"])))
 
 

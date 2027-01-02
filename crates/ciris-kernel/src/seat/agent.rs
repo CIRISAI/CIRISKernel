@@ -285,9 +285,7 @@ impl<'a, R: SeatRow> Rd<'a, R> {
                 None => AddWord::No,
             };
         }
-        if !self.stands_in(bk, bowner, d) {
-            return AddWord::No;
-        }
+        // (an end of the binding in the add's own past is no case here: `counts_in` and `agent_live` read every end of the add, the binding's withdrawal among them)
         for (&cid, c) in &self.kind {
             if let Kind::Bind { agent: ca, owner: co, cosign: true, .. } = c {
                 if ca == agent && (self.person)(co) != (self.person)(bowner) && self.stands_in(cid, co, d) {

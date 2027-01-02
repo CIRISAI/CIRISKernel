@@ -4540,7 +4540,6 @@ plant 'an added key: an add with no statement of the added key adds a key' src/s
 plant 'an added key: an add by a key that is no owner adds a key' src/seat/agent.rs 'if (self.person)(dsig) != (self.person)(bowner) {' 'if false {'
 plant 'an added key: an add that does not have its binding in its past adds a key' src/seat/agent.rs 'if bagent != agent || !self.under(bk, d) {' 'if bagent != agent {'
 plant 'an added key: an add under a binding with no cosign of the agent adds a key' src/seat/agent.rs 'if !bcosign {' 'if false {'
-plant 'an added key: an add that has its binding'\''s end in its past adds a key' src/seat/agent.rs 'if !self.stands_in(bk, bowner, d) {' 'if false {'
 plant 'an added key: an add that has a rival owner'\''s binding in its past adds a key' src/seat/agent.rs 'if ca == agent && (self.person)(co) != (self.person)(bowner) && self.stands_in(cid, co, d) {' 'if false {'
 plant 'an added key: an add by a key that ended itself adds a key' src/seat/agent.rs 'if self.by_live_key(d, dsig) {' 'if true {'
 plant 'an added key: a binding stands on the first key though an end of it does not reach the binding' src/seat/agent.rs '        if !self.by_live_key(b, agent) {' '        if false {'

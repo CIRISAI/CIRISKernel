@@ -37,6 +37,7 @@ CASES = [
     ("no statement by the added key", [RA, T, add("d", "o", "t", own=False), x("x", "d")], NO, ()),
     ("the binding lacks the agent's cosign: waits", [RA, bind("t", "o", cosign=False), D, x("x", "d")], W("t"), ()),
     ("the binding is not held: waits", [RA, D, x("x", "d")], W("t"), ()),
+    ("the binding is held, lacks the agent's cosign, and the add does not name it: no wait", [RA, bind("t", "o", cosign=False), R("d", "add", "o", ("ra",), agent="a", key="k", cls="agent", own=True, binding="t", head="ra"), x("x", "d")], NO, ()),
     ("the add is not held: waits", [RA, T, x("x", "d")], W("d"), ()),
     ("the identity's own word is node alone", [rec(says="node"), bind("t", "o", leaf="node"), D, x("x", "d")], NO, ()),
     # K5: the first key's end
@@ -128,7 +129,8 @@ def problems():
 
 
 PLANTS = ("tt_unread", "first_key_end_unread", "class_unread", "statement_unread", "any_author", "two_owners_unread", "ends_in_past_only",
-          "terms_unread", "add_beside", "two_agents_unread")
+          "terms_unread", "add_beside", "two_agents_unread", "binding_past_unread", "add_signer_end_unread", "evict_past_unread",
+          "standing_unread", "live_ends_unread", "live_two_agents_unread")
 
 
 def main():

@@ -2139,7 +2139,7 @@ def agent_keys_at_row(P, a, rid, person=None):
         if rid not in S.by: return None
         r0 = S.by[rid]
         try:
-            if AK.by_live_key(S, r0, a): out.add(a)
+            if AK.by_live_key(S, r0, a) or "agent_first_kept" in MUT: out.add(a)        # MUTATION agent_first_kept: an end of the first key is not read
             for d in S.of("add", agent=a):
                 S.by[rid] = dict(r0, by=d["key"])
                 if AK.counts(S, S.by[rid]) == ("agent", a): out.add(d["key"])
