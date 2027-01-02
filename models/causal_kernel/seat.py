@@ -5007,10 +5007,11 @@ def removal_in_force(S, x, unseats, now, not_ends=frozenset(), lone_ids=frozense
         sub = sub + _windows_beside(Px, sub)
         # (and the withdrawals of x's past, as members_at reads them)
         Q = seats_at_heads(sub, Px, lambda a, b: a in S.anc.get(b, ()), {q["id"]: q for q in Px}, obj)
-        standing |= {(r["offer"], r["scope"]) for r in Q.recs if r["obj"] == obj and Q._has(r, scope) and (r["k"] if "removal_standing_by_name" in MUT else seat_person(S, r)) in Ms}
+        mach = Q.holders(AGENT, obj) | Q.placed("member", obj, False)
+        standing |= {(r["offer"], r["scope"]) for r in Q.recs if r["obj"] == obj and Q._has(r, scope) and (r["k"] if "removal_standing_by_name" in MUT else seat_person(S, r, mach)) in Ms}
         d = Q.holders("member" if scope == "member" and "family_receipt_unread" not in MUT else "duty", obj)
         # (whose each holder's seat is, for the remover's own: a seat that names a device of the remover's person is the remover's)
-        seat_of.update({r["k"]: (r["k"] if "remover_receipt_by_name" in MUT else seat_person(S, r)) for r in Q.recs if r["obj"] == obj})
+        seat_of.update({r["k"]: (r["k"] if "remover_receipt_by_name" in MUT else seat_person(S, r, mach)) for r in Q.recs if r["obj"] == obj})
         duty = d if duty is None else duty & d
         a = Q.holders(AGENT, obj)
         agents = a if agents is None else agents & a
@@ -5031,10 +5032,11 @@ def removal_in_force(S, x, unseats, now, not_ends=frozenset(), lone_ids=frozense
     found = [(E, sc) for E, sc in standing_ends(S, x, standing, unseats, not_ends)
              if not all(E["id"] == h or E["id"] in S.anc.get(h, ()) for h in x.get("head", ())) and not again(E, sc)]
     ended = frozenset().union(*(sc for _, sc in found)) if found else frozenset()
-    live = {(r["offer"], r["scope"]) for r in now.recs if r["obj"] == obj and (r["k"] if "removal_standing_by_name" in MUT else seat_person(S, r)) in Ms}
+    mach_now = now.holders(AGENT, obj) | now.placed("member", obj, False)
+    live = {(r["offer"], r["scope"]) for r in now.recs if r["obj"] == obj and (r["k"] if "removal_standing_by_name" in MUT else seat_person(S, r, mach_now)) in Ms}
     fold = now.tips_fold(scope, obj)
     stands_now = any(now._has(r, scope) and now._member(r) and (fold is None or r["k"] in fold)
-                     for r in now.recs if r["obj"] == obj and (r["k"] if "removal_standing_by_name" in MUT else seat_person(S, r)) in Ms)        # (a seat stands as its person's: the remover's, from any live device)
+                     for r in now.recs if r["obj"] == obj and (r["k"] if "removal_standing_by_name" in MUT else seat_person(S, r, mach_now)) in Ms)        # (a seat stands as its person's: the remover's, from any live device)
     if stands_now and ("reseat_revives" in MUT or any(s in live and s not in ended for s in standing)):
         return True                                             # MUTATION reseat_revives: any standing now keeps it
     ends = [E for E, _ in found]
@@ -6896,11 +6898,11 @@ def _member_rep(P, k, room=None):
     return k
 
 
-def seat_person(S, rec):
+def seat_person(S, rec, machines=()):
     """Whose the seat `rec` (a record of Seats.recs) is: the person whose list gave its key the place, read at the row that gives it (_member_rep, KEY_IN_ROOM.md 4), or the
     key's own. The ONE reading of whose a seat is, for a caller that holds a seat and a person: none compares a seat's stated name with a person ("A person's seat is the seat of
     the person whose list gave the key that place, unless the row's past has the eviction that ends it", CC 4.5.4). MUTATION duty_seat_by_name: the stated name."""
-    if "duty_seat_by_name" in MUT or machine_here(list(S.Cs), None, rec["obj"], rec["k"]): return rec["k"]       # (a machine's seat is the key's own, whoever lists it)
+    if "duty_seat_by_name" in MUT or rec["k"] in machines: return rec["k"]       # (a machine's seat is the key's own, whoever lists it: `machines` are those of the seats read)
     LISTS_ONLY.append(True)
     try: return _member_rep(list(S.Cs), rec["k"], rec["obj"])
     finally: LISTS_ONLY.pop()

@@ -5892,7 +5892,7 @@ pub enum Name<K> {
 }
 
 /// **The name a producer writes for a key** ("A room names a person by the first key of their list (CC 3.3.6.4), and a producer MUST name them so", CC 4.5.4), for the key and the
-/// rows held: the same reading of whose a seat is that the kernel reads a seat by (the lists read from their own rows, [`persons_of_seats`]), so that no host writes its own reading of a
+/// rows held: the same reading of whose a seat is that the kernel reads a seat by (the lists read from their own rows, `persons_of_seats`), so that no host writes its own reading of a
 /// list. Never a guess: a wait where a held row that adds the key does not conclude, and [`Name::CannotSay`] where two persons' lists have it. `seat.py` `name_for`.
 pub fn name_for<R: SeatRow, S: CutSpec<R>>(
     c: &Concluded<'_, R>,
