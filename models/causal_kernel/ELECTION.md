@@ -152,7 +152,7 @@ it does today. The text names the affiliation: "an affiliation with no officer i
 
 ## The changes an election is read over (CIRISKernel#245)
 
-The sentences it rests on, as the rules above quote them (CC 4.5.13, "One result on every node"): the election "is **named by what every node holds**", and "every node holding the same rows seats the same moderator". (The quotation is not re-checked against `v1.0-rc26` word for word in this lane: that repository is not reachable from the session that wrote this section. It repeats what R-rules above carry; the coordinator checks it at the release.)
+The sentences it rests on, as the rules above quote them (CC 4.5.13, "One result on every node"): the election "is **named by what every node holds**", and "every node holding the same rows seats the same moderator". (Both checked word for word against `v1.0-rc26` at the release.)
 
 **RV1. One set of changes.** What `election_now` answers (its heads, its seating rows, its id, its set, its cites and the lock itself) is read over the changes the room's roster takes for every reader: the concluded rows less the changes void by their own past (`void_changes`: self-forked, and built on a void change unless rescued), and less nothing of a reader's line. A reader's line decides nothing about an election (`_alike`); a void by the rows' own past is the same for every reader, so it is not a reader's.
 **RV2. One function.** `seat.taken(rows)` gives that set. `election_now`, `election_id`, `no_duty_holder` (the lock) and `acceptance_view` (the seats' own reading of an acceptance) all ask it; `check_one_reading.py` and `tests/one_reading.rs` fail where an election answer is read over the concluded rows directly.

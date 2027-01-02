@@ -33,6 +33,46 @@ The Constitution's answers of 2027-01-02 on the key plane, the mailbox, the rela
 - **Door 1.** `mls::welcome_over_group`: a device gives up the group it holds for a Welcome's group exactly where the Welcome's Commit is a start.
 - **Door 2.** `device_duty` asks `line` from the rows where they show it; the host's `cannot_follow` stays for the rest.
 
+## [0.22.2] (2027-01-02)
+
+One mend, reported by Server (CIRISKernel#245). Nothing changes to compile, and no signature changed.
+
+### An election is read over the changes the room's seats take
+
+The text (CC 4.5.13, `v1.0-rc26`, "One result on every node"): the election "is **named by what every node holds**", and "every node holding
+the same rows seats the same moderator".
+
+A change to a room's roster can be void by its own past (it forks itself, or builds on a void change and is not rescued); the seats leave
+such a change out, for every reader alike. Up to 0.22.1 `election_now` read the election over every concluded change, void ones too, so it
+could name a void change as a head. An acceptance built exactly from that answer named a head the seats do not take, and was set aside:
+the winner held nothing and the room stayed locked.
+
+Now one function gives the set, `seat::taken` (the concluded rows less the changes void by their own past), and the election's answer, its
+id, the lock and the seats' own reading of an acceptance all ask it. The promise is tested as stated: where `election_now` answers `open`
+with a winner and the close is there, the acceptance built exactly from the answer concludes, seats the winner, and leaves the room not
+locked with a holder (`check_election_void.py`: the reported scene and 88 generated rooms; in 6 of them one reader's own line sets the
+acceptance aside for that reader alone, see "Not mended here").
+
+### What reads differently on rows already stored
+
+- **A room left stuck that way** (an acceptance naming a head the seats do not take, and nobody holding the duty) **now reads as locked
+  with an election open**, so a new election can run. Before, the election's answer and the seats disagreed, and no acceptance could land.
+- **An acceptance already stored with a void head stays set aside**, as before. Nothing that stood is taken away.
+- One stored scene's lock answer changes by design (case G21 of `check_election_close.py`). No other existing case changed its answer.
+
+### Not mended here
+
+- A reader whose own line leaves out one of the heads the answer names reads the acceptance as set aside for itself. That is the reader's
+  line (CC 2.7.8), not a void change; six generated rooms show it. Asked of the Constitution (CIRISConstitution#338): does a reader's own
+  line decide whether an election's acceptance counts for it?
+
+### The checks
+
+- A check over the source (`tests/one_reading.rs`, `check_one_reading.py`) fails where an election answer is read over the concluded rows
+  directly.
+- The scene-file job of the crate's workflow may take 150 minutes: the full generator needs about 90 on a GitHub runner now, and the old
+  limit of 90 cut the job off on the 0.22.1 release commit.
+
 ## [0.22.1] (2027-01-02)
 
 One mend, reported by Persist on 0.19.1 (CIRISKernel#241). Nothing changes to compile.
