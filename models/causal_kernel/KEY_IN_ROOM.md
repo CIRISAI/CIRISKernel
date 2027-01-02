@@ -277,3 +277,20 @@ row's own past alone.
 (model) and `seat::name_for(&concluded, &law, &spec, &key) -> Name<Key>` (crate) answer what to write for a key from the same reading: the key itself where it is a first key, is on no list or
 was taken off its list; the first key of the list that gave it a person's place; a wait where a held row that adds it does not conclude; and "cannot say" where two persons' lists have it.
 
+## 14. When the name a producer writes waits (CIRISKernel#253)
+
+`seat.name_for` (crate `seat::name_for`) answers what a producer writes for a key K (section 12). It answers a wait only where a wait can end in a different name. The text it rests on:
+"A person's seat is the seat of the person whose list gave the key that place, unless the row's past has the eviction that ends it." (CC 4.5.4) and "What seats a key and what ends it are read from the rows held
+(normative)." (CC 2.6.1.7). A key comes onto a person's list only with its own yes, so the rule is:
+
+1. **No held addition of K that K itself agreed to** (K signed it, or K's own acceptance of it is held, and neither K's withdrawal of it nor of its acceptance is held): the name is read from the rows that conclude: K itself where it
+   is a first key, is on no list, was taken off its list or ended itself; the first key of the one list that gave it a person's place; "cannot say" for two persons' lists. A row K did not sign never changes what is written for K,
+   whoever wrote it and on whosever list, and K's yes to an addition of ANOTHER key is not K's addition.
+2. **K agreed to an addition that has not landed and still can**: wait. "Can still land" is read by the function that reads the list's count (`quorum_standing`): the addition concluded, and its count is open, neither
+   met (it is then on the list, and rule 1 reads the name from the list) nor refused.
+3. **The addition can no longer land**: no wait. The count reads it so where the addition names a head that can never be its past's, or is void by its own past (it does not conclude), where the proposer withdrew it (the count
+   is then refused), where a strict majority of the others raised (refused), and the model reads K's own withdrawal of its yes (of the addition, or of its acceptance) in rule 1.
+
+What is left, and is not decided: a one-day request's window closing unlanded (that needs a `now`, which `name_for` has none of, so such a request is not read and the name is written from the rows that conclude), and a row the host holds
+but has not handed over because its past is not whole (a host waits for such a row only where K itself signed its yes: the kernel cannot see it).
+

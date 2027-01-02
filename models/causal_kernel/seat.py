@@ -6972,8 +6972,7 @@ def name_for(P, k, concluded=None):
     guess. MUTATION name_by_key: the key itself, as a host that reads no list writes it."""
     if "name_by_key" in MUT: return ("named", k)
     ok = {q["id"] for q in P} if concluded is None else set(concluded)
-    if "name_wait_unread" not in MUT and any(q["kind"] == "offer" and k in q.get("to", ()) and q.get("conf") == "group" and q.get("scope") == "self" and q["id"] not in ok for q in P):
-        return ("wait",)
+    if "name_wait_unread" not in MUT and _name_waits(P, ok, k): return ("wait",)
     LISTS_ONLY.append(True)
     try: rows = without_rooms([q for q in P if q["id"] in ok])
     finally: LISTS_ONLY.pop()
@@ -6981,6 +6980,33 @@ def name_for(P, k, concluded=None):
     names = persons_named(rows, k)
     if len(names) > 1 and "name_two_lists_guessed" not in MUT: return ("cannot_say",)
     return ("named", names[0] if names and "name_first_key_unread" not in MUT else k)
+
+
+def _key_agreed(P, t, k):
+    """Key k itself agreed to addition t (KEY_IN_ROOM.md 14): it signed it, or an acceptance of it by k is held, and neither k's withdrawal of t nor of its acceptance is held.
+    MUTATION name_yes_of_another: k's yes to an addition of another key is read as k's."""
+    gone = {(w.get("target"), w["signer"]) for w in P if w["kind"] == "withdraw"}
+    if (t["id"], k) in gone: return False
+    if k in signers(t): return True
+    return any(a["kind"] == "accept" and a["signer"] == k and a.get("of") == t["id"] and (a["id"], k) not in gone for a in P)
+
+
+def _name_waits(P, ok, k):
+    """Whether the name written for key k waits (KEY_IN_ROOM.md 14): k itself agreed to an addition of it that concluded, and whose count is still open (`quorum_standing`: neither
+    met nor refused), so that it can still land. MUTATIONS name_wait_no_yes: any held addition of k that did not conclude (the reading of 0.22.1); name_wait_after_landing: an addition
+    that can no longer land still waits; name_yes_of_another: k's yes to an addition of another key is k's."""
+    if "name_wait_no_yes" in MUT:
+        return any(q["kind"] == "offer" and k in q.get("to", ()) and q.get("conf") == "group" and q.get("scope") == "self" and q["id"] not in ok for q in P)
+    rows = [q for q in P if q["id"] in ok]
+    by = {q["id"]: q for q in rows}
+    anc = lambda i: CK.ancestors(by, i)
+    for t in P:
+        if not (t["kind"] == "offer" and self_roster_change(t) and t.get("scope") == "self"): continue
+        if "name_yes_of_another" not in MUT and k not in t.get("to", ()): continue
+        if not _key_agreed(P, t, k): continue
+        if "name_wait_after_landing" in MUT and t["id"] in ok: return True
+        if t["id"] in ok and quorum_standing(rows, anc, t) == "open": return True
+    return False
 
 
 def _names_listed(P, k):

@@ -156,7 +156,19 @@ def check(verbose=False, plant=None):
 # what a producer writes for a key (`seat.name_for`): a first key, a further key, a key on no list, a key taken off its list, a key on two lists, a change held and not yet counted
 S5 = ST.offer("S5", "p5", ("p5",), "self", "@", "self")
 A5B = A.add("a5b", "S5", "p3b", ("p5",), ("S5",))                          # p3b is on a second person's list too
-AHELD = ST.offer("aX", "p3", "p7", "self", "S3", "group", ("S3",), head=("S3",), policy="self_roster_add", counted="self", cosigners=())   # p3 adds p7 to its list without p7's own yes: held, and it does not conclude
+# additions of p7 to p3's list of three keys (KEY_IN_ROOM.md 14): p7's own yes is its signature on the row (`A.add` cosigns it)
+SP5 = ST.offer("S5", "p5", ("p5",), "self", "@", "self")
+A5C = A.add("a5c", "S5", "p5c", ("p5",), ("S5",))
+L3 = [S3, A3B, A3C]
+ADD_YES = A.add("aY", "S3", "p7", ("p3",), ("a3c",))                                   # p3 adds p7, p7 signs too: one of three, not met
+ADD_NOYES = ST.offer("aN", "p3", "p7", "self", "S3", "group", ("a3c",), head=("a3c",), policy="self_roster_add", counted="self", cosigners=())   # p3 adds p7, p7 has not said yes
+ADD_LANDED = A.add("aL", "S3", "p7", ("p3", "p3b"), ("a3c",))                           # two of three: it lands
+ADD_OLD = dict(A.add("aO", "S3", "p7", ("p3",), ("a3b",)), names=("a3b", "a3c"))      # names the founding as its head and has a3b in its past: an older head than its past has
+ADD_5 = A.add("a5", "S5", "p7", ("p5",), ("a5c",))                                      # the same on p5's list
+ADD_OF_8 = A.add("aZ", "S3", "p8", ("p3", "p7"), ("a3c",))                              # p7 signs an addition of p8 (p8 signs it too)
+SX = ST.offer("SX", "x1", ("x1",), "self", "@", "self")
+AX2 = A.add("ax2", "SX", "x2", ("x1",), ("SX",))
+ADD_STRANGER = dict(ST.offer("aK", "x1", "k9", "self", "SX", "group", ("SX",), head=("SX",), policy="self_roster_add", counted="self", cosigners=()), names=("SX", "ax2"))   # Persist's scene: x1 adds a stranger k9 at an older head than its own past
 NAMES = [
     ("a first key is its own name", [S3, A3B], "p3", ("named", "p3")),
     ("a further key is named by the first key of the list that gave it its place", [S3, A3B], "p3b", ("named", "p3")),
@@ -164,9 +176,20 @@ NAMES = [
     ("a key on no list is its own name", [S3, A3B], "p9", ("named", "p9")),
     ("a key taken off its list is its own name", [S3, A3B, A3C, E3B], "p3b", ("named", "p3b")),
     ("a key on two persons' lists: the rows do not say whom it is named by", [S3, S5, A3B, A5B], "p3b", ("cannot_say",)),
-    ("a key a row held adds to a person's list, which does not conclude yet: wait", [S3, AHELD], "p7", ("wait",)),
+    ("Persist's scene: a list's owner adds a stranger's key at an older head than its past has, so the row never concludes: the stranger's name is its own", [SX, AX2, ADD_STRANGER], "k9", ("named", "k9")),
+    ("an open addition the key has not agreed to: its own name", L3 + [ADD_NOYES], "p7", ("named", "p7")),
+    ("the key agreed to an addition whose count is not met: the name waits", L3 + [ADD_YES], "p7", ("wait",)),
+    ("the same after it lands: the first key of the list", L3 + [ADD_LANDED], "p7", ("named", "p3")),
+    ("the key agreed and the addition was withdrawn by its proposer: no wait", L3 + [ADD_YES, ST.withdraw("wd", "p3", "aY", ("aY",))], "p7", ("named", "p7")),
+    ("the key agreed and then withdrew its yes: no wait", L3 + [ADD_YES, ST.withdraw("wk", "p7", "aY", ("aY",))], "p7", ("named", "p7")),
+    ("the key agreed to an addition that names an older head and cannot conclude: no wait", L3 + [ADD_OLD], "p7", ("named", "p7")),
+    ("two lists each with an open addition the key agreed to: the name waits", L3 + [SP5, A5C, ADD_YES, ADD_5], "p7", ("wait",)),
+    ("the key's yes to an addition of another key is not its own addition: its own name", L3 + [ADD_OF_8], "p7", ("named", "p7")),
+    ("and the other key, which agreed, waits", L3 + [ADD_OF_8], "p8", ("wait",)),
+    ("the key's yes held and its offer not held: the row waits for the offer, the kernel sees no addition: its own name (a host waits where the key itself signed)",
+     L3 + [ST.accept("yk", "p7", "aMissing")], "p7", ("named", "p7")),
 ]
-NAME_PLANTS = ("name_by_key", "name_wait_unread", "name_two_lists_guessed", "name_first_key_unread")
+NAME_PLANTS = ("name_by_key", "name_wait_unread", "name_two_lists_guessed", "name_first_key_unread", "name_wait_no_yes", "name_wait_after_landing", "name_yes_of_another")
 
 
 def names_check(plant=None):
@@ -178,7 +201,7 @@ def names_check(plant=None):
                 ST.forget_memos()
                 S = ST.concluded_linked(CK.kept(list(rs)), A.RULE)
                 kp = CK.kept(list(rs))
-                got = ST.name_for(kp, key, [q['id'] for q in kp if S.C.get(q['id']) and q['id'] != 'aX'])          # (aX is the row a host has held and not yet decided)
+                got = ST.name_for(kp, key, [q['id'] for q in kp if S.C.get(q['id'])])
                 if got != want: bad.append("%s: %s (order %d), wanted %s" % (title, got, o, want))
     finally:
         if plant: ST.MUT.discard(plant)
@@ -200,7 +223,7 @@ def fixture(with_refs):
         refs = {}
         ST.forget_memos()
         names.append({"name": title, "rows": with_refs(list(rows), refs), "refs": refs, "key": key, "want": list(want),
-                      "undecided": ["aX"] if want == ("wait",) else []})
+                      "undecided": []})
     return {"cases": out, "names": names}
 
 
