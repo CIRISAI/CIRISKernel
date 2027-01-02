@@ -414,7 +414,10 @@ def fixture(with_refs):
     room = {"roster": {k: sorted(v) for k, v in ROOM_ROSTER.items()}, "extra": ["dn"],
             "arows": ROOM_ROWS, "at_head": {"rp": ["a", "b", "c", "d"]},
             "answers": {i: sorted(a[2]) for i, a in out.items() if a[0] == "placed"}}
-    return {"cases": cases, "room": room}
+    withdrawals = [{"name": name, "arows": rows, "roster": {k: sorted(v) for k, v in R1NOW.items()}, "extra": ["dn"], "at_head": heads,
+                    "answers": {i: (list(a) if a and a[0] == "refused" else list(a)) for i, a in withdrawal_answers(rows, heads).items()}}
+                   for name, rows, heads, _ in WITHDRAWAL_CASES]
+    return {"cases": cases, "room": room, "withdrawals": withdrawals}
 
 
 def report():
