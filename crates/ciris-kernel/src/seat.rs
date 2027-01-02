@@ -10166,7 +10166,7 @@ fn act_signs<R: SeatRow, S: CutSpec<R>>(
     at: usize,
     k: &R::Key,
 ) -> BTreeSet<R::Key> {
-    act_signs_in(c, law, spec, at, k, true, &|_| false, None)
+    act_signs_in(c, law, spec, at, k, true, None, None)
 }
 
 /// Whether row `at` takes a seat or a duty a room gave (R3a): an acceptance of an offer or an invitation over a room, no device
@@ -10185,7 +10185,9 @@ fn room_acceptance<R: SeatRow>(c: &Concluded<'_, R>, law: &SeatLaw, at: usize) -
 }
 
 /// [`act_signs`], with the device links beside the act's past (`links`) or without them. `kept`: an end of `k` that does not reach the act and that the
-/// reader kept (the single act, [`single_key_keeps`]; CC 2.7.8), which takes no authority from it; `&|_| false` for every other reading.
+/// reader kept (the single act, [`single_key_keeps`]; CC 2.7.8), which takes no authority from it; `None` for every other reading. The single act reads a key's
+/// own revocation by what reaches the row ([`single_key_keeps`]), not by the moment it states ([`own_revocation_voids`]): a revocation in the row's past voids it.
+#[allow(clippy::too_many_arguments)]
 fn act_signs_in<R: SeatRow, S: CutSpec<R>>(
     c: &Concluded<'_, R>,
     law: &SeatLaw,
@@ -10193,7 +10195,7 @@ fn act_signs_in<R: SeatRow, S: CutSpec<R>>(
     at: usize,
     k: &R::Key,
     links: bool,
-    kept: &dyn Fn(usize) -> bool,
+    kept: Option<&dyn Fn(usize) -> bool>,
     cache: Option<&MembersAt<R>>,
 ) -> BTreeSet<R::Key> {
     // a row whose own past the set does not hold whole: who signed it is given with it
@@ -10201,9 +10203,17 @@ fn act_signs_in<R: SeatRow, S: CutSpec<R>>(
         return s.keys.clone();
     }
     // a revoked key signs as nobody
-    if !c.concluded(at) || own_revocation_voids(c, at, k) {
+    let revoked = match kept {
+        None => own_revocation_voids(c, at, k),
+        Some(_) => c.cs().iter().copied().any(|e| {
+            let er = c.g.row(e);
+            er.key_revocation() == Some(k) && er.signer() == k && e != at && c.g.in_past(e, at)
+        }),
+    };
+    if !c.concluded(at) || revoked {
         return BTreeSet::new();
     }
+    let kept = kept.unwrap_or(&|_| false);
     let rows: Vec<&R> = c.cs().iter().copied().filter(|&q| c.g.in_past(q, at)).map(|q| c.g.row(q)).collect();
     let mut pers = Persons::over_in(&rows, law, spec, None, kv_of::<R, _>(spec), cache);
     if !links {
@@ -10239,7 +10249,7 @@ fn act_signs_held<R: SeatRow, S: CutSpec<R>>(
     k: &R::Key,
 ) -> BTreeSet<R::Key> {
     let g = &c.g;
-    let near = act_signs_in(c, law, spec, at, k, false, &|_| false, None);
+    let near = act_signs_in(c, law, spec, at, k, false, None, None);
     if c.signed(at).is_some() || !c.concluded(at) || own_revocation_voids(c, at, k) {
         return near;
     }
@@ -10463,7 +10473,7 @@ fn single_key_keeps<R: SeatRow, S: CutSpec<R>>(
 ) -> bool {
     // the ONE answer to who a key signs an act as ([`act_signs_in`]), read twice: as the ends stand for the reader (`kept`), and with every end of the key that does not reach
     // the act kept. The key keeps its authority where it signs as somebody at all (no voice of two lists, none of a revoked key) and the ends change nothing of it
-    let all = act_signs_in(c, law, spec, at, k, false, &|_| true, cache);
+    let all = act_signs_in(c, law, spec, at, k, false, Some(&|_| true), cache);
     // the key's own revocations that do not reach the row (a rotation is no end here, as in the model): a key-lane row that revokes `k` and that `k` signed, or a lone
     // unseat of its `registered` seat (the model's `key_end.revocations`; read here from the row's own facts, as this reading asks no more of a host than the seats do)
     let revoked_unreached = c.cs().iter().copied().any(|e| {
@@ -10472,7 +10482,7 @@ fn single_key_keeps<R: SeatRow, S: CutSpec<R>>(
             && !end_reaches(c, e, at)
             && !kept(e)
     });
-    !all.is_empty() && !revoked_unreached && act_signs_in(c, law, spec, at, k, false, kept, cache) == all
+    !all.is_empty() && !revoked_unreached && act_signs_in(c, law, spec, at, k, false, Some(kept), cache) == all
 }
 
 /// What sort of count row `q` is, for the single act (CC 2.6.1.7; the Constitution session's answers of 2027-01-01 on issue #226, answers 0 and 4), or `None`
