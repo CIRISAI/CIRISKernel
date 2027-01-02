@@ -5135,6 +5135,40 @@ pub(crate) fn public_consent<'r, R: SeatRow + 'r, S: CutSpec<R>>(
     }
 }
 
+/// Why a deputy's act counts for nothing in a public room, besides the reasons of [`deputy_act_counts`]: the kernel's own word, until the text names one
+/// (D8 of the Constitution's session, 2027-01-02, CIRISConstitution#338, derived: "No sentence says it of a deputy and no token names it. Both are
+/// owed."). `seat.py` `deputy_act_reason`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DeputyKey {
+    /// `deputy_key_unannounced`: the key that signs the act has no occurrence on a node with a live federation-scope owner-binding. "The room's rows are
+    /// served to strangers, and an unannounced joiner's rows could not be" (CC 4.4.3.6) holds of every key that signs a row a public room serves.
+    Unannounced,
+}
+
+impl DeputyKey {
+    /// The token.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            DeputyKey::Unannounced => "deputy_key_unannounced",
+        }
+    }
+}
+
+/// Whether the key that signs a deputy's act is announced where the room is public: [`public_consent`], the one reading the door asks of a joiner's
+/// acceptance, asked of the act's signer (D8, derived). A room that is not public asks nothing of the key. `seat.py` `deputy_act_reason` (`public_consent`).
+pub(crate) fn deputy_key_announced<'r, R: SeatRow + 'r, S: CutSpec<R>>(
+    spec: &S,
+    get: &dyn Fn(&R::Id) -> Option<&'r R>,
+    obj: &ObjOf<R>,
+    key: &R::Key,
+) -> Result<(), DeputyKey> {
+    if public_consent(spec, get, obj, key) {
+        Ok(())
+    } else {
+        Err(DeputyKey::Unannounced)
+    }
+}
+
 /// Offer `o` is an admission of a joiner to a roster seat: `member` or `agent` over a room whose record it is not (a room's founding row is
 /// its founders' own signatures: PUBLIC_ROOMS.md, Open). The reference is `seat.joiner_asked`.
 fn joiner_asked<R: SeatRow>(o: &R) -> bool {
@@ -14984,7 +15018,7 @@ pub(crate) fn deputy_act_counts<R: SeatRow, S: CutSpec<R>>(
     // CIRISConstitution#338: no sentence says it of a deputy and no token names it; the steward may overturn it, #328). The one reading the door uses for a
     // joiner ([`public_consent`], the host's facts of the key: [`CutSpec::joiner_nodes`]); a room that is not public counts every key.
     // `deputy_key_unannounced`, the kernel's own word. `seat.py` `deputy_act_reason`
-    if !public_consent(spec, &|i: &R::Id| p.get(i), obj, r.signer()) {
+    if deputy_key_announced(spec, &|i: &R::Id| p.get(i), obj, r.signer()).is_err() {
         return false; // `deputy_key_unannounced`
     }
     if !who(r.signer(), r.id(), first.to().iter().cloned().collect()) {

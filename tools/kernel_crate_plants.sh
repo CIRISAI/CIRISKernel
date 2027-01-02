@@ -1680,7 +1680,7 @@ plant "key in a room: an answer over a person's own list is taken back by anothe
         return s == k;' '    if false && over.is_some_and(|o| is_self_kind(kind_of(law, &get, &o))) {
         return s == k;'
 plant "key in a room: a stated agent's scope is believed over a person's clean records (stated_scope_believed)" src/seat.rs 'if w.as_ref() == AGENT && g.idx(oid).and_then(|i| said_of(i, k)) == Some((false, false)) =>' 'if false && w.as_ref() == AGENT && g.idx(oid).and_then(|i| said_of(i, k)) == Some((false, false)) =>'
-plant "key in a room: the author of a judged act is who the key is at the count, not at the act (author_at_count)" src/seat.rs '        for k in person_at_row(p, law, spec, x, x.signer()) {' '        for k in pers.apart_keys(core::slice::from_ref(x.signer())) {'
+plant "key in a room: the author of a judged act is who the key is at the count, not at the act (author_at_count)" src/seat.rs '        for j in person_at_row(p, law, spec, x, k) {' '        for j in pers.apart_keys(core::slice::from_ref(k)) {'
 plant "key in a room: the person whose list names a machine is set apart with it (named_key_by_list)" src/seat.rs '            if !self.keys && !self.seated.contains(k) {' '            if !self.keys {'
 # retired with the fold's own copy of the count (#223): "the fold counts over the author of a removal that binds an admission": the one count does it for both
 plant "key in a room: who signed a leaving is read over the heads' rows alone (signed_over_head_rows)" src/seat.rs '    if todo.is_empty() {
@@ -3571,7 +3571,7 @@ plant 'manifest: an installer whose blob fails its format waits for its file cou
 
 # an agent acts under its owner's trace consent (0.12; CC 4.5.4, CC 3.3.1), the contested count, the lift of an agent's removal and the
 # subject's `membership:*` rows under a quarantine. Each plant 'agent_consent: a self room binds the agent' src/agent_consent.rs '(Obj::Key(_), _) | (_, Some(CommunityKind::SelfRoster)) => return ActsUnder::NotBound(NotBound::SelfRoom),' '(Obj::Key(_), _) => return ActsUnder::NotBound(NotBound::SelfRoom),'
-plant 'agent_consent: a key with no agent seat is bound' src/agent_consent.rs 'if !cx.agent_seat(k, &room, heads, &past) {' 'if false && !cx.agent_seat(k, &room, heads, &past) {'
+plant 'agent_consent: a key with no agent seat is bound' src/agent_consent.rs 'if !deputy && !cx.agent_seat(k, &room, heads, &past) {' 'if false && !deputy && !cx.agent_seat(k, &room, heads, &past) {'
 plant "agent_consent: a person's member seat is an agent's seat" src/agent_consent.rs '            || seat::placed_at(&p, self.law, self.spec, &obj, heads, "member", true).contains(k)' '            || seat::members_at(&p, self.law, self.spec, &obj, heads, "member").contains(k)'
 plant "agent_consent: an agent's key seated as a member is not bound" src/agent_consent.rs '            || seat::placed_at(&p, self.law, self.spec, &obj, heads, "member", true).contains(k)' ''
 plant "agent_consent: the removal of an agent's member seat is not read" src/agent_consent.rs '(s.as_ref() == "member" && agent_member(qi))' '(s.as_ref() == "member" && false && agent_member(qi))'
@@ -3891,8 +3891,18 @@ plant "deputy: an edge of another duty counts (deputy_scope_unread)" src/seat.rs
 plant "deputy: a further delegation needs no grant (deputy_sub_unread)" src/seat.rs '            if !up.sub() {' '            if false && !up.sub() {'
 plant "deputy: a chain of any depth counts (deputy_depth_unread)" src/seat.rs '        if chain.len() >= law.depth {' '        if false && chain.len() >= law.depth {'
 plant "deputy: an edge whose stated end a landing closed counts (deputy_edge_end_unread)" src/seat.rs '    if chain.iter().any(|e| closed_edges.contains(e.id())) {' '    if false && chain.iter().any(|e| closed_edges.contains(e.id())) {'
+# the answers of the Constitution's session of 2027-01-02 (CIRISConstitution#338; derived, the steward may overturn them): D1 the holder whose seat a deputy's act counts under is apart as the author is
+# in the members' check; D5 with D2 an agent's deputy act is bound by its owner's trace consent, seat or none; D8 a deputy's key in a public room is announced; P3 a seated asker of a member's node is told it holds no such row
+plant "deputy: the holder is not apart in the members' check (deputy_holder_counted)" src/seat.rs '        if let Some(h) = deputy_top_signer(law, &by, x) {' '        if let Some(h) = deputy_top_signer(law, &by, x).filter(|_| false) {'
+plant "deputy: an agent's deputy act needs no owner consent (deputy_consent_unread)" src/seat.rs '        return spec.deputy_consent(p, law).unwrap_or(false);' '        return true;'
+plant "deputy: a host that states no consent reading is read as consenting" src/seat.rs '        return spec.deputy_consent(p, law).unwrap_or(false);' '        return spec.deputy_consent(p, law).unwrap_or(true);'
+plant "deputy: a person's key as a deputy is asked for an owner's consent" src/seat.rs '    if registered_agents(law, p.rows().filter(|q| q.id() != r.id())).contains(r.signer()) {' '    if true || registered_agents(law, p.rows().filter(|q| q.id() != r.id())).contains(r.signer()) {'
+plant "deputy: the consent of an agent's deputy act is asked of its seat (deputy_seat_asked)" src/agent_consent.rs '    if !deputy && !cx.agent_seat(k, &room, heads, &past) {' '    if !cx.agent_seat(k, &room, heads, &past) {'
+plant "deputy: a public room's deputy key need not be announced (deputy_announced_unread)" src/seat.rs '    if deputy_key_announced(spec, &|i: &R::Id| p.get(i), obj, r.signer()).is_err() {' '    if false && deputy_key_announced(spec, &|i: &R::Id| p.get(i), obj, r.signer()).is_err() {'
+plant "public rooms: a seated asker is refused for a row the node does not hold (seated_told_refused)" src/public_rooms.rs '        return if node_serves && asker.seated { Read::NotHeld } else { stranger() };' '        return stranger();'
+plant "public rooms: any asker is told a member's node holds no such row (unseated_told_not_held)" src/public_rooms.rs '        return if node_serves && asker.seated { Read::NotHeld } else { stranger() };' '        return if node_serves { Read::NotHeld } else { stranger() };'
 plant "deputy: a withdrawn edge counts (deputy_withdrawal_unread)" src/seat.rs '        if acts_for_in(p, law, spec, w.signer(), w.id(), obj, &ends, false, cache) {' '        if false && acts_for_in(p, law, spec, w.signer(), w.id(), obj, &ends, false, cache) {'
-plant "deputy: the seat need not be live at the head (deputy_seat_live_unread)" src/seat.rs '    acts_for_in(p, law, spec, top.signer(), r.id(), obj, &holds, false, cache) // else `deputy_under_not_held`' '    true // else `deputy_under_not_held`'
+plant "deputy: the seat need not be live at the head (deputy_seat_live_unread)" src/seat.rs '    if !acts_for_in(p, law, spec, top.signer(), r.id(), obj, &holds, false, cache) {' '    if false && !acts_for_in(p, law, spec, top.signer(), r.id(), obj, &holds, false, cache) {'
 # a guardian's step-down (issue 229; models/causal_kernel/check_stepdown.py): the owner's seat is read by the one owner reading and its re-binding rule
 plant "step-down: the owner's seat is read by its live holders alone (stepdown_rebinding_unread)" src/seat.rs '    if us.as_ref() == "owner" {' '    if false && us.as_ref() == "owner" {'
 # any other window of a locked room is stopped (CC 4.5.13, the cell `window:{state}`; models/causal_kernel/LOCK_WINDOWS.md): the plants of check_lock_windows.py
@@ -4122,7 +4132,7 @@ plant 'public rooms: a member'\''s node answers a held row placed elsewhere with
     } else {
         Read::No(NotRead::NotAudience)
     }'
-plant 'public rooms: a member'\''s node answers a row it does not hold with not_audience (unheld_told_apart)' src/public_rooms.rs '    let Some((row, placed)) = held else { return stranger() };' '    let Some((row, placed)) = held else { return Read::No(NotRead::NotAudience) };'
+plant 'public rooms: a member'\''s node answers a row it does not hold with not_audience (unheld_told_apart)' src/public_rooms.rs '{ Read::NotHeld } else { stranger() };' '{ Read::NotHeld } else { Read::No(NotRead::NotAudience) };'
 plant 'public rooms: a member'\''s node answers an unplaced row with not_placed (unplaced_told_apart)' src/public_rooms.rs '        return if public { stranger() } else { Read::No(NotRead::NotPlaced) };' '        return Read::No(NotRead::NotPlaced);'
 plant 'public rooms: a node outside the roster answers a request with not_audience (node_told_apart)' src/public_rooms.rs '            (true, false) => NotRead::NotAMembersNode,' '            (true, false) => NotRead::NotAudience,'
 plant 'public rooms: any key publishes a public room'\''s stream (publisher_any)' src/public_rooms.rs '        (Reading::Anyone, false) => Publisher::NotMember,' '        (Reading::Anyone, false) => Publisher::Allowed,'

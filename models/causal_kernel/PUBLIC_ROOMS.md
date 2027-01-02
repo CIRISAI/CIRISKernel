@@ -233,6 +233,8 @@ The page asked eight questions where the text was silent. Each is answered by th
 | `audience::AudienceRow` | Two new methods with defaults that read as before: `declared_membership`, `declared_subkind`. |
 | `public_rooms` (new) | `reads`, `seating_of`, `declaration`, `serves`, `ask_row`, `may_read`, `in_room`, `acceptance_counts`, `live_listings`, `listing_shown`, `is_item`, `reply_shown`, `viewer_link`, `holding`, `publisher_allowed`, `leave_forces_rotation`; the seat is `age::public_seat` (P8). |
 
+P3 (derived, 2027-01-02): `public_rooms::ask_row` reads a new field `Asker::seated` (the host fills it from `public_rooms::seated(roster, asker key, owner of the asker)`) and answers `Read::NotHeld`, a new variant that is no refusal and has no token, for an asker the roster seats who asks a member's node for a row it does not hold. Hosts: a `match` on `Read` needs an arm, and `Asker` has one more field.
+
 What is left to the host or to another step: the viewer's leg of a transport; a guardian's voice for a ward with several guardians (the minors step). Until a host passes the room's reading, a public room reads as its roster's (`Roster`), which is the fail-closed answer.
 
 ### The seat rule asks the module
