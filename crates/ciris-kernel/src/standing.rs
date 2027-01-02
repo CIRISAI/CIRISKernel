@@ -145,10 +145,9 @@ pub trait StandingRow {
     }
     /// On a binding: the key it binds has cosigned it (the owned key's own signature, beside the owner's). A binding presented as a row
     /// with this false is held and no binding in force: an acceptance citing it is [`Nobody::AcceptanceOtherBinding`], it is never a
-    /// live owner or a rival, it re-binds nothing, and nothing waits on it. Default true.
-    fn cosigned_by_key(&self) -> bool {
-        true
-    }
+    /// live owner or a rival, it re-binds nothing, and nothing waits on it. A host STATES it for every row it presents (no default, since 0.20.0: an unset
+    /// fact read as "the node signed"; the reference is `check_conferral_two.half_of`). A row that is no binding is not asked.
+    fn cosigned_by_key(&self) -> bool;
     /// On a deputy edge: the deputy may deputize onward ([`conferral::ConferralRow::sub_delegation`]).
     fn sub_delegation(&self) -> bool {
         false

@@ -2837,7 +2837,10 @@ pub fn spec_from_policy<T: TryFrom<u64>>(
         String::from(w)
     };
     let clause = |value: &str, how: How, over: Base, out: String| Clause { value: value.into(), how, over, out };
-    let frac = |n: u64, d: u64, comparison: &str, least: u64| match comparison {
+    // `enact`: the Enact fraction that is the whole base (1/1, 2/2) is met by every voice, never more than there are (CC 4.5.13, the policy table's
+    // decider at rc26); the reference is `window.spec_from_policy`'s `frac`
+    let frac = |n: u64, d: u64, comparison: &str, least: u64, enact: bool| match comparison {
+        "more_than" if enact && n == d && d != 0 => How::AtLeast(n, d, least),
         "more_than" if (n, d) == (1, 2) && least <= 1 => How::Strict,
         "more_than" if least > 0 => How::MoreAtLeast(n, d, least),
         "more_than" => How::More(n, d),
@@ -2849,14 +2852,23 @@ pub fn spec_from_policy<T: TryFrom<u64>>(
     let mut unknown: Vec<&'static str> = Vec::new();
     let mut disagree: Vec<(&'static str, &'static str)> = Vec::new();
     if kind == "two_path" {
-        if er.kind != "fraction" || !whole(er) {
-            unknown.push("enact_rule");
-        }
         let m = mc();
-        let enact =
-            clause(yes_w, frac(er.num.unwrap_or(0), er.den.unwrap_or(0), &cmp.enact, m), over.clone(), leaf("landed"));
-        if !row.irreversible {
-            at_once.push(enact.clone());
+        // a row with no Enact (`family_lone_admit` at rc26): assents never land it, its window runs to the close (CC 3.3.4)
+        let enact = if er.kind == "none" {
+            None
+        } else {
+            if er.kind != "fraction" || !whole(er) {
+                unknown.push("enact_rule");
+            }
+            Some(clause(
+                yes_w,
+                frac(er.num.unwrap_or(0), er.den.unwrap_or(0), &cmp.enact, m, true),
+                over.clone(),
+                leaf("landed"),
+            ))
+        };
+        if let (Some(en), false) = (&enact, row.irreversible) {
+            at_once.push(en.clone());
         }
         if lone {
             at_once.push(clause("withdraw", How::One, Base::Opener, leaf("refused")));
@@ -2872,7 +2884,7 @@ pub fn spec_from_policy<T: TryFrom<u64>>(
                     disagree.push(("cancel_over", "cancel_rule"));
                 }
                 let (n, d) = (cr.num.unwrap_or(0), cr.den.unwrap_or(0));
-                Some(clause(no_w, frac(n, d, &cmp.cancel, m), over.clone(), leaf("refused")))
+                Some(clause(no_w, frac(n, d, &cmp.cancel, m, false), over.clone(), leaf("refused")))
             }
             "strict_majority_of_others" => {
                 if co != "others" {
@@ -2895,14 +2907,14 @@ pub fn spec_from_policy<T: TryFrom<u64>>(
                 at_close.push(cl)
             }
         }
-        if row.irreversible {
-            at_close.push(enact);
+        if let (Some(en), true) = (enact, row.irreversible) {
+            at_close.push(en);
         }
         if row.reverse_path {
             let floor = match fr.kind.as_str() {
                 "fraction" if whole(fr) => Some(clause(
                     yes_w,
-                    frac(fr.num.unwrap_or(0), fr.den.unwrap_or(0), &cmp.floor, m),
+                    frac(fr.num.unwrap_or(0), fr.den.unwrap_or(0), &cmp.floor, m, false),
                     over.clone(),
                     leaf("landed"),
                 )),

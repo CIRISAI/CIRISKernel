@@ -2352,6 +2352,10 @@ struct StandsOn<'a, R: SeatRow> {
 }
 
 impl<R: SeatRow> crate::standing::StandingRow for StandsOn<'_, R> {
+    /// The seat lane reads each row's signatures itself, so a row it presents is one the key signed.
+    fn cosigned_by_key(&self) -> bool {
+        true
+    }
     fn on_behalf(&self) -> crate::standing::OnBehalf<'_, R::Id> {
         match &self.behalf {
             None => crate::standing::OnBehalf::None,

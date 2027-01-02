@@ -132,6 +132,10 @@ impl ManifestRow for HRow {
 impl StandingRow for HRow {
     type Id = String;
     type Key = String;
+    // these rows are the model's `check_manifest_rows.py` cases, in which every binding is one the key cosigned
+    fn cosigned_by_key(&self) -> bool {
+        true
+    }
     fn id(&self) -> &String {
         &self.id
     }

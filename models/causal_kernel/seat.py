@@ -1189,7 +1189,7 @@ def root_seat_reason(r, rows, anc):
         if g is None: return {}
         k = kind_of(allrows, g)
         return {"behalf": "affiliation" if k == "affiliation" else ("missing:%s" % g if k is None else "other")}
-    held = [{"id": q["id"], "kind": "binding", "signer": q["signer"], "node": node,
+    held = [{"id": q["id"], "kind": "binding", "half": False, "signer": q["signer"], "node": node,   # half: the seat lane reads the signatures itself, so a row it presents is cosigned
              "owner": q["to"][0] if len(q["to"]) == 1 else None,
              "on": next((n for n in q["names"] if n in ids and n != q["id"]), None), **behalf(q)} for q in bound]
     acc = {"id": r["id"], "kind": "acceptance", "signer": r["signer"], "cites": list(r.get("cites") or ())}

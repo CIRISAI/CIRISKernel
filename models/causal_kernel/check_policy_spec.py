@@ -490,6 +490,38 @@ PARITY = (
 )
 
 
+# The whole base and a row with no Enact (CC 4.5.13, the policy table's decider at rc26; CIRISKernel#182). Each: (name, family, cells changed,
+# what the table must say about its Enact: ("atleast", n, d) the clause of the enact at once, "none" no clause of the yes word that lands, "refused").
+WHOLE = (
+    ("W1 an Enact of 1/1 is every voice", "default_content", {"enact": {"num": 1, "den": 1}, "enact_rule": {"kind": "fraction", "num": 1, "den": 1}},
+     ("atleast", 1, 1)),
+    ("W2 an Enact of 2/2 is every voice", "default_content", {"enact": {"num": 2, "den": 2}, "enact_rule": {"kind": "fraction", "num": 2, "den": 2}},
+     ("atleast", 2, 2)),
+    ("W3 an Enact of 2/3 is still strictly more", "default_content", {"enact": {"num": 2, "den": 3}, "enact_rule": {"kind": "fraction", "num": 2, "den": 3}},
+     ("more", 2, 3)),
+    ("W4 a reversible row with no Enact never lands by assents", "default_content", {"enact": None, "enact_rule": {"kind": "none"}}, "none"),
+    ("W5 an irreversible row with no Enact never lands by assents", "default_irreversible", {"enact": None, "enact_rule": {"kind": "none"}}, "none"),
+    ("W6 a mirror with no Enact is refused", "moderation_overturn", {"enact": None, "enact_rule": {"kind": "none"}}, "refused"),
+)
+
+
+def whole_said(fam, cells):
+    """What the table says of the Enact, as WHOLE names it: the clause(s) by which the yes word lands, in order, or "refused"."""
+    got = give(parity_row(fam, cells))
+    if got[0] != "spec": return "refused"
+    spec = got[1]
+    return tuple(c[1] for c in spec["at_once"] + spec["at_close"] if c[3] == "landed" and c[0] in ("assent", "approve"))
+
+
+def whole_want(fam, cells, want):
+    """`want`: ("atleast", n, d) the enact clause comes first and reads so; "none": one yes clause fewer than the row's own; "refused"."""
+    got = whole_said(fam, cells)
+    if want == "refused": return got == "refused"
+    if got == "refused": return False
+    if want == "none": return len(got) == len(whole_said(fam, {})) - 1
+    return bool(got) and tuple(got[0][:3]) == want
+
+
 def parity_row(fam, cells):
     row = TABLE[fam]
     for path, v in cells.items():
@@ -638,6 +670,17 @@ def main():
         print("  %-70s %s" % (name, "ok" if ok else "GOT %s" % (got,)))
         if not ok:
             problems.append("parity: %s" % name)
+    print("\nPart 7. the whole base and a row with no Enact")
+    for name, fam, cells, want in WHOLE:
+        ok = whole_want(fam, cells, want)
+        print("  %-70s %s" % (name, "ok" if ok else "GOT %s, WANT %s" % (whole_said(fam, cells), want)))
+        if not ok: problems.append("whole: %s" % name)
+    for p in ("whole_base_unread", "enact_none_unread"):
+        WN.MUT.add(p)
+        try: hit = [n for n, f, c, w in WHOLE if not whole_want(f, c, w)]
+        finally: WN.MUT.discard(p)
+        print("  plant %-20s %s" % (p, "caught by %d cases" % len(hit) if hit else "NOT CAUGHT"))
+        if not hit: problems.append("plant %s not caught" % p)
     print("\nPart 3. plants")
     caught, out = run_plants()
     for cell, fam, v, hit in out:

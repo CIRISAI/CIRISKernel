@@ -64,7 +64,7 @@ def _chain_rows(wd, counted, bundles, grantee, cited):
             out.append({"id": r["id"], "kind": "receipt", "signer": r["signer"], "names": list(r.get("names", ())),
                         "on": r["on"]})
         elif k == "binding":
-            out.append({"id": r["id"], "kind": "binding", "signer": r["signer"], "names": list(r.get("names", ())),
+            out.append({"id": r["id"], "kind": "binding", "half": False, "signer": r["signer"], "names": list(r.get("names", ())),
                         "owner": r["owner"], "node": r.get("node"), "on": r.get("on")})
         elif k == "acceptance":
             out.append({"id": r["id"], "kind": "acceptance", "signer": r["signer"], "names": list(r.get("names", ())),

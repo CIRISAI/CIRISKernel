@@ -377,8 +377,11 @@ def spec_from_policy(row, table=None, active=None, seat=None, ticks_per_second=1
         if mc_ is None: no("corridor", "unknown")
         return mc_ or 0
 
-    def frac(rule, comparison):
+    def frac(rule, comparison, enact=False):
         n, d = rule.get("num"), rule.get("den")
+        # the Enact fraction that is the whole base (1/1, 2/2) is met by every voice, never more than there are (CC 4.5.13, the policy table's decider at rc26)
+        if enact and comparison == "more_than" and n == d and d and "whole_base_unread" not in MUT:
+            return ("atleast", n, d, mc())
         if comparison == "more_than":
             least = mc()
             return "strict" if (n, d) == (1, 2) and least <= 1 else ("more", n, d, least)
@@ -387,9 +390,12 @@ def spec_from_policy(row, table=None, active=None, seat=None, ticks_per_second=1
     lone = row["corridor"] == "self"
     er, cr, fr = row["enact_rule"], row["cancel_rule"], row["floor_rule"]
     if kind == "two_path":
-        if er["kind"] != "fraction" or not whole(er): no("enact_rule", "unknown")
-        enact = (yes_w, frac(er, cmp["enact"]), over, leaf("landed"))
-        if not row["irreversible"]: at_once.append(enact)
+        # a row with no Enact (`family_lone_admit` at rc26): assents never land it; its window runs to the close (CC 3.3.4)
+        enact = None
+        if er["kind"] != "none" or "enact_none_unread" in MUT:
+            if er["kind"] != "fraction" or not whole(er): no("enact_rule", "unknown")
+            enact = (yes_w, frac(er, cmp["enact"], True), over, leaf("landed"))
+        if enact and not row["irreversible"]: at_once.append(enact)
         if lone: at_once.append(("withdraw", "one", "opener", leaf("refused")))
         co = row["cancel_over"]
         if cr["kind"] == "fraction" and not whole(cr):
@@ -402,7 +408,7 @@ def spec_from_policy(row, table=None, active=None, seat=None, ticks_per_second=1
             elif over != "all": no("cancel_over", "disagrees", "base")
             (at_once if lone else at_close).append((no_w, "strict", "others", leaf("refused")))
         elif cr["kind"] != "none" or co != NONE: no("cancel_rule", "unknown")
-        if row["irreversible"]: at_close.append(enact)
+        if row["irreversible"] and enact: at_close.append(enact)
         if row["reverse_path"]:
             if fr["kind"] == "fraction" and whole(fr): floor = (yes_w, frac(fr, cmp["floor"]), over, leaf("landed"))
             elif fr["kind"] == "one_of_n": floor = (yes_w, "one", over, leaf("landed"))

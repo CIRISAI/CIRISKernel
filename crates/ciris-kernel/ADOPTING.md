@@ -1428,7 +1428,7 @@ affiliation answers alongside once its count is met and that count is never a re
 affiliation is admitted and concludes nothing: an acceptance that cites it is `acceptance_other_binding` (read
 `standing::detail(act, &index)` for `owner_binding_not_an_affiliation` as the reason detail), and it is never a live owner or a rival and
 re-binds nothing. A group not held waits on its founding record. A binding that the key itself has not cosigned is presented with
-`StandingRow::cosigned_by_key()` false: it is held and no binding in force, the acceptance that cites it is `acceptance_other_binding`, and nothing waits on it.
+`StandingRow::cosigned_by_key()` false (since 0.20.0 the method has no default: state it for every row you present, as the seat lane does by reading each signature itself; a host that left it out read every binding as cosigned): it is held and no binding in force, the acceptance that cites it is `acceptance_other_binding`, and nothing waits on it.
 The seat lane reads `SeatRow::on_behalf_of()` itself for `Seats::owner` and its kin, from the founding records among the rows it holds; the standing lane
 takes `seat::kind_of`'s answer through `OnBehalf`, and the host never passes its own judgment.
 

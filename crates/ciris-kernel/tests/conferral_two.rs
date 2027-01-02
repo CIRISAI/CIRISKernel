@@ -101,7 +101,7 @@ fn row(j: &J) -> SRow {
         sub_delegation: j.get("sub_delegation").is_some_and(|x| x.b()),
         cites: j.get("cites").map(|x| x.strs()),
         node: opt("node"),
-        half: j.get("half").is_some_and(|x| x.b()),
+        half: j.at("kind").s() == "binding" && j.at("half").b(), // stated for every binding (CIRISKernel#182)
         behalf: opt("behalf").map(|b| b.split(':').next().unwrap().to_string()),
         behalf_group: opt("behalf").and_then(|b| b.split_once(':').map(|(_, g)| g.to_string())).unwrap_or_default(),
     }

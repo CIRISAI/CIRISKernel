@@ -225,7 +225,7 @@ def owner_of_acceptance(a, by, rows, anc, role, plant=()):
     # a binding naming a group (`behalf`: `affiliation`, `other` for a group that is no affiliation, `missing:{group}` for a group whose
     # founding record is not held): not held waits on it; held and no affiliation concludes nothing (CC 3.4, "A key held for an
     # organisation")
-    if by[b].get("half") and "half_unread" not in plant:
+    if half_of(by[b], plant) and "half_unread" not in plant:
         return "acceptance_other_binding", None
     bh = by[b].get("behalf")
     if bh and bh.startswith("missing:") and "behalf_unread" not in plant:
@@ -249,12 +249,26 @@ def owner_of_acceptance(a, by, rows, anc, role, plant=()):
 DETAIL = "owner_binding_not_an_affiliation"
 
 
+class Unstated(Exception):
+    """A host fact a row must state was left out: the row is not read (CIRISKernel#182)."""
+
+
+def half_of(r, plant=()):
+    """Whether a binding is one the node's key has not cosigned: a fact the host STATES for every binding it presents. A binding that states
+    none is no row to read; it is never read as cosigned (the default of 0.19.x read it so)."""
+    if r.get("kind") != "binding": return False
+    if "half" not in r:
+        if "half_default_unread" in plant: return False
+        raise Unstated("binding %s states no `half` (whether the key cosigned it)" % r.get("id"))
+    return bool(r["half"])
+
+
 def _dead(r, plant=(), but=None):
     """A binding naming a group that is no affiliation: it concludes nothing (no owner, no rival, no re-binding of any row).
     MUTATIONS behalf_unread (the group is not read), behalf_other_unread (a group that is no affiliation is read as one),
     behalf_dead_rebinds (it still ends the binding it names), behalf_dead_rival (it still makes two owners), behalf_rival_wait_unread
     (a rival naming a group not held is not waited on)."""
-    if r.get("half") and "half_unread" not in plant and (but is None or but not in plant):
+    if half_of(r, plant) and "half_unread" not in plant and (but is None or but not in plant):
         return True                                                          # a binding the key has not cosigned: held, none in force
     return r.get("behalf") == "other" and "behalf_unread" not in plant and (but is None or but not in plant)
 
@@ -542,11 +556,11 @@ CASES = [
 # a second binding of the node, concurrent with B0 (neither names the other), C1 a re-binding of C0, x1 the act.
 def _two(c0_owner="O2", c1=False, x_names=("G0", "A0"), b_names_c=False):
     rows = [{"id": "G0", "kind": "bundle", "signer": "count", "names": []},
-            {"id": "C0", "kind": "binding", "signer": "N", "node": "N", "names": [], "owner": c0_owner, "on": None},
-            {"id": "B0", "kind": "binding", "signer": "N", "node": "N", "names": ["C0"] if b_names_c else [], "owner": "O1", "on": None},
+            {"id": "C0", "kind": "binding", "half": False, "signer": "N", "node": "N", "names": [], "owner": c0_owner, "on": None},
+            {"id": "B0", "kind": "binding", "half": False, "signer": "N", "node": "N", "names": ["C0"] if b_names_c else [], "owner": "O1", "on": None},
             {"id": "A0", "kind": "acceptance", "signer": "O1", "names": ["B0"], "on": "B0"}]
     if c1:
-        rows.append({"id": "C1", "kind": "binding", "signer": "N", "node": "N", "names": ["C0"], "owner": "O1", "on": "C0"})
+        rows.append({"id": "C1", "kind": "binding", "half": False, "signer": "N", "node": "N", "names": ["C0"], "owner": "O1", "on": "C0"})
     rows.append({"id": "x1", "kind": "act", "signer": "N", "names": list(x_names), "head": "G0", "on": "A0"})
     return rows
 
@@ -575,10 +589,10 @@ TWO_CASES = [
 def _n7(acc_signer, cites, rebind=False, held=True, other=False, no_node=False, half=False):
     rows = [{"id": "G0", "kind": "bundle", "signer": "count", "names": []}]
     if held:
-        rows.append({"id": "B0", "kind": "other" if half else "binding", "signer": "N", "names": [], "owner": "O1", "on": None,
+        rows.append({"id": "B0", "kind": "other" if half else "binding", "half": False, "signer": "N", "names": [], "owner": "O1", "on": None,
                      **({} if no_node else {"node": "M" if other else "N"})})
     if rebind:
-        rows.append({"id": "B1", "kind": "binding", "signer": "N", "node": "N", "names": ["B0"], "owner": "O2", "on": "B0"})
+        rows.append({"id": "B1", "kind": "binding", "half": False, "signer": "N", "node": "N", "names": ["B0"], "owner": "O2", "on": "B0"})
     names = list(cites) + (["B1"] if rebind and "B1" not in cites else [])
     rows.append({"id": "A", "kind": "acceptance", "signer": acc_signer, "names": names, "on": cites[0] if cites else None,
                  "cites": list(cites)})
@@ -616,14 +630,14 @@ N7_CASES = [
 # binding concludes nothing), `missing:{group}` (the group's founding record is not held: the reading waits on it).
 def _bh(behalf=None, rival=None, rebind=None, acc="O1", half=None):
     rows = [{"id": "G0", "kind": "bundle", "signer": "count", "names": []},
-            {"id": "B0", "kind": "binding", "signer": "N", "names": [], "owner": "O1", "on": None, "node": "N",
+            {"id": "B0", "kind": "binding", "half": False, "signer": "N", "names": [], "owner": "O1", "on": None, "node": "N",
              **({"behalf": behalf} if behalf else {}), **({"half": True} if half == "b0" else {})}]
     names = ["B0", "G0"]
     if rival:
-        rows.append({"id": "C0", "kind": "binding", "signer": "N", "names": [], "owner": "O2", "on": None, "node": "N",
+        rows.append({"id": "C0", "kind": "binding", "half": False, "signer": "N", "names": [], "owner": "O2", "on": None, "node": "N",
                      **({"behalf": rival} if rival != "half" else {"half": True})})
     if rebind:
-        rows.append({"id": "B1", "kind": "binding", "signer": "N", "node": "N", "names": ["B0"], "owner": "O2", "on": "B0",
+        rows.append({"id": "B1", "kind": "binding", "half": False, "signer": "N", "node": "N", "names": ["B0"], "owner": "O2", "on": "B0",
                      **({"behalf": rebind} if rebind != "half" else {"half": True})})
         names.append("B1")
     rows.append({"id": "A", "kind": "acceptance", "signer": acc, "names": names, "on": "B0", "cites": ["B0"]})
@@ -669,13 +683,13 @@ N7_PLANTS = ("acceptance_check_unread", "acceptance_by_grantee_unread", "not_by_
 def _dep(sub=False, two=False, eg=False, b1=False, c_names_b1=False, qc=False, qs=False, c0=False):
     rows = [{"id": "G0", "kind": "bundle", "signer": "count", "names": []}]
     if c0:
-        rows.append({"id": "C0", "kind": "binding", "signer": "N", "node": "N", "names": [], "owner": "O2", "on": None})
-    rows += [{"id": "B0", "kind": "binding", "signer": "N", "node": "N", "names": [], "owner": "O1", "on": None},
+        rows.append({"id": "C0", "kind": "binding", "half": False, "signer": "N", "node": "N", "names": [], "owner": "O2", "on": None})
+    rows += [{"id": "B0", "kind": "binding", "half": False, "signer": "N", "node": "N", "names": [], "owner": "O1", "on": None},
              {"id": "A0", "kind": "acceptance", "signer": "O1", "names": ["B0"], "on": "B0"},
              dict({"id": "s1", "kind": "act", "signer": "N", "names": ["G0", "A0"], "head": "G0", "on": "A0"},
                   **({"sub_delegation": True} if sub else {}))]
     if b1:
-        rows.append({"id": "B1", "kind": "binding", "signer": "N", "node": "N", "names": ["B0"], "owner": "O2", "on": "B0"})
+        rows.append({"id": "B1", "kind": "binding", "half": False, "signer": "N", "node": "N", "names": ["B0"], "owner": "O2", "on": "B0"})
     rows.append({"id": "c1", "kind": "act", "signer": "C", "names": ["G0", "s1"] + (["B1"] if c_names_b1 else []),
                  "head": "G0", "on": None, "via": "s1"})
     if two:
@@ -746,7 +760,7 @@ DEPUTY_CASES += [
     (DREV + "two owners read on the root edge", "a rival binding C0 to O2, re-bound by EC in C's act's past but not "
      "in the edge's: the edge has two owners, so the edge and the act under it count for nobody",
      [r if r["id"] != "c1" else dict(r, names=r["names"] + ["EC"]) for r in _dep(c0=True)] +
-     [{"id": "EC", "kind": "binding", "signer": "N", "node": "N", "names": ["C0"], "owner": "O1", "on": "C0"}],
+     [{"id": "EC", "kind": "binding", "half": False, "signer": "N", "node": "N", "names": ["C0"], "owner": "O1", "on": "C0"}],
      {"s1": NOBODY, "c1": NOBODY}, {"s1": "two_owners", "c1": "two_owners"}),
     (DREV + "an edge that is no act", "C's act names the acceptance as its edge: a held row that is no act is no edge",
      _dep()[:-1] + [dict(_dep()[-1], via="A0", names=["G0", "A0"])], {"s1": O1_TT, "c1": NOBODY},
@@ -782,6 +796,7 @@ def build_rows(names, on, opt=None):
             kind, signer = ROW_KIND[i[0]]
             row = {"id": i, "kind": kind, "signer": signer or OWNER[int(i[1])], "names": ns}
             if kind == "binding":
+                row["half"] = False                          # the fact is stated for every binding (CIRISKernel#182)
                 row["owner"] = OWNER[int(i[1])]
                 row["node"] = "N"                            # the binding's CWT sub: the key owned
                 row["on"] = ns[0] if ns else None
@@ -867,6 +882,21 @@ def check_cases():
             PLANT.discard(plant)
         if not hit:
             problems.append("plant %s not caught by an N7 case" % plant)
+    # a binding that states no `half` is no row to read: the fact is the host's to state, never defaulted (CIRISKernel#182)
+    def reads_unstated():
+        try:
+            chain_answers([{k: v for k, v in r.items() if k != "half"} for r in N7_CASES[0][2]])
+        except Unstated:
+            return False
+        return True
+    if reads_unstated():
+        problems.append("a binding that states no `half` is read")
+    PLANT.add("half_default_unread")
+    try:
+        if not reads_unstated():
+            problems.append("plant half_default_unread not caught")
+    finally:
+        PLANT.discard("half_default_unread")
     for plant in DEPUTY_PLANTS:
         PLANT.add(plant)
         try:

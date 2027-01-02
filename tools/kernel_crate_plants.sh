@@ -3861,6 +3861,10 @@ plant "mesh: a withdrawal ends a row of any root and key (target_any_key)" src/m
 plant "mesh: a withdrawal ends a row of any form (target_any_form)" src/mesh_config.rs 't.form == Form::Durable && ' 'true && '
 plant "mesh: a withdrawal needs one voice (withdraw_one_voice)" src/mesh_config.rs 'match count_over(l.root, l.rd, &tips, &r.heads, &r.voices) {' 'match (if r.form == Form::Withdrawal && !r.voices.is_empty() { Count::Counted } else { count_over(l.root, l.rd, &tips, &r.heads, &r.voices) }) {'
 
+# the whole base and a row with no Enact (CIRISKernel#182): the plants of check_policy_spec.py part 7, caught by tests/policy_spec.rs
+plant "window: an Enact of the whole base is strictly more than itself (whole_base_unread)" src/window.rs '"more_than" if enact && n == d && d != 0 => How::AtLeast(n, d, least),' '"more_than" if false && enact && n == d && d != 0 => How::AtLeast(n, d, least),'
+plant "window: a row with no Enact is refused (enact_none_unread)" src/window.rs 'let enact = if er.kind == "none" {' 'let enact = if false && er.kind == "none" {'
+
 # a key's kind across its records (0.15.1), caught by tests/key_kind.rs (fixture key_kind.json, check_key_kind.py)
 plant "kind: the owner reading ignores a machine's word" src/seat.rs '    registered && !bound && !machine
 }' '    let _ = machine;

@@ -543,7 +543,7 @@ key of no roster counts as itself (`Persons::voice`).
 | `role` | widening `role`; on a founders' amendment, `founder`: a counted `group:roster` version, scope `record`, role `founder`, `to()` every key it names with that role (`seat.rs` 2786-2795) | |
 | `regime` | **D**: the protocol in force and the act's policy, as one value the store composes | |
 | `lifts` | payload `lifts` (present only as `true`) | |
-| `policy` | **T**: the act's policy row (`governance_policy_acts.tsv`, `act_of`, `policy_for`); `moderator_election` for a `ballot:moderator_acceptance` seating; `election_open` for an election's opening | |
+| `policy` | **T**: the act's policy row (`governance_policy_acts.tsv`, `act_of`, `policy_for`); `moderator_election` for a `ballot:moderator_acceptance` seating (nothing signed opens an election: CC 4.5.13, "The moderator election") | |
 | `counted` | **T** | |
 | `over` | **T** | |
 | `need` | **T** for a count; on a record declaring `weighted:{rubric}`, the record's payload member `need` beside `consensus_protocol` (RULED [G20]) | a whole number |

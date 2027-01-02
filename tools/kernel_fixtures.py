@@ -1778,6 +1778,9 @@ def policy_spec_cases():
     for name, fam, cells, _ in PS.PARITY:
         row = PS.parity_row(fam, cells)
         out.append(case(name, row, pol, within(row), PS.seat_of(row)))
+    for name, fam, cells, _ in PS.WHOLE:
+        row = PS.parity_row(fam, cells)
+        out.append(case(name, row, pol, within(row), PS.seat_of(row)))
     for cell, fam, v, *act in PS.PLANTS:
         a = act[0] if act else None
         name = "plant %s = %s" % (cell, json.dumps(v))

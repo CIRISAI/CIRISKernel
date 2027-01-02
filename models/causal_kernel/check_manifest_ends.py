@@ -40,9 +40,9 @@ def world(head="G0", g1=False, eg=None, eg_sees_g1=False, act_names_eg=False, b1
     rows = [{"id": "G0", "kind": "bundle", "signer": "count", "names": []}]
     if g1:
         rows.append({"id": "G1", "kind": "bundle", "signer": "count", "names": ["G0"]})
-    rows.append({"id": "B0", "kind": "binding", "signer": "N", "node": "N", "names": [], "owner": "O1", "on": None})
+    rows.append({"id": "B0", "kind": "binding", "half": False, "signer": "N", "node": "N", "names": [], "owner": "O1", "on": None})
     if b1:
-        rows.append({"id": "B1", "kind": "binding", "signer": "N", "node": "N", "names": ["B0"], "owner": "O2",
+        rows.append({"id": "B1", "kind": "binding", "half": False, "signer": "N", "node": "N", "names": ["B0"], "owner": "O2",
                      "on": "B0"})
     rows.append({"id": "A0", "kind": "acceptance", "signer": "O1", "names": ["B0"], "on": "B0", "cites": ["B0"]})
     if eg is not None:

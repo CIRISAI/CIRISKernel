@@ -26,11 +26,16 @@ struct SRow {
     cites: Option<Vec<String>>,
     // a binding's node, where the row states it
     node: Option<String>,
+    // a binding the key has not cosigned
+    half: bool,
 }
 
 impl StandingRow for SRow {
     type Id = String;
     type Key = String;
+    fn cosigned_by_key(&self) -> bool {
+        !self.half
+    }
     fn id(&self) -> &String {
         &self.id
     }
@@ -85,6 +90,7 @@ fn row(j: &J) -> SRow {
         sub_delegation: j.get("sub_delegation").is_some_and(|x| x.b()),
         cites: j.get("cites").map(|x| x.strs()),
         node: opt("node"),
+        half: j.at("kind").s() == "binding" && j.at("half").b(), // stated for every binding (CIRISKernel#182)
     }
 }
 
