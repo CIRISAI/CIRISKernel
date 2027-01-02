@@ -323,11 +323,26 @@ plants `duty_seat_by_name`, `removal_standing_by_name`, `remover_receipt_by_name
 (`tests/duty_seat_device.rs`), and `check_one_reading.py` and `tests/one_reading.rs` fail where code reads the stated key of a seat and is not on their list, each line with its reason.
 
 **What was mended.** Kernel 0.19.1 and 0.20.0 read such a seat by its stated name: the person's lone act from it was read as not in force (in the model it did not conclude either), and a
-person's receipt from such a seat kept nothing. Not yet asked: a seat that is given before the row that adds the device to the list is held (the list told later), read at the seat
-row's own past alone.
+person's receipt from such a seat kept nothing. A seat that is given before the row that adds the device to the list is held is read at the seat row's own past: "A counted row reads the key's place on the list in its own past" (CC 2.6.1.7), so that is the rule and no open point.
 
 **The scene of the report, and what a producer writes.** The scene behind CIRISKernel#241 is a case of the check and of the replay: a room founded by the device, its map naming the device for
 `moderate`, `takedown` and `slash`, the person's first key named nowhere in the room. The person's first key and the device both act and are in force. For a producer, `seat.name_for`
 (model) and `seat::name_for(&concluded, &law, &spec, &key) -> Name<Key>` (crate) answer what to write for a key from the same reading: the key itself where it is a first key, is on no list or
 was taken off its list; the first key of the list that gave it a person's place; a wait where a held row that adds it does not conclude; and "cannot say" where two persons' lists have it.
+
+## 13. Which rows are read with a row's heads (CIRISKernel#242)
+
+The model has one place: `seat.seats_at` (with `_with_first_records`, `_windows_beside` and `seats_at_heads`). The crate writes the question four times in `src/seat.rs`. Read on 2027-01-02 from the
+source; "rule" marks a difference the text or a ruling states, "drift" a copy that differs from the model's one place with no rule behind it.
+
+| Place | Rows of the heads' pasts | First records of a list read | Withdrawals | Acceptances that complete a seat | Answers of the changes read | Window rows (`window:held`, `window:landed`) | Void changes apart | Called by |
+|---|---|---|---|---|---|---|---|---|
+| model `seats_at` | union of the newest heads' pasts | every first record of a list read | every one in the row's past | yes (`completing`) | of any change in the heads' past | every one in the row's past | yes | every lone act, count and lift (`members_at`) |
+| crate `members_at_all` | same, with the head-map alias | same | every one in the row's past | yes | same | every one in the row's past | yes | `members_at`, `members_at_how`, the counts |
+| crate `removal_in_force` | the past of each head x names | no (the model's `removal_in_force` reads none either: rule) | those in x's past | yes | no (the model's reads none: rule) | **no: drift** (the model adds `_windows_beside`) | no | the end rule of a lone act |
+| crate `rows_at_heads` | the heads' pasts | yes | every one among the rows given | yes | yes | **no: drift** | **no: drift** | `seats_in_scopes_with`, the machine seat (`machine_seated_keys`) |
+| crate `Seats::tip_ids` | the tip's past, the head-map alias | no (the model's `_tip_rows` reads none: rule) | none (rule: a tip's line) | yes | only for a list's own change (rule, as the model) | **no: drift** (the model adds them) | no | the fold at tips (`tips_fold`) |
+
+So the drifts found by reading are three: the window rows are missing from `removal_in_force`, `rows_at_heads` and `tip_ids`, and `rows_at_heads` reads no void change apart. Not yet done: a case in the model for
+each (the smallest rows where the copy answers differently), the one crate function, its guard and its plants. Each case has to be run through the crate before any of the three is called a finding.
 
