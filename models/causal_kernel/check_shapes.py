@@ -15,7 +15,7 @@
 import os, sys, time
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import check_key_person as KP, check_key_kind as KK, check_agent_seat as AS, check_room_keys as CR
+import check_key_person as KP, check_key_kind as KK, check_agent_seat as AS, check_room_keys as CR, check_acts as AC, check_recall as RC, check_delegation as DG, check_duty_seats as DS, check_agent_removal as AR, check_trust_rows as TRR, check_lone_acts as LA, check_roster_merge as RM, check_charter as CH_, check_regime as RG
 ST, CK, ELW = KP.ST, KP.CK, KP.ELW
 ROSTER = ("member", "agent")
 _present = ST.present
@@ -138,7 +138,7 @@ def fixed_acts(rows):
 
 # Acts whose row the model reads by the policy word it STATES, not by its shape: dropping the word changes the answer. Reported as findings (FINDINGS.md of this check's page,
 # ROW_SHAPE.md): shape N leaves them out and shape N! drops the word from them only, and the check requires that it still DIFFERS (a difference mended is a line to take off here).
-WORD_READ = {("admit", "key", "self"), ("admit", "key", "voice"), ("remove", "key", "self"), ("remove", "key", "voice"), ("election_seating", "moderate", "community")}
+WORD_READ = {("admit", "key", "self"), ("admit", "key", "voice"), ("election_seating", "moderate", "community")}
 
 
 def shape_Nbang(rows):
@@ -253,6 +253,24 @@ def sets():
     KP.apply_one_head()
     yield "key_person, counts in a room", [(c[0], c[1], lambda rows, c=c: ST.stands(CK.concluded(CK.kept(list(ELW.opened(rows))), c[4]), c[2]), c[3]) for c in KP.R74_CASES]
     yield "key_kind, places", [(n, rows, lambda r, w=w: dict(KK.place_view(r, False, w)), dict(w)) for n, rows, w in KK.PLACE_CASES if not any(a == "owner" for a, _ in w)]
+    # whether a counted row concludes under the acts table (check_acts.py: every act of the table, in the policies the table lets it take), the answer bound to the table alone
+    yield "acts, a row concludes", [(c[0], c[1], lambda rows, rid=c[2]: AC.concludes(rows, rid, True), c[3]) for c in AC.CONCLUDE] + \
+                                   [(c[0], c[1], lambda rows, rid=c[2]: AC.concludes(rows, rid, True), c[3]) for c in AC.CONCLUDE_Q4]
+    # the answers of the checks that ask a list of questions of one scene (check_recall, check_delegation, check_duty_seats), and check_agent_removal's (conclusions, roster, windows)
+    yield "recall", [(n, rows, lambda r, asks=asks: RC.answers(r, asks), [w for _, _, w in asks]) for n, rows, asks in RC.CASES]
+    yield "delegation", [(n, rows, lambda r, asks=asks: DG.answers(r, asks), [w for _, _, w in asks]) for n, rows, asks in DG.CASES]
+    yield "duty_seats", [(n, rows, lambda r, asks=asks, tab=tab: DS.answers(r, asks, tab), [w for _, _, w in asks]) for n, rows, asks, tab in DS.CASES]
+    yield "agent_removal", [(n, rows, lambda r, concl=concl, wins=wins: AR.answers(r, concl, wins), (concl, roster, wins)) for n, rows, concl, roster, wins in AR.CASES]
+    # the licence seats (check_trust_rows: the licence read for a reader), the lone acts of a duty holder (check_lone_acts), the rosters and their merges (check_roster_merge): the answer of
+    # the short form is the answer asked of the rewrite
+    yield "trust_rows", [(c[0], c[1], lambda r, c=c: TRR.answers((c[0], r) + tuple(c[2:])), TRR.answers(c)) for c in TRR.CASES]
+    yield "lone_acts", [(c[0], c[1], lambda r, c=c: LA.answer(r, c[2], c[3] if len(c) > 3 else {}), LA.answer(c[1], c[2], c[3] if len(c) > 3 else {})) for c in LA.CASES]
+    yield "roster_merge", [(c[0], c[1], lambda r, c=c: RM.answer(r, *c[2:]), RM.want(*c[3:])) for c in RM.CASES]
+    # the charters of an affiliation (check_charter: what is declared, which licence is honoured, which countersignature stands), and the roster a change of protocol leaves (check_regime)
+    yield "charter, declared", [(c[0], c[1], lambda r, c=c: CH_.declared_answers((c[0], r) + tuple(c[2:])), CH_.declared_answers(c)) for c in CH_.DECLARED]
+    yield "charter, licences", [(c[0], c[1], lambda r, c=c: CH_.licence_answers((c[0], r) + tuple(c[2:])), CH_.licence_answers(c)) for c in CH_.LICENCES]
+    yield "charter, countersign", [(c[0], c[1], lambda r, c=c: CH_.countersign_answers((c[0], r) + tuple(c[2:])), CH_.countersign_answers(c)) for c in CH_.COUNTERSIGN]
+    yield "regime", [(c[0], c[1], lambda r, c=c: RG.roster(r, c[2]), RG.roster(c[1], c[2])) for c in RG.CASES]
     yield "agent_seat", [(c[0], c[1], lambda rows, c=c: AS.answers((c[0], rows) + tuple(c[2:])), AS.want(c)) for c in AS.CASES]
 
 

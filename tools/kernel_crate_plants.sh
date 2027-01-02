@@ -18,11 +18,14 @@ trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/crates"
 cp -a "$root/crates/ciris-kernel" "$work/crates/ciris-kernel"
 cp -a "$root/data" "$work/data"
+# tests/refusal_tokens.rs reads evidence/. From 0.21.0 to 0.22.2 the copy had none, so its whole suite failed with no break planted, and a break
+# that no near test caught fell through to the whole suite and was printed as caught.
+cp -a "$root/evidence" "$work/evidence"
 export CARGO_TARGET_DIR="$work/target"
 # no wall-clock bound in this run (tests/seat.rs's chain test): shards run side by side on a loaded machine, and a
 # plant counts as caught only by a wrong answer
 export KERNEL_NO_TIME_BOUND=1 CARGO_PROFILE_RELEASE_LTO=off CARGO_INCREMENTAL=0
-caught=0; total=0; seen=0
+caught=0; total=0; seen=0; whole=0; stage=""
 shard="${PLANTS_SHARD:-1/1}"
 k="${shard%/*}"; n="${shard#*/}"
 case "$k$n" in *[!0-9]*|"") echo "PLANTS_SHARD=$shard: want k/n"; exit 1 ;; esac
@@ -73,8 +76,14 @@ suite() {  # suite [test file]...: the tests of the copy, all of them where none
 }
 passes() {  # passes <source file>: the near tests are asked first, and the whole suite only where they pass
   local t; t="$(near "$1")"
+  stage=near
   if [ -n "$t" ]; then suite $t || return; fi
+  stage=whole
   suite
+}
+failing() {  # the tests the last run names as failed (cargo's list), or that a program ended in the middle
+  local f; f="$(grep -E '^    [A-Za-z0-9_:]+$' "$work/log" | sort -u | head -4 | tr -s ' \n' ' ')"
+  [ -n "$f" ] && echo "$f" || echo "(no test named: a test program ended in the middle)"
 }
 conforms() {
   KERNEL_CRATE_DIR="$work/crates/ciris-kernel" bash "$root/tools/kernel_conformance.sh" > "$work/log" 2>&1 && return 0
@@ -86,10 +95,13 @@ broken() {  # broken <how it is asked> <name> <file> <old> <new>: one break in t
   cp "$f" "$f.orig"
   python3 -I -c 'import sys; p,a,b=sys.argv[1:4]; s=open(p).read(); assert a in s, a; open(p,"w").write(s.replace(a,b,1))' "$f" "$4" "$5" || { echo "plant $name: text not found"; exit 1; }
   total=$((total + 1))
+  stage=""
   "$how" "$3"
   case $? in
     0) echo "NOT CAUGHT  $name" ;;
-    1) caught=$((caught + 1)); echo "caught      $name" ;;
+    1) caught=$((caught + 1)); echo "caught      $name"
+       # a catch by the whole suite names its tests, and is checked against the copy with no break at the end
+       if [ "$stage" = whole ]; then whole=$((whole + 1)); echo "  by the whole suite: $(failing)"; fi ;;
     *) echo "NOT TESTED  $name: $(grep -m 1 '^error' "$work/log")" ;;
   esac
   mv "$f.orig" "$f"
@@ -2741,8 +2753,8 @@ plant "CC 4.5.4: a lone founder holds the duties only while nobody else signed t
         && o.cosigners().iter().all(|c| c == o.signer())
 '
 plant "(2): a signer's withdrawal of a counted row is an end of the seat it gives (cosigner_ends_counted)" src/seat.rs 'SeatKind::Offer if t.conf() == Some(Conf::Group) ||' 'SeatKind::Offer if false && t.conf() == Some(Conf::Group) ||'
-plant "target_voice assent: the cell is unread by the quorum count" src/seat.rs 'if evicts && spec.target_assents(r.policy().map_or("", |w| w.as_ref())) {' 'if false && evicts && spec.target_assents(r.policy().map_or("", |w| w.as_ref())) {'
-plant "target_voice assent: an answer its own signer withdrew still counts" src/seat.rs 'if q.policy().is_some_and(|w| w.as_ref() == "self_roster_evict" && spec.target_assents(w.as_ref())) {' 'if false && q.policy().is_some_and(|w| w.as_ref() == "self_roster_evict" && spec.target_assents(w.as_ref())) {'
+plant "target_voice assent: the cell is unread by the quorum count" src/seat.rs 'if evicts && spec.target_assents("self_roster_evict") {' 'if false && evicts && spec.target_assents("self_roster_evict") {'
+plant "target_voice assent: an answer its own signer withdrew still counts" src/seat.rs 'if evicts_by_word(q) && spec.target_assents("self_roster_evict") {' 'if false && evicts_by_word(q) && spec.target_assents("self_roster_evict") {'
 plant "a proposer's withdrawal: an approval with it in its past approves" src/seat.rs 'if g.row(a).says().is_some_and(|s| s.as_ref() == "assent") && wds.iter().any(|&w| g.in_past(w, a)) {' 'if false && g.row(a).says().is_some_and(|s| s.as_ref() == "assent") && wds.iter().any(|&w| g.in_past(w, a)) {'
 plant "a proposer's withdrawal held and no count met leaves the proposal open" src/seat.rs 'if !wds.is_empty() && out == Quorum::Open {' 'if false && !wds.is_empty() && out == Quorum::Open {'
 plant "target_voice assent: the window reads the target's answers as any key's" src/window.rs 'let (true, Some(t)) = (self.assents, target) else { return answers.to_vec() };' 'let (true, Some(t)) = (self.assents && false, target) else { return answers.to_vec() };'
@@ -4720,6 +4732,14 @@ plant "name_for: a key on two lists is named by a guess" src/seat.rs '_ => Name:
 plant "name_for: a change held and not concluded is not waited for" src/seat.rs '    if pending {
         return Name::Wait;' '    if false && pending {
         return Name::Wait;'
+# a fixed act states none or its own: the removal of a self roster's key with no word is the row that states it (ROW_SHAPE.md; CC 3.3.6.4)
+plant "wordless removal: a removal of a self roster that states no word is no self-roster change" src/seat.rs '        && (r.policy().is_some_and(|w| matches!(w.as_ref(), "self_roster_add" | "self_roster_evict"))
+            || wordless_eviction(r))' '        && (r.policy().is_some_and(|w| matches!(w.as_ref(), "self_roster_add" | "self_roster_evict")))'
+plant "wordless removal: the removal is read for no scope" src/seat.rs '        && r.policy().is_none()
+        && r.scope().is_some_and(|s| s.as_ref() == "self")' '        && r.policy().is_none()
+        && r.scope().is_none()'
+plant "wordless removal: the removed key is a voice of the count that removes it" src/seat.rs '    r.policy().is_some_and(|w| w.as_ref() == "self_roster_evict") || wordless_eviction(r)' '    r.policy().is_some_and(|w| w.as_ref() == "self_roster_evict")'
+
 if [ "$n" -eq 1 ]; then
   echo "ciris-kernel plants: $caught of $total caught"
 else

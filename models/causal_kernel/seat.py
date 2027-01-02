@@ -10452,7 +10452,10 @@ def present(rows):
     scenarios keep their meaning (X is admitted; O owns N) and gain the rows. A widening with no consent, and a
     scenario that states its own proposal, are left as written. Idempotent."""
     if not PRESENT[-1]: return list(rows)
-    rows = list(rows)
+    # the removal of a key of a self roster is a FIXED act (the acts table: `remove`, `key`, `self`: one row, `self_roster_evict`): a counted removal that states no word is
+    # that row, as one that states it (CC 3.3.6.4: "a seat in a self roster ends only by the roster's count"; ROW_SHAPE.md). MUTATION wordless_evict_unread: it is read as no such row
+    rows = [dict(r, policy="self_roster_evict") if r["kind"] == "unseat" and r.get("conf") == "group" and r.get("scope") == "self" and r.get("policy") is None
+            and "wordless_evict_unread" not in MUT else r for r in rows]
     by = {r["id"]: r for r in rows}
     have = {r["id"] for r in rows}
     out = []

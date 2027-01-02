@@ -14471,7 +14471,23 @@ pub fn voices<R: SeatRow>(r: &R, p: &Past<'_, '_, R>) -> BTreeSet<R::Key> {
 fn self_roster_change<R: SeatRow>(r: &R) -> bool {
     matches!(r.seat_kind(), SeatKind::Offer | SeatKind::Unseat)
         && r.conf() == Some(Conf::Group)
-        && r.policy().is_some_and(|w| matches!(w.as_ref(), "self_roster_add" | "self_roster_evict"))
+        && (r.policy().is_some_and(|w| matches!(w.as_ref(), "self_roster_add" | "self_roster_evict"))
+            || wordless_eviction(r))
+}
+
+/// A counted removal of a key of a self roster that states no policy word. `remove` of a `key` of a `self` roster is a FIXED act (the acts table: one row,
+/// `self_roster_evict`), and a fixed act states none or its own, so this row is that row as one that states the word is (CC 3.3.6.4: "a seat in a self roster ends
+/// only by the roster's count"; `ROW_SHAPE.md`). The reference is `seat.present` (MUTATION wordless_evict_unread).
+fn wordless_eviction<R: SeatRow>(r: &R) -> bool {
+    r.seat_kind() == SeatKind::Unseat
+        && r.conf() == Some(Conf::Group)
+        && r.policy().is_none()
+        && r.scope().is_some_and(|s| s.as_ref() == "self")
+}
+
+/// Whether `r` is a removal read under `self_roster_evict`: it states the word, or it is a counted removal of a self roster that states none ([`wordless_eviction`]).
+fn evicts_by_word<R: SeatRow>(r: &R) -> bool {
+    r.policy().is_some_and(|w| w.as_ref() == "self_roster_evict") || wordless_eviction(r)
 }
 
 /// The keys that answer counted self-roster change `r` by the [`SeatKind::Answer`] rows held in `p`, as
@@ -14759,7 +14775,7 @@ fn quorum_counted<R: SeatRow, S: CutSpec<R>>(
         .collect();
     // `target_voice: assent`: an answer its own signer withdrew is no answer (CC 2.4.1.1 rule 1), so a key that raised
     // and withdrew it, then assented, says one thing
-    if q.policy().is_some_and(|w| w.as_ref() == "self_roster_evict" && spec.target_assents(w.as_ref())) {
+    if evicts_by_word(q) && spec.target_assents("self_roster_evict") {
         let gone = crate::window::own_withdrawals(rows.iter().map(|&i| g.row(i)));
         ans.retain(|&a| {
             !WITHDRAWABLE.contains(&g.row(a).says().map_or("", |w| w.as_ref()))
@@ -18223,7 +18239,7 @@ fn count_under<R: SeatRow, S: CutSpec<R>>(
     // removal removes is neither counted over nor a voice
     // an eviction from a self roster: the key evicted is no voice of it (a roster whose only live key is the one
     // evicted cannot evict it: the one-key residual)
-    let evicts = r.seat_kind() == SeatKind::Unseat && r.policy().is_some_and(|w| w.as_ref() == "self_roster_evict");
+    let evicts = r.seat_kind() == SeatKind::Unseat && evicts_by_word(r);
     let drop_to = f.exclude_target || f.base_excludes_target || evicts;
     let mem: BTreeSet<R::Key> =
         if f.base_excludes_target { mem.into_iter().filter(|k| !to.contains(k)).collect() } else { mem };
@@ -18234,7 +18250,7 @@ fn count_under<R: SeatRow, S: CutSpec<R>>(
     let pp = Persons::of_row(&rows, law, spec, &obj, Some(r), cache);
     // `target_voice: assent`: the evicted key that signs the proposal or assents by an answer row is one approving voice
     // (a key that says two things says nothing), and its raised counts for nothing (`quorum_read`)
-    let t_ass: BTreeSet<R::Key> = if evicts && spec.target_assents(r.policy().map_or("", |w| w.as_ref())) {
+    let t_ass: BTreeSet<R::Key> = if evicts && spec.target_assents("self_roster_evict") {
         let said = voices_with(r, p, spec);
         let raised = answer_keys(r, p, &|_| true).1;
         to.iter().filter(|k| said.contains(*k) && !raised.contains(*k)).cloned().collect()

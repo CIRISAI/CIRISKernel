@@ -662,6 +662,12 @@ R74_CASES += [
      [SP[1], P1B, P1C, dict(evict("evall", "S1", "p1", ("p1", "p1b", "p1c"), ("a1c",)), to=("p1", "p1b", "p1c"), cuts=ST._slots(("p1", "p1b", "p1c"), "self", "S1"))],
      "evall", False, RULE),
 ]
+COUNT_CASES += [
+    ("the same removal with no policy word (a fixed act states none or its own: ROW_SHAPE.md): a roster whose only live key is the genesis key cannot evict it",
+     [SP[1], {k: v for k, v in evict("evg", "S1", "p1", ("p1",), ("S1",)).items() if k != "policy"}], "evg", False),
+    ("the same, a removal of a device by its two others, with no policy word: it evicts, as the same row that states the word",
+     [SP[1], P1B, P1C, {k: v for k, v in evict("evg", "S1", "p1b", ("p1", "p1c"), ("a1c",)).items() if k != "policy"}], "evg", True),
+]
 R74_CASES += [
     # CC 3.3.6.4: a change of a list names the answers its head landed by in `refs.also.cites`: on a change they are parents, in its
     # past (a waiting row's `cites` alone are references). The wire form: `names` holds them too.
@@ -2956,7 +2962,7 @@ LINE_CASES += [
 # (0.18.0: type_from_past and type_any_record_unread are off this list, and kind_from_held is on it. A key's kind is now read at the placing
 # row with its past and from no held record beside it: that was the planted reading of type_from_past, so it is the rule and no break, and
 # seat.py holds no code for either name. kind_from_held plants the reading of 0.9 to 0.17.0, any held word, and six cases here catch it.)
-PLANTS = ("undone_landing_counts", "end_of_ended_seat", "one_head_unread", "two_records_two_rosters", "one_head_merges_rows", "renewal_not_genesis_head", "self_voice_counted_together",
+PLANTS = ("wordless_evict_unread", "undone_landing_counts", "end_of_ended_seat", "one_head_unread", "two_records_two_rosters", "one_head_merges_rows", "renewal_not_genesis_head", "self_voice_counted_together",
           "reader_void_roster_unread", "person_evict_unread", "person_first", "person_any_kind", "person_end_unread", "concurrent_eviction_unread",
           "persons_unread", "base_by_key", "revoked_voice_kept", "seated_agent_speaks", "seated_end_gives_voice", "seated_resignation_read", "seated_key_own_seat", "kind_from_held", "lift_author_device", "genesis_unread",
           "remover_counted_over", "opener_withdrawal_voter", "opener_withdrawal_by_key",

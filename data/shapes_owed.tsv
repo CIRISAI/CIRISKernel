@@ -1,8 +1,6 @@
 # rows of the tables that no shape of check_shapes.py names yet; written by check_shapes.py --write-owed; the list may only shrink
 act	accept	trust_edge	affiliation
 act	accept	trust_edge	community
-act	admit	agent	family
-act	admit	member	affiliation
 act	admit	member	family
 act	admit	node	infrastructure
 act	change	content	community
@@ -18,32 +16,23 @@ act	keeps	agent	family
 act	keeps	member	affiliation
 act	keeps	member	community
 act	keeps	member	family
-act	lift	act	community
-act	lift	agent	family
 act	moderation_fallback	content	community
 act	poll	any	community
 act	purge	selection	accord
 act	quarantine	member	affiliation
-act	recall	duty	community
 act	record_change	record	affiliation
 act	record_change	record	community
 act	record_change	record	family
 act	record_change	record	infrastructure
-act	remove	agent	family
 act	remove	founder	infrastructure
 act	remove	member	affiliation
-act	remove	member	family
 act	remove	node	infrastructure
 act	replace	custodian	custody
 act	resume	halt	accord
-act	seat_confer	detect	community
 act	seat_confer	license	affiliation
-act	seat_confer	license	community
 act	seat_withdraw	detect	community
 act	seat_withdraw	license	affiliation
-act	seat_withdraw	license	community
 act	slash	member	affiliation
-act	standing_act	any	accord
 act	takedown	member	affiliation
 family	accord:invoke:constitutional:{halt_id}
 family	accord:lifecycle:{kind}
@@ -172,8 +161,6 @@ member	takedown_notice:{basis}	selection_counts
 policy	accept	trust_edge	affiliation	affiliation_member_action
 policy	accept	trust_edge	affiliation	cosigned_act
 policy	accept	trust_edge	community	duty_confer
-policy	admit	agent	family	cosigned_act
-policy	admit	member	affiliation	cosigned_act
 policy	admit	member	family	cosigned_act
 policy	admit	member	family	family_lone_admit
 policy	admit	node	infrastructure	cosigned_act
@@ -193,35 +180,26 @@ policy	keeps	member	affiliation	affiliation_member_action
 policy	keeps	member	affiliation	cosigned_act
 policy	keeps	member	community	community_remove
 policy	keeps	member	family	cosigned_act
-policy	lift	act	community	moderation_overturn
-policy	lift	agent	family	moderation_overturn
 policy	moderation_fallback	content	community	moderation_action
 policy	poll	any	community	poll
 policy	purge	selection	accord	cosigned_act
 policy	quarantine	member	affiliation	affiliation_member_action
-policy	recall	duty	community	moderator_recall
 policy	record_change	record	affiliation	affiliation_member_action
 policy	record_change	record	affiliation	cosigned_act
 policy	record_change	record	community	cosigned_act
 policy	record_change	record	community	default_standing
 policy	record_change	record	family	cosigned_act
 policy	record_change	record	infrastructure	cosigned_act
-policy	remove	agent	family	cosigned_act
 policy	remove	founder	infrastructure	cosigned_act
 policy	remove	member	affiliation	affiliation_member_action
 policy	remove	member	affiliation	cosigned_act
-policy	remove	member	family	cosigned_act
 policy	remove	node	infrastructure	cosigned_act
 policy	replace	custodian	custody	custodian_replace
 policy	resume	halt	accord	accord_majority
-policy	seat_confer	detect	community	duty_confer
 policy	seat_confer	license	affiliation	affiliation_member_action
 policy	seat_confer	license	affiliation	cosigned_act
-policy	seat_confer	license	community	duty_confer
 policy	seat_withdraw	detect	community	duty_withdraw
 policy	seat_withdraw	license	affiliation	affiliation_member_action
 policy	seat_withdraw	license	affiliation	cosigned_act
-policy	seat_withdraw	license	community	duty_withdraw
 policy	slash	member	affiliation	affiliation_member_action
-policy	standing_act	any	accord	accord_majority
 policy	takedown	member	affiliation	affiliation_member_action
