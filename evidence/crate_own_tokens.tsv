@@ -94,3 +94,5 @@ mailbox::Class	vocab		a node's `device_class` (CC 3.3.7, CC 6.1.5.3): a value, n
 mailbox::Refusal	name-owed		CC 5.4.6 states in words who may hold a room's sealed envelopes (a member's always-on node placed by the room's own replication consent, never a phone) and from whom; only `serve_seat_owner_unannounced` is a token
 mailbox::Wait	name-owed		CC 5.4.6 states in words that a room's mailbox is two nodes chosen by the room under its replication consent; a wait for that consent, or on a room that chose more, has no token
 epoch::Why	vocab		the reasons a key is owed no epoch: answer states, not refusals (the two the text names, key_grant_recipient_not_seat and key_grant_key_not_of_voice, are its tokens)
+end_not_after_start	crate-only		2.6.2: "an equal end covers nothing": the text states the rule in words and names no token for a key record whose end is at or before its start (key_end::WellFormedWhy)
+signature_missing	crate-only		2.6.1.8: a key record is signed by its own key and, for a rotation, by the old key: the text names no token for the break (key_end::WellFormedWhy)

@@ -90,6 +90,12 @@ def paused(w, f):
     return tuple(on[:1] if "one_latch" in MUT and any(h in f.latch for h in on) else on)
 
 
+def admission_why(state):
+    """The act gate's question for one halt's state word, with the reason: `admission_halted` where the halt stands or is to latch now (the
+    word `paused` reads), else None (CC 2.7.11: "the halt is latched" refuses the effect of an admitted unit)."""
+    return "admission_halted" if state[0] in ("stands", "latch") else None
+
+
 def record(w, f):
     """What a node writes down after each row or bundle it admits, from the kernel's own answers: the latches, and the rows counted. In a fixed point:
     a halt's latch first, so a row counted beside it is counted at that halt's time."""
