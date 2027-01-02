@@ -1,0 +1,414 @@
+token	whose	decider	note
+CANONICAL_BYTES_VIOLATION	transport		
+CLOCK_SKEW_VIOLATION	transport		
+ENVELOPE_TOO_LARGE	transport		
+IDEMPOTENT_CONFLICT	transport		
+INTERNAL_ERROR	transport		
+MALFORMED_REQUEST	transport		
+NOT_FOUND	transport		
+RATE_LIMITED	transport		
+RECEIPT_QUORUM_NOT_MET	transport		
+RESERVED_PREFIX_VIOLATION	transport		
+SIGNATURE_VERIFICATION_FAILED	transport		
+SUBSTRATE_LAGGING	transport		
+acceptance_by_grantee	kernel		
+acceptance_not_by_owner	kernel		
+acceptance_other_binding	kernel		
+acceptance_other_grant	kernel		
+acceptance_other_grantee	kernel		
+acceptance_other_scope	kernel		
+acceptance_withdrawn	kernel		
+accord_invocation_replayed	kernel	accord_halt::Halts::record	
+ack_names_too_many	kernel		
+act_names_no_head	kernel		
+action_approval_mismatch	kernel		
+action_not_reviewed	kernel		
+action_objection_not_carried	kernel		
+action_objection_undischarged	kernel		
+action_review_incomplete	kernel		
+admission_capability_not_admitted	kernel		
+admission_capability_not_held	kernel		
+admission_capability_unknown	kernel		
+admission_count_unmet	kernel		
+admission_halted	kernel		
+admission_issuer_not_person	kernel		
+admission_issuer_not_reached	kernel		
+admission_lease_out_of_window	kernel		
+admission_none	kernel		
+admission_owner_row_not_self	kernel		
+admission_receipt_missing	kernel		
+admission_unit_malformed	kernel		
+agent_manifest_unverified	kernel		
+aggregate_source_duplicate	text-only		a detail of another refusal that no code of the crate gives
+aggregation_meta_dominated	kernel		
+aggregation_meta_multiplicity	kernel		
+amendment_digest_mismatch	kernel		
+asserted_at_stale	transport		
+attestation_type_unregistered	transport		
+av_binding_malformed	transport		
+av_binding_other_room	transport		
+av_binding_part_malformed	transport		
+av_binding_publisher_not_member	kernel		
+av_binding_signature_unverified	transport		
+av_binding_stale_epoch	transport		
+av_binding_stream_not_derived	transport		
+av_call_binding_refused	transport		
+av_call_frame_forged	transport		
+av_call_frame_unbound	transport		
+av_chunk_trailer_invalid	transport		
+av_chunk_trailer_missing	transport		
+av_chunk_unbound	transport		
+ballot_partial_period_closed	kernel		
+ballot_share_duplicate_token	kernel		
+ballot_share_pair_incomplete	kernel		
+ballot_share_recipient_not_tally_member	kernel		
+ballot_tally_duplicate_period	kernel		
+ballot_tally_mass_total_mismatch	kernel		
+ballot_tally_partials_mismatch	kernel		
+binding_earlier_transit_pair	text-only		a detail of another refusal that no code of the crate gives
+binding_names_no_record	text-only		a detail of another refusal that no code of the crate gives
+binding_no_transport_destination	text-only		a detail of another refusal that no code of the crate gives
+binding_xwing_member	text-only		a detail of another refusal that no code of the crate gives
+blind_member_sealed	kernel		
+body_number_unrepresentable	transport		
+build_manifest_descriptor_mismatch	kernel		
+build_manifest_duplicate_function	kernel		
+build_manifest_empty_functions	kernel		
+build_manifest_equivocation	kernel		
+build_manifest_float	kernel		
+build_manifest_functions_root_mismatch	kernel		
+build_manifest_malformed	kernel		
+build_manifest_missing_member	kernel		
+build_manifest_not_a_map	kernel		
+build_manifest_not_deterministic	kernel		
+build_manifest_oversize	kernel		
+build_manifest_project_not_granted	kernel		
+build_manifest_scope_not_granted	kernel		
+build_manifest_superseded	kernel		
+build_manifest_unknown_member	kernel		
+build_manifest_withdrawn	kernel		
+build_manifest_wrong_format	kernel		
+build_row_other_head	kernel		
+build_row_stands_on_nothing	kernel		
+bytes_in_row	kernel		
+bytes_not_held	kernel		
+call_argument_unrepresentable	transport		
+census_composite_below_k	kernel		
+census_composite_duplicate_period	kernel		
+census_composite_mass_total_mismatch	kernel		
+census_composite_partials_mismatch	kernel		
+census_composite_signer_not_seat	kernel		
+census_expected_active_mismatch	kernel		
+census_partial_period_closed	kernel		
+census_partial_signer_not_seat	kernel		
+census_return_expired	kernel		
+census_return_recipient_not_seat	kernel		
+census_share_duplicate_token	kernel		
+census_share_index_invalid	kernel		
+census_share_pair_incomplete	kernel		
+code_node_key_mismatch	kernel		
+code_owner_binding_not_for_node	kernel		
+code_owner_mismatch	kernel		
+code_route_carries_no_transit_key	kernel		
+code_route_signer_mismatch	kernel		
+community_locked	kernel		served for a keeps row (seat::KeepsWhy); the seat rule's own lock refusal (seat::seat_rule_with) still says yes or no only
+conferral_outside_charter_scope	kernel		
+consent_for_key_not_delegated	kernel		
+custody_attested_key_mismatch	text-only		a detail of another refusal that no code of the crate gives
+custody_chain_invalid	text-only		a detail of another refusal that no code of the crate gives
+custody_floor_not_met	text-only		a detail of another refusal that no code of the crate gives
+custody_no_class	text-only		a detail of another refusal that no code of the crate gives
+custody_not_for_audience	kernel		
+custody_pq_not_removable_offline	text-only		a detail of another refusal that no code of the crate gives
+custody_unattested	text-only		a detail of another refusal that no code of the crate gives
+deferral_response_unlicensed	kernel		the crate folds it into identity_amendment_unauthorized (amendment::Why::Unauthorized); the response row's own reason is not served
+deferral_response_unseated	kernel		the crate folds it into identity_amendment_unauthorized (amendment::Why::Unauthorized); the response row's own reason is not served
+delegation_term_required	kernel		
+deputy_depth_exceeded	kernel	seat::deputy_act_counts	
+deputy_sub_delegation_not_granted	kernel	seat::deputy_act_counts	
+deputy_under_not_held	kernel	seat::deputy_act_counts	
+dial_hint_malformed	kernel		
+duty_acceptance_adult_unstated	kernel		
+duty_conferral_counted_required	kernel		
+duty_holders_after_founding	kernel		
+duty_holders_on_family	kernel	seat::protocol_part	
+edition2_payload_invalid	kernel		
+effect_untrusted_unacknowledged	kernel		
+end_names_old_head	kernel		
+envelope_member_null	transport		
+envelope_too_large	transport		
+evidence_reference_unresolved	kernel		
+expired_occurrence	text-only		a detail of another refusal that no code of the crate gives
+family_key_id_changed	kernel		
+fedcode_base32	app		a code a person pastes or scans: their surface refuses it
+fedcode_crc	app		a code a person pastes or scans: their surface refuses it
+fedcode_duplicate_node	app		a code a person pastes or scans: their surface refuses it
+fedcode_earlier_form	app		a code a person pastes or scans: their surface refuses it
+fedcode_hint_count	app		a code a person pastes or scans: their surface refuses it
+fedcode_hint_malformed	app		a code a person pastes or scans: their surface refuses it
+fedcode_kind	app		a code a person pastes or scans: their surface refuses it
+fedcode_node_count	app		a code a person pastes or scans: their surface refuses it
+fedcode_nodes_not_user	app		a code a person pastes or scans: their surface refuses it
+fedcode_payload_too_large	app		a code a person pastes or scans: their surface refuses it
+fedcode_prefix	app		a code a person pastes or scans: their surface refuses it
+fedcode_trailing_bytes	app		a code a person pastes or scans: their surface refuses it
+fedcode_transport_is_federation_key	kernel		
+fedcode_truncated	app		a code a person pastes or scans: their surface refuses it
+fedcode_version	app		a code a person pastes or scans: their surface refuses it
+federation_accord_dimension_requires_accord_holder	kernel		
+federation_addressed_not_recipient	kernel		
+federation_community_consensus_protocol_violation	kernel		
+federation_delegated_scope_unauthorized	kernel		
+federation_malformed_row	transport		
+federation_rendezvous_key_not_an_identity	kernel		
+federation_set_semantics_unsorted	transport		
+federation_trace_dimension_invalid	kernel		
+federation_withdraws_not_admitted	kernel		
+file_head_not_the_producers	kernel		
+file_manifest_duplicate_path	kernel		
+file_manifest_empty_files	kernel		
+file_manifest_float	kernel		
+file_manifest_malformed	kernel		
+file_manifest_missing_member	kernel		
+file_manifest_not_a_map	kernel		
+file_manifest_not_bound_to_head	kernel		
+file_manifest_not_deterministic	kernel		
+file_manifest_oversize	kernel		
+file_manifest_path_not_relative	kernel		
+file_manifest_unknown_member	kernel		
+file_manifest_unsorted	kernel		
+file_manifest_wrong_format	kernel		
+fold_source_count_exceeded	storage		
+founding_duty_holder_agent_owner_unsigned	kernel		
+founding_duty_holder_node	kernel		
+founding_duty_holder_not_signer	kernel		
+founding_duty_holders_unnamed	kernel		
+founding_duty_unheld	kernel		
+further_prev_not_newest	kernel		
+genesis_bundle_count_unmet	kernel		
+genesis_bundle_malformed	kernel		
+genesis_bundle_not_anchored	kernel		
+genesis_bundle_prev_not_valid	kernel		
+genesis_bundle_row_invalid	kernel		
+genesis_bundle_row_unplaced	kernel		
+genesis_bundle_schema	kernel		
+genesis_holder_custody	kernel		
+genesis_join_contested	kernel		
+goal_body_malformed	text-only		a detail of another refusal that no code of the crate gives
+goal_meta_alignment_malformed	text-only		a detail of another refusal that no code of the crate gives
+goal_typed_object_retired	text-only		a detail of another refusal that no code of the crate gives
+grant_contested	kernel		
+grant_declined	kernel		
+grant_other_grantee	kernel		
+grant_withdrawn	kernel		
+grantee_has_no_owner	kernel		
+group_dissolved	kernel	seat::seat_rule_with	
+group_id_not_of_founding	kernel		
+hard_case:admin_action	text-only		a hard case: a record kind the substrate emits, not a refusal
+hard_case:community_consensus_protocol_change	text-only		a hard case: a record kind the substrate emits, not a refusal
+hard_case:community_consensus_protocol_violation	text-only		a hard case: a record kind the substrate emits, not a refusal
+hard_case:community_liveness_restored	text-only		a hard case: a record kind the substrate emits, not a refusal
+hard_case:community_liveness_stalled	text-only		a hard case: a record kind the substrate emits, not a refusal
+hard_case:community_membership_change	text-only		a hard case: a record kind the substrate emits, not a refusal
+hard_case:community_unmoderated	text-only		a hard case: a record kind the substrate emits, not a refusal
+hard_case:consent_revocation_promotion_overdue	text-only		a hard case: a record kind the substrate emits, not a refusal
+hard_case:deletion_window_breach	text-only		a hard case: a record kind the substrate emits, not a refusal
+hard_case:duty_unmet	text-only		a hard case: a record kind the substrate emits, not a refusal
+hard_case:family_consensus_protocol_change	text-only		a hard case: a record kind the substrate emits, not a refusal
+hard_case:family_consensus_protocol_violation	text-only		a hard case: a record kind the substrate emits, not a refusal
+hard_case:family_membership_change	text-only		a hard case: a record kind the substrate emits, not a refusal
+hard_case:fast_path_takedown	text-only		a hard case: a record kind the substrate emits, not a refusal
+hard_case:identity_occurrence_added	text-only		a hard case: a record kind the substrate emits, not a refusal
+hard_case:legal_hold_set	text-only		a hard case: a record kind the substrate emits, not a refusal
+hard_case:lineage_directory_reseated	text-only		a hard case: a record kind the substrate emits, not a refusal
+hard_case:lineage_equivocation	text-only		a hard case: a record kind the substrate emits, not a refusal
+hard_case:lineage_fork_attempt	text-only		a hard case: a record kind the substrate emits, not a refusal
+hard_case:locality_quorum_unreachable	text-only		a hard case: a record kind the substrate emits, not a refusal
+hard_case:locality_scale_down	text-only		a hard case: a record kind the substrate emits, not a refusal
+hard_case:locality_underpopulated	text-only		a hard case: a record kind the substrate emits, not a refusal
+hard_case:location_proof_resolution_violation	text-only		a hard case: a record kind the substrate emits, not a refusal
+hard_case:moderation_filed	text-only		a hard case: a record kind the substrate emits, not a refusal
+hard_case:recipient_excluded	text-only		a hard case: a record kind the substrate emits, not a refusal
+hard_case:sla_breach_unattested	text-only		a hard case: a record kind the substrate emits, not a refusal
+hard_case:subject_authority_missing	text-only		a hard case: a record kind the substrate emits, not a refusal
+hard_case:watchlist_enabled	text-only		a hard case: a record kind the substrate emits, not a refusal
+hard_case:watchlist_match	text-only		a hard case: a record kind the substrate emits, not a refusal
+holder_device_shared	text-only		a detail of another refusal that no code of the crate gives
+holder_key_retired	kernel		
+holder_not_accord_holder	text-only		a detail of another refusal that no code of the crate gives
+holder_not_genesis_key	text-only		a detail of another refusal that no code of the crate gives
+holders_seats_overlap	text-only		a detail of another refusal that no code of the crate gives
+iat_mismatch	kernel		
+iat_missing	kernel		
+identity_amendment_unauthorized	kernel		
+invalid_kem_key	text-only		a detail of another refusal that no code of the crate gives
+iss_not_holder	kernel		
+keeps_cites_no_end	kernel		
+key_grant_key_not_of_voice	kernel		
+key_grant_recipient_not_seat	kernel		
+key_grant_signer_not_sealer	kernel		
+key_record_bad_attestation_evidence	kernel		
+key_record_bad_pq_custody	kernel		
+key_record_out_of_window	kernel		
+key_revocation_no_standing	kernel	signers::may_sign	signers::Answer is typed now, but its NotTheSigner serves `not_the_signer` for every family; the text's word is for the revocation family only (CC 2.4.1.1)
+kid_not_of_iss	kernel		
+leaf_vouch_absent	kernel		
+leaf_vouch_ended	kernel		
+leaf_vouch_not_by_member	kernel	mls::leaf_vouch_live	
+leaf_vouch_other_leaf	kernel		
+leaf_vouch_other_room	kernel		
+leaf_vouch_presentation_invalid	kernel		
+leaf_vouch_suite_retired	kernel		
+lease_ended	text-only		a detail of another refusal that no code of the crate gives
+legal_hold_lifted	text-only		a hard case: a record kind the substrate emits, not a refusal
+legal_hold_violation_attempt	text-only		a hard case: a record kind the substrate emits, not a refusal
+licence_class_not_trusted	kernel		
+licence_issuer_not_trusted	kernel		
+licensure_authority_locked	kernel		
+licensure_delegator_not_authority	kernel		
+lifts_on_own_end	kernel	seat::removal_in_force	
+lineage_head_lags_roster	kernel		
+link_required	transport		
+machine_key_under_person	text-only		a detail of another refusal that no code of the crate gives
+membership_acceptance_mismatch	kernel		
+membership_acceptance_unannounced	kernel		
+membership_acceptance_unresolved	kernel		
+membership_acceptance_withdrawn	kernel		
+membership_binding_ack_unresolved	kernel		
+membership_declined	kernel		
+membership_founding_member_unsigned	kernel	seat::lone_founding	
+membership_not_a_community	kernel		
+membership_private_refused	kernel		
+membership_proposal_expired	kernel		
+membership_proposal_unresolved	kernel		
+membership_reply_conflict	kernel		
+membership_room_key_ended	kernel	seat::room_key_ended	
+membership_supersede_cannot_add	kernel		
+missing_encryption_pubkeys	text-only		a detail of another refusal that no code of the crate gives
+missing_version_segment	kernel		
+mls_welcome_unopened	transport		
+namespace_dimension_case_malformed	kernel		
+namespace_family_unregistered	kernel		
+namespace_private_use_not_federatable	kernel		
+namespace_vocab_value_unregistered	kernel		
+no_file_row	kernel		
+no_row	text-only		a detail of another refusal that no code of the crate gives
+not_implemented	kernel		
+not_in_force	kernel		
+novel_context	text-only		a hard case: a record kind the substrate emits, not a refusal
+occurrence_mixes_person_and_machine	kernel		
+occurrence_transport_not_node	kernel		
+onion_cover_not_final	transport		
+onion_hop_ml_kem_768_reuse	kernel		
+onion_hop_x25519_reuse	kernel		
+onion_tier_unavailable_floor	transport		
+onion_tier_unavailable_liveness	transport		
+own_receipt_pending	kernel		
+owner_binding_not_an_affiliation	kernel		
+owner_binding_other_key	kernel		
+person_count_binding_missing	kernel		
+pipeline_grant_out_of_role	kernel		
+profile_contested	kernel		
+profile_digest_mismatch	kernel		2.7.11 names it for the profile load, which the crate leaves to the agent (amendment.rs: "not this module's")
+profile_unanchored	kernel		
+public_room_not_a_member_node	kernel		
+public_room_row_not_placed	kernel		
+public_seat_band_not_adult	app		the node signs none and reports it to that person's own surface
+purge_not_settled	kernel		
+purge_retraction_inadmissible	kernel		
+purge_selection_count_mismatch	kernel		
+purge_selection_digest_mismatch	kernel		
+purge_tombstoned	kernel		
+purge_unauthorised	kernel		
+receipt_no_instant	kernel		
+receipt_quorum_mismatch	text-only		a detail of another refusal that no code of the crate gives
+recovery_behind_head	kernel		
+recovery_changes_other_seat	kernel		
+recovery_commitment_is_holder_key	text-only		a detail of another refusal that no code of the crate gives
+recovery_commitment_mismatch	kernel		
+recovery_commitment_shared	text-only		a detail of another refusal that no code of the crate gives
+recovery_commitment_spent	kernel		
+recovery_commitments_not_holders	kernel		
+recovery_key_is_not_a_signer	kernel		
+recovery_key_is_signing_key	text-only		a detail of another refusal that no code of the crate gives
+recovery_reuses_signing_key	text-only		a detail of another refusal that no code of the crate gives
+reserved_family_unseated	kernel		
+resignation_not_a_member_at_head	kernel		
+resignation_not_by_member	kernel		
+resolution_time	text-only		a hard case: a record kind the substrate emits, not a refusal
+room_binding_ml_kem_768_reuse	kernel		
+room_binding_x25519_reuse	kernel		
+room_key_binding_outside_room	kernel		
+room_key_occurrence_outside_room	kernel		
+room_key_other_room	kernel		
+room_row_owner_binding_malformed	kernel		
+room_row_signer_not_room_key	kernel		
+room_row_voice_head_malformed	kernel		
+rotation_after_revocation	text-only		a detail of another refusal that no code of the crate gives
+row_author_not_iss	text-only		a detail of another refusal that no code of the crate gives
+row_invalid	text-only		a detail of another refusal that no code of the crate gives
+row_signer	text-only		a detail of another refusal that no code of the crate gives
+scope_missing_infra	text-only		a detail of another refusal that no code of the crate gives
+score_outside_declared_polarity	kernel		
+seal_open_failed	transport		
+seal_phase_before_promotion	transport		
+seal_stale_phase	transport		
+seal_unknown_phase	transport		
+seal_v1_refused	transport		
+seat_dial_hints_missing	text-only		a detail of another refusal that no code of the crate gives
+seat_not_node	text-only		a detail of another refusal that no code of the crate gives
+seat_not_withdrawable_by_conferrer	kernel		
+seat_opted_out	kernel		
+seat_record_ended	text-only		a detail of another refusal that no code of the crate gives
+seat_without_hop_key	transport		
+sender_no_receipt	kernel		
+sender_receipt_pending	kernel		
+serve_seat_owner_unannounced	kernel		
+serve_transit_pair_rotation_before_rebind	kernel		
+session_claim_out_of_window	kernel		
+session_renewal_mismatch	kernel		
+statement_invalid	kernel		
+statement_kid_not_iss	kernel		
+statement_no_role	kernel		
+statement_not_genesis_bundle	kernel		
+stream_accountable_pool_below_quorum	transport		
+stream_head_after_seal	transport		
+stream_head_epoch_regressed	transport		
+stream_head_equivocation	transport		
+stream_head_inconsistent	transport		
+stream_head_interval_below_floor	transport		
+stream_head_prev_not_last	transport		
+stream_head_repeated	transport		
+stream_head_room_mismatch	transport		
+subject_outside_audience	kernel		
+suite_refused	kernel		
+takedown_unauthorised	kernel		
+trace_field_shape_violation	kernel		
+trace_run_kind_mock	kernel		
+trace_signer_not_agent	kernel		
+transparency_members_partial	text-only		a detail of another refusal that no code of the crate gives
+transport_rebind_without_holder_quorum	kernel		
+trust_accepts_classes_malformed	kernel		
+trust_accepts_depth_out_of_range	kernel		
+trust_root_head_stale	kernel		
+trust_root_head_unnamed	kernel		
+trust_root_head_unreceipted	kernel		
+trusted_through_too_many	kernel		
+unresolved_consent	text-only		a hard case: a record kind the substrate emits, not a refusal
+unsolicited_blob	kernel		
+untrusted_service	text-only		a detail of another refusal that no code of the crate gives
+uri_alias_conflict	app		a URI a person opens: their surface refuses it
+uri_code_kind_not_accepted	app		a URI a person opens: their surface refuses it
+uri_digest_malformed	app		a URI a person opens: their surface refuses it
+uri_not_under_root	app		a URI a person opens: their surface refuses it
+uri_query_or_fragment	app		a URI a person opens: their surface refuses it
+uri_root_not_anchor	undetermined		the sentence says a reader verifies a fetched root against the anchor in the URI; whether that verification is the kernel's (a rule over a held root) or the surface's (it fetches and compares) the text of 2.6.8.1 does not say
+uri_scheme	app		a URI a person opens: their surface refuses it
+uri_segment_malformed	app		a URI a person opens: their surface refuses it
+uri_target_unknown	app		a URI a person opens: their surface refuses it
+valid_until_not_after_asserted_at	kernel		
+version_prev_mismatch	kernel		
+vote_variance	text-only		a hard case: a record kind the substrate emits, not a refusal
+wait_row	kernel		
+widening_binding_not_held	kernel		
+write_author_has_no_wrap_target	storage		

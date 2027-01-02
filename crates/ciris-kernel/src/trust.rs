@@ -79,16 +79,39 @@ pub struct Accepts<K, C> {
 /// The admission's refusal of an acceptance edge whose `trust_classes` list is malformed (CC 4.4.3.34).
 pub const CLASSES_MALFORMED: &str = "trust_accepts_classes_malformed";
 
+/// Why an acceptance edge is refused at admission ([`Accepts::refusal_why`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AcceptsWhy {
+    /// `trust_accepts_classes_malformed` (CC 4.4.3.34): a `trust_classes` list that is present is empty, unsorted or
+    /// names a class twice.
+    ClassesMalformed,
+}
+
+impl AcceptsWhy {
+    /// The token ([`CLASSES_MALFORMED`]).
+    pub fn as_str(self) -> &'static str {
+        match self {
+            AcceptsWhy::ClassesMalformed => CLASSES_MALFORMED,
+        }
+    }
+}
+
 impl<K, C: Ord> Accepts<K, C> {
     /// The admission's refusal of this edge, or `None`: a `trust_classes` list that is present must be non-empty,
-    /// sorted and name no class twice; any other is [`CLASSES_MALFORMED`], and the edge is no edge. THE ONE PLACE the
-    /// empty list is read.
-    pub fn refusal(&self) -> Option<&'static str> {
+    /// sorted and name no class twice; any other is [`AcceptsWhy::ClassesMalformed`], and the edge is no edge. THE ONE
+    /// PLACE the empty list is read.
+    pub fn refusal_why(&self) -> Option<AcceptsWhy> {
         match &self.classes {
             None => None,
-            Some(cs) if cs.is_empty() || cs.windows(2).any(|w| w[0] >= w[1]) => Some(CLASSES_MALFORMED),
+            Some(cs) if cs.is_empty() || cs.windows(2).any(|w| w[0] >= w[1]) => Some(AcceptsWhy::ClassesMalformed),
             Some(_) => None,
         }
+    }
+
+    /// [`Accepts::refusal_why`] as the token string: one reading, two shapes.
+    #[deprecated(note = "use Accepts::refusal_why: one reading, typed")]
+    pub fn refusal(&self) -> Option<&'static str> {
+        self.refusal_why().map(AcceptsWhy::as_str)
     }
     /// An admitted edge admits a class when it lists it, or when its list is absent (an empty list is read only if
     /// [`Accepts::refusal`] admits it, and then as every class).
@@ -126,7 +149,7 @@ fn walk_from<'e, K: Ord + Clone + 'e, C: Ord + 'e>(
             continue;
         }
         let found = out(&k, &mut |e| {
-            if e.refusal().is_some() || !e.admits(c) {
+            if e.refusal_why().is_some() || !e.admits(c) {
                 return false;
             }
             if e.dst == *a {

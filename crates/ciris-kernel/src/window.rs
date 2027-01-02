@@ -2230,12 +2230,18 @@ impl<I> LoneAdmission<I> {
         }
     }
 
-    /// The reason's token of a [`LoneAdmission::Nothing`].
-    pub fn reason(&self) -> Option<&'static str> {
+    /// The reason of a [`LoneAdmission::Nothing`].
+    pub fn reason_why(&self) -> Option<&LoneReason> {
         match self {
-            LoneAdmission::Nothing(r) => Some(r.as_str()),
+            LoneAdmission::Nothing(r) => Some(r),
             _ => None,
         }
+    }
+
+    /// [`LoneAdmission::reason_why`] as the token string: one reading, two shapes.
+    #[deprecated(note = "use LoneAdmission::reason_why: one reading, typed")]
+    pub fn reason(&self) -> Option<&'static str> {
+        self.reason_why().map(|r| r.as_str())
     }
 }
 
@@ -2605,6 +2611,13 @@ pub struct PolicyRefusal {
     pub cell: &'static str,
     /// Why.
     pub why: Why,
+}
+
+impl PolicyRefusal {
+    /// The refusal's token: the cause's word ([`Why::word`]).
+    pub fn as_str(&self) -> &'static str {
+        self.why.word()
+    }
 }
 
 const NONE: &str = "\u{2014}";

@@ -45,20 +45,46 @@ use alloc::vec::Vec;
 /// The refusal of an owner's config row that names no owner-binding as its head (CC 2.4.1.1).
 pub const ACT_NAMES_NO_HEAD: &str = "act_names_no_head";
 
+/// Why an owner's config row is refused ([`names_no_head_why`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Why {
+    /// `act_names_no_head` (CC 2.4.1.1): [`ACT_NAMES_NO_HEAD`].
+    ActNamesNoHead,
+}
+
+impl Why {
+    /// The token.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Why::ActNamesNoHead => ACT_NAMES_NO_HEAD, // CC 2.4.1.1
+        }
+    }
+}
+
 /// Whether the claim row `r` is refused [`ACT_NAMES_NO_HEAD`]: its signer is not among its `subjects` (a node's own
 /// self-report names no head), the signer owns a subject node (`binding(owner, node)` is not empty for one of them),
-/// and `head` (the row's `refs.head`) names none of those owner-binding rows.
+/// and `head` (the row's `refs.head`) names none of those owner-binding rows. The reason, where it is refused.
+pub fn names_no_head_why<R: Row>(
+    r: &R,
+    subjects: &[R::Key],
+    head: &[R::Id],
+    binding: impl Fn(&R::Key, &R::Key) -> BTreeSet<R::Id>,
+) -> Option<Why> {
+    if subjects.contains(r.signer()) {
+        return None;
+    }
+    let bound: BTreeSet<R::Id> = subjects.iter().flat_map(|n| binding(r.signer(), n)).collect();
+    (!bound.is_empty() && !head.iter().any(|h| bound.contains(h))).then_some(Why::ActNamesNoHead)
+}
+
+/// Whether the claim row `r` is refused [`ACT_NAMES_NO_HEAD`]: [`names_no_head_why`] says so. One reading, two shapes.
 pub fn names_no_head<R: Row>(
     r: &R,
     subjects: &[R::Key],
     head: &[R::Id],
     binding: impl Fn(&R::Key, &R::Key) -> BTreeSet<R::Id>,
 ) -> bool {
-    if subjects.contains(r.signer()) {
-        return false;
-    }
-    let bound: BTreeSet<R::Id> = subjects.iter().flat_map(|n| binding(r.signer(), n)).collect();
-    !bound.is_empty() && !head.iter().any(|h| bound.contains(h))
+    names_no_head_why(r, subjects, head, binding).is_some()
 }
 
 /// What a config key holds on a node.
