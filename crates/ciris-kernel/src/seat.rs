@@ -8050,13 +8050,14 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
         let acc: BTreeSet<usize> =
             completing(&rows, self.law, &by, o, &at, &in_past, &sg, &lv).iter().filter_map(|q| g.idx(q.id())).collect();
         // the rows read beside the tip: the acceptances that complete a seat there, and the window rows the node holds (`seat.py` `_tip_rows`)
+        let in_line: BTreeSet<usize> = ids.iter().copied().collect();
         let beside: Vec<usize> = self
             .c
             .cs()
             .iter()
             .copied()
             .filter(|&q| {
-                !ids.contains(&q)
+                !in_line.contains(&q)
                     && read_with_heads(HeadsRule::TIP, g.row(q), false, false, true, acc.contains(&q), false)
             })
             .collect();

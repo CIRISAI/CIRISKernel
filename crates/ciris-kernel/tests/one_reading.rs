@@ -306,14 +306,19 @@ fn a_comparison_of_a_seats_stated_name_is_found() {
 /// What collects the rows a reading reads beside a row's heads: the window rows as a pair of kinds, and the acceptances that complete a seat there ([`completing`]). The rows
 /// read with a row's heads are ONE function's (`read_with_heads`, with the rules that differ as `HeadsRule`: the model's `seat.seats_at`); a place that
 /// names the class by hand is a fifth copy, and a copy drifts (CIRISKernel#242).
-const HEADS_BY_HAND: &[&str] = &["SeatKind::WindowHeld | SeatKind::WindowLanded", "completing(&rows", "completing(&px_rows", "completing(rows,"];
+const HEADS_BY_HAND: &[&str] =
+    &["SeatKind::WindowHeld | SeatKind::WindowLanded", "completing(&rows", "completing(&px_rows", "completing(rows,"];
 
 /// (file, function): why it names the class itself. The four places that ask `read_with_heads` compute the acceptances (`completing`) for it, each over the rows it has.
 const HEADS_LISTED: &[(&str, &str, &str)] = &[
     ("seat.rs", "read_with_heads", "THE one place"),
     ("seat.rs", "members_at_all", "the acceptances at the heads `members_at` reads"),
     ("seat.rs", "rows_at_heads", "the acceptances at the heads of a machine's seat and of `members_in_scopes`"),
-    ("seat.rs", "removal_in_force", "the acceptances at each head a lone act names, and the window rows in its key of the memo"),
+    (
+        "seat.rs",
+        "removal_in_force",
+        "the acceptances at each head a lone act names, and the window rows in its key of the memo",
+    ),
     ("seat.rs", "tip_ids", "the acceptances at a tip"),
 ];
 
