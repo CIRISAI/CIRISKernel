@@ -304,7 +304,7 @@ onion_hop_x25519_reuse	refusal	3.3.6.2	kernel	onion::HopKeyRefusal::X25519Reuse	
 onion_tier_unavailable_floor	report	5.4.6	kernel	onion::Unavailable::Floor	causal_kernel/onion.py:39	the relays of the Anonymous Tier are a kernel answer since the relays lane (Edge's ask): which seat is reported and whether the tier is available are rules over signed rows (CC 5.4.6)
 onion_tier_unavailable_liveness	report	5.4.6	kernel	onion::Unavailable::Liveness	causal_kernel/onion.py:40	the relays of the Anonymous Tier are a kernel answer since the relays lane (Edge's ask): which seat is reported and whether the tier is available are rules over signed rows (CC 5.4.6)
 own_receipt_pending	hold	3.1.3.3	kernel	blob::Pending::OwnReceipt	causal_kernel/blob.py:12; causal_kernel/blob.py:368:receipt; causal_kernel/blob.py:444:may_receive	
-owner_binding_not_an_affiliation	concludes_nothing	3.2	kernel	standing::Detail::NotAnAffiliation	causal_kernel/check_conferral_two.py:249:owner_of_acceptance; causal_kernel/check_conferral_two.py:660:_bh	
+owner_binding_not_an_affiliation	concludes_nothing	3.2	kernel	standing::Detail::NotAnAffiliation	causal_kernel/check_conferral_two.py:249:owner_of_acceptance; causal_kernel/check_conferral_two.py:674:_bh	
 owner_binding_other_key	concludes_nothing	3.1.2.1	kernel	manifest::Token::OwnerBindingOtherKey; manifest::OwnerOf::OtherKey; standing::Nobody::OwnerBindingOtherKey	causal_kernel/manifest.py:88; causal_kernel/manifest.py:115:grant_end; causal_kernel/manifest.py:496:grant_lines	
 person_count_binding_missing	hold	3.1.3.2	kernel	missing		
 pipeline_grant_out_of_role	refusal	4.2.1	kernel	manifest::Token::OutOfRole	causal_kernel/manifest.py:412:grant_lines; causal_kernel/check_manifest.py:253:f; causal_kernel/check_manifest.py:995:oracle	
