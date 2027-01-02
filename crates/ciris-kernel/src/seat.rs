@@ -6025,6 +6025,8 @@ fn persons_of_seats<'c, R: SeatRow, S: CutSpec<R>>(
         seated: BTreeSet::new(),
         named: BTreeMap::new(),
         given,
+        at: None,
+        rowed: None,
         _rows: core::marker::PhantomData,
     }
 }
