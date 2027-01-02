@@ -275,3 +275,4 @@ file bytes: what a row carries, the receipt a node signs, the pulls it owes (che
 the mailbox (check_mailbox.py)
 an agent as a moderator's deputy (check_agent_deputy.py)
 the reasons of the yes-or-no functions (check_token_reasons.py)
+an agent as a holder of a duty seat (check_agent_holder.py)

@@ -13179,10 +13179,14 @@ fn members_at_all<R: SeatRow, S: CutSpec<R>>(
     // a row names. The reference is `seat._with_first_records`
     let first_record =
         |q: usize| !void.contains(g.row(q).id()) && hm.get(g.row(q).id()).and_then(|h| g.idx(h)).is_some_and(at);
+    // the window rows of the row's own past that the heads' pasts lack are read with them (`seat.py` `_windows_beside`): an election's
+    // acceptance counts only where the landing that closes its ballot window is held, and the end a seat's own row states closes by a held
+    // row and its landing, an end as a holder's withdrawal is: read in every row that has it in its past, whatever head that row names
+    // (CC 4.5.13; [`seat_end_closed`]). Without them a holder whose seat's stated end had landed in its act's own past still acted
     let read = |q: usize| {
         at(q)
             || first_record(q)
-            || g.row(q).seat_kind() == SeatKind::Withdraw
+            || matches!(g.row(q).seat_kind(), SeatKind::Withdraw | SeatKind::WindowHeld | SeatKind::WindowLanded)
             || acc.contains(g.row(q).id())
             || ans.contains(g.row(q).id())
     };
@@ -14893,6 +14897,16 @@ fn holder_or_deputy<R: SeatRow, S: CutSpec<R>>(
     duty: &str,
     cache: Option<&MembersAt<R>>,
 ) -> bool {
+    // a key whose own revocation is in the act's past speaks for nobody, a holder's as a deputy's (`seat.py` `rep_for_act` reads the end of the key's
+    // record in the act's past; CC 2.4.1.1): the act of a revoked key concludes nothing. The revocation of a moment the act is before spares it
+    if p.rows().any(|e| {
+        e.key_revocation() == Some(r.signer())
+            && e.signer() == r.signer()
+            && p.past(e.id(), r.id())
+            && !e.revocation_spares(r, true)
+    }) {
+        return false;
+    }
     lone_holder(p, law, spec, r.signer(), r.id(), obj, heads, duty, cache)
         || (r.under_edge().is_some() && deputy_act_counts(p, law, spec, r, obj, heads, duty, cache))
 }
@@ -14941,16 +14955,6 @@ pub(crate) fn deputy_act_counts<R: SeatRow, S: CutSpec<R>>(
         |k: &R::Key, rid: &R::Id, base: BTreeSet<R::Key>| acts_for_in(p, law, spec, k, rid, obj, &base, false, cache);
     if !who(r.signer(), r.id(), first.to().iter().cloned().collect()) {
         return false; // `deputy_not_the_signer`
-    }
-    // the deputy's own key is not revoked by itself with the revocation in the act's past: a revoked key speaks for nobody (`seat.py` `rep_for_act`
-    // reads the end of the key's record in the act's past; CC 2.4.1.1). The act of a key whose revocation states a moment it spares stands
-    if p.rows().any(|e| {
-        e.key_revocation() == Some(r.signer())
-            && e.signer() == r.signer()
-            && p.past(e.id(), r.id())
-            && !e.revocation_spares(r, true)
-    }) {
-        return false; // `deputy_key_revoked`
     }
     for (i, e) in chain.iter().enumerate() {
         let accepted = p
