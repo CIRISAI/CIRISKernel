@@ -1423,6 +1423,13 @@ sealer signs alone (0.11.1): beside the signing key's revocation it stands where
 stated, beside a rotation where you held it first. Answer `SeatRow::held_first(end)` on the grant for both ends, and give the grant its
 `KeyEndRow::instant`: a grant that states none stands only in the past of a revocation.
 
+**Which name a grant to a seated device states (0.20.0).** `sub` (the voice) is the PERSON, by the first key of their list, in a public room and in a
+private one (CC 4.4.3.16: "Each row is addressed to the voice and names its key in `recipient_key`"), and `recipient_key` is the device's key. It is so
+whichever key the room's seat names. A producer names the first key in a seat ("a producer MUST name them so", CC 4.5.4), but a seat that names a
+further key of the person's list is read as the person's seat, so the voice is seated there too (`ConcludesNothing(key_grant_recipient_not_seat)` before
+0.20.0). Naming the device as the voice concludes nothing (`key_grant_key_not_of_voice`): the device is a key of the voice and never the voice.
+A device the person took off their list before the grant, or a seat given after that removal, is no key of the voice's, as before.
+
 ## An owner binding that names a group (`standing`, `seat`, 0.9.0): what Persist supplies
 
 CC 3.4 "A key held for an organisation": a binding whose `on_behalf_of` names a group. **Nothing changes for a binding that names none.**

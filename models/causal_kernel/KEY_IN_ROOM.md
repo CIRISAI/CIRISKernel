@@ -225,4 +225,15 @@ back, and never a key the room has seated as a machine. On a person's own list o
 Answered after 0.19.0: the order of rule 1 for a row that names the signing key itself, which is the order of CC 4.5.4 for a seat; and a record signed while a list has the key begins
 no name, for a seat as for a row.
 
+## 11. A key grant to a voice whose seat names a further key (0.20.0)
+
+A grant is addressed to the voice and names a key of it: "Each row is addressed to the voice and names its key in `recipient_key`" (CC 4.4.3.16), and in a private room
+"the recipients are the room keys of the seated voices" (same). So the host states the PERSON (the voice, by the first key of the list) in `sub` and the device's key in
+`recipient_key`, whichever key the seat names. "A room names a person by the first key of their list, and a producer MUST name them so. A reader that meets a further key there
+reads the seat in two steps" (CC 4.5.4): "A person's seat is the seat of the person whose list gave the key that place, unless the row's past has the eviction that ends it."
+So a seat that names the device seats the voice (`key_grant._voice_seated`, by `seat.as_persons` in the grant's own past); before 0.20.0 the grant read the roster's keys as
+they stood, and concluded nothing (`key_grant_recipient_not_seat`) for the person, and nothing (`key_grant_key_not_of_voice`) for the device. The device is never the voice.
+Read at the grant's own past: an eviction of the device in the SEAT's own past makes the seat the device's own (the person is not seated by it); an eviction after the seat
+leaves the seat the person's and ends the device's place, so a wrap to it is `key_grant_key_not_of_voice`. Every other answer of `key_grant` is as before.
+
 Nothing is still asked.
