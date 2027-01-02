@@ -7700,7 +7700,16 @@ def persons_of(vs, base, P, obj=None, room=None, near=None, nears=None, less=fro
     return own_key_each((x, v) for x, v in pairs if x is not None and x not in less)
 
 
-def person_keys(S, person, place=ANY):
+class reading_as:
+    """Context: the lists are read FOR A READER (CC 3.3.6.4: "A node acknowledges a change of a key roster once it is in force for that node"; a change that names an earlier head "moves no reader
+    that has acknowledged a later bind"): the changes void for reader `own` by its line (reader_void: its own signed rows acknowledge the changes in their past) add and remove no key of any
+    list read inside. `own` None: the lists as the rows alone give them, as every reading before. MUTATION reader_keys_unread: a reader is read as none."""
+    def __init__(self, S, own): self.rv = frozenset() if own is None or "reader_keys_unread" in MUT else frozenset(reader_void(S, own))
+    def __enter__(self): _RVOID.append(_RVOID[-1] | self.rv)
+    def __exit__(self, *a): _RVOID.pop()
+
+
+def person_keys(S, person, place=ANY, reader=None):
     """A person's live keys over the concluded set S, with no instant: the inverse of persons_of. `place`: the place read (ONE_LIST.md): the
     lists placed there alone, a private room's id or None for outside every private room; where none is given, every list of the person
     together, as before (every caller before the page reads so; a caller that answers for a room passes its place). The keys of the self
@@ -7708,10 +7717,12 @@ def person_keys(S, person, place=ANY):
     rosters_of) that count as that person (rep_of: a key of two persons, an agent's key, a key that revoked itself,
     are none of its keys), and the genesis key itself while it counts as itself. A person whose genesis key revoked
     itself keeps its other live keys; one whose only key revoked itself has none. With audience.audiences and nodes_of, the keys a row reaches:
-    the node set = audiences o person_keys o nodes_of (ADOPTING.md)."""
+    the node set = audiences o person_keys o nodes_of (ADOPTING.md).
+    `reader`: the key of the reader whose acknowledgements read the lists (reading_as; its own signed rows acknowledge the changes in their past): a change void for it by its line adds no key and
+    removes none. None (the default): the lists as the rows alone give them, as before."""
     P = list(S.Cs)
     by = {q["id"]: q for q in P}
-    with in_place(place):
+    with in_place(place), reading_as(S, reader):
         selves = [g["id"] for g in P if g["kind"] == "offer" and g.get("obj") == g["id"] and g["signer"] == person
                   and kind_of(by, g["id"]) in SELF_KINDS and in_this_place(g)]
         cand = {person} | {k for q in P if q["kind"] == "offer" and q.get("obj") in selves for k in q.get("to", ())}
