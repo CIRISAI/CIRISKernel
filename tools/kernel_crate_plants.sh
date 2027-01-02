@@ -2179,9 +2179,9 @@ plant "mls: a vouch live in the room is read where no member is seated" src/mls.
 plant "mls: delta reports no removal" src/mls.rs 'removes: a.difference(&b).cloned().collect() })' 'removes: BTreeSet::new() })'
 
 # 0.6.10 A3: an owner's config row names its owner-binding as its head
-plant "config: an owner's row naming no owner-binding as its head counts" src/config.rs '    !bound.is_empty() && !head.iter().any(|h| bound.contains(h))' '    !bound.is_empty() && !head.iter().any(|h| bound.contains(h)) && false'
+plant "config: an owner's row naming no owner-binding as its head counts" src/config.rs '!bound.is_empty() && !head.iter().any(|h| bound.contains(h))' '!bound.is_empty() && !head.iter().any(|h| bound.contains(h)) && false'
 plant "config: a withdrawal is read for a head" src/config.rs '            ends(r) || slot_key(r).is_none() || !names_no_head(r, &subjects(r), head(r), &binding)' '            slot_key(r).is_none() || !names_no_head(r, &subjects(r), head(r), &binding)'
-plant "config: an owner's row naming only another row than its bindings is read as headed" src/config.rs '    !bound.is_empty() && !head.iter().any(|h| bound.contains(h))' '    !bound.is_empty() && head.is_empty()'
+plant "config: an owner's row naming only another row than its bindings is read as headed" src/config.rs '!bound.is_empty() && !head.iter().any(|h| bound.contains(h))' '!bound.is_empty() && head.is_empty()'
 # 0.6.10: revoke-all, the naming row of a blob, an in-room owner binding, the kept table and copy, erasure (tests/revoke_all.rs, blob.rs, audience.rs, kept.rs, erasure.rs, root.rs)
 plant "revoke-all: an absent revoked_after revokes nothing" src/key_end.rs 'r.revocation().is_some_and(|(rk, a)| rk == k && a.is_none_or(|a| now >= a))' 'r.revocation().is_some_and(|(rk, a)| rk == k && a.is_some_and(|a| now >= a))'
 plant "revoke-all: a revoke-all end keeps the rows it signed" src/key_end.rs '        Reach::All => crate::seat::is_voice_row(c.g.row(x)) && c.g.in_past(x, e),' '        Reach::All => true,'
@@ -3135,9 +3135,9 @@ plant 'the memo of the device lists is keyed by how many rows, not which' src/se
     if let Some(got) = memo.read.borrow().get(&ids) {'
 plant 'a pass keeps nothing of the device lists it read' src/seat.rs '    memo.read.borrow_mut().insert(ids, Rc::clone(&got));' ''
 # tests/seat.rs (the lift, the second bite and the family floor: check_lone_acts.py's, check_acts.py's, check_agent_removal.py's cases)
-plant "invitation expiry: a proposal with an end or an instant unstated is valid (expiry_required_unread, asserted_missing_valid)" src/seat.rs 'let (Some(e), Some(a)) = (pr.expires(), pr.asserted()) else { return false };' 'let (Some(e), Some(a)) = (pr.expires(), pr.asserted()) else { return true };'
-plant "invitation expiry: an end not after the instant is valid (expiry_not_after_unread)" src/seat.rs '    e > a && e.checked_sub(a).is_some_and(|d| d <= max)' '    e.checked_sub(a).is_some_and(|d| d <= max)'
-plant "invitation expiry: an end more than 30 days after the instant is valid (expiry_cap_unread)" src/seat.rs '    e > a && e.checked_sub(a).is_some_and(|d| d <= max)' '    e > a'
+plant "invitation expiry: a proposal with an end or an instant unstated is valid (expiry_required_unread, asserted_missing_valid)" src/seat.rs 'let (Some(e), Some(a)) = (pr.expires(), pr.asserted()) else { return Some(Refusal::ProposalExpiryInvalid) };' 'let (Some(e), Some(a)) = (pr.expires(), pr.asserted()) else { return None };'
+plant "invitation expiry: an end not after the instant is valid (expiry_not_after_unread)" src/seat.rs '    if e > a && e.checked_sub(a).is_some_and(|d| d <= max) {' '    if e.checked_sub(a).is_some_and(|d| d <= max) {'
+plant "invitation expiry: an end more than 30 days after the instant is valid (expiry_cap_unread)" src/seat.rs '    if e > a && e.checked_sub(a).is_some_and(|d| d <= max) {' '    if e > a {'
 plant "invitation expiry: the door does not refuse an invalid proposal" src/seat.rs '    if !proposal_expiry_valid(law, pr) {
         return Err(Refusal::ProposalExpiryInvalid);' '    if false {
         return Err(Refusal::ProposalExpiryInvalid);'
@@ -3691,20 +3691,20 @@ plant "seat: a hop under a root grant's seat is read as a deputy's edge too (dep
 plant "seat: an infra:* name in a record's duties declares a duty (declared_infra_kept)" src/seat.rs '!roster_word(d) && !d.starts_with("infra:")' '!roster_word(d)'
 
 # CC 3.1.3.2 "The tips" and CC 4.5.13 (0.14.0): whether a keeps row counts (seat::keeps_counts); tests/seat.rs replays check_keeps.py's cases
-plant "keeps: one voice remaining is held to the community's floor of two" src/seat.rs '        1 => !yes.is_empty(),' '        1 if false => !yes.is_empty(),'
+plant "keeps: one voice remaining is held to the community's floor of two" src/seat.rs '        1 => met(!yes.is_empty()),' '        1 if false => met(!yes.is_empty()),'
 plant "keeps: the members whose end is in the row's past are counted over" src/seat.rs '    let ended = ended_in_past(p, law, spec, &obj);' '    let ended = BTreeSet::<R::Key>::new();'
 plant "keeps: a row citing two ends extends one of them" src/seat.rs '    if ends.len() != 1 {
-        return false; // `keeps_cites_no_end`, or two ends' '    if ends.is_empty() {
-        return false; // `keeps_cites_no_end`, or two ends'
+        return Err(KeepsWhy::KeepsCitesNoEnd); // `keeps_cites_no_end`, or two ends' '    if ends.is_empty() {
+        return Err(KeepsWhy::KeepsCitesNoEnd); // `keeps_cites_no_end`, or two ends'
 plant "keeps: an agent is counted over" src/seat.rs '    let mut mem = persons_at_with(p, law, spec, &obj, r.head(), "member", None);
     mem.retain(|k| !ended' '    let mut mem = members_at_with(p, law, spec, &obj, r.head(), "member", None);
     mem.retain(|k| !ended'
 plant "keeps: the member the row is about, admitted again, is counted over and may sign" src/seat.rs '    let (base, yes) = pp.count(&mem, &voices, Some(&mem), r.to());' '    let (base, yes) = pp.count(&mem, &voices, Some(&mem), &[]);'
 plant "keeps: a head that is not the newest counted change in the row's past counts" src/seat.rs '    if r.head().is_empty() || newer_head_in_past(p, law, &obj, r.head(), &signers(r)) {
-        return false;
+        return Err(KeepsWhy::HeadNotNewest);
     }
     // the members at its head less each seat whose end' '    if false && (r.head().is_empty() || newer_head_in_past(p, law, &obj, r.head(), &signers(r))) {
-        return false;
+        return Err(KeepsWhy::HeadNotNewest);
     }
     // the members at its head less each seat whose end'
 plant "keeps: one ended key of a person takes out the person" src/seat.rs '    mem.retain(|k| !ended.contains(k));' '    let ended = pp.base(&ended);

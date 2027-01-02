@@ -1057,10 +1057,20 @@ pub(crate) fn ticks_per_second(law: &SeatLaw) -> i64 {
 /// ([`SeatLaw::ticks_per_second`]). A proposal that does not is not one anyone can accept: nothing rests on it
 /// ([`Refusal::ProposalExpiryInvalid`], [`ProposalState::Invalid`]). The Python twin is `seat.proposal_expiry_reason`.
 pub fn proposal_expiry_valid<R: SeatRow>(law: &SeatLaw, pr: &R) -> bool {
-    let (Some(e), Some(a)) = (pr.expires(), pr.asserted()) else { return false };
+    proposal_expiry_why(law, pr).is_none()
+}
+
+/// [`proposal_expiry_valid`], with the reason where it is not: [`Refusal::ProposalExpiryInvalid`], the one terminal
+/// reason of the Python twin's `seat.proposal_expiry_reason`; `None` where the stated end is valid.
+pub fn proposal_expiry_why<R: SeatRow>(law: &SeatLaw, pr: &R) -> Option<Refusal> {
+    let (Some(e), Some(a)) = (pr.expires(), pr.asserted()) else { return Some(Refusal::ProposalExpiryInvalid) };
     let ticks = ticks_per_second(law);
     let max = PROPOSAL_MAX_DAYS.saturating_mul(86_400).saturating_mul(ticks);
-    e > a && e.checked_sub(a).is_some_and(|d| d <= max)
+    if e > a && e.checked_sub(a).is_some_and(|d| d <= max) {
+        None
+    } else {
+        Some(Refusal::ProposalExpiryInvalid)
+    }
 }
 
 impl SeatLaw {
@@ -2270,23 +2280,27 @@ pub(crate) fn lock_stops_window<'a, R: SeatRow + 'a, S: CutSpec<R>>(
 /// community's floor of two voices (`community_floor`, a family's [`FAMILY_REMOVAL_FLOOR`]). A locked room does not stop it (CC 4.5.13,
 /// the `keeps` class of [`LOCK_CLASSES`]). A family under `founder_only` counts its founders as its removal does: one founder other than the one the end is of, among the founders at the head less the ended ones. The row names the newest heads in its own past, as every counted row does (a removal is a newer head; a resignation is none). An affiliation is not read here: `false`. The Python twin is
 /// `seat.keeps_counts`.
-pub fn keeps_counts<'a, R: SeatRow + 'a, S: CutSpec<R>>(p: &Past<'_, 'a, R>, law: &SeatLaw, spec: &S) -> bool {
+pub fn keeps_counts_why<'a, R: SeatRow + 'a, S: CutSpec<R>>(
+    p: &Past<'_, 'a, R>,
+    law: &SeatLaw,
+    spec: &S,
+) -> Result<(), KeepsWhy> {
     let r = p.row();
-    let Some(obj) = r.obj() else { return false };
+    let Some(obj) = r.obj() else { return Err(KeepsWhy::NoRoom) };
     if vote::lock_stops_class(p, law, spec, None, r, "keeps") {
-        return false; // `community_locked`, were the table to stop it
+        return Err(KeepsWhy::CommunityLocked); // `community_locked`, were the table to stop it
     }
     let rows: Vec<&R> = p.rows().collect();
     let by: BTreeMap<&R::Id, &R> = p.rows().map(|q| (q.id(), q)).collect();
     if !community(&by, &obj) {
-        return false;
+        return Err(KeepsWhy::NotACommunity);
     }
     // an affiliation and any other room are not read in this release (the Python twin answers false for them too)
     if !matches!(
         kind_of(law, &|i: &R::Id| p.get(i), &obj),
         Some(CommunityKind::Community) | Some(CommunityKind::Family)
     ) {
-        return false;
+        return Err(KeepsWhy::NotRead);
     }
     let pp = Persons::of_row(&rows, law, spec, &obj, Some(r), None);
     let persons = |ks: &[R::Key]| pp.base(&ks.iter().cloned().collect());
@@ -2327,11 +2341,11 @@ pub fn keeps_counts<'a, R: SeatRow + 'a, S: CutSpec<R>>(p: &Past<'_, 'a, R>, law
         }
     }
     if ends.len() != 1 {
-        return false; // `keeps_cites_no_end`, or two ends
+        return Err(KeepsWhy::KeepsCitesNoEnd); // `keeps_cites_no_end`, or two ends
     }
     // a counted row names the newest heads in its own past (H1), as every counted row does; none is no head
     if r.head().is_empty() || newer_head_in_past(p, law, &obj, r.head(), &signers(r)) {
-        return false;
+        return Err(KeepsWhy::HeadNotNewest);
     }
     // the members at its head less each seat whose end is in its past, by key (a person whose other key still sits is still a member, as
     // every count of the room reads them), and its voices; the member the row is about apart, by person, though another key of theirs sits
@@ -2341,14 +2355,15 @@ pub fn keeps_counts<'a, R: SeatRow + 'a, S: CutSpec<R>>(p: &Past<'_, 'a, R>, law
     mem.retain(|k| !ended.contains(k));
     let voices = voices_with(r, p, spec);
     let (base, yes) = pp.count(&mem, &voices, Some(&mem), r.to());
+    let met = |m: bool| if m { Ok(()) } else { Err(KeepsWhy::CountNotMet) };
     match base.len() {
-        0 => false,
-        1 => !yes.is_empty(),
+        0 => Err(KeepsWhy::CountNotMet),
+        1 => met(!yes.is_empty()),
         _ => {
             // the protocol as the room's own removal reads it: a family may declare any word of the set and no duty but `founder`, a
             // community those no one voice meets ([`community_protocol`])
-            let Some(rec) = protocol_record(p, law, spec, &obj) else { return false };
-            let Some(word) = rec.consensus_protocol() else { return false };
+            let Some(rec) = protocol_record(p, law, spec, &obj) else { return Err(KeepsWhy::NoProtocol) };
+            let Some(word) = rec.consensus_protocol() else { return Err(KeepsWhy::NoProtocol) };
             let family = kind_of(law, &|i: &R::Id| p.get(i), &obj) == Some(CommunityKind::Family);
             let proto = if family {
                 let w = rec.weights();
@@ -2359,17 +2374,60 @@ pub fn keeps_counts<'a, R: SeatRow + 'a, S: CutSpec<R>>(p: &Past<'_, 'a, R>, law
             } else {
                 community_protocol(word.as_ref(), rec.need(), rec.weights())
             };
-            let Some(proto) = proto else { return false };
+            let Some(proto) = proto else { return Err(KeepsWhy::NoProtocol) };
             // a family under founder_only counts its founders: one active founder other than the one the end is of, as its removal
             // takes (`removal_set founder-target`); the founders at the head less each whose end is in the row's past
             let by_founders = proto == RoomProtocol::FounderOnly;
             if by_founders {
                 let mut founders = founders_at(p, law, spec);
                 founders.retain(|k| !ended.contains(k));
-                return !pp.count(&founders, &voices, Some(&founders), r.to()).1.is_empty();
+                return met(!pp.count(&founders, &voices, Some(&founders), r.to()).1.is_empty());
             }
             let floor = if family { FAMILY_REMOVAL_FLOOR } else { community_floor(law) };
-            yes.len() >= floor && record_protocol_met(rec, proto, &base, &yes)
+            met(yes.len() >= floor && record_protocol_met(rec, proto, &base, &yes))
+        }
+    }
+}
+
+/// Whether the `membership:keeps` row `p.row()` counts: [`keeps_counts_why`] says so. One reading, two shapes.
+pub fn keeps_counts<'a, R: SeatRow + 'a, S: CutSpec<R>>(p: &Past<'_, 'a, R>, law: &SeatLaw, spec: &S) -> bool {
+    keeps_counts_why(p, law, spec).is_ok()
+}
+
+/// Why a `membership:keeps` row does not count ([`keeps_counts_why`]). Two are the text's (CC 3.1.3.2, CC 4.5.13); the rest
+/// are the crate's own words, for the places the function said no without a token.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum KeepsWhy {
+    /// `no_room`: the row names no room.
+    NoRoom,
+    /// `community_locked` (CC 4.5.13): the room is locked where the table stops the row's class.
+    CommunityLocked,
+    /// `not_a_community`: the room is not a community.
+    NotACommunity,
+    /// `not_read`: an affiliation and any other room are not read by this row.
+    NotRead,
+    /// `keeps_cites_no_end` (CC 3.1.3.2): it cites no removal or resignation of that member, or more than one.
+    KeepsCitesNoEnd,
+    /// `head_not_newest`: it does not name the newest heads in its own past (H1).
+    HeadNotNewest,
+    /// `no_protocol`: the room's record states no protocol this count reads.
+    NoProtocol,
+    /// `count_not_met`: the count a removal of the member takes in that room is not met.
+    CountNotMet,
+}
+
+impl KeepsWhy {
+    /// The token.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            KeepsWhy::NoRoom => "no_room",
+            KeepsWhy::CommunityLocked => "community_locked", // CC 4.5.13
+            KeepsWhy::NotACommunity => "not_a_community",
+            KeepsWhy::NotRead => "not_read",
+            KeepsWhy::KeepsCitesNoEnd => "keeps_cites_no_end", // CC 3.1.3.2
+            KeepsWhy::HeadNotNewest => "head_not_newest",
+            KeepsWhy::NoProtocol => "no_protocol",
+            KeepsWhy::CountNotMet => "count_not_met",
         }
     }
 }

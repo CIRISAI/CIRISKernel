@@ -197,3 +197,28 @@ fn the_tokens_of_the_typed_strings_are_named() {
     every("trust::AcceptsWhy", &[trust::AcceptsWhy::ClassesMalformed.as_str()], false);
     every("standing::Detail", &[standing::Detail::NotAnAffiliation.as_str()], false);
 }
+
+#[test]
+fn the_tokens_of_the_why_twins_are_named() {
+    use ciris_kernel::{config, seat};
+    every(
+        "seat::KeepsWhy",
+        &[
+            seat::KeepsWhy::NoRoom.as_str(),
+            seat::KeepsWhy::CommunityLocked.as_str(),
+            seat::KeepsWhy::NotACommunity.as_str(),
+            seat::KeepsWhy::NotRead.as_str(),
+            seat::KeepsWhy::KeepsCitesNoEnd.as_str(),
+            seat::KeepsWhy::HeadNotNewest.as_str(),
+            seat::KeepsWhy::NoProtocol.as_str(),
+            seat::KeepsWhy::CountNotMet.as_str(),
+        ],
+        false,
+    );
+    every("config::Why", &[config::Why::ActNamesNoHead.as_str()], false);
+    assert_eq!(config::Why::ActNamesNoHead.as_str(), config::ACT_NAMES_NO_HEAD);
+    // the twin of the suites' schema reading says the text's token
+    let empty = ciris_kernel::suites::Suites::default();
+    assert_eq!(empty.schema_why().map(|w| w.as_str()), Some("genesis_bundle_schema"));
+    assert!(!empty.well_formed());
+}

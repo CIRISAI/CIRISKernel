@@ -80,3 +80,4 @@ erasure::PurgeWhy	name-owed		CC 4.5.3 states that a purge head must be in force 
 seat::RecoveryWhy	name-owed		CC 3.2 states the reasons a recovery widening does not stand in words; no token (the grant's reasons are root::Why's)
 seat::RootReadingWhy	name-owed		CC 3.1.2.1 and 4.2.1 state the reasons a root grant does not seat in words; no token
 trust_rows::NotInForce	name-owed		CC 4.4.3.34 states that a licence stated before its past, or whose link is withdrawn, is not honoured, in words; no token (CC 2.4.1.3 names the other two)
+seat::KeepsWhy	name-owed		CC 3.1.3.2 and 4.5.13 state when a keeps row does not count in words; two of its tokens (`community_locked`, `keeps_cites_no_end`) are the text's, the rest are the crate's own words for the places the function said no without a token

@@ -111,7 +111,7 @@ code_owner_binding_not_for_node	kernel
 code_owner_mismatch	kernel		
 code_route_carries_no_transit_key	kernel		
 code_route_signer_mismatch	kernel		
-community_locked	kernel	seat::seat_rule_with	
+community_locked	kernel		served for a keeps row (seat::KeepsWhy); the seat rule's own lock refusal (seat::seat_rule_with) still says yes or no only
 conferral_outside_charter_scope	kernel		
 consent_for_key_not_delegated	kernel		
 custody_attested_key_mismatch	text-only		a detail of another refusal that no code of the crate gives
@@ -243,7 +243,7 @@ iat_missing	kernel
 identity_amendment_unauthorized	kernel		
 invalid_kem_key	text-only		a detail of another refusal that no code of the crate gives
 iss_not_holder	kernel		
-keeps_cites_no_end	kernel	seat::keeps_counts	
+keeps_cites_no_end	kernel		
 key_grant_key_not_of_voice	kernel		
 key_grant_recipient_not_seat	kernel		
 key_grant_signer_not_sealer	kernel		

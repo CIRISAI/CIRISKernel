@@ -77,7 +77,13 @@ impl Suites {
     /// the missing kind empty and refuses the other member itself: the crate sees only the three sets.
     /// `root.py`'s `suites_schema_ok`.
     pub fn well_formed(&self) -> bool {
-        !self.signature.is_empty() && !self.key_exchange.is_empty() && !self.digest.is_empty()
+        self.schema_why().is_none()
+    }
+
+    /// [`Suites::well_formed`], with the reason where it is not: `genesis_bundle_schema` (CC 2.6.1.11, 2.6.1.13).
+    pub fn schema_why(&self) -> Option<crate::root::Why> {
+        (self.signature.is_empty() || self.key_exchange.is_empty() || self.digest.is_empty())
+            .then_some(crate::root::Why::GenesisBundleSchema)
     }
 
     /// What every set names: the suites of both, kind by kind (CC 2.6.1.13: at several tips, what every tip names).
