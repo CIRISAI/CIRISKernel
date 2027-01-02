@@ -2029,8 +2029,8 @@ def is_agent_key(P, k):
 # `evict`: agent, key, tt). Nothing else states a class, so with no `add` among the rows no key is added and nothing below reads anything. The rules are
 # agent_keys.py's (the page's model, checked by check_agent_keys.py); THIS is the one reading the seat readings ask. It maps the rows of P into that model's
 # vocabulary and asks it, so there is one algorithm and one place that says which row is which:
-#   an owner-binding        an offer of scope `owner` over the agent's key, naming its owner in `to`; `cosigned` (the agent's own statement on it, default
-#                           False: the add then waits), `until` (its stated end), `target_kind` (its leaf)
+#   an owner-binding        an offer of scope `owner` over the agent's key, naming its owner in `to`; the agent's own statement on it is `cosigned`, or the
+#                           agent as its signer or among its `cosigners` (else the add waits), `until` (its stated end), `target_kind` (its leaf)
 #   a key record            an offer of scope `registered` that the key signed (word_of: its own word that it is `agent` or `node`)
 #   the binding's end       a withdrawal of the binding
 #   an end of a key         a `revoke` row (key, tt: the rows it holds good), signed by the key or by its owner under a binding the row names
@@ -2045,7 +2045,7 @@ def agent_rows(P):
         base = {"id": q["id"], "by": q["signer"], "names": nm}
         if k == "offer" and q.get("scope") == "owner" and q.get("obj") is not None:
             for o in q.get("to", ())[:1]:
-                out.append(dict(base, kind="bind", agent=q["obj"], owner=o, leaf=q.get("target_kind"), cosign=bool(q.get("cosigned")), until=q.get("until")))
+                out.append(dict(base, kind="bind", agent=q["obj"], owner=o, leaf=q.get("target_kind"), cosign=bool(q.get("cosigned")) or q["signer"] == q["obj"] or q["obj"] in q.get("cosigners", ()), until=q.get("until")))
         elif k == "offer" and word_of(q) is not None and q.get("scope") in ("registered",) or k == "offer" and q.get("obj") == q["id"] and word_of(q) is not None:
             kinds = word_of(q)[1]
             out.append(dict(base, kind="rec", key=word_of(q)[0], says="agent" if "agent" in kinds else "node" if "node" in kinds else None))
