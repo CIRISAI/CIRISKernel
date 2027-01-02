@@ -113,6 +113,7 @@ member	identity:occurrence_revocation	reason
 member	identity:occurrence_revocation	refs
 member	identity:occurrence_revocation	revoked_at
 member	identity:occurrence_revocation	witness_set
+member	membership:{stage}	adult
 member	membership:{stage}	asserted_at
 member	membership:{stage}	author
 member	membership:{stage}	cohort_scope
