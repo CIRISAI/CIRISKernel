@@ -540,7 +540,7 @@ def carried(r, a, d, ad, roster, person):
              persons are the seat model's (Persons, persons_over: seat.rep_of and seat.person_keys): an evicted or
              revoked key, a key of two persons or an agent's key is no key of the person and carries nothing;
     the gate of CC 5.2 kept: the carrier's signer is already in r's audience. A key grant is never carried: it
-    is served per its placement (the content's scope) and opened only by the key it names. MUTATIONS copy_cross_room, copy_off_roster, copy_any_carrier, copy_any_signer,
+    is served per its placement (the content's scope) and opened only by the key it names. MUTATIONS copy_off_roster, copy_any_carrier, copy_any_signer,
     copy_unconcluded, key_grant_carried."""
     if not d.get("concluded") and "copy_unconcluded" not in MUT:
         return None
@@ -552,7 +552,9 @@ def carried(r, a, d, ad, roster, person):
     if a[1] in TARGETED:
         if ad[1] not in TARGETED:
             return None
-        if placed_room(d) != placed_room(r) and "copy_cross_room" not in MUT:
+        # (no break is planted on this line: a targeted row's audience holds its room's roster already, and what a carrier adds is
+        # the carrier's audience within that roster, so no answer changes with or without it; it states c.1 and stays, #220)
+        if placed_room(d) != placed_room(r):
             return None
         return on_roster(ad[2], placed_room(r))
     if d["signer"] != r["signer"] and not person.same(d["signer"], r["signer"]) and "copy_any_carrier" not in MUT:

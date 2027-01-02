@@ -594,7 +594,19 @@ def R5(i, holders, signers):
     return nxt(i, "b0", holders, signers, recovery={h: "r:" + h for h in holders})
 
 
+# a recovery is a voice of its recovering holder when the self-forked are told (recovery_exempt): b0, a sibling s1 of the recovery rc (h1 and
+# h2 sign s1; h3's recovery key recovers h3 to h3z at b0, and h1 and h2 build c1 on the recovery). h3 is a voice of rc only; s1, which h3
+# did not sign, is void by T because h1 and h2, who hold the most there, built on the other side (#220)
+_REC3 = lambda hs: {h: "r:" + h for h in hs}
+_XB0 = dict(B0, recovery=_REC3(H3))
+_XS1 = nxt("s1", "b0", H3, ("h1", "h2"), recovery=_REC3(H3))
+_XR0 = nxt("r0", "b0", ("h1", "h2", "h3z"), ("r:h3",), recovers=("h3", "h3z"), recovery=_REC3(("h1", "h2", "h3z")))
+_XC1 = nxt("c1", "r0", ("h1", "h2", "h3z"), ("h1", "h2"), version=2, recovery=_REC3(("h1", "h2", "h3z")))
+
 CASES += [
+    ("recovery", "a sibling of a recovery that h1 and h2 built on is void by T, where the recovery is counted as its recovering "
+                 "holder's voice (recovery_exempt)", [_XB0, _XS1, _XR0, _XC1], (), (), RD(anchor="b0", acks=("c1",)),
+     {"concluded": {"s1": T, "r0": T, "c1": T}, "void": {"s1"}}),
     ("rule5", "two siblings each remove h3, and one needs h3's own voice for its count (h2 and h3 of three), the other does not (all "
               "three): the dependent one falls and the reader is at the other", [B0, R5("s0", ("h1", "h2"), ("h2", "h3")), R5("s1", ("h1", "h2"), H3)],
      (), (), RD(anchor="b0", acks=("s0", "s1")), {"concluded": {"s0": T, "s1": T}, "heads": ("s1",), "holders": {"h1", "h2"}}),
@@ -1404,15 +1416,29 @@ CASES += [
     # -- a holder one tip recovered and the other tip rotated (answer 10 of the Constitution session's answers of 2027-01-01 on
     # CIRISConstitution#338; CC 3.2 T6: "Where the other tip rotated that holder, it is one voice under either new key until a
     # join names the tips, and the replaced key is no voice") -------------------------------------------------------------
-    ("recovery2", "P5: the reader held am before it held h3's revocation (no bound), which has am in no past of its own: the statement "
-                  "stands FOR THAT READER (CC 2.4.1.1 'where the reader held the row before it held the end'; follow-up 3): h3 voiced "
+    ("recovery2", "P5: the reader ACKNOWLEDGED am by a row of its own that has h3's revocation (no bound) in no past: the statement "
+                  "stands for that reader (CC 2.4.1.1 'An act a reader acknowledged keeps all three for that reader'): h3 voiced "
                   "both successors and its recovery does not count",
-     [B0, REC, AMS3], (RV("h3", held_first=("am",)),), (), RDR,
+     [B0, REC, AMS3], (RV("h3", acknowledged_first=("am",)),), (), RDR,
      {"heads": ("am",), "holders": {"h1", "h2", "h3", "h4"}}),
-    ("recovery2", "P6: a revocation that names no row and a reader that held nothing first spares nothing (follow-up 4: 'A revocation that "
-                  "names no row has no row in its past and spares no voice by it'); the first bundle still stands against a bound",
-     [B0, REC, AMS3], (RV("h3", held_first=("b0",)),), (), RDR,
+    ("recovery2", "P6: a bundle the reader merely held first is NOT spared (CC 2.4.1.1 'Holding a counted row first spares no voice on "
+                  "it'; 'Absent member = revoke-all, whatever the reader held first'): the store gives no fact for it, and an "
+                  "acknowledgement of ANOTHER bundle (b0) spares nothing on am: the recovery counts",
+     [B0, REC, AMS3], (RV("h3", acknowledged_first=("b0",)),), (), RDR,
      {"concluded": {"rc": T, "am": T}, "heads": ("am", "rc"), "holders": {"h1", "h2", "h3b", "h4"}}),
+    ("recovery2", "P7: a spared voice counts in its row's count and its holder is among those the count is taken over (CC 2.4.1.1 'A "
+                  "voice that stands counts in that row's count, and its holder is among those the count is taken over'): c by h1 and "
+                  "h3 over b0's holders h1 h2 h3; h3 then revokes with no bound, the revocation having c in its past: the base is "
+                  "h1 h2 h3, two voices, c COUNTS",
+     [B0, nxt("c", "b0", H3, ("h1", "h3"))], (RV("h3", past=("c",)),), (), RD(anchor="b0", acks=("c",)),
+     {"concluded": {"c": T}, "heads": ("c",)}),
+    ("recovery2", "P8: the same revocation without c in its past: h3 is out of the holders the count is taken over (base h1 h2), one "
+                  "voice of two, c does not count",
+     [B0, nxt("c", "b0", H3, ("h1", "h3"))], (RV("h3"),), (), RD(anchor="b0", acks=("c",)),
+     {"concluded": {"c": Fa}, "heads": ("b0",)}),
+    ("recovery2", "P9: the same, the reader having acknowledged c by a row of its own that lacks the revocation in its past: counts",
+     [B0, nxt("c", "b0", H3, ("h1", "h3"))], (RV("h3", acknowledged_first=("c",)),), (), RD(anchor="b0", acks=("c",)),
+     {"concluded": {"c": T}, "heads": ("c",)}),
     ("recovery2", "Q1: h3 signed rot, a signed rotation of its key to h3x under another regime, and its recovery rc to h3b stands beside it. "
                   "A rotation does not keep the KEY: it leaves it (CC 2.6.1.11 'A key that a routine rotation left'), and One say "
                   "speaks of 'another successor that keeps that key' (CC 3.2 T6; the Constitution session's answers of 2027-01-01 on "
@@ -1569,7 +1595,7 @@ PLANTS = ("rule5_unread", "rotation_first_only", "rotation_all_or_none", "bound_
           "family_unread", "commitments_unread", "recovery_other_seat", "spent_unread", "fold_common", "fold_union",
           "charter_folds", "anchor_unread", "ack_per_bundle", "root_sf_unread", "root_t_unread",
           "grant_count_unread", "grant_charter_unread", "grant_scope_unread", "recovery_fork_both", "joins_fork_both",
-          "grant_head_unread", "join_common_base", "recovery_t_unread",
+          "grant_head_unread", "join_common_base", "recovery_t_unread", "join_union", "charter_part", "recovery_exempt",
           "join_void_prev_blocks", "grant_antichain_unread", "regime_reads_commitments", "reader_line_unread",
           "recovery_holders_slice", "recovery_seats_slice", "settler_holders_slice", "settler_seats_slice",
           "settler_recovery_slice",
@@ -1583,7 +1609,7 @@ PLANTS = ("rule5_unread", "rotation_first_only", "rotation_all_or_none", "bound_
           "rotation_is_removal", "fold_by_key", "rotation_outlives_removal", "rotation_shape_unread", "grant_count_by_key",
           "double_rotation_say", "double_signer_tips_unread", "double_signer_halt_by_key", "halt_at_fold",
           "double_rotation_consent_dropped", "subscope_unread", "subscope_widens",
-          "recovered_holder_unread", "revoked_statement_voiced", "revocation_past_unread", "rotation_keeps_key", "recovery_removes_rotator", "majority_recovery_unread", "held_first_unread")
+          "recovered_holder_unread", "revoked_statement_voiced", "revocation_past_unread", "rotation_keeps_key", "recovery_removes_rotator", "majority_recovery_unread", "acknowledged_first_unread", "held_first_spares", "spared_voice_base_unread")
 
 
 def answer(bs, rv, gs, rd, want):
@@ -1787,7 +1813,7 @@ def reader_vectors():
                                  "charter": json.dumps(b["charter"], sort_keys=True), "recovers": list(b["recovers"]) if b.get("recovers") else None,
                                  "rotates": [list(r) for r in b.get("rotates") or ()],
                                  "stmts": [[k, i] for k, i in b["stmts"]], "iat": b["iat"]} for b in bs],
-                    "revokes": [{"key": r["key"], "by": r.get("by", r["key"]), "bound": r["bound"], "past": list(r.get("past", ())), "held_first": list(r.get("held_first", ()))} for r in rv],
+                    "revokes": [{"key": r["key"], "by": r.get("by", r["key"]), "bound": r["bound"], "past": list(r.get("past", ())), "acknowledged_first": list(r.get("acknowledged_first", ()))} for r in rv],
                     "reader": {"anchor": rd["anchor"], "acks": list(rd["acks"]),
                                "after": [list(a) for a in rd["after"]] if rd.get("after") is not None else None},
                     "tips": list(hs), "holders": sorted(f[0]), "seats": sorted(f[1]),
@@ -1832,7 +1858,7 @@ def fixture(with_refs):
         f = R.in_force(rd)
         hs = R.heads(rd)
         cases.append({"name": rule + ": " + name, "bundles": [benc(b) for b in bs],
-                      "revokes": [{"key": r["key"], "by": r.get("by", r["key"]), "bound": r["bound"], "past": list(r.get("past", ())), "held_first": list(r.get("held_first", ()))} for r in rv], "grants": [genc(g) for g in gs],
+                      "revokes": [{"key": r["key"], "by": r.get("by", r["key"]), "bound": r["bound"], "past": list(r.get("past", ())), "acknowledged_first": list(r.get("acknowledged_first", ()))} for r in rv], "grants": [genc(g) for g in gs],
                       "reader": renc(rd), "concluded": {b["id"]: R.counted(b["id"])[0] for b in bs},
                       "refusal": {b["id"]: (list(R.refusal(b["id"])) if R.refusal(b["id"]) else None) for b in bs},
                       "void": sorted(R.void()), "heads": list(hs) if hs is not None else None,

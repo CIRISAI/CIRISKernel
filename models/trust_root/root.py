@@ -198,17 +198,17 @@ def bundle(id, family, version, holders, prev=(), charter=C0, seats=(), stmts=No
             "names": tuple(names), "settles": settles, "rotates": tuple(tuple(r) for r in rotates) if rotates else ()}
 
 
-def revoke(key, bound=None, by=None, past=(), held_first=()):
+def revoke(key, bound=None, by=None, past=(), acknowledged_first=()):
     """A revocation of `key`; `bound` the last bundle its statements are good on (None: no bound); `by` the key that
     signed the row (default: `key` itself). Only a key's OWN revocation counts (CC 2.6.1.11, ruling 0.6.13).
     `past`: the bundles the revocation row has in its own causal past (CC 2.4.1.1: "Its voice on any other counted row
     stands only where the revocation has that row in its past"); none by default.
-    `held_first`: the bundles the READER held before it held this revocation, or whose acknowledgement by the reader has no
-    revocation in its own past (CC 2.4.1.1: "where the reader held the row before it held the end"; "A reader's own row shows
-    that the reader held the message it answers and every row in its past"): a fact of the store that holds the reader's
-    rows, given with the revocation; none by default."""
+    `acknowledged_first`: the bundles whose act the READER acknowledged by a row of its own that has no such revocation in its
+    own past (CC 2.4.1.1: "An act a reader acknowledged keeps all three for that reader"; "Where that own row does not have
+    the end in its past, the reader held those rows before the end"). A bundle the reader merely held first is NOT among
+    them: "Holding a counted row first spares no voice on it." A fact of the store that holds the reader's rows; none by default."""
     return {"kind": "revoke", "key": key, "bound": bound, "by": key if by is None else by, "past": tuple(past),
-            "held_first": tuple(held_first)}
+            "acknowledged_first": tuple(acknowledged_first)}
 
 
 def ack(id, head, names=()):
@@ -396,26 +396,38 @@ class Root:
         return frozenset(out)
 
     def spared(self, r, b):
-        """The revocation row `r` has bundle `b` in its own past: a key's statement on `b` stands against that end
-        (CC 2.4.1.1: "Its voice on any other counted row stands only where the revocation has that row in its past, or
-        a settled act was counted over it", "whether or not the revocation states `revoked_after`"), or the reader held
-        it before the end (`held_first`: "A reader's own acknowledgement spares it for that reader alone", the Constitution
-        session's answers of 2027-01-01 on CIRISConstitution#338, follow-up 3). The settled-act half is not read: the model
-        has no receipts (ROOT_RECOVERY.md "Not built"). MUTATION revocation_past_unread: no revocation has a past;
-        held_first_unread: the reader's own holding spares nothing."""
+        """The revocation row `r` spares a key's statement on bundle `b`, bounded or not (CC 2.4.1.1: "Its voice on any other
+        counted row stands only where the revocation has that row in its past, or a settled act was counted over it"; "An act a
+        reader acknowledged keeps all three for that reader": `acknowledged_first`; "Holding a counted row first spares no
+        voice on it"). The settled-act half is not read: the model has no receipts (ROOT_RECOVERY.md "Not built").
+        MUTATION revocation_past_unread: no revocation has a past; acknowledged_first_unread: the reader's acknowledgement
+        spares nothing; held_first_spares: every bundle is spared (whatever the reader held first)."""
+        if "held_first_spares" in MUT: return True
         return ("revocation_past_unread" not in MUT and b["id"] in r.get("past", ())) or \
-               ("held_first_unread" not in MUT and b["id"] in r.get("held_first", ()))
+               ("acknowledged_first_unread" not in MUT and b["id"] in r.get("acknowledged_first", ()))
+
+    def ended_at(self, k, b):
+        """Key k is out of the holders the count of bundle b is taken over: revoked with no bound, and its statement on b is not
+        a voice that stands (every revocation of it spares b, and it made a statement on b). "A voice that stands counts in that
+        row's count, and its holder is among those the count is taken over" (CC 2.4.1.1); out of every count that is not spared
+        (CC 3.2 T8 (viii)). The one function the count (`live_at`) and rule 6 (`counting_voices`) both ask."""
+        if k not in self.unbounded(): return False
+        if "spared_voice_base_unread" in MUT: return True
+        return not (k in self.voices(b) and all(self.spared(r, b) for r in self.own_revokes()
+                                                 if r["key"] == k and r["bound"] is None))
+
+    def live_at(self, holders, b):
+        """`live`, for the count of bundle b: a holder whose voice on b stands stays among those the count is taken over."""
+        if "revoked_counts" in MUT: return frozenset(holders)
+        return frozenset(k for k in holders if not self.ended_at(k, b))
 
     def counting_voices(self, b):
-        """The keys whose statement on b COUNTS as the holder's say: `voices`, less a key its own holder revoked with no
-        bound, on a later bundle (CC 2.6.1.11: "Every later bundle is read by the bound: a statement over it that a
-        holder's bound voids does not count"; CC 2.4.1.1: "Absent member = revoke-all"). Read by rule 6's double
-        signers: "no say only where its own statement counts in the other successor" (CC 8.3.4, CC 3.2 T6 One say,
-        rc25; CIRISKernel#183 place 2). MUTATION revoked_statement_voiced: such a statement is voiced, as before."""
+        """The keys whose statement on b COUNTS as the holder's say: `voices`, less a key that is out of the holders b's count is
+        taken over (`ended_at`). Read by the count and by rule 6's double signers: "no say only where its own statement counts in
+        the other successor" (CC 8.3.4, CC 3.2 T6 One say). MUTATION revoked_statement_voiced: such a statement is voiced."""
         v = self.voices(b)
         if not b["prev"] or "revoked_statement_voiced" in MUT: return v
-        return frozenset(k for k in v if k not in self.unbounded()
-                         or all(self.spared(r, b) for r in self.own_revokes() if r["key"] == k and r["bound"] is None))
+        return frozenset(k for k in v if not self.ended_at(k, b))
 
     def consistent(self, b):
         return self.inconsistency(b) is None
@@ -543,7 +555,7 @@ class Root:
             bases = [self.live(frozenset().union(*[frozenset(self.by[p]["holders"]) for p in prevs]))]
         else:
             gone = self.retired(prevs) if len(prevs) >= 2 else frozenset()
-            bases = [self.live(self.by[p]["holders"]) - gone for p in prevs]
+            bases = [self.live_at(self.by[p]["holders"], b) - gone for p in prevs]
         if within is not None: bases = [x & within for x in bases]
         # a later bundle also needs min(2, seats) voices in each predecessor's base, `seats` the holders that
         # predecessor LISTS (CC 2.6.1.11, 4.5.13; MUTATION one_voice_concludes: the floor dropped)
@@ -606,8 +618,8 @@ class Root:
         if "count_over_own" in MUT: return self.live(b["holders"])
         ps = [self.by[p] for p in b["prev"]]
         if not ps: return frozenset()
-        if len(ps) == 1: return self.live(ps[0]["holders"])
-        return self.live(frozenset().union(*[frozenset(p["holders"]) for p in ps])) - self.retired(b["prev"])
+        if len(ps) == 1: return self.live_at(ps[0]["holders"], b)
+        return self.live_at(frozenset().union(*[frozenset(p["holders"]) for p in ps]), b) - self.retired(b["prev"])
 
     def recovery_ok(self, b):
         """A holder's own key recovery: (True, None), (False, reason), or None where b is no recovery."""
