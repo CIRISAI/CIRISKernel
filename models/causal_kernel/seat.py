@@ -6352,15 +6352,7 @@ def list_had(S, e, k):
     leaf in a call group, and not what it owns. An addition beside the removal is one the removal ends (a merge keeps the key off the list). A place that a rotation hands on
     is one the list gave: its void of a rotation ends the key that was rotated into. MUTATIONS stranger_evicts; rotated_place_unread; had_after_counts (a place the
     list gives the key after e is one it had)."""
-    rows = [q for q in S.Cs if q["id"] != e["id"] and ("had_after_counts" in MUT or e["id"] not in S.anc[q["id"]])]
-    seen, todo = set(), [k]
-    while todo:
-        j = todo.pop()
-        if seated_ever(rows, S.by[e["obj"]]["signer"], j): return True
-        seen.add(j)
-        if "rotated_place_unread" not in MUT:
-            todo += [q["succ_of"] for q in rows if q["kind"] == "rec" and q.get("key") == j and q.get("succ_of") and q["succ_of"] not in seen]
-    return False
+    return _list_had_in(S.Cs, S.by, lambda a, b: a in S.anc[b], e, k)
 
 
 def key_revocations(S, k):
@@ -6870,11 +6862,50 @@ def ends_of_key(P, k):
     ("A device added today can therefore sign a row written yesterday", CC 2.6.1.7). MUTATION list_ends_all_left_out: every end is left out, whosever it is
     (the reading of 0.6 to 0.18)."""
     by, out = {q["id"]: q for q in P}, []
+    past = None
     for e in _end_rows(P):
         o = by.get(e.get("of")) if e["kind"] == "landing" else e
-        if "list_ends_all_left_out" in MUT or (e.get("key", e["signer"]) == k if e["kind"] == "revoke" else
-                                                 o is not None and (k in (o.get("to") or ()) or o.get("target") == k)): out.append(e)
+        if "list_ends_all_left_out" in MUT: out.append(e)
+        elif e["kind"] == "revoke":
+            if e.get("key", e["signer"]) == k: out.append(e)
+        elif o is not None and (k in (o.get("to") or ()) or o.get("target") == k):
+            # a removal of a key that the list did not have when the removal came ends nothing of it (CC 2.4.1.1, "Three may revoke a key, and no other"), so it is no end
+            # of the key, and the reading that leaves out the key's ends keeps it (issue 222). MUTATION list_absent_removal_ends: it is an end.
+            if "list_absent_removal_ends" not in MUT and _over_own_list(by, o):
+                past = past or _past_in(P)
+                if not _list_had_in(P, by, past, o, k): continue
+            out.append(e)
     return out
+
+
+def _over_own_list(by, o):
+    """Removal o is of a key's place on a list of keys: its object is a self roster's founding record."""
+    g = by.get(o.get("obj"))
+    return o["kind"] == "unseat" and g is not None and g["kind"] == "offer" and g.get("obj") == g["id"] and kind_of(by, g["id"]) in SELF_KINDS
+
+
+def _list_had_in(P, by, past, o, k):
+    """THE ONE READING of whether the list that removal o is over HAD key k when the removal came: k took a place on it by a row that does not come after o (list_had, over
+    the rows P and their past). ends_of_key asks it; so does list_had's own callers' reading of an end."""
+    rows = [q for q in P if q["id"] != o["id"] and ("had_after_counts" in MUT or not past(o["id"], q["id"]))]
+    person, seen, todo = by[o["obj"]]["signer"], set(), [k]
+    # (a reading of a key's place over these rows that asks for this very one again reads the end as an end: the reading before)
+    busy = (o["id"], k, frozenset(q["id"] for q in rows))
+    if busy in _HAD_BUSY: return True
+    _HAD_BUSY.add(busy)
+    try:
+        while todo:
+            j = todo.pop()
+            if seated_ever(rows, person, j): return True
+            seen.add(j)
+            if "rotated_place_unread" not in MUT:
+                todo += [q["succ_of"] for q in rows if q["kind"] == "rec" and q.get("key") == j and q.get("succ_of") and q["succ_of"] not in seen]
+        return False
+    finally:
+        _HAD_BUSY.discard(busy)
+
+
+_HAD_BUSY = set()
 
 
 def link_rows(P, k, past=None, rid=None, kept=None):

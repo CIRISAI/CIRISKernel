@@ -84,6 +84,12 @@ holds, all of them together: a machine's seat where every one of them says so. A
   one the list gave, so its void of a rotation ends the key that was rotated into.
 - **A reading that leaves a key's ends out leaves out that key's alone.** The next change of a list names the last removal as its head, so a reading without any removal loses every
   device added after one: "A device added today can therefore sign a row written yesterday" (CC 2.6.1.7).
+  **A removal of a key the list did not have is no end of that key, so that reading keeps it.** "Three may revoke a key, and no other. ... The roster that seats it revokes it by its
+  count, and that ends the seat" (CC 2.4.1.1, rc26): a list that removes a key it never had ends nothing, and the addition after it names that removal as the list's newest change, so
+  a reading without it loses the addition and the device (issue 222). `seat.ends_of_key` asks `seat._list_had_in`, the one reading of whether the list had the key when the removal came
+  (`list_had` is the same function over a concluded set); no caller reads a second copy. The key then counts for its person on a row that names nothing of the list, and is among
+  `person_keys_ever`. A removal of a key the list HAD is its end, as before, and so is a removal beside an addition of it (the removal ends it). Where two persons' lists hold the key,
+  it speaks for neither (2f's rule for a key of two lists). MUTATION `list_absent_removal_ends` (every removal that names the key is its end, the reading before).
 - **Whose a seat is, is read at the row that gives it** (section 4).
 
 **2f. Each voice of a count needs a key of its own.** For one answer of one count (an objection, a yes, a ballot), the voices are the most persons that can each be given a

@@ -9211,7 +9211,7 @@ fn listed_as_person<R: SeatRow>(law: &SeatLaw, own: &[&R], r: &R, k: &R::Key) ->
             e.key_revocation().is_some() || op.obj() == Some(Obj::Row(f.id().clone()))
         };
         place_reading(law, &before, a, k).unwrap_or_default() == (false, false)
-            && !own.iter().any(|e| ends_of_key(&get, *e, k) && over(e) && !past(e, a))
+            && !own.iter().any(|e| ends_of_key(&get, *e, k, &|_| true) && over(e) && !past(e, a))
     })
 }
 
@@ -9972,7 +9972,8 @@ fn act_signs_held<R: SeatRow, S: CutSpec<R>>(
     // the rows of the lists, less an end that has the act in its past (it reaches the act, so the act stands), and for an
     // acceptance of a room's seat less every end that is not in its own past (R3a)
     let taken = room_acceptance(c, law, at);
-    let is_end = |r: &R| ends_of_key(&get, r, k);
+    let had = had_in(c, law, spec, k);
+    let is_end = |r: &R| ends_of_key(&get, r, k, &had);
     let rows: Vec<&R> = cs
         .iter()
         .copied()
@@ -10072,14 +10073,97 @@ fn is_key_end<R: SeatRow>(g: &Graph<'_, R>, r: &R) -> bool {
 /// Row `r` ENDS key `k`'s place on a list of keys, or `k` itself: a removal that names `k`, the landing of a one-day removal of `k`, `k`'s revocation. **The one test for
 /// what a reading of `k`'s place leaves out**, where it reads no end or only those some row knows of. The ends of OTHER keys stay in every such reading: the next
 /// change of a list names them as its head, and without them it does not stand, so a person who took one device off and added another would not be heard from the
-/// new one ("A device added today can therefore sign a row written yesterday", CC 2.6.1.7). `get` finds a row by its id. The reference is `seat.ends_of_key`.
-pub(crate) fn ends_of_key<'r, R: SeatRow + 'r>(get: &dyn Fn(&R::Id) -> Option<&'r R>, r: &R, k: &R::Key) -> bool {
+/// new one ("A device added today can therefore sign a row written yesterday", CC 2.6.1.7). A removal of a key the list did not have when the removal came is no end of
+/// it (CC 2.4.1.1, "Three may revoke a key, and no other"), so that reading keeps it too (`KEY_IN_ROOM.md` 2e): `had` answers for a removal row whether the list it is over
+/// had `k`, [`removal_had`], the ONE function; a caller builds it with [`had_over`] (rows and their past) or [`had_in`] (a concluded set), and a caller that cannot yet
+/// ask it says so with `&|_| true`, the reading before. `get` finds a row by its id. The reference is `seat.ends_of_key`.
+pub(crate) fn ends_of_key<'r, R: SeatRow + 'r>(
+    get: &dyn Fn(&R::Id) -> Option<&'r R>,
+    r: &R,
+    k: &R::Key,
+    had: &dyn Fn(&R) -> bool,
+) -> bool {
     let names = |o: &R| o.seat_kind() == SeatKind::Unseat && o.to().contains(k) || o.evicts() == Some(k);
     r.key_revocation() == Some(k)
         || match r.landing() {
-            Some((op, _)) => get(op).is_some_and(names),
-            None => r.seat_kind() == SeatKind::Unseat && r.to().contains(k),
+            Some((op, _)) => get(op).is_some_and(names) && had(r),
+            None => r.seat_kind() == SeatKind::Unseat && r.to().contains(k) && had(r),
         }
+}
+
+/// THE ONE READING of whether the list that removal `e` is over HAD key `k` when the removal came (`true` for a row that is no removal over a person's list): `k` took a
+/// place on it by a row that does not come after the removal. "The roster that seats it revokes it by its count" (CC 2.4.1.1, "Three may revoke a key, and no other"): a list
+/// that never had a key ends nothing of it, whatever its own count says, and a removal of a key it did not have is no end of it, in the reading of its place as in the
+/// key's eviction. An addition beside the removal is one the removal ends, and a place that a rotation hands on is one the list gave. `rows` are the rows held, `past(a, b)`
+/// says `a` is in `b`'s past. The reference is `seat._list_had_in`; [`list_had`] is the same over a concluded set.
+pub(crate) fn removal_had<'r, R: SeatRow + 'r, S: CutSpec<R>>(
+    rows: &[&'r R],
+    past: &dyn Fn(&R::Id, &R::Id) -> bool,
+    law: &SeatLaw,
+    spec: &S,
+    e: &R,
+    k: &R::Key,
+) -> bool {
+    let by: BTreeMap<&R::Id, &R> = rows.iter().map(|q| (q.id(), *q)).collect();
+    let get = |i: &R::Id| by.get(i).copied();
+    let op = e.landing().and_then(|(op, _)| get(op)).unwrap_or(e);
+    if op.seat_kind() != SeatKind::Unseat {
+        return true;
+    }
+    let Some(Obj::Row(f)) = op.obj() else { return true };
+    let Some(first) = get(&f).filter(|f| self_founding(law, *f)).map(|f| f.signer()) else { return true };
+    if first == k {
+        return true;
+    }
+    let before = || rows.iter().copied().filter(|q| q.id() != op.id() && !past(op.id(), q.id()));
+    let listed: Vec<&R> = before().filter(|q| of_list(law, &get, *q)).collect();
+    // (the key itself, and each key it was rotated from)
+    let mut seen: BTreeSet<&R::Key> = BTreeSet::new();
+    let mut todo = alloc::vec![k];
+    while let Some(j) = todo.pop() {
+        if seated_ever(&listed, law, spec, first, j, None) {
+            return true;
+        }
+        seen.insert(j);
+        todo.extend(
+            before().filter_map(|q| q.rotates()).filter(|(old, new)| *new == j && !seen.contains(old)).map(|x| x.0),
+        );
+    }
+    false
+}
+
+/// [`removal_had`] for key `k` over `rows`, a reader that holds rows and no graph: the `had` of [`ends_of_key`].
+pub(crate) fn had_over<'x, 'r: 'x, R: SeatRow + 'r, S: CutSpec<R>>(
+    rows: &'x [&'r R],
+    law: &'x SeatLaw,
+    spec: &'x S,
+    k: &'x R::Key,
+) -> impl Fn(&R) -> bool + 'x {
+    let g = Graph::new(rows.iter().copied());
+    move |e: &R| {
+        let past = |a: &R::Id, b: &R::Id| match (g.idx(a), g.idx(b)) {
+            (Some(a), Some(b)) => g.in_past(a, b),
+            _ => false,
+        };
+        removal_had(rows, &past, law, spec, e, k)
+    }
+}
+
+/// [`removal_had`] for key `k` over the concluded rows of `c`: the `had` of [`ends_of_key`].
+pub(crate) fn had_in<'x, R: SeatRow + 'x, S: CutSpec<R>>(
+    c: &'x Concluded<'_, R>,
+    law: &'x SeatLaw,
+    spec: &'x S,
+    k: &'x R::Key,
+) -> impl Fn(&R) -> bool + 'x {
+    move |e: &R| {
+        let rows: Vec<&R> = c.cs().iter().map(|&q| c.g.row(q)).collect();
+        let past = |a: &R::Id, b: &R::Id| match (c.g.idx(a), c.g.idx(b)) {
+            (Some(a), Some(b)) => c.g.in_past(a, b),
+            _ => false,
+        };
+        removal_had(&rows, &past, law, spec, e, k)
+    }
 }
 
 /// The lists that ever had each key among `rows`, by founding row: [`rosters_by_key`] with no end of the key itself read ([`ends_of_key`]) but those `known` keeps, and
@@ -10102,7 +10186,8 @@ pub(crate) fn rosters_less_ends<'r, R: SeatRow + 'r, S: CutSpec<R>>(
         ended.extend(op.to().iter().chain(op.evicts()).chain(e.key_revocation()));
     }
     for k in ended {
-        let less: Vec<&'r R> = rows.iter().copied().filter(|q| known(q) || !ends_of_key(&get, *q, k)).collect();
+        let had = had_over(rows, law, spec, k);
+        let less: Vec<&'r R> = rows.iter().copied().filter(|q| known(q) || !ends_of_key(&get, *q, k, &had)).collect();
         let (mut lists, own) = rosters_by_key(&less, law, spec, &|_, _, _| true);
         match lists.remove(k) {
             Some(gs) => rosters.insert(k.clone(), gs),
@@ -10211,11 +10296,12 @@ fn withdrawal_by_parts<R: SeatRow + crate::key_end::KeyEndRow, S: CutSpec<R>>(
     let pr = author_person_at(c, wi, law, spec, k);
     // the target's signer as the party it signed as at the target: the link from everything held, the ends in its own past
     let get = |i: &R::Id| g.idx(i).map(|j| g.row(j));
+    let had = had_in(c, law, spec, s);
     let held: Vec<&R> = c
         .cs()
         .iter()
         .copied()
-        .filter(|&q| !ends_of_key(&get, g.row(q), s) || end_before(q))
+        .filter(|&q| !ends_of_key(&get, g.row(q), s, &had) || end_before(q))
         .map(|q| g.row(q))
         .collect();
     let mut at_target = Persons::over(&held, law, spec, None, kv_of::<R, _>(spec));
@@ -10292,7 +10378,8 @@ fn lists_holding<R: SeatRow, S: CutSpec<R>>(
 ) -> Rc<PersonsCore<R>> {
     let g = &c.g;
     let get = |i: &R::Id| g.idx(i).map(|j| g.row(j));
-    let is_end = |r: &R| ends_of_key(&get, r, k);
+    let had = had_in(c, law, spec, k);
+    let is_end = |r: &R| ends_of_key(&get, r, k, &had);
     // (a key whose place on a list is a machine's is named by no person there: the persons below leave such a place out)
     // the rows of the lists alone (a list is read from its own rows, and a reading of them asks for no act's person again)
     let of_list = |r: &R| of_list(law, &get, r);
@@ -10449,7 +10536,7 @@ pub(crate) fn key_evictions_of<R: SeatRow, S: CutSpec<R>>(
                 && (!self_roster_change(er) || Quorum::Landed == quorum_standing(c, law, spec, None, e));
             ok.then(|| Some((e, er.obj()?, er.scope()?.clone()))).flatten()
         }))
-        .filter(|(e, obj, _)| list_had(c, law, spec, *e, obj, k))
+        .filter(|(e, _, _)| list_had(c, law, spec, *e, k))
         .collect()
 }
 
@@ -10457,36 +10544,8 @@ pub(crate) fn key_evictions_of<R: SeatRow, S: CutSpec<R>>(
 /// count" (CC 2.4.1.1, "Three may revoke a key, and no other"). So a list that never had a key ends nothing of it, whatever that list's own count says: not its
 /// word, not its leaf in a call group, and not what it owns. An addition beside the removal is one the removal ends, and a place that a rotation hands on is one the
 /// list gave (its void of a rotation ends the key that was rotated into). The reference is `seat.list_had`.
-fn list_had<R: SeatRow, S: CutSpec<R>>(
-    c: &Concluded<'_, R>,
-    law: &SeatLaw,
-    spec: &S,
-    e: usize,
-    obj: &ObjOf<R>,
-    k: &R::Key,
-) -> bool {
-    let g = &c.g;
-    let get = |i: &R::Id| g.idx(i).map(|j| g.row(j));
-    let Obj::Row(f) = obj else { return false };
-    let Some(first) = get(f).map(|f| f.signer()) else { return false };
-    if first == k {
-        return true;
-    }
-    let before = || c.cs().iter().copied().filter(|&q| q != e && !g.in_past(e, q)).map(|q| g.row(q));
-    let rows: Vec<&R> = before().filter(|q| of_list(law, &get, *q)).collect();
-    // (the key itself, and each key it was rotated from)
-    let mut seen: BTreeSet<&R::Key> = BTreeSet::new();
-    let mut todo = alloc::vec![k];
-    while let Some(j) = todo.pop() {
-        if seated_ever(&rows, law, spec, first, j, None) {
-            return true;
-        }
-        seen.insert(j);
-        todo.extend(
-            before().filter_map(|q| q.rotates()).filter(|(old, new)| *new == j && !seen.contains(old)).map(|x| x.0),
-        );
-    }
-    false
+fn list_had<R: SeatRow, S: CutSpec<R>>(c: &Concluded<'_, R>, law: &SeatLaw, spec: &S, e: usize, k: &R::Key) -> bool {
+    had_in(c, law, spec, k)(c.g.row(e))
 }
 
 /// The person `person`'s own list SEATED key `k` among `rows`, with its consent, whatever has ended its place since (no end of `k` is read, [`ends_of_key`], and no
@@ -10508,10 +10567,11 @@ pub(crate) fn seated_ever<R: SeatRow, S: CutSpec<R>>(
     }
     let by: BTreeMap<&R::Id, &R> = rows.iter().map(|q| (q.id(), *q)).collect();
     let get = |i: &R::Id| by.get(i).copied();
+    let had = had_over(rows, law, spec, k);
     let read: Vec<&R> = rows
         .iter()
         .copied()
-        .filter(|q| !is_election(law, *q) && q.seat_kind() != SeatKind::Withdraw && !ends_of_key(&get, *q, k))
+        .filter(|q| !is_election(law, *q) && q.seat_kind() != SeatKind::Withdraw && !ends_of_key(&get, *q, k, &had))
         .collect();
     let sub = concluded_in(spec.order(), read.iter().copied());
     let seats = Seats::build(&sub, law, spec, None, None, cache);
@@ -11775,9 +11835,10 @@ fn seats_given<R: SeatRow, S: CutSpec<R>>(
         } else {
             // the list as the row that gives the seat knows it; as it was told later, less the ends of the key that that row does not know; as it stands (a list
             // that adds the key after a removal)
+            let had = had_over(rows, law, spec, k);
             let known = last.iter().map(|s| listed(rows.iter().copied().filter(|q| past(q, s)).collect(), k));
             let told = last.iter().map(|s| {
-                let read = |q: &&R| !own(q) && (!ends_of_key(&get, *q, k) || past(q, s));
+                let read = |q: &&R| !own(q) && (!ends_of_key(&get, *q, k, &had) || past(q, s));
                 listed(rows.iter().copied().filter(read).collect(), k)
             });
             let stands = core::iter::once_with(|| listed(rows.iter().copied().filter(|q| !own(q)).collect(), k));
@@ -16198,7 +16259,8 @@ fn act_person<R: SeatRow, S: CutSpec<R>>(
         return None;
     }
     let get = |i: &R::Id| c.g.idx(i).map(|j| c.g.row(j));
-    let is_end = |r: &R| r.key_revocation().is_none() && ends_of_key(&get, r, k);
+    let had = had_in(c, law, spec, k);
+    let is_end = |r: &R| r.key_revocation().is_none() && ends_of_key(&get, r, k, &had);
     let rows: Vec<&R> = c
         .cs()
         .iter()
