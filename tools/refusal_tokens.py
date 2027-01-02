@@ -307,7 +307,7 @@ def load_own():
     return rows
 
 
-CLASSES = ("vocab", "name-owed", "rename", "message")
+CLASSES = ("vocab", "name-owed", "rename", "message", "crate-only")
 
 
 def own_entry(own, token, labels):

@@ -250,7 +250,7 @@ key_grant_signer_not_sealer	kernel
 key_record_bad_attestation_evidence	kernel		
 key_record_bad_pq_custody	kernel		
 key_record_out_of_window	kernel		
-key_revocation_no_standing	kernel	signers::may_sign	
+key_revocation_no_standing	kernel	signers::may_sign	signers::Answer is typed now, but its NotTheSigner serves `not_the_signer` for every family; the text's word is for the revocation family only (CC 2.4.1.1)
 kid_not_of_iss	kernel		
 leaf_vouch_absent	kernel		
 leaf_vouch_ended	kernel		

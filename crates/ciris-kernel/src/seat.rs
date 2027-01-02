@@ -11423,6 +11423,18 @@ pub enum OwnerSplit<K> {
     Two(K, K),
 }
 
+impl<K> OwnerSplit<K> {
+    /// The reason's token. `two_owners` is the word the crate serves for CC 3.2's "two owners is none"
+    /// ([`crate::standing::Nobody::TwoOwners`]); the text gives no token for the others (`REFUSALS.md`).
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            OwnerSplit::NoRows => "no_rows",
+            OwnerSplit::NoOwner(_) => "no_owner",
+            OwnerSplit::Two(_, _) => "two_owners", // CC 3.2, 3.1.8.1
+        }
+    }
+}
+
 /// The ONE owner every row of `rows` names for `node`, each read in its own causal past ([`owner_at_rows`]; Constitution
 /// T1; CC 2.4.1.1 rule 5; CC 3.1.8.1: a people count spanning an owner change is refused). `Err(NoRows)` for no rows;
 /// `Err(NoOwner(i))` for the first row whose past reads no owner; `Err(Two(a, b))` for the first two distinct owners
@@ -15453,6 +15465,13 @@ pub fn group_of<'r, R: SeatRow + 'r>(
     }
 }
 
+impl<I> Rivals<I> {
+    /// The refusal's token: the crate's own word; the text names no token for two founding rows under one id.
+    pub fn as_str(&self) -> &'static str {
+        "rivals"
+    }
+}
+
 /// The group a reference naming a row of its chain resolves to: the object of held row `head` (a founding row is
 /// its own), whatever other founding rows share its declared id. `None` where `head` is not held or carries no object.
 pub fn group_at<'r, R: SeatRow + 'r>(get: &dyn Fn(&R::Id) -> Option<&'r R>, head: &R::Id) -> Option<ObjOf<R>> {
@@ -16396,6 +16415,16 @@ pub enum Liveness {
         /// The record's M.
         m: u64,
     },
+}
+
+impl Liveness {
+    /// The state's token: `live` or `stalled`, the words of CC 3.2, "Live and stalled".
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Liveness::Live => "live",              // CC 3.2
+            Liveness::Stalled { .. } => "stalled", // CC 3.2
+        }
+    }
 }
 
 /// Infrastructure room `obj`'s liveness at held row `at`: the `founder` seats at `at` as a head (read from the

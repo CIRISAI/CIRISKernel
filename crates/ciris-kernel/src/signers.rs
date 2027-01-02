@@ -106,6 +106,19 @@ pub enum Refusal {
     NotTheSigner,
 }
 
+impl Refusal {
+    /// The refusal's token. `family_unknown` is the text's `namespace_family_unregistered` under the crate's name (a
+    /// rename owed); the text names no token for the others. `key_revocation_no_standing` (CC 2.4.1.1) is the text's
+    /// word for [`Refusal::NotTheSigner`] in the revocation family only, where it is no refusal at admission.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Refusal::FamilyUnknown => "family_unknown", // CC 3.1.7
+            Refusal::SignerIsSubject => "signer_is_subject",
+            Refusal::NotTheSigner => "not_the_signer",
+        }
+    }
+}
+
 /// The answer of [`may_sign`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Answer {
@@ -115,6 +128,17 @@ pub enum Answer {
     Refused(Refusal),
     /// The family's cell is not one the kernel reads: the family pattern. Nothing is admitted.
     Undecided(&'static str),
+}
+
+impl Answer {
+    /// The answer's token: `admitted`, `undecided`, or the refusal's ([`Refusal::as_str`]).
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Answer::Admitted => "admitted",
+            Answer::Refused(r) => r.as_str(),
+            Answer::Undecided(_) => "undecided",
+        }
+    }
 }
 
 /// The facts about the signer the cell's words read, the caller's. The signer's identity against the subject and the

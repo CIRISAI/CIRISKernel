@@ -74,3 +74,15 @@ seat::recovery_judged	name-owed		CC 2.6.1.11 states the reasons a recovery does 
 recovery_changes_more	rename	recovery_changes_other_seat	2.6.1.11: a recovery changes more than its holder's key-record citation and commitment: the same detail
 counts	vocab		the word of a counted acceptance: an answer, not a refusal
 owner	vocab		the word of a root reading for the side that is the key's owner: a value, not a refusal
+consent_state::NotGranted	name-owed		CC C1.8 states when a consent is not granted (ended, revoked, expired, not covered) in words; no token
+held::Refused	crate-only		the refusal of the crate's own store (a held graph) to admit a row: a repeat or a row not well formed alone; the text states it as the door's, with no token for the store
+held_view::CheckpointError	crate-only		why a saved view of the crate's own store is not read back; the text has no such object
+ops::Tie	crate-only		two different rows share the extreme of a set; a reading of the crate's own, the text names no token
+seat::OwnerSplit	name-owed		CC 3.1.8.1 (a count's traces must all name one owner) and CC 3.2 ("two owners is none") state it in words; no token
+seat::Rivals	name-owed		two founding rows held under one id: stated in words; no token
+seat::Liveness	vocab		the states live and stalled of an infrastructure room (CC 3.2): values, not refusals
+seat::vote::RoomWait	crate-only		why a room's answer waits (no head named, or heads not held); the text states the heads of a question in words
+seat::vote::NoElection	vocab		why a room has no election to read: an answer word, not a refusal
+signers::Refusal	name-owed		CC 2.4.1.1 (`key_revocation_no_standing` for one family) and CC 3.4.7 (the signer a family's cell admits) state the rest in words; no token
+signers::Answer	vocab		`admitted` and `undecided`: answers, not refusals; the refusal inside is `signers::Refusal`
+tables::LawWhy	crate-only		why a cell of the policy table stops the law: the table is the text's input, the cell reading is the crate's

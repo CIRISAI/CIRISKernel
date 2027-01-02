@@ -793,6 +793,14 @@ pub enum Unhonoured {
 }
 
 impl Unhonoured {
+    /// The reason's token: [`Unhonoured::word`], one reading under the name the other enums use. `licence_class_not_trusted`
+    /// is the text's (CC 4.4.3.34); the others are the crate's words.
+    pub fn as_str(self) -> &'static str {
+        self.word()
+    }
+}
+
+impl Unhonoured {
     /// The reason's word (`trust_rows.py`'s).
     pub fn word(self) -> &'static str {
         match self {

@@ -2607,6 +2607,13 @@ pub struct PolicyRefusal {
     pub why: Why,
 }
 
+impl PolicyRefusal {
+    /// The refusal's token: the cause's word ([`Why::word`]).
+    pub fn as_str(&self) -> &'static str {
+        self.why.word()
+    }
+}
+
 const NONE: &str = "\u{2014}";
 
 /// The window table one row of the policy table gives, every cell read, nothing defaulted but where the

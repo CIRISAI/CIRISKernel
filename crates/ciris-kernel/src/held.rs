@@ -173,6 +173,16 @@ pub enum Refused {
     NotWellFormed,
 }
 
+impl Refused {
+    /// The refusal's token: the crate's own words; the text has none for a store's admission (`REFUSALS.md`).
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Refused::Duplicate => "duplicate",
+            Refused::NotWellFormed => "not_well_formed",
+        }
+    }
+}
+
 /// What one admission did.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Admitted<I> {
@@ -692,6 +702,14 @@ pub struct Mismatch<I> {
     pub id: Option<I>,
     /// Which answer differed.
     pub what: &'static str,
+}
+
+impl<I> Mismatch<I> {
+    /// The token of the disagreement: which answer differed ([`Mismatch::what`]). The crate's own word; a difference
+    /// between two readings is no refusal of the text.
+    pub fn as_str(&self) -> &'static str {
+        self.what
+    }
 }
 
 /// Admit `order` one row at a time and, after every admission, compare the held layers with

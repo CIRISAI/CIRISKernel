@@ -381,7 +381,7 @@ stream_head_prev_not_last	refusal	5.3.3.8	transport
 stream_head_repeated	refusal	5.3.3.8	transport			
 stream_head_room_mismatch	refusal	5.3.3.8	transport			
 subject_outside_audience	concludes_nothing	2.1	kernel	missing		
-suite_refused	refusal	2.6.1.13	kernel	string suites::TOKEN	trust_root/root.py:168:suite_door; trust_root/check_root_suites.py:130:sets	
+suite_refused	refusal	2.6.1.13	kernel	string suites::SuiteRefused::as_str	trust_root/root.py:168:suite_door; trust_root/check_root_suites.py:130:sets	
 takedown_unauthorised	refusal	3.4.7	kernel	missing		
 trace_field_shape_violation	refusal	3.1.5	kernel	missing		
 trace_run_kind_mock	refusal	3.1.5	kernel	missing		

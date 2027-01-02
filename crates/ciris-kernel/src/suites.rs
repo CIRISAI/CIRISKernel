@@ -128,6 +128,13 @@ pub struct SuiteRefused {
 }
 
 impl SuiteRefused {
+    /// The refusal's token, `suite_refused` (CC 2.6.1.13): [`SuiteRefused::TOKEN`]. Its cause is [`Why::name`].
+    pub fn as_str(&self) -> &'static str {
+        Self::TOKEN
+    }
+}
+
+impl SuiteRefused {
     /// The refusal's token.
     pub const TOKEN: &'static str = "suite_refused";
 }

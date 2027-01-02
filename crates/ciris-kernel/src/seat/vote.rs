@@ -497,6 +497,16 @@ pub enum RoomWait<I> {
     Missing(Vec<I>),
 }
 
+impl<I> RoomWait<I> {
+    /// The wait's token: the crate's own words (the text states a room answer's heads in words only).
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            RoomWait::NoHeads => "no_heads",
+            RoomWait::Missing(_) => "missing",
+        }
+    }
+}
+
 /// The host's answer for `room` read in the concluded rows that are, or are in the causal past of, one of `heads` (`None`: every
 /// concluded row; `Some(&[])`: [`RoomWait::NoHeads`]). A head that is not held or not concluded is a wait that names it, never an
 /// answer over the heads that are.
@@ -639,6 +649,16 @@ pub enum NoElection {
     NoCommunity,
     /// The room has a duty holder: nothing to elect.
     NotLocked,
+}
+
+impl NoElection {
+    /// The reason's token: the crate's own words (CC 4.5.13 states when a room has an election in words only).
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            NoElection::NoCommunity => "no_community",
+            NoElection::NotLocked => "not_locked", // CC 4.5.13
+        }
+    }
 }
 
 /// One window of an election ([`ElectionNow::windows`]).
