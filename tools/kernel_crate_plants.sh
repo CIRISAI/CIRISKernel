@@ -4066,23 +4066,16 @@ plant 'duty adult: the statement is never asked (duty_adult_unread)' src/seat.rs
 plant 'duty adult: a second signature on a conferral takes a duty seat (duty_adult_second_signature)' src/seat.rs '            let signed = signed && !adult;' '            let signed = signed || adult && false;'
 plant 'duty adult: an acceptance row that states nothing takes the seat (duty_adult_row_unread)' src/seat.rs '                    && !(adult && !ar.states_adult())' '                    && !(adult && !ar.states_adult() && false)'
 plant 'duty adult: an election'\''s acceptance that states nothing seats the winner (duty_adult_election_unread)' src/seat.rs '                return o.states_adult() && !own_void(oi, o, k);' '                return (o.states_adult() || true) && !own_void(oi, o, k);'
-plant 'duty adult: an agent'\''s acceptance is asked for adult too (duty_adult_agent_asked)' src/seat.rs '            if founds_itself(o) {
-                return false;
-            }
-            o.scope().is_some_and(|sc| duty_held(law, &by_get, o, sc.as_ref()))' '            if founds_itself(o) {
-                return false;
-            }
-            if true {
-                return o.scope().is_some_and(|sc| duty_held(law, &by_get, o, sc.as_ref())) && !deputy_edge(law, &by_get, o);
-            }
-            o.scope().is_some_and(|sc| duty_held(law, &by_get, o, sc.as_ref()))'
+plant 'duty adult: an agent'\''s acceptance is asked for adult too (duty_adult_agent_asked)' src/seat.rs '                && !machine()
+        };' '                && !(machine() && false)
+        };'
 plant 'duty adult: a founding record is asked for adult too (duty_adult_founding_asked)' src/seat.rs '            if founds_itself(o) {
                 return false;
             }
-            o.scope().is_some_and(|sc| duty_held(law, &by_get, o, sc.as_ref()))' '            if founds_itself(o) {
-                return o.scope().is_some_and(|sc| duty_held(law, &by_get, o, sc.as_ref()));
+            let machine = || {' '            if founds_itself(o) {
+                return true;
             }
-            o.scope().is_some_and(|sc| duty_held(law, &by_get, o, sc.as_ref()))'
+            let machine = || {'
 plant 'duty adult: no acceptance is owed (acceptances_owed empty)' src/seat.rs '                let owes = !took && needs_adult(o, k) && accepted(oi, o, k, signed, false);' '                let owes = false && !took && needs_adult(o, k) && accepted(oi, o, k, signed, false);'
 
 if [ "$n" -eq 1 ]; then

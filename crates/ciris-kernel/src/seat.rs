@@ -6348,11 +6348,10 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
             if founds_itself(o) {
                 return false;
             }
-            o.scope().is_some_and(|sc| duty_held(law, &by_get, o, sc.as_ref()))
-                && !deputy_edge(law, &by_get, o)
-                && !machine_place(
+            let machine = || {
+                machine_place(
                     law,
-                    &by_get,
+                    &by,
                     &|a: &R::Id, b: &R::Id| match (g.idx(a), g.idx(b)) {
                         (Some(a), Some(b)) => g.in_past(a, b),
                         _ => false,
@@ -6360,6 +6359,12 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
                     o,
                     k,
                 )
+            };
+            o.scope().is_some_and(|sc| {
+                let s: &str = sc.as_ref();
+                duty_held(law, &by, o, s)
+            }) && !deputy_edge(law, &by, o)
+                && !machine()
         };
         let accepted = |oi: usize, o: &R, k: &R::Key, signed: bool, asked: bool| {
             // a roster merge restates seats each key already took by its own consent on a named tip
@@ -6369,7 +6374,7 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
             let adult = asked && needs_adult(o, k);
             // a person's duty seat takes the acceptance ROW that states `adult`: an election's own acceptance states it on itself, and a second signature on a
             // conferral takes no seat (`duty_acceptance_adult_unstated`); the conferral stands meanwhile, and a later acceptance that states it seats the holder
-            if adult && signed && vote::is_election(law, o) {
+            if adult && signed && is_election(law, o) {
                 return o.states_adult() && !own_void(oi, o, k);
             }
             let signed = signed && !adult;
