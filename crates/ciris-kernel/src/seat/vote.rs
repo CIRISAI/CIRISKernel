@@ -777,13 +777,18 @@ pub fn room_locked_in<R: SeatRow + KeyEndRow, S: CutSpec<R>>(
     ctx.room_locked(c.cs(), obj)
 }
 
-/// The room of a held row or a landing of a seat's end ([`SeatRow::window_seat`], on a landing through its held row): the seating row's object.
-/// `seat.py` `window_room`.
+/// The room of a held row or a landing of a window (on a landing through its held row): an election's window is its election id's room
+/// ([`SeatRow::election_id`]), a seat's end ([`SeatRow::window_seat`]) the seating row's object. `seat.py` `window_room`.
 fn window_room<'a, R: SeatRow + 'a>(p: &crate::layers::Past<'_, 'a, R>, r: &R) -> Option<ObjOf<R>> {
     let held: &R = match r.window_held().and_then(|h| p.get(h)) {
         Some(h) if r.seat_kind() == SeatKind::WindowLanded => h,
         _ => r,
     };
+    // the room of an election's window is named by its election: without it the lock finds no room for the row and stops nothing, whatever
+    // class the row has (so a wrong class of an election's window went unseen: 0.20.0's planted break `lock_election_window_stopped`)
+    if let Some(e) = held.election_id() {
+        return Some(e.room);
+    }
     held.window_seat().and_then(|s| p.get(s)).and_then(|s| s.obj())
 }
 
