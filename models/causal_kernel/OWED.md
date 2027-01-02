@@ -112,6 +112,45 @@ mode (`rotate-forward` or `retain`) and `now`; the devices and the places; the o
   it. `key_grant::concludes` is not changed. The cases here that meet that world: "a private room: a voice's further key is owed the
   epoch its first key holds" and "a minter named under its voice" (both take `concluded` as the host states it).
 
+## The hosts' cases, one by one
+
+**Persist, `owed_by`** (`tests/ask_addressed_occurrence.rs`, and three others that call it). Case = a case of `check_owed.py` with the
+same answer; host = stays Persist's (the part is not the text's, or not a function of rows); difference = a sentence of the text decides
+otherwise.
+
+| Persist test | here |
+|---|---|
+| `a_later_device_owes_its_occurrence_to_each_earlier_contact` | case: "a later device owes its occurrence to each earlier contact", "once held, nothing is owed", "no contact, nothing is owed" |
+| `the_first_keys_pair_row_is_owed_to_each_contact` | case: "the first key with its pair row is owed it ...", "the first key with no pair row is owed none" |
+| `a_later_member_or_device_is_owed_the_epoch_grant` | case: "a new member is owed the current epoch", "a member's new device ...", "a holder's forward that concluded reaches the key it names", "another minter's mint is no mint of this one" (a member that holds the mint owes no other member: the minter alone grants). The holder's forward duty it also tests: difference 4 |
+| `the_holder_duty_follows_the_one_switch` | difference 4 (the text says MAY) |
+| `a_new_member_is_owed_only_the_current_epoch` | case: "a new member is owed the current epoch only; a member's new device every epoch its other key holds" |
+| `a_removal_closes_the_newest_epoch` | case: "a removal closes the newest epoch ...", "a removal elsewhere: a member's new device is still owed what its other key holds" |
+| `two_let_in_at_once` | case (the rows it makes conclude nothing are rows with `concluded` false): "the minter's own row that concluded nothing reaches nobody". The heads are the concluding reading's (`key_grant::concludes`), not changed here |
+| `a_waiting_grant_is_not_owed_again` | case: "a grant row that waits is not owed again" |
+| `a_members_grant_of_the_mint_reaches_nothing_and_hides_nothing` | case: "a member's grant of the mint that concluded nothing reaches nothing and hides nothing" |
+| `a_private_voices_further_key_is_owed_the_epoch_grant` | case: "a private room: a voice's further key is owed the epoch its first key holds". Its forward by the voice: difference 4. Meets the lane that reads whether a grant concludes for a person seated by a device that is not their first key |
+| `a_later_invitee_device_is_owed_the_seal`, `an_invitee_with_only_its_first_key_is_owed_the_seal`, `the_first_key_removed_gives_no_room_key` | host: invitation seals |
+| `a_founder_voice_owes_a_room_seat`, `a_voice_with_fewer_room_keys_than_devices_owes_a_seat` | host: room seats |
+| `a_node_owes_its_binding_to_each_accepted_contact`, `a_second_devices_binding_is_waited_on_not_owed_again` (and `contact_removal.rs`) | host: addressed bindings |
+| `a_waiting_voice_roster_does_not_fail_the_read`, `a_room_with_rivals_does_not_fail_the_read`, `voice_of_issuer.rs`, `ask_trusted_unheld.rs` | host: what a read waits on or cannot judge. The kernel is handed the roster and the rows |
+| `owed_by_costs_linearly_in_the_grants` | host: the cost of Persist's directory reads |
+
+**Edge, `voice_room` and `grant_key`.**
+
+| Edge branch | here |
+|---|---|
+| this device minted nothing (`OwnSummary::of` is `None`) | case: "a minter that holds no epoch key grants nothing" |
+| the room read or the reach read waits; the signer's roster is not held; a key has no X-Wing key or no roster head held; the wrap fails | host: each is a read or bytes, and is read again later |
+| a key is settled until the device mints again (`settle`) | host: a cache of answers; the kernel answers from the rows each time |
+| the voice's other keys hold it, and for its own voice every epoch of this device | cases: "the minter's own voice: a new key is owed every epoch, its first key none", "a minter named under its voice ...", "a member's new device ..." |
+| this device's current epoch goes to every key that gains it, whatever its voice holds | case: "the current epoch is owed to a key whose voice holds only earlier epochs"; but not while a rotation is due (difference 1) |
+| a key held only by earlier-shape grants is granted again | difference 3 |
+| the epoch is not the voice's (`EPOCH_NOT_THE_VOICES`) | the answer: the epoch is not in the key's list |
+| not live: past the archive window (`EPOCH_PAST_WINDOW`) | cases: the three window cases, "retain keeps every epoch", "the newest epoch is kept whatever its age" |
+| the key already holds it (`EPOCH_HELD`) | case: "the mint reached everyone: nothing is owed" (`holds`) |
+| granted and its row not read yet (pending); at most 256 a pass; the pending table is full | host: the host's own record of what it sent, and its pacing (no row of the constants table) |
+
 ## Differences from the hosts
 
 The text wins. For each, the sentence.
