@@ -4746,7 +4746,7 @@ plant "name_for: the wait is kept after the addition can no longer land" src/sea
 ' '            && quorum_standing(c, law, spec, None, i) != Quorum::NoChange
 '
 plant "name_for: a key's yes to another key's addition is read as its own" src/seat.rs '            && t.to().contains(key)
-            && c.concluded(i)' '            && (t.to().contains(key) || signed_by(t, key))
+            && c.concluded(i)' '            && (t.to().contains(key) || signed_by(*t, key))
             && c.concluded(i)'
 plant "name_for: a key's withdrawal of its yes is not read" src/seat.rs '        !gone(t.id())
             && (signed_by(t, key)' '        (signed_by(t, key)'
