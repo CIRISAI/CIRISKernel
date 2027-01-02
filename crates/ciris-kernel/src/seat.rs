@@ -4822,15 +4822,15 @@ pub enum FoundingReading {
 /// signed it is a node's or an agent's AT THE RECORD: by a word of the key ([`word_of`]) that is among `rows`, the record's own past
 /// (`KEY_KIND.md` 5f). A word that is held and is not in the record's past changes nothing here, so a caller MUST pass the record's
 /// own past and nothing beside it. `_spec` is read no more. The Python twin is `seat.founding_refusal`.
-pub fn founding_reading<R: SeatRow, S: CutSpec<R>>(law: &SeatLaw, _spec: &S, rows: &[&R], r: &R) -> FoundingReading {
+pub fn founding_reading<R: SeatRow, S: CutSpec<R>>(law: &SeatLaw, spec: &S, rows: &[&R], r: &R) -> FoundingReading {
     let get = |i: &R::Id| if i == r.id() { Some(r) } else { rows.iter().copied().find(|q| q.id() == i) };
-    if let Some(why) = founding_refusal(law, rows, &get, r) {
+    if let Some(why) = founding_refusal(law, spec, rows, &get, r) {
         return FoundingReading::Refused(why);
     }
     if r.seat_kind() == SeatKind::Offer && founding_community(law, r) && !r.duty_holders_carried() {
         // (the signers are read at the record: a word of the key in the record's own past, `KEY_KIND.md` 5f)
         let own: Vec<&R> = rows.iter().copied().chain(core::iter::once(r)).collect();
-        let recs = placed_records(law, &own, r);
+        let recs = placed_records(law, spec, &own, r);
         if listed_persons(r, &recs) > 1 {
             return FoundingReading::StandsNoModerator;
         }
@@ -4876,12 +4876,12 @@ fn agent_owners<R: SeatRow>(rows: &[&R], k: &R::Key) -> BTreeSet<R::Key> {
 #[allow(clippy::type_complexity)]
 pub fn founding_entries<R: SeatRow, S: CutSpec<R>>(
     law: &SeatLaw,
-    _spec: &S,
+    spec: &S,
     rows: &[&R],
     r: &R,
 ) -> (BTreeMap<String, BTreeSet<R::Key>>, Vec<(String, R::Key, EntryDropped)>) {
     let own: Vec<&R> = rows.iter().copied().chain(core::iter::once(r)).collect();
-    let recs = placed_records(law, &own, r);
+    let recs = placed_records(law, spec, &own, r);
     entries_read(rows, r, &recs)
 }
 
@@ -4973,8 +4973,9 @@ fn joiner_asked<R: SeatRow>(o: &R) -> bool {
 }
 
 /// The reason founding record `r` is refused whole, or `None` ([`founding_reading`]). `get` finds a row among `rows`.
-fn founding_refusal<'r, R: SeatRow + 'r>(
+fn founding_refusal<'r, R: SeatRow + 'r, S: CutSpec<R>>(
     law: &SeatLaw,
+    spec: &S,
     rows: &[&R],
     get: &dyn Fn(&R::Id) -> Option<&'r R>,
     r: &R,
@@ -5003,7 +5004,7 @@ fn founding_refusal<'r, R: SeatRow + 'r>(
     }
     // (the signers and the entries are read at the record: `KEY_KIND.md` 5f)
     let own: Vec<&R> = rows.iter().copied().chain(core::iter::once(r)).collect();
-    let named = placed_records(law, &own, r);
+    let named = placed_records(law, spec, &own, r);
     let entries = r.duty_holders();
     if !entries.iter().any(|(_, ks)| !ks.is_empty()) {
         // several listed persons sign it and it names none; one person signing may name none
@@ -5429,7 +5430,7 @@ pub(crate) fn resigned_stays_by<'a, R: SeatRow>(
     w: &R,
     lvw: &BTreeSet<R::Key>,
     signs: &dyn Fn(&R) -> BTreeSet<R::Key>,
-    kind: Option<(&SeatLaw, bool)>,
+    kind: Option<&dyn Fn(&R, &R::Key) -> bool>,
 ) -> Vec<&'a R> {
     if w.seat_kind() != SeatKind::Withdraw || w.target().is_some() || !w.resigns() {
         return Vec::new();
@@ -5453,7 +5454,7 @@ pub(crate) fn resigned_stays_by<'a, R: SeatRow>(
                 && o.scope().is_some_and(|s| s.as_ref() == "member" || s.as_ref() == AGENT)
                 && lvw.iter().any(|k| {
                     o.to().contains(k)
-                        && kind.is_none_or(|(law, machine)| machine_place(law, by, in_past, *o, k) == machine)
+                        && kind.is_none_or(|is_kind| is_kind(*o, k))
                         && consented(by, o, k, &|a: &R| in_past(a.id(), w.id()), signs)
                 });
             (stay || by_landing) && w.head().iter().any(|h| h == o.id() || in_past(o.id(), h))
@@ -5497,7 +5498,16 @@ fn resignation_concludes<R: SeatRow, S: CutSpec<R>>(
         };
         lvw.iter().any(|k| m.contains(k) && (sc == AGENT || pl.contains(k)) == machine)
     });
-    stands && !resigned_stays_by(by, &|a, b| p.past(a, b), r, &lvw, &sg, Some((law, machine))).is_empty()
+    stands
+        && !resigned_stays_by(
+            by,
+            &|a, b| p.past(a, b),
+            r,
+            &lvw,
+            &sg,
+            Some(&|o: &R, k: &R::Key| machine_place(law, spec, by, &|a, b| p.past(a, b), o, k) == machine),
+        )
+        .is_empty()
 }
 
 /// The roster seat a key's own end of its stay ([`stay_end`]) ends: the scope the withdrawal names, or else the
@@ -5880,7 +5890,14 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
                         if machine {
                             machine_left.insert(i);
                         }
-                        for t in resigned_stays_by(&by, &in_past, r, &lv(r), &sg, Some((law, machine))) {
+                        for t in resigned_stays_by(
+                            &by,
+                            &in_past,
+                            r,
+                            &lv(r),
+                            &sg,
+                            Some(&|o: &R, k: &R::Key| machine_place(law, spec, &by, &in_past, o, k) == machine),
+                        ) {
                             wd.entry(t.id()).or_default().push(r);
                         }
                     }
@@ -6247,7 +6264,7 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
             if wr.target().is_none() && wr.resigns() {
                 let in_past = |a: &R::Id, b: &R::Id| g.idx(a).zip(g.idx(b)).is_some_and(|(a, b)| g.in_past(a, b));
                 return seat_class(law, o, sc).is_some_and(|c| c == "member" || c == AGENT)
-                    && machine_place(law, &by, &in_past, o, k) == machine_left.contains(&w);
+                    && machine_place(law, spec, &by, &in_past, o, k) == machine_left.contains(&w);
             }
             let mut t = wr.target().and_then(|t| by.get(t)).copied();
             if let Some(a) = t.filter(|a| a.seat_kind() == SeatKind::Accept) {
@@ -6351,6 +6368,7 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
             let machine = || {
                 machine_place(
                     law,
+                    spec,
                     &by,
                     &|a: &R::Id, b: &R::Id| match (g.idx(a), g.idx(b)) {
                         (Some(a), Some(b)) => g.in_past(a, b),
@@ -6468,7 +6486,7 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
                 return None;
             }
             let own: Vec<&R> = cs.iter().copied().filter(|&i| i == oi || g.in_past(i, oi)).map(|i| g.row(i)).collect();
-            place_reading(law, &own, g.row(oi), k)
+            place_reading(law, spec, &own, g.row(oi), k)
         };
         let kat_row = |oi: usize, k: &R::Key| -> (bool, bool) {
             // (the cheap test first: a key with no word among the rows, and no fact of the host about it, is a person's everywhere)
@@ -9337,7 +9355,13 @@ fn first_record_of<R: SeatRow>(law: &SeatLaw, q: &R) -> Option<R::Key> {
 /// decides before a record that is only held, where `own` has it name the key in a person's place (`listed_as_person`): what the key signs beside the row, or after
 /// its person has taken it off the list, makes no machine's seat of theirs. On a list
 /// of keys, and in any other place: a word of the key ([`word_of`]) that is `r` or is in its past. The reference is `seat.place_reading`.
-pub fn place_reading<R: SeatRow>(law: &SeatLaw, own: &[&R], r: &R, k: &R::Key) -> Option<(bool, bool)> {
+pub fn place_reading<R: SeatRow, S: CutSpec<R>>(
+    law: &SeatLaw,
+    spec: &S,
+    own: &[&R],
+    r: &R,
+    k: &R::Key,
+) -> Option<(bool, bool)> {
     let or = |a: (bool, bool), b: (bool, bool)| (a.0 || b.0, a.1 || b.1);
     let word = |q: &R| word_of(law, q).filter(|w| &w.0 == k).map(|w| (w.1, w.2));
     let said = own.iter().filter_map(|q| word(q)).fold((false, false), or);
@@ -9353,7 +9377,7 @@ pub fn place_reading<R: SeatRow>(law: &SeatLaw, own: &[&R], r: &R, k: &R::Key) -
         return Some(if all { firsts.into_iter().flatten().fold((false, false), or) } else { (false, false) });
     }
     let held = r.held_kinds(k);
-    if held.is_some_and(|(n, a)| n || a) && listed_as_person(law, own, r, k) {
+    if held.is_some_and(|(n, a)| n || a) && listed_as_person(law, spec, own, r, k) {
         return Some((false, false));
     }
     held.or((said != (false, false)).then_some(said))
@@ -9362,7 +9386,7 @@ pub fn place_reading<R: SeatRow>(law: &SeatLaw, own: &[&R], r: &R, k: &R::Key) -
 /// A person's list names key `k` in a PERSON's place in the past of row `r` (`own`: that past, and `r`): an addition the key signed, to a list that another key began,
 /// with no machine's word of the key in the addition's own past, and no end of that place there that does not come before the addition. The reference is
 /// `seat.listed_as_person`.
-fn listed_as_person<R: SeatRow>(law: &SeatLaw, own: &[&R], r: &R, k: &R::Key) -> bool {
+fn listed_as_person<R: SeatRow, S: CutSpec<R>>(law: &SeatLaw, spec: &S, own: &[&R], r: &R, k: &R::Key) -> bool {
     let get = |i: &R::Id| own.iter().copied().find(|q| q.id() == i);
     let list = |a: &R| match a.obj() {
         Some(Obj::Row(g)) if g != *a.id() => get(&g).filter(|g| self_founding(law, *g) && g.signer() != k),
@@ -9382,23 +9406,25 @@ fn listed_as_person<R: SeatRow>(law: &SeatLaw, own: &[&R], r: &R, k: &R::Key) ->
         (Some(a), Some(b)) => g.in_past(a, b),
         _ => false,
     };
+    // an end of the place is a removal of a key the list HAD (`removal_had`, the one reading: `seat.ends_of_key` asks `seat._list_had_in`)
+    let had = had_over(own, law, spec, k);
     added.into_iter().any(|(a, f)| {
         let before: Vec<&R> = own.iter().copied().filter(|q| q.id() == a.id() || past(q, a)).collect();
         let over = |e: &R| {
             let op = e.landing().and_then(|(op, _)| get(op)).unwrap_or(e);
             e.key_revocation().is_some() || op.obj() == Some(Obj::Row(f.id().clone()))
         };
-        place_reading(law, &before, a, k).unwrap_or_default() == (false, false)
-            && !own.iter().any(|e| ends_of_key(&get, *e, k, &|_| true) && over(e) && !past(e, a))
+        place_reading(law, spec, &before, a, k).unwrap_or_default() == (false, false)
+            && !own.iter().any(|e| ends_of_key(&get, *e, k, &had) && over(e) && !past(e, a))
     })
 }
 
 /// [`place_reading`] for every key a room's record lists, signs it or names for a duty: what each is there.
-fn placed_records<R: SeatRow>(law: &SeatLaw, own: &[&R], r: &R) -> Records<R> {
+fn placed_records<R: SeatRow, S: CutSpec<R>>(law: &SeatLaw, spec: &S, own: &[&R], r: &R) -> Records<R> {
     let mut keys = signers(r);
     keys.extend(r.to().iter().cloned());
     keys.extend(r.duty_holders().iter().flat_map(|(_, ks)| ks.iter().cloned()));
-    keys.into_iter().map(|k| (k.clone(), place_reading(law, own, r, &k).unwrap_or_default())).collect()
+    keys.into_iter().map(|k| (k.clone(), place_reading(law, spec, own, r, &k).unwrap_or_default())).collect()
 }
 
 /// Key `k` is no person among the rows `recs` was read from: one of its own words there says `node` or `agent`.
@@ -9411,11 +9437,17 @@ fn not_a_person<R: SeatRow>(recs: &Records<R>, k: &R::Key) -> bool {
 /// held and is neither changes nothing in that place, whenever it is held or named later; no end of a key is read. A host fills a
 /// caller's fact of a key's kind (a trust-root grant's `identity`, a manifest's) from this, at the row that grants. `(false, false)`
 /// for a row that is not held. The reference is `seat.kinds_at`.
-pub fn kinds_at<R: SeatRow>(c: &Concluded<'_, R>, law: &SeatLaw, row: &R::Id, k: &R::Key) -> (bool, bool) {
+pub fn kinds_at<R: SeatRow, S: CutSpec<R>>(
+    c: &Concluded<'_, R>,
+    law: &SeatLaw,
+    spec: &S,
+    row: &R::Id,
+    k: &R::Key,
+) -> (bool, bool) {
     let g = &c.g;
     let Some(at) = g.idx(row) else { return (false, false) };
     let own: Vec<&R> = c.cs().iter().copied().filter(|&q| q == at || g.in_past(q, at)).map(|q| g.row(q)).collect();
-    place_reading(law, &own, g.row(at), k).unwrap_or_default()
+    place_reading(law, spec, &own, g.row(at), k).unwrap_or_default()
 }
 
 /// [`kinds_at`] where only rows are at hand: the kinds key `k` is a machine's by in the place row `row` gives it, the past read among
@@ -9423,8 +9455,9 @@ pub fn kinds_at<R: SeatRow>(c: &Concluded<'_, R>, law: &SeatLaw, row: &R::Id, k:
 /// state none: it states `agent` for the key a row seats exactly where this answers `agent` at that row, and never from a record of
 /// the key that is merely held (`KEY_KIND.md` 4, 5a). `(false, false)` where `row` is not among `rows`. The reference is
 /// `seat.kinds_at_in`.
-pub fn kinds_at_in<'r, R: SeatRow + 'r>(
+pub fn kinds_at_in<'r, R: SeatRow + 'r, S: CutSpec<R>>(
     law: &SeatLaw,
+    spec: &S,
     rows: impl IntoIterator<Item = &'r R>,
     row: &R::Id,
     k: &R::Key,
@@ -9435,21 +9468,21 @@ pub fn kinds_at_in<'r, R: SeatRow + 'r>(
     let Some(at) = g.idx(row) else { return (false, false) };
     let own: Vec<&R> =
         uniq.iter().copied().filter(|q| g.idx(q.id()).is_some_and(|i| i == at || g.in_past(i, at))).collect();
-    place_reading(law, &own, g.row(at), k).unwrap_or_default()
+    place_reading(law, spec, &own, g.row(at), k).unwrap_or_default()
 }
 
 /// `r` is a founding record no person's signature stands behind: every signer a node's or an agent's key AT THE RECORD (a word of the
 /// key in the record's own past, `KEY_KIND.md` 5f), in any room kind (CC 3.1.3.2 "A node gives no acceptance" and "A node at
 /// founding"; CC 3.2 "Infrastructure does not vote"). It is admitted, concludes nothing and seats nobody. A key's own roster of keys (a
 /// self roster, a voice) is no room: the rule is a room's. The reference is `seat.no_person_founder`.
-fn no_person_founder<R: SeatRow>(law: &SeatLaw, r: &R, p: &Past<'_, '_, R>) -> bool {
+fn no_person_founder<R: SeatRow, S: CutSpec<R>>(law: &SeatLaw, spec: &S, r: &R, p: &Past<'_, '_, R>) -> bool {
     let get = |i: &R::Id| if i == r.id() { Some(r) } else { None };
     let kind = kind_of(law, &get, &Obj::Row(r.id().clone()));
     if kind.is_none() || is_self_kind(kind) {
         return false; // a roster of keys, not a room
     }
     let own: Vec<&R> = p.rows().chain(core::iter::once(r)).collect();
-    let recs = placed_records(law, &own, r);
+    let recs = placed_records(law, spec, &own, r);
     signers(r).iter().all(|k| not_a_person::<R>(&recs, k))
 }
 
@@ -9458,13 +9491,13 @@ fn no_person_founder<R: SeatRow>(law: &SeatLaw, r: &R, p: &Past<'_, '_, R>) -> b
 /// never signs it, and its standing is serve, store and replicate, never a vote). Such a record concludes nothing. A listed key is a
 /// node's there where the record's own past holds its `node` word (`KEY_KIND.md` 5a): without it the key is a person who did not sign.
 /// The reference is `seat.infra_person_unsigned`.
-fn infra_person_unsigned<R: SeatRow>(law: &SeatLaw, r: &R, p: &Past<'_, '_, R>) -> bool {
+fn infra_person_unsigned<R: SeatRow, S: CutSpec<R>>(law: &SeatLaw, spec: &S, r: &R, p: &Past<'_, '_, R>) -> bool {
     let get = |i: &R::Id| if i == r.id() { Some(r) } else { None };
     if kind_of(law, &get, &Obj::Row(r.id().clone())) != Some(CommunityKind::Infrastructure) {
         return false;
     }
     let own: Vec<&R> = p.rows().chain(core::iter::once(r)).collect();
-    let recs = placed_records(law, &own, r);
+    let recs = placed_records(law, spec, &own, r);
     r.to().iter().any(|k| !signed_by(r, k) && !not_a_person::<R>(&recs, k))
 }
 
@@ -12004,8 +12037,11 @@ fn seats_given<R: SeatRow, S: CutSpec<R>>(
     };
     for k in keys {
         // (a machine's seat is the key's own, whoever lists it: the rows that give the key a seat in a person's place are asked)
-        let mine: Vec<&R> =
-            gives.iter().copied().filter(|q| q.to().contains(k) && !machine_place(law, &by, &in_past, *q, k)).collect();
+        let mine: Vec<&R> = gives
+            .iter()
+            .copied()
+            .filter(|q| q.to().contains(k) && !machine_place(law, spec, &by, &in_past, *q, k))
+            .collect();
         if mine.is_empty() {
             continue;
         }
@@ -12787,8 +12823,9 @@ pub(crate) fn leaves_by_past<'s, 'r: 's, R: SeatRow, S: CutSpec<R>>(
 
 /// The seat offer `o` gives key `k` is a MACHINE's ([`place_reading`] at the offer, its own past read among `by`; where nothing says what the key is, the scope
 /// `agent` it states). The reference is `seat.machine_place`.
-fn machine_place<'a, R: SeatRow>(
+fn machine_place<'a, R: SeatRow, S: CutSpec<R>>(
     law: &SeatLaw,
+    spec: &S,
     by: &BTreeMap<&R::Id, &'a R>,
     in_past: &dyn Fn(&R::Id, &R::Id) -> bool,
     o: &R,
@@ -12799,7 +12836,7 @@ fn machine_place<'a, R: SeatRow>(
     }
     let own: Vec<&R> = by.values().copied().filter(|q| q.id() == o.id() || in_past(q.id(), o.id())).collect();
     let recorded = |q: &&R| first_record_of(law, *q).or_else(|| word_of(law, *q).map(|w| w.0)).as_ref() == Some(k);
-    match place_reading(law, &own, o, k).filter(|_| o.held_kinds(k).is_some() || own.iter().any(recorded)) {
+    match place_reading(law, spec, &own, o, k).filter(|_| o.held_kinds(k).is_some() || own.iter().any(recorded)) {
         Some((n, a)) => n || a,
         None => o.scope().is_some_and(|s| s.as_ref() == AGENT),
     }
@@ -12862,7 +12899,7 @@ fn machine_seated_keys<R: SeatRow, S: CutSpec<R>>(
             // signed has seated it, since the row concluded and no end is read. Only a consent on another row, or a seat of another scope, asks for the room's seats as
             // that row knows them)
             if q.scope().is_none_or(|s| s.as_ref() == AGENT || s.as_ref() == "member") {
-                if !machine_place(law, &by, &past, q, k) {
+                if !machine_place(law, spec, &by, &past, q, k) {
                     continue;
                 }
                 if signed_by(q, k) {
@@ -13962,9 +13999,16 @@ pub fn left_in_past_by<R: SeatRow, S: CutSpec<R>>(
             let near: Vec<&R> = p.rows().filter(|q| p.past(q.id(), w.id())).collect();
             let machine = signs_machine(&near, law, spec, w, w.signer());
             if w.obj().as_ref() == Some(obj)
-                && resigned_stays_by(&by, &|a, b| p.past(a, b), w, &sw, &sg, Some((law, machine)))
-                    .iter()
-                    .any(|o| ends(o))
+                && resigned_stays_by(
+                    &by,
+                    &|a, b| p.past(a, b),
+                    w,
+                    &sw,
+                    &sg,
+                    Some(&|o: &R, k: &R::Key| machine_place(law, spec, &by, &|a, b| p.past(a, b), o, k) == machine),
+                )
+                .iter()
+                .any(|o| ends(o))
             {
                 for k in &sw {
                     if !seated_after(p, obj, k, w.id(), ends) {
@@ -17911,7 +17955,7 @@ fn seat_rule_with<R: SeatRow, S: CutSpec<R>>(
             // that carries `duty_holders`, are refused whole: they conclude nothing and seat nobody
             if is_offer && (founding(r) || r.scope().is_some_and(|s| s.as_ref() == "record")) {
                 let rows: Vec<&R> = p.rows().collect();
-                if founding_refusal(law, &rows, &|i: &R::Id| p.get(i), r).is_some() {
+                if founding_refusal(law, spec, &rows, &|i: &R::Id| p.get(i), r).is_some() {
                     return false;
                 }
             }
@@ -17974,10 +18018,10 @@ fn seat_rule_with<R: SeatRow, S: CutSpec<R>>(
                         // one self per key (CC 2.6.1.1, CC 2.6.1.7; the ruling of 2026-12-18): a second record of the
                         // key that begins a self is a founding row of the same roster, named by the key (CC 2.4.1.1:
                         // "Renewals that do not name each other all count"), so it concludes as the first does
-                        if is_offer && no_person_founder(law, r, p) {
+                        if is_offer && no_person_founder(law, spec, r, p) {
                             return false; // no person signs (any room kind): its `moderate` is unheld
                         }
-                        if is_offer && infra_person_unsigned(law, r, p) {
+                        if is_offer && infra_person_unsigned(law, spec, r, p) {
                             return false; // an infrastructure founding: every listed person signs
                         }
                         // a `user` record of a key that a live occurrence of another identity binds MUST be authored by that identity; one

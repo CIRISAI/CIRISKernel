@@ -2920,7 +2920,7 @@ Present `target_kind()` on an owner-binding (the `{target_kind}` of the family n
 signed over the key is no word of it. Only a row that concluded is a word.
 
 **What a host asks.**
-- `seat::kinds_at(&c, &law, row, key)` gives `(node, agent)` for the place that `row` gives `key`. **Where the kernel is given an
+- `seat::kinds_at(&c, &law, &spec, row, key)` gives `(node, agent)` for the place that `row` gives `key`. **Where the kernel is given an
   `Identity` as a caller's fact** (a trust-root grant's, a manifest's `identity`), a machine's answer at the row that grants is `node`.
   The answer `(false, false)` there is not by itself a person's: a grant seldom has a record of its grantee in its past, so it answers
   the same for a machine whose word the grant does not name. State `user` or `accord_holder` only where it answers `(false, false)` AND
