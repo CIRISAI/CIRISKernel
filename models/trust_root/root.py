@@ -440,6 +440,7 @@ class Root:
         built on b, or a grant that names b and is counted over the holders of the bundles it names (`grant_counts`; the bundles counted), with receipts held from n - t + 1 of the n members at b, its head
         (`settled`). MUTATION settled_act_unread: none is."""
         if "settled_act_unread" in MUT: return False
+        if self._concl.get(b["id"], (None, None))[1] == "cycle": return False      # b is being counted right now
         acts = [c for c in self.by.values() if b["id"] in c["prev"] and self._concl.get(c["id"], (None, None))[1] != "cycle"
                 and self.counted(c["id"])[0]]
         acts += [g for g in self.grants.values() if b["id"] in g["bundles"] and all(self.counted(n)[0] for n in g["bundles"])

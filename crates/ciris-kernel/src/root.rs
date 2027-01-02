@@ -186,6 +186,19 @@ pub trait RootGrant: crate::Row {
     fn halts(&self) -> bool {
         false
     }
+    /// For a receipt of a root's act (CC 2.7.5, family `act:ack`): the acts it acknowledges, bundles or grants, by id; its signer
+    /// ([`crate::Row::signer`]) is the member that gives it. The kernel reads no more of it: its placement, its past and the cuts
+    /// of its signer are the host's to hold (it states only receipts that are). Default: none, and no act is then settled
+    /// ([`Root::settled_over`]). The reference is `root.receipt`.
+    fn acknowledges(&self) -> &[Self::Id] {
+        &[]
+    }
+    /// The host's fact t for an act (CC 2.7.5: "receipts are held from n - t + 1 of the n members at its head, where t can cut it"):
+    /// this row states that `t` voices can cut the act it names. No text states it for a root's act, so the kernel guesses none: an
+    /// act with no such row is settled by nothing. Default: none. The reference is `root.cut_t`.
+    fn cut_threshold(&self) -> Option<(&Self::Id, usize)> {
+        None
+    }
     /// The bundles a grant names, and is counted over: one, or several.
     fn bundles(&self) -> &[Self::Id];
     /// The key a grant names.
@@ -347,6 +360,9 @@ pub struct Root<'a, B: RootBundle, G: RootGrant> {
     order: Vec<&'a B::Id>,
     revs: &'a [Revocation<B::Id, B::Key>],
     grants: BTreeMap<&'a B::Id, &'a G>,
+    // the receipts of the root's acts and the host's t per act (CC 2.7.5)
+    receipts: Vec<&'a G>,
+    cut_of: BTreeMap<&'a B::Id, usize>,
     lane: crate::graph::Graph<'a, G>,
     // the owner maps: from every concluded bundle (read once the counts are done), and per bundle being counted, from
     // the concluded bundles in its own past (review-53's r116 K2: a row that concludes nothing merges no keys)
@@ -369,6 +385,8 @@ where
             order: bundles.iter().map(|b| b.id()).collect(),
             revs,
             grants: grants.iter().filter(|g| g.is_grant()).map(|g| (g.id(), g)).collect(),
+            receipts: grants.iter().filter(|g| !g.acknowledges().is_empty()).collect(),
+            cut_of: grants.iter().filter_map(|g| g.cut_threshold()).collect(),
             lane: crate::graph::Graph::new(grants.iter()),
             own_all: RefCell::new(None),
             own_at: RefCell::new(BTreeMap::new()),
@@ -472,31 +490,82 @@ where
         r.past.contains(b.id()) || r.acknowledged_first.contains(b.id())
     }
 
+    /// A settled act was counted over bundle `b` (CC 2.4.1.1: "or a settled act was counted over it"): a counted bundle built on
+    /// `b`, or a grant that names `b` and is counted over the holders of the bundles it names, each of them counted, with receipts
+    /// held from n - t + 1 of the n members at `b` ([`Root::settled`]). The reference is `root.Root.settled_over`.
+    fn settled_over(&self, b: &B) -> bool {
+        if matches!(self.counted_memo.borrow().get(b.id()), Some(Err("cycle"))) {
+            return false; // `b` is being counted right now: an act over it cannot be asked yet
+        }
+        let built = self.order.iter().filter_map(|i| self.b(i)).any(|c| {
+            if !c.prev().contains(b.id()) {
+                return false;
+            }
+            // one being counted right now is no act yet (its answer would be asked of itself)
+            let mid = matches!(self.counted_memo.borrow().get(c.id()), Some(Err("cycle")));
+            !mid && self.counted(c.id()).is_ok()
+                && self.settled(c.id(), &c.statements().iter().map(|(k, _)| k.clone()).collect::<BTreeSet<_>>(), b)
+        });
+        built
+            || self.grants.values().any(|g| {
+                g.bundles().contains(b.id())
+                    && g.bundles().iter().all(|n| self.counted(n).is_ok())
+                    && self.counted_over(g.signers(), g.bundles())
+                    && self.settled(g.id(), &g.signers().iter().cloned().collect(), b)
+            })
+    }
+
+    /// `act` is settled at `head`: receipts held from n - t + 1 of the n members at the head, t the host's fact
+    /// ([`RootGrant::cut_threshold`]; none: not settled). The members are the holders `head` seats that are not ended; a holder
+    /// is counted once (owner class), and a receipt by a signer of the act (`signed`) keeps nothing (CC 2.7.5, CC 2.7.3). The
+    /// reference is `root.Root.settled`.
+    fn settled(&self, act: &B::Id, signed: &BTreeSet<B::Key>, head: &B) -> bool {
+        let Some(&t) = self.cut_of.get(act) else { return false };
+        let members = self.live(head.holders().iter().cloned());
+        let n = members.len();
+        if t < 1 || t > n {
+            return false;
+        }
+        let out = self.owners(signed.iter());
+        let got: BTreeSet<B::Key> = self
+            .receipts
+            .iter()
+            .filter(|r| {
+                r.acknowledges().contains(act) && members.contains(r.signer()) && !out.contains(&self.owner(r.signer()))
+            })
+            .map(|r| self.owner(r.signer()))
+            .collect();
+        got.len() >= n - t + 1
+    }
+
     /// Key `k` is out of the holders the count of `b` is taken over: revoked with no bound, and its statement on `b` (among
     /// `voices`, those of `b`) is not a voice that stands (every such revocation spares `b`). "A voice that stands counts in that
     /// row's count, and its holder is among those the count is taken over" (CC 2.4.1.1). The reference is `root.Root.ended_at`.
-    fn ended_in(&self, k: &B::Key, b: &B, voices: &BTreeSet<B::Key>) -> bool {
+    fn ended_in(&self, k: &B::Key, b: &B, voices: &BTreeSet<B::Key>, settled: bool) -> bool {
         self.unbounded().contains(k)
             && !(voices.contains(k)
-                && self.own_revs().filter(|r| &r.key == k && r.bound.is_none()).all(|r| self.spared(r, b)))
+                && self
+                    .own_revs()
+                    .filter(|r| &r.key == k && r.bound.is_none())
+                    .all(|r| self.spared(r, b) || (settled && self.settled_over(b))))
     }
 
     /// [`Root::live`], for the count of `b`: a holder whose voice on `b` stands stays among those the count is taken over.
     /// The reference is `root.Root.live_at`.
     fn live_at(&self, hs: impl IntoIterator<Item = B::Key>, b: &B) -> BTreeSet<B::Key> {
         let v = self.voices(b);
-        hs.into_iter().filter(|k| !self.ended_in(k, b, &v)).collect()
+        hs.into_iter().filter(|k| !self.ended_in(k, b, &v, false)).collect()
     }
 
     /// The keys whose statement on `b` counts as the holder's say: [`Root::voices`], less a key that is out of the holders
     /// `b`'s count is taken over. Read by rule 6's double signers as the count reads it. The reference is
     /// `root.Root.counting_voices`.
-    fn counting_voices(&self, b: &B) -> BTreeSet<B::Key> {
-        let v = self.voices(b);
+    fn counting_voices(&self, b: &B, settled: bool) -> BTreeSet<B::Key> {
+        let v = self.voices_s(b, settled);
         if b.prev().is_empty() {
             return v;
         }
-        v.iter().filter(|k| !self.ended_in(k, b, &v)).cloned().collect()
+        v.iter().filter(|k| !self.ended_in(k, b, &v, settled)).cloned().collect()
     }
 
     fn live(&self, hs: impl IntoIterator<Item = B::Key>) -> BTreeSet<B::Key> {
@@ -506,6 +575,12 @@ where
 
     /// The keys whose statement on b counts: iat agreeing, not voided by a bound.
     fn voices(&self, b: &B) -> BTreeSet<B::Key> {
+        self.voices_s(b, false)
+    }
+
+    /// [`Root::voices`]; with `settled`, a settled act counted over `b` spares as well ([`Root::settled_over`]), for every
+    /// reader. The reference is `root.Root.voices(b, settled)`.
+    fn voices_s(&self, b: &B, settled: bool) -> BTreeSet<B::Key> {
         let mut out = BTreeSet::new();
         for (k, iat) in b.statements() {
             if *iat != b.iat() {
@@ -516,11 +591,13 @@ where
             // any bound (CC 2.6.1.11)
             // a revocation that has b in its own past spares the statement, bounded or not (CC 2.4.1.1)
             let first = b.prev().is_empty();
-            let stands = self
-                .own_revs()
-                .filter(|r| &r.key == k)
-                .filter_map(|r| r.bound.as_ref().map(|x| (r, x)))
-                .all(|(r, x)| (self.by.contains_key(x) && self.line(x).contains(b.id())) || self.spared(r, b));
+            let stands = self.own_revs().filter(|r| &r.key == k).filter_map(|r| r.bound.as_ref().map(|x| (r, x))).all(
+                |(r, x)| {
+                    (self.by.contains_key(x) && self.line(x).contains(b.id()))
+                        || self.spared(r, b)
+                        || (settled && self.settled_over(b))
+                },
+            );
             if !first && !stands {
                 continue; // after the bound
             }
@@ -1491,9 +1568,10 @@ where
             for c in bs {
                 if self.siblings(b, c) && (self.cuts_kept(b, c) || self.cuts_kept(c, b)) {
                     // the holder is the voice, under its key or its recovery key
-                    let oc: BTreeSet<B::Key> = self.counting_voices(c).iter().map(|k| self.owner_opt(k, at)).collect();
+                    let oc: BTreeSet<B::Key> =
+                        self.counting_voices(c, at.is_none()).iter().map(|k| self.owner_opt(k, at)).collect();
                     let ks: Vec<B::Key> = self
-                        .counting_voices(b)
+                        .counting_voices(b, at.is_none())
                         .iter()
                         .map(|k| self.owner_opt(k, at))
                         .filter(|k| oc.contains(k))

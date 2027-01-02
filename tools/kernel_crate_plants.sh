@@ -1180,15 +1180,24 @@ plant "the root: a recovery grant's room scope unread" src/root.rs 'if *room != 
 plant "the root: a recovery key's identity unread" src/root.rs 'if !id.user || id.node {' 'if false {'
 plant "the root: a holder one tip recovered, in force under neither key, where the charters differ" src/root.rs 'let (idr, gone) = (self.holder_ident_with(tips, true), self.retired(tips));' 'let (idr, gone) = (self.holder_ident_with(tips, false), self.retired(tips));'
 plant "the root: the key a recovery retired, in force beside a tip that seats it, where the charters differ" src/root.rs '!gone.contains(*k) && bs.iter().all(|c| c.holders().iter().any(|j| Self::find_in(&idr, j) == h))' 'bs.iter().all(|c| c.holders().iter().any(|j| Self::find_in(&idr, j) == h))'
-plant "the root: a statement under a key its holder revoked with no bound voiced in a later bundle" src/root.rs '.filter(|k| !self.ended_in(k, b, &v)).cloned()' '.filter(|_| true).cloned()'
+plant "the root: a statement under a key its holder revoked with no bound voiced in a later bundle" src/root.rs '.filter(|k| !self.ended_in(k, b, &v, settled)).cloned()' '.filter(|_| true).cloned()'
 plant "the root: a revocation has no past, it spares no statement" src/root.rs '        r.past.contains(b.id()) || r.acknowledged_first.contains(b.id())' '        { let _ = r; false }'
-plant "the root: a statement under a key revoked with no bound dropped though the revocation has it in its past" src/root.rs '.all(|r| self.spared(r, b))' '.all(|_| false)'
+plant "the root: a statement under a key revoked with no bound dropped though the revocation has it in its past" src/root.rs '.all(|r| self.spared(r, b) || (settled && self.settled_over(b)))' '.all(|_| false)'
 plant "the root: a revocation's own past spares, the reader's acknowledgement does not" src/root.rs '        r.past.contains(b.id()) || r.acknowledged_first.contains(b.id())' '        r.past.contains(b.id())'
 plant "the root: whatever the reader held first is spared" src/root.rs '        r.past.contains(b.id()) || r.acknowledged_first.contains(b.id())' '        { let _ = r; true }'
 plant "the root: a spared voice counts but its holder is not among those the count is taken over" src/root.rs '                .live_at(q.holders().iter().cloned(), b)' '                .live(q.holders().iter().cloned())'
 plant "the root: a rotation keeps the key a recovery removes (the recovery falls beside it)" src/root.rs '        c.holders().contains(k) || (!key_only && self.rotates_holder(c, k))' '        c.holders().contains(k) || self.rotates_holder(c, k)'
 plant "the root: a recovery removes the voice a sibling's rotation asks of the holder (rule 5)" src/root.rs '!(recovers && self.rotates_holder(y, k))' 'true'
 plant "the root: a grant's majority counts a recovered and a rotated key of one holder as two" src/root.rs '        let idn = self.holder_ident_with(tips, true);' '        let idn = self.holder_ident_with(tips, false);'
+plant "the root: a settled act is one with n - t receipts, not n - t + 1" src/root.rs '        got.len() >= n - t + 1' '        got.len() >= n - t'
+plant "the root: a holder ended gives a receipt toward a settled act" src/root.rs '        let members = self.live(head.holders().iter().cloned());' '        let members: BTreeSet<B::Key> = head.holders().iter().cloned().collect();'
+plant "the root: a receipt by a signer of the act counts" src/root.rs '&& !out.contains(&self.owner(r.signer()))' '&& true'
+plant "the root: an act with no t stated is settled" src/root.rs '        let Some(&t) = self.cut_of.get(act) else { return false };' '        let Some(&t) = self.cut_of.get(act) else { return true };'
+plant "the root: a settled act spares nobody" src/root.rs '    fn settled_over(&self, b: &B) -> bool {' '    fn settled_over(&self, b: &B) -> bool {
+        if true {
+            return false;
+        }'
+plant "the root: rule 6 does not ask the settled act" src/root.rs 'self.counting_voices(c, at.is_none()).iter()' 'self.counting_voices(c, false).iter()'
 plant "stalled read over the row's own counted scope" src/seat.rs '    let scope = "founder";' '    let scope = p.row().counted().map(|c| c.as_ref()).unwrap_or("member");'
 plant "a stalled recovery while live" src/seat.rs '    if founders > m {' '    if false {'
 plant "a stalled recovery that changes more" src/seat.rs 'if r.to().len() != 1 || r.consensus_protocol().is_some() || !r.cosigners().is_empty() {' 'if false {'
@@ -2070,7 +2079,9 @@ plant "root: a re-bind ended by a later bundle that drops the seat unread" src/r
 plant "root: concurrent re-binds, the least tip wins" src/root.rs 'if let Some(w) = (0..n).find(|&c| all_before(c)) {' 'if let Some(w) = (0..n).find(|&c| (0..n).all(|o| o == c || !behind[c][o])) {'
 plant "root: concurrent re-binds, the cited binding over an earlier re-bind" src/root.rs 'let before: Vec<usize> = (0..n).filter(|&c| all_after(c)).collect();' 'let before: Vec<usize> = Vec::new();'
 plant "root: a partly contested chain, a re-bind in one other's past stands (the old loop)" src/root.rs 'let all_after = |c: usize| (0..n).all(|o| o == c || behind[c][o]);' 'let all_after = |c: usize| (0..n).any(|o| o != c && behind[c][o]);'
-plant "root: a bound is the newest of a key's bounds, not the minimum" src/root.rs '.all(|(r, x)| (self.by.contains_key(x)' '.any(|(r, x)| (self.by.contains_key(x)'
+plant "root: a bound is the newest of a key's bounds, not the minimum" src/root.rs '.all(
+                |(r, x)| {' '.any(
+                |(r, x)| {'
 plant "root: a bound unmakes the first bundle" src/root.rs 'let first = b.prev().is_empty();' 'let first = false;'
 # a room key's person (0.6, lane G): a voice's roster of room keys is not a self kind, so no room key maps to its voice
 plant "persons: a room key maps to no person"            src/seat.rs 'matches!(k, Some(CommunityKind::SelfRoster) | Some(CommunityKind::Voice))' 'matches!(k, Some(CommunityKind::SelfRoster))'
