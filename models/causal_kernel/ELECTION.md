@@ -150,6 +150,17 @@ R28. **Only communities.** Families, self rosters, voices, infrastructure rooms 
 lock: the model reads the lock only where the room is a community (`kind_of` says `community`), and every other kind keeps what
 it does today. The text names the affiliation: "an affiliation with no officer is dissolved (CC 4.4.3.12)", never locked.
 
+## The changes an election is read over (CIRISKernel#245)
+
+The sentences it rests on, as the rules above quote them (CC 4.5.13, "One result on every node"): the election "is **named by what every node holds**", and "every node holding the same rows seats the same moderator". (The quotation is not re-checked against `v1.0-rc26` word for word in this lane: that repository is not reachable from the session that wrote this section. It repeats what R-rules above carry; the coordinator checks it at the release.)
+
+**RV1. One set of changes.** What `election_now` answers (its heads, its seating rows, its id, its set, its cites and the lock itself) is read over the changes the room's roster takes for every reader: the concluded rows less the changes void by their own past (`void_changes`: self-forked, and built on a void change unless rescued), and less nothing of a reader's line. A reader's line decides nothing about an election (`_alike`); a void by the rows' own past is the same for every reader, so it is not a reader's.
+**RV2. One function.** `seat.taken(rows)` gives that set. `election_now`, `election_id`, `no_duty_holder` (the lock) and `acceptance_view` (the seats' own reading of an acceptance) all ask it; `check_one_reading.py` and `tests/one_reading.rs` fail where an election answer is read over the concluded rows directly.
+**RV3. The property.** Where `election_now` answers `open` with a winner and the close is there (`early`, or a landing), the acceptance built exactly from the answer (1) concludes, (2) is taken by the seats: the winner holds the duty, for every reader, (3) after it `election_now` answers `not_locked` and the room has a holder. `check_election_void.py` runs it over the scene of the report, two moderators who each sign a change at once (one voice each side: neither is void by the T rule, and the acceptance names both and stands), a change over a void head that is rescued, a change over a void head built by the void side's voices, a void seating row, and every pair and triple of changes over the heads of a small room.
+**Stored rows.** An acceptance stored with a void head stays set aside, as before: the seats read it so, and `election_now` now never tells a winner to build one.
+**A further finding, not mended.** A reader whose own line leaves out one of the heads the answer names (a member admitted by one of two concurrent changes that never acknowledged the other) reads the acceptance as set aside for itself (CC 2.7.8): for that reader the winner holds nothing. It is the reader's line, not the void. Six worlds of three changes show it (`LINE_FINDINGS` of the check). Asked of the Constitution: does a reader's line decide whether an election's acceptance counts for it?
+Plants: `now_over_concluded`, `id_over_concluded`, `view_over_concluded`, `taken_void_unread` (the lock reads `seats_of(taken(P))` whose seats drop the same changes, so that place alone changes no answer). Crate: `seat::taken` and its plants in `tools/kernel_crate_plants.sh`.
+
 ## Reading in a causal past (the one design choice the text leaves to the model)
 
 Two readings are made in the causal past of a row, never over the rows a node holds: the election id (R6) and the lock (R26).
