@@ -1029,6 +1029,9 @@ impl SeatRow for TRow {
     fn room(&self) -> Option<Obj<String, String>> {
         self.room.clone()
     }
+    fn states_adult(&self) -> bool {
+        self.m.get("adult").is_some_and(|x| matches!(x, J::Bool(true)))
+    }
     fn private_room(&self) -> bool {
         self.fs("membership") == Some("private")
     }
@@ -1619,6 +1622,15 @@ pub fn lock_of(j: &J) -> ciris_kernel::seat::LockLaw {
     }
 }
 
+/// The duty-seat statement a fixture states (`duty_adult`: `asked`); a fixture that states none reads as not read.
+pub fn adult_of(j: &J) -> ciris_kernel::seat::AdultLaw {
+    match j.get("duty_adult").map(|l| l.s()) {
+        Some("asked") => ciris_kernel::seat::AdultLaw::Asked,
+        Some("not_read") | None => ciris_kernel::seat::AdultLaw::NotRead,
+        other => panic!("a fixture states its duty_adult as asked or not_read, not {other:?}: regenerate it with tools/kernel_fixtures.py"),
+    }
+}
+
 /// The early close a fixture states (`early_close`: `on` or `off`), refused where it states none.
 pub fn early_of(j: &J) -> ciris_kernel::seat::EarlyClose {
     match j.get("early_close").map(|l| l.s()) {
@@ -1634,6 +1646,7 @@ pub fn seat_law(fx: &J) -> SeatLaw {
     let mut law = law_of(fixture("seat.json").at("law"));
     law.lock = lock_of(fx);
     law.early_close = early_of(fx);
+    law.duty_adult = adult_of(fx);
     law
 }
 
@@ -1653,6 +1666,7 @@ pub fn law_of(j: &J) -> SeatLaw {
     // the lock and the early close the fixture was made under: stated, or the fixture is refused
     law.lock = lock_of(j);
     law.early_close = early_of(j);
+    law.duty_adult = adult_of(j);
     for (k, v) in j.at("holds").obj() {
         law.holds.insert(k.clone(), v.strs());
     }

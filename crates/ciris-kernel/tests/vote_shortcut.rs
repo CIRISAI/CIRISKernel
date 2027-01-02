@@ -20,6 +20,7 @@ fn the_shortcuts_never_unlock_what_the_seats_lock() {
         }
         let mut law = base.clone();
         law.lock = LockLaw::AsText;
+        law.duty_adult = ciris_kernel::seat::AdultLaw::NotRead; // about something else; check_duty_adult.py asks it
         law.early_close = if sc.at("law").at("early_close").s() == "off" { EarlyClose::Off } else { EarlyClose::On };
         if let Some(h) = sc.get("holds") {
             law.holds = h.obj().iter().map(|(k, v)| (k.clone(), v.strs())).collect();

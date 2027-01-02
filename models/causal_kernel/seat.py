@@ -1896,10 +1896,12 @@ def offer(id, signer, to, scope, obj, conf, names=(), **kw):
              conf=conf, on=_slots(to, scope, obj), **kw)
 
 
-def accept(id, signer, of, names=(), scope=None, obj=None):
-    """An acceptance of offer `of`, or (of=None) a standing acceptance of any offer of `scope` that names it."""
+def accept(id, signer, of, names=(), scope=None, obj=None, adult=False):
+    """An acceptance of offer `of`, or (of=None) a standing acceptance of any offer of `scope` that names it. `adult`: the row states `adult` (CC 4.5.4, "The holder's
+    own statement": a person's acceptance of a conferred duty seat); the host's fact, not stated by default."""
     names = tuple(names) + ((of,) if of and of not in names else ())
     kw = {"on": _slots(signer, scope, obj)} if obj is not None else {}
+    if adult: kw["adult"] = True
     return R(id, "accept", signer, names, of=of, scope=scope, obj=obj, **kw)
 
 
@@ -3210,6 +3212,10 @@ LAW_LOCK = ["text"]
 # `law.early_close`: "on" (the default, the rules author having taken it) or "off": where the set holds, from every person of the
 # electorate, one ballot that counts, the acceptance needs no landing of the ballot window.
 LAW_EARLY = ["on"]
+# `law.duty_adult`: "not_read" (the default of this release: the kernel is pinned to rc25, which has no such rule; a duty seat is taken by any acceptance) or "asked" (CC 4.5.4
+# "The holder's own statement": a person's acceptance of a conferred or elected duty seat states `adult`, or it takes no duty seat, `duty_acceptance_adult_unstated`;
+# check_duty_adult.py says so once, at its top).
+LAW_ADULT = ["not_read"]
 
 # The count reads no age row and no guardian's binding, and the lock neither; a duty seat's stated end does nothing until a landing closes
 # it (CC 4.5.13, ruled at pin rc24 53f85465; the landing is read since SEAT_END.md, send_held, send_land, seat_end_closed): a member in a minor band is barred at their own node, which
@@ -3336,6 +3342,12 @@ def taken(rows):
     return [q for q in rows if q["id"] not in out]
 
 
+def states_adult(r):
+    """The acceptance row r states `adult` (CC 4.5.4, "The holder's own statement": their own word that they are an adult, and no band): the host's fact, not stated by default.
+    The one predicate every reading of a person's duty acceptance asks."""
+    return bool(r.get("adult"))
+
+
 def is_election(o, table=None):
     """An acceptance of the election: a counted offer under the ranked count (`moderator_election`). A roster change: it
     names the newest counted changes over the room as its heads (H4) and sits on the reader's line by them; its count is
@@ -3439,8 +3451,11 @@ def _holder_untouched(P, g, ag):
             if "conferral_concurrent_unread" not in MUT:
                 up = CK.ancestors(by, c["id"])
                 if any(q["id"] != c["id"] and q["id"] not in up and c["id"] not in CK.ancestors(by, q["id"]) and change(q, room, by) for q in P): continue
-            acc = [a["id"] for a in P if a["kind"] == "accept" and a.get("of") == c["id"] and a["signer"] == k]
+            accs = [a for a in P if a["kind"] == "accept" and a.get("of") == c["id"] and a["signer"] == k]
+            acc = [a["id"] for a in accs]
             if k in ag or k not in members or not (acc or k in (c["signer"],) + tuple(c.get("cosigners", ()))): continue
+            # a person's duty seat stands on an acceptance that states `adult` (CC 4.5.4): the election's own row, or a row that answers the conferral; a second signature is none
+            if LAW_ADULT[-1] == "asked" and "duty_adult_unread" not in MUT and not (states_adult(c) if is_election(c) else any(states_adult(a) for a in accs)): continue
             cands.setdefault(k, set()).update([c["id"]] + acc)
     if not cands: return False
     ends = [q for q in P if q["kind"] in ("withdraw", "unseat", "revoke", "landing") or q.get("merge")
@@ -4384,12 +4399,26 @@ class Seats:
                 and any(early(w) and w["target"] == o["id"] and not roster_seat_offer(S.by, o, w["signer"]) and voices <= by_(w)
                         and w.get("scope") in (None, o["scope"]) for w in wd))
 
-        def accepted(o, k):
+        def needs_adult(o, k):
+            """The seat offer o gives key k is a PERSON's duty seat that an acceptance must state `adult` for (CC 4.5.4, "The holder's own statement"): a conferred or
+            elected duty seat of a community, not a founding record (it states none), not a deputy's edge, and not a machine's (an agent's acceptance is its owner's,
+            and no `adult` is asked of it: machine_place, the kernel's one reading of a key's kind). MUTATIONS duty_adult_unread (it is never asked),
+            duty_adult_agent_asked (an agent is asked too), duty_adult_founding_asked (a founding record is asked too)."""
+            if LAW_ADULT[-1] != "asked" or "duty_adult_unread" in MUT or o["kind"] != "offer" or is_merge(o) or o.get("conf") == "root": return False
+            if founds_itself(o): return "duty_adult_founding_asked" in MUT and not machine_place(S.by, past_, o, k)      # a founding record is no acceptance and states none
+            if not duty_held(S.by, o) or deputy_edge(o, S.by): return False
+            return "duty_adult_agent_asked" in MUT or not machine_place(S.by, past_, o, k)
+
+        def accepted(o, k, asked=True):
             # a roster merge restates seats each key already took by its own consent on a named tip
             if is_merge(o) and "merge_consent_asked" not in MUT: return True
+            adult = asked and needs_adult(o, k)
+            # a person's duty seat takes the acceptance ROW that states `adult`: the election's own acceptance states it on itself, and a second signature on a
+            # conferral takes no seat (`duty_acceptance_adult_unstated`); the conferral stands meanwhile, and a later acceptance that states it seats the holder
+            if adult and k in signers(o) and is_election(o): return (states_adult(o) or "duty_adult_election_unread" in MUT) and not own_void(o, o, k)
             # a root grant's seat stands on the owner's acceptance of the grant (the offer's signer, read by
             # root_seat_rule), not on the grantee's own: the grantee node consents by its owner's
-            if k in signers(o) or o.get("conf") == "root":
+            if (k in signers(o) and (not adult or "duty_adult_second_signature" in MUT)) or o.get("conf") == "root":
                 # a room's founding record is a seat row of the key check (key_row_class): its signer's own revocation reads it by kind
                 kvf = KEY_VIEW[-1] if "founding_key_view_unread" not in MUT else None
                 if kvf is not None and k in signers(o) and founds_itself(o) and not kvf(o["id"], k): return False
@@ -4410,7 +4439,8 @@ class Seats:
                 # nothing (R2; MUTATION acceptance_ended_by_any)
                 over = ended(a) if "acceptance_ended_by_any" in MUT or "reply_by_key" in MUT else \
                     any(w["target"] == a["id"] and k in signs(w) for w in wd)
-                if paired and not over and C.counts(a) and not own_void(a, o, k) and not offer_withdrawn_before(a, o): return True
+                if paired and not over and C.counts(a) and not own_void(a, o, k) and not offer_withdrawn_before(a, o) \
+                        and not (adult and not states_adult(a) and "duty_adult_row_unread" not in MUT): return True
             return False
 
         # a roster merge states the roster outright: a member or duty seat placed in its past that it does not state is
@@ -4502,15 +4532,23 @@ class Seats:
 
         # the duty seats whose own row states an end that a landing has closed (CC 4.5.13; seat_end_closed): they end as a withdrawal ends them
         closed_ends = seat_end_closed(list(Cs), past_, S.by)
-        base = [(o, k, sc) for o in K.sel(Cs, kind="offer") if C.counts(o) and o["id"] not in V and o["obj"] not in gone
-                and o["id"] not in self.dropped
-                and o["id"] not in beaten and (o.get("conf") != "root" or "root_seat_stored" in MUT
-                                              or root_seat_rule(o, Cs, lambda i: S.anc[i]))
-                for k in o["to"] if (accepted(o, k) or founded_node(o, k)) for sc in scopes_of(o, k)
-                if not off_ended(o, k, sc) and not unseated(o, k, sc) and not resigned(o, k, sc) and not merged_out(o, k, sc)
-                and not first_back(o["id"], o["obj"], k) and not node_barred(o, k, sc)
-                and not (o["id"] in closed_ends and is_duty(sc, declared(S.by, o["obj"])))
-                and not deputy_edge(o, S.by)]               # CC 4.5.5: a deputy's edge seats nobody
+        def placed(take):
+            """The (offer, key, scope) seats the offers place, for the keys `take(o, k)` says accepted."""
+            return [(o, k, sc) for o in K.sel(Cs, kind="offer") if C.counts(o) and o["id"] not in V and o["obj"] not in gone
+                    and o["id"] not in self.dropped
+                    and o["id"] not in beaten and (o.get("conf") != "root" or "root_seat_stored" in MUT
+                                                  or root_seat_rule(o, Cs, lambda i: S.anc[i]))
+                    for k in o["to"] if (take(o, k) or founded_node(o, k)) for sc in scopes_of(o, k)
+                    if not off_ended(o, k, sc) and not unseated(o, k, sc) and not resigned(o, k, sc) and not merged_out(o, k, sc)
+                    and not first_back(o["id"], o["obj"], k) and not node_barred(o, k, sc)
+                    and not (o["id"] in closed_ends and is_duty(sc, declared(S.by, o["obj"])))
+                    and not deputy_edge(o, S.by)]               # CC 4.5.5: a deputy's edge seats nobody
+
+        base = placed(accepted)
+        # THE ACCEPTANCES OWED: a conferral or an election outcome that stands, whose person holder took no duty seat because no acceptance of theirs states `adult`
+        # (`duty_acceptance_adult_unstated`), asked of the same reading that seats: the seat it places, less the seat it placed (acceptances_owed)
+        self.owed = tuple(sorted((o["id"], sc, k) for o, k, sc in placed(lambda o, k: needs_adult(o, k) and accepted(o, k, False) and not accepted(o, k))
+                                 if is_duty(sc, declared(S.by, o["obj"])))) if LAW_ADULT[-1] == "asked" and "duty_adult_unread" not in MUT else ()
 
         def step(live):
             at = {(oid, k, sc): (d, root, roots) for oid, k, sc, d, root, roots in live}
@@ -4666,6 +4704,13 @@ class Seats:
                 or not duty_held(self.S.by, self.S.by[rec["offer"]], rec["scope"]): return True
         fold = self.tips_fold("member", rec["obj"])
         return fold is None or rec["k"] in fold or rec["k"] in (self.tips_fold(AGENT, rec["obj"]) or ())
+
+    def acceptances_owed(self, obj):
+        """THE ACCEPTANCES OWED over room obj (CC 4.5.4, "The holder's own statement"): for each conferral or election outcome that stands and whose person holder took no duty
+        seat, because no acceptance of theirs states `adult` (`duty_acceptance_adult_unstated`), (the conferral or election row, the duty, the person who must sign). Empty where
+        nothing is owed; a holder who accepted again, a conferral withdrawn or ended, and a holder who left are not on it. Read from the seat rule's own reading (Seats.__init__ places
+        the seats and the seats owed in one pass), never a second copy of who holds what."""
+        return tuple(x for x in self.owed if self.S.by[x[0]]["obj"] == obj)
 
     def stands(self, k, s, o, root=None):
         if not any(self._has(r, s) and (root is None or root in r["roots"]) and self._member(r) for r in K.sel(self.recs, k=k, obj=o)): return False
@@ -6630,15 +6675,7 @@ def list_had(S, e, k):
     leaf in a call group, and not what it owns. An addition beside the removal is one the removal ends (a merge keeps the key off the list). A place that a rotation hands on
     is one the list gave: its void of a rotation ends the key that was rotated into. MUTATIONS stranger_evicts; rotated_place_unread; had_after_counts (a place the
     list gives the key after e is one it had)."""
-    rows = [q for q in S.Cs if q["id"] != e["id"] and ("had_after_counts" in MUT or e["id"] not in S.anc[q["id"]])]
-    seen, todo = set(), [k]
-    while todo:
-        j = todo.pop()
-        if seated_ever(rows, S.by[e["obj"]]["signer"], j): return True
-        seen.add(j)
-        if "rotated_place_unread" not in MUT:
-            todo += [q["succ_of"] for q in rows if q["kind"] == "rec" and q.get("key") == j and q.get("succ_of") and q["succ_of"] not in seen]
-    return False
+    return _list_had_in(S.Cs, S.by, lambda a, b: a in S.anc[b], e, k)
 
 
 def key_revocations(S, k):
@@ -7308,11 +7345,53 @@ def ends_of_key(P, k):
     ("A device added today can therefore sign a row written yesterday", CC 2.6.1.7). MUTATION list_ends_all_left_out: every end is left out, whosever it is
     (the reading of 0.6 to 0.18)."""
     by, out = {q["id"]: q for q in P}, []
+    past = None
     for e in _end_rows(P):
         o = by.get(e.get("of")) if e["kind"] == "landing" else e
-        if "list_ends_all_left_out" in MUT or (e.get("key", e["signer"]) == k if e["kind"] == "revoke" else
-                                                 o is not None and (k in (o.get("to") or ()) or o.get("target") == k)): out.append(e)
+        if "list_ends_all_left_out" in MUT: out.append(e)
+        elif e["kind"] == "revoke":
+            if e.get("key", e["signer"]) == k: out.append(e)
+        elif o is not None and (k in (o.get("to") or ()) or o.get("target") == k):
+            # a removal of a key that the list did not have when the removal came ends nothing of it (CC 2.4.1.1, "Three may revoke a key, and no other"), so it is no end
+            # of the key, and the reading that leaves out the key's ends keeps it (issue 222). MUTATION list_absent_removal_ends: it is an end.
+            if "list_absent_removal_ends" not in MUT and _over_own_list(by, o):
+                past = past or _past_in(P)
+                if not _list_had_in(P, by, past, o, k): continue
+            out.append(e)
     return out
+
+
+def _over_own_list(by, o):
+    """Removal o is of a key's place on a list of keys: its object is a self roster's founding record."""
+    g = by.get(o.get("obj"))
+    return o["kind"] == "unseat" and g is not None and g["kind"] == "offer" and g.get("obj") == g["id"] and kind_of(by, g["id"]) in SELF_KINDS
+
+
+def _list_had_in(P, by, past, o, k):
+    """THE ONE READING of whether the list that removal o is over HAD key k when the removal came: k took a place on it by a row that does not come after o (list_had, over
+    the rows P and their past). ends_of_key asks it; so does list_had's own callers' reading of an end."""
+    rows = [q for q in P if q["id"] != o["id"] and ("had_after_counts" in MUT or not past(o["id"], q["id"]))]
+    person, seen, todo = by[o["obj"]]["signer"], set(), [k]
+    # (a reading of a key's place over these rows that asks for this very one again reads the end as an end: the reading before)
+    busy = (o["id"], k, frozenset(q["id"] for q in rows))
+    if busy in _HAD_BUSY:
+        HAD_FIRED.append(busy[:2])       # (counted, so a check can hold that a case makes the guard fire)
+        return True
+    _HAD_BUSY.add(busy)
+    try:
+        while todo:
+            j = todo.pop()
+            if seated_ever(rows, person, j): return True
+            seen.add(j)
+            if "rotated_place_unread" not in MUT:
+                todo += [q["succ_of"] for q in rows if q["kind"] == "rec" and q.get("key") == j and q.get("succ_of") and q["succ_of"] not in seen]
+        return False
+    finally:
+        _HAD_BUSY.discard(busy)
+
+
+_HAD_BUSY = set()
+HAD_FIRED = []
 
 
 def link_rows(P, k, past=None, rid=None, kept=None):

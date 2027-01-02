@@ -54,6 +54,9 @@ fn every_fixture_states_its_lock_and_the_not_read_ones_are_the_count_checks() {
             (Some("text" | "not_read"), Some("on" | "off")) => {}
             _ => unstated.push(n.clone()),
         }
+        if !matches!(j.get("duty_adult").map(|x| x.s()), None | Some("asked" | "not_read")) {
+            unstated.push(format!("{n} (duty_adult)"));
+        }
         if lock.as_deref() == Some("not_read") {
             found.insert(n.clone());
         }

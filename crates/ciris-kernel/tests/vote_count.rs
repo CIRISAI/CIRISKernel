@@ -28,6 +28,7 @@ fn election_counts_by_model() {
         }
         let mut law = base.clone();
         law.lock = if sc.at("law").at("lock").s() == "not_read" { LockLaw::NotRead } else { LockLaw::AsText };
+        law.duty_adult = adult_of(sc.at("law"));
         law.early_close = if sc.at("law").at("early_close").s() == "off" { EarlyClose::Off } else { EarlyClose::On };
         let spec = ElectCut;
         let refs = sc.at("refs").obj().iter().map(|(k, v)| (k.clone(), v.s().to_string())).collect();
