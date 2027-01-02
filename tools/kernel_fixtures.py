@@ -270,6 +270,7 @@ GROUP_CHECKS = {
     "author_device.json": ['check_author_device'],
     "agent_deputy.json": ['check_agent_deputy'],
     "agent_keys.json": ['check_agent_keys_seat', 'check_agent_keys_rooms'],
+    "agent_holder.json": ['check_agent_holder'],
     "links.json": ['check_links'],
     "worlds.json": ['check_worlds'],
     "node_claims.json": ['check_node_claims'],
@@ -1474,6 +1475,14 @@ def agent_keys_cases():
     return out
 
 
+def agent_holder_cases():
+    """check_agent_holder.py's cases: an agent's key as a holder of a duty seat, in an ordinary, a private and a public room."""
+    import check_agent_holder as AH
+    out = AH.fixture(with_refs)
+    out.update(seat_law_json())
+    return out
+
+
 def author_device_cases():
     """check_author_device.py's worlds: a landing by the author's second device, with and without the link held."""
     import check_author_device as AD
@@ -2471,6 +2480,7 @@ def main():
     dump("author_device.json", under("author_device.json", lambda: author_device_cases()), out)
     dump("agent_deputy.json", under("agent_deputy.json", lambda: agent_deputy_cases()), out)
     dump("agent_keys.json", under("agent_keys.json", lambda: agent_keys_cases()), out)
+    dump("agent_holder.json", under("agent_holder.json", lambda: agent_holder_cases()), out)
     dump("links.json", under("links.json", lambda: links_cases()), out)
     import check_worlds as WLC
     dump("worlds.json", under("worlds.json", lambda: WLC.fixture(with_refs)), out)

@@ -213,7 +213,9 @@ fn value(b: &[u8], i: &mut usize) -> J {
             while *i < b.len() && (b[*i] == b'-' || b[*i].is_ascii_digit()) {
                 *i += 1;
             }
-            J::Int(std::str::from_utf8(&b[start..*i]).unwrap().parse().unwrap())
+            let t = std::str::from_utf8(&b[start..*i]).unwrap();
+            // a number over i64 (a rank made by a hash) is read as u64 and carried in the same bits; `.i() as u64` gives it back
+            J::Int(t.parse::<i64>().unwrap_or_else(|_| t.parse::<u64>().unwrap() as i64))
         }
     }
 }
@@ -1497,6 +1499,10 @@ pub struct ElectCut;
 impl CutSpec<TRow> for ElectCut {
     type Slot = J;
     type Say = J;
+    // the host's facts of a joiner's key (a public room's door): delegated as every method is, or a room read under this wrapper asks the door of nobody
+    fn joiner_nodes(&self, key: &String) -> Vec<ciris_kernel::public_rooms::JoinerNode> {
+        DictCut.joiner_nodes(key)
+    }
     fn landing_stands(
         &self,
         c: &ciris_kernel::layers::Concluded<'_, TRow>,

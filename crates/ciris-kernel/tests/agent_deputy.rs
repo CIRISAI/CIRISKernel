@@ -15,7 +15,7 @@ use ciris_kernel::seat::{self, seat_rule, Obj, SeatLaw, Seats};
 use ciris_kernel::window::{self, WindowSpec};
 use ciris_kernel::withdraws;
 use common::*;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 fn node(n: &J) -> JoinerNode {
     JoinerNode {
@@ -34,7 +34,12 @@ fn node(n: &J) -> JoinerNode {
 
 #[test]
 fn an_agent_is_a_moderators_deputy() {
-    let fx = fixture("agent_deputy.json");
+    replay("agent_deputy.json", "an agent as a moderator's deputy (check_agent_deputy.py)");
+}
+
+/// The cases of fixture `file`, each in three arrival orders; `what` is the line the run reports.
+pub fn replay(file: &str, what: &str) {
+    let fx = fixture(file);
     let mut law: SeatLaw = seat_law(&fx);
     // the model reads these worlds with the early close off (an election here is never decided early)
     law.early_close = seat::EarlyClose::Off;
@@ -65,7 +70,7 @@ fn an_agent_is_a_moderators_deputy() {
                 }
                 _ => {}
             }
-            let spec = DictCut;
+            let spec = ElectCut;
             let c = conclude(
                 kept(&rs, |_| true),
                 |p| window::rule(p, &table, &law, &spec).unwrap_or_else(|| seat_rule(p, &law, &spec, &|_| true)),
@@ -143,7 +148,9 @@ fn an_agent_is_a_moderators_deputy() {
                         cmp(got == want.b(), format!("{} on the roster: crate {got}", a[1].s()));
                     }
                     "locked" => {
-                        let got = q.holders("duty", &room, None).is_empty();
+                        // the kernel's own answer (`seat.py` `room_locked`: no person holds a duty, and an agent's key holds none as a
+                        // person), asked as a host asks it: nothing is worked out here from the holders
+                        let got = seat::room_locked_in(&c, &law, &spec, &room, &BTreeSet::new());
                         cmp(got == want.b(), format!("the room is locked: crate {got}"));
                     }
                     k => panic!("an ask {k}"),
@@ -152,7 +159,7 @@ fn an_agent_is_a_moderators_deputy() {
         }
     }
     JOINER_NODES.with(|m| m.borrow_mut().clear());
-    report("an agent as a moderator's deputy (check_agent_deputy.py)", cases, bad);
+    report(what, cases, bad);
     assert!(cases >= 1000);
     assert_eq!(bad, 0);
 }

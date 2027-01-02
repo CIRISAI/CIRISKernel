@@ -10,7 +10,7 @@ use ciris_kernel::mls::{
     committer_duty, device_duty, key_package_served, key_package_spent, key_package_spent_by, leaves_before,
     members_for_commit, vouch_door, vouches_for_commit, welcome_counts, welcome_starts, AskWhy, At, CommitHead,
     CommitRow, CommitWait, DeviceFacts, Duty, GroupHead, MessageFacts, Mls, Own, Plan, Presented, VouchDoor,
-    WelcomeRow, SUITE_CLASSICAL,
+    VouchRefusal, WelcomeRow, SUITE_CLASSICAL,
 };
 use ciris_kernel::seat::Obj;
 use ciris_kernel::withdraws::Parties;
@@ -602,11 +602,13 @@ fn the_welcome_and_commit_door() {
                 Some(id) => At::Commit(id),
                 None => At::Instant(case.at("t").i()),
             };
-            let got = match with_who(|who| vouch_door(&c, &law, &DictCut, who, &room, &presented, at, stop)) {
-                VouchDoor::Read(i) => vec!["read".to_string(), i],
-                VouchDoor::Refused(r) => vec!["refused".to_string(), r.as_str().to_string()],
-                VouchDoor::Waits(i) => vec!["wait".to_string(), i],
-            };
+            let got =
+                match with_who(|who| vouch_door(&c, &law, &DictCut, who, &room, &presented, at, stop, Some(2_592_000)))
+                {
+                    VouchDoor::Read(i) => vec!["read".to_string(), i],
+                    VouchDoor::Refused(r) => vec!["refused".to_string(), r.as_str().to_string()],
+                    VouchDoor::Waits(i) => vec!["wait".to_string(), i],
+                };
             cases += 1;
             if got != want {
                 miss(case.at("name").s(), format!("{got:?}"), format!("{want:?}"));
@@ -614,8 +616,27 @@ fn the_welcome_and_commit_door() {
         }
     }
     for case in fx.at("commit").arr() {
-        let f: Vec<bool> = case.at("facts").arr().iter().map(|b| b.b()).collect();
-        let facts = MessageFacts { external: f[0], group_is_rows: f[1], suite_is_rows: f[2], adds_cited: f[3] };
+        let f = case.at("facts").arr();
+        // the four facts of the first writing; the tree and the leaf's refusal are stated where the case has them
+        let tree = f.get(4).is_none_or(|b| b.b());
+        let leaf = f.get(5).and_then(|l| l.opt_s()).map(|l| match l.as_str() {
+            "leaf_vouch_presentation_invalid" => VouchRefusal::PresentationInvalid,
+            "leaf_vouch_absent" => VouchRefusal::Absent,
+            "leaf_vouch_ended" => VouchRefusal::Ended,
+            "leaf_vouch_other_room" => VouchRefusal::OtherRoom,
+            "leaf_vouch_other_leaf" => VouchRefusal::OtherLeaf,
+            "leaf_vouch_not_by_member" => VouchRefusal::NotByMember,
+            "leaf_vouch_suite_retired" => VouchRefusal::SuiteRetired,
+            x => panic!("a leaf refusal {x}"),
+        });
+        let facts = MessageFacts {
+            external: f[0].b(),
+            group_is_rows: f[1].b(),
+            suite_is_rows: f[2].b(),
+            adds_cited: f[3].b(),
+            tree_is_rows: tree,
+            leaf,
+        };
         let got = match commit_door(&facts) {
             Ok(()) => vec!["ok".to_string()],
             Err(r) => vec!["refused".to_string(), r.as_str().to_string()],

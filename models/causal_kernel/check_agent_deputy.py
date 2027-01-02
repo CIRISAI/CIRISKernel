@@ -357,8 +357,8 @@ RVA = ST.R("rv", "revoke", "AG", ("rag",), key="AG")
 case("A70", "(6) the agent's key is revoked, the revocation in the act's past: nothing",
      MW([RVA, qw(names=("rv",))]), NONE + [("f", "a", F)], "6")
 RVH = ST.R("rvh", "revoke", "p1", ("g",), key="p1")
-case("A70h", "(6) for comparison, M's own key is revoked, the revocation in a lone act's past: the holder's act is out of force (the model concludes nothing for it, the crate concludes it and reads it out of force: ASKED 7)",
-     BASE + [RVH, act("quarantine:withhold", "a", signer="p1", edge_id=None, target="p4", names=("rvh",))], NONE + [("f", "a", F)], "6", skip_c=True)
+case("A70h", "(6) for comparison, M's own key is revoked, the revocation in a lone act's past: the holder's act concludes nothing either (model and crate agree since the holder lane)",
+     BASE + [RVH, act("quarantine:withhold", "a", signer="p1", edge_id=None, target="p4", names=("rvh",))], NONE + [("f", "a", F)], "6")
 case("A71", "(6) the revocation concurrent with the act: counts", MW([RVA, qw()]), [("c", "a", T)], "6")
 case("A72", "(6) O withdraws the owner-binding of the agent, in the act's past: the edge stands, the act counts (ASKED 2)",
      MW([ST.withdraw("wb", "o9", "bAG", ("bAG",)), qw(names=("wb",))]), [("c", "a", T)], "6")
@@ -515,12 +515,12 @@ def consent_problems():
 CREATE_ONLY = ("voted",)          # asks the crate does not compute (the election's count of ballots): model only
 
 
-def fixture(with_refs):
+def fixture(with_refs, cases=None, source="models/causal_kernel/check_agent_deputy.py"):
     """Each case: its rows, the host's facts of the key the door asks about (`nodes`), the model's answer to each ask the crate computes
     (`asks`: [kind, args..., answer]) and the conclusion of every row (`c`). The crate replays them (tests/agent_deputy.rs)."""
     import audience as AU
     out = []
-    for cid, name, rows, asks, rule, kw in CASES:
+    for cid, name, rows, asks, rule, kw in (CASES if cases is None else cases):
         refs = {}
         facts = kw.get("facts")
         nodes = {}
@@ -540,12 +540,12 @@ def fixture(with_refs):
             ST.JOINER_NODES.append(None if facts is None else (lambda k, f=facts: f[1] if k == f[0] else ((), {})))
             try:
                 S = FX.world(rows)
-                c = {} if kw.get("skip_c") else {r["id"]: bool(S.C.get(r["id"])) for r in rows}
+                c = {r["id"]: bool(S.C.get(r["id"])) for r in rows}
             finally:
                 ST.JOINER_NODES.pop()
         out.append({"id": cid, "name": name, "rule": rule, "rows": with_refs(rows, refs), "refs": refs, "nodes": nodes, "c": c,
-                    "asks": [list(a[:-1]) + [g] for a, g in zip(asks, got) if a[0] not in CREATE_ONLY and not (kw.get("skip_c") and a[0] == "c")]})
-    return {"source": "models/causal_kernel/check_agent_deputy.py", "cases": out}
+                    "asks": [list(a[:-1]) + [g] for a, g in zip(asks, got) if a[0] not in CREATE_ONLY]})
+    return {"source": source, "cases": out}
 
 
 def main():

@@ -2523,9 +2523,14 @@ yours (see above) and you gather the Commits of a group.
     `leaf_vouch_absent`, `leaf_vouch_ended`, `leaf_vouch_other_room`, `leaf_vouch_other_leaf`, `leaf_vouch_not_by_member`, `leaf_vouch_suite_retired` (`VouchRefusal::as_str`; the
     enum's `Ord` is that order), or `Waits(id)` for a Commit not held. `presentation_ok`: the array's length 1, 8 or 32, the leaf key's width under the suite, one entry
     disclosed, the leaf key not the signer's. `leaf_is_entry`: the leaf key the LeafNode carries is the entry's. `At::Commit`: read at the Commit's instant with ends read only
-    where they are in its past. `stop`: the instant 0x004D stops, where the release states one. A new row method: `LeafVouchRow::vouch_suite()` (default none: a presentation that is not valid).
-  - **`mls::commit_door(&MessageFacts { external, group_is_rows, suite_is_rows, adds_cited }) -> Result<(), CommitRefusal>`**: the first of `mls_commit_external`,
-    `mls_commit_group_not_the_rows`, `mls_commit_suite_not_the_rows`, `mls_commit_add_not_cited`. The text gives no token for these: the names are the crate's own, owed by the text.
+    where they are in its past. `stop`: the instant 0x004D stops, where the release states one. `max_term: Option<T>` (a new argument): `leaf_vouch_max_secs`, 2,592,000 s, in the unit of your instants, or `None` to read no bound; a vouch whose `valid_until - valid_from` is over it is refused `leaf_vouch_presentation_invalid`, the first of the leaf's refusals, read from the row alone (derived by the Constitution's session, 2027-01-02, CIRISConstitution#338; the steward may overturn it, #328; a name of its own is owed). A new row method: `LeafVouchRow::vouch_suite()` (default none: a presentation that is not valid).
+  - **`mls::commit_door(&MessageFacts { external, group_is_rows, suite_is_rows, adds_cited, tree_is_rows, leaf }) -> Result<(), CommitRefusal>`**: the first of `mls_commit_group_not_the_rows`,
+    `mls_commit_suite_not_the_rows`, `mls_commit_tree_not_the_rows`, `mls_commit_external` (the sender is no leaf), then the leaf's door (`CommitRefusal::Leaf(VouchRefusal)`, under the
+    `leaf_vouch_*` token; the host states the refusal `vouch_door` answered for the leaf the Commit carries, or `None`), then `mls_commit_add_not_cited`: the order the text states the
+    checks in. `MessageFacts::passing()` is the base with no refusal (`tree_is_rows: true`, `leaf: None`), so that `MessageFacts { external: true, ..MessageFacts::passing() }` states only
+    what it names. None of these has a token in the text and none is a refusal at a door (derived by the Constitution's session, 2027-01-02, CIRISConstitution#338; the steward may
+    overturn it, #328): **admit the row** (only a member can read `message`), and the member **does not apply it**: for that member the Commit does not stand. The names are the
+    crate's own, owed by the text. The order changed: the external Commit was read first, and is now read at the sender's place, after the group id, the suite and the tree.
   - **`mls::device_duty(&c, &law, &spec, &who, &room, &me, &DeviceFacts { applied, seated, host_asks, cannot_follow }) -> BTreeSet<Duty<Id>>`**: per start (`welcome_starts`)
     `Wait { start, row }` (the least row its Commit names in `refs.prev` or `refs.further_prev` that is not held; the Welcome is not refused), `Go(start)`, `Hold(start)` (applied, and no row
     of the device acknowledges it: place the KeyPackage row first); `Ask(Removed | Host | Line)` where the device holds its seat and has no withdrawal of its own unanswered;
@@ -3154,15 +3159,20 @@ Ask one function at every such door instead of reading the records at each:
 and no verdict on the row or its signer), `Again::KeepWithoutBytes` (keep the row, and never serve or store its bytes:
 `purge_tombstoned`) or `Again::Keep`. The rules: `models/causal_kernel/OFFERED_AGAIN.md`.
 
-- **Hand in** `file_with_bytes` (a file row that carries its bytes, at most 16,384 bytes; `blob::FileRow::carries_bytes`),
+- **Hand in** `file_with_bytes` (no longer read: pass what you had; the signature is unchanged),
   `has_bytes` (the row has a blob, in-row bytes or disclosures a cut reaches), `own` (this node is the signer's own) and the
   records: `Record::Withdrawn(descent)` for each admitted withdrawal of the row (`may_erase` with `Act::Withdraws` answered
   `Erase`; the descent is `erasure::descent_of(family)`), `Record::Tombstone(plane, notice)` for each standing tombstone
   (`Plane::Bytes` for a takedown that `withdraws::taken_down` reads in force; `Plane::Statement` for a steward purge that
   `erasure::purge_counted` counts), and `Record::Lift(notice)` for a counted reversal. The answer does not depend on the order.
 - **A purge's reversal** has no kernel answer yet: state a purge tombstone only while it is not reversed, or state its `Lift`.
-- **Only a file row is dropped** where a record dropped its whole row (CC 3.1.3.4). Any other row of the same kind is kept,
-  its bytes cut: whether the text wants more is question 7 of `EDGE_PATH.md`.
+- **Every row that goes whole is dropped** where a record dropped its whole row: a row of any family whose `descends_on_withdrawal`
+  cell says the row goes (`Descent::Row`), or a purge tombstone that reaches the statement, not files only (derived by the
+  Constitution's session, 2027-01-02, CIRISConstitution#338; the steward may overturn it, #328). It is a duty and no verdict: the
+  row is not refused as wrong, and its withdrawal or tombstone stands in its place. Two holders with the same records answer the
+  same, whatever order the records came in. A holder that has the tombstone and not yet its reversal does not keep the row; after
+  the reversal (`Record::Lift(notice)`, whether it came before or after the tombstone) it keeps it. A row that is no file row used
+  to be kept with its bytes cut: it is now dropped where its whole row went.
 - **Not read here:** legal hold (it freezes what the node holds, not what it is offered) and a node's own eviction of a
   stranger's row (CC 5.2: never a refusal, and no record).
 
@@ -3202,7 +3212,7 @@ Rules page: `models/causal_kernel/DIRECT_LINK.md`; model `link.py`; scene file `
 
 **May this node show the peer its address, and may the link go direct** (Edge's `may_go_direct`, Persist's `may_show_address`).
 - Ask `link::may_show_address` for this end, and `link::may_go_direct(mine, theirs)` for the link. The link goes direct only where both ends say yes; the peer's end is the peer's node's answer, which you state (`None`: not stated, a wait).
-- State: the yes your person gave, if any (`YesGiven::Person` for a contact's acceptance or a room of two, `YesGiven::Room` for allowing a room's members by name; it is a fact on the person's devices, no row); whether the peer is a node of your own person (`seat::live_owner` with the persons reading); for a room yes, whether the peer's seat still stands; the contact reading (`contact_end::contact`); the refusal reading (`refused_peer`'s `Yes`).
+- State: the yes your person gave, if any (`YesGiven::Person` for a contact's acceptance or a room of two, `YesGiven::Room` for allowing a room's members by name; it is a fact on the person's devices, no row: state it only where this device holds the acceptance row, or has its own person's word from another device of that person; what the other person's node says counts none, and until one of the two holds you state `YesGiven::No` and the address is not shown, the link staying on its forwarder (derived by the Constitution's session, 2027-01-02, CIRISConstitution#338; the steward may overturn it, #328; DIRECT_LINK.md D2a)); whether the peer is a node of your own person (`seat::live_owner` with the persons reading); for a room yes, whether the peer's seat still stands; the contact reading (`contact_end::contact`); the refusal reading (`refused_peer`'s `Yes`).
 - A refusal is read first and ends the yes. A yes for a room ends with the peer's seat unless the two are contacts. Sharing a room is no yes (`copy::between`'s `SharedRoom` is a different question).
 - Do not read a yes from an owner-binding addressed to the peer or from a route row: the text says the yes is no row. Where you do today, that is a difference from the text (DIRECT_LINK.md, 2.2).
 
@@ -3286,14 +3296,19 @@ row is announced (its scope is not `self`); the hop key's two reuse facts (each 
 the transit pair, the row's `encryption_pubkeys`, the transport x25519 and ed25519, the signer's pinned keys); the opt-out marker;
 whether the node is in anonymous mode; its owner, `seat::live_owner`; whether the owner's lineage is the one the owner accepted;
 the owner's setting and the device (Wi-Fi, charging, metered: `constants.tsv`, `phone_relay_default`); for each relay its rank for
-the period (the text's is `H(key_id || period)`: the host hashes), whether it answers (the sender's own probes) and whether its
-owner has the least age; the period as a number (`floor(unix / 3600)`).
+the period (the host hashes: SHA-256 over the 25 bytes of `onion::LAYER_DEAL_TAG` (`ciris:onion:layer-deal:v1`), then the key id as
+its UTF-8 bytes, then the period as eight bytes, big-endian; the rank is the first eight bytes of the digest as a big-endian
+number), whether it answers (the sender's own probes) and whether its owner is old enough (`constants.tsv` has no row for a least
+age: until it has, state every owner as old enough; `walk` never stops for want of an age); the period as a number
+(`onion::period_of(unix_seconds)`, `unix_seconds / 3600`, 3,600 s from 1970-01-01T00:00:00Z).
 
 **What changes for Edge.** The deal has no steward cap (the text: "there is no steward cap on who relays"); a set naming two
 relays of one owner is no longer refused whole: the relay of lower rank stays; a seat's two reports are both given; owner age is
-a filter of the walk's other hops, not a leg of who is a relay. **Three points are open** (CIRISConstitution#338), each the one
-place in the crate to change: which relay of an owner stays (`onion::owner_keeps`), the layer deal (`onion::layer_of`, with the hash,
-the period's length and its origin, which the host states), and the least owner age (the host's `aged` fact).
+a filter of the walk's other hops, not a leg of who is a relay. Three points were answered by the
+Constitution's session (2027-01-02, CIRISConstitution#338; the steward may overturn them, #328), each the one place in the crate to
+change: which relay of an owner stays (`onion::owner_keeps`: the lowest rank for the period), the period and the hash (`onion::period_of`,
+`onion::LAYER_DEAL_TAG`; the layers are dealt in turn, `onion::layer_of`), and the least owner age (no constant exists: the host's
+`aged` fact states every owner).
 - **An agent's deputy act, in each of the three rooms** (`models/causal_kernel/DEPUTY_ACT.md`, "An agent as a deputy"). In an ordinary room, a private room and a public room the host passes the same things. The edge is a duty-scoped offer by M (`Conf::Seat`) whose `under()` names M's seat row; the agent's own key signs the acceptance; the agent's act is signed by that key and names the edge, the acceptance, the agent's own record and owner-binding, and fills `under_edge()` from `refs.also.under`. Three things to know: (1) where the agent's key is also on a person's device list, its own record must be among the rows the act names, or the key is read as the person's device and the act is the person's; (2) the act is in force on the seat the edge hangs from (`act_in_force`, `keep_counts`, `item_state` read the delegator), so no standing of the agent's own need exist; (3) in a public room the host states facts (`joiner_nodes`) only for a key that takes a seat; a deputy's key that takes none needs none, and a `CutSpec` that wraps another must delegate `joiner_nodes`. In a private room the agent's act names its edge in `refs.also.under` and no owner-binding: that is a node's row.
 
 ## What a person owes, and which key is owed which epoch (`epoch::grants_owed`, `owed::owed`): what a host hands in and asks
