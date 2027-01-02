@@ -51,14 +51,16 @@
 //!
 //! **A dropped row offered again** ([`offered_again`]; CC 3.1.3.4 "Erasing a small file", CC 2.7.10, CC 4.5.3;
 //! `models/causal_kernel/OFFERED_AGAIN.md`, `offered_again.py`): what a node does with a row it is offered while it holds a
-//! record that the row, or its bytes, were dropped. [`Again::Drop`]: a file row that carries its bytes, whose whole row a
-//! standing record dropped (a withdrawal of descent [`Descent::Row`], or a purge tombstone that reaches the statement): "a
-//! node that holds that record does not keep the dropped row if it is offered again, a deletion duty and not a verdict on the
-//! row". [`Again::KeepWithoutBytes`]: a tombstone stands (`purge_tombstoned`, CC 4.5.3) or a withdrawal cuts the bytes
+//! record that the row, or its bytes, were dropped. [`Again::Drop`]: a row, of any family, whose whole row a standing record
+//! dropped (a withdrawal of a family whose `descends_on_withdrawal` cell is [`Descent::Row`], or a purge tombstone that reaches
+//! the statement): "a node that holds that record does not keep the dropped row if it is offered again, a deletion duty and not
+//! a verdict on the row"; it holds for every row that goes whole, not for files only (derived by the Constitution's session,
+//! 2027-01-02, CIRISConstitution#338; the steward may overturn it, #328). A holder of the tombstone and not yet of its reversal
+//! does not keep it; after the reversal it does. [`Again::KeepWithoutBytes`]: a tombstone stands (`purge_tombstoned`, CC 4.5.3) or a withdrawal cuts the bytes
 //! ([`Descent::BytesAndWords`]), and the row has bytes-plane objects. [`Again::Keep`]: the rest. The signer's own node keeps
 //! what a withdrawal would drop; a tombstone reaches it too. A [`Record::Lift`] names the notice whose tombstone it lifts,
-//! whether it came before or after. The answer is a function of the records held, in no arrival order. Whether a row that
-//! is no file row is refused when offered again is not stated in the text (question 7 of `EDGE_PATH.md`): it is kept.
+//! whether it came before or after. The answer is a function of the records held, in no arrival order. The row is not
+//! refused as wrong: its withdrawal or tombstone stands in its place.
 //!
 //! A pure function of the row, the act and the caller's readings: no clock, nothing ranked, and with every reading held the
 //! answer does not change when another row arrives except by the monotone readings it is built from.
@@ -341,10 +343,10 @@ impl Again {
     }
 }
 
-/// What a node does with a row it is offered again. `file_with_bytes`: the row is a file row that carries its bytes
-/// ([`crate::blob::FileRow::carries_bytes`]). `has_bytes`: the row has bytes-plane objects a cut reaches. `own`: the node is
+/// What a node does with a row it is offered again. `file_with_bytes`: no longer read (every row that goes whole is dropped, not files
+/// only; a host passes what it had, [`crate::blob::FileRow::carries_bytes`]). `has_bytes`: the row has bytes-plane objects a cut reaches. `own`: the node is
 /// the signer's own. See the module, "A dropped row offered again".
-pub fn offered_again<I: PartialEq>(file_with_bytes: bool, has_bytes: bool, records: &[Record<I>], own: bool) -> Again {
+pub fn offered_again<I: PartialEq>(_file_with_bytes: bool, has_bytes: bool, records: &[Record<I>], own: bool) -> Again {
     let (mut whole, mut cut) = (false, false);
     for r in records {
         match r {
@@ -366,7 +368,7 @@ pub fn offered_again<I: PartialEq>(file_with_bytes: bool, has_bytes: bool, recor
             Record::Lift(_) => {}
         }
     }
-    if whole && file_with_bytes {
+    if whole {
         Again::Drop
     } else if (cut || whole) && has_bytes {
         Again::KeepWithoutBytes

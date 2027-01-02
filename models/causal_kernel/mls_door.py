@@ -3,7 +3,7 @@
 `mls::committer_duty`): four questions a host asks at the door of a group, each asked of the readings mls.py already has and worked out beside none.
 
     vouch_door      A presented vouch, a room, a leaf: the vouch read, or the FIRST refusal in the order CC 5.1 names them.
-    commit_door     Four facts a host states about a Commit message: ok, or a named refusal.
+    commit_door     The facts a host states about a Commit message: ok, or the first named refusal (none is a refusal at a door: the member does not apply it).
     device_duty     A device's starts and the Commits listed: what the device does next (wait, go, hold its sends, ask again).
     committer_duty  A device that is about to make a Commit: its own leaf, the leaves it removes, those it adds again, what it cites.
 
@@ -22,7 +22,13 @@ Planted breaks (MUT), each must fail check_mls_door.py:
     order_reversed        the refusals are named in the reverse order
     retired_unread        a vouch for a 0x004D leaf that ends after the stop is read
     retired_first         the stop is read before the five refusals
-    external_unread, group_unread, suite_unread, add_unread      that fact of a Commit message is not read
+    external_unread, group_unread, suite_unread, tree_unread, add_unread, leaf_door_unread      that fact of a Commit message is not read
+    external_first        an external Commit is named before the group id, the suite and the tree (not at the sender's place)
+    leaf_last             the leaf's refusal is named after the Adds
+    term_bound_unread     a vouch whose term is over leaf_vouch_max_secs is read
+    term_bound_open       a term of one second over the bound is read
+    term_bound_closed     a term of exactly the bound is refused
+    term_bound_absent     a term over the bound is named absent, not presentation invalid
     commit_order          the facts of a Commit message are read in the reverse order
     wait_unread           a start whose named rows are not held is gone, not a wait
     wait_any              the wait names a row of the Commit that is held, or not the least of the missing
@@ -69,12 +75,14 @@ def _first(why):
     return next((t for t in order if t in why), None)
 
 
-def vouch_door(S, room, vouch, leaf_is_entry, presentation_ok, t=None, commit=None, stop=None):
+def vouch_door(S, room, vouch, leaf_is_entry, presentation_ok, t=None, commit=None, stop=None, max_term=LEAF_VOUCH_MAX_SECS):
     """("read", id) where the presented vouch `vouch` is in force for a leaf of `room`, or ("refused", token) with the FIRST refusal in the order CC 5.1
     names them (`ORDER`), or ("wait", id) for a Commit that is not held. The host states `presentation_ok` (the presentation is well formed: its array's
     length, the widths of the leaf key under the suite, one entry disclosed, the leaf key not the signer's) and `leaf_is_entry` (the leaf key the LeafNode
     carries is the entry's: a byte comparison). Read at the instant `t`, or, for a Commit `commit` that is held, at its own instant with the ends read
-    only where they are in its causal past (M11''). `stop`: the instant at which 0x004D stops, where the release states one."""
+    only where they are in its causal past (M11''). `stop`: the instant at which 0x004D stops, where the release states one.
+    `max_term`: the bound of a vouch's term, `leaf_vouch_max_secs` (2,592,000 s): a vouch whose `valid_until - valid_from` is over it is read at the door of
+    its row, from the row alone, as `leaf_vouch_presentation_invalid`, the first of the leaf's refusals (derived by the Constitution's session: MLS_DOOR.md)."""
     why = set()
     if not presentation_ok and "presentation_unread" not in MUT: why.add(PRESENTATION)
     r = S.by.get(vouch)
@@ -82,6 +90,9 @@ def vouch_door(S, room, vouch, leaf_is_entry, presentation_ok, t=None, commit=No
         why.add(ABSENT)
     else:
         if r.get("suite") not in (M.S0, M.S1) and "suite_row_unread" not in MUT: why.add(PRESENTATION)
+        vf, vu = r.get("valid_from"), r.get("valid_until")
+        if vf is not None and vu is not None and vu - vf > max_term + (1 if "term_bound_open" in MUT else 0) - (1 if "term_bound_closed" in MUT else 0) and "term_bound_unread" not in MUT:
+            why.add(ABSENT if "term_bound_absent" in MUT else PRESENTATION)
         if commit is None:
             sub, V, roster, at, is_commit = S, S, ST.live_roster(S, room), t, False
         else:
@@ -106,18 +117,27 @@ def vouch_door(S, room, vouch, leaf_is_entry, presentation_ok, t=None, commit=No
 # ---- commit_door ----------------------------------------------------------------------------------------------------------------------
 # the text gives no token for these four: the crate's own names, owed by the text (REFUSALS.md)
 EXTERNAL, GROUP, SUITE, ADD = "mls_commit_external", "mls_commit_group_not_the_rows", "mls_commit_suite_not_the_rows", "mls_commit_add_not_cited"
+TREE = "mls_commit_tree_not_the_rows"
 
 
-def commit_door(external, group_is_rows, suite_is_rows, adds_cited):
-    """("ok",) or ("refused", name): four facts a host states of a Commit message (or, for the group id, of a Welcome): it is an external Commit; the group
-    id in the message is the id the row derives; its suite is the row's; each Add's KeyPackage is byte for byte one the Commit cites. The kernel compares
-    no bytes. The first refusal in the order external, group, suite, add."""
+def commit_door(external, group_is_rows, suite_is_rows, adds_cited, tree_is_rows=True, leaf=None):
+    """("ok",) or ("refused", name): the facts a host states of a Commit message (or, for the group id, of a Welcome): the group id in the message is the id the row
+    derives; its suite is the row's; its tree is the row's (`tree_is_rows`, default true: a host that states none reads no refusal of it); it is an external Commit
+    (its sender is no leaf of the tree: the sender check); the refusal of the leaf's door (`leaf`: the token `vouch_door` answered for the leaf the Commit carries,
+    or None); each Add's KeyPackage is byte for byte one the Commit cites. The kernel compares no bytes. The first refusal in the order the text states the checks:
+    the message against its row (group id, suite, tree, sender), then the leaf's door, then the Adds.
+    None of these is a refusal at a door: the row is admitted, since only a member can read `message`; the member does not apply it, and for that member the
+    Commit does not stand, with no token (derived by the Constitution's session: MLS_DOOR.md, Asked 5). The names are the kernel's own."""
     why = []
-    if external and "external_unread" not in MUT: why.append(EXTERNAL)
     if not group_is_rows and "group_unread" not in MUT: why.append(GROUP)
     if not suite_is_rows and "suite_unread" not in MUT: why.append(SUITE)
+    if not tree_is_rows and "tree_unread" not in MUT: why.append(TREE)
+    if external and "external_unread" not in MUT: why.append(EXTERNAL)
+    if leaf is not None and "leaf_door_unread" not in MUT: why.append(leaf)
     if not adds_cited and "add_unread" not in MUT: why.append(ADD)
     if "commit_order" in MUT: why.reverse()
+    if "external_first" in MUT and EXTERNAL in why: why.remove(EXTERNAL); why.insert(0, EXTERNAL)
+    if "leaf_last" in MUT and leaf in why: why.remove(leaf); why.append(leaf)
     return ("refused", why[0]) if why else ("ok",)
 
 

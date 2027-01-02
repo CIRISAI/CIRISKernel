@@ -4,7 +4,7 @@ This page is the rules of `onion.py` and of `ciris_kernel::onion`. Each rule is 
 text it comes from, quoted word for word (each quotation is checked to be at `rc26` of the Constitution by
 `check_onion.py --quotes`; see "Checked" at the end). Where the text does not settle a point, the page says so,
 the kernel concludes nothing or waits, the answer is marked **as built, the text does not say**, and the question is written
-in section 6.
+in section 6. Where the Constitution's session has answered, the answer is marked once, in section 6.
 
 The kernel has no clock, no store, no network and no key material. It compares no bytes: where a rule is about two keys being
 equal, the host states the equality as a named fact. Edge (the transport) and Persist (the store) ask and do what it says.
@@ -77,10 +77,13 @@ facts the host states. The kernel decides the order in which they are read and t
 
 > Every rule here is a pure function of the fold, never of arrival order, so no coordinator assigns the layers and two nodes holding the same rows deal the same layers.
 
-The period is a number the host states (the text's is `floor(unix / 3600)`). The host states each relay's rank for the period
-(the text ranks by `H(key_id || period)`; the kernel hashes nothing). The deal ranks the placed relays, lowest first (equal
-ranks by key), and gives them to the three layers in turn (`onion::layer_of`, the one place; section 6, Q1). Of two relays of one
-owner, the lower rank stays (`onion::owner_keeps`, the one place; section 6, Q3); the others are listed as withheld.
+The period is `floor(unix_seconds / 3600)` (`onion::period_of`, the one place): 3,600 s, counted from 1970-01-01T00:00:00Z. The
+host states each relay's rank for the period; the kernel hashes nothing. The rank is made so: SHA-256 over the 25 bytes of
+`ciris:onion:layer-deal:v1` (`onion::LAYER_DEAL_TAG`), then the key id as its UTF-8 bytes, then the period as eight bytes,
+big-endian; the rank is the first eight bytes of the digest read as a big-endian number (section 6, Q1). The deal ranks the
+placed relays, lowest first (equal ranks by key), and gives them to the three layers in turn (`onion::layer_of`, the one place).
+Of two relays of one owner, the one with the lowest rank for the period stays (`onion::owner_keeps`, the one place; section 6, Q3),
+equal ranks by key; the others are listed as withheld. As the rank depends on the period, an owner's relays take turns.
 
 **R10. The walk's other hops: the dealt relays of the layer, never the sender, of an aged owner, that answer.**
 > are drawn from the fold over the standing links.
@@ -90,7 +93,8 @@ owner, the lower rank stays (`onion::owner_keeps`, the one place; section 6, Q3)
 > a relay counts as answering when it completed a shaped handshake, answered a route request, forwarded a packet the next hop acknowledged, or returned a self-addressed probe within the period.
 
 What answers is the sender's own probing: a fact the host states for each relay. Whether an owner is aged is a fact the host
-states (section 6, Q2). The kernel gives the set; the host draws uniformly.
+states (section 6, Q2): no least age is set, so until `constants.tsv` has a row for one the host states every owner as aged, and
+the walk never stops for want of an age. The kernel gives the set; the host draws uniformly.
 
 **R11. Hop one is a guard from the sender's own consented contacts that offer relay, outside any room the route serves; with none, a serve seat.**
 > chosen from the sender's own consented contacts that offer relay, two of them for reach, and outside any room the route serves.
@@ -156,14 +160,15 @@ row whose node holds no serve seat is not used. A cover packet hands the store n
   marker of the row; whether the node is in anonymous mode; its live owner (`seat::live_owner`); whether the owner's lineage is
   the one the owner accepted.
 * For the node itself: the owner's relay setting; the device (fixed, or a phone with Wi-Fi, charging, metered).
-* For a relay: its rank for the period; whether its owner has the least age; whether it answers (the sender's probes).
+* For a relay: its rank for the period (made as in R9); whether its owner is old enough (every owner, until a least age is a row of
+  `constants.tsv`); whether it answers (the sender's probes).
 * For the guard: the sender's consented contacts; the nodes in a room the route serves.
 * For the exit: the key record's identity type and whether it is offered as an identity; whether a node holds a serve seat.
-* The period, as a number.
+* The period, as a number: `onion::period_of` of the instant.
 
 ## 4. What the kernel does not decide
 
-The bytes of a key (the host compares); the hash that ranks a relay (Q1); owner age, its least and its head (Q2); which of
+The bytes of a key (the host compares); the hash that ranks a relay (the host hashes, Q1); owner age (Q2); which of
 the relays the sender draws (randomness is not a kernel input) and which guard it keeps; the battery and the radio; what a
 probe is; the packet (length, keys, slots, the replay tag, the cover counter, `onion_cover_not_final` is a wire check);
 whether a node is placed in a seat (the bundle's counts); the shaped links.
@@ -182,9 +187,19 @@ whether a node is placed in a seat (the bundle's counts); the shaped links.
 
 ## 6. What the text does not settle (questions for the Constitution, word for word)
 
-* **Q1.** "Item 4 says relay links are 'assigned by hash from the fold'. What is the function from a relay's key and the period to its layer, so that two nodes deal the same layers: the hash's domain tag, the length of a period and the instant it counts from?" As built, the host states a rank for each relay, and the layers are dealt round-robin by rank (the retired model of `formal/onion_layers`).
-* **Q2.** "What is the owner age that filters the other hops: the threshold, the head it is read from, and is it a condition of who is a relay or of the walk only?" As built, the host states whether an owner has the least age, and it filters the walk's other hops only.
-* **Q3.** "When the fold holds two relays of one owner, which one stays in the deal ('by at most one relay per owner')?" As built, the lower stated rank, across layers; equal ranks, the lower key.
+* **Q1.** Derived by the Constitution's session, 2027-01-02, CIRISConstitution#338; the steward may overturn it (#328). The period
+  is `floor(unix_seconds / 3600)`: 3,600 s from 1970-01-01T00:00:00Z. The text does not name the hash of item 4; the one that ran
+  is the transport's: SHA-256 over the 25 bytes of `ciris:onion:layer-deal:v1`, then the key id as UTF-8 bytes, then the period as
+  eight bytes, big-endian. The host hashes and states the rank. That the rank is the first eight bytes of the digest, as a
+  number, is the kernel's own reading, for a rank that is a 64-bit number. The layers are dealt in turn by rank (as built).
+* **Q2.** Derived by the Constitution's session, 2027-01-02, CIRISConstitution#338; the steward may overturn it (#328). The text
+  names no least age and `constants.tsv` has no row for one, so the filter removes nobody today: every owner is old enough. The
+  kernel does not conclude nothing for want of an age. When a value is set it is a row of `constants.tsv`, in seconds as every
+  bound there is, measured from the receipted head, or from the head where no services are named. The filter is of the walk's
+  other hops only.
+* **Q3.** Derived by the Constitution's session, 2027-01-02, CIRISConstitution#338; the steward may overturn it (#328). The deal
+  takes only one relay of an owner: the relay of that owner with the lowest rank for the period; equal ranks, the lower key. The
+  deal reads rows only, and the rank is the one order the deal already has, so an owner's relays take turns by period.
 * **Q4.** "Is a serve seat that carries the opt-out marker and a valid hop key a relay for the period?" As built, it is not, and it is reported `seat_opted_out`.
 * **Q5.** "Must a serve seat be owner-bound under an accepted lineage to be a relay, or does its seat stand in place of the owner-binding?" As built, the seat stands in place.
 * **Q6.** "When both halves of a hop key equal a key of the node, is the token `onion_hop_ml_kem_768_reuse`, `onion_hop_x25519_reuse`, or both?" As built, the first half's.

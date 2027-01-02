@@ -23,12 +23,12 @@
 //! **Calls, not copies.** The route row in force is [`crate::route::in_force`]'s answer, taken as an [`Answer`]: nothing here reads
 //! a route row. The owner is [`crate::seat::live_owner`]'s answer. The kernel compares no bytes: where a rule is about two keys
 //! being equal, the host states each equality ([`HopKey`]). It hashes nothing and reads no clock: the period is a number the host
-//! states, and so is each relay's rank for it (the text's is `H(key_id || period)`). Which relays ANSWER is the sender's own
+//! states, and so is each relay's rank for it (see [`LAYER_DEAL_TAG`] for the bytes the host hashes; the period is [`period_of`]'s). Which relays ANSWER is the sender's own
 //! probing, a fact the host states for each relay. Drawing among the candidates is the sender's: the kernel gives the set.
 //!
 //! **Where the text does not settle a point** (RELAYS.md, section 6) the answer is the one that concludes nothing or waits, or is
-//! marked "as built": [`layer_of`] (the layer deal, Q1), [`owner_keeps`] (which of two relays of one owner stays, Q3), and the
-//! owner-age fact of [`walk`] (Q2) are each the one place to change.
+//! marked "as built": [`layer_of`] (the layer deal), [`owner_keeps`] (which of two relays of one owner stays) and the owner-age
+//! fact of [`walk`] are each the one place to change; the rank hash is stated at [`LAYER_DEAL_TAG`].
 
 use crate::route::Answer;
 use alloc::collections::BTreeSet;
@@ -38,6 +38,17 @@ use alloc::vec::Vec;
 pub const FLOOR: usize = 3;
 /// The layers of a route: exactly three hops, one from each (CC 5.4.6 item 4).
 pub const LAYERS: usize = 3;
+/// A period is 3,600 s and counts from 1970-01-01T00:00:00Z.
+pub const PERIOD_SECS: u64 = 3600;
+/// The tag of the layer deal, 25 bytes. The host's hash for a relay's rank is SHA-256 over these bytes, then the key id as its
+/// UTF-8 bytes, then the period as eight bytes, big-endian; the rank it states is the first eight bytes of the digest read as
+/// a big-endian number. The kernel hashes nothing.
+pub const LAYER_DEAL_TAG: &[u8; 25] = b"ciris:onion:layer-deal:v1";
+
+/// The period of an instant in unix seconds: `unix_seconds / 3600`, rounded down. The one place for it.
+pub fn period_of(unix_seconds: u64) -> u64 {
+    unix_seconds / PERIOD_SECS
+}
 
 /// What the host states of a hop key that is carried: whether each half equals a half of another key of the node (the transit
 /// pair's halves, the row's `encryption_pubkeys`, the transport x25519 and ed25519, the signer's pinned keys).
@@ -337,7 +348,7 @@ pub struct Listed<K> {
     pub node: K,
     /// [`crate::seat::live_owner`]'s answer: `None` is no one owner (a seat), its own owner for this rule.
     pub owner: Option<K>,
-    /// The relay's rank for the period, lowest first (the text ranks by `H(key_id || period)`; the host hashes).
+    /// The relay's rank for the period, lowest first (the host hashes: see [`LAYER_DEAL_TAG`]).
     pub rank: u64,
     /// [`placed`] answered [`Placed::Relay`].
     pub placed: bool,
@@ -354,8 +365,8 @@ pub struct Deal<K: Ord> {
     pub withheld: BTreeSet<K>,
 }
 
-/// Which of the relays of one owner stays in the deal: the lower stated rank; equal ranks, the lower key (as built, the text does
-/// not say: Q3). The one place to change.
+/// Which of the relays of one owner stays in the deal: the lower stated rank; equal ranks, the lower key (derived by the Constitution's
+/// session, 2027-01-02, CIRISConstitution#338: RELAYS.md R9). The one place to change.
 pub fn owner_keeps<K: Ord>(group: &[&Listed<K>]) -> usize {
     let mut best = 0;
     for (i, r) in group.iter().enumerate() {
@@ -366,8 +377,8 @@ pub fn owner_keeps<K: Ord>(group: &[&Listed<K>]) -> usize {
     best
 }
 
-/// The layer of the relay at this position of the ranking: the three in turn (as built, the text does not say: Q1; the retired
-/// model of `formal/onion_layers` is the only statement). The one place to change.
+/// The layer of the relay at this position of the ranking: the three in turn (as built: the retired model of
+/// `formal/onion_layers`; RELAYS.md R9). The one place to change.
 pub fn layer_of(position: usize) -> usize {
     position % LAYERS
 }
@@ -405,7 +416,7 @@ pub fn deal<K: Ord + Clone>(period: u64, listed: &[Listed<K>]) -> Deal<K> {
 }
 
 /// The candidates of each layer for a sender's route (the other hops): the dealt relays, never the sender, whose owner has the
-/// least age (`aged`, a fact the host states: Q2) and that answer (`answering`, the sender's own probes).
+/// least age (`aged`, a fact the host states; no constant for a least age exists, so the host states every owner as aged: RELAYS.md R10) and that answer (`answering`, the sender's own probes).
 pub fn walk<K: Ord + Clone>(
     d: &Deal<K>,
     sender: &K,
