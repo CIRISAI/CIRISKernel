@@ -2,8 +2,6 @@
 act	accept	trust_edge	affiliation
 act	accept	trust_edge	community
 act	admit	agent	family
-act	admit	key	self
-act	admit	key	voice
 act	admit	member	affiliation
 act	admit	member	family
 act	admit	node	infrastructure
@@ -12,9 +10,7 @@ act	change	irreversible	community
 act	dissolve	record	affiliation
 act	dissolve	record	community
 act	dissolve	record	family
-act	duty_confer	duty	community
 act	duty_withdraw	duty	community
-act	election_seating	moderate	community
 act	finding	any	body
 act	halt_confirm	halt	accord
 act	keeps	agent	community
@@ -23,7 +19,6 @@ act	keeps	member	affiliation
 act	keeps	member	community
 act	keeps	member	family
 act	lift	act	community
-act	lift	agent	community
 act	lift	agent	family
 act	moderation_fallback	content	community
 act	poll	any	community
@@ -34,13 +29,9 @@ act	record_change	record	affiliation
 act	record_change	record	community
 act	record_change	record	family
 act	record_change	record	infrastructure
-act	remove	agent	community
 act	remove	agent	family
 act	remove	founder	infrastructure
-act	remove	key	self
-act	remove	key	voice
 act	remove	member	affiliation
-act	remove	member	community
 act	remove	member	family
 act	remove	node	infrastructure
 act	replace	custodian	custody
@@ -182,8 +173,6 @@ policy	accept	trust_edge	affiliation	affiliation_member_action
 policy	accept	trust_edge	affiliation	cosigned_act
 policy	accept	trust_edge	community	duty_confer
 policy	admit	agent	family	cosigned_act
-policy	admit	key	self	self_roster_add
-policy	admit	key	voice	self_roster_add
 policy	admit	member	affiliation	cosigned_act
 policy	admit	member	family	cosigned_act
 policy	admit	member	family	family_lone_admit
@@ -195,9 +184,7 @@ policy	dissolve	record	affiliation	cosigned_act
 policy	dissolve	record	community	cosigned_act
 policy	dissolve	record	community	default_standing
 policy	dissolve	record	family	cosigned_act
-policy	duty_confer	duty	community	duty_confer
 policy	duty_withdraw	duty	community	duty_withdraw
-policy	election_seating	moderate	community	moderator_election
 policy	finding	any	body	wa_adjudication
 policy	halt_confirm	halt	accord	accord_halt
 policy	keeps	agent	community	community_remove
@@ -207,7 +194,6 @@ policy	keeps	member	affiliation	cosigned_act
 policy	keeps	member	community	community_remove
 policy	keeps	member	family	cosigned_act
 policy	lift	act	community	moderation_overturn
-policy	lift	agent	community	moderation_overturn
 policy	lift	agent	family	moderation_overturn
 policy	moderation_fallback	content	community	moderation_action
 policy	poll	any	community	poll
@@ -220,14 +206,10 @@ policy	record_change	record	community	cosigned_act
 policy	record_change	record	community	default_standing
 policy	record_change	record	family	cosigned_act
 policy	record_change	record	infrastructure	cosigned_act
-policy	remove	agent	community	community_remove
 policy	remove	agent	family	cosigned_act
 policy	remove	founder	infrastructure	cosigned_act
-policy	remove	key	self	self_roster_evict
-policy	remove	key	voice	self_roster_evict
 policy	remove	member	affiliation	affiliation_member_action
 policy	remove	member	affiliation	cosigned_act
-policy	remove	member	community	community_remove
 policy	remove	member	family	cosigned_act
 policy	remove	node	infrastructure	cosigned_act
 policy	replace	custodian	custody	custodian_replace

@@ -123,6 +123,44 @@ def leave_a(rows):
     return out, n
 
 
+DYN = {}     # the rows of the tables that a shape exercised in the scenes it rewrote (a shape of a fixed act is named by what the scenes ask of it)
+
+
+def fixed_acts(rows):
+    """(row id, act, policy) of each counted row of a FIXED act (the table lists one policy and the row states it): the act and its one policy, as the tables write them."""
+    by = {r["id"]: r for r in rows}; out = []
+    for r in rows:
+        a = ST.act_of(r, by, r.get("obj") is not None and r.get("obj") not in by) if r["kind"] in ("offer", "unseat") else None
+        rule = ST.policy_for(*a) if a else None
+        if rule and rule[1] == "fixed" and r.get("policy") == rule[0][0]: out.append((r["id"], a, rule[0][0]))
+    return out
+
+
+# Acts whose row the model reads by the policy word it STATES, not by its shape: dropping the word changes the answer. Reported as findings (FINDINGS.md of this check's page,
+# ROW_SHAPE.md): shape N leaves them out and shape N! drops the word from them only, and the check requires that it still DIFFERS (a difference mended is a line to take off here).
+WORD_READ = {("admit", "key", "self"), ("admit", "key", "voice"), ("remove", "key", "self"), ("remove", "key", "voice"), ("election_seating", "moderate", "community")}
+
+
+def shape_Nbang(rows):
+    fx = {i for i, a, p in fixed_acts(rows) if a in WORD_READ}
+    return [{k: v for k, v in r.items() if k != "policy"} if r["id"] in fx else r for r in rows], len(fx)
+
+
+def shape_N(rows):
+    """Shape N: a counted row of a fixed act states no policy (CC 4.5.13 and the acts table: a fixed act states none or its own). Each such row of the scene is written
+    without the word; the rows it exercised are kept in DYN."""
+    fx = {i: (a, p) for i, a, p in fixed_acts(rows) if a not in WORD_READ}
+    for a, p in fx.values(): DYN.setdefault("N", set()).update({("act",) + a, ("policy",) + a + (p,)})
+    return [{k: v for k, v in r.items() if k != "policy"} if r["id"] in fx else r for r in rows], len(fx)
+
+
+def shape_W(rows):
+    """Shape W: a counted row of a fixed act is written as the table writes it: it states its act's one policy, and the row stays as it is (present() expands only the admissions of the roster seats, and leaves these alone)."""
+    fx = {i: (a, p) for i, a, p in fixed_acts(rows)}
+    for a, p in fx.values(): DYN.setdefault("W", set()).update({("act",) + a, ("policy",) + a + (p,)})
+    return list(rows), len(fx)
+
+
 def then(f, g):
     def h(rows):
         a, n = f(rows); b, m = g(a)
@@ -192,8 +230,9 @@ def drawn_shapes(acts=None):
             t.add(("act", r["act"], r["scope"], r["community_kind"])); t.add(("policy", r["act"], r["scope"], r["community_kind"], p))
             t.add(("family", LEAVE_FAMILY[0]))
             for m in LEAVE_FAMILY[1]: t.add(("member", LEAVE_FAMILY[0], m))
-    shapes = list(base)
+    shapes = list(base) + [("W", shape_W), ("N", shape_N)]   # (N! is run apart: it is expected to differ)
     built = dict(tokens)
+    built["W"] = set(); built["N"] = set()
     for name, f in base:
         shapes.append((name + "/via", then(f, via))); built[name + "/via"] = tokens[name]
     for name, f in base:
@@ -224,7 +263,20 @@ def coverage_report(full):
     for e in SHAPE_ERRORS: print("     ERROR", e)
     for shape, _ in SHAPES:
         if not RAN.get(shape): print("     ERROR the shape %s rewrote no case in any scene: what it names is not exercised" % shape); bad += 1
-    left = uncovered(TOKENS)
+    left = uncovered(dict(TOKENS, W=DYN.get("W", set()), N=DYN.get("N", set())))
+    # rows no shape can name, with the reason beside each (data/shapes_exceptions.tsv): a row there that the tables do not hold, or that a shape names now, is a problem
+    exc_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "data", "shapes_exceptions.tsv")
+    exc = {}
+    if os.path.exists(exc_path):
+        for x in open(exc_path):
+            if x.strip() and not x.startswith("#"):
+                cells = x.rstrip("\n").split("\t"); exc[tuple(cells[:-1])] = cells[-1]
+    uni0 = universe()
+    for t in sorted(exc):
+        if t not in uni0: print("     ERROR an exception for a row the tables do not hold:", " / ".join(t)); bad += 1
+        elif t not in left: print("     ERROR an exception for a row a shape names now:", " / ".join(t)); bad += 1
+        elif not exc[t].strip(): print("     ERROR an exception with no reason:", " / ".join(t)); bad += 1
+    left = [t for t in left if t not in exc]
     by = {}
     for t in left: by.setdefault(t[0], []).append(t)
     uni = universe()
@@ -280,6 +332,15 @@ if __name__ == "__main__":
             total += ran; nd += len(diff); RAN[shape] = RAN.get(shape, 0) + ran
             if ran or diff: print("%-30s %-10s %3d rewritten, %3d the same, %d differ" % (title, shape, ran, same, len(diff)), flush=True)
             for n, g in diff[:8]: print("     DIFF", n[:170], "| (got, wanted)", str(g)[:260], flush=True)
+    dropped = {}
+    for title, cases in sets():
+        for name, rows, ask, want in cases:
+            r2, n = shape_Nbang(list(rows))
+            if n and ask(r2) != want: dropped.setdefault(title, []).append(name)
+    print("N!: the policy word dropped from the acts the model reads by it: %d cases differ (findings, ROW_SHAPE.md)" % sum(len(v) for v in dropped.values()))
+    for t, v in dropped.items():
+        for n in v: print("     DIFF(finding)", t, "|", n[:150])
+    if not dropped: print("     ERROR N! no longer differs: the model reads these acts by their shape now; take them off WORD_READ"); nd += 1
     report = coverage_report("--list" in sys.argv)
     nd += report
     print("RESULT: %s: %d rewritten cases, %d differ, %d problems of coverage, %.0f s" % ("ok" if not nd else "%d problems" % nd, total, nd - report, report, time.time() - t0))
