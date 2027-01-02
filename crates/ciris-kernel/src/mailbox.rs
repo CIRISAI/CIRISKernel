@@ -127,7 +127,7 @@ impl Refusal {
             Refusal::NotServeSeat => "not_serve_seat",
             Refusal::SeatOwnerUnannounced => "serve_seat_owner_unannounced",
             Refusal::NotMemberOwnedAlwaysOn => "not_member_owned_always_on",
-            Refusal::NotPlaced => "not_placed",
+            Refusal::NotPlaced => "mailbox_node_not_placed",
             Refusal::StrangerScopedBody => "stranger_scoped_body",
             Refusal::DirectLinkStands => "direct_link_stands",
         }

@@ -78,8 +78,8 @@ def may_hold(w, node, scope):
     if "room_unplaced_holds" in MUT: return ("hold", False)
     mine = w["placed"].get((room, node), "no")
     if mine == "waits":
-        return ("no", "not_placed") if "wait_read_as_no" in MUT else ("wait", "room_consent_not_held")
-    if mine != "yes": return ("no", "not_placed")
+        return ("no", "mailbox_node_not_placed") if "wait_read_as_no" in MUT else ("wait", "room_consent_not_held")
+    if mine != "yes": return ("no", "mailbox_node_not_placed")
     named = chosen if "waiting_ignored" in MUT else chosen | waiting
     if len(named) > 2 and "more_than_two_holds" not in MUT: return ("wait", "room_chose_more_than_two")
     return ("hold", False)

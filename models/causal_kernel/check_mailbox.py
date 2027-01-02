@@ -80,8 +80,8 @@ HOLD = [
     ("room: a server with no occurrence row is `server`, and holds when placed", base(placed=P("r1", "nc")), "nc", R1, H),
     ("room: two nodes named by the room both hold (the first)", base(placed=P("r1", "h1", "h3")), "h1", R1, H),
     ("room: two nodes named by the room both hold (the second)", base(placed=P("r1", "h1", "h3")), "h3", R1, H),
-    ("room: a member's server the room's consent does not name is refused", base(placed=P("r1", "h1")), "h2", R1, N("not_placed")),
-    ("room: a member's server with no placement at all is refused", base(), "h1", R1, N("not_placed")),
+    ("room: a member's server the room's consent does not name is refused", base(placed=P("r1", "h1")), "h2", R1, N("mailbox_node_not_placed")),
+    ("room: a member's server with no placement at all is refused", base(), "h1", R1, N("mailbox_node_not_placed")),
     ("room: a laptop of a member is not always-on, though placed", base(placed=P("r1", "h1", "lap")), "lap", R1, N("not_member_owned_always_on")),
     ("room: an agent is in neither class and is not always-on", base(placed=P("r1", "h1", "ag")), "ag", R1, N("not_member_owned_always_on")),
     ("room: an always-on node owned by a person outside the room is refused", base(placed=P("r1", "h1", "x1")), "x1", R1, N("not_member_owned_always_on")),
@@ -145,7 +145,7 @@ HAND = [
     ("a scoped body to a seat: hand (as last resort a serve seat carries it)", base(), "seat", "s1", R2, "scoped_body", False, ("hand", True)),
     ("a scoped body to a stranger that would hold is refused", base(), "stranger", "s1", R2, "scoped_body", False, N("stranger_scoped_body")),
     ("a scoped body to a room's placed node through a shared room: hand", base(placed=P("r1", "h1")), "shared_room", "h1", R1, "scoped_body", False, ("hand", False)),
-    ("a scoped body to a node that may not hold: the refusal of the hold", base(), "contact", "h1", R1, "scoped_body", False, N("not_placed")),
+    ("a scoped body to a node that may not hold: the refusal of the hold", base(), "contact", "h1", R1, "scoped_body", False, N("mailbox_node_not_placed")),
     ("a scoped body to a node whose consent is not held: a wait", base(placed=P("r1", waits=("h1",))), "shared_room", "h1", R1, "scoped_body", False, WAIT("room_consent_not_held")),
     ("a scoped body while a direct link stands: none", base(placed=P("r1", "h1")), "shared_room", "h1", R1, "scoped_body", True, N("direct_link_stands")),
     ("a sealed ask while a direct link stands is not a scoped body: handed", base(), "seat", "s1", FED, "invitation", True, ("hand", False)),
@@ -156,7 +156,7 @@ FWD = [
     ("who a sender hands a federation ask to: the seats that serve", base(), [("s1", "seat"), ("s2", "seat"), ("ps", "seat"), ("h1", "contact")], FED, "invitation", False,
      {"s1": ("hand", False), "s2": N("serve_seat_owner_unannounced"), "ps": N("phone"), "h1": N("not_serve_seat")}),
     ("who a sender hands a room's body to: the named nodes, not a stranger", base(placed=P("r1", "h1", "h3")), [("h1", "shared_room"), ("h3", "stranger"), ("h2", "contact")], R1,
-     "scoped_body", False, {"h1": ("hand", False), "h3": N("stranger_scoped_body"), "h2": N("not_placed")}),
+     "scoped_body", False, {"h1": ("hand", False), "h3": N("stranger_scoped_body"), "h2": N("mailbox_node_not_placed")}),
     ("a room with no always-on member: a seat", base(), [("s1", "seat"), ("h1", "contact")], R2, "scoped_body", False, {"s1": ("hand", True), "h1": N("not_serve_seat")}),
     ("a room's body while a direct link stands: handed to none", base(placed=P("r1", "h1", "h3")), [("h1", "shared_room"), ("h3", "contact")], R1, "scoped_body", True,
      {"h1": N("direct_link_stands"), "h3": N("direct_link_stands")}),
@@ -177,7 +177,7 @@ def orders():
             w = base(placed=P("r3", *held))
             for node in ORDER_NODES:
                 # written from the page, not from the model: a node named holds where at most two are named; with three named each waits; one not named is refused
-                if node not in held: want = N("not_placed")
+                if node not in held: want = N("mailbox_node_not_placed")
                 elif len(held) > 2: want = WAIT("room_chose_more_than_two")
                 else: want = H
                 got = MB.may_hold(w, node, R3)
