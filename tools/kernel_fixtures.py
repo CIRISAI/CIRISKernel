@@ -1531,7 +1531,7 @@ def agent_keys_cases():
     import check_agent_keys_rooms as AKR
     import check_agent_owner_row as AOR
     out = {"source": "models/causal_kernel/check_agent_keys_seat.py, check_agent_keys_rooms.py and check_agent_owner_row.py",
-           "flat": AKS.fixture(with_refs)["cases"], "rooms": AKR.fixture(with_refs)["cases"], "owner_rows": AOR.fixture(with_refs)["cases"]}
+           "flat": AKS.fixture(with_refs)["cases"], "rooms": AKR.fixture(with_refs)["cases"], "owner_rows": AOR.fixture(with_refs)["cases"], "owner_nodes": AOR.NODES}
     out.update(seat_law_json())
     return out
 

@@ -17,6 +17,8 @@ What changes to compile:
 | `owed::Facts` | three fields: `nodes`, `contacts`, `bindings_held`; `owed::Owed` a part `bindings` |
 | `mls::CommitRow::key_package_vouch` | a new method; the default states none, so a KeyPackage with none is not fresh |
 
+An agent's rows under a former owner (G7): no change of signature. `check_agent_owner_row.py` now also asks which nodes get the row (`audience::receives` over the audience: the former owner's nodes, never the new owner's, the agent's own only while its binding stands); `AGENT_KEYS.md` part 4; a guard that `seat::agent_owner_at_row` is the one reading of an agent row's owner.
+
 The Constitution's answers of 2027-01-02 on the key plane, the mailbox, the relays, epoch keys, what a person owes and the door (CIRISKernel#240):
 
 - **K2.** The key plane is the key record, the occurrence and the revocation; an owner-binding and `identity:canonical_binding` are off it.

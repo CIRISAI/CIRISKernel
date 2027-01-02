@@ -162,6 +162,20 @@ def consent_problems():
     return out
 
 
+def former_owner_problems():
+    """Whose an agent's row is (its owner at the row, and whether that binding has ended) is read by ONE function, `seat.agent_owner_at_row` (AGENT_KEYS.md part 4): the audience
+    reads the row's stated fact `agent_owner` and asks no seat reading of its own, and no other function of the model defines the owner of an agent's row."""
+    out = []
+    aud = open(os.path.join(HERE, "audience.py")).read()
+    for bad in ("agent_keys_at_row", "agent_counts", "agent_owner_at_row("):
+        if bad in aud: out.append("audience.py reads whose an agent's row is itself (%s): it reads the row's stated `agent_owner`" % bad)
+    import glob
+    defs = [os.path.basename(f) for f in sorted(glob.glob(os.path.join(HERE, "[a-z]*.py"))) if not os.path.basename(f).startswith("check_")
+            and any(isinstance(n, ast.FunctionDef) and n.name == "agent_owner_at_row" for n in ast.walk(ast.parse(open(f).read())))]
+    if defs != ["seat.py"]: out.append("agent_owner_at_row is defined in %s, not in seat.py alone" % (defs,))
+    return out
+
+
 # the functions that read an election over a set of rows, each of which reads it over `taken(rows)`
 ELECTION_READERS = ("election_now", "election_id", "acceptance_view", "_valid_acceptance", "no_duty_holder")
 
@@ -229,7 +243,7 @@ def parts_problems():
 
 
 def main():
-    bad, seen, n = consent_problems() + election_reads(os.path.join(HERE, "seat.py")) + parts_problems(), set(), 0
+    bad, seen, n = consent_problems() + former_owner_problems() + election_reads(os.path.join(HERE, "seat.py")) + parts_problems(), set(), 0
     used = set()
     for f in FILES:
         p = os.path.join(HERE, f)

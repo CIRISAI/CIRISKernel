@@ -266,6 +266,17 @@ fn an_agents_row_is_placed_in_its_owners_self() {
                 bad += 1;
                 eprintln!("{name}: audience {aud:?}, model {want_aud:?}");
             }
+            // which nodes still get the row: `audience::receives`, the one reading, over each node and its live owner (AGENT_KEYS.md part 4)
+            let audience = Audience::Keys(aud.clone());
+            for (node, want) in case.at("nodes").obj() {
+                let owner = fx.at("owner_nodes").at(node).s().to_string();
+                let got = ciris_kernel::audience::receives(&audience, &node.to_string(), &persons, Some(&owner));
+                cases += 1;
+                if got != want.b() {
+                    bad += 1;
+                    eprintln!("{name}: node {node} gets it: {got}, model {}", want.b());
+                }
+            }
         }
     }
     report("an agent's row and its owner's self (check_agent_owner_row.py)", cases, bad);

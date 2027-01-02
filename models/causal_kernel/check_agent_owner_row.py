@@ -68,6 +68,29 @@ CASES = [
 ]
 
 
+# Which nodes the row still reaches (AGENT_KEYS.md part 4): `audience.receives` over the audience above, the one reading of whether a node gets a row. The nodes: the former
+# owner's (`nf`, live owner `o`), the new owner's (`nn`, live owner `n`), and the agent's own (`na`, live owner `a`). One want per case, in the order of CASES.
+NODES = {"nf": "o", "nn": "n", "na": "a"}
+NODE_WANT = [
+    {"nf": True, "nn": False, "na": True},      # the standing binding: the owner's nodes and the agent's
+    {"nf": False, "nn": False, "na": True},     # no binding: the signer's own
+    {"nf": True, "nn": False, "na": False},     # the end held beside the row: the agent's node no longer gets it
+    {"nf": True, "nn": False, "na": False},
+    {"nf": False, "nn": False, "na": True},
+    {"nf": True, "nn": False, "na": False},     # a new owner binds after the end: the new owner's nodes never get the former owner's row
+    {"nf": True, "nn": False, "na": False},     # an added key's row: the agent's first key's node is not the row's signer
+    {"nf": False, "nn": False, "na": False},
+    {"nf": False, "nn": False, "na": True},
+    {"nf": False, "nn": False, "na": True},
+    {"nf": False, "nn": False, "na": False},
+]
+assert len(NODE_WANT) == len(CASES)
+
+
+def reaches(aud, node):
+    return AU.receives(aud, node, PERSON, NODES[node])
+
+
 def problems():
     bad = []
     for name, rows, want_owner, want_aud in CASES:
@@ -75,6 +98,9 @@ def problems():
             ao, aud = asked(order)
             if ao != want_owner: bad.append((name, "owner", ao, want_owner))
             if aud != frozenset(want_aud): bad.append((name, "audience", aud, frozenset(want_aud)))
+            if isinstance(aud, frozenset):
+                for node, w in NODE_WANT[[c[0] for c in CASES].index(name)].items():
+                    if reaches(aud, node) != w: bad.append((name, "node " + node, reaches(aud, node), w))
     return bad
 
 
@@ -88,8 +114,8 @@ def fixture(with_refs):
         P = CS.seat_rows(rows)
         refs = {}
         out.append({"name": name, "rows": CS.stated(with_refs(P, refs)), "refs": refs, "ask": "x", "owner": list(want_owner) if want_owner else None,
-                    "audience": sorted(want_aud)})
-    return {"source": "models/causal_kernel/check_agent_owner_row.py", "cases": out}
+                    "audience": sorted(want_aud), "nodes": NODE_WANT[len(out)]})
+    return {"source": "models/causal_kernel/check_agent_owner_row.py", "node_owners": NODES, "cases": out}
 
 
 def main():

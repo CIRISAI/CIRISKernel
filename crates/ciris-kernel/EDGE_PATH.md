@@ -847,4 +847,6 @@ Each question of section 1 was searched again by its nouns across all parts at `
 
 ### 6. Built since this section was written
 
+G7 (A12, E19, F50, F51) has kernel answers: `seat::agent_keys_at_row`, `agent_counts` (F50), `seat::statement_voice_at` over the same reading (E19's agent further key), and `seat::agent_owner_at_row` with `audience::place` and `audience::receives` (A12, F51: `models/causal_kernel/AGENT_KEYS.md` parts 3 and 4). Two questions are left, word for word on that page (what an agent's node does with a copy it holds under a former owner; whether a record is carried in the new owner's `self`).
+
 G6 (E03, E15) and G10 (E11, E12, E13) have kernel answers on this branch: `erasure::offered_again` (`models/causal_kernel/OFFERED_AGAIN.md`) and `signers::{location_door, score_door, ownership_door}` (`models/causal_kernel/ROW_SHAPE.md`). Their rows in the table above read K and owed: no host asks them yet. The counts in section 1 are those of the first writing. Neither has been built with cargo.

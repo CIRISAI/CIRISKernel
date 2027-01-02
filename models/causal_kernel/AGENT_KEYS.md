@@ -200,3 +200,29 @@ whether the reader holds an end of that binding. Two owners' bindings standing t
 none), and `audience.place` reads it for a row placed at `self`: the audience is the owner's keys and its person's, and the agent's key (and the keys the row names) while the binding has not
 ended; never a later owner's. With no owner stated nothing changes. Checked by `check_agent_owner_row.py` (11 cases, each in 3 orders, 6 planted breaks). The audience names keys, as it does for any row placed at `self`: the owner's key and its person's live keys. Which nodes those keys' rows go to is not a second reading here: it is `audience.receives`
 (a node receives where some key of the audience has it in its owner's self), as for every other row. So nothing is asked of the Constitution on it.
+
+## Part 4: which nodes an agent's row still reaches (EDGE_PATH.md G7: A12, F51)
+
+The lines of Edge's path on an agent's rows under a former owner ask three things of a node: which rows still read as the agent's, which a node still hands, and which a node holds and does not
+serve. The first is part 3 (`seat.agent_owner_at_row`, whose row it is and whether its binding has ended) over `agent_keys_at_row` (E19, F50: the keys that count as the agent at the row; a statement of an
+added key is read by `statement_voice` over the same `_rep`). The second and third are the row's audience read by a node, and that is `audience.receives`, the one reading of whether a node gets a row:
+some key of the row's audience is the node, a key of its person, its live owner, or a key of the owner's person. No second function is written; the cases below only ask it.
+
+The rule, for a row an agent signed under an owner's binding that has since ended, and a new owner's binding that stands now:
+- the former owner's nodes get it (the audience has the owner's key and its person's keys);
+- the new owner's nodes never get it (the new owner is outside the former owner's `self`, CC 1.13.3.4, as part 3 quotes it);
+- the agent's own node gets it while the binding stands (the agent's key is in the audience) and stops getting it once the binding's end is held: the agent's key is not among those the row is for.
+- With no binding in the row's past the row is the signer's own, as before.
+
+Checked by `check_agent_owner_row.py` (the same 11 cases, each now also asked of three nodes: the former owner's, the new owner's and the agent's own) and by `tests/agent_keys.rs`
+(`audience::receives` over the same audience). **Cases whose answer changed:** none; the node answers are new.
+
+**Built before this part, and now marked so in `EDGE_PATH.md`:** A12 and F51's "is this row the current owner's" (part 3: it is the former owner's, never the new owner's), F50 (`seat::agent_keys_at_row`, `agent_counts`), E19's agent
+further key (`seat::statement_voice_at` over `_rep`). **Guard:** `check_one_reading.py` and `tests/one_reading.rs` (`an_agents_row_has_one_reading_of_its_owner`): the audience reads the row's stated
+`agent_owner` and no function but `agent_owner_at_row` defines it.
+
+**Differs from Persist (F51):** Persist serves an agent's rows under an earlier owner at `self` to nobody; part 3 places them in the former owner's `self`, so the former owner's nodes get them.
+
+**Questions left, word for word** (the text does not decide them; the kernel concludes nothing on either):
+1. "CC 1.13.3.4 says an owned agent discloses its owner's `self` content to no one outside that `self`, whatever the owner has done. When the agent's owner changes, does the agent's own node keep the rows it wrote under the former owner and stop serving them, or drop them?" Candidates: (a) keeps and does not serve, (b) drops. As built the kernel says only who the row is for; what a node does with a copy it holds is the host's.
+2. "CC 6.1.5.3 and CC 3.3.6 say an ended agent begins again under a new first key, and what it kept is its owner's `self` content, which the owner gives to the new agent. Is a durable record of the agent written under the former owner carried in the new owner's `self` only by a row of the former owner's that gives it, or by no row at all?" Candidates: (a) only by a row of the former owner that gives it, (b) never. Which places hold the versions of a record (F51) is storage and is not asked here.
