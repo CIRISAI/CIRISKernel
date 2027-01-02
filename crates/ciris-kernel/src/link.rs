@@ -576,10 +576,7 @@ pub fn admission_set<I: Ord + Clone, K: Ord + Clone>(f: &SetFacts<'_, I, K>) -> 
     let mut order = Vec::new();
     let mut left = gathered;
     while !left.is_empty() {
-        let free = left
-            .iter()
-            .find(|(x, deps)| deps.iter().all(|d| !left.contains_key(d)) && (*x != f.route || left.len() == 1))
-            .map(|(x, _)| x.clone());
+        let free = left.iter().find(|(_, deps)| deps.iter().all(|d| !left.contains_key(d))).map(|(x, _)| x.clone());
         let Some(x) = free else {
             return Admission::Cyclic(left.keys().next().cloned().unwrap_or_else(|| f.route.clone()));
         };

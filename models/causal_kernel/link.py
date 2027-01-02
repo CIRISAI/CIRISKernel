@@ -214,7 +214,7 @@ def admission_set(f):
     """D22-D26. `f`: route (id), rows ({id: {names, signers}}: the rows held), records ({key: [ids of the key's records]}), held ([ids]: the receiver
     holds them). ["set", order, lacks] (lacks: ["row", id] or ["record", key], sorted) or ["cyclic", id].
     MUTATIONS records_unread: the signers' records are not gathered; names_unread; held_followed: what the receiver holds is followed and kept;
-    route_first: the route goes first; ties_by_arrival: free rows go in the order given;
+    ties_by_arrival: free rows go in the order given;
     lack_dropped: a row or record not held is not named; self_record_cycle: a record depends on itself."""
     rows, recs, held = f["rows"], f["records"], set(f["held"])
     route = f["route"]
@@ -244,9 +244,7 @@ def admission_set(f):
         stack += [d for d in deps if not (d in held and "held_followed" not in MUT)]
     order, left = [], dict(gathered)
     while left:
-        free = [x for x in left if all(d not in left for d in left[x]) and (x != route or len(left) == 1)]
-        if "route_first" in MUT and route in left and all(d not in left for d in left[route]):
-            free = [route]
+        free = [x for x in left if all(d not in left for d in left[x])]
         if not free:
             return ["cyclic", min(left)]
         x = free[0] if "ties_by_arrival" in MUT else min(free)

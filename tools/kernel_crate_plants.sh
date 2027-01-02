@@ -4108,7 +4108,7 @@ plant "link: a node code has an owner step (owner_step_always)" src/link.rs '   
 '
 plant "link: the owner's key is not read (owner_record_of_unread)" src/link.rs '&r.of != identity || &r.signer != identity) {' '&r.signer != identity) {'
 plant "link: the owner's key record's signer is not read (owner_record_signer_unread)" src/link.rs '&r.of != identity || &r.signer != identity) {' '&r.of != identity) {'
-plant "link: a voice that is no owner binding passes (voice_kind_unread)" src/link.rs '|b: &VoiceFact<K>| b.binding && &b.subject == node' '|b: &VoiceFact<K>| &b.subject == node'
+plant "link: a voice that is no owner binding passes (voice_kind_unread)" src/link.rs 'b.binding && &b.subject == node &&' '&b.subject == node &&'
 plant "link: a binding of another node passes (voice_subject_unread)" src/link.rs '&b.subject == node && &b.author == identity' '&b.author == identity'
 plant "link: a binding by another author passes (voice_author_unread)" src/link.rs '&b.author == identity && (&b.signer' '(&b.signer'
 plant "link: a voice signed by a third key passes (voice_signer_unread)" src/link.rs '&b.author == identity && (&b.signer == identity || &b.signer == node)' '&b.author == identity'
@@ -4118,11 +4118,7 @@ plant "link: the owner's rows not yet held are refused (owner_wait_refuses)" src
 plant "link: the signers' records are not gathered (records_unread)" src/link.rs '        for k in &r.signers {' '        for k in &r.signers[..0] {'
 plant "link: the rows a row names are not gathered (names_unread)" src/link.rs '        let mut deps = r.names.clone();' '        let mut deps = Vec::new();'
 plant "link: what the receiver holds is followed and kept (held_followed)" src/link.rs '        if !seen.insert(x.clone()) || f.held.contains(&x) {' '        if !seen.insert(x.clone()) {'
-plant "link: the route row is not last (route_not_last)" src/link.rs '(*x != f.route || left.len() == 1)' 'true'
-plant "link: free rows go by greatest id (ties_reversed)" src/link.rs '            .iter()
-            .find(|(x, deps)|' '            .iter()
-            .rev()
-            .find(|(x, deps)|'
+plant "link: free rows go by greatest id (ties_reversed)" src/link.rs 'left.iter().find(|(_, deps)|' 'left.iter().rev().find(|(_, deps)|'
 plant "link: a row not held is not named (row_lack_dropped)" src/link.rs '            lacks.insert(Lack::Row(x));' '            drop(x);'
 plant "link: a key with no record is not named (record_lack_dropped)" src/link.rs '                lacks.insert(Lack::Record(k.clone()));' '                let _ = k;'
 plant "link: a key record waits on its own key's records (self_record_cycle)" src/link.rs '            if recs.contains(&x) {
