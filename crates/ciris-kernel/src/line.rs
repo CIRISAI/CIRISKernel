@@ -44,6 +44,14 @@ pub trait LineSpec<R: Row> {
         let _ = r;
         false
     }
+    /// A counted act read on the heads the reader does not hold void, where not every counted act among its heads counts for the reader:
+    /// an election's acceptance (CC 2.7.8: "A head the reader holds void is no counted version there, so the count is over the rest").
+    /// `void`: the counted acts on the object in the past of `r` that do not count for the reader. `Some(stands)` for a row read so,
+    /// `None` for every other row, which is then void with its head. By default `None`.
+    fn on_rest(&self, c: &Concluded<'_, R>, r: usize, void: &BTreeSet<usize>) -> Option<bool> {
+        let _ = (c, r, void);
+        None
+    }
     /// Whether counted act `r` is behind acknowledged act `m` by the STRICT line: every head `r` names strictly in the
     /// past of `m` itself, so a sibling of `m` at its own head is behind it too. By default none (the line leaves a
     /// sibling alone, `older` over `m`'s own heads); a person's device list and a voice's list of room keys read it
@@ -269,8 +277,14 @@ pub(crate) fn settle_except_p<R: Row, L: LineSpec<R>>(
     let mut out: BTreeSet<usize> = BTreeSet::new();
     let mut out_ids: BTreeSet<&R::Id> = BTreeSet::new();
     for &r in &live {
-        let built_ok = spec.own_heads_only(c.g.row(r))
+        let mut built_ok = spec.own_heads_only(c.g.row(r))
             || heads(r).iter().filter(|h| line.contains(h)).all(|h| out_ids.contains(h));
+        if !built_ok {
+            // the line decides which heads count, never whether an election's acceptance does: it is read on the rest
+            let void: BTreeSet<usize> =
+                live.iter().copied().filter(|&x| !out.contains(&x) && c.g.in_past(x, r)).collect();
+            built_ok = spec.on_rest(c, r, &void).unwrap_or(false);
+        }
         if mine.contains(&r) || (built_ok && !mine.iter().any(|&m| behind(r, m))) {
             out.insert(r);
             out_ids.insert(c.g.row(r).id());

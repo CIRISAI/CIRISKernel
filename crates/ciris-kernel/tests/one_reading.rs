@@ -387,3 +387,34 @@ fn a_hand_made_rule_of_parents_is_found() {
     assert_eq!(parent_reads("src/window.rs", lone).len(), 1);
     assert_eq!(parent_reads("src/x.rs", caller).len(), 1);
 }
+
+/// What `acceptance_on_rest` does itself beside asking the acceptance's own rule: the names of the counting it would do by hand.
+fn rest_reads(text: &str) -> Vec<String> {
+    let Some(at) = text.find("fn acceptance_on_rest") else {
+        return vec!["no function acceptance_on_rest".to_string()];
+    };
+    let rest = &text[at..];
+    let body = &rest[..rest.find("\n}\n").unwrap_or(rest.len())];
+    let mut out = Vec::new();
+    if !body.contains("election_counts(") {
+        out.push("it does not ask `election_counts`".to_string());
+    }
+    for own in ["election_rows(", "election_folded(", "acceptance_view", "members_at", "ranked", "runoff"] {
+        if body.contains(own) {
+            out.push(format!("it reads `{own}` itself"));
+        }
+    }
+    out
+}
+
+/// **An acceptance on a reader's line is read by the acceptance's own rule** (`ELECTION.md`): `seat::acceptance_on_rest` leaves the reader's void
+/// changes out and asks `CutSpec::election_counts`; it counts nothing itself.
+#[test]
+fn an_acceptance_on_the_rest_is_read_by_its_own_rule() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let problems = rest_reads(&std::fs::read_to_string(root.join("seat.rs")).unwrap());
+    assert!(problems.is_empty(), "{problems:?}");
+    // the guard itself: a reading that counts by hand is found
+    let by_hand = "pub fn acceptance_on_rest() -> Option<bool> {\n    let er = cx.election_rows(a, p);\n    Some(ranked(er) == me)\n}\n";
+    assert_eq!(rest_reads(by_hand).len(), 3);
+}

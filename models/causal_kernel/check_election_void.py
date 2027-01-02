@@ -194,6 +194,37 @@ def line_problems(plant=None):
     return out
 
 
+def six_world(name):
+    """One of the six rooms, every person voting C, with the acceptance built from the answer."""
+    rows = dict(worlds())[name]
+    d = ST.election_now(concluded(rows), OBJ)[1]
+    votes = [ballot("b" + k, k, "C", of=d["id"], names=tuple(r["id"] for r in rows if r["id"].startswith("l"))) for k in sorted(d["electorate"])]
+    d = ST.election_now(concluded(rows + votes), OBJ)[1]
+    return concluded(rows + votes + [CN.built(d, d["winner"])])
+
+
+def fixture(with_refs):
+    """For the crate (tests/election_now.rs): the line cases and the six rooms, each with who holds the duty for each reader asked, and the function's
+    own cases (the acceptance, the changes stated void, the answer)."""
+    readers, fn = [], []
+    with FX.flags(early="on"):
+        made = {}
+        def add(name, S2, rds):
+            refs = {}
+            readers.append({"name": name, "rows": with_refs(S2.rows, refs), "refs": refs, "c": [bool(S2.C.get(r["id"])) for r in S2.rows],
+                            "readers": [[rd, sorted(holder(S2, rd))] for rd in rds]})
+            return readers[-1]
+        for votes_for in sorted({v for _n, v, _r, _w in LINE_CASES}):
+            S2, a = line_world(votes_for)
+            made[votes_for] = add("the worked room, the ballots of A to F: " + votes_for, S2, [None] + list("ABCDEF"))
+            voids = {"CCCCCC": [(), ("k2",), ("k1", "k3"), ("k2", "k3"), ("k1", "k2", "k3")], "BBCCBF": [(), ("k2",)]}.get(votes_for, [()])
+            made[votes_for]["on_rest"] = [[a["id"], list(v), ST.acceptance_on_rest(S2, a, frozenset(v))] for v in voids] + [["k1", [], None]]
+        for name in SIX:
+            S2 = six_world(name)
+            add("one of the six rooms of 0.22.2: " + name, S2, [None] + sorted({r["signer"] for r in S2.rows if r["kind"] in ("ack", "ballot", "offer", "withdraw")}))
+    return {"about": "read under seat.json's law", "lock": "text", "early_close": "on", "cases": readers}
+
+
 LINE_PLANTS = ("acceptance_any_void_head", "acceptance_rest_every_head", "acceptance_rest_unasked", "acceptance_all_void_seats")
 
 

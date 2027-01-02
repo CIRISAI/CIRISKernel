@@ -5,7 +5,7 @@
 use crate::common;
 use ciris_kernel::graph::Graph;
 use ciris_kernel::layers::Concluded;
-use ciris_kernel::seat::{election_now, NoElection, Obj};
+use ciris_kernel::seat::{acceptance_on_rest, election_now, NoElection, Obj, Seats};
 use common::{early_of, fixture, lock_of, report, rows_with_refs, seat_law, DictCut, J};
 use std::collections::BTreeMap;
 
@@ -81,4 +81,58 @@ fn the_election_as_it_stands() {
     assert!(void_cases >= 30, "{void_cases} readings of the worlds with a void change");
     assert_eq!(bad, 0);
     assert!(cases >= 600 && open >= 300 && won >= 200, "{cases} readings, {open} open, {won} with a winner");
+}
+
+/// An acceptance on a reader's line (`ELECTION.md` "An acceptance on a reader's line"; `check_election_void.py`, fixture `election_line.json`): the
+/// line decides which heads count, never whether the acceptance does. Who holds the duty for each reader, and `seat::acceptance_on_rest` with the
+/// changes a reader holds void stated.
+#[test]
+fn an_acceptance_on_a_readers_line() {
+    let fx = fixture("election_line.json");
+    let law = seat_law(&fx);
+    let room = Obj::Row("g".to_string());
+    let (mut cases, mut bad) = (0usize, 0usize);
+    for case in fx.at("cases").arr() {
+        let name = case.at("name").s();
+        let refs: BTreeMap<String, String> =
+            case.at("refs").obj().iter().map(|(k, v)| (k.clone(), v.s().to_string())).collect();
+        for reversed in [false, true] {
+            let mut rows = rows_with_refs(case.at("rows").arr(), &refs);
+            let mut flags: Vec<bool> = case.at("c").arr().iter().map(|x| x.b()).collect();
+            if reversed {
+                rows.reverse();
+                flags.reverse();
+            }
+            let c = Concluded::with(Graph::new(rows.iter()), Some(flags));
+            for r in case.at("readers").arr() {
+                let reader = r.arr()[0].opt_s();
+                let got: Vec<String> = Seats::new(&c, &law, &DictCut, reader.as_ref())
+                    .holders("moderate", &room, None)
+                    .into_iter()
+                    .collect();
+                cases += 1;
+                if got != r.arr()[1].strs() {
+                    bad += 1;
+                    eprintln!(
+                        "  {name}: for reader {reader:?} the holders are {got:?}, the model's {:?}",
+                        r.arr()[1].strs()
+                    );
+                }
+            }
+            for f in case.get("on_rest").map(|x| x.arr()).unwrap_or(&[]) {
+                let a = c.g.idx(&f.arr()[0].s().to_string()).expect("the row asked is held");
+                let void = f.arr()[1].strs().iter().filter_map(|i| c.g.idx(i)).collect();
+                let want = if f.arr()[2].is_null() { None } else { Some(f.arr()[2].b()) };
+                let got = acceptance_on_rest(&c, &law, &DictCut, a, &void);
+                cases += 1;
+                if got != want {
+                    bad += 1;
+                    eprintln!("  {name}: on the rest without {:?}: {got:?}, the model's {want:?}", f.arr()[1].strs());
+                }
+            }
+        }
+    }
+    report("an acceptance on a reader's line (check_election_void.py)", cases, bad);
+    assert_eq!(bad, 0);
+    assert!(cases >= 100, "{cases} readings");
 }

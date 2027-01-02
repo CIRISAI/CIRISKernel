@@ -119,6 +119,14 @@ def election_reads(path):
                 isinstance(c, ast.Call) and getattr(c.func, "id", None) == "seats_of" and any(isinstance(a, ast.Call) and getattr(a.func, "id", None) == "taken" for a in c.args))
                    for c in ast.walk(fn)):
             bad.append("seat.py: %s reads an election's rows and does not ask `taken`" % name)
+    # an acceptance on a reader's line (ELECTION.md): the reading on the rest asks the acceptance's own rule and counts nothing itself
+    rest = fns.get("acceptance_on_rest")
+    if rest is None: bad.append("%s: no function acceptance_on_rest" % os.path.basename(path))
+    else:
+        called = {getattr(c.func, "id", None) for c in ast.walk(rest) if isinstance(c, ast.Call)}
+        if "election_count" not in called: bad.append("seat.py: acceptance_on_rest does not ask election_count")
+        for own in sorted(called & {"election_rows", "election_folded", "members_at", "RANKED", "RUNOFF", "acceptance_view"}):
+            bad.append("seat.py: acceptance_on_rest calls %s: the count on the rest is election_count's" % own)
     now = fns.get("election_now")
     if now is not None:
         taken_args = {id(x) for c in ast.walk(now) if isinstance(c, ast.Call) and getattr(c.func, "id", None) == "taken" for x in ast.walk(c)}

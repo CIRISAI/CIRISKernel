@@ -282,3 +282,4 @@ a duty seat that names a person's device (check_duty_seat_device.py)
 what a producer writes for a key (check_duty_seat_device.py)
 the five namings, and whether a row is kept (check_held_answer.py)
 kept_of against the crate's own store, generated worlds in every order asked
+an acceptance on a reader's line (check_election_void.py)

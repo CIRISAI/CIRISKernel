@@ -412,10 +412,15 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
         ai: usize,
         p: &[usize],
     ) -> Result<AcceptView<R::Id, R::Key>, ViewStop> {
+        // the heads it is read on: those it names that are among the rows read. A reader that holds one of them void reads the acceptance
+        // without it (the caller leaves the reader's void rows out: `acceptance_on_rest`, the standing), "and the roster is read on the
+        // rest" (CC 4.5.13). A head void by its own past is every reader's: it is among the rows read, and the roster over it is nobody's.
+        let a = self.row(ai);
+        let heads: Vec<R::Id> =
+            a.head().iter().filter(|h| self.c.g.idx(h).is_some_and(|i| p.binary_search(&i).is_ok())).cloned().collect();
         // the acceptance's own past less the changes void by it (`taken`)
         let taken = self.taken(p);
         let p = taken.as_slice();
-        let a = self.row(ai);
         let (Some(obj), Some(e)) = (a.obj(), a.election_id()) else { return Err(ViewStop::NoId) };
         if a.to().len() != 1 || self.community(p, &obj).is_none() {
             return Err(ViewStop::Shape);
@@ -434,11 +439,10 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
         }) {
             return Err(ViewStop::StandingInPast);
         }
-        let heads = a.head();
         if heads.is_empty() {
             return Err(ViewStop::NoHead);
         }
-        let er = self.election_rows(ai, p, &obj, &e, heads);
+        let er = self.election_rows(ai, p, &obj, &e, &heads);
         let have: BTreeSet<&R::Id> = a.set().iter().collect();
         if have != er.expected.iter().collect() {
             return Err(ViewStop::Set);

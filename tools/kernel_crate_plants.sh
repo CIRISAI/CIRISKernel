@@ -49,13 +49,14 @@ mine() {  # true when the next plant in the list belongs to this shard
 near() {  # near <source file>: the test files that read it. They catch nearly every break planted in it, and run in seconds
   local t
   case "$1" in
-    src/seat.rs) echo seat worlds key_person key_kind founding founding_refusal public_door acts_person duty_seat_device node_claims links mls ;;
+    src/seat.rs) echo election_now seat worlds key_person key_kind founding founding_refusal public_door acts_person duty_seat_device node_claims links mls ;;
+    src/line.rs) echo election_now seat key_person causal closure held_view purge ;;
     src/seat/vote*) echo seat worlds vote_count vote_grace election_now ;;
     src/window.rs) echo held_answer seat window_person key_person family_lone_admit private_room ;;
     src/naming.rs) echo held_answer ;;
     src/mls.rs) echo mls node_claims seat ;;
     src/cut.rs) echo seat key_person causal closure held_view purge public_door ;;
-    src/graph.rs|src/derived.rs|src/line.rs|src/head.rs|src/layers.rs) echo seat key_person causal closure held_view purge ;;
+    src/graph.rs|src/derived.rs|src/head.rs|src/layers.rs) echo seat key_person causal closure held_view purge ;;
     src/standing.rs) echo manifest_ends manifest_rows ;;
     src/ops.rs|src/ranked.rs) echo lib_ops fast_paths ;;
     src/erasure_table.rs) echo erasure ;;
@@ -4768,6 +4769,18 @@ plant "kept_of: the bound is not read (bound_unread)" src/held.rs '        if re
 plant "kept_of: the greatest id lacking is named, not the least (first_lack)" src/held.rs 'if let Some(least) = lacking.into_iter().next() {' 'if let Some(least) = lacking.into_iter().next_back() {'
 plant "kept_of: a row in a ring of names is kept (ring_kept)" src/held.rs 'Some(i) if !kept.contains(row.id()) => KeptOf::Waits(i.clone()),' 'Some(i) if !kept.contains(row.id()) && kept.contains(i) => KeptOf::Waits(i.clone()),'
 plant "kept_of: every name is walked, not the parents only (every_name_walked)" src/held.rs 'let mut v: Vec<R::Id> = crate::parents(r).cloned().collect();' 'let mut v: Vec<R::Id> = r.names().to_vec();'
+
+# an election's acceptance on a reader's line (ELECTION.md; tests/election_now.rs, fixture election_line.json)
+plant "election line: an acceptance is set aside where any head it names is void for the reader (acceptance_any_void_head)" src/line.rs '            built_ok = spec.on_rest(c, r, &void).unwrap_or(false);' '            built_ok = spec.on_rest(c, r, &void).is_some_and(|_| false);'
+plant "election line: the roster is read on every head the acceptance names (acceptance_rest_every_head)" src/seat/vote/count.rs 'a.head().iter().filter(|h| self.c.g.idx(h).is_some_and(|i| p.binary_search(&i).is_ok())).cloned().collect();' 'a.head().to_vec();'
+plant "election line: the count on the heads left is not asked (acceptance_rest_unasked)" src/seat.rs '    Some(spec.election_counts(c, law, a, &p, &BTreeSet::new()))' '    Some(!p.is_empty() || spec.election_counts(c, law, a, &p, &BTreeSet::new()))'
+plant "election line: an acceptance whose every head is void stands (acceptance_all_void_seats)" src/seat.rs '    if !left {
+        return Some(false);
+    }
+    let p: Vec<usize> = c.cs()' '    if !left {
+        return Some(true);
+    }
+    let p: Vec<usize> = c.cs()'
 
 # The copy with no break passes the whole suite, or a catch by the whole suite means nothing. Asked once, after every break is taken out again, and
 # only where a break fell through to the whole suite; PLANTS_TREE_TESTED says the TREE was tested, never that the copy is whole.

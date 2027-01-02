@@ -4725,6 +4725,36 @@ impl<R: SeatRow, S: CutSpec<R>> LineSpec<R> for StrictSeatLine<'_, S, R::Id> {
     fn spares(&self, c: &Concluded<'_, R>, r: usize, m: usize) -> bool {
         line_spares(c, self.law, self.spec, r, m)
     }
+    fn on_rest(&self, c: &Concluded<'_, R>, r: usize, void: &BTreeSet<usize>) -> Option<bool> {
+        acceptance_on_rest(c, self.law, self.spec, r, void)
+    }
+}
+
+/// An election's acceptance `a` read on the heads a reader does not hold void (CC 2.7.8: "A head the reader holds void is no counted
+/// version there, so the count is over the rest"; the coming pin, CC 4.5.13: "A head of that roster that a reader holds void is no counted
+/// version for that reader, and the roster is read on the rest"): the line decides which heads count, never whether the acceptance does.
+/// `void`: the counted changes of the room the reader holds void. `Some(true)` where the acceptance's own rule
+/// ([`CutSpec::election_counts`], the one reading) holds over its own concluded past less those changes: the roster is the one at the
+/// heads left, a ballot of a person who is no member there counts for nothing, and the count over its set gives its signer with the
+/// floor met. `Some(false)` in the two cases that set it aside for the reader: every head it names is void, or the count on the heads
+/// left does not give its signer. `None` for a row that is no election's acceptance. The reference is `seat.acceptance_on_rest`.
+pub fn acceptance_on_rest<R: SeatRow, S: CutSpec<R>>(
+    c: &Concluded<'_, R>,
+    law: &SeatLaw,
+    spec: &S,
+    a: usize,
+    void: &BTreeSet<usize>,
+) -> Option<bool> {
+    let r = c.g.row(a);
+    if !is_election(law, r) || r.to().is_empty() {
+        return None;
+    }
+    let left = r.head().iter().any(|h| c.g.idx(h).is_none_or(|i| !void.contains(&i)));
+    if !left {
+        return Some(false);
+    }
+    let p: Vec<usize> = c.cs().iter().copied().filter(|&q| !void.contains(&q) && c.g.in_past(q, a)).collect();
+    Some(spec.election_counts(c, law, a, &p, &BTreeSet::new()))
 }
 
 /// Change `r` stands beside `m` by itself: at `m`'s own head (or at one of the heads `m` joins), its count met by two or more keys.

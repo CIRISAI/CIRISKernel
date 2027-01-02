@@ -355,6 +355,7 @@ GROUP_CHECKS = {
     "roster_change.json": ['check_roster_change'],
     "self_line.json": ['check_self_line'],
     "election_now.json": ['check_election_now'],
+    "election_line.json": ['check_election_void'],
     "epoch.json": ['check_epoch'],
     "room_keys.json": ['check_room_keys'],
 }
@@ -2715,6 +2716,8 @@ def main():
     # the election as it stands, for a member's node (0.16.2): check_election_now.py's worlds
     import check_election_now as CEN
     dump("election_now.json", under("election_now.json", lambda: CEN.fixture(with_refs)), out)
+    import check_election_void as CEV
+    dump("election_line.json", under("election_line.json", lambda: CEV.fixture(with_refs)), out)
     # a room's content epochs (0.5.2): check_epoch.py's cases
     import check_epoch as CEP
     dump("epoch.json", under("epoch.json", lambda: CEP.fixture()), out)
