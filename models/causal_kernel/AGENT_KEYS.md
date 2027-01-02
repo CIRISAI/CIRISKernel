@@ -192,5 +192,5 @@ copies it holds is not said beyond that sentence of CC 1, and the kernel conclud
 agent at the row, by `agent_keys_at_row`), `None` or `(owner, ended)`: the owner whose binding is in the row's own past and stands there (its withdrawal is not in that past), and
 whether the reader holds an end of that binding. Two owners' bindings standing there: none (CC 2.4.1.1 rule 5). The row states it as `agent_owner` (`AudienceRow::agent_owner`, default
 none), and `audience.place` reads it for a row placed at `self`: the audience is the owner's keys and its person's, and the agent's key (and the keys the row names) while the binding has not
-ended; never a later owner's. With no owner stated nothing changes. Checked by `check_agent_owner_row.py` (11 cases, each in 3 orders, 6 planted breaks). As built: the owner's self is the owner's keys
-and its person's live keys, without the nodes they own (`place` has no `nodes`); the question for the Constitution is whether the self of CC 1.13.3.4 here reaches those nodes.
+ended; never a later owner's. With no owner stated nothing changes. Checked by `check_agent_owner_row.py` (11 cases, each in 3 orders, 6 planted breaks). The audience names keys, as it does for any row placed at `self`: the owner's key and its person's live keys. Which nodes those keys' rows go to is not a second reading here: it is `audience.receives`
+(a node receives where some key of the audience has it in its owner's self), as for every other row. So nothing is asked of the Constitution on it.
