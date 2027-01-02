@@ -88,7 +88,12 @@ fn a_duty_seat_that_names_a_device_is_the_persons() {
             cases += 1;
             if got != case.at("want").b() {
                 bad += 1;
-                eprintln!("  {} [{}] (order {order}): crate {got}, model {}", case.at("name").s(), case.at("query").s(), case.at("want").b());
+                eprintln!(
+                    "  {} [{}] (order {order}): crate {got}, model {}",
+                    case.at("name").s(),
+                    case.at("query").s(),
+                    case.at("want").b()
+                );
             }
         }
     }

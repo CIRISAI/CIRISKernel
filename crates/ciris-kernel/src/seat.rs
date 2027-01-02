@@ -2736,8 +2736,9 @@ fn acts_by<R: SeatRow>(pers: &Persons<'_, R>, k: &R::Key, base: &BTreeSet<R::Key
         return false;
     }
     // a key that a seat of the base names is the seat's own only where the seat is its own name; a seat that names a further key of a person's list is that
-    // person's (CC 4.5.4), and the key acts there as one of the person's keys while it is live on the list (`seat.py` `acts_for`)
-    if base.contains(k) && pers.member(k) == *k {
+    // person's (CC 4.5.4), and the key acts there as one of the person's keys while it is live on the list; a key the room has seated as a machine acts as itself
+    // (`seat.py` `acts_for`)
+    if base.contains(k) && (pers.member(k) == *k || pers.seated.contains(k)) {
         return pers.voice(k).is_some();
     }
     let one: BTreeSet<R::Key> = core::iter::once(k.clone()).collect();
@@ -5857,16 +5858,26 @@ fn persons_of_seats<'c, R: SeatRow, S: CutSpec<R>>(
     law: &SeatLaw,
     spec: &S,
     room: &ObjOf<R>,
+    cache: Option<&MembersAt<R>>,
 ) -> Persons<'c, R> {
     let g = &c.g;
     let all_rows: Vec<&'c R> = c.cs().iter().map(|&q| g.row(q)).collect();
     let lists = without_rooms(law, &all_rows);
     let by: BTreeMap<&R::Id, &R> = all_rows.iter().map(|q| (q.id(), *q)).collect();
     let kv = kv_of::<R, _>(spec);
-    let near = Rc::new(Persons::core_of(&lists, &[], law, spec, false, kv));
+    // (what is read of the lists is kept in `cache` for every build that shares it: the same rows are asked again by each)
+    let near = Persons::over_in(&lists, law, spec, None, kv, cache).near;
     let keys = is_self_kind(kind_of(law, &|i: &R::Id| by.get(i).copied(), room));
     let given = if keys { BTreeMap::new() } else { seats_given(&all_rows, law, spec, room, &near, kv) };
-    Persons { near, far: None, keys, seated: BTreeSet::new(), named: BTreeMap::new(), given, _rows: core::marker::PhantomData }
+    Persons {
+        near,
+        far: None,
+        keys,
+        seated: BTreeSet::new(),
+        named: BTreeMap::new(),
+        given,
+        _rows: core::marker::PhantomData,
+    }
 }
 
 impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
@@ -5876,7 +5887,7 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
         if let Some(w) = self.whose_memo.borrow().get(&at) {
             return w.clone();
         }
-        let w = persons_of_seats(self.c, self.law, self.spec, room).member(k);
+        let w = persons_of_seats(self.c, self.law, self.spec, room, None).member(k);
         self.whose_memo.borrow_mut().insert(at, w.clone());
         w
     }
@@ -6824,24 +6835,11 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
             let of_room: core::cell::RefCell<BTreeMap<ObjOf<R>, Rc<Persons<'_, R>>>> = Default::default();
             let whose = |room: &ObjOf<R>, k: &R::Key| -> R::Key {
                 let mut m = of_room.borrow_mut();
-                let p = m.entry(room.clone()).or_insert_with(|| Rc::new(persons_of_seats(c, law, spec, room)));
+                let p = m.entry(room.clone()).or_insert_with(|| Rc::new(persons_of_seats(c, law, spec, room, cache)));
                 p.member(k)
             };
             loop {
-                let mem: BTreeSet<(ObjOf<R>, R::Key)> = at
-                    .keys()
-                    .filter_map(|&(oid, k, sc)| {
-                        let o = by[oid];
-                        if roster_seat(law, o, sc.s()) {
-                            o.obj().map(|x| {
-                                let w = whose(&x, k);
-                                (x, w)
-                            })
-                        } else {
-                            None
-                        }
-                    })
-                    .collect();
+                // a machine's seat is the key's own, whoever lists it: whose a seat is asks the list for a person's keys alone (`seat.py` `of_seat`)
                 // an agent's key holds a duty "by its own statement and its owner's signature" (CC 4.5.4, an agent's
                 // key): the one live owner of the agent's key, by an owner-binding in the conferral's past, signed it;
                 // the duty seat stands while that binding does (two owners are none)
@@ -6853,6 +6851,27 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
                     .keys()
                     .filter(|&&(oid, k, sc)| sc.s() == AGENT || kat(by[oid], k).1)
                     .filter_map(|&(oid, k, _)| by[oid].obj().map(|x| (x, k)))
+                    .collect();
+                let whose_here = |room: &ObjOf<R>, k: &R::Key| -> R::Key {
+                    if agents.contains(&(room.clone(), k)) {
+                        k.clone()
+                    } else {
+                        whose(room, k)
+                    }
+                };
+                let mem: BTreeSet<(ObjOf<R>, R::Key)> = at
+                    .keys()
+                    .filter_map(|&(oid, k, sc)| {
+                        let o = by[oid];
+                        if roster_seat(law, o, sc.s()) {
+                            o.obj().map(|x| {
+                                let w = whose_here(&x, k);
+                                (x, w)
+                            })
+                        } else {
+                            None
+                        }
+                    })
                     .collect();
                 // an owner counts only where it qualifies over the rows this build reads, by the one qualification
                 // ([`owner_qualifies_in`]); the registration unseen here leaves the duty seat unstanding (fail closed)
@@ -6895,7 +6914,7 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
                 let mut dropped = false;
                 for (j, &(oi, k, _)) in base.iter().enumerate() {
                     let room = g.row(oi).obj();
-                    let member = room.as_ref().is_some_and(|x| mem.contains(&(x.clone(), whose(x, k))));
+                    let member = room.as_ref().is_some_and(|x| mem.contains(&(x.clone(), whose_here(x, k))));
                     let agent = room.is_some_and(|x| agents.contains(&(x, k)));
                     if on[j] && held[j] && (!member || (agent && !bound(oi, k))) {
                         on[j] = false;
@@ -7113,7 +7132,9 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
     fn member(&self, i: usize) -> bool {
         let r = &self.recs[i];
         !self.duty[i]
-            || self.tips_fold("member", &r.obj).is_none_or(|c| c.contains(&r.k) || c.contains(&self.whose_seat(&r.obj, &r.k)))
+            || self
+                .tips_fold("member", &r.obj)
+                .is_none_or(|c| c.contains(&r.k) || c.contains(&self.whose_seat(&r.obj, &r.k)))
             || self.tips_fold(AGENT, &r.obj).is_some_and(|c| c.contains(&r.k))
     }
 
@@ -8427,11 +8448,18 @@ fn removal_in_force<R: SeatRow, S: CutSpec<R>>(
     };
     let sgx = signs_by_past(&px_rows, &in_past, law, spec);
     let lvx = leaves_by_past(&px_rows, &in_past, law, spec, &sgx);
-    // whose a seat is, read by the one reading of the room's persons over x's own past ([`Persons::member`], at the row that gives the seat): a seat that names a
+    // whose a seat is, read by the one reading of the room's persons ([`persons_of_seats`], [`Persons::member`] at the row that gives the seat): a seat that names a
     // further key of the remover's list is the remover's ("A person's seat is the seat of the person whose list gave the key that place", CC 4.5.4);
     // a seat's stated name is never compared with a person (`seat.py` `seat_person`)
-    let persons = Persons::of_row(&px_rows, law, spec, &obj, None, Some(cache));
-    let seat_is_m = |k: &R::Key| persons.member(k) == *m;
+    let persons = persons_of_seats(c, law, spec, &obj, Some(cache));
+    // (a key the room has seated as a machine is its own seat's, whoever lists it: `machines` are those of the seats read)
+    let seat_is_m =
+        |machines: &BTreeSet<R::Key>, k: &R::Key| k == m || (!machines.contains(k) && persons.member(k) == *m);
+    let machines_of = |q: &Seats<'_, '_, R, S>| -> BTreeSet<R::Key> {
+        let mut out = q.holders(AGENT, &obj, None);
+        out.extend(q.placed("member", &obj, false));
+        out
+    };
     for h in xr.head() {
         let Some(hi) = g.idx(h) else { continue };
         let at = |q: usize| q == hi || g.in_past(q, hi);
@@ -8473,10 +8501,11 @@ fn removal_in_force<R: SeatRow, S: CutSpec<R>>(
                 let sc = Concluded::with(g.sub(sub), None);
                 let sc = signed_beside(sc, &px_rows, &in_past, law, spec, &obj, &at_row, &sgx);
                 let q = Seats::build(&sc, law, spec, None, None, Some(cache));
+                let machines = machines_of(&q);
                 let st: BTreeSet<SeatOf<R>> = q
                     .recs
                     .iter()
-                    .filter(|r| seat_is_m(&r.k) && r.obj == obj && q.has(r, scope))
+                    .filter(|r| seat_is_m(&machines, &r.k) && r.obj == obj && q.has(r, scope))
                     .map(|r| (r.offer.clone(), r.scope.clone()))
                     .collect();
                 // the receipts that keep it: a duty holder's, or in a family a member's; each holder by whose its seat is
@@ -8484,7 +8513,7 @@ fn removal_in_force<R: SeatRow, S: CutSpec<R>>(
                     st,
                     q.holders(if scope == "member" { "member" } else { "duty" }, &obj, None)
                         .iter()
-                        .map(|k| persons.member(k))
+                        .map(|k| if machines.contains(k) { k.clone() } else { persons.member(k) })
                         .collect::<BTreeSet<_>>(),
                     q.holders(AGENT, &obj, None),
                 );
@@ -8637,9 +8666,16 @@ fn removal_in_force<R: SeatRow, S: CutSpec<R>>(
     // E7: a seat that gave the remover `moderate` at x's head is live and has no end held. Nothing else puts the
     // removal back in force: not the same offer accepted again, not a new conferral (CC 2.4.1.1)
     let ended: BTreeSet<&SeatOf<R>> = found.iter().flat_map(|(_, sc)| sc.iter()).collect();
-    let live: BTreeSet<(&R::Id, &R::Word)> =
-        now.recs.iter().filter(|r| seat_is_m(&r.k) && r.obj == obj).map(|r| (&r.offer, &r.scope)).collect();
-    if now.stands_as(&seat_is_m, scope, &obj, None) && standing.iter().any(|s| live.contains(&(&s.0, &s.1)) && !ended.contains(s)) {
+    let now_machines = machines_of(now);
+    let live: BTreeSet<(&R::Id, &R::Word)> = now
+        .recs
+        .iter()
+        .filter(|r| seat_is_m(&now_machines, &r.k) && r.obj == obj)
+        .map(|r| (&r.offer, &r.scope))
+        .collect();
+    if now.stands_as(&|k| seat_is_m(&now_machines, k), scope, &obj, None)
+        && standing.iter().any(|s| live.contains(&(&s.0, &s.1)) && !ended.contains(s))
+    {
         return true;
     }
     let ends: Vec<usize> = found.iter().map(|(e, _)| *e).collect();
@@ -12137,7 +12173,7 @@ fn without_rooms<'r, R: SeatRow + 'r>(law: &SeatLaw, rows: &[&'r R]) -> Vec<&'r 
     let get = |i: &R::Id| by.get(i).copied();
     rows.iter()
         .copied()
-        .filter(|q| q.obj().is_none_or(|o| matches!(kind_of(law, &get, &o), None) || is_self_kind(kind_of(law, &get, &o))))
+        .filter(|q| q.obj().is_none_or(|o| kind_of(law, &get, &o).is_none() || is_self_kind(kind_of(law, &get, &o))))
         .collect()
 }
 

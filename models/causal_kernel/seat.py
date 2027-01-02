@@ -4332,8 +4332,10 @@ class Seats:
             # (a duty seat that names a further key of a person's list is that person's seat: CC 4.5.4, "A seat that names a further key of a person's list". Whose a seat
             # is, is read at the row that gives it, by the one reading of a seat's person (_member_rep); a seat's stated name is not compared with a person.
             # MUTATION duty_seat_by_name: the stated name is)
+            machines = {(S.by[oid]["obj"], k) for oid, k, sc, _, _, _ in self.live
+                        if sc == AGENT or ("agent_by_seat_only" not in MUT and "agent" in kat(oid, k))}
             def of_seat(o, k):
-                if "duty_seat_by_name" in MUT: return k
+                if "duty_seat_by_name" in MUT or (o["obj"], k) in machines: return k         # (a machine's seat is the key's own, whoever lists it)
                 LISTS_ONLY.append(True)
                 try: return _member_rep(list(Cs), k, o["obj"])          # (all the rows held: the list as the row that gives the seat knows it, or as it was told later, is read inside)
                 finally: LISTS_ONLY.pop()
@@ -6898,7 +6900,7 @@ def seat_person(S, rec):
     """Whose the seat `rec` (a record of Seats.recs) is: the person whose list gave its key the place, read at the row that gives it (_member_rep, KEY_IN_ROOM.md 4), or the
     key's own. The ONE reading of whose a seat is, for a caller that holds a seat and a person: none compares a seat's stated name with a person ("A person's seat is the seat of
     the person whose list gave the key that place, unless the row's past has the eviction that ends it", CC 4.5.4). MUTATION duty_seat_by_name: the stated name."""
-    if "duty_seat_by_name" in MUT: return rec["k"]
+    if "duty_seat_by_name" in MUT or machine_here(list(S.Cs), None, rec["obj"], rec["k"]): return rec["k"]       # (a machine's seat is the key's own, whoever lists it)
     LISTS_ONLY.append(True)
     try: return _member_rep(list(S.Cs), rec["k"], rec["obj"])
     finally: LISTS_ONLY.pop()
@@ -9914,9 +9916,9 @@ def acts_for(k, base, P, obj=None, past=None, rid=None, person=False):
     # act of it that the eviction does not reach, is none); any other key by its person
     near = [q for q in P if q["id"] == rid or past(q["id"], rid)]
     # (a key that a seat of the base names is the seat's own only where the seat is its own name: a seat that names a further key of a person's list is that person's, and
-    # the key acts there as one of the person's keys, while it is live on the list. MUTATION seat_name_acts: the key named acts by the name, whoever's the seat is)
+    # the key acts there as one of the person's keys, while it is live on the list; a key the room has seated as a machine acts as itself. MUTATION seat_name_acts: the key named acts by the name, whoever's the seat is)
     persons = as_persons(base, P, obj, room=obj, near=near)
-    if k in base and (k in persons or "seat_name_acts" in MUT): return v is not None
+    if k in base and (k in persons or machine_here(P, near, obj, k) or "seat_name_acts" in MUT): return v is not None
     return v is not None and v in persons
 
 

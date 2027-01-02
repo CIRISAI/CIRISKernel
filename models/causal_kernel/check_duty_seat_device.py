@@ -91,6 +91,9 @@ case("the seat is given to p3b while p3b had a first record of its own (the reco
 for rc, f, what in (("p1", T, "another duty holder's receipt keeps it in force"), ("p3c", F, "a receipt by the person's own other device keeps nothing: one person never receipts their own act"),
                     ("p3", F, "nor does one by the first key"), ("p2", F, "nor does one of a member who holds no duty")):
     case("the person's lone takedown from a seat that names p3b, the seat laid down after it: %s" % what, {"p3": (T, f), "p3b": (T, f), "p3c": (T, f)}, name="p3b", receipt=rc, kinds=("td",))
+for rc, f, what in (("p3", T, "a receipt by the person whose seat names p3b keeps it in force: a duty holder other than the signer, by whichever key"),
+                    ("p3c", T, "and one by that person's third device"), ("p4", F, "one by a member who holds no duty keeps nothing")):
+    case("p1's lone takedown from the founding seat, laid down after it, a duty holder's seat naming p3b: %s" % what, {"p1": (T, f)}, name="p3b", receipt=rc, kinds=("td",))
 PLANTS = (("duty_seat_by_name", "a duty seat stands on a member by its stated name"), ("removal_standing_by_name", "the remover's standing is collected by the seat's stated name"),
           ("seat_eviction_unread", "an eviction in the seat row's own past is not read"), ("seat_goes_with_key", "a later eviction takes the seat with the key"),
           ("remover_receipt_by_name", "the remover's own seat is left out of the receipts by its stated name"), ("seat_name_acts", "the key a seat names acts by the name, whoever's the seat is"))
@@ -99,8 +102,9 @@ PLANTS = (("duty_seat_by_name", "a duty seat stands on a member by its stated na
 def rows_of(kw, who, kind):
     w = world(kw["name"], kw.get("seat_past", ()), kw.get("act_past", ()), kw.get("own", False))
     rows = w + [act(kind, who, kw.get("act_past", ()), who if kw.get("own") and who == "p3b" else None)]
-    if kw.get("receipt"):          # the person lays the seat down after the act, and a receipt of the act is signed by `receipt`: kept only by another duty holder
-        rows += [ST.withdraw("ld", "p3b", "cT", ("td",)), CK.row("rq", "ack", kw["receipt"], ("td",), of="td")]
+    if kw.get("receipt"):          # the signer lays its seat down after the act, and a receipt of the act is signed by `receipt`: kept only by another duty holder
+        lay = ST.withdraw("ld", "p1", "g", ("td", "cT"), scope="takedown") if who == "p1" else ST.withdraw("ld", "p3b", "cT", ("td",))
+        rows += [lay, CK.row("rq", "ack", kw["receipt"], ("td",), of="td")]
     return rows
 
 
