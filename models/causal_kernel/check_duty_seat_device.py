@@ -198,6 +198,31 @@ RAW = [("a holder's withhold with the landing that closes its seat in its past: 
        ("the landing beside it: concludes, and is not in force (the seat is closed for the reader that holds the landing)", [_G, _SH, _SL, _QW(())], (True, False))]
 
 
+# a one-day request over a list with two first records, one of them saying node (KEY_KIND.md 5d), naming only that record as its head: as that row reads it the list is a node's, and the
+# request concludes nothing, whether the seats at its head read the other first record or not (`first_records_by_name`): the second first record decides nothing there, which is why the crate's
+# `rows_at_heads` reads none (CIRISKernel#242)
+import check_key_person as KPX  # noqa: E402
+ST.LAW_LOCK[0] = "not_read"
+_S0 = KPX.found("S", "g1")
+_NODE = ST.offer("Sn", "g1", ("g1",), "self", "@", "self", identity=("node",))
+FIRST = [("the request names the record that says node only: concludes nothing", [_S0, _NODE] + KPX.lone_chg("tt", "g1", "self_roster_add", "kt", head=("Sn",)), False),
+         ("the request names the person's record: concludes", [_S0, _NODE] + KPX.lone_chg("tt", "g1", "self_roster_add", "kt", head=("S",)), True)]
+
+
+def first_check(plant=None):
+    bad = []
+    if plant: ST.MUT.add(plant)
+    try:
+        for title, rows, want in FIRST:
+            ST.forget_memos()
+            S = ST.concluded_linked(CK.kept(list(rows)), lambda r, P, past: WN.rule(r, P, past))
+            got = bool(S.C.get("Ltt"))
+            if got != want: bad.append("%s: %s, wanted %s" % (title, got, want))
+    finally:
+        if plant: ST.MUT.discard(plant)
+    return bad
+
+
 def raw_check(plant=None):
     bad = []
     old = ST._windows_beside
@@ -223,6 +248,11 @@ def fixture(with_refs):
                 rs = with_refs(rows_of(kw, who, kind), refs)
                 for query, w in (("concl", c), ("force", f)):
                     out.append({"name": "%s [%s signs %s]" % (title, who, kind), "rows": rs, "refs": refs, "query": query, "row": kind, "want": w})
+    for title, rows, want in RAW:
+        refs = {}
+        rs = with_refs(list(rows), refs)
+        for query, w in (("concl", want[0]), ("force", want[1])):
+            out.append({"name": "%s [window rows]" % title, "rows": rs, "refs": refs, "query": query, "row": "qw", "want": w})
     names = []
     for title, rows, key, want in NAMES:
         refs = {}
@@ -241,7 +271,7 @@ def main():
         print("  plant %-26s %s" % (m, "caught by %d readings, first: %s" % (len(n), n[0][:110]) if n else "NOT CAUGHT"))
         caught += bool(n)
         if not n: bad.append("planted break %s is not caught" % m)
-    bad += names_check() + raw_check()
+    bad += names_check() + raw_check() + first_check() + first_check("first_records_by_name")
     for m in NAME_PLANTS:
         n = names_check(m)
         print("  plant %-26s %s" % (m, "caught by %d readings, first: %s" % (len(n), n[0][:110]) if n else "NOT CAUGHT"))

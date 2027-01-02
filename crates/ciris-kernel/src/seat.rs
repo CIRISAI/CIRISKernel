@@ -8051,7 +8051,7 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
         let lv = leaves_by_past(&rows, &in_past, self.law, self.spec, &sg);
         let acc: BTreeSet<usize> =
             completing(&rows, self.law, &by, o, &at, &in_past, &sg, &lv).iter().filter_map(|q| g.idx(q.id())).collect();
-        // the rows read beside the tip: the acceptances that complete a seat there, and the window rows the node holds (`seat.py` `_tip_rows`)
+        // the rows read beside the tip: the acceptances that complete a seat there. No window row: one reaches a tip's line only to close a duty seat, and `holders` is the seats of the whole set (which reads the closure) intersected with the fold (`seat.py` `_tip_rows`, KEY_IN_ROOM.md 13)
         let in_line: BTreeSet<usize> = ids.iter().copied().collect();
         let beside: Vec<usize> = self
             .c
@@ -8060,7 +8060,7 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
             .copied()
             .filter(|&q| {
                 !in_line.contains(&q)
-                    && read_with_heads(HeadsRule::TIP, g.row(q), false, false, true, acc.contains(&q), false)
+                    && read_with_heads(HeadsRule::TIP, g.row(q), false, false, false, acc.contains(&q), false)
             })
             .collect();
         ids.extend(beside);
@@ -14372,6 +14372,9 @@ impl HeadsRule {
     pub(crate) const SEATS_AT: HeadsRule = HeadsRule { first_records: true, withdrawals: true, answers: true };
     /// `seat.removal_in_force`: the seats at each head the lone act names read with the withdrawals of its past; no first record, no answer (the model reads none there).
     pub(crate) const REMOVAL: HeadsRule = HeadsRule { first_records: false, withdrawals: true, answers: false };
+    /// `rows_at_heads` (the window lane, a machine's seat): no first record beside the heads. A row reads a list's kind from the first records of ITS OWN past (KEY_KIND.md 5d, "as that row reads it"), and a
+    /// window's request names the head it is read at, so no world makes the second first record decide (`check_duty_seat_device.py` `FIRST`: the answer is the same with or without it).
+    pub(crate) const ROWS_AT: HeadsRule = HeadsRule { first_records: false, withdrawals: true, answers: true };
     /// `seat.Seats._tip_rows`: a tip's line reads no first record and no withdrawal; the answers only of a list's own changes (the caller says which).
     pub(crate) const TIP: HeadsRule = HeadsRule { first_records: false, withdrawals: false, answers: true };
 }
@@ -15240,19 +15243,8 @@ fn rows_at_heads<'r, R: SeatRow, S: CutSpec<R>>(
         })
         .map(|a| a.id())
         .collect();
-    let families: BTreeSet<Family<R>> =
-        rows.iter().copied().filter(|q| at(q)).filter_map(|q| founding_family(law, q)).collect();
-    let first_record = |q: &R| !families.is_empty() && founding_family(law, q).is_some_and(|f| families.contains(&f));
     let sub = rows.iter().copied().filter(|q| {
-        read_with_heads(
-            HeadsRule::SEATS_AT,
-            *q,
-            at(q),
-            first_record(q),
-            true,
-            acc.contains(q.id()),
-            ans.contains(q.id()),
-        )
+        read_with_heads(HeadsRule::ROWS_AT, *q, at(q), false, true, acc.contains(q.id()), ans.contains(q.id()))
     });
     Some(signed_beside(concluded_in(spec.order(), sub), rows, past, law, spec, obj, &at, &sg))
 }

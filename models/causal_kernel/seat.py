@@ -4860,9 +4860,7 @@ class Seats:
         MUTATION fold_acceptance_unread)."""
         S = self.S
         sub = [q for q in S.Cs if q["id"] == t["id"] or q["id"] in S.anc[t["id"]]]
-        # the node holds the windows' rows whichever line it reads: an election's acceptance counts in a line the node holds
-        # its landing for (CC 4.5.13: "the node holds the landing that closes the ballot window")
-        sub = sub + [q for q in S.Cs if q["kind"] in ("ewin", "eland") and q["id"] not in S.anc[t["id"]] and q["id"] != t["id"]]
+        # (no window row: one reaches a tip's line only to close a duty seat, and the whole set's seats, which read the closure, are intersected with the fold: KEY_IN_ROOM.md 13)
         if "fold_acceptance_unread" in MUT: return sub
         ids = {q["id"] for q in sub}
         # a device list's change (or a voice's list's) stands by its answers, which are after it: the answers held to the changes
