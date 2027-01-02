@@ -1,6 +1,6 @@
 # Changelog — ciris-kernel
 
-## [Unreleased] (the release after 0.21.0)
+## [0.22.0] (2027-01-02)
 
 The answers of the Constitution's session of 2027-01-02, built (CIRISConstitution#338; derived from the text of `v1.0-rc26`, the steward may
 overturn any, #328). Each rules page marks its answer as derived, in one place. The tables are still pinned to `rc25`.
