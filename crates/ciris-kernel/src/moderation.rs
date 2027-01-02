@@ -728,6 +728,50 @@ where
     (ws, keeps)
 }
 
+/// THE MEMBERS' LIFT READ FROM THE ROWS (CIRISKernel#249): [`LiftFacts`] for the act `act`, or `None` where the act is not held and concluded, names no room, or `first_held` gives
+/// no instant for it. `first_held` is the host's instant for a row (the only fact left to it: instants are no row); `window`, `now` and `closes` are as [`lift_standing`] takes
+/// them.
+///
+/// * [`LiftFacts::members`]: the persons seated at the act's head, the agents less, and the act's author apart (no voice, not counted over). Where a deputy acted, the holder
+///   whose seat the act counts under is the author ([`crate::seat::act_author`]), the deputy too.
+/// * [`LiftFacts::author`]: the first of the author's keys.
+/// * [`LiftFacts::objections`]: each concluded `objection:raised` row naming the act (a cosignature whose `of` is the act), by the end rule, not taken back by its person, with
+///   [`Objection::by`] the PERSON it counts for. It is read as every vote is, and as a ballot's voice is: `Persons::vote_own` ("A vote is read in the past of the row it is on. It
+///   counts unless that row has the eviction in its past, so an eviction never changes a count made without it", CC 2.6.1.7), so a ballot and an objection from one device always
+///   agree. One person objecting from two devices is one voice ([`lift_standing`] counts a person once). [`Objection::after_release`] is [`objection_after_release`].
+///
+/// `moderation.py` `lift_facts`.
+#[allow(clippy::too_many_arguments)]
+pub fn lift_facts<R, S, T>(
+    c: &Concluded<'_, R>,
+    law: &crate::seat::SeatLaw,
+    spec: &S,
+    act: &R::Id,
+    own: Option<&R::Key>,
+    window: &WindowSpec<T>,
+    now: T,
+    closes: WindowCloses,
+    first_held: &dyn Fn(&R::Id) -> Option<T>,
+) -> Option<LiftFacts<R::Key, T>>
+where
+    R: ModerationRow + crate::seat::SeatRow,
+    S: crate::cut::CutSpec<R>,
+    T: Ord + Copy + Sub<Output = T>,
+{
+    let ai = c.g.idx(act)?;
+    let act_held = first_held(act)?;
+    let (members, author, voices) = crate::seat::lift_read(c, law, spec, ai)?;
+    let mut objections = Vec::new();
+    for (by, oi) in voices {
+        let o = c.g.row(oi);
+        let Some(held) = first_held(o.id()) else { continue };
+        let after_release = objection_after_release(c, law, spec, act, o.id(), own);
+        objections.push(Objection { by, first_held: held, after_release });
+    }
+    let author = author.first().cloned().unwrap_or_else(|| c.g.row(ai).signer().clone());
+    Some(LiftFacts { members, author, objections, act_held, window: window.clone(), now, closes })
+}
+
 /// Whether the objection row `objection` has, in its own past, a counting withdrawal of the withhold `withhold` (#180; `REPORTS.md` R18): it was signed
 /// knowing the withhold was over, and is no voice of its lift. Where neither has the other in its past there is no order, and the objection counts. What a
 /// host fills [`Objection::after_release`] from. `moderation.py` `objection_after_release`.

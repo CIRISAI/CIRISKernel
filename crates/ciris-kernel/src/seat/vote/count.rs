@@ -84,7 +84,9 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
     /// The person whose vote row `x` is, one of `base`, read by `pp`: a ballot, a decline, a held row, a leaving. Read at the row's OWN past among `p`
     /// ([`Persons::vote`]): no voice where that has seated its signer in the room as a machine, or the row states another author.
     fn vote_of(&self, pp: &Persons<'_, R>, p: &[usize], x: usize, base: &BTreeSet<R::Key>) -> Option<R::Key> {
-        pp.vote(&self.past_of(p, x), self.law, self.spec, self.row(x), base)
+        let r = self.row(x);
+        let room = r.obj().or_else(|| r.election_id().map(|e| e.room));
+        pp.vote_own(&self.past_of(p, x), self.law, self.spec, r, base, room.as_ref())
     }
 
     /// The rows of `p` in row `x`'s own past.

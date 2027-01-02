@@ -72,6 +72,66 @@ fn who_takes_a_withhold_back() {
             eprintln!("{}: seat ends {got:?}, the model says {:?}", case.at("name").s(), case.at("ld").strs());
         }
     }
+    // the members' lift read from the rows (CIRISKernel#249): `lift_facts`, each objection's person read as a ballot's voice is
+    use ciris_kernel::moderation::{lift_facts, lift_standing, LiftStanding, WindowCloses};
+    let objects = |case: &J| {
+        let refs: BTreeMap<String, String> =
+            case.at("refs").obj().iter().map(|(k, v)| (k.clone(), v.s().to_string())).collect();
+        let rows = rows_with_refs(case.at("rows").arr(), &refs);
+        let flags: Vec<bool> = case.at("c").arr().iter().map(|x| x.b()).collect();
+        (rows, flags)
+    };
+    let mut secs = overturn.clone();
+    secs.secs = 172800;
+    let facts = |c: &Concluded<'_, common::TRow>| {
+        lift_facts(c, &law, &ElectCut, &"f1".to_string(), None, &secs, 10i64, WindowCloses::Yes, &|_| Some(1i64))
+    };
+    for case in fx.at("voices").arr() {
+        let (rows, flags) = objects(case);
+        let c = Concluded::with(Graph::new(rows.iter()), Some(flags));
+        let got: Vec<String> = {
+            let mut v: Vec<String> = facts(&c).map(|f| f.objections.iter().map(|o| o.by.clone()).collect()).unwrap_or_default();
+            v.sort();
+            v.dedup();
+            v
+        };
+        cases += 1;
+        if got != case.at("voices").strs() {
+            bad += 1;
+            eprintln!("voice: {}: the objections count for {got:?}, the model says {:?}", case.at("name").s(), case.at("voices").strs());
+        }
+        // the same devices' BALLOTS read the same way (`election_now` voted)
+        let b = case.at("ballot");
+        let refs: BTreeMap<String, String> =
+            b.at("refs").obj().iter().map(|(k, v)| (k.clone(), v.s().to_string())).collect();
+        let brows = rows_with_refs(b.at("rows").arr(), &refs);
+        let bflags: Vec<bool> = b.at("c").arr().iter().map(|x| x.b()).collect();
+        let bc = Concluded::with(Graph::new(brows.iter()), Some(bflags));
+        let voted: Vec<String> = ciris_kernel::seat::election_now(&bc, &law, &ElectCut, &ciris_kernel::seat::Obj::Row("g".to_string()))
+            .map(|d| d.voted.into_iter().filter(|k| k == "p2").collect())
+            .unwrap_or_default();
+        cases += 1;
+        if voted != b.at("voted").strs().into_iter().filter(|k| k == "p2").collect::<Vec<_>>() || voted != got {
+            bad += 1;
+            eprintln!("ballot: {}: the ballot's voice is {voted:?}, the objection's {got:?}", case.at("name").s());
+        }
+    }
+    for case in fx.at("lifts").arr() {
+        let (rows, flags) = objects(case);
+        let c = Concluded::with(Graph::new(rows.iter()), Some(flags));
+        let got = facts(&c).map(|f| {
+            lift_standing(&f.members, &f.author, &f.objections, f.act_held, &f.window, f.now, f.closes)
+        });
+        let want = match case.at("standing").arr()[0].s() {
+            "lifted" => LiftStanding::Lifted,
+            _ => LiftStanding::Stands { open: case.at("standing").arr()[1].b() },
+        };
+        cases += 1;
+        if got != Some(want) {
+            bad += 1;
+            eprintln!("lift: {}: {got:?}, the model says {want:?}", case.at("name").s());
+        }
+    }
     report("who takes a withhold back (check_moderation_voices.py)", cases, bad);
     assert_eq!(bad, 0);
     assert!(cases >= 20);

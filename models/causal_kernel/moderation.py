@@ -478,6 +478,53 @@ def counting_withdrawals(S, f, own=None):
     return [w["id"] for w in _withdrawals(S, f) if row_counts(S, w["id"], f, room, own, True)]
 
 
+def lift_facts(S, act, secs, now, closes=None, first_held=None, own=None):
+    """THE MEMBERS' LIFT READ FROM THE ROWS (CIRISKernel#249): `lift_standing`'s arguments for the act `act`, (members, author, objections, act_held, secs, now, closes), or None where the act
+    is not held and concluded or the host gives no instant for it. `first_held(id)`: the instant the node first held a row (the only fact left to the host: instants are no row); None
+    reads every instant as 0.
+      members     the persons seated at the act's head, the agents less, and the act's author (seat.act_author: the holder a deputy's act counts under, the deputy too) apart: no voice, not
+                  counted over. A person, read by the list as every count reads it (seat.as_persons)
+      author      the holder's person where a deputy acted, else the signer's person at the act
+      objections  each concluded `answer` that says `object` of the act, not taken back by its person (seat.objection_back), as (its PERSON, first_held, after_release): the person is
+                  `seat.persons_of`, THE function a ballot's voice is read by (`election_folded` reads each ballot by `person_for`, the same reading), over the objection's own past
+                  (`near`: "A vote is read in the past of the row it is on. It counts unless that row has the eviction in its past, so an eviction never changes a count made without it",
+                  CC 2.6.1.7) and each by the end rule (the key view). One person from two devices is one voice (lift_standing counts a person once). `after_release`:
+                  objection_after_release
+    MUTATIONS objection_by_signer (the objection counts for its signer's key, as a host passes it), objection_end_state (the persons as the lists stand at the end: the objection's own past is
+    not read), author_by_signer (the deputy is the author, the holder a voice), objection_withdrawn_counts."""
+    a = S.by.get(act)
+    if a is None or not S.C.get(act): return None
+    held = first_held or (lambda i: 0)
+    at = held(act)
+    if at is None: return None
+    P = list(S.Cs)
+    past = lambda x, y: x in S.anc.get(y, ())
+    obj = a.get("obj")
+    Pa = [q for q in P if q["id"] in S.anc[act]]
+    heads = tuple(a.get("head") or ())
+    mem = ST.members_at(Pa, past, obj, heads, "member") - ST.members_at(Pa, past, obj, heads, ST.AGENT)
+    authors = ST.act_author(P, past, obj, dict(a, under_edge=None) if "author_by_signer" in MUT else a)
+    base = ST.as_persons(mem, Pa, obj) - authors
+    holder = None if "author_by_signer" in MUT else ST.deputy_holder(a, S.by)
+    author = next(iter(sorted(ST.as_persons(frozenset({holder if holder is not None else a["signer"]}), Pa, obj), key=repr)), a["signer"])
+    objs = []
+    for o in sorted(S.Cs, key=lambda q: q["id"]):
+        if o["kind"] != "answer" or o.get("of") != act or o.get("says") != "object": continue
+        if "objection_withdrawn_counts" not in MUT and ST.objection_back(o, P, past): continue
+        kv = ST.KEY_VIEW[-1]
+        if kv is not None and not kv(o["id"], o["signer"]): continue
+        if "objection_by_signer" in MUT:
+            who = {o["signer"]}
+        else:
+            near = None if "objection_end_state" in MUT else ST.own_past(P, past, o)
+            who = set(ST.persons_of({o["signer"]}, mem, P, obj, room=obj, nears=None if near is None else {o["signer"]: [(near, o.get("author"))]}, less=authors))
+        for w in who:
+            h = held(o["id"])
+            if h is None: continue
+            objs.append((w, h, objection_after_release(S, act, o["id"], own)))
+    return (set(base), author, objs, at, secs, now, closes)
+
+
 def objection_after_release(S, withhold, objection, own=None):
     """Whether the objection row `objection` has, in its own past, a counting withdrawal of the withhold row `withhold` (#180): it was signed knowing the withhold was
     over, and is no voice of its lift. Where neither has the other in its past there is no order, and the objection counts as it did (R5, R14). What a host

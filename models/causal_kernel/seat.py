@@ -7249,7 +7249,9 @@ def person_for(k, base, P, by=None, obj=None, room=None, near=None, named=None):
     """The member key k speaks for in a count over `base` read over P: its person (rep_of) where that is one of the
     persons `base` counts as; else None (no voice). Over a self roster, k itself where it is in base."""
     if "persons_unread" in MUT or keys_counted(P, obj): return k if k in base else None
-    return seat_voice(k, as_persons(base, P, obj, room, near), P, room, near, named)
+    # a vote is read in the past of the row it is on (CC 2.6.1.7, see persons_of): over `near`, the row's own past, where it is given
+    Pv = P if near is None or "vote_persons_end_state" in MUT else near
+    return seat_voice(k, as_persons(base, P, obj, room, near), Pv, room, near, named)
 
 
 def own_key_each(pairs):
@@ -7291,7 +7293,10 @@ def persons_of(vs, base, P, obj=None, room=None, near=None, nears=None, less=fro
     the persons set apart, who are no voice and take no key. A count over a self roster's own keys stays a count of keys (keys_counted)."""
     if "persons_unread" in MUT or keys_counted(P, obj): return frozenset(vs) & frozenset(base)
     b = as_persons(base, P, obj, room, near)
-    pairs = ((seat_voice(v, b, P, room, near if n is None else n, nm), v) for v in vs for n, nm in (nears or {}).get(v, ((near, None),)))
+    # a vote is read in the past of the row it is on (CC 2.6.1.7: "It counts unless that row has the eviction in its past, so an eviction never changes a count made without it"): where the row's own
+    # past is given (`nears`), the person its key speaks for is read over THAT past, not over the rows as they stand at the count. MUTATION vote_persons_end_state: over P, as before
+    pairs = ((seat_voice(v, b, P if n is None or "vote_persons_end_state" in MUT else [q for q in P if any(q is x or q["id"] == x["id"] for x in n)], room, near if n is None else n, nm), v)
+             for v in vs for n, nm in (nears or {}).get(v, ((near, None),)))
     return own_key_each((x, v) for x, v in pairs if x is not None and x not in less)
 
 

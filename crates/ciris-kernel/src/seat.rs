@@ -2686,7 +2686,10 @@ fn person_at_row<'a, R: SeatRow, S: CutSpec<R>>(
 /// removed), counted by `pers`: the party whose act it was, read AT THE ACT ([`person_at_row`]), as the standing it was made by is. Nothing that happens to the
 /// key afterwards makes the act somebody else's, or lets its author judge it: not its removal from the person's list, and not a machine's seat the room gives it
 /// (`KEY_IN_ROOM.md` 2b). The reference is `seat.act_author`.
-fn act_author<'a, R: SeatRow, S: CutSpec<R>>(
+///
+/// Public for a host that counts the members' lift itself: where a deputy acted, the holder whose seat the act counts under is apart as the author is (D1) and is in the
+/// keys returned, with its devices. [`crate::moderation::lift_facts`] asks it so a host need not.
+pub fn act_author<'a, R: SeatRow, S: CutSpec<R>>(
     p: &Past<'_, 'a, R>,
     law: &SeatLaw,
     spec: &S,
@@ -12575,6 +12578,47 @@ impl<'r, R: SeatRow + 'r> Persons<'r, R> {
         })
     }
 
+    /// [`Persons::vote`] with the voice read in the past of the row the vote is on (CC 2.6.1.7: "A vote is read in the past of the row it is on. It counts unless that row has
+    /// the eviction in its past, so an eviction never changes a count made without it", CIRISKernel#248, #249): the person the signing key speaks for is read over `near`, that
+    /// row's own past, and the base by the list as these persons have it. So a device taken off the list beside the vote, or after it, is still the person's there, and one taken
+    /// off in the vote's own past is nobody's. Where the count is over keys the vote is [`Persons::vote`]. The reference is `seat.person_for` with `near`.
+    pub(crate) fn vote_own<S: CutSpec<R>>(
+        &self,
+        near: &[&'r R],
+        law: &SeatLaw,
+        spec: &S,
+        row: &'r R,
+        base: &BTreeSet<R::Key>,
+        obj: Option<&ObjOf<R>>,
+    ) -> Option<R::Key> {
+        if self.keys {
+            return self.vote(near, law, spec, row, base);
+        }
+        let k = row.signer();
+        if signs_machine(near, law, spec, row, k) {
+            return None;
+        }
+        let mut rows: Vec<&'r R> = near.to_vec();
+        if !rows.iter().any(|q| q.id() == row.id()) {
+            rows.push(row);
+        }
+        let own = Persons::over(&rows, law, spec, obj, kv_of::<R, _>(spec));
+        let past = if row.author() == Some(k) { listed_by(near, law, spec, k) } else { Listed::unasked() };
+        let voice = |core: &PersonsCore<R>| match row.author() {
+            Some(a) => core.voice_naming(&past, k, a),
+            None => core.voice(k),
+        };
+        let b = self.base(base);
+        if let Some(x) = voice(&own.near).filter(|x| b.contains(x)) {
+            return Some(x);
+        }
+        let x = voice(own.far.as_ref()?)?;
+        if b.contains(&x) {
+            return Some(x);
+        }
+        b.iter().find(|m| self.seat_of(m) == x).cloned()
+    }
+
     /// The voice of key `k` on a row that states the author `named`, by these persons: for a caller that reads the machines of the room itself ([`PersonsCore::voice_naming`]).
     pub(crate) fn voice_naming(&self, past: &Listed<R::Key>, k: &R::Key, named: &R::Key) -> Option<R::Key> {
         self.far.as_ref().unwrap_or(&self.near).voice_naming(past, k, named)
@@ -15408,6 +15452,63 @@ fn lift_objections<'a, R: SeatRow, S: CutSpec<R>>(
     Some((rem, v))
 }
 
+/// What the members' lift of the act `act` (an index among the concluded rows) is, read from the rows ([`crate::moderation::lift_facts`]): the members at the act's head, the
+/// agents less and the author apart (by person), each concluded objection to the act (a cosignature whose `of` is the act, by the end rule, not taken back by its person)
+/// with the person it counts for, read as every vote is ([`Persons::vote_own`], the function a ballot's voice is read by), and the author's keys. `None` where the act is
+/// not concluded or names no room. The reference is `moderation.py` `lift_facts`.
+#[allow(clippy::type_complexity)]
+pub(crate) fn lift_read<R: SeatRow, S: CutSpec<R>>(
+    c: &Concluded<'_, R>,
+    law: &SeatLaw,
+    spec: &S,
+    act: usize,
+) -> Option<(BTreeSet<R::Key>, Vec<R::Key>, Vec<(R::Key, usize)>)> {
+    if !c.concluded(act) {
+        return None;
+    }
+    let a = c.g.row(act);
+    let obj = a.obj()?;
+    let all: Vec<usize> = c.cs().to_vec();
+    let anc = in_past_of(&c.g, c.cs().iter().copied(), act);
+    let pa = Past::new(&c.g, act, &anc);
+    let mut mem = persons_at_with(&pa, law, spec, &obj, a.head(), "member", None);
+    let agents = persons_at_with(&pa, law, spec, &obj, a.head(), AGENT, None);
+    mem.retain(|k| !agents.contains(k));
+    let rows: Vec<&R> = all.iter().map(|&i| c.g.row(i)).collect();
+    let pp = Persons::over_in(&rows, law, spec, Some(&obj), kv_of::<R, _>(spec), None);
+    let p = Past::new(&c.g, act, &all);
+    let author = act_author(&pa, law, spec, &pp, a);
+    let mut base = BTreeSet::new();
+    let mut voices: Vec<(R::Key, usize)> = Vec::new();
+    for &i in &all {
+        let o = c.g.row(i);
+        if o.seat_kind() != SeatKind::Cosign || o.of() != Some(a.id()) || o.signer() == a.signer() {
+            continue;
+        }
+        if !spec.key_view().is_none_or(|kv| kv.counts(o.id(), o.signer())) {
+            continue;
+        }
+        let back = p.rows().any(|w| {
+            w.seat_kind() == SeatKind::Withdraw
+                && w.target() == Some(o.id())
+                && same_author(&rows, &|x, y| p.past(x, y), law, spec, w, o)
+        });
+        if back {
+            continue;
+        }
+        let (b, v) = lift_votes(&p, law, spec, &pp, &mem, &[o], &author);
+        base = b;
+        if let Some(who) = v.into_iter().next() {
+            voices.push((who, i));
+        }
+    }
+    if voices.is_empty() {
+        let (b, _) = lift_votes(&p, law, spec, &pp, &mem, &[], &author);
+        base = b;
+    }
+    Some((base, author, voices))
+}
+
 /// The base of a lift and its voices, the persons `less` apart (the removal's author as they were at the removal): `mem` by person, and the persons of it whose the objections
 /// `os` are, each read at its own row ([`Persons::vote`]), by `pp`, the lift's own persons.
 fn lift_votes<R: SeatRow, S: CutSpec<R>>(
@@ -15421,7 +15522,7 @@ fn lift_votes<R: SeatRow, S: CutSpec<R>>(
 ) -> (BTreeSet<R::Key>, BTreeSet<R::Key>) {
     let vote = |c: &&R| {
         let near: Vec<&R> = p.rows().filter(|q| p.past(q.id(), c.id())).collect();
-        Some((pp.vote(&near, law, spec, *c, mem)?, c.signer().clone()))
+        Some((pp.vote_own(&near, law, spec, *c, mem, c.obj().as_ref())?, c.signer().clone()))
     };
     let mut b = pp.base(mem);
     for x in less {
