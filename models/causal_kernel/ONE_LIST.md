@@ -1,0 +1,73 @@
+# One list per reading (rules page)
+
+Status: the text of the rule and the cases written BEFORE the code (CIRISKernel#230, step 1 of the roadmap). The rule is the Constitution session's
+reading of 2026-12-30 on the text of CC 2.4.1.1 and CC 3.1.3.2, checked here against the text at rc26. It is derived from the text, and its steward may overturn it.
+
+## 1. Why one page
+
+Today the model reads every list a key begins together, whichever place is read: `rosters_of`, `rosters_by_key`, `person_keys` and the person map
+of a count look at the self's list and at a voice's list as one set. A key that begins a self and a voice, or voices in two rooms, is then one
+person in every place. The text says otherwise, and three points follow from it.
+
+## 2. The three points
+
+**Point 1. Each record stands in its own place.** A first record that carries `room` gives the key a place in that room and nowhere else. A first record
+with no `room` gives it a place outside every private room and never inside one. Neither ends, revives or changes the key in the other place.
+- "The founding records of a voice are read the same way within their one room, and apart from a self's." (CC 2.4.1.1, *Which record begins a self*)
+- "The record names the key's one room in `room`, and the key has standing in that room only." (CC 3.1.3.2, *A private room seats voices*)
+- "Only the key's own revocation ends its liveness" (CC 2.4.1.1, *Who may revoke a key*). So no record ends a key in another place; a key's own revocation ends it in all.
+
+**Point 2. Which roster a name means is read from where the row is PLACED, never from the name.** In a private room the voice's roster placed in that
+room; everywhere else the identity's own. One name can be a self's and a voice's: they are two parties (the same sentence of CC 2.4.1.1: "apart from a self's").
+
+**Point 3. Who is given a room's key is ONE answer per room.** In a private room: the live room keys of the seated voices, read from the rosters
+placed in that room. Elsewhere: the live keys of the seated identities' own rosters, less each node whose owner's allow list does not name the room, and
+at `self` also the live keys of the agents the person owns on the owner's nodes that serve `self`. (The Constitution session's wording. The text for the
+pieces: CC 3.1.3.2 above; "A room key MUST NOT be used in a second room, and a member admitted again makes a fresh one"; CC 3.2 for the owner's allow list.)
+
+## 3. Places
+
+A **place** is one of: a private room (its id), or *outside* (every ordinary room, a family, and every reading that is in no room). A list's place is
+its founding record's `room`, and *outside* where it has none. A reading that is given no place reads as before this page (every list together): that is
+the reading of every caller and every scene that existed before, and it is never what a count over a room reads.
+
+## 4. The two worlds
+
+World A: key k1 begins a self (`S`, no `room`, a device k2 added) and a voice in room C (`vC`, room C, a device c1 added).
+World B: key k1 begins voices in rooms C and D (`vC` with c1, `vD` with d1) and no record without `room`.
+
+Each is read in C, in D, in an ordinary room and outside every room (the last two are one place, *outside*). The answers written from the text, with
+`rep(key)` the person a key speaks for and `keys(k1)` the live keys of the person k1:
+
+| World | Place | rep(k1) | rep(k2) | rep(c1) | rep(d1) | keys(k1) |
+|---|---|---|---|---|---|---|
+| A | C | k1 | none | k1 | none | k1, c1 |
+| A | D | none | none | none | none | (none) |
+| A | outside | k1 | k1 | none | none | k1, k2 |
+| B | C | k1 | | k1 | none | k1, c1 |
+| B | D | k1 | | none | k1 | k1, d1 |
+| B | outside | none (asked, section 6) | | none | none | (none) |
+
+"none" for a key that has a record in another place: "the key has standing in that room only", and a key with no record in the place read and one
+elsewhere is no person there (as a voice's device is no person of the self: check_key_person.py). In A at D, k1 has a record in C and a self outside, and
+none in D: none.
+
+## 5. Asked
+
+A key whose records are all in OTHER places than the one read (a key of world B read outside every room, or read in a room it has no record in; k1 of
+world A read in D): is it its own key (as a key with no list at all is), or nobody's? The text says "the key has standing in that room only" and says
+nothing of such a key elsewhere. The reading built picks nothing: nobody's (`rep` none, no keys of its own).
+
+## 6. What this page leaves as it was
+
+A reading with no place, every scene that asks none, and a count over a room that no voice's roster is placed in.
+
+## 7. What today's model answers (before the build)
+
+`check_one_list.py` run against the model as it was before this page: 16 of the 24 readings differ from the text (no place is read, so every list of
+a key counts in every place).
+- A in C: k2 is read as k1's (the self's device speaks in the room); keys(k1) has k2.
+- A in D: k1, k2 and c1 all read as k1; keys(k1) has all three.
+- A outside: c1 is read as k1 (the voice's device speaks outside the room); keys(k1) has c1.
+- B in C: d1 read as k1; keys(k1) has d1. B in D: the same with c1.
+- B outside: k1, c1 and d1 all read as k1; keys(k1) has all three.
