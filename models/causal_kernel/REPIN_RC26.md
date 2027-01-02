@@ -1,6 +1,6 @@
 # The re-pin to the Constitution's rc26 (CIRISKernel#182): what is pinned, what differs, what reads it
 
-Written 2027-01-01 by the tables-and-windows lane. The pin is the Constitution's `rc26` branch at commit `a12d360fee97239bcbd4314709fe98b43b86ea96` (rc26 is not tagged; the lead re-checks at the tag).
+Written 2027-01-01 by the tables-and-windows lane. The pin is the Constitution's `rc26` branch at commit `a12d360fee97239bcbd4314709fe98b43b86ea96` (the Constitution tagged rc26 as `v1.0-rc26`, commit `61b58543ea72425bdaa81317f9f9b4e2e597e08d`, on 2027-01-02; the ten files this tree copies or reads are the same bytes at the tag as at `a12d360f`, so the copy stands and the tag is the pin).
 The sections below marked "at `ed588ed0`" were read from the earlier head `ed588ed0c5eabc8912d5eea782e1bd5d1bafa8ca`; the diff of the two heads touches `CHANGELOG.md`, `constitution/part_2_the_grammar.md` and
 `constitution/part_4_composition_governance.md` (three lines) and none of `manifests/family_model.json`, `manifests/governance_policy.json`, `manifests/governance_policy_vectors.json`,
 `constitution/governance_policy.tsv`, `constitution/governance_policy_acts.tsv`, `constitution/consensus_protocols.tsv`, `constitution/constants.tsv`, `constitution/mesh_config_keys.tsv`, `manifests/transitions.json`
