@@ -616,7 +616,7 @@ fn scan_at<R: RouteRow>(rows: &[&R], key: &R::Key, place: &str) -> Scan<R::Id> {
     scan(&at, key, &past, &replaced_from_elsewhere(rows, key, place))
 }
 
-/// The route in force at ONE placement (CC 3.3.6.2 "Which route is in force"): the rows of the node's own occurrence there, read by the one walk ([`scan`]) with that placement's
+/// The route in force at ONE placement (CC 3.3.6.2 "Which route is in force"): the rows of the node's own occurrence there, read by the one walk (`scan`) with that placement's
 /// past ([`PlacedPast`]): a row replaces each row there it names, `refs.head` included, and each row those replace; across placements a row replaces another only by
 /// `refs.target`; a withdrawn row or one past its `valid_until` is gone and what it replaced stays replaced; a revocation of the key ends the route at every placement ([`KeyState::Revoked`]);
 /// a landed eviction ends each route row that does not have it in its past, at every placement. [`Answer::InForce`], [`Answer::Contested`], [`Answer::Undecided`] with the row to hold, or
