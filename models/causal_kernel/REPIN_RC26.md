@@ -265,3 +265,41 @@ The two readings do not differ in a way the text leaves open, except the one que
    `ballot:moderation_action` rows and the difference is `refs.head`. Which function takes a `for` that names a head out of the answers the window counts: the host's adapter, or a function of the crate? This tree has none (`ADOPTING.md` now
    says the host does it). Until it is answered a host that hands such a ballot to the window counts a voice that the text says is no vote.
 
+
+## 9. What a host has to change at the re-pin
+
+Each item names its rule (sections 3, 4, 6 and 8). The pin is `a12d360f`; the head of `rc26` read at the build was `88705e21` (one commit later: `claims.tsv`, digests, `csd4_chain.json`, `divergences.json`, a tool; none of the nine files this tree copies differs).
+
+**Signatures**
+- `accord_halt::Invocation` drops `seq` and `at` and gains `asserted_at` (the row's own field, in the unit of `valid_until`). A host states the row's `asserted_at`, not the order or the instant at which it admitted the row. (The replay rule, CC 4.2.1.1.)
+- `standing::StandingRow::cosigned_by_key` has no default. A host states it for every row it presents: true where the node's key signed the binding, false where it did not; a row that is no binding is not asked. (Section 3, item 5.)
+- The policy tables a host builds a window from are the `rc26` rows: `family_lone_admit` has no Enact; `moderation_action` has no Enact and its corridor is `community`. A host that copied the `rc24` rows copies these.
+
+**New facts and changed facts**
+- A second `notify` or `drill` row is read per key: a row is a second row only where the SAME key signed the earlier row, of the same kind, with the same `invocation_id` or `nonce`; the order is `asserted_at`, a tie to the greater row id; and it is a second row only while its `asserted_at` is before the earlier row's `valid_until` (before: at or before). (The replay rule.)
+- A ballot that names a head on `ballot:moderation_action` is an approve-to-keep and never a vote. Nothing in the crate takes it out of the answers a window counts; the host's adapter does (`ADOPTING.md`). Asked below, section "Asked", item 2. (R1.)
+- A withdrawal of an `observation:*` row or of a `group:roster` row: the host states who authored it (`tools/kernel_vectors.py` reads the family's `authorship`). (R11, R5.)
+- The refusal words: none renamed in this piece (see "Renames owed" in `crates/ciris-kernel/REFUSALS.md`; `rc26`'s list has `namespace_family_unregistered`, `subject_outside_audience` and `duty_acceptance_adult_unstated`, each still served under the crate's old word).
+
+**Answers that differ on stored rows**
+- The count of the whole base: an Enact of 1/1 or 2/2 is every voice (it was never met). A row with no Enact never lands by assents. (Section 3, items 1 and 2.)
+- A host that called `window::outcome_bound` on a table it built from the `rc24` rows gets other answers; see the next section.
+
+## 10. What a stored room reads differently
+
+| A stored row or room | Read before | Read now | Rule |
+|---|---|---|---|
+| a holder's `for` on a `moderation_action` window | landed at once | open; the members' count at the close resolves it | R1 |
+| a holder's `against` on the same window | refused at once | open | R1 |
+| two holders' disagreeing ballots on it | resolved nothing | each is a voice; the count resolves | R1 |
+| a row under `accord:human_dignity` signed by a holder | admitted | undecided | R2 |
+| an `age_assurance` delegation named `infra:attest_assurance` | admitted | refused; `assure:age` is admitted | R3 |
+| an `identity:occurrence` signed by the owner of its subject | refused | admitted by the signers table; the seat reading adds no key of an agent (unbuilt) | R4 |
+| a `group:roster` row withdrawn by the party the act names, where `act=own` | kept | not kept | R5 |
+| an `objection:{state}` withdrawn by a party other than its signer | admitted | kept | R6 |
+| a steward purge on an `observation:result:{kind}` row | route undecided | erases the row | R7 |
+| the withdrawal of an `act:ack` row | erases the row | drops nothing | R8 |
+| an Enact of the whole base (1 of 1, 2 of 2) | never met | met by every voice | whole-base count |
+| `family_lone_admit` assents | landed it at once | land nothing; no Enact | no-Enact rule |
+| a second `notify` or `drill` row of another key | a second row | a row of its own | replay rule |
+| a second row of the same key, its `asserted_at` equal to the earlier row's `valid_until` | a second row | not a second row | replay rule |
