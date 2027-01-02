@@ -97,3 +97,8 @@ The world of sentence 2 in part 0 is `ea; em; lone after ea+em; xag` (A on no li
 the count is over the rest, the tips `em` and `xag`. The check read the base over the tips it had named, the void one with them, and held `A` out of it: the same reading as the other
 worlds (the base is read as a counted row reads it), with the void tip replaced by what stands beside it. It is mended in the check (`core`), the world is a hand world, and the answer of the model
 was right. The four parts were not run again after that last mend of the check: they take 4.3 hours with the whole machine; the class in which a void tip can stand beside another (four events with both `lone` and `xag`: 6,726 event sets, 13,452 worlds) was read again after it: no sentence fails.
+
+## Answered (CIRISConstitution#338, in CC 4.5.4 at rc27)
+
+1. The leaving that has the removal in its past and not the addition ends the seat, as built. 2. A seat given by a row whose head was cut is no seat, as the model reads it. The crate read it the other way in the
+world of sentences 1 and 6 and now reads it as the model does; `CRATE_OPEN` is empty and the 305 worlds of four events read through the crate agree. Both rules have cases (`check_key_in_room.py`, and with them the scene `seat.json`).

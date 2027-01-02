@@ -62,6 +62,12 @@ The same holds of a row that another row judges or takes in, and it is where a r
   under a second device in the past of the heads' rows, and not only one beside them, is read with the list that names the device and the removal beside it (`seat.seats_at_heads`;
   the crate's `signed_beside`). A leaving ends the seats of the person's other keys that its own past holds, and a machine's seat is none of them (`seat.leavers`;
   the crate's `leaves`): CC 4.5.4, "A person's ends every seat in the room that counts as theirs, whichever device signed, and no machine's seat".
+- **A leaving whose own past links the key to no list** reads the seat the admission gave as the key's own there, and the key's leaving ends it (CIRISConstitution#338; CC 4.5.4 at rc27, "A leaving is read so too.
+  Where its own past links the key to no list, the seat is the key's own there, and the key's leaving ends it"). The table, for A on p1's list: the leaving's past holds the seat and the removal: A's own, A leaves it;
+  the seat alone: A's own; the seat, the addition and the removal: p1's, and A's leaving ends nothing of it; the seat and the addition: p1's, and the leaving is p1's. Cases in `check_key_in_room.py`.
+- **A seat given by a row that is void is no seat** (CIRISConstitution#338; CC 2.7.7, CC 4.5.4), read over the asking row's own past (CC 2.7.8): a row whose past holds the seating and the removal that cut its
+  head finds the key not seated; one whose past holds the seating and no such removal finds it seated as a machine. The model reads the roster at the seating row's head; the crate did not (it took a seating the key
+  signed as given) and now does. Cases in `check_key_in_room.py`; the crate plant `machine_seat_void_read`.
 - **A head the room's line holds void** is no counted version there and the roster is over the rest (CC 2.7.8), in the call group's leaves as in the seats (`seat.members_at_row`).
 - **A key that the counted row names** (the holder whose duty is ended, the officer's target) is read at that row, and where the room has seated it as a machine
   it is that key and nobody whose list names it.
