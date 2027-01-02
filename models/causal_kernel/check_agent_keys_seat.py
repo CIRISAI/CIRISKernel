@@ -133,6 +133,11 @@ def fixture(with_refs):
                         "want": list(w), "keys": keys,
                         "words": {q["id"]: (list(S.word_of(q))[0] if S.word_of(q) is not None and "agent" in S.word_of(q)[1] else None) for q in P if q["kind"] == "add"},
                         "live": None if live is None or who != "x" else list(live), "first_live": S.agent_first_live(P, "a", M.person)})
+    # the add's own term against the caller's instant (K10): live before it, not at it
+    P = S.present(seat_rows([C.RA, C.T, C.add("d", "o", "t", until=5)]))
+    refs = {}
+    out.append({"name": "the add's term against the caller's instant", "rows": stated(with_refs(P, refs)), "refs": refs, "ask": "d", "want": ["no"], "keys": None,
+                "words": {}, "live": None, "first_live": True, "live_at": [[now, list(S.agent_live(P, "k", now, M.person))] for now in (4, 5)]})
     return {"source": "models/causal_kernel/check_agent_keys_seat.py", "cases": out}
 
 

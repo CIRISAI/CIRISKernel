@@ -48,6 +48,19 @@ fn an_agent_with_several_keys_flat() {
             "no" => AgentCount::No,
             _ => AgentCount::Wait(w[1].s().to_string()),
         };
+        if let J::Arr(at) = case.at("live_at") {
+            let held: Vec<&TRow> = rows.iter().collect();
+            for t in at {
+                let want: Vec<String> = t.arr()[1].strs();
+                let got = agent_live(&law, &held, &"k".to_string(), t.arr()[0].i(), &person);
+                cases += 1;
+                if got != want {
+                    bad += 1;
+                    eprintln!("{name}: agent_live at {}: {got:?}, model {want:?}", t.arr()[0].i());
+                }
+            }
+            continue;
+        }
         let keys: Vec<String> = case.at("keys").strs();
         for rs in orders(&rows) {
             let held: Vec<&TRow> = rs.iter().collect();
