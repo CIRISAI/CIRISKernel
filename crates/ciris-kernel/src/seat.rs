@@ -10270,6 +10270,7 @@ fn count_person_keys<R: SeatRow, S: CutSpec<R>>(
     p: &Past<'_, '_, R>,
     law: &SeatLaw,
     spec: &S,
+    ended: &dyn Fn(&R::Key) -> bool,
 ) -> BTreeMap<R::Key, BTreeSet<R::Key>> {
     let r = p.row();
     let mut out: BTreeMap<R::Key, BTreeSet<R::Key>> = BTreeMap::new();
@@ -10286,6 +10287,10 @@ fn count_person_keys<R: SeatRow, S: CutSpec<R>>(
     let mut vs = voices_with(r, p, spec);
     if r.seat_kind() == SeatKind::Offer {
         vs.retain(|k| !r.to().contains(k));
+    }
+    // (no key of the count has an end held: the row is no single act, and the persons of its past are not read)
+    if !vs.iter().any(|k| ended(k)) {
+        return out;
     }
     let rows: Vec<&R> = p.rows().collect();
     let pp = Persons::of_row(&rows, law, spec, &obj, Some(r), None);
@@ -10358,14 +10363,15 @@ fn single_acts_void<R: SeatRow, S: CutSpec<R>>(
                 if single_kind(law, &by, q).is_none() {
                     continue;
                 }
-                count_person_keys(&p, law, spec)
+                count_person_keys(&p, law, spec, &|k| names_key_end(c, k))
             }
         };
         if people.len() != 1 {
             continue;
         }
         let keys: BTreeSet<R::Key> = people.into_values().next().unwrap_or_default();
-        if !keys.iter().any(|k| names_key_end(c, k)) {
+        if !keys.iter().any(|k| names_key_end(c, k)) || keys.iter().any(|k| !names_key_end(c, k)) {
+            // (no key of the person on the row is ended, or one is not: a key no end names keeps the row, and nothing more is asked)
             continue;
         }
         let kept = |e: usize| mine.iter().any(|&a| (a == i || g.in_past(i, a)) && !g.in_past(e, a));

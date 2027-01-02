@@ -97,6 +97,9 @@ AFF = [CC.OB, nm(CC.A1O), nm(CC.A1OB), nm(CC.AOCO)]
 S = lambda k, sc, want, obj="g": ("seat", k, sc, obj, want)
 V = lambda i, want: ("void", i, want)
 
+CHAIN = [dict(ST.offer("r%d" % i, "p1", (), "record", "g", "group", ("g", "a1c") if i == 1 else ("r%d" % (i - 1), "a1c"), head=("g",) if i == 1 else ("r%d" % (i - 1),),
+                    counted="member", cosigners=("p1",))) for i in range(1, 31)]      # P changes the room's policy alone, then again on top of that, thirty times
+
 # (name, rows, asks, the reader's key)
 CASES = [
     # answer 0: the founding record is no such count
@@ -159,6 +162,12 @@ CASES = [
     ("another phone of P signed the admission too, and the first revokes itself: Q is in", LIST + [G, AQ2, KE.revoke("rv", "p1", None, ("a1c",))], [S("q", "member", T), V("aq2", F)], None),
     ("a rotation of P's first phone is no end of its voice here (as the model reads it): Q is in",
      LIST + [G, AQ, KE.rec("rot", "p9", 0, 1000, ("a1c",), typ="person", succ_of="p1")], [S("q", "member", T), V("aq", F)], None),
+    # a long chain: thirty changes of a room's policy one on another (each names the one before as its head), P's phone alone on each
+    ("thirty policy changes one on another, P's phone alone on each, the removal names nothing: none has authority",
+     LIST + [FG] + CHAIN + [EV], [V("r1", T), V("r15", T), V("r30", T)], None),
+    ("the removal names the last of them: every one counts", LIST + [FG] + CHAIN + [reach(EV, tt=("r30",))], [V("r1", F), V("r15", F), V("r30", F)], None),
+    ("the removal names the middle one: the ones up to it count, the ones built on it after it do too (its own past holds the ones before; the ones after are built on it)",
+     LIST + [FG] + CHAIN + [reach(EV, tt=("r15",))], [V("r1", F), V("r15", F), V("r16", T), V("r30", T)], None),
     # on a person's own list nothing changes: each key is a voice there
     ("P's first device added the second alone, and is removed by the others: the second is on the list", LIST + [EV], [S("p1b", "self", T, "S1"), S("p1c", "self", T, "S1"), S("p1", "self", F, "S1")], None),
 ]
