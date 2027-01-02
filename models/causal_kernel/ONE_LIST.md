@@ -57,6 +57,7 @@ none in D: none.
 A key whose records are all in OTHER places than the one read (a key of world B read outside every room, or read in a room it has no record in; k1 of
 world A read in D): is it its own key (as a key with no list at all is), or nobody's? The text says "the key has standing in that room only" and says
 nothing of such a key elsewhere. The reading built picks nothing: nobody's (`rep` none, no keys of its own).
+Answered (the Constitution's session, 2027-01-02, CIRISConstitution#338; derived, its steward may overturn it): nobody's. "A room key read where it has no record: nobody's. As built: 'the key has standing in that room only' (CC 3.1.3.2). A key with no list is its own because nothing says otherwise of it; of a room key the text does."
 
 ## 6. What this page leaves as it was
 
@@ -79,6 +80,7 @@ private room none of whose voices is placed (the worlds of `check_key_in_room.py
 as it always was: reading it by place made 424 readings of that check answer differently, each for the same reason (a device key of a self's list, which
 objects or signs in the room, is then nobody's). Asked, second question: in a private room with NO voice placed in it, is a self's device key a voice of
 its person (as every earlier case says), or nobody's (as point 1 reads it once a voice is placed)? The reading built picks nothing: as before.
+Answered (the same): as built, a device key of a person's own list is a voice of its person there. "I have no sentence for it. I take it from the standing rule that rows written since the mesh went live stand as they ran." A sentence on which rooms the door of CC 3.1.3.2 is for is owed to the text; nothing for the kernel to build.
 
 - `seat.in_place(place)` (a context), `seat.ANY` (no place: every list, as before), `seat.list_place(g)` (a list's place from its founding record's `room`),
   and `seat.PLACE`, the place being read. `rosters_of`, `machine_placed`, `founded_self` and `lists_naming` read the lists of that place alone.
