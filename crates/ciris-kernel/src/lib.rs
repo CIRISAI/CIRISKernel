@@ -11,6 +11,7 @@
 //!
 //! | Module | KERNEL.md | What |
 //! |---|---|---|
+//! | [`mailbox`] | CC 5.4.6 | who may hold a sealed envelope for a peer that is away, for how long, and from whom: a serve seat, or a room's two member-owned always-on nodes; the retention; what a stranger hands in; which peers a sender hands an envelope to hold |
 //! | [`age`] | CC 3.2, CC 3.4.11, CC 3.4.13 | the age band of a person on their own node, and what reads it: the owner, the node, the guardians, the co-signature, a public seat, the gate, the bar on a duty seat, an acceptance's statement |
 //! | [`agent_consent`] | CC 4.5.4, CC 3.3.1 | does an agent act in a room under its owner's trace consent: a row, or a key now; the exemptions, the revocations and their answers |
 //! | [`amendment`] | CC 3.1.5, CC 2.7.11, CC 4.3 | an agent's identity amendments: which count, why not, the profile chain |
@@ -52,8 +53,10 @@
 //! | [`quarantine`] | CC 3.1.9.2 | what a standing quarantine withholds: a row of the subject's issuer in the marker's group, never its record, roster rows or markers; a blob only the withheld rows name |
 //! | [`refused_peer`] | CC 3.4 | does a node take a row from a peer it refuses: the refusals in force, a prepared reader, the lines still taken, bytes, what rests on it |
 //! | [`refused_peer_gather`] | CC 3.4 | the refused-peer reading over few rows: the questions a store answers, the past it settles, the known set in parts, when to ask again |
+//! | [`onion`] | CC 5.4.6, CC 3.3.6.2 | the relays of the Anonymous Tier: a hop key valid, a node placed as a relay, a node relaying now, the layers dealt for a period, a walk's candidates, the guards, the tier available, a node listed for referral, what the exit hands the store |
 //! | [`one_chat`] | CC 4.4.3.4, proofs/TwoRoom.lean | which of two persons' rooms of two is the chat: the full room founded last, then the greatest id; the rooms shown, the halves, the rooms still open |
 //! | [`contact_end`] | CC 2.6.8, CC 2.4.1.1 | has a contact ended: a live owner-binding by A addressed to C, its withdrawal, the owner's revocation, a key's own end |
+//! | [`key_plane`] | CC 5.2, CC 5.4.6, CC 2.4, CC 3.3.6.4, CC 2.6.1.10, CC 2.6.1.11 | what a node hands and takes on the key plane: the identities it requires, whether a key-plane row moves unasked, the signers that join, the first frame of a link, the device lists a store lacks, the rows that want a disclosure set |
 //! | [`public_rooms`] | CC 3.2, CC 4.4.3.4, CC 4.4.3.6, CC 5.1 | a public room: who reads its content and by asking whom, the joiner rule, the listing, its items, a viewer's link, its holding claims, the seat, the publisher; the declarations refused |
 // (the tests read the fixtures, so the crate has std where it is tested: `kept_tests`)
 #![cfg_attr(not(test), no_std)]
@@ -118,15 +121,20 @@ pub mod held;
 pub mod held_view;
 pub mod key_end;
 pub mod key_grant;
+pub mod key_plane;
 pub mod layers;
 pub mod line;
+pub mod link;
 pub mod location;
+pub mod mailbox;
 pub mod manifest;
 pub mod mesh_config;
 pub mod mls;
 pub mod moderation;
 pub mod one_chat;
+pub mod onion;
 pub mod ops;
+pub mod owed;
 pub mod planes;
 pub mod poll;
 pub mod public_rooms;
@@ -137,6 +145,7 @@ pub mod refused_peer_gather;
 pub mod root;
 pub mod route;
 pub mod seat;
+pub mod session;
 pub mod signers;
 pub mod standing;
 pub mod study;

@@ -213,9 +213,226 @@ pub fn seal_under_entitled<'g, G: EpochGrant>(
     minter: &G::Key,
     entitled: &dyn Fn(&G::Key) -> bool,
 ) -> Option<Mint<'g, G>> {
+    current_entitled(grants, community, minter, entitled).filter(|m| !rotation_due(m, entitled))
+}
+
+// ---- Which epochs a live key is owed (0.21.0; EDGE_PATH.md B53; models/causal_kernel/OWED.md) -----------------------------------------
+
+/// The window after which an honest holder has deleted a past epoch's key under `rotate-forward`: 30 days in milliseconds
+/// (`constants.tsv`, `epoch_key_retention_secs`; CC 3.2, `archive_mode`).
+pub const EPOCH_KEY_RETENTION_MS: i64 = 30 * 86_400 * 1_000;
+
+/// A room's `archive_mode` (CC 3.2): how long a minter holds the key of a past epoch.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Archive {
+    /// The default: past-epoch keys are deleted after [`EPOCH_KEY_RETENTION_MS`].
+    RotateForward,
+    /// Past-epoch keys are kept for ever.
+    Retain,
+}
+
+/// A grant row as [`grants_owed`] reads it: an [`EpochGrant`] that also says when it was made and whether it waits.
+pub trait OwedGrant: EpochGrant {
+    /// The instant the row states (`asserted_at`, milliseconds). The instant of a mint is the least of its rows'.
+    fn asserted_at(&self) -> i64;
+    /// Whether the row waits on a row not held, so that it is no conclusion yet and no refusal. Default `false`. A key whose row waits
+    /// is not owed that epoch again, and the row is named in the answer.
+    fn waits(&self) -> bool {
+        false
+    }
+}
+
+/// A voice seated in the room, with its live keys (one entry for each voice): read through the one reading of a person's keys and voices
+/// ([`crate::seat::person_keys`]). A key a minter would wrap a new epoch to is a live key of a seated voice.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct VoiceKeys<K> {
+    /// The voice (its name: the identity reference of its first key).
+    pub voice: K,
+    /// Its live keys.
+    pub keys: Vec<K>,
+}
+
+/// Why a key is owed no epoch ([`KeyOwed::Nothing`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Why {
+    /// The voice is not seated in the room: a grant to it concludes nothing (CC 3.3.2, `key_grant_recipient_not_seat`).
+    NotSeat,
+    /// The key is not a live key of the voice: a grant to it concludes nothing (CC 3.3.2, `key_grant_key_not_of_voice`).
+    KeyNotOfVoice,
+    /// The key is the minter's own: it minted the epochs.
+    Minter,
+    /// The minter holds no epoch key in the room.
+    NoMint,
+    /// Every epoch the minter holds is reached: a concluding row of the mint names the key.
+    Holds,
+    /// Every epoch the key lacks has a row that waits: none is owed again until it concludes or is refused.
+    Waits,
+    /// It lacks only the current epoch and a rotation of it is due: the minter mints the next epoch first.
+    RotationFirst,
+    /// It lacks only earlier epochs and its voice holds none of them: a new member is granted no earlier epoch's.
+    NoEarlier,
+}
+
+impl Why {
+    /// The word: the text's token for [`Why::NotSeat`] and [`Why::KeyNotOfVoice`]; the crate's own for the rest.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Why::NotSeat => "key_grant_recipient_not_seat",
+            Why::KeyNotOfVoice => "key_grant_key_not_of_voice",
+            Why::Minter => "minter",
+            Why::NoMint => "no_mint",
+            Why::Holds => "holds",
+            Why::Waits => "waits",
+            Why::RotationFirst => "rotation_first",
+            Why::NoEarlier => "no_earlier",
+        }
+    }
+}
+
+/// What one key is owed.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum KeyOwed {
+    /// These epochs, ascending: the minter wraps each to the key.
+    Owed(Vec<u64>),
+    /// None, and why.
+    Nothing(Why),
+}
+
+/// The answer for one key asked about.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct KeyAnswer<K> {
+    /// The voice asked about.
+    pub voice: K,
+    /// The key asked about.
+    pub key: K,
+    /// What it is owed.
+    pub owed: KeyOwed,
+}
+
+/// [`grants_owed`]'s answer.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct GrantsOwed<I, K> {
+    /// A rotation of the minter's current mint is due (CC 4.4.3.10): it mints the next epoch ([`next_epoch`]) to every live key first.
+    pub rotate: bool,
+    /// The minter's current epoch: its greatest of which the minter, or an entitled key, signed a row. `None` where it has none.
+    pub current: Option<u64>,
+    /// One answer for each distinct (voice, key) asked about, in that order. Never in the order the keys were asked in.
+    pub answers: Vec<KeyAnswer<K>>,
+    /// The rows among the mint's kept epochs that wait, ascending.
+    pub waits: Vec<I>,
+}
+
+/// The mint of `minter` in `community` with the greatest epoch of which the minter, or an entitled key, signed a row (CC 4.4.3.16: "A
+/// minter's current epoch key is that of its greatest epoch of which the minter, or an entitled key, signed a row"). The one reading of
+/// the current mint: [`seal_under_entitled`] and [`grants_owed`] ask it. The reference is `epoch.seal_entitled` and `owed._current`.
+pub fn current_entitled<'g, G: EpochGrant>(
+    grants: &[&'g G],
+    community: &G::Group,
+    minter: &G::Key,
+    entitled: &dyn Fn(&G::Key) -> bool,
+) -> Option<Mint<'g, G>> {
     mints(grants, community)
         .into_iter()
         .filter(|m| m.minter == *minter && m.rows.iter().any(|g| by_minter(*g) || g.signer().is_some_and(entitled)))
         .max_by_key(|m| m.epoch)
-        .filter(|m| !rotation_due(m, entitled))
+}
+
+/// **Which epochs is each key asked about owed** (B53; CC 4.4.3.16, CC 3.3.2, CC 3.2). Asked of the grant rows held, the room's `community`,
+/// the `minter`, the voices seated in it with their live keys (`roster`), the (voice, key) pairs asked about (`targets`), the room's
+/// `archive` mode and `now` (milliseconds).
+///
+/// For each distinct pair, in (voice, key) order: a voice not seated, or a key that is not a live key of it, is owed nothing (the
+/// text's tokens); a minter that holds no epoch key grants nothing; the minter's own key is owed nothing; otherwise, for each epoch whose key
+/// the minter still holds, a key that is not yet reached (no concluding row of the mint names it) and whose row does not wait is owed it
+/// where its voice holds it through another key (or through the minter's own), or where it is the current epoch and no rotation of it is
+/// due. "No epoch is wrapped again to a key that already holds it." An epoch past the archive window is not held (the current is): the window is counted from the first row of the mint of the epoch that follows (O1).
+///
+/// Every row of the room that names the mint is presented, whoever signed it, concluded or not ([`EpochGrant::concluded`]). The bound on
+/// grants in one pass and the wait for rows not held are the host's. The reference is `owed.grants_owed`.
+pub fn grants_owed<G: OwedGrant>(
+    grants: &[&G],
+    community: &G::Group,
+    minter: &G::Key,
+    roster: &[VoiceKeys<G::Key>],
+    targets: &[(G::Key, G::Key)],
+    archive: Archive,
+    now: i64,
+) -> GrantsOwed<G::Id, G::Key> {
+    let entitled = |k: &G::Key| roster.iter().any(|v| v.keys.contains(k));
+    let cur = current_entitled(grants, community, minter, &entitled);
+    let rotate = cur.as_ref().is_some_and(|m| rotation_due(m, &entitled));
+    let current = cur.as_ref().map(|m| m.epoch);
+    let all = mints(grants, community);
+    // O1 (derived by the Constitution's session, 2027-01-02, CIRISConstitution#338; the steward may overturn it, #328): the window is
+    // counted from the first row of the mint of the epoch that follows, which is when the key became a past epoch's. The epoch that
+    // follows is the next greater epoch of the minter's mints of the room; an epoch with none is the newest and is kept.
+    let mut mine: Vec<&Mint<'_, G>> = all.iter().filter(|m| m.minter == *minter).collect();
+    mine.sort_by_key(|m| m.epoch);
+    let first_row = |m: &Mint<'_, G>| m.rows.iter().map(|g| g.asserted_at()).min().unwrap_or(i64::MIN);
+    let kept: Vec<&Mint<'_, G>> = mine
+        .iter()
+        .enumerate()
+        .filter(|(i, m)| {
+            let past = archive == Archive::RotateForward
+                && mine.get(i + 1).is_some_and(|f| now.saturating_sub(first_row(f)) > EPOCH_KEY_RETENTION_MS);
+            Some(m.epoch) == current || !past
+        })
+        .map(|(_, m)| *m)
+        .collect();
+    let reached =
+        |m: &Mint<'_, G>, k: &G::Key| m.rows.iter().any(|g| g.recipient() == Some(k) && g.concluded() && !g.waits());
+    let waiting = |m: &Mint<'_, G>, k: &G::Key| m.rows.iter().any(|g| g.recipient() == Some(k) && g.waits());
+    let mut ask: Vec<(G::Key, G::Key)> = targets.to_vec();
+    ask.sort();
+    ask.dedup();
+    let mut answers = Vec::with_capacity(ask.len());
+    for (voice, key) in ask {
+        let nothing = |why| KeyAnswer { voice: voice.clone(), key: key.clone(), owed: KeyOwed::Nothing(why) };
+        let Some(seated) = roster.iter().find(|v| v.voice == voice) else {
+            answers.push(nothing(Why::NotSeat));
+            continue;
+        };
+        if !seated.keys.contains(&key) {
+            answers.push(nothing(Why::KeyNotOfVoice));
+            continue;
+        }
+        if kept.is_empty() {
+            answers.push(nothing(Why::NoMint));
+            continue;
+        }
+        if key == *minter {
+            answers.push(nothing(Why::Minter));
+            continue;
+        }
+        let holds = |m: &Mint<'_, G>| {
+            seated.voice == *minter
+                || seated.keys.contains(minter)
+                || seated.keys.iter().any(|x| *x != key && reached(m, x))
+        };
+        let (mut lacking, mut waited) = (0usize, 0usize);
+        let mut epochs: Vec<u64> = Vec::new();
+        for m in kept.iter().filter(|m| !reached(m, &key)) {
+            if waiting(m, &key) {
+                waited += 1;
+                continue;
+            }
+            lacking += 1;
+            if holds(m) || (Some(m.epoch) == current && !rotate) {
+                epochs.push(m.epoch);
+            }
+        }
+        let owed = if !epochs.is_empty() {
+            KeyOwed::Owed(epochs)
+        } else if lacking == 0 {
+            KeyOwed::Nothing(if waited > 0 { Why::Waits } else { Why::Holds })
+        } else if rotate && kept.iter().any(|m| Some(m.epoch) == current && !reached(m, &key) && !waiting(m, &key)) {
+            KeyOwed::Nothing(Why::RotationFirst)
+        } else {
+            KeyOwed::Nothing(Why::NoEarlier)
+        };
+        answers.push(KeyAnswer { voice: voice.clone(), key: key.clone(), owed });
+    }
+    let waits: BTreeSet<G::Id> =
+        kept.iter().flat_map(|m| m.rows.iter()).filter(|g| g.waits()).map(|g| g.id().clone()).collect();
+    GrantsOwed { rotate, current, answers, waits: waits.into_iter().collect() }
 }

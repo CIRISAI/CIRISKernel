@@ -31,7 +31,7 @@ fn a_key_to_its_person_at_a_row() {
             }
             let c = conclude(kept(&rs, |_| true), |p| seat_rule(p, &law, &DictCut, &|_| true), None);
             let i = c.g.idx(&"at".to_string()).expect("the row asked at");
-            let got = person_at(&c, i, &law, &DictCut, &key);
+            let got = person_at(&c, i, &law, &DictCut, &key, &ciris_kernel::seat::Place::Any);
             cases += 1;
             if got != want {
                 bad += 1;
@@ -245,7 +245,7 @@ fn a_persons_keys_and_an_owners_nodes() {
                 }
                 let c = conclude(kept(&rs, |_| true), |p| seat_rule(p, &law, &DictCut, &|_| true), None);
                 let got = if section == "person_keys" {
-                    person_keys(&c, &law, &DictCut, &k)
+                    person_keys(&c, &law, &DictCut, &k, &ciris_kernel::seat::Place::Any)
                 } else {
                     nodes_of(&c, &law, &DictCut, &k)
                 };
@@ -334,7 +334,7 @@ fn a_nodes_reception_is_the_owner_self_composition() {
             let held: Vec<&TRow> = c.cs().iter().map(|&i| c.g.row(i)).collect();
             let pp = Persons::over(&held, &law, &DictCut, None, ciris_kernel::key_end::none());
             let voice = |k: &String| pp.voice(k);
-            let pkeys = |p: &String| person_keys(&c, &law, &DictCut, p);
+            let pkeys = |p: &String| person_keys(&c, &law, &DictCut, p, &ciris_kernel::seat::Place::Any);
             let person = PersonsOf { voice: &voice, keys: &pkeys };
             let nodes = |k: &String| nodes_of(&c, &law, &DictCut, k);
             let selves: BTreeMap<&String, BTreeSet<String>> =
@@ -506,7 +506,7 @@ fn a_landed_lone_eviction_is_an_end_everywhere() {
             let at = rid.as_ref().map(|r| c.g.idx(r).expect("the row asked at"));
             let (got, expected): (String, String) = match read.as_str() {
                 "person_at" => (
-                    format!("{:?}", person_at(&c, at.unwrap(), &law, &spec, &key)),
+                    format!("{:?}", person_at(&c, at.unwrap(), &law, &spec, &key, &ciris_kernel::seat::Place::Any)),
                     format!("{:?}", want.opt_s().map(Obj::<String, _>::Key)),
                 ),
                 "author" => (
@@ -514,7 +514,12 @@ fn a_landed_lone_eviction_is_an_end_everywhere() {
                     format!("{:?}", want.opt_s()),
                 ),
                 "person_keys" => (
-                    format!("{:?}", person_keys(&c, &law, &spec, &key).into_iter().collect::<Vec<_>>()),
+                    format!(
+                        "{:?}",
+                        person_keys(&c, &law, &spec, &key, &ciris_kernel::seat::Place::Any)
+                            .into_iter()
+                            .collect::<Vec<_>>()
+                    ),
                     format!("{:?}", want.strs()),
                 ),
                 "stands" => (format!("{}", stands(&c, &law, &spec, at.unwrap())), format!("{}", want.b())),
@@ -608,8 +613,11 @@ fn an_eviction_naming_the_second_record_is_over_the_one_head() {
     let rows = head_rows(&[ev, at]);
     let c = conclude(kept(&rows, |_| true), |p| seat_rule(p, &law, &DictCut, &|_| true), None);
     let i = c.g.idx(&"at".to_string()).expect("the row asked at");
-    assert_eq!(person_at(&c, i, &law, &DictCut, &"k3".to_string()), None);
-    assert_eq!(person_at(&c, i, &law, &DictCut, &"k2".to_string()), Some(Obj::Key("k1".to_string())));
+    assert_eq!(person_at(&c, i, &law, &DictCut, &"k3".to_string(), &ciris_kernel::seat::Place::Any), None);
+    assert_eq!(
+        person_at(&c, i, &law, &DictCut, &"k2".to_string(), &ciris_kernel::seat::Place::Any),
+        Some(Obj::Key("k1".to_string()))
+    );
 }
 
 /// Asking for the second record's holders is asking for the head's; the second record has no tips of its own.
@@ -688,4 +696,58 @@ fn a_voice_is_an_agents_where_every_first_record_says_so() {
     let c = conclude(set.iter().copied(), |p| seat_rule(p, &law, &DictCut, &|_| true), None);
     let q = Seats::new(&c, &law, &DictCut, None);
     assert!(q.holders("key", &Obj::Row("vB".to_string()), None).contains("rk:b1"));
+}
+
+/// Which keys are a person's, read FOR A READER (CC 3.3.6.4, `READER_KEYS.md`): `seat::person_keys_for` with a reader, and the persons `audience` reads
+/// (`Persons::over_read`), against `check_reader_keys.py` (fixture `reader_keys.json`), the rows as listed and in reverse. With no reader the answer is
+/// `seat::person_keys`'s, the answer of today.
+#[test]
+fn a_persons_keys_read_for_a_reader() {
+    use ciris_kernel::seat::{person_keys_for, Persons, Place};
+    let fx = fixture("reader_keys.json");
+    let law = seat_law(&fx);
+    let (mut cases, mut bad) = (0usize, 0usize);
+    for case in fx.at("cases").arr() {
+        let refs: BTreeMap<String, String> =
+            case.at("refs").obj().iter().map(|(k, v)| (k.clone(), v.s().to_string())).collect();
+        let rows = rows_with_refs(case.at("rows").arr(), &refs);
+        let person = case.at("person").s().to_string();
+        for reversed in [false, true] {
+            let mut rs = rows.clone();
+            if reversed {
+                rs.reverse();
+            }
+            let c = conclude(kept(&rs, |_| true), |p| seat_rule(p, &law, &DictCut, &|_| true), None);
+            for r in case.at("readers").arr() {
+                let reader = r.at("reader").opt_s();
+                let want: BTreeSet<String> = r.at("keys").strs().into_iter().collect();
+                let got = person_keys_for(&c, &law, &DictCut, &person, &Place::Any, reader.as_ref());
+                cases += 1;
+                if got != want {
+                    bad += 1;
+                    eprintln!("{}: reader {reader:?}: {got:?}, model {want:?}", case.at("name").s());
+                }
+                // the persons the audience reads: the voice of each key of the person is the person
+                let pp = Persons::over_read(
+                    &c,
+                    &law,
+                    &DictCut,
+                    None,
+                    ciris_kernel::key_end::none(),
+                    &Place::Any,
+                    reader.as_ref(),
+                );
+                for k in &want {
+                    cases += 1;
+                    if pp.voice(k).as_ref() != Some(&person) && k != &person {
+                        bad += 1;
+                        eprintln!("{}: reader {reader:?}: the voice of {k} is not {person}", case.at("name").s());
+                    }
+                }
+            }
+        }
+    }
+    report("a person's keys read for a reader (check_reader_keys.py)", cases, bad);
+    assert!(cases >= 60);
+    assert_eq!(bad, 0);
 }

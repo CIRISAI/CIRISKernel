@@ -240,12 +240,15 @@ fn answer(fn_name: &str, a: &[J]) -> J {
                 Err(e) => return refused(e),
             };
             match fn_name {
-                "serves" | "may_read" => {
-                    let row = crow(&a[2]);
+                "serves" | "may_read" | "ask_row" => {
+                    // `ask_row`'s row is null where the node holds no such row
+                    let row = (!a[2].is_null()).then(|| crow(&a[2]));
                     let w = a.last().unwrap();
                     let roster = w_roster(w, &room);
                     let serving = a[if fn_name == "serves" { 3 } else { 4 }].s();
-                    let held = w.get("held").and_then(|h| h.get(serving)).is_some_and(|h| h.strs().contains(&row.id));
+                    let held = row.as_ref().is_some_and(|r| {
+                        w.get("held").and_then(|h| h.get(serving)).is_some_and(|h| h.strs().contains(&r.id))
+                    });
                     let node_serves = serves(&roster, w_owner(w, serving).as_ref(), held);
                     if fn_name == "serves" {
                         return J::Bool(node_serves.is_ok());
@@ -255,9 +258,22 @@ fn answer(fn_name: &str, a: &[J]) -> J {
                     let voice = |_: &String| None;
                     let keys = |_: &String| BTreeSet::new();
                     let person = PersonsOf { voice: &voice, keys: &keys };
-                    let p = placed(&row, w);
-                    let who = Asker { key: &asker, owner: owner.as_ref(), person: &person };
-                    let got = may_read(reading, &room, &row, &p, &who, node_serves.is_ok());
+                    let p = row.as_ref().map(|r| placed(r, w));
+                    let seated_ = seated(&roster, &asker, owner.as_ref());
+                    let who = Asker { key: &asker, owner: owner.as_ref(), person: &person, seated: seated_ };
+                    let got = ask_row(reading, &room, row.as_ref().zip(p.as_ref()), &who, node_serves.is_ok());
+                    if fn_name == "ask_row" {
+                        return match got {
+                            Read::OnAsk => list(&["read", "on_ask"]),
+                            Read::ByAudience => list(&["read", "audience"]),
+                            Read::No(why) => list(&["refused", why.as_str()]),
+                            Read::NotHeld => list(&["not_held"]),
+                        };
+                    }
+                    // `may_read` is `ask_row` for a row the node holds
+                    let held_got =
+                        may_read(reading, &room, row.as_ref().unwrap(), p.as_ref().unwrap(), &who, node_serves.is_ok());
+                    assert_eq!(got, held_got);
                     J::Bool(matches!(got, Read::OnAsk | Read::ByAudience))
                 }
                 "acceptance_counts" => {
@@ -294,20 +310,6 @@ fn answer(fn_name: &str, a: &[J]) -> J {
                         st(if h.placement == Placement::Commons { "federation" } else { "room" }),
                         J::Bool(h.counts),
                     ])
-                }
-                "public_seat" => {
-                    let entries: Vec<AgeEntry> = a[2]
-                        .arr()
-                        .iter()
-                        .map(|e| AgeEntry {
-                            adult: e.at("band").s() == "adult",
-                            own_declaration: e.at("by").s() == "self",
-                        })
-                        .collect();
-                    match public_seat(reading, &entries) {
-                        Ok(()) => list(&["seat"]),
-                        Err(e) => list(&["refused", e.as_str()]),
-                    }
                 }
                 "publisher_allowed" => match publisher_allowed(reading, a[2].b()) {
                     Publisher::NotAsked => list(&["not_asked"]),
@@ -357,8 +359,15 @@ fn the_tokens() {
     assert_eq!(DeclarationRefusal::PrivateRefused.as_str(), "membership_private_refused");
     assert_eq!(DeclarationRefusal::NotACommunity.as_str(), "membership_not_a_community");
     assert_eq!(Publisher::NotMember.as_str(), "av_binding_publisher_not_member");
-    assert_eq!(NoSeat::NoAdultEntry.as_str(), "public_seat_no_adult_entry");
-    assert_eq!(NotServed::NotAMembersNode.as_str(), "not_a_member_node");
+    // the text's four names (rc26), each with what it is
+    assert_eq!(Seat::BandNotAdult.token(), Some("public_seat_band_not_adult")); // a report to the person's own surface, no refusal of a row
+    assert_eq!(Seat::Open.token(), None);
+    assert_eq!(NotServed::NotAMembersNode.as_str(), "public_room_not_a_member_node"); // a refusal of the request
+    assert_eq!(NotRead::NotAMembersNode.as_str(), "public_room_not_a_member_node");
+    assert_eq!(NotRead::PublicRoomRowNotPlaced.as_str(), "public_room_row_not_placed"); // a refusal of the request
+    assert_eq!(Acceptance::Unannounced.as_str(), "membership_acceptance_unannounced"); // not counted: the row is kept
+
+    // a room read by its roster keeps its own words, as before
     assert_eq!(NotRead::NotPlaced.as_str(), "not_placed");
-    assert_eq!(Acceptance::NotCounted.as_str(), "acceptance_not_counted");
+    assert_eq!(NotRead::NotAudience.as_str(), "not_audience");
 }

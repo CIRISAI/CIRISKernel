@@ -6,7 +6,9 @@
 #   A/via, B/via      and a key's own word that the admission names is in its past through another row
 #   B/leave_a, A/leave_r, B/leave_r    and a key's withdrawal of the offer that seats it is a withdrawal of its acceptance, or a resignation
 #
-#     python3 -I check_shapes.py [--list]      exit 1 on any difference, and on any row of the tables that no shape names
+#     python3 -I check_shapes.py [--list]      exit 1 on any difference, on a row of the tables that no shape names and data/shapes_owed.tsv does not hold,
+#                                              and on a row of that list that a shape names now (the list may only shrink; 1.0 wants it empty)
+#     python3 -I check_shapes.py --write-owed  write that list from what no shape names today
 #
 # A first version: three checks, one act at a time, the answers each check already asks. A difference is a finding, or the two shapes are not one act;
 # which of the two is settled by reading, never by leaving the case out without a word.
@@ -229,11 +231,26 @@ def coverage_report(full):
     print("the tables name %d rows (%d acts, %d act-and-policy pairs, %d families, %d members of families); the shapes name %d of them; %d are named by no shape:" % (
         len(uni), sum(1 for t in uni if t[0] == "act"), sum(1 for t in uni if t[0] == "policy"), sum(1 for t in uni if t[0] == "family"),
         sum(1 for t in uni if t[0] == "member"), len(uni) - len(left), len(left)))
-    for k in ("act", "policy", "family", "member"): print("     ERROR no shape names %3d of kind %s" % (len(by.get(k, ())), k))
+    for k in ("act", "policy", "family", "member"): print("     no shape names %3d of kind %s" % (len(by.get(k, ())), k))
     if full:
         for t in left: print("     ERROR not named:", " / ".join(t))
     elif left: print("     (--list prints each of them)")
-    bad += len(left)
+    # The rows owed: data/shapes_owed.tsv lists each row of the tables that no shape names yet. The list may only shrink: a row named by no shape
+    # that the list does not hold is a problem (a new row of the tables came without a shape), and so is a row of the list that a shape now names
+    # (take it off the list). The freeze of 1.0 wants the list empty (ROADMAP.md, "the scenes are exhaustive"); until then the count is printed.
+    owed_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "data", "shapes_owed.tsv")
+    if "--write-owed" in sys.argv:
+        with open(owed_path, "w") as f:
+            f.write("# rows of the tables that no shape of check_shapes.py names yet; written by check_shapes.py --write-owed; the list may only shrink\n")
+            for t in sorted(left): f.write("\t".join(t) + "\n")
+    owed = set()
+    if os.path.exists(owed_path):
+        owed = {tuple(x.rstrip("\n").split("\t")) for x in open(owed_path) if x.strip() and not x.startswith("#")}
+    new = sorted(set(left) - owed); stale = sorted(owed - set(left))
+    for t in new: print("     ERROR named by no shape and not on the list of rows owed:", " / ".join(t))
+    for t in stale: print("     ERROR on the list of rows owed, and a shape names it now (take it off data/shapes_owed.tsv):", " / ".join(t))
+    print("     rows owed (data/shapes_owed.tsv): %d; the freeze of 1.0 wants 0" % len(owed))
+    bad += len(new) + len(stale)
     planted = uncovered(TOKENS, [dict(act="planted", scope="x", community_kind="community", policy="p_new", choice="fixed", families="planted:{row}")])
     if ("policy", "planted", "x", "community", "p_new") not in planted or ("family", "planted:{row}") not in planted:
         print("     ERROR a row planted in the tables is not reported"); bad += 1

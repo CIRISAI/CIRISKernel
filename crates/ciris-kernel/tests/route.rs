@@ -5,7 +5,10 @@
 //! withdrawal of each binding it reaches), and what a past that cannot tell does.
 
 use crate::common;
-use ciris_kernel::route::{ever_bound, in_force, linked_bound, Answer, KeyState, Kind, Pin, RouteRow};
+use ciris_kernel::route::{
+    candidates, ever_bound, in_force, in_force_at, linked_bound, may_try, Answer, Candidate, KeyState, Kind, Pin,
+    RouteRow,
+};
 use common::*;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -35,6 +38,10 @@ struct RRow {
     pair: bool,
     identity: Option<String>,
     self_scoped: bool,
+    place: Option<String>,
+    dest: Option<String>,
+    beside: Vec<String>,
+    at: Option<i64>,
 }
 
 impl RouteRow for RRow {
@@ -85,6 +92,18 @@ impl RouteRow for RRow {
     fn self_scoped(&self) -> bool {
         self.self_scoped
     }
+    fn placement(&self) -> Option<&str> {
+        self.place.as_deref()
+    }
+    fn destination(&self) -> Option<&str> {
+        self.dest.as_deref()
+    }
+    fn beside(&self) -> &[String] {
+        &self.beside
+    }
+    fn stated_at(&self) -> Option<i64> {
+        self.at
+    }
 }
 
 fn row(j: &J) -> RRow {
@@ -111,6 +130,10 @@ fn row(j: &J) -> RRow {
         pair: j.get("pair").is_some_and(|v| v.b()),
         identity: j.get("identity").and_then(|v| v.opt_s()),
         self_scoped: j.get("self_scoped").is_some_and(|v| v.b()),
+        place: j.get("place").and_then(|v| v.opt_s()),
+        dest: j.get("dest").and_then(|v| v.opt_s()),
+        beside: j.get("beside").map(|v| v.strs()).unwrap_or_default(),
+        at: j.get("at").filter(|v| !matches!(v, J::Null)).map(|v| v.i()),
     }
 }
 
@@ -305,6 +328,10 @@ fn a_chain_held_in_part() {
             pair: false,
             identity: None,
             self_scoped: false,
+            place: None,
+            dest: None,
+            beside: Vec::new(),
+            at: None,
         })
         .collect();
     let force = |i: &str| Answer::InForce(i.to_string());
@@ -380,6 +407,10 @@ fn an_eviction_presented_as_withdrawals() {
                         pair: false,
                         identity: None,
                         self_scoped: false,
+                        place: None,
+                        dest: None,
+                        beside: Vec::new(),
+                        at: None,
                     });
                 }
             }
@@ -445,4 +476,116 @@ fn a_key_linked_to_a_bound_key() {
     report("a key linked to a bound key (route_row.py LINKED)", n, bad);
     assert!(n > 0);
     assert_eq!(bad, 0);
+}
+
+// ---- which route, placement by placement, and what a reader dials (CC 3.3.6.2; `route_place.json`) -------------------------------------------------------------
+
+type Cand = (String, Vec<String>, Vec<String>, Option<i64>);
+type Placed = (Vec<(String, Vec<String>)>, Vec<Cand>, Vec<Cand>);
+
+fn cands(c: &[Candidate<String, String>]) -> Vec<Cand> {
+    c.iter().map(|x| (x.destination.clone(), x.beside.iter().cloned().collect(), x.rows.clone(), x.at)).collect()
+}
+
+fn want_cands(j: &J) -> Vec<Cand> {
+    j.arr()
+        .iter()
+        .map(|x| {
+            (
+                x.at("dest").s().to_string(),
+                x.at("beside").strs(),
+                x.at("ids").strs(),
+                x.get("at").filter(|v| !matches!(v, J::Null)).map(|v| v.i()),
+            )
+        })
+        .collect()
+}
+
+/// Every reading of one held set: the route at each placement, the candidates and what may be tried.
+fn placed(rows: &[&RRow], key: KeyState, pinned: Option<Pin<&String>>, places: &[&str]) -> Placed {
+    let n = "N".to_string();
+    let none = |_: &String, _: &String| Ok(false);
+    let at = places.iter().map(|p| enc(&in_force_at(rows, &n, key, p))).collect();
+    (at, cands(&candidates(rows, &n, key, pinned, &none)), cands(&may_try(rows, &n, key, pinned, &none)))
+}
+
+#[test]
+fn a_route_is_read_placement_by_placement() {
+    let fx = fixture("route_place.json");
+    let (mut n, mut bad) = (0, 0);
+    for c in fx.at("cases").arr() {
+        let rows: Vec<RRow> = c.at("rows").arr().iter().map(row).collect();
+        let key = state(c.at("key_state").s());
+        let pinned = c.at("pinned").opt_s();
+        let places: Vec<&str> = c.at("places").obj().keys().map(|k| k.as_str()).collect();
+        let want_at: Vec<(String, Vec<String>)> = places.iter().map(|p| want(c.at("places").at(p))).collect();
+        let mut lists: Vec<Vec<&RRow>> = vec![rows.iter().collect(), rows.iter().rev().collect()];
+        let mut rot: Vec<&RRow> = rows.iter().collect();
+        rot.rotate_left(rows.len() / 2);
+        lists.push(rot);
+        for list in lists {
+            n += 1;
+            let (at, cd, mt) = placed(&list, key, pinned.as_ref().map(Pin::Cited), &places);
+            if at != want_at || cd != want_cands(c.at("candidates")) || mt != want_cands(c.at("may_try")) {
+                bad += 1;
+                eprintln!("{}: at {at:?} (model {want_at:?}), candidates {cd:?}, may try {mt:?}", c.at("name").s());
+            }
+        }
+    }
+    report("a route, placement by placement (check_route_place.py cases)", n, bad);
+    assert_eq!(bad, 0);
+}
+
+#[test]
+fn every_small_world_is_read_placement_by_placement() {
+    let fx = fixture("route_place.json");
+    let (mut n, mut bad) = (0, 0);
+    for w in fx.at("worlds").arr() {
+        let rows: Vec<RRow> = w.at("rows").arr().iter().map(row).collect();
+        for s in w.at("sets").arr() {
+            let held: Vec<String> = s.at("held").strs();
+            let list: Vec<&RRow> = rows.iter().filter(|r| held.contains(&r.id)).collect();
+            let rev: Vec<&RRow> = list.iter().rev().copied().collect();
+            for l in [list, rev] {
+                n += 1;
+                let (at, cd, mt) = placed(&l, KeyState::Live, None, &["P", "Q"]);
+                if at != vec![want(s.at("P")), want(s.at("Q"))]
+                    || cd != want_cands(s.at("candidates"))
+                    || mt != want_cands(s.at("may_try"))
+                {
+                    bad += 1;
+                    eprintln!("{held:?}: at {at:?}, candidates {cd:?}, may try {mt:?}");
+                }
+            }
+        }
+    }
+    report("every small world of routes, placement by placement (check_route_place.py worlds)", n, bad);
+    assert!(n >= 1000);
+    assert_eq!(bad, 0);
+}
+
+/// "No second copy of the what-replaces-what walk": `behind` and `scan` are in `route.rs` alone, and no other source file reads a binding's `Supersedes` or walks the past of a route row.
+#[test]
+fn the_walk_of_what_replaces_what_is_one() {
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let mut files = vec![dir.clone()];
+    let mut found: Vec<String> = Vec::new();
+    while let Some(d) = files.pop() {
+        for e in std::fs::read_dir(&d).unwrap() {
+            let p = e.unwrap().path();
+            if p.is_dir() {
+                files.push(p);
+            } else if p.extension().is_some_and(|x| x == "rs") {
+                let text = std::fs::read_to_string(&p).unwrap();
+                if text.contains("fn behind<")
+                    || text.contains("fn scan<R: RouteRow")
+                    || text.contains("Kind::Supersedes(")
+                {
+                    found.push(p.file_name().unwrap().to_string_lossy().to_string());
+                }
+            }
+        }
+    }
+    found.sort();
+    assert_eq!(found, vec!["route.rs".to_string()], "another file walks what replaces what");
 }

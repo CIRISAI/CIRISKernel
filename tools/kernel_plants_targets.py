@@ -67,6 +67,20 @@ while i < len(lines):
             several+=1
             if name not in FIRST_OF_SEVERAL: bad+=1; print("MORE THAN ONCE (%d):" % src.count(old),name,"|",old[:90])
     i+=1
+# A plant below the script's last line (the test of caught against total) runs, but is in no count and cannot fail the script: found on
+# 2027-01-02, where 42 plants had been appended after it. And a name in double quotes that holds a backtick is run by the shell as a command.
+late = 0
+summary = max((k for k, l in enumerate(lines) if l.startswith('[ $total -gt 0 ]')), default=None)
+summaries = sum(1 for l in lines if l.startswith('[ $total -gt 0 ]'))
+if summaries > 1:
+    bad += 1; print("%d SUMMARY LINES: the script states its count once, on its last line" % summaries)
+if summary is None:
+    bad += 1; print("NO SUMMARY LINE: the script has no `[ $total -gt 0 ] && [ $caught -eq $total ]`")
+else:
+    late = sum(1 for l in lines[summary + 1:] if l.startswith('plant ') or l.startswith('plant_run '))
+    if late: bad += 1; print("AFTER THE SUMMARY: %d plants below line %d are in no count" % (late, summary + 1))
+ticks = [k + 1 for k, l in enumerate(lines) if (l.startswith('plant "') or l.startswith('plant_run "')) and '`' in l.split('"')[1]]
+if ticks: bad += 1; print("BACKTICK IN A DOUBLE-QUOTED NAME: lines", ticks)
 print("kernel_plants_targets: %d plants, %d with a target that is not in its file or is there more than once unlisted "
       "(%d listed break the first of several places)" % (n, bad, several))
 if syn.returncode:

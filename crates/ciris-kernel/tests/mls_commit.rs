@@ -6,9 +6,11 @@
 mod common;
 use ciris_kernel::layers::{conclude, kept};
 use ciris_kernel::mls::{
-    branch_standing, branch_standing_from, commit_delta, commit_delta_from, commit_head, commit_head_from,
-    key_package_served, key_package_spent, key_package_spent_by, members_for_commit, vouches_for_commit,
-    welcome_counts, welcome_starts, CommitHead, CommitRow, Mls, WelcomeRow, SUITE_CLASSICAL,
+    branch_standing, branch_standing_from, commit_delta, commit_delta_from, commit_door, commit_head, commit_head_from,
+    committer_duty, device_duty, key_package_served, key_package_spent, key_package_spent_by, leaves_before,
+    members_for_commit, vouch_door, vouches_for_commit, welcome_counts, welcome_over_group, welcome_starts, AskWhy, At,
+    CommitHead, CommitRow, CommitWait, DeviceFacts, Duty, GroupHead, MessageFacts, Mls, Own, Plan, Presented,
+    VouchDoor, VouchRefusal, WelcomeOver, WelcomeRow, SUITE_CLASSICAL,
 };
 use ciris_kernel::seat::Obj;
 use ciris_kernel::withdraws::Parties;
@@ -112,6 +114,12 @@ impl CommitRow for TRow {
             _ => Some(SUITE_CLASSICAL),
         }
     }
+    fn key_package_vouch(&self) -> Option<&String> {
+        match self.m.get("vouch") {
+            Some(J::Str(v)) if self.kind == "key_package" => Some(v),
+            _ => None,
+        }
+    }
     fn is_acceptance(&self) -> bool {
         self.kind == "accept"
     }
@@ -208,6 +216,15 @@ fn head_want(w: &J) -> CommitHead<String> {
     }
 }
 
+// a group's head as the fixture writes it: `want`, and beside it `waiting` {tip: [ends]} where the case has one
+fn group_want(case: &J, want: &J) -> GroupHead<String> {
+    let waiting = match case {
+        J::Obj(o) => o.get("waiting").map(|w| w.obj().iter().map(|(k, v)| (k.clone(), v.str_set())).collect()),
+        _ => None,
+    };
+    GroupHead { head: head_want(want), waiting: waiting.unwrap_or_default() }
+}
+
 fn is_wait(w: &J) -> bool {
     matches!(w, J::Arr(a) if matches!(a.first(), Some(J::Str(s)) if s == "wait"))
 }
@@ -235,7 +252,7 @@ fn the_heads_of_a_groups_commits() {
     each(fx.at("heads").arr(), |case, c, room| {
         let commits = case.at("commits").str_set();
         let got = with_who(|who| commit_head(c, &law, &DictCut, who, room, &commits));
-        let want = head_want(case.at("want"));
+        let want = group_want(case, case.at("want"));
         cases += 1;
         if got != want {
             bad += 1;
@@ -255,10 +272,7 @@ fn a_commit_stands() {
         let id = case.at("commit").s().to_string();
         let got = with_who(|who| branch_standing(c, &law, &DictCut, who, room, &id));
         let want = case.at("want");
-        let ok = match &got {
-            Ok(b) => !is_wait(want) && want.b() == *b,
-            Err(w) => is_wait(want) && want.arr()[1].s() == w.0,
-        };
+        let ok = verdict_matches(&got, want);
         cases += 1;
         if !ok {
             bad += 1;
@@ -318,6 +332,16 @@ fn a_key_package_is_spent_by_a_standing_commit() {
     assert_eq!(bad, 0);
 }
 
+// true, false, ["wait", id] or ["unrealised", [ends]]
+fn verdict_matches(got: &Result<bool, CommitWait<String>>, want: &J) -> bool {
+    match (got, want) {
+        (Ok(b), J::Bool(w)) => b == w,
+        (Err(CommitWait::Row(i)), J::Arr(w)) => w[0].s() == "wait" && w[1].s() == i,
+        (Err(CommitWait::Unrealised(e)), J::Arr(w)) => w[0].s() == "unrealised" && w[1].str_set() == *e,
+        _ => false,
+    }
+}
+
 fn standing_matches(got: &Result<bool, ciris_kernel::Wait<String>>, want: &J) -> bool {
     match got {
         Ok(b) => !is_wait(want) && want.b() == *b,
@@ -335,7 +359,7 @@ fn the_group_and_suite_change() {
         let id = case.at("commit").s().to_string();
         let got = with_who(|who| branch_standing(c, &law, &DictCut, who, room, &id));
         cases += 1;
-        if !standing_matches(&got, case.at("want")) {
+        if !verdict_matches(&got, case.at("want")) {
             bad += 1;
             eprintln!("  {}: got {got:?}, want {:?}", case.at("name").s(), case.at("want"));
         }
@@ -343,7 +367,7 @@ fn the_group_and_suite_change() {
     each(fx.at("heads").arr(), |case, c, room| {
         let commits = case.at("commits").str_set();
         let got = with_who(|who| commit_head(c, &law, &DictCut, who, room, &commits));
-        let want = head_want(case.at("want"));
+        let want = group_want(case, case.at("want"));
         cases += 1;
         if got != want {
             bad += 1;
@@ -386,7 +410,7 @@ fn the_end_of_a_vouch() {
         let id = case.at("commit").s().to_string();
         let got = with_who(|who| branch_standing(c, &law, &DictCut, who, room, &id));
         cases += 1;
-        if !standing_matches(&got, case.at("want")) {
+        if !verdict_matches(&got, case.at("want")) {
             bad += 1;
             eprintln!("  {}: got {got:?}, want {:?}", case.at("name").s(), case.at("want"));
         }
@@ -394,7 +418,7 @@ fn the_end_of_a_vouch() {
     each(fx.at("heads").arr(), |case, c, room| {
         let commits = case.at("commits").str_set();
         let got = with_who(|who| commit_head(c, &law, &DictCut, who, room, &commits));
-        let want = head_want(case.at("want"));
+        let want = group_want(case, case.at("want"));
         cases += 1;
         if got != want {
             bad += 1;
@@ -459,7 +483,7 @@ fn the_joiner_reads_from_its_welcome() {
         let me = me_of(case);
         let got = with_who(|who| branch_standing_from(c, &law, &DictCut, who, room, &me, &id));
         cases += 1;
-        if !standing_matches(&got, case.at("want")) {
+        if !verdict_matches(&got, case.at("want")) {
             bad += 1;
             eprintln!("  {}: got {got:?}, want {:?}", case.at("name").s(), case.at("want"));
         }
@@ -472,7 +496,7 @@ fn the_joiner_reads_from_its_welcome() {
         let commits = case.at("commits").str_set();
         let me = me_of(case);
         let got = with_who(|who| commit_head_from(c, &law, &DictCut, who, room, &me, &commits));
-        let want = head_want(case.at("want"));
+        let want = group_want(case, case.at("want"));
         cases += 1;
         if got != want {
             bad += 1;
@@ -498,6 +522,250 @@ fn the_joiner_reads_from_its_welcome() {
         }
     });
     report("a joiner reads from its Welcome's Commit (check_commit.py Part 8)", cases, bad);
+    assert_eq!(bad, 0);
+}
+
+#[test]
+fn a_commit_of_a_leaf_that_has_ended() {
+    // check_mls_ended.py (MLS_ENDED_LEAF.md E1 to E10, kernel 0.17.0): the cases and 120 random groups of real rows, each in several arrival orders
+    let fx = fixture("mls_ended.json");
+    let law = law_of(fx.at("law"));
+    let (mut cases, mut bad) = (0usize, 0usize);
+    for case in fx.at("cases").arr() {
+        let me: Vec<String> = case.at("me").strs();
+        let room = Obj::Row(case.at("room").s().to_string());
+        let commits = case.at("commits").str_set();
+        // the random groups in two orders, the written cases in five
+        let few = if case.at("name").s().starts_with("random") { 2 } else { 5 };
+        for order in orders(case.at("rows").arr()).into_iter().take(few) {
+            let rows = rows_with_refs(&order, &refs_of(case));
+            let c = conclude(kept(&rows, |_| true), |_| true, None);
+            let mut miss = |what: &str, got: String, want: String| {
+                bad += 1;
+                eprintln!("  {}: {what}: got {got}, want {want}", case.at("name").s());
+            };
+            for (id, want) in case.at("verdicts").obj() {
+                let got = with_who(|who| match me.is_empty() {
+                    true => branch_standing(&c, &law, &DictCut, who, &room, id),
+                    false => branch_standing_from(&c, &law, &DictCut, who, &room, &me, id),
+                });
+                cases += 1;
+                if !verdict_matches(&got, want) {
+                    miss(id, format!("{got:?}"), format!("{want:?}"));
+                }
+            }
+            let got = with_who(|who| match me.is_empty() {
+                true => commit_head(&c, &law, &DictCut, who, &room, &commits),
+                false => commit_head_from(&c, &law, &DictCut, who, &room, &me, &commits),
+            });
+            let want = group_want(case, case.at("head"));
+            cases += 1;
+            if got != want {
+                miss("head", format!("{got:?}"), format!("{want:?}"));
+            }
+            let got = with_who(|who| welcome_starts(&c, &law, &DictCut, who, &room, &me));
+            cases += 1;
+            if got != case.at("starts").str_set() {
+                miss("starts", format!("{got:?}"), format!("{:?}", case.at("starts")));
+            }
+            for (k, want) in case.at("spent").obj() {
+                let got = with_who(|who| key_package_spent_by(&c, &law, &DictCut, who, &room, &commits, k));
+                cases += 1;
+                if got != want.str_set() {
+                    miss(k, format!("spent by {got:?}"), format!("{want:?}"));
+                }
+            }
+        }
+    }
+    assert!(cases >= 5 * 52 * 5 + 2 * 120 * 5, "every case of check_mls_ended.py is in the fixture");
+    report("a Commit of a leaf that has ended (check_mls_ended.py)", cases, bad);
+    assert_eq!(bad, 0);
+}
+
+#[test]
+fn the_welcome_and_commit_door() {
+    // check_mls_door.py (MLS_DOOR.md, EDGE_PATH.md row G2): the door of a leaf, of a Commit message, a device's duty and a committer's duty, each case in five arrival orders
+    let fx = fixture("mls_door.json");
+    let law = law_of(fx.at("law"));
+    let (mut cases, mut bad) = (0usize, 0usize);
+    let mut miss = |name: &str, got: String, want: String| {
+        bad += 1;
+        eprintln!("  {name}: got {got}, want {want}");
+    };
+    let rows_of = |case: &J, order: &[J]| rows_with_refs(order, &refs_of(case));
+    for case in fx.at("door").arr() {
+        let room = Obj::Row(case.at("room").s().to_string());
+        let vouch = case.at("vouch").s().to_string();
+        let commit = case.at("commit").opt_s();
+        let stop = if case.at("stop").is_null() { None } else { Some(case.at("stop").i()) };
+        let want = case.at("want").strs();
+        for order in orders(case.at("rows").arr()) {
+            let rows = rows_of(case, &order);
+            let c = conclude(kept(&rows, |_| true), |_| true, None);
+            let presented =
+                Presented { vouch: &vouch, presentation_ok: case.at("pres").b(), leaf_is_entry: case.at("leaf").b() };
+            let at = match &commit {
+                Some(id) => At::Commit(id),
+                None => At::Instant(case.at("t").i()),
+            };
+            let got =
+                match with_who(|who| vouch_door(&c, &law, &DictCut, who, &room, &presented, at, stop, Some(2_592_000)))
+                {
+                    VouchDoor::Read(i) => vec!["read".to_string(), i],
+                    VouchDoor::Refused(r) => vec!["refused".to_string(), r.as_str().to_string()],
+                    VouchDoor::Waits(i) => vec!["wait".to_string(), i],
+                };
+            cases += 1;
+            if got != want {
+                miss(case.at("name").s(), format!("{got:?}"), format!("{want:?}"));
+            }
+        }
+    }
+    for case in fx.at("commit").arr() {
+        let f = case.at("facts").arr();
+        // the four facts of the first writing; the tree and the leaf's refusal are stated where the case has them
+        let tree = f.get(4).is_none_or(|b| b.b());
+        let leaf = f.get(5).and_then(|l| l.opt_s()).map(|l| match l.as_str() {
+            "leaf_vouch_presentation_invalid" => VouchRefusal::PresentationInvalid,
+            "leaf_vouch_absent" => VouchRefusal::Absent,
+            "leaf_vouch_ended" => VouchRefusal::Ended,
+            "leaf_vouch_other_room" => VouchRefusal::OtherRoom,
+            "leaf_vouch_other_leaf" => VouchRefusal::OtherLeaf,
+            "leaf_vouch_not_by_member" => VouchRefusal::NotByMember,
+            "leaf_vouch_suite_retired" => VouchRefusal::SuiteRetired,
+            x => panic!("a leaf refusal {x}"),
+        });
+        let facts = MessageFacts {
+            external: f[0].b(),
+            group_is_rows: f[1].b(),
+            suite_is_rows: f[2].b(),
+            adds_cited: f[3].b(),
+            tree_is_rows: tree,
+            leaf,
+        };
+        let got = match commit_door(&facts) {
+            Ok(()) => vec!["ok".to_string()],
+            Err(r) => vec!["refused".to_string(), r.as_str().to_string()],
+        };
+        cases += 1;
+        if got != case.at("want").strs() {
+            miss(case.at("name").s(), format!("{got:?}"), format!("{:?}", case.at("want")));
+        }
+    }
+    for case in fx.at("duty").arr() {
+        let room = Obj::Row(case.at("room").s().to_string());
+        let me = case.at("me").strs();
+        let applied = case.at("applied").str_set();
+        let facts = DeviceFacts {
+            applied: &applied,
+            seated: case.at("seated").b(),
+            host_asks: case.at("host_asks").b(),
+            cannot_follow: case.at("cannot_follow").b(),
+        };
+        let mut want: Vec<Vec<String>> = case.at("want").arr().iter().map(|d| d.strs()).collect();
+        want.sort();
+        for order in orders(case.at("rows").arr()) {
+            let rows = rows_of(case, &order);
+            let c = conclude(kept(&rows, |_| true), |_| true, None);
+            let mut got: Vec<Vec<String>> = with_who(|who| device_duty(&c, &law, &DictCut, who, &room, &me, &facts))
+                .into_iter()
+                .map(|d| match d {
+                    Duty::Wait { start, row } => vec!["wait".to_string(), start, row],
+                    Duty::Go(s) => vec!["go".to_string(), s],
+                    Duty::Hold(s) => vec!["hold".to_string(), s],
+                    Duty::Ask(w) => vec![
+                        "ask".to_string(),
+                        match w {
+                            AskWhy::Removed => "removed",
+                            AskWhy::Host => "host",
+                            AskWhy::Line => "line",
+                        }
+                        .to_string(),
+                    ],
+                    Duty::Asked(a) => vec!["asked".to_string(), a],
+                })
+                .collect();
+            got.sort();
+            cases += 1;
+            if got != want {
+                miss(case.at("name").s(), format!("{got:?}"), format!("{want:?}"));
+            }
+        }
+    }
+    for case in fx.at("welcome").arr() {
+        let room = Obj::Row(case.at("room").s().to_string());
+        let me = case.at("me").strs();
+        let applied = case.at("applied").str_set();
+        let welcome = case.at("welcome").s().to_string();
+        let want = case.at("want").strs();
+        for order in orders(case.at("rows").arr()) {
+            let rows = rows_of(case, &order);
+            let c = conclude(kept(&rows, |_| true), |_| true, None);
+            let got = match with_who(|who| welcome_over_group(&c, &law, &DictCut, who, &room, &me, &welcome, &applied))
+            {
+                WelcomeOver::Applies(s) => vec!["applies".to_string(), s],
+                WelcomeOver::Wait { start, row } => vec!["wait".to_string(), start, row],
+                WelcomeOver::Applied(s) => vec!["applied".to_string(), s],
+                WelcomeOver::Keeps => vec!["keeps".to_string()],
+            };
+            cases += 1;
+            if got != want {
+                miss(case.at("name").s(), format!("{got:?}"), format!("{want:?}"));
+            }
+        }
+    }
+    for case in fx.at("committer").arr() {
+        let room = Obj::Row(case.at("room").s().to_string());
+        let (me, heads, names) = (case.at("me").s().to_string(), case.at("heads").strs(), case.at("names").strs());
+        let (tree, commits) = (case.at("tree").str_set(), case.at("commits").strs());
+        let plan = Plan {
+            me: &me,
+            heads: &heads,
+            names: &names,
+            t: case.at("t").i(),
+            tree: &tree,
+            commits: &commits,
+            suite: case.at("suite").i() as u64,
+        };
+        for order in orders(case.at("rows").arr()) {
+            let rows = rows_of(case, &order);
+            let c = conclude(kept(&rows, |_| true), |_| true, None);
+            let got = with_who(|who| committer_duty(&c, &law, &DictCut, who, &room, &plan));
+            let want = case.at("want");
+            let ok = match (&got, want) {
+                (Err(x), J::Arr(w)) => w[0].s() == "wait" && w[1].s() == x.0,
+                (Ok(d), J::Obj(_)) => {
+                    let own = match d.own {
+                        Own::Commit => "commit",
+                        Own::Update => "update",
+                        Own::None => "none",
+                    };
+                    let adds: BTreeMap<String, BTreeSet<String>> =
+                        want.at("adds").obj().iter().map(|(k, v)| (k.clone(), v.str_set())).collect();
+                    own == want.at("own").s()
+                        && d.removes == want.at("removes").str_set()
+                        && d.cites == want.at("cites").str_set()
+                        && d.adds == adds
+                }
+                _ => false,
+            };
+            cases += 1;
+            if !ok {
+                miss(case.at("name").s(), format!("{got:?}"), format!("{want:?}"));
+            }
+            // what the Commit may carry, asked before it is a row: the withdrawals named with the rows it names
+            if !case.at("leaves").is_null() {
+                let named: Vec<String> = names.iter().cloned().chain(want.at("cites").strs()).collect();
+                let got = with_who(|who| leaves_before(&c, &law, &DictCut, who, &room, &heads, &named, &plan.t));
+                cases += 1;
+                if got.as_ref().map(|s| s.iter().cloned().collect::<Vec<_>>()) != Ok(case.at("leaves").strs()) {
+                    miss(case.at("name").s(), format!("leaves {got:?}"), format!("{:?}", case.at("leaves")));
+                }
+            }
+        }
+    }
+    assert!(cases >= 64 * 2, "every case of check_mls_door.py is in the fixture");
+    report("the Welcome and Commit door (check_mls_door.py)", cases, bad);
     assert_eq!(bad, 0);
 }
 
@@ -667,7 +935,12 @@ fn the_field_case_of_a_call_and_a_room() {
                     // D reads its old line and the start y as two heads: it holds no tree for X, so y shadows nothing
                     let all: BTreeSet<String> = ["g0", "pa", "pb", "x", "y"].iter().map(|x| x.to_string()).collect();
                     let h = with_who(|who| commit_head_from(&c, &law, &DictCut, who, &room, &me, &all));
-                    assert_eq!(h, CommitHead::Fork(["pb", "y"].iter().map(|x| x.to_string()).collect()), "call {call}");
+                    assert_eq!(
+                        h.head,
+                        CommitHead::Fork(["pb", "y"].iter().map(|x| x.to_string()).collect()),
+                        "call {call}"
+                    );
+                    assert!(h.waiting.is_empty(), "call {call}");
                 }
             }
         }

@@ -293,7 +293,9 @@ fn row(j: &J, room: &Obj<String, String>) -> FRow {
         expires: j.get("expires").map(|x| x.i()),
         asserted: j.get("asserted").map(|x| x.i()),
         signing_key: j.at("signing_key").b(),
-        room: j.get("room").map(obj),
+        // the fixture's voices name a room (`group`) that no row of the scene founds; they are seated in the room under test, so they are placed in it
+        // (ONE_LIST.md point 1: a voice has standing in its one room only; read as placed in `group` they have none in this room)
+        room: j.get("room").map(|_| room.clone()),
         private_room: j.get("private_room").is_some_and(|x| x.b()),
         record: j.at("record").b(),
         grant: j.get("grant").map(|g| {
@@ -374,6 +376,7 @@ fn law() -> SeatLaw {
     let mut law = law_of(fixture("seat.json").at("law"));
     law.ticks_per_second = 1000;
     law.lock = seat::LockLaw::AsText;
+    law.duty_adult = ciris_kernel::seat::AdultLaw::NotRead; // about something else; check_duty_adult.py asks it
     law.early_close = seat::EarlyClose::On;
     law
 }
@@ -430,7 +433,8 @@ fn the_rooms_answers_are_those_of_0_12_0() {
                 }
                 for x in want["person_keys"].arr() {
                     let k = x.arr()[0].s().to_string();
-                    let got: Vec<String> = seat::person_keys(c, &law, spec, &k).into_iter().collect();
+                    let got: Vec<String> =
+                        seat::person_keys(c, &law, spec, &k, &ciris_kernel::seat::Place::Any).into_iter().collect();
                     assert_eq!(got, x.arr()[1].strs(), "{n} people: the keys of {k}'s person");
                 }
             });
@@ -652,6 +656,7 @@ fn reading_the_lock_costs_little_whoever_has_left() {
     let on = law();
     let mut off = law();
     off.lock = seat::LockLaw::NotRead;
+    off.duty_adult = ciris_kernel::seat::AdultLaw::NotRead; // about something else; check_duty_adult.py asks it
     for which in 0..3usize {
         let mut last: Option<u64> = None;
         for (n, room, rows, _) in rooms() {

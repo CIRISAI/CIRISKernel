@@ -25,7 +25,7 @@ G, GRANT, COMMONS = "g", AC.GRANT, AC.COMMONS
 
 
 def RULE(r, P, past):
-    return True if r["kind"] in ("note", "withdraw", "recant", "rec", "revoke", "accept") else WN.rule(r, P, past)
+    return True if r["kind"] in ("note", "withdraw", "recant", "rec", "revoke", "accept", "add") else WN.rule(r, P, past)
 
 
 def conclude(rows):
@@ -65,6 +65,7 @@ ROSE = ROS3 + ("orm",)             # o2 removed
 def A(id, past=(), cites=(), room="g", family="chat:message", head=None, signer="AG", **kw):
     """A row of the agent AG under its seat in room `room`."""
     seat = {"g": "ag", "gf": "agf"}.get(room, "ag")
+    if head not in (None, "unset"): kw["head"] = tuple(head)        # the heads the row names (a tuple)
     kw.setdefault("head", (seat,))
     names = tuple(dict.fromkeys((kw["head"][0], "bAG") + tuple(past) + tuple(cites)))      # a cited row is a parent: in names
     r = CK.row(id, "note", signer, names, family=family, room=room, cites=tuple(cites), **kw)
@@ -448,7 +449,7 @@ PLANTS = ["self_bound", "no_seat_bound", "person_seat", "family_unset_acts", "ro
           "order_revoked_first", "class_unread", "class_room_always", "owner_unread", "not_owner_revokes", "kowner_at_head", "node_owner_at_head", "kowner_none_permissive", "kowner_unconcluded", "may_wait_any_gap", "order_grant_first", "removed_unread", "no_cite_acts", "subject_unread", "author_unread", "placed_any",
           "placed_room_only", "revocation_unread", "revoked_any_time", "revoked_dated", "revoke_cited_only", "revoke_any_signer",
           "revoke_by_key", "revoke_party_at_act", "answer_any_party", "answer_unnamed", "answer_dated", "withdrawn_unread",
-          "recant_any_party", "grants_independent", "misplaced_beside_ok", "member_seat_free", "removal_by_held_word", "withdraw_other_party", "first_grant_only", "resignation_bound"] + ["exempt_unread:" + e[0] for e in AC.EXEMPT] + [
+          "recant_any_party", "grants_independent", "misplaced_beside_ok", "member_seat_free", "removal_by_held_word", "withdraw_other_party", "first_grant_only", "resignation_bound", "consent_by_signer"] + ["exempt_unread:" + e[0] for e in AC.EXEMPT] + [
     "exempt_unread:acceptance", "exempt_unread:withdrawal"]
 PLANTS = list(dict.fromkeys(PLANTS))
 
@@ -488,6 +489,31 @@ def may(name, rows, want, k="AG", room=G, heads=("ag",), raw=False):
 
 
 REM = ST.unseat("xr", "p1", "AG", "agent", "g", "group", ("ag",), head=("ag",), policy="community_remove", window="moderation_overturn")
+# an ADDED key of the agent acts in the room under the agent's seat (CC 3.3.6, "What an added key signs (normative)": "What the key signs is the agent's wherever a rule asks whose a
+# row is, and the key needs no owner-binding of its own"; "a seat, a consent or a removal that names the agent reaches every key that signs as it"; AGENT_KEYS.md K11): the seat, the
+# owner, the grants, the revocations and the removal read are the AGENT'S, whoever signs. MUTATION consent_by_signer: they are read for the signing key.
+DAK = ST.R("dAK", "add", "o1", ("rag", "bAG"), agent="AG", key="AK", cls="agent", own=True, binding="bAG", head="rag")
+def AK(id, past=(), cites=(), **kw):
+    return A(id, ("dAK",) + tuple(past), cites, signer="AK", **kw)
+case("an added key acts under the agent's seat, the owner's grant cited and in force: acts (the consent is the agent's)", [g1, DAK, AK("a", ("g1",), ("g1",))], {"a": ("acts", "g1")})
+case("the same, the first key (the control)", [g1, DAK, A("a", ("g1",), ("g1",))], {"a": ("acts", "g1")})
+case("an added key, no grant cited: nothing (no_grant), as for the first key", [g1, DAK, AK("a", ("g1",), ())], {"a": ("nothing", "no_grant")})
+case("the first key, no grant cited (the control of the one above)", [g1, DAK, A("a", ("g1",), ())], {"a": ("nothing", "no_grant")})
+case("an added key, the grant revoked in the act's past: nothing (revoked), as for the first key", [g1, w1, DAK, AK("a", ("g1", "w1"), ("g1",))], {"a": ("nothing", "revoked")})
+case("the first key, the grant revoked in the act's past (the control of the one above)", [g1, w1, DAK, A("a", ("g1", "w1"), ("g1",))], {"a": ("nothing", "revoked")})
+case("an added key, the grant placed in another room: nothing (placed_elsewhere), as for the first key", [gr("g1", placed="g2"), DAK, AK("a", ("g1",), ("g1",))],
+     {"a": ("nothing", "placed_elsewhere")})
+case("an added key, a grant for another agent: nothing (not_named), as for the first key", [gr("g1", subjects=("N", "o1", "AG2")), DAK, AK("a", ("g1",), ("g1",))],
+     {"a": ("nothing", "not_named")})
+case("an added key, the owner changed in the act's past and the old owner's grant cited: nothing (not_owner), as for the first key",
+     OWN + [DAK, AK("a", ("g1", "orv", "bAG2", "dAK"), ("g1",))], {"a": ("nothing", "not_owner")})
+case("an added key of the agent that the room removed: the act is read as the agent's, a removed agent speaks on through no other key (no_agent_seat)",
+     [g1, DAK, REM, AK("a", ("g1", "xr"), ("g1",), head=("xr",))], {"a": ("not_bound", "no_agent_seat")})
+case("the first key of the agent that the room removed (the control of the one above)", [g1, DAK, REM, A("a", ("g1", "xr"), ("g1",), head=("xr",))],
+     {"a": ("not_bound", "no_agent_seat")})
+case("a key whose add is not in the act's past is the key itself: no agent's seat (no_agent_seat)", [g1, DAK, A("a", ("g1",), ("g1",), signer="AK")],
+     {"a": ("not_bound", "no_agent_seat")})
+case("a key that is no agent's key, the add not held: no agent's seat", [g1, A("a", ("g1",), ("g1",), signer="AK")], {"a": ("not_bound", "no_agent_seat")})
 may("a standing grant", [g1], ("yes", ["g1"]))
 may("two grants stand", [g1, gr("g2")], ("yes", ["g1", "g2"]))
 may("a grant in the Commons", [gr("g1", placed=COMMONS)], ("yes", ["g1"]))

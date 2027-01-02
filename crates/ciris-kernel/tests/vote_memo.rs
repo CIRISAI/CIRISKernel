@@ -20,6 +20,7 @@ fn the_passes_memo_changes_no_answer() {
         let mut law = base.clone();
         let l = sc.at("law");
         law.lock = if l.at("lock").s() == "not_read" { LockLaw::NotRead } else { LockLaw::AsText };
+        law.duty_adult = adult_of(l);
         law.early_close = if l.at("early_close").s() == "off" { EarlyClose::Off } else { EarlyClose::On };
         if let Some(h) = sc.get("holds") {
             law.holds = h.obj().iter().map(|(k, v)| (k.clone(), v.strs())).collect();

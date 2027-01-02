@@ -36,6 +36,8 @@ pub(super) struct Ctx<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> {
     /// The key lane the person map reads where the spec gives none: a key that revoked itself in the rows read is no voice (the kernel's own
     /// reading of the rows, `key_end::revoked_in`), as the model's `rep_of` reads it. A spec's own key view is read first.
     own_keys: OwnKeys<'c, 'a, R>,
+    /// The changes void by their own past over a set of rows, read once ([`Ctx::taken`]): a function of the rows alone.
+    voids: core::cell::RefCell<BTreeMap<Vec<usize>, BTreeSet<usize>>>,
 }
 
 /// The kernel's own reading of which keys revoked themselves among the rows a count reads, for the person map: no row is cut (`counts` is
@@ -62,7 +64,7 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
         memo: &'c MembersAt<R>,
         untaken: &'c BTreeSet<R::Id>,
     ) -> Self {
-        Ctx { c, law, spec, memo, untaken, own_keys: OwnKeys { c } }
+        Ctx { c, law, spec, memo, untaken, own_keys: OwnKeys { c }, voids: core::cell::RefCell::new(BTreeMap::new()) }
     }
 
     /// The key lane the person map reads: the spec's, else the kernel's own over the rows.
@@ -108,9 +110,24 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
         (kind_of(self.law, &get, obj) == Some(CommunityKind::Community)).then_some(gi)
     }
 
-    /// The rows of `p` the reader's roster takes (`seat.py` `taken`).
+    /// THE ONE SET of changes an election's answer is read over (CC 4.5.13, "One result on every node"): the rows of `p` the reader's roster takes,
+    /// which are the concluded rows less the changes void by their own past, every reader's alike ([`Ctx::void_of`]), and less the reader's own
+    /// `untaken` rows where a caller gives them. [`election_now`], the election's id, the lock and the seats' own reading of an acceptance all ask it
+    /// (CIRISKernel#245: a winner told to name a change the seats set aside). `seat.py` `taken`.
     pub(super) fn taken(&self, p: &[usize]) -> Vec<usize> {
-        p.iter().copied().filter(|&q| !self.untaken.contains(self.row(q).id())).collect()
+        let void = self.void_of(p);
+        p.iter().copied().filter(|&q| !self.untaken.contains(self.row(q).id()) && !void.contains(&q)).collect()
+    }
+
+    /// The changes over the rooms of `p` that are void by their own past, as if one row had all of `p` in its past: self-forked, and built on a void
+    /// change unless rescued (`roster_void_over`). None of a reader's line is read. `seat.py` `_void_of`.
+    fn void_of(&self, p: &[usize]) -> BTreeSet<usize> {
+        if let Some(v) = self.voids.borrow().get(p) {
+            return v.clone();
+        }
+        let v = crate::seat::roster_void_over(&self.c.g, p, self.law, self.spec, None);
+        self.voids.borrow_mut().insert(p.to_vec(), v.clone());
+        v
     }
 
     /// The seats over `obj` among the rows `p` the roster takes, each taken as concluded: the duty holders as persons' keys and the agents'.
@@ -136,7 +153,7 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
     /// revoked leaves the person none (CC 2.4.1.1). `seat.py` `keys_standing`.
     fn keys_standing(&self, p: &[usize], person: &R::Key) -> BTreeSet<R::Key> {
         let sub = self.np(p);
-        let keys = super::person_keys(&sub, self.law, self.spec, person);
+        let keys = super::person_keys(&sub, self.law, self.spec, person, &super::Place::Any);
         let roster = super::self_roster_ends(&sub, self.law, self.spec);
         let revoked = |k: &R::Key| {
             crate::key_end::key_ends(&sub, k, &roster).iter().any(|&(e, _)| {
@@ -286,13 +303,21 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
                 continue;
             }
             let k = &c.to()[0];
-            let acc: Vec<&R::Id> = rows
+            let accs: Vec<&R> = rows
                 .iter()
+                .copied()
                 .filter(|a| a.seat_kind() == SeatKind::Accept && a.of() == Some(c.id()) && a.signer() == k)
-                .map(|a| a.id())
                 .collect();
+            let acc: Vec<&R::Id> = accs.iter().map(|a| a.id()).collect();
             let signed = c.signer() == k || c.cosigners().contains(k);
             if agents.contains(k) || !members.contains(k) || (!signed && acc.is_empty()) {
+                continue;
+            }
+            // a person's duty seat stands on an acceptance that states `adult` (CC 4.5.4): the election's own row, or a row that answers the conferral; a
+            // second signature is none (`seat.py` `_holder_untouched`)
+            if self.law.duty_adult == super::AdultLaw::Asked
+                && !(if is_election(self.law, c) { c.states_adult() } else { accs.iter().any(|a| a.states_adult()) })
+            {
                 continue;
             }
             let e = cands.entry(k.clone()).or_default();
@@ -420,6 +445,8 @@ impl<'c, 'a, R: SeatRow + KeyEndRow, S: CutSpec<R>> Ctx<'c, 'a, R, S> {
     /// in no other seating row's causal past) in order of id; no tips for a room never seated (the roster's genesis). `None` where
     /// `p` holds no community `obj`.
     pub(super) fn election_id(&self, p: &[usize], obj: &ObjOf<R>) -> Option<ElectionId<R::Id, R::Key>> {
+        let taken = self.taken(p);
+        let p = taken.as_slice();
         self.community(p, obj)?;
         let rows = self.seating_rows(p, obj);
         let g = &self.c.g;
@@ -484,6 +511,11 @@ pub struct RoomAnswer<I, K> {
     pub since: Option<LockSince<I>>,
     /// The election's id read at the heads; `None` where the room is no community there.
     pub election: Option<ElectionId<I, K>>,
+    /// THE ACCEPTANCES OWED (CC 4.5.4, "The holder's own statement"): for each conferral or election outcome that stands and whose person holder took no duty seat
+    /// because no acceptance of theirs states `adult` (`duty_acceptance_adult_unstated`): (the conferral or election row, the duty, the person who must sign). Empty
+    /// where nothing is owed (and under `law.duty_adult` not read). The host asks it to raise the request to the person (CIRISServer#1184). Read over every concluded
+    /// row of the reader (the seats a head-limited read would show are the host's own question: see `ADOPTING.md`); with heads, only the offers in their past are kept.
+    pub owed: Vec<super::Owed<I, K>>,
 }
 
 /// Why a room's answer waits: the question names no head, or heads the reader does not hold or holds and has not concluded. A
@@ -495,6 +527,16 @@ pub enum RoomWait<I> {
     NoHeads,
     /// Heads not held, or held and not concluded, in order of id; the answer comes when they are.
     Missing(Vec<I>),
+}
+
+impl<I> RoomWait<I> {
+    /// The wait's token: the crate's own words (the text states a room answer's heads in words only).
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            RoomWait::NoHeads => "no_heads",
+            RoomWait::Missing(_) => "missing",
+        }
+    }
 }
 
 /// The host's answer for `room` read in the concluded rows that are, or are in the causal past of, one of `heads` (`None`: every
@@ -533,7 +575,20 @@ pub fn room_answer<R: SeatRow + KeyEndRow, S: CutSpec<R>>(
     let election = ctx.election_id(&p, room);
     let in_room = election.is_some();
     let since = ctx.lock_since(&p, room);
-    Ok(RoomAnswer { locked: in_room.then(|| since.is_some()), since, election })
+    let owed = if in_room {
+        let seats = Seats::new(c, law, spec, None);
+        seats
+            .acceptances_owed(room)
+            .into_iter()
+            .filter(|o| {
+                c.g.idx(&o.row)
+                    .is_some_and(|x| hs.as_ref().is_none_or(|h| h.iter().any(|&y| y == x || c.g.in_past(x, y))))
+            })
+            .collect()
+    } else {
+        Vec::new()
+    };
+    Ok(RoomAnswer { locked: in_room.then(|| since.is_some()), since, election, owed })
 }
 
 /// An acceptance of the election: a counted offer under the ranked count.
@@ -574,6 +629,16 @@ pub const LOCK_CLASSES: &[LockClass] = &[
         class: "fallback_window",
         may_conclude: true,
         family: Some(("window:{state}", Some("the members' fallback on a report"))),
+    },
+    LockClass {
+        class: "check_window",
+        may_conclude: true,
+        family: Some(("window:{state}", Some("the members' check on a holder's act"))),
+    },
+    LockClass {
+        class: "seat_end_window",
+        may_conclude: true,
+        family: Some(("window:{state}", Some("the end a seat's row states"))),
     },
     LockClass {
         class: "other_window",
@@ -639,6 +704,16 @@ pub enum NoElection {
     NoCommunity,
     /// The room has a duty holder: nothing to elect.
     NotLocked,
+}
+
+impl NoElection {
+    /// The reason's token: the crate's own words (CC 4.5.13 states when a room has an election in words only).
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            NoElection::NoCommunity => "no_community",
+            NoElection::NotLocked => "not_locked", // CC 4.5.13
+        }
+    }
 }
 
 /// One window of an election ([`ElectionNow::windows`]).
@@ -747,18 +822,23 @@ pub fn room_locked_in<R: SeatRow + KeyEndRow, S: CutSpec<R>>(
     ctx.room_locked(c.cs(), obj)
 }
 
-/// The room of a held row or a landing of a seat's end ([`SeatRow::window_seat`], on a landing through its held row): the seating row's object.
-/// `seat.py` `window_room`.
+/// The room of a held row or a landing of a window (on a landing through its held row): an election's window is its election id's room
+/// ([`SeatRow::election_id`]), a seat's end ([`SeatRow::window_seat`]) the seating row's object. `seat.py` `window_room`.
 fn window_room<'a, R: SeatRow + 'a>(p: &crate::layers::Past<'_, 'a, R>, r: &R) -> Option<ObjOf<R>> {
     let held: &R = match r.window_held().and_then(|h| p.get(h)) {
         Some(h) if r.seat_kind() == SeatKind::WindowLanded => h,
         _ => r,
     };
+    // the room of an election's window is named by its election: without it the lock finds no room for the row and stops nothing, whatever
+    // class the row has (so a wrong class of an election's window went unseen: 0.20.0's planted break `lock_election_window_stopped`)
+    if let Some(e) = held.election_id() {
+        return Some(e.room);
+    }
     held.window_seat().and_then(|s| p.get(s)).and_then(|s| s.obj())
 }
 
 /// The class of a `window:held` or `window:landed` row presented as [`SeatKind::WindowHeld`] or [`SeatKind::WindowLanded`]: the election's ballot
-/// window and a candidate's grace (it names an election: [`SeatRow::election_id`], on a landing through its held row) are `window_row`, which
+/// window and a candidate's grace (it names an election: [`SeatRow::election_id`], on a landing through its held row) are `window_row`, and the end a seat's row (a deputy's edge) states is `seat_end_window`, which
 /// the lock lets conclude; any other window of the room is `other_window`, which it stops (CC 4.5.13, the cell `window:{state}` of
 /// `data/lock_table.tsv`). The members' fallback on a report is no such row here: its receipt and landing are window rows
 /// ([`crate::window::rule`]), which ask [`LOCK_CLASSES`] `other_window` themselves unless they are the fallback's. `seat.py` `window_class`.
@@ -773,8 +853,10 @@ fn window_class<'a, R: SeatRow + 'a>(r: &R, get: &dyn Fn(&R::Id) -> Option<&'a R
     } else {
         (r.election_id().is_some(), r.window_seat().is_some())
     };
-    if election || seat {
+    if election {
         "window_row"
+    } else if seat {
+        "seat_end_window"
     } else {
         "other_window"
     }

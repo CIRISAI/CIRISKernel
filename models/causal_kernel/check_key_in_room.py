@@ -967,6 +967,38 @@ CASES += [
     ("the same by a row that states no author", OWN + [ST.resignation("r", "n1b", "g", ("nb",), ("an1b", "on"))], {"r": T}, {("n1b", "member"): F}),
 ]
 
+# ---- a removal of a key the list did not have ends nothing of it (CC 2.4.1.1, "Three may revoke a key, and no other"; issue 222) ---------------------------------------
+# m2's list of two (m2, m2b) removes m2c, which it never had, and adds it after that with the key's consent. The new device signs an admission that names nothing of
+# the list: it is m2's voice, the third of five ("A device added today can therefore sign a row written yesterday", CC 2.6.1.7). A removal of a key the list HAD is
+# the key's end, and stays out of that reading as before.
+def add2(i, k, head, by="m2"): return ST.offer(i, by, k, "self", "Sm2", "group", (head,), head=(head,), policy="self_roster_add", counted="self", cosigners=(k, "m2b"))
+NEVER = off_list("ox", "Sm2", "m2c", ("m2", "m2b"), "am2b")                          # m2's list removes m2c, which it never had
+Y2C = CR.admit("ay", "y", ("m1", "m3", "m2c"), ("ag",))                             # m2c signs for m2, naming nothing of the list
+HAD1, HAD2, HAD3 = add2("h1", "m2c", "am2b"), off_list("h2", "Sm2", "m2c", ("m2", "m2b"), "h1"), add2("h3", "m2c", "h2")
+M1ADD = ST.offer("am1c", "m1", "m2c", "self", "Sm1", "group", ("aAG",), head=("aAG",), policy="self_roster_add", counted="self", cosigners=("m2c", "m1b", "AG"))
+NEW222 = [
+    ("222 a: the list removes a key it never had and adds it after: the key signs for m2, and the third of five admits",
+     BASE + M2LIST + [NEVER, add2("am2c", "m2c", "ox"), Y2C], {"ox": T, "am2c": T, "ay": T}, {}),
+    ("222 b: the list had the key, removed it and added it again: as before (the removal of a key the list had is an end of it, and the later addition names it) the key signs for m2",
+     BASE + M2LIST + [HAD1, HAD2, HAD3, Y2C], {"h2": T, "h3": T, "ay": T}, {}),
+    ("222 c: the removal of a key it never had, and no addition after it: the key is nobody's", BASE + M2LIST + [NEVER, Y2C], {"ox": T, "ay": F}, {}),
+    ("222 d: the removal and the addition concurrent, at the same head: the removal ends nothing of the key, and the key is m2's",
+     BASE + M2LIST + [NEVER, add2("am2c", "m2c", "am2b"), Y2C], {"ox": T, "am2c": T, "ay": T}, {}),
+    ("222 e: m1's list has the key as well, and m2's removes what it never had and adds it: two persons' lists, and the key speaks for neither",
+     BASE + M2LIST + [M1ADD, NEVER, add2("am2c", "m2c", "ox"), Y2C], {"ox": T, "am2c": T, "ay": F}, {}),
+]
+CASES += NEW222
+# the keys a person ever had, for delivery (person_keys_ever): (name, rows, person, key, whether it is one of them)
+PK222 = [  # (the crate reads the same four worlds through check_removal_audience.py EVER222, removal_audience.json)
+
+    ("222 a: m2c, added after a removal that ended nothing, is one of m2's keys", BASE + M2LIST + [NEVER, add2("am2c", "m2c", "ox")], "m2", "m2c", T),
+    ("222 b: m2c, had, removed and added again, is one", BASE + M2LIST + [HAD1, HAD2, HAD3], "m2", "m2c", T),
+    ("222 c: the removal of a key the list never had and no addition: not one", BASE + M2LIST + [NEVER], "m2", "m2c", F),
+    ("222 d: the two beside each other: one", BASE + M2LIST + [NEVER, add2("am2c", "m2c", "am2b")], "m2", "m2c", T),
+    ("222 e: m1's list has m2c, m2's removes and adds it: one of each person's keys ever", BASE + M2LIST + [M1ADD, NEVER, add2("am2c", "m2c", "ox")], "m2", "m2c", T),
+    ("222 e: and of m1's", BASE + M2LIST + [M1ADD, NEVER, add2("am2c", "m2c", "ox")], "m1", "m2c", T),
+]
+
 
 def read(rows):
     ST.forget_memos()
@@ -977,6 +1009,7 @@ def read(rows):
 
 def check(orders=4):
     bad = []
+    del ST.HAD_FIRED[:]
     for name, rows, concl, seats in CASES:
         rng = random.Random(len(name) * 31 + len(rows))
         for o in range(orders):
@@ -989,6 +1022,19 @@ def check(orders=4):
                     o_ = str(WN.outcome(S, ask, "recount"))
                     got.append(("the outcome of " + ask, o_, o_ if (w[0] == "!" and o_ != w[1:]) else w))
             bad += ["%s: %s is %s, wanted %s (order %d)" % (name, n, g, w, o) for n, g, w in got if g != w]
+    # the cases of issue 222 in more orders (each row list read in 24 of its orders), and the keys a person ever had
+    for name, rows, concl, _ in NEW222:
+        rng = random.Random(len(name) * 17)
+        for o in range(0 if orders < 4 else 24):
+            S, Q = read(rng.sample(list(rows), len(rows)))
+            bad += ["%s: %s is %s, wanted %s (order %d of 24)" % (name, i, bool(S.C.get(i)), w, o) for i, w in concl.items() if bool(S.C.get(i)) != w]
+    for name, rows, person, key, want in PK222:
+        for rs in (list(rows), list(rows)[::-1]):
+            S, Q = read(rs)
+            if (key in ST.person_keys_ever(S, person)) != want: bad.append("%s: person_keys_ever is %s" % (name, not want))
+    # the reading of whether a list HAD a key asks itself again over fewer rows in the crate; the model's guard `_HAD_BUSY` answers only through the harness's key view, in the two
+    # cases of KEY_IN_ROOM.md 2e ("Why the reading ends"), for this pair and no other
+    bad += ["the guard of _list_had_in answered for %s: a case outside the two of KEY_IN_ROOM.md 2e" % (x,) for x in sorted(set(ST.HAD_FIRED) - {("xc", "m1c")})]
     return bad
 
 
@@ -997,7 +1043,7 @@ PLANTS = ("seated_key_ends_person", "seated_agent_speaks", "seated_end_gives_voi
           "stated_scope_believed", "author_at_count", "named_key_by_list", "signed_over_head_rows", "own_void_by_key", "leaving_by_own_past",
           "seat_goes_with_key", "leaving_of_named_key", "list_ends_all_left_out", "held_record_over_list", "own_record_takes_seat", "author_read_beside_machines",
           "reply_back_by_key", "proposal_back_by_key", "list_answer_back_by_person", "request_withdrawal_needs_head", "silent_fact_on_list", "silent_fact_over_records",
-          "own_name_is_nobodys", "own_name_by_list", "own_name_held_first", "own_machine_unread", "own_word_after_counts", "act_by_every_list", "vote_by_every_list", "one_key_many_voices", "cosigner_author_unread", "taken_back_place_decides", "own_name_unread", "linked_voice_takes_seat", "w:opened_by_presented",
+          "own_name_is_nobodys", "own_name_by_list", "own_name_held_first", "own_machine_unread", "own_word_after_counts", "act_by_every_list", "vote_by_every_list", "one_key_many_voices", "cosigner_author_unread", "taken_back_place_decides", "own_name_unread", "linked_voice_takes_seat", "list_absent_removal_ends", "w:opened_by_presented",
           "leaving_reads_machine_seat", "w:ballot_back_by_key", "w:plain_withdrawal_unread", "w:plain_withdrawal_any")     # `w:`: a planted break of window.py
 
 

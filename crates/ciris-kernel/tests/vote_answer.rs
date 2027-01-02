@@ -27,6 +27,7 @@ fn room_answers() {
         };
         let mut law = base.clone();
         law.lock = if sc.at("law").at("lock").s() == "not_read" { LockLaw::NotRead } else { LockLaw::AsText };
+        law.duty_adult = adult_of(sc.at("law"));
         law.early_close = if sc.at("law").at("early_close").s() == "off" {
             ciris_kernel::seat::EarlyClose::Off
         } else {
@@ -54,7 +55,23 @@ fn room_answers() {
                     }),
                 };
                 let want_tips = (!tips.at(room).is_null()).then(|| tips.at(room).strs());
-                let ok = got.locked.unwrap_or(false) == want_locked.b()
+                // the acceptances owed (CC 4.5.4), where the scenario states them: (row, duty, person) per room
+                let owed_ok = sc.get("owed").is_none_or(|o| {
+                    let want: Vec<ciris_kernel::seat::Owed<String, String>> = o
+                        .at(room)
+                        .arr()
+                        .iter()
+                        .map(|t| ciris_kernel::seat::Owed {
+                            row: t.arr()[0].s().to_string(),
+                            duty: t.arr()[1].s().to_string(),
+                            person: t.arr()[2].s().to_string(),
+                            why: ciris_kernel::seat::OwedWhy::AdultUnstated,
+                        })
+                        .collect();
+                    got.owed == want
+                });
+                let ok = owed_ok
+                    && got.locked.unwrap_or(false) == want_locked.b()
                     && (got.locked.is_some() == want_tips.is_some() || !want_locked.b())
                     && (law.lock == LockLaw::NotRead || got.since == want_since)
                     && got.election.map(|e| e.tips) == want_tips;

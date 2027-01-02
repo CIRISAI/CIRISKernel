@@ -73,6 +73,7 @@ fn a_ballot_is_taken_back_from_any_device_of_its_voter() {
     let fx = fixture("window_person.json");
     let mut law = law_of(fx.at("law"));
     law.lock = ciris_kernel::seat::LockLaw::NotRead; // who signs is under test, not the lock
+    law.duty_adult = ciris_kernel::seat::AdultLaw::NotRead; // about something else; check_duty_adult.py asks it
     let windows = windows_of(fx.at("windows"));
     let tables = |w: &String| windows.get(w).cloned();
     let (spec, table) = (DictCut, &windows["moderation_fallback"]);

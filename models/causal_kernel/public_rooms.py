@@ -5,7 +5,8 @@ One function for each question. A question a private room already answers is ans
 there, and this module calls it; it adds only what a public room changes:
 
     reads(rec, later)                         who reads a room's content: "anyone" | "roster" | ("undecided", token)
-    may_read(rec, later, row, asker, serving, W)   may this asker read this row of the room (asked at node `serving`)
+    ask_row(rec, later, row, asker, serving, W)    the answer to a request for a row, with its token (row None: the node holds none)
+    may_read(rec, later, row, asker, serving, W)   may this asker read this row of the room (asked at node `serving`): ask_row's yes or no
     serves(rec, later, row, serving, W)       may the node `serving` serve this row of the room to anyone who asks
     pushed_to(rec, later, row, peer, lk, W)   what a node does with the row for a peer: CP.route's answer
     acceptance_counts(rec, later, key, nodes, W)   does the joiner's acceptance count (the joiner rule)
@@ -15,7 +16,7 @@ there, and this module calls it; it adds only what a public room changes:
     reply_shown(author, trust, reads_rooms)   is an outside reply shown to a reader
     viewer_link(rec, later, serving_is_member, leg)   what a viewer's link to a stream of the room is
     holding(rec, later, holder_node, W)       where a holding claim is placed, and whether it counts
-    public_seat(rec, later, own_entries)      may a person take a seat in the room, by the age entries on the asking node
+    public_seat(rec, later, S, own, assessors) may a person take a seat in the room: the band as their own node reads it (age.band_of)
     stream_grant(rec, later, rows, gid, axis) does a key grant stand (a viewer is granted none)
     publisher_allowed(rec, later, publisher_in_roster)    may this key bind a stream as its publisher
     leave_forces_rotation(rec, later, who)    does this leaving force a new key
@@ -41,6 +42,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
+import age as AGE  # noqa: E402
 import audience as AU  # noqa: E402
 import copy_row as CP  # noqa: E402
 import key_grant as KG  # noqa: E402
@@ -52,7 +54,13 @@ NOT_PUBLISHER = "av_binding_publisher_not_member"
 PRIVATE_REFUSED = "membership_private_refused"
 NOT_A_COMMUNITY = "membership_not_a_community"
 DESIGNATED = ("infrastructure", "designated")
-NO_ADULT = "public_seat_no_adult_entry"       # this lane's name for the refusal: the answers give none (PUBLIC_ROOMS.md, Open)
+# The text's names (rc26), each with what it IS (PUBLIC_ROOMS.md, section 2):
+BAND_NOT_ADULT = "public_seat_band_not_adult"     # CC 3.4.13: a REPORT to the person's own surface alone; no row is made, nothing is refused (CC 2.7.3)
+NOT_A_MEMBER = "public_room_not_a_member_node"    # CC 3.2: a REFUSAL of the request: "A node outside the roster serves the room's rows to nobody"
+NOT_PLACED = "public_room_row_not_placed"         # CC 3.2: a REFUSAL of the request; a member's node "gives the same answer for a row it does not hold"
+NOT_HELD = ("not_held",)                          # a member's node tells an asker the roster seats that it holds no such row: NO refusal, and no token (the text names none; the answer P3 of the Constitution's session, 2027-01-02)
+NOT_AUDIENCE = "not_audience"                     # a room read by its roster: the kernel's own word, as before
+ROSTER_NOT_PLACED = "not_placed"                  # a room read by its roster: the kernel's own word, as before
 VIEWER_LEGS = ("ask", "send", "relay")
 
 
@@ -125,36 +133,91 @@ def serves(rec, later, row, serving, W):
     """True | False | ("refused", token). Whether the node `serving` serves a row of the room to anyone who asks: only a node
     whose owner is on the roster does ("Being in an audience permits serving a row", CC 2.7.5; the audience is the roster's
     nodes, answer 7). A node that is not a member's keeps what it read for its own reading, and serves nobody, whether it
-    holds the row (`W["held"]`: {node: [row ids]}) or not. MUTATIONS read_ask_any_node (the node asked need not be a
-    member's), serve_any_holder (a node that holds the row serves it)."""
+    holds the row (`W["held"]`: {node: [row ids]}) or not. `row` None: the row asked for is one the node does not hold.
+    MUTATIONS read_ask_any_node (the node asked need not be a member's), serve_any_holder (a node that holds the row serves it)."""
     if "read_ask_any_node" in MUT:
         return True
-    held = row["id"] in (W.get("held") or {}).get(serving, ())
+    held = row is not None and row["id"] in (W.get("held") or {}).get(serving, ())
     return _member_node(rec["id"], serving, W) or (held and "serve_any_holder" in MUT)
 
 
-def may_read(rec, later, row, asker, serving, W):
-    """True | False | ("refused", token). A row of a public room (every row `audience.place` places in the room, answer 8) is
-    read by anyone who asks a member's node ("A non-member ... may read the content and the roster by asking a member's
-    node", CC 3.2; "the only plaintext bodies at community scope are ... a `public` room's", CC 4.4.3.4); any other row, and
-    every row of another reading, is read as now: by the keys of its audience (`audience.receives`). MUTATIONS
-    read_public_no_ask (a public row is read by no one outside the audience), read_every_row (every row of the room's
-    family, whatever its placement, is read by anyone), read_content_only (only the content and the roster are read on ask)."""
+def seated(rec, asker, W):
+    """Whether the roster seats the asker: the asker's own key is on the room's roster, or the owner of the node that asks is (`_member_node`'s reading of an owner).
+    The host's fact (`W["roster"]`, `W["owners"]`)."""
+    roster = (W.get("roster") or {}).get(rec["id"], ())
+    return asker in roster or (W.get("owners") or {}).get(asker) in roster and (W.get("owners") or {}).get(asker) is not None
+
+
+def ask_row(rec, later, row, asker, serving, W):
+    """The answer to a request for a row of the room, asked of the node `serving`: ("read", "on_ask") | ("read", "audience") |
+    ("refused", token) | ("not_held",) (an asker the roster seats, told that a member's node holds no such row: no refusal, no token). `row` None: the row asked for is one the node does not hold.
+
+    A row of a public room (every row `audience.place` places in the room, answer 8) is read by anyone who asks a member's node
+    ("A non-member ... may read the content and the roster by asking a member's node", CC 3.2; "the only plaintext bodies at
+    community scope are ... a `public` room's", CC 4.4.3.4); any other row, and every row of another reading, is read as now:
+    by the keys of its audience (`audience.receives`).
+
+    The two refusals of a request, both of the request and neither of a row (CC 3.2): a node outside the roster refuses it,
+    `public_room_not_a_member_node` ("A node outside the roster serves the room's rows to nobody"); a member's node asked for
+    a row that is not placed in the room refuses it, `public_room_row_not_placed`, and "gives the same answer for a row it does
+    not hold", "an answer that tells a held row from an unknown one tells a stranger of a row placed elsewhere". So, in a public
+    room, a row that is unplaced, placed elsewhere, or not held, asked by one outside its audience, is answered the one way by a
+    member's node and the one way by any other node: it does not say which of the three it is. An asker who IS in the audience
+    of a row placed elsewhere reads it as before. A room read by its roster keeps its own words (`not_placed`, `not_audience`).
+    MUTATIONS read_public_no_ask (a public row is read by no one outside the audience), read_every_row (every row of the room's
+    family, whatever its placement, is read by anyone), read_content_only (only the content and the roster are read on ask),
+    elsewhere_told_apart (a member's node answers a held row placed elsewhere with `not_audience`), unheld_told_apart (a member's
+    node answers a row it does not hold with `not_audience`), unplaced_told_apart (a member's node answers an unplaced row with the
+    roster's `not_placed`), node_told_apart (a node outside the roster answers a row placed elsewhere with `not_audience`)."""
     rd = reads(rec, later)
     if isinstance(rd, tuple):
-        return rd
+        return ("refused", rd[1])
+    member = serves(rec, later, row, serving, W)
+    public = rd == ANYONE
+
+    def stranger(told_apart):
+        """What a request for a row that is not the room's is answered, where the asker is outside its audience."""
+        if not public:
+            return ("refused", NOT_AUDIENCE)
+        if member:
+            return ("refused", told_apart if told_apart else NOT_PLACED)
+        return ("refused", NOT_A_MEMBER)
+    if row is None:
+        # a member's node (a public room's, and a room read by its roster's) asked by an asker the roster SEATS for a row it does not hold says that it holds no such row, and that is no refusal (P3 of the
+        # Constitution's session, 2027-01-02, CIRISConstitution#338, derived; the steward may overturn it, #328): "A member told that they are not in the audience
+        # would read it as their removal", so `not_audience` is no answer to them. An asker the roster does not seat gets the one answer as before. MUTATIONS
+        # seated_told_refused (as before), unseated_told_not_held (any asker)
+        if member and ("unseated_told_not_held" in MUT or (seated(rec, asker, W) and "seated_told_refused" not in MUT)): return NOT_HELD
+        return stranger(NOT_AUDIENCE if "unheld_told_apart" in MUT else None)
     p = _placement(row, W)
     if p[0] != "placed":
-        return False
+        if not public:
+            return ("refused", ROSTER_NOT_PLACED)
+        return stranger(ROSTER_NOT_PLACED if "unplaced_told_apart" in MUT else None)
     inr = in_room(rec, row, W)
     if "read_every_row" in MUT:
         inr = row.get("room") == rec["id"]
     if "read_content_only" in MUT and not row["family"].startswith(("chat:", "group:")):
         inr = False
-    if rd == ANYONE and inr and "read_public_no_ask" not in MUT:
-        return serves(rec, later, row, serving, W)
+    if public and inr and "read_public_no_ask" not in MUT:
+        return ("read", "on_ask") if member else ("refused", NOT_A_MEMBER)
     owners = W.get("owners") or {}
-    return AU.receives(p[2], asker, CP._persons(W), owners.get(asker))
+    if AU.receives(p[2], asker, CP._persons(W), owners.get(asker)):
+        return ("read", "audience")
+    if "elsewhere_told_apart" in MUT and public and member:
+        return ("refused", NOT_AUDIENCE)
+    if "node_told_apart" in MUT and public and not member:
+        return ("refused", NOT_AUDIENCE)
+    return stranger(None)
+
+
+def may_read(rec, later, row, asker, serving, W):
+    """True | False | ("refused", token): `ask_row`'s answer as a yes or no. A record whose declaration is refused is read by
+    nobody, and says so (("refused", token))."""
+    a = ask_row(rec, later, row, asker, serving, W)
+    if a[0] == "read":
+        return True
+    return a if a[0] == "refused" and a[1] == PRIVATE_REFUSED else False
 
 
 def pushed_to(rec, later, row, peer, lk, W):
@@ -316,22 +379,31 @@ def holding(rec, later, holder_node, W):
     return where, _member_node(rec["id"], holder_node, W) or "holding_any_node" in MUT
 
 
-def public_seat(rec, later, own_entries):
-    """("seat",) | ("refused", NO_ADULT): whether a person may take a seat in the room. "No seat until an `adult` entry is on
-    record, and their own declaration is enough" (answer 3): `own_entries` are the age entries of the person that the asking
-    node holds, each {"band": "adult" | "minor" | ..., "by": "self" | "witness"}; it is answered on the asking node for its
-    own person. A private room is the seat model's. How a guardian speaks for a ward with several guardians is not read here.
-    MUTATIONS seat_no_entry_ok (a person with no entry takes the seat), seat_self_unread (a declaration of their own is not
-    enough), seat_private_asked (a private room asks for the entry too)."""
+def public_seat(rec, later, S, own, assessors=()):
+    """("seat",) | ("reported", BAND_NOT_ADULT): whether the person `own` may take a seat in the room, asked on their own node.
+    "A person's own node signs an acceptance of a public room's seat only where their band reads `adult` (CC 3.4.11), and their
+    own declaration is enough. Where it does not, the node signs none and reports `public_seat_band_not_adult` to that person's
+    own surface alone" (CC 3.4.13). "A person is placed in a band ... by that reading and by no single entry." So the seat is
+    open where the reading is `adult`, at any level; "any `adult` entry" is not the rule.
+
+    It asks ONE function, `age.public_seat_ok`, which asks `age.band_of`, and works no band out. It is not the duty seat's bar
+    (`age.bars_duty_seat`: "it reads every minor entry held, and only an assured `adult` entry lifts it"): the two differ.
+    The answer is a REPORT, not a refusal: "A signer that declines to sign makes no row, and nothing is refused" (CC 2.7.3).
+    A room read by its roster asks nothing here. How a guardian speaks for a ward with several guardians is not read here.
+    MUTATIONS seat_no_entry_ok (a person with no entry takes the seat), seat_any_adult_entry (any `adult` entry held lets the
+    person in, whatever the reading), seat_private_asked (a room read by its roster asks too), seat_as_refusal (the answer is
+    a refusal of a row)."""
     rd = reads(rec, later)
     if isinstance(rd, tuple):
         return rd
     if rd != ANYONE and "seat_private_asked" not in MUT:
         return ("seat",)
-    for e in own_entries:
-        if e.get("band") == "adult" and (e.get("by") != "self" or "seat_self_unread" not in MUT):
-            return ("seat",)
-    return ("seat",) if "seat_no_entry_ok" in MUT else ("refused", NO_ADULT)
+    own_rows = [r for r in S.Cs if r["kind"] == "age" and r["subject"] == own]
+    if AGE.public_seat_ok(S, own, assessors) \
+            or ("seat_no_entry_ok" in MUT and not own_rows) \
+            or ("seat_any_adult_entry" in MUT and any(r["band"] == "adult" for r in own_rows)):
+        return ("seat",)
+    return ("refused", BAND_NOT_ADULT) if "seat_as_refusal" in MUT else ("reported", BAND_NOT_ADULT)
 
 
 def stream_grant(rec, later, rows, gid, axis, complete=True):

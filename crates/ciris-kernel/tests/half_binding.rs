@@ -109,6 +109,9 @@ impl CustodyRow for CRow {
     fn withdrawn(&self) -> bool {
         false
     }
+    fn lapsed(&self) -> bool {
+        false
+    }
 }
 
 // the kinds a row states for the digests it names (`digest_kinds`: {digest: kind}); a row that states none states nothing
@@ -209,7 +212,9 @@ fn a_node_with_no_binding_in_force_has_no_standing() {
             let owner = live_owner(&c, &law, &DictCut, &node);
             let members =
                 members_at_row(&c, &law, &DictCut, &"at".to_string(), &Obj::Row("f".to_string())).unwrap_or_default();
-            let person = c.g.idx(&"at".to_string()).and_then(|i| person_at(&c, i, &law, &DictCut, &node));
+            let person =
+                c.g.idx(&"at".to_string())
+                    .and_then(|i| person_at(&c, i, &law, &DictCut, &node, &ciris_kernel::seat::Place::Any));
             let fl = case.at("files");
             let route_of = |k: &str| {
                 let row = frow(fl.at(k));

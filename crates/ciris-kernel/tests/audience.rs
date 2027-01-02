@@ -2,13 +2,12 @@
 //! `models/causal_kernel/audience.py` (fixture `audience.json`, written by `check_audience.py`): every family
 //! pattern of the table in every cohort scope, and the hand-written cases, the copy rule among them.
 #![allow(clippy::type_complexity)]
-#![allow(deprecated)] // place_occurrence_in, OccurrenceOwner, OccurrencePlaced: deprecated for `place`, still replayed
 
 use crate::common;
 use ciris_kernel::audience::{
-    audiences, bundle_placed, family_in, family_of, follow, history_of, key_room_of_records, place, place_in,
-    place_occurrence_in, seats_of, Audience, AudienceRow, FamilyMatch, FamilyPlacement, Follows, History, Joins,
-    KeyRoom, OccurrenceOwner, OccurrencePlaced, PersonsOf, Placed, Placement, SeatAct, FAMILIES, FAMILY_MODEL_SHA256,
+    audiences, bundle_placed, family_in, family_of, follow, history_of, key_room_of_records, place, place_in, seats_of,
+    Audience, AudienceRow, FamilyMatch, FamilyPlacement, Follows, History, Joins, KeyRoom, PersonsOf, Placed,
+    Placement, SeatAct, FAMILIES, FAMILY_MODEL_SHA256,
 };
 use ciris_kernel::Wait;
 use common::*;
@@ -300,72 +299,6 @@ fn bundle_is_commons() {
     report("a genesis bundle's placement (audience.py)", 1, 0);
 }
 
-/// An identity occurrence follows its bindings: the set of cohorts its live owner-binding rows give, each placed by
-/// `place` (`check_audience.py`'s OCCURRENCE).
-#[test]
-fn occurrence_follows_bindings() {
-    let fx = fixture("audience.json");
-    let (roster, person) = world(&fx);
-    let ro = |r: &String| roster.get(r).cloned().unwrap_or_default();
-    let (vo, pk) = (
-        |k: &String| person.0.get(k).cloned().unwrap_or_else(|| Some(k.clone())),
-        |p: &String| person.1.get(p).cloned().unwrap_or_else(|| [p.clone()].into()),
-    );
-    let pe = PersonsOf { voice: &vo, keys: &pk };
-    let joins = Joins { history: &|_| None, at_head: &|rm, _| Ok(ro(rm)) };
-    let occ = fx.at("occurrence");
-    // the node keys each key owns, as the caller gives them from seat::nodes_of
-    let owned: BTreeMap<String, BTreeSet<String>> =
-        occ.at("nodes").obj().iter().map(|(k, v)| (k.clone(), v.str_set())).collect();
-    let no = |k: &String| owned.get(k).cloned().unwrap_or_default();
-    // the synthetic table, where the ownership cell is undecided; it lives as long as the test binary
-    let synthetic: Vec<(&'static str, FamilyPlacement)> = occ
-        .at("synthetic")
-        .arr()
-        .iter()
-        .map(|f| (&*Box::leak(f.arr()[0].s().to_string().into_boxed_str()), FamilyPlacement::Undecided))
-        .collect();
-    let synthetic: &'static [(&'static str, FamilyPlacement)] = Box::leak(synthetic.into_boxed_slice());
-    let aud = |a: &Audience<String>| match a {
-        Audience::Everyone => s("everyone"),
-        Audience::Keys(ks) => J::Arr(ks.iter().map(|k| s(k)).collect()),
-    };
-    let (mut n, mut bad) = (0, 0);
-    for c in occ.at("cases").arr() {
-        let rows: Vec<ARow> = match c.at("owner") {
-            J::Arr(rs) => rs.iter().map(arow).collect(),
-            _ => vec![],
-        };
-        let refs: Vec<&ARow> = rows.iter().collect();
-        let rev: Vec<&ARow> = rows.iter().rev().collect();
-        for list in [refs, rev] {
-            let owner = if matches!(c.at("owner"), J::Arr(_)) {
-                OccurrenceOwner::Bindings(&list[..])
-            } else {
-                OccurrenceOwner::Unowned
-            };
-            let table = if c.at("synthetic").b() { synthetic } else { FAMILIES };
-            let got = place_occurrence_in(table, owner, &ro, &pe, &no, &joins);
-            let enc_got = match &got {
-                OccurrencePlaced::Unowned => J::Arr(vec![s("unowned")]),
-                OccurrencePlaced::Cohorts { cohorts, left_out } => {
-                    let mut cs: Vec<J> = cohorts.iter().map(|(p, a)| J::Arr(vec![s(p.word()), aud(a)])).collect();
-                    cs.sort();
-                    let lo: Vec<J> = left_out.iter().map(|(i, a)| J::Arr(vec![s(i), enc(a)])).collect();
-                    J::Arr(vec![s("cohorts"), J::Arr(cs), J::Arr(lo)])
-                }
-            };
-            n += 1;
-            if &enc_got != c.at("answer") || &aud(&got.served()) != c.at("served") {
-                bad += 1;
-                eprintln!("{}: got {enc_got:?} served {:?}, want {:?}", c.at("name").s(), got.served(), c.at("answer"));
-            }
-        }
-    }
-    report("an identity occurrence's placement over its bindings (audience.py)", n, bad);
-    assert_eq!(bad, 0);
-}
-
 /// The store's reading behind a revocation's `key_room` over the held records of the revoked key: the narrower
 /// wins, two rooms are refused (`check_audience.py`'s KEY_RECORDS).
 #[test]
@@ -634,7 +567,7 @@ fn persons_from_the_seat_model() {
     let held: Vec<&TRow> = c.cs().iter().map(|&i| c.g.row(i)).collect();
     let pp = Persons::over(&held, &law, &DictCut, None, ciris_kernel::key_end::none());
     let vo = |k: &String| pp.voice(k);
-    let pk = |p: &String| person_keys(&c, &law, &DictCut, p);
+    let pk = |p: &String| person_keys(&c, &law, &DictCut, p, &ciris_kernel::seat::Place::Any);
     let (mut n, mut bad) = (0, 0);
     // the tables the reference read
     for (k, v) in fx.at("voice").obj() {

@@ -1,5 +1,265 @@
 # Changelog — ciris-kernel
 
+## [Unreleased]
+
+The release after 0.22.1 (CIRISKernel#240, from the lane that wrote it).
+
+What changes to compile:
+
+| What | Change |
+|---|---|
+| `key_plane::Required` | a third field, `holds`: the keys of which the peer holds the key's record, a row the key signed, or a row that names it. the host MUST state it: `PeerHolds::Unknown` requires every revocation (as before), `PeerHolds::Keys(set)` narrows to the Constitution's answer. `required_identities` takes it as a third argument |
+| `key_plane::KEY_PLANE_PREFIXES` | gone: `KEY_PLANE_FAMILIES` (the key record, the occurrence, the revocation) |
+| `mailbox::Wait::RoomChoseMoreThanTwo` | gone (no cap of two); its word `room_chose_more_than_two` is no longer served |
+| `mailbox::forwarders_for` | the peers come in the text's order (`mailbox::rank_of`, `Rank`); the host follows it |
+| `onion::walk` | a fifth argument, `guard: Option<&K>` (`None` reads as before) |
+| `onion::Guards` | each candidate carries the layer it is dealt to: `BTreeMap<K, usize>` (was `BTreeSet<K>`) |
+| `owed::Facts` | three fields: `nodes`, `contacts`, `bindings_held`; `owed::Owed` a part `bindings` |
+| `mls::CommitRow::key_package_vouch` | a new method; the default states none, so a KeyPackage with none is not fresh |
+
+The Constitution's answers of 2027-01-02 on the key plane, the mailbox, the relays, epoch keys, what a person owes and the door (CIRISKernel#240):
+
+- **K2.** The key plane is the key record, the occurrence and the revocation; an owner-binding and `identity:canonical_binding` are off it.
+- **K3.** A revocation moves unasked only to a peer that holds the key's record, a row the key signed, or a row that names it, where the host states what the peer holds; where that is `PeerHolds::Unknown` every revocation moves, as before.
+- **K5.** A row that moved brings its signer; a party it names does not join.
+- **M1.** Every always-on member-owned node the room's consent places holds the mailbox: no cap of two.
+- **M7.** The forwarders are named in the text's order: a direct link first, a consented contact, a serve seat as last resort.
+- **R5.** A serve seat is owner-bound under an accepted lineage as any node is (`unowned`, `lineage_not_accepted`).
+- **R8.** A guard is the hop of the layer it is dealt to; `walk`, asked with the guard, gives the two other hops from the two other layers.
+- **O1.** The window of a past epoch's key counts from the first row of the mint of the epoch that follows.
+- **O5.** A later node's binding is owed to each accepted contact (`owed::bindings_owed`); a later device's occurrence was already owed.
+- **Door 4.** The vouch of a member who holds no seat is `leaf_vouch_not_by_member` (was `leaf_vouch_ended`).
+- **Door 5.** A KeyPackage is fresh also where its leaf key stands under a vouch in force that is not the one withdrawn; the old leaf of a device that asked is removed in the Commit.
+- **Door 1.** `mls::welcome_over_group`: a device gives up the group it holds for a Welcome's group exactly where the Welcome's Commit is a start.
+- **Door 2.** `device_duty` asks `line` from the rows where they show it; the host's `cannot_follow` stays for the rest.
+
+## [0.22.2] (2027-01-02)
+
+One mend, reported by Server (CIRISKernel#245). Nothing changes to compile, and no signature changed.
+
+### An election is read over the changes the room's seats take
+
+The text (CC 4.5.13, `v1.0-rc26`, "One result on every node"): the election "is **named by what every node holds**", and "every node holding
+the same rows seats the same moderator".
+
+A change to a room's roster can be void by its own past (it forks itself, or builds on a void change and is not rescued); the seats leave
+such a change out, for every reader alike. Up to 0.22.1 `election_now` read the election over every concluded change, void ones too, so it
+could name a void change as a head. An acceptance built exactly from that answer named a head the seats do not take, and was set aside:
+the winner held nothing and the room stayed locked.
+
+Now one function gives the set, `seat::taken` (the concluded rows less the changes void by their own past), and the election's answer, its
+id, the lock and the seats' own reading of an acceptance all ask it. The promise is tested as stated: where `election_now` answers `open`
+with a winner and the close is there, the acceptance built exactly from the answer concludes, seats the winner, and leaves the room not
+locked with a holder (`check_election_void.py`: the reported scene and 88 generated rooms; in 6 of them one reader's own line sets the
+acceptance aside for that reader alone, see "Not mended here").
+
+### What reads differently on rows already stored
+
+- **A room left stuck that way** (an acceptance naming a head the seats do not take, and nobody holding the duty) **now reads as locked
+  with an election open**, so a new election can run. Before, the election's answer and the seats disagreed, and no acceptance could land.
+- **An acceptance already stored with a void head stays set aside**, as before. Nothing that stood is taken away.
+- One stored scene's lock answer changes by design (case G21 of `check_election_close.py`). No other existing case changed its answer.
+
+### Not mended here
+
+- A reader whose own line leaves out one of the heads the answer names reads the acceptance as set aside for itself. That is the reader's
+  line (CC 2.7.8), not a void change; six generated rooms show it. Asked of the Constitution (CIRISConstitution#338): does a reader's own
+  line decide whether an election's acceptance counts for it?
+
+### The checks
+
+- A check over the source (`tests/one_reading.rs`, `check_one_reading.py`) fails where an election answer is read over the concluded rows
+  directly.
+- The scene-file job of the crate's workflow may take 150 minutes: the full generator needs about 90 on a GitHub runner now, and the old
+  limit of 90 cut the job off on the 0.22.1 release commit.
+
+## [0.22.1] (2027-01-02)
+
+One mend, reported by Persist on 0.19.1 (CIRISKernel#241). Nothing changes to compile.
+
+### A duty seat that names a further key of a person's list is that person's seat
+
+The text (CC 4.5.4, `v1.0-rc26`): "A person's seat is the seat of the person whose list gave the key that place, unless the row's past has the
+eviction that ends it." A room names a person by the first key of their list, and where a duty seat (`moderate`, `takedown`, `slash`) names
+another key of the list, the person holds the duty all the same.
+
+0.19.1 to 0.22.0 compared the seat's stated name in four places, so the person's own act from such a seat (a takedown, a withhold, a
+slashing, a moderator's lone removal) concluded nothing or was not in force. All four now ask the one reading of whose a seat is: the
+duty-seat membership test, the tips fold, a lone act's signer against the duty's base, and whether a removal is in force.
+
+### What reads differently on rows already stored
+
+- **A lone act by a person whose duty seat names one of their devices now concludes and is in force**, signed by the first key, by the device
+  named, or by another device of the list. Before, it concluded nothing or was read as not in force (`takedown_unauthorised` in a host).
+- **A device taken off the list after the seat was given** no longer acts from it; the person's other keys do. **Taken off before the seat was
+  given** (the eviction is in the seat row's own past), the name is the device's own, as before.
+- No other stored row reads differently: no existing case changed its answer.
+
+### New
+
+- `seat::name_for(c, law, spec, key) -> seat::Name<K>`: the name a producer writes for a key, over the rows held. `Name::Named(k)`: the key
+  itself where it is a first key, is on no list or was taken off its list; else the first key of the list that gave it a person's place.
+  `Name::Wait`: a held row that adds the key does not conclude yet. `Name::CannotSay`: two persons' lists have the key. A host asks it before it
+  writes a founder or a duty holder, so that no host reads a list by a rule of its own (ADOPTING.md, "The name a producer writes for a key").
+- A check over the source (`tests/one_reading.rs`, `check_one_reading.py`) fails where code compares a seat's stated name with a person.
+
+## [0.22.0] (2027-01-02)
+
+The answers of the Constitution's session of 2027-01-02, built (CIRISConstitution#338; derived from the text of `v1.0-rc26`, the steward may
+overturn any, #328). Each rules page marks its answer as derived, in one place. The tables are still pinned to `rc25`.
+
+### What a host must state, or an agent's deputy act concludes nothing
+
+An agent that acts as a moderator's deputy is read by two facts the host states. Both default to the closed answer, so a host that states
+neither reads every such act as concluding nothing:
+
+- **`cut::CutSpec::deputy_consent`**: the owner's trace consent for the act, seat or none. A host whose row is an `AgentConsentRow` answers
+  `Some(agent_consent::deputy_acts_under(past, law, self))`. A spec that wraps another forwards it.
+- **`cut::CutSpec::joiner_nodes`**: in a public room, now also asked of the key that signs a deputy's act. A key no node announces is
+  `seat::DeputyKey::Unannounced` (`deputy_key_unannounced`, the kernel's own word).
+
+### What a host has to change to compile
+
+| Where | Change |
+|---|---|
+| `mls::vouch_door` | a new last argument `max_term: Option<T>`: `leaf_vouch_max_secs` (2,592,000 s) in the unit of your instants, or `None` to read no bound |
+| `mls::CommitRefusal` | new variants `TreeNotTheRows` and `Leaf(VouchRefusal)`: a `match` with no catch-all needs two arms. The order of the checks changed (below) |
+| `mls::MessageFacts` | new fields `tree_is_rows` and `leaf`. `MessageFacts::passing()` is the base with no refusal: `MessageFacts { external: true, ..MessageFacts::passing() }` |
+| `erasure::offered_again` | its first argument is no longer read: pass what you had (the signature is unchanged) |
+| `public_rooms::Read` | a new variant `NotHeld` (a member's node tells an asker the roster seats that it holds no such row: no refusal, no token; the answer P3 of 2027-01-02, derived): a `match` with no catch-all needs an arm |
+| `public_rooms::Asker` | a new field `seated: bool`: a host fills it from the new `public_rooms::seated(roster, asker_key, owner_of_asker)`. Read only where a member's node holds no such row |
+| `cut::CutSpec::deputy_consent` | new, defaulted `None`. An agent's deputy act is bound by its owner's trace consent, seat or none (D5, derived): a host whose row is an `AgentConsentRow` answers `Some(agent_consent::deputy_acts_under(past, law, self))`. **A host that states none reads an agent's deputy act as concluding nothing** (no default is permissive). A spec that wraps another must forward it (`cut::WithOrder`, `WithRosters` do) |
+| `cut::CutSpec::joiner_nodes` | now also asked of the key that signs a deputy's act in a public room (D8, derived): a host that states none reads every deputy's key there as unannounced, and the act concludes nothing (`seat::DeputyKey::Unannounced`, `deputy_key_unannounced`: the kernel's own word) |
+
+New, nothing to change: `onion::period_of(unix_seconds)`, `onion::PERIOD_SECS`, `onion::LAYER_DEAL_TAG`; the reason
+`mls_commit_tree_not_the_rows`; `public_rooms::seated`; `seat::DeputyKey`; `agent_consent::deputy_acts_under`.
+
+### What reads differently on rows already stored
+
+A deputy's act and a public room (four answers that differ from 0.21.0, #238):
+
+- **D1.** In the members' check of an act signed by a deputy (the lift, the objections, the base they are counted over) the holder whose seat the act counts under is apart as the author is; where the deputy is a member too, both are (the crate's `act_author`, not public). A room of four: M's own act is lifted by two of the three others, and now so is the same act by M's deputy (it took all three).
+- **D5 with D2.** An agent's deputy act concludes only where its owner's grant is in force for it, read in the act's own past, seat or none (`agent_consent::deputy_acts_under`, `CutSpec::deputy_consent`). An act with the end of the owner-binding in its past and no grant of a later owner concludes nothing; the edge stands across that end.
+- **D8.** In a public room a deputy's act counts only from an announced key (`seat::deputy_key_announced`, the one reading the door uses for a joiner).
+- **P3.** A member's node asked for a row it does not hold by an asker the roster seats says so: `public_rooms::Read::NotHeld`.
+
+The door, the relays and a dropped row (the eight answers of 01:58Z):
+
+- **A Commit's checks come in the text's order**: the group id, the suite, the tree, the sender, the leaf's door, the Adds. An external Commit was read
+  first and is now read at the sender's place. None is a refusal at a door: the row is admitted and the member does not apply it.
+- **A vouch stated for longer than 30 days** is `leaf_vouch_presentation_invalid` where the host hands `max_term`. Before a host hands it, it looks at
+  the term its devices' vouches state today: a device whose vouch states a longer term is refused at the next Commit that presents it, until it
+  places a fresh vouch. `None` reads no bound, as 0.21.0 did.
+- **A dropped row offered again is dropped for every row that goes whole**, not for file rows only, and is kept again after a reversal.
+- **Of one owner's relays, the one of lowest rank for the period stays** (`onion::owner_keeps`); the period is `unix_seconds / 3600`, and the rank
+  is the first eight bytes, big-endian, of SHA-256 over `onion::LAYER_DEAL_TAG`, the key id and the period. The owner's age removes nobody.
+
+## [0.21.0] (2027-01-02)
+
+What the lanes corrected after 0.20.0, and the first answers on Edge's store path. The tables are still pinned to `rc25`; the re-pin to `rc26`
+(#182) is a release of its own. Each rule was read at `rc26`, and where the text does not decide a point the answer is the closed reading nearest
+the text, marked "as built" on its rules page and asked of the Constitution (CIRISConstitution#338).
+
+### What a host has to change to compile
+
+| Where | Change |
+|---|---|
+| `route::RouteRow::waits`, `genesis_pair`, `identity` | no default any more: a host states each. An unset one read as the permissive answer (`ADOPTING.md`, "Four facts a host must now state") |
+| `blob::CustodyRow::lapsed` | no default any more |
+| `mls::branch_standing`, `branch_standing_from` | the error is `CommitWait<Id>` (was `Wait<Id>`): `Err(Wait(x))` is now `Err(CommitWait::Row(x))`, and `Err(CommitWait::Unrealised(ends))` is new (#172) |
+| `mls::commit_head`, `commit_head_from` | return `GroupHead<Id>` (was `CommitHead<Id>`): the old value is `.head`; read `.waiting` first (#172) |
+| `seat::Refusal::AcceptanceNotCounted` | renamed `AcceptanceUnannounced` |
+| `public_rooms::Acceptance::NotCounted` | renamed `Unannounced` |
+| `public_rooms::NotRead` | a new variant `PublicRoomRowNotPlaced`: a `match` with no catch-all needs an arm |
+| `public_rooms::public_seat`, `AgeEntry`, `NoSeat` | gone. Ask `age::public_seat(reading, held, facts, own)`, which reads the held band and answers `public_rooms::Seat` (`Open`, `BandNotAdult`) |
+
+**Words that changed with no change of signature** (a host that compares strings): `not_a_member_node` is `public_room_not_a_member_node`;
+`acceptance_not_counted` is `membership_acceptance_unannounced`; `public_seat_no_adult_entry` is `public_seat_band_not_adult`. These are the
+text's names.
+
+**Deprecated, each with a typed twin that answers the same** (a build that denies deprecation fails on them): `manifest::count_of`,
+`root::detail_of`, `Root::counted`, `Root::refusal`, `Root::void_reason`, `Root::grant_in_force`, `Root::halt_in_force`, `Root::rebind_counts`,
+`erasure::purge_counted`, `seat::stalled_recovery`, `seat::root_reading`, `seat::recovery_verdict`, `standing::detail`, `trust::Accepts::refusal`,
+`trust_rows::refusal`, `trust_rows::standing`, `window::LoneAdmission::reason`. The note on each names its twin (`*_why`).
+
+### New facts, each with a default
+
+| Fact | Default | Read by |
+|---|---|---|
+| `root::RootGrant::acknowledges()` | none | a receipt of a root's act names the acts it acknowledges; with none, no act is settled |
+| `root::RootGrant::cut_threshold()` | `None` | the host's fact that `t` voices can cut the act a row names (CC 2.7.5) |
+| `mls::LeafVouchRow::vouch_suite()` | `None` | the suite a vouch states; only `mls::vouch_door` reads it |
+
+### What reads differently on rows already stored
+
+- **A deputy's act is in force** (#236, #186). 0.20.0 concluded a deputy's act and then did not read it as in force. Now a deputy's takedown takes
+  down and a deputy's withhold holds, in an ordinary, a private and a public room. Three more corrections with it: an edge is not voided when the
+  roster grows beside a second duty holder; a deputy's lone removal of an agent's key concludes; a deputy key that was revoked no longer acts.
+  An agent may be the deputy (`DEPUTY_ACT.md`; 110 cases in the model, 3,744 through the crate).
+- **An agent may hold a conferred duty seat** (CC 4.5.4), in an ordinary, a private and a public room: by its own acceptance and its owner's
+  signature, with its agent seat as the seat's membership condition. It does each lone act of the duty; it is no voice in a conferral, a
+  withdrawal, a recall or a lift; it keeps no room from locking; its seat ends with its owner's binding, its key's revocation, its own
+  withdrawal, a moderator's lone removal of its key, or the end the seat states (`DEPUTY_ACT.md`, "holder"; 73 cases in the model, each through
+  the crate in three arrival orders). Not built: an owner in a minor band, an owner who leaves the room, an agent as a candidate of an election.
+- **A holder whose seat's stated end has landed acts no more.** In 0.20.0 an act that had the landing of its signer's own stated end in its past
+  still concluded where it named a head before the landing, for a person's seat as for an agent's. The seats at an act's heads are now read with
+  the window rows of the act's own past, as with its withdrawals.
+- **A holder's key that revoked itself acts no more from the crate's own reading**, where the revocation is in the act's past. (A host that
+  supplies the key view already refused such an act.)
+- **A key grant minted by a device that was taken off its person's list concludes nothing** (`key_grant_signer_not_sealer`), and a seat that names a
+  further key of a person's list is that person's seat for a grant (#234, part A).
+- **A Commit by a leaf that has ended** waits, settles or falls (CC 5.1, #172): it is settled where a standing Commit that realises the end has it
+  in its line, it waits where no end is realised, and it falls where one is realised elsewhere. A waiting Commit is no head, spends no KeyPackage
+  and gives no new key.
+- **Public rooms** (no such room exists today): a request for a row that is not the room's gets the same answer whether or not the node holds it
+  (`public_room_row_not_placed`, or `public_room_not_a_member_node` from a node that is not a member's); the seat is read by the person's held age
+  band. `public_rooms::may_read` keeps its signature and is now `ask_row` on a held row.
+- **The trust root's settled act** (CC 2.7.5): an act counted over a bundle and settled by receipts spares a revoked key's statement for every
+  reader, not only for the reader that acknowledged first.
+- **The lock**: the members' check on a holder's act and the end a seat's row states have classes of their own (`check_window`,
+  `seat_end_window`) and are not stopped by a lock; `seat::vote::LOCK_CLASSES` has the two.
+
+### New: the first answers on Edge's store path (`EDGE_PATH.md`)
+
+Each is a module of pure functions over rows and facts a host states, with its rules page, model, scene file and planted breaks.
+
+| Group | Module | What it answers |
+|---|---|---|
+| G1 | `onion` | the relays of the Anonymous Tier: a hop key, who may relay for a period, the deal by layer, a sender's candidates, the guard, the floor (`RELAYS.md`) |
+| G2 | `mls::vouch_door`, `commit_door`, `device_duty`, `committer_duty`, `leaves_before` | the Welcome and Commit door: is a presented vouch in force, is a Commit message the rows', what a device and a committer do next (`MLS_DOOR.md`) |
+| G3 | `key_plane` | what a node hands and takes unasked on the key plane, which identities it requires, the first frame on a new link, whose device list it lacks (`KEY_PLANE.md`) |
+| G4 | `blob::carries_bytes_rule`, `receipt_due`, `pull_owed`, `pulls_owed`, `held_none`, `is_small` | file bytes: what a file row carries, which receipt a node signs, which pulls it owes (`FILE_BYTES.md`) |
+| G5 | `link` | a direct link and showing an address, answering for a key, a dialled node before the seal, the rows a stranger needs (`DIRECT_LINK.md`) |
+| G6 | `erasure::offered_again` | what a node does with a dropped row it is offered again |
+| G8 | `mailbox` | who may hold a sealed envelope for a peer that is away, for how long, and from whom (`MAILBOX.md`) |
+| G9 | `session`, `owed`, `epoch::grants_owed`, `epoch::current_entitled` | which occurrence holds a session; what a person owes; which epochs a key is owed (`OWED.md`) |
+| G10 | `signers::location_door`, `score_door`, `ownership_door` | one row's shape, for three families |
+
+### Refusals as typed reasons
+
+Of the text's 413 tokens, 227 are the kernel's (38 were shown to be another layer's: bytes, a clock, a registry, a contact code). 107 are served
+as typed variants whose `as_str` is the text's word, 106 have no kernel function yet, 4 are bare strings and 10 are answered yes or no only. New
+typed twins: `root::Why` (41 reasons), `accord_halt::HaltState::admission_why`, `key_end::well_formed_why`, `config::names_no_head_why`,
+`seat::keeps_counts_why`, and those named under "Deprecated" above. `evidence/missing_tokens.tsv` says for each token with no function which
+function would serve it.
+
+### Tests and speed
+
+- `seat::person_keys` and `mls::members_for_commit` keep their readings across a device list and a call group, so both cost far less (#203).
+- The planted-breaks script counts every plant: 42 sat below its last line and were in no count. `tools/kernel_plants_targets.py` now fails on a
+  plant below the summary and on a name the shell would run.
+- `check.sh` has a shard `worlds` (in 0.20.0 too), and each lane's new check is a step of a shard.
+
+### Not in this release
+
+- Four answers of the Constitution's session of 2027-01-02 on a deputy's act and on public rooms differ from what this release reads, and are
+  built next (#238): the holder a deputy acts under stands apart in the members' check as the author does; an agent's deputy act needs its owner's
+  trace consent whether or not the agent holds a seat; in a public room a deputy's key must be announced; a seated asker is told that a row is
+  not held, which is no refusal.
+- A further room key that leaves by its own row (#234, parts B and C); a list that removes a key it never had (#222); one act read once (#226);
+  the statement voice (#228); a withdrawal's reach (#181); one list per reading (#230); an agent with several keys (#225).
+- The re-pin to `rc26` (#182), with `adult` on a duty acceptance and the rule for a repeated notify or drill (#237).
+
 ## [0.20.0] (2027-01-01)
 
 Each of the roadmap's five steps now has its rules in the crate. What was built follows the Constitution session's answers of 2027-01-01
@@ -63,7 +323,8 @@ where the room is reached only through the second key has its case (#85).
 - The end a duty seat's own row states closes by a held row and a landing, signed by the same key of a member; an edge's own stated end closes the
   same way (#185, `SEAT_END.md`).
 - A deputy's act counts under the seat it hangs from, within the edge's scope; a deputy is no voice in any count and does nothing that is the seat's
-  own (#186, `DEPUTY_ACT.md`). The cases have a person who is a member as the deputy.
+  own (#186, `DEPUTY_ACT.md`). The cases have a person who is a member as the deputy. The act concludes; it is not yet read as in force (see "Not in
+  this release").
 - **The lock stops exactly four windows**: `default_content`, `default_standing`, `default_irreversible` and `community_invite`. The ballot window, a
   candidate's grace, the members' fallback on a report, the members' check on a holder's act and the end a seat's row states go on (#187,
   `LOCK_WINDOWS.md`). 0.19.1 stopped the members' check.
@@ -107,13 +368,18 @@ reading the person's band (#105).
 
 ### Not in this release
 
-- An agent as a moderator's deputy, and a deputy in a private or a public room: the rule is built, and cases of their own are being written.
+- **A deputy's act in force.** In this release a deputy's act concludes, but it is not read as in force: a deputy's takedown takes nothing down and a
+  deputy's withhold holds nothing, because the reading asked the deputy's own seat and a deputy has none. The cases for an agent as a deputy in an
+  ordinary, a private and a public room found it after this release was cut, with three more: a deputy's edge was voided when the roster grew
+  beside a second duty holder, a deputy's lone removal of an agent's key never concluded, and a revoked deputy key still acted in the crate. All
+  four are mended in the next release. Do not build on a deputy's act with 0.20.0.
 - The lock table's own cell for the windows that go on in a locked room (`data/lock_table.tsv`).
 - Public rooms: the names the text gives four refusals, and the public seat by the band as the person's own node reads it.
 - The statement of `adult` on an acceptance of a duty seat, and the rest of the re-pin to `rc26` (#182).
 - The trust root: a settled act that spares a statement for every reader. The root's rows carry no receipts yet.
-- Two planted breaks of the public rooms door that no test catches yet (`joiner_signature_unread`, `public_consent_refused_counts`), and the crate
-  plants of #221 and #215.
+- Three planted breaks that no test catches yet: two of the public rooms door (`joiner_signature_unread`, `public_consent_refused_counts`) and one of
+  the lock (`lock_election_window_stopped`: the crate does not find the room of an election's window, so a break that made the lock stop one would
+  go unseen; no answer differs, since the lock does not stop that window; #235); and the crate plants of #221 and #215.
 - One act read once across a room's copies (#226), and the speed work on `seat::person_keys` and `mls::members_for_commit` (#203).
 
 ## [0.19.1]

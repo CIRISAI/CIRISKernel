@@ -187,23 +187,37 @@ pub trait RouteRow {
         false
     }
     /// On an eviction whose conclusion the self roster's lane cannot tell yet: the row it waits on (that lane's
-    /// `Wait`). Read before [`RouteRow::concludes`]. `None` where the caller does not say.
-    fn waits(&self) -> Option<&Self::Id> {
-        None
-    }
+    /// `Wait`). Read before [`RouteRow::concludes`]. **Required** since 0.21.0, so an adapter cannot leave it
+    /// unsaid: an adapter that never presents an eviction (`Kind::Evicts`) has no removal of a device in its reading at all.
+    fn waits(&self) -> Option<&Self::Id>;
     /// On an eviction: it is of the genesis pair, its `identity_key_id` equal to its `occurrence_key_id` (CC 3.3.6.4:
     /// "the genesis key's eviction is an `identity_occurrence` revocation of the pair (fedID, fedID)"). Signed by
     /// another key and concluded, it is final for the bindings under the evicted genesis identity: it ends every
     /// binding of the key whose [`RouteRow::identity`] is the key or is not stated, those with it in their past
     /// included. A binding under another identity it ends by the ordinary rule (one with it in its past stands).
-    /// `false` where the caller does not say.
-    fn genesis_pair(&self) -> bool {
-        false
-    }
+    /// **Required** since 0.21.0.
+    fn genesis_pair(&self) -> bool;
     /// On a binding: the identity it is an occurrence of, its `identity_key_id`. Read only against a genesis pair's
-    /// eviction ([`RouteRow::genesis_pair`]): a binding under another identity is that roster's to end. `None` where
-    /// the caller does not say, read as the evicted genesis identity (fail closed).
-    fn identity(&self) -> Option<&Self::Key> {
+    /// eviction ([`RouteRow::genesis_pair`]): a binding under another identity is that roster's to end. `None` is read
+    /// as the evicted genesis identity (fail closed). **Required** since 0.21.0.
+    fn identity(&self) -> Option<&Self::Key>;
+    /// On a binding: its PLACEMENT, the row's `cohort_scope` with its `community_id` or `family_id` and its `for_key_id` (CC 3.3.6.2, CC 5.4.6), as one string the host
+    /// makes of the three and compares by equality. `None` where the row states no `cohort_scope`: it is placed nowhere, and [`in_force_at`], [`candidates`] and [`may_try`]
+    /// do not read it ([`in_force`] still does). Default `None`: a host that states no placement gets the answers of [`in_force`] alone.
+    fn placement(&self) -> Option<&str> {
+        None
+    }
+    /// On a binding: the destination it states (`transport_destination`), as a string the host compares by equality. Rows that state one destination and the
+    /// same keys beside it ([`RouteRow::beside`]) are one candidate. Default `None`, read as the empty destination.
+    fn destination(&self) -> Option<&str> {
+        None
+    }
+    /// On a binding: the keys it states beside its destination. Default none.
+    fn beside(&self) -> &[Self::Key] {
+        &[]
+    }
+    /// On a binding: the instant it states. The latest is tried first; it puts no row in force over another. Default `None`.
+    fn stated_at(&self) -> Option<i64> {
         None
     }
     /// On a binding or an owner-binding ([`Kind::OwnerBinding`]): its scope (`cohort_scope`) is `self`, the key's own
@@ -363,6 +377,63 @@ pub fn in_force<R: RouteRow, P: Past<R::Id>>(
     if key_state != KeyState::Live {
         return Answer::None;
     }
+    let sc = scan(rows, key, past, &BTreeSet::new());
+    answer_of(sc)
+}
+
+fn answer_of<I: Ord + Clone>(sc: Scan<I>) -> Answer<I> {
+    if let Some(i) = sc.need {
+        return Answer::Undecided(i);
+    }
+    let mut unreplaced = sc.left;
+    if unreplaced.len() > 1 {
+        return Answer::Contested(unreplaced);
+    }
+    match unreplaced.pop_first() {
+        Some(i) => Answer::InForce(i),
+        None => Answer::None,
+    }
+}
+
+/// What the walk finds of one binding ([`scan`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum Stand<I> {
+    /// An admitted withdrawal, or an eviction, has taken it out.
+    Gone,
+    /// Past its own stated end.
+    Expired,
+    /// Some binding has it in its past (or another placement supersedes it by name).
+    Replaced,
+    /// Unreplaced.
+    Left,
+    /// An eviction may end it; the row that tells.
+    Maybe(I),
+    /// The past cannot tell whether it is replaced; the row to hold.
+    Unknown(I),
+}
+
+/// What [`scan`] finds.
+pub(crate) struct Scan<I> {
+    /// The row the answer waits on.
+    pub need: Option<I>,
+    /// The bindings left, unreplaced.
+    pub left: BTreeSet<I>,
+    /// Each binding's standing.
+    pub status: BTreeMap<I, Stand<I>>,
+    /// The bindings a held eviction may end, with the row that tells.
+    pub maybe: BTreeMap<I, I>,
+}
+
+/// THE ONE WALK of what replaces what (points 2 to 6, 8 and 9 above), over the rows given: each binding's standing, the row the answer waits on, and the bindings left.
+/// [`in_force`] asks it over every row of the key with the caller's past; [`in_force_at`] asks it over the rows of one placement with that placement's past
+/// ([`PlacedPast`]), and with `extra`, the bindings another placement supersedes by name. No other code walks it (`tests/route_place.rs` holds the source to it).
+/// The reference is `route_row.scan`.
+pub(crate) fn scan<R: RouteRow, P: Past<R::Id>>(
+    rows: &[&R],
+    key: &R::Key,
+    past: &P,
+    extra: &BTreeSet<R::Id>,
+) -> Scan<R::Id> {
     let bindings: Vec<&R> = rows.iter().copied().filter(|r| binds(*r, key)).collect();
     let by: BTreeMap<&R::Id, &R> = bindings.iter().map(|r| (r.id(), *r)).collect();
     // the bindings an admitted withdrawal takes out: by a voice of the binding (`withdraws::admits`: its signer is
@@ -426,29 +497,223 @@ pub fn in_force<R: RouteRow, P: Past<R::Id>>(
             maybe.entry(b.id()).or_insert(tells);
         }
     }
-    let mut unreplaced: BTreeSet<R::Id> = BTreeSet::new();
+    let mut left: BTreeSet<R::Id> = BTreeSet::new();
     let mut need: Option<R::Id> = None;
-    for u in bindings.iter().copied().filter(|u| !u.expired() && !gone.contains(u.id())) {
+    let mut status: BTreeMap<R::Id, Stand<R::Id>> = BTreeMap::new();
+    for u in bindings.iter().copied() {
+        if gone.contains(u.id()) {
+            status.insert(u.id().clone(), Stand::Gone);
+            continue;
+        }
+        if u.expired() {
+            status.insert(u.id().clone(), Stand::Expired);
+            continue;
+        }
+        if extra.contains(u.id()) {
+            status.insert(u.id().clone(), Stand::Replaced);
+            continue;
+        }
         // replaced by any binding of the key that has it in its past, whether that binding stands or not
         match any3(bindings.iter().copied().filter(|v| v.id() != u.id()), |v| behind(past, u, v)) {
-            Ok(true) => {}
+            Ok(true) => {
+                status.insert(u.id().clone(), Stand::Replaced);
+            }
             Ok(false) => match maybe.get(u.id()) {
-                Some(w) => need = need.or(Some(w.clone())),
+                Some(w) => {
+                    need = need.or(Some(w.clone()));
+                    status.insert(u.id().clone(), Stand::Maybe(w.clone()));
+                }
                 None => {
-                    unreplaced.insert(u.id().clone());
+                    left.insert(u.id().clone());
+                    status.insert(u.id().clone(), Stand::Left);
                 }
             },
-            Err(i) => need = need.or(Some(i)),
+            Err(i) => {
+                need = need.or(Some(i.clone()));
+                status.insert(u.id().clone(), Stand::Unknown(i));
+            }
         }
     }
-    if let Some(i) = need {
-        return Answer::Undecided(i);
+    let maybe = maybe.into_iter().map(|(k, v)| (k.clone(), v)).collect();
+    Scan { need, left, status, maybe }
+}
+
+/// The causal past as ONE placement reads it (CC 3.3.6.2): a binding there names a binding there and replaces it, and each that one replaces; a name that is another placement's,
+/// or a row that is no binding of the key there, replaces nothing and is not walked through. A name not held is a row there the reader is owed: the walk waits for it
+/// (CC 2.7.3), except a `refs.target` not held, which may be another placement's. The reference is `route_place._placed_past`.
+pub struct PlacedPast<'a, R: RouteRow> {
+    rows: &'a [&'a R],
+    key: &'a R::Key,
+    place: &'a str,
+}
+
+impl<R: RouteRow> PlacedPast<'_, R> {
+    fn here(&self, r: &R) -> bool {
+        binds(r, self.key) && r.placement() == Some(self.place)
     }
-    if unreplaced.len() > 1 {
-        return Answer::Contested(unreplaced);
+}
+
+impl<R: RouteRow> Past<R::Id> for PlacedPast<'_, R> {
+    fn in_past(&self, a: &R::Id, b: &R::Id) -> Result<bool, R::Id> {
+        let held = |i: &R::Id| self.rows.iter().copied().find(|r| r.id() == i);
+        let mut todo: Vec<&R::Id> = alloc::vec![b];
+        let mut seen: BTreeSet<&R::Id> = BTreeSet::new();
+        let mut need: Option<R::Id> = None;
+        while let Some(x) = todo.pop() {
+            let Some(r) = held(x) else { continue };
+            if !self.here(r) {
+                continue;
+            }
+            let target = match r.kind() {
+                Kind::Supersedes(t) => Some(t),
+                _ => None,
+            };
+            for n in r.names() {
+                if n == a {
+                    return Ok(true);
+                }
+                if held(n).is_none() {
+                    if Some(n) != target {
+                        need = need.or(Some(n.clone()));
+                    }
+                    continue;
+                }
+                if seen.insert(n) {
+                    todo.push(n);
+                }
+            }
+        }
+        match need {
+            Some(i) => Err(i),
+            None => Ok(false),
+        }
     }
-    match unreplaced.pop_first() {
-        Some(i) => Answer::InForce(i),
-        None => Answer::None,
+}
+
+/// The placements whose rows the reader holds for the node key: each binding of the key that states a placement.
+pub fn placements<R: RouteRow>(rows: &[&R], key: &R::Key) -> BTreeSet<alloc::string::String> {
+    rows.iter().filter(|r| binds(**r, key)).filter_map(|r| r.placement()).map(alloc::string::String::from).collect()
+}
+
+// the bindings at `place` that a binding at another placement supersedes by name (`refs.target`): the only way a row replaces across placements
+fn replaced_from_elsewhere<R: RouteRow>(rows: &[&R], key: &R::Key, place: &str) -> BTreeSet<R::Id> {
+    rows.iter()
+        .copied()
+        .filter(|r| binds(*r, key) && r.placement().is_some_and(|p| p != place))
+        .filter_map(|r| match r.kind() {
+            Kind::Supersedes(t) => Some(t.clone()),
+            _ => None,
+        })
+        .filter(|t| rows.iter().any(|x| x.id() == t && binds(*x, key) && x.placement() == Some(place)))
+        .collect()
+}
+
+fn scan_at<R: RouteRow>(rows: &[&R], key: &R::Key, place: &str) -> Scan<R::Id> {
+    // the rows there: the bindings at this placement, and every row that is no binding of the key (the withdrawals and the evictions)
+    let at: Vec<&R> = rows.iter().copied().filter(|r| !binds(*r, key) || r.placement() == Some(place)).collect();
+    // (a name held at another placement is held: it is no wait, and it replaces nothing)
+    let past = PlacedPast { rows, key, place };
+    scan(&at, key, &past, &replaced_from_elsewhere(rows, key, place))
+}
+
+/// The route in force at ONE placement (CC 3.3.6.2 "Which route is in force"): the rows of the node's own occurrence there, read by the one walk (`scan`) with that placement's
+/// past ([`PlacedPast`]): a row replaces each row there it names, `refs.head` included, and each row those replace; across placements a row replaces another only by
+/// `refs.target`; a withdrawn row or one past its `valid_until` is gone and what it replaced stays replaced; a revocation of the key ends the route at every placement ([`KeyState::Revoked`]);
+/// a landed eviction ends each route row that does not have it in its past, at every placement. [`Answer::InForce`], [`Answer::Contested`], [`Answer::Undecided`] with the row to hold, or
+/// [`Answer::None`]. A seat has no placement: its route is [`in_force`] with the pin. The reference is `route_place.at_placement`.
+pub fn in_force_at<R: RouteRow>(rows: &[&R], key: &R::Key, key_state: KeyState, place: &str) -> Answer<R::Id> {
+    if key_state != KeyState::Live {
+        return Answer::None;
     }
+    answer_of(scan_at(rows, key, place))
+}
+
+/// One destination a reader may dial, with the keys stated beside it: the rows that state both are one candidate ([`candidates`], [`may_try`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Candidate<I, K> {
+    /// The destination the rows state.
+    pub destination: alloc::string::String,
+    /// The keys stated beside it.
+    pub beside: BTreeSet<K>,
+    /// The rows that state both, ascending.
+    pub rows: Vec<I>,
+    /// The latest instant any of them states.
+    pub at: Option<i64>,
+}
+
+fn group<R: RouteRow>(rows: &[&R], ids: &[R::Id]) -> Vec<Candidate<R::Id, R::Key>> {
+    let mut groups: BTreeMap<(alloc::string::String, BTreeSet<R::Key>), (Vec<R::Id>, Option<i64>)> = BTreeMap::new();
+    for i in ids {
+        let Some(r) = rows.iter().find(|r| r.id() == i) else { continue };
+        let k = (r.destination().unwrap_or("").into(), r.beside().iter().cloned().collect());
+        let e = groups.entry(k).or_default();
+        e.0.push(i.clone());
+        e.1 = e.1.max(r.stated_at());
+    }
+    let mut out: Vec<Candidate<R::Id, R::Key>> = groups
+        .into_iter()
+        .map(|((destination, beside), (mut rows, at))| {
+            rows.sort();
+            rows.dedup();
+            Candidate { destination, beside, rows, at }
+        })
+        .collect();
+    // the latest stated instant first; that order decides only which is tried first
+    out.sort_by(|a, b| {
+        b.at.cmp(&a.at).then_with(|| a.destination.cmp(&b.destination)).then_with(|| a.beside.cmp(&b.beside))
+    });
+    out
+}
+
+/// **A reader's candidates for a node** (CC 3.3.6.2 "What a reader dials"): the routes in force at the placements whose rows it holds, one candidate for the rows that state one
+/// destination and the same keys beside it, the latest stated instant first. `pinned`: a seated serve node's route is read from the binding the bundle in force names
+/// and the re-binds counted on it, and from no placement: one candidate. A placement that is undecided or contested holds back no other. The loop that tries them ("stop after four,
+/// then begin with those not tried") is the host's: it asks this for the whole list. The reference is `route_place.candidates`.
+pub fn candidates<R: RouteRow, P: Past<R::Id>>(
+    rows: &[&R],
+    key: &R::Key,
+    key_state: KeyState,
+    pinned: Option<Pin<&R::Id>>,
+    past: &P,
+) -> Vec<Candidate<R::Id, R::Key>> {
+    if pinned.is_some() {
+        return match in_force(rows, key, key_state, pinned, past) {
+            Answer::Pinned(i) => group(rows, &[i]),
+            _ => Vec::new(),
+        };
+    }
+    let ids: Vec<R::Id> = placements(rows, key)
+        .iter()
+        .filter_map(|p| match in_force_at(rows, key, key_state, p) {
+            Answer::InForce(i) => Some(i),
+            _ => None,
+        })
+        .collect();
+    group(rows, &ids)
+}
+
+/// **What a reader MAY still try** where it has no route for the node because a route at some placement is undecided or contested and none is in force at any: the rows there that it
+/// does not know to be replaced, under their own name (they are not in force, and the handshake puts none in force), in the order of [`candidates`], leaving out every row a held eviction
+/// may end. Nothing where a route is in force at some placement, where the key is revoked or lapsed, or for a seated serve node. The reference is `route_place.may_try`.
+pub fn may_try<R: RouteRow, P: Past<R::Id>>(
+    rows: &[&R],
+    key: &R::Key,
+    key_state: KeyState,
+    pinned: Option<Pin<&R::Id>>,
+    past: &P,
+) -> Vec<Candidate<R::Id, R::Key>> {
+    if pinned.is_some() || key_state != KeyState::Live || !candidates(rows, key, key_state, None, past).is_empty() {
+        return Vec::new();
+    }
+    let mut ids: Vec<R::Id> = Vec::new();
+    for p in placements(rows, key) {
+        // (every placement is read: with no route in force anywhere, a placement that is not undecided or contested has no row left)
+        let sc = scan_at(rows, key, &p);
+        for (i, st) in &sc.status {
+            if matches!(st, Stand::Left | Stand::Unknown(_)) && !sc.maybe.contains_key(i) {
+                ids.push(i.clone());
+            }
+        }
+    }
+    group(rows, &ids)
 }

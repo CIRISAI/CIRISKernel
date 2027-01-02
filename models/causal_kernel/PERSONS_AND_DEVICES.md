@@ -83,6 +83,49 @@ landed by the one-day path is a single act.
 A lone founder who loses a phone names that room's newest row in the removal, or
 signs those rows again.
 
+**R3d. A count one key alone met (issue #226).** CC 2.6.1.7, "An eviction ends authority and not authorship": "One count is read as a single act and needs
+the eviction to reach it. It is the count in which no voice but the ended key's is counted, whether it was met at once or landed after a window." An
+eviction reaches a row that is in the past of its own row, and a row it names in `trusted_through` with that row's past (R3). So where a person's key
+came off their list, and that key alone met a count, and the removal neither has the count's row in its past nor names it, the row has no authority.
+The Constitution session's answers of 2027-01-01 on issue #226 (each stands as derived from the text; `rc26` carries some in words and not all, see below):
+
+0. A founding record is no such count: "A founding record is no such count, since none is taken at founding" (CC 4.5.4). The end of the key that signed it ends
+   nothing (R3a).
+1. A count is a single act where one person's key alone met it. Two keys of one person are one voice there: "the count stands where the signature of either
+   keeps its authority". So the row stands where one of that person's signatures on it keeps its authority, and a second live key of theirs on the row holds it. The
+   signature of whoever is admitted or given a duty is no voice for this test.
+2. What is built on such a count counts while it does: "a live key of the person MAY sign the same row again, and then the row and all that is built on it count".
+   A new row does not do that: it counts by itself, and what was built on the old row stays without authority.
+3. A reader that had acknowledged the row before it held the removal keeps it: "An act a reader acknowledged while the key had its authority stays as that reader
+   kept it" (CC 2.7.8). The reader's own row that is the row or has it in its past, and has not the removal in its past. Every other reader reads the removal.
+4. The same holds for every such count: a change of a room's policy, the end of a room by somebody alone in it, the one officer of an affiliation's act, a lone
+   duty holder's conferral, a counted removal by one voice, and a family's admission that landed after its window with no other yes (the proposer's voice is the
+   only one). On a person's own list nothing changes: each key is a voice there (R3b). Only a change that landed after the day is read so.
+
+*How the model reads it.* One function asks whether the count is met by one person's key alone and whether an end of that key that does not reach the row
+stands: `single_acts_void` in `seat.py`, read where the seats are read (`Seats.single`, in `Seats.stale` with the rows built on it). It asks the reading that
+exists, `author_person_at` (so `unreached_ends`), for who the key is and what a removal reaches; it keeps no second copy of either. `check_single_act.py` holds
+the scenes. P founds a room alone, lets Q in alone, P and Q let R in, then P's first phone comes off P's list:
+
+| The removal | Who is seated |
+|---|---|
+| names nothing | P |
+| names the admission, or a later row, in `trusted_through`, or has it in its past | P, Q, R |
+| names nothing, and another phone of P signed the same admission row | P, Q, R |
+| names nothing, and the reader had acknowledged the admission | P, Q, R |
+| names the admission, while the removed phone let T in beside it | P, Q, R, never T |
+| (two founders) names nothing, and the two let R in together | P, Q, R |
+| (two founders) names nothing, and R came in after the window with no other yes | P, Q |
+
+A row that a reader reads as without authority is in `Seats.stale` for that reader; a row signed again by a live key of the person is another reading and counts.
+
+*Asked* (not decided by the text; built as stated):
+
+- Does the reading of answer 3 stand for a later row of the reader that is not an acknowledgement, a vote on a row built on the admission? Built: any row of the reader's own that has the admission in its past.
+- Where two founders of a family counted by one voice (founder_only), is the removal of a member by the one founder, a single act as an admission is? Built: yes, as "a counted removal by one voice".
+- Does `rc26` state the list of answer 4? Not in words: it says "One count is read as a single act", and the list is derived from that sentence.
+
+**R3d (where it is read).** The single reading is read by the entry points alone: the reading a host asks (`Seats(S)`, `Seats(S, own=reader)`; in the crate `Seats::new` and `Seats::for_reader`). A reading built inside another reading (`roster=False`: the members at a head, a line of a larger set, a lone landing's own past) reads none. It loses nothing: what an inner reading is asked is who stood at a head, and the entry reading that asked it voids the row afterwards, so no answer of an entry reading differs. `check_single_act.py` checks that every case answers alike with the single reading read in every `Seats` (`seat.SINGLE_GATE`), and so do `check_election.py`, `check_acts_by_person.py` and `check_key_in_room.py` (`check_rosters.py` too, but for a row of `roster_expected.tsv` that is not this rule's); `check_worlds.py` run both ways answers alike: with the gate on and with it off, 5072 worlds, 76080 readings, 14 of 14 planted breaks caught, the same report line by line (only the seconds differ). So the gate stays at the entry points. The #181 checks that read `audience.py` pass too: `check_public_rooms` (195 cases, 52 of 52 planted breaks), `check_public_door` (38, 13 of 13), `check_root_placement` (40, 13 of 13), `check_blind` (14, 4 of 4), `check_blob` (103, 73 of 73), `check_erasure` (73, 19 of 19). Done: `check_key_person.py` (467 cases, 114 of 114 planted breaks) and `check_one_reading.py`. The reason is the crate's: a reading inside a reading that reads the single act builds the persons of every smaller set again, and the cost multiplies with the length of a chain of counted rows.
 **R4. One person is one voice.** Two devices never count twice. One exception: where a room gave one person two seats, and nothing in a
 counted row's own past links them, both count on that row, since a link that arrives later takes no voice (R3b). Wherever a rule sets someone apart from their own act, it
 sets the person apart, not the key: the author of a post never reviews its takedown; who took an act never reviews it; the
@@ -179,6 +222,11 @@ A second row that adds a device already on the list changes nothing: the list st
 device ends by revoking its own key (D12).
 **D10. Who is told.** The device named, and every node the person has ever bound, except one since bound to someone else. They
 get the request, the waiting row, the landing, the answers and the withdrawals of answers, whoever signed them.
+**D10b. A withdrawal goes where its target went (issue #181).** CC 2.4.1.1, as it stands on `rc26`: "The withdrawal reaches the row's audience, the named party among them, so the party knows the row was withdrawn." The sentence of the issue, "A withdrawal may name what its target names, and goes where its target goes", is not in those words on `rc26`; the rule below is drawn from the one that is. In a private room, a request to take a key off a voice's list names that key and is placed while it is a member at the request's head. Then:
+1. A withdrawal of a row may name the keys its target names, as the target was placed: the target's own `named`, read from the target's own placement and never from the list as it stands later. So the withdrawal of the request is placed whether the key left the list by another request before or after the withdrawal, and whoever fetches the history later finds it placed too. A key the target does not name stays held to the withdrawal's own head, and a row that is no withdrawal is given nothing.
+2. Only a target that is placed gives this. A withdrawal of a target that was refused, or that is not held, names nothing of it, and nothing is owed.
+3. The withdrawal of the request itself is owed to everyone the request is owed to, the key it names and its nodes among them, whoever signed it. The withdrawal of an answer over the request is, as in D10.
+It is for delivery only: no count, seat or ownership answer reads it. `check_removal_audience.py` (10 cases, each in every arrival order, 5 planted breaks) and `audience.withdrawn_names`, `audience.removal_owed`; the crate's `audience::audiences_owing`. The same reading of "where the row is placed" as #204: a row about another row goes where the named row was placed.
 **D11. Two changes at one head.** Two additions, each approved by more than half of the list there: both are in, whoever signed
 which, and at a list of one device too. A removal beside them takes no vote from them (R3b). Only one-day additions give way: one that stands beside another addition at the same head
 isn't in
@@ -303,7 +351,7 @@ own reader has acknowledged nothing unless the row says so.
 | 8b | A, B; B removed beside the act, the removal doesn't name it and still stands | B | no authority. A vote counts, unless it met the count alone (R3b). A seat it accepted stands (R3a) |
 | 8c | row 8b, read by someone who acknowledged the act before the removal | B | stands for that reader |
 | 9 | A, B; B removed, then added back, and the act names the new place | B | is the person's |
-| 9a | the same, and the act doesn't name it | B | no authority. A vote is read as in 4 if the row has the removal in its past, and as in 8b if not |
+| 9a | the same, and the act doesn't name it | B | no authority for an act (a leaving, a moderation act): "A statement signed as the identity keeps its authority where every other held, concluded eviction of its key reaches it, or is followed by a place on the roster that the statement has in its past" (CC 2.6.1.7). A vote is read as in 4 if the row has the removal in its past, and as in 8b if not. A seat it accepted is read so too: it stands if the removal is not in the acceptance's past (R3a, as 8b), and takes no seat if it is, "unless it has a later place of that key on the roster in its past too" (CC 2.6.1.7) |
 | 9b | row 9, and then B is removed again by a removal that has the act in its past | B | stands: each removal is read apart |
 | 9c | row 9, and then B is removed again beside the act | B | no authority. A vote: as in 8b |
 | 10 | A, B; B removed by a removal that still stands, the act, then B added back | B | no authority |
@@ -322,6 +370,12 @@ own reader has acknowledged nothing unless the row says so.
 | 17a | A, B; A revoked its own key and stated no moment | B | is the person's; A's own acts are void |
 | 18 | the reader holds nothing that links B to anyone | B | waits |
 | 18a | the same, beside a vote of the room | B | the act waits; the vote has its answer |
+
+**Row 9a, where the model answers otherwise.** `check_acts_by_person.py` pins the model's answers (`TEXT_DIFFERS`) beside the text's. The model reads the list from every row the reader
+holds, so a device that was added back by a row the act does not have in its past is the person's for the act. The text reads an eviction by what reaches the act and a place the act has in
+its own past. So, over the world of row 9a, the model answers "stands" where the text says "no authority" for a leaving and for a moderation act, whether the act has the removal in its
+past (`r9past`) or not (`r9old`), and for a vote and an acceptance that have the removal in their past (`r9past`). It answers as the text does for a vote and an acceptance beside the removal
+(`r9old`), and for every act that names the new place (`r9`). Not adjusted here; reported.
 
 And these whole stories, with two devices and no others:
 

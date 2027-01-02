@@ -117,7 +117,7 @@ fn a_removal_is_owed_to_who_it_names() {
         let held: Vec<&TRow> = c.cs().iter().map(|&i| c.g.row(i)).collect();
         let pp = Persons::over(&held, &law, &DictCut, None, ciris_kernel::key_end::none());
         let vo = |k: &String| pp.voice(k);
-        let pk = |p: &String| person_keys(&c, &law, &DictCut, p);
+        let pk = |p: &String| person_keys(&c, &law, &DictCut, p, &ciris_kernel::seat::Place::Any);
         let pe = PersonsOf { voice: &vo, keys: &pk };
         // the keys and nodes a person ever had
         for (p, e) in case.at("ever").obj() {
@@ -207,5 +207,52 @@ fn a_removal_in_a_room() {
         }
     }
     report("a removal in a room (check_removal_audience.py)", n, bad);
+    assert_eq!(bad, 0);
+}
+
+/// A withdrawal goes where its target went (CC 2.4.1.1, issue #181; `audience.withdrawn_names`): it may name what its target names, whether the key left
+/// the roster before or after it, and the withdrawal of the request is owed to everyone the request is owed to; a target that was refused gives nothing.
+#[test]
+fn a_withdrawal_goes_where_its_target_went() {
+    let fx = fixture("removal_audience.json");
+    let (mut n, mut bad) = (0usize, 0usize);
+    for w in fx.at("withdrawals").arr() {
+        let roster: BTreeMap<String, BTreeSet<String>> =
+            w.at("roster").obj().iter().map(|(k, v)| (k.clone(), v.str_set())).collect();
+        let heads: BTreeMap<String, BTreeSet<String>> =
+            w.at("at_head").obj().iter().map(|(k, v)| (k.clone(), v.str_set())).collect();
+        let extra = w.at("extra").str_set();
+        let vo = |k: &String| Some(k.clone());
+        let pk = |p: &String| BTreeSet::from([p.clone()]);
+        let pe = PersonsOf { voice: &vo, keys: &pk };
+        let ro = |r: &String| roster.get(r).cloned().unwrap_or_default();
+        let hi = |_: &String| -> Option<History> { None };
+        let ah = |_: &String, i: &String| -> Result<BTreeSet<String>, Wait<String>> {
+            Ok(heads.get(i).cloned().unwrap_or_default())
+        };
+        let arows: Vec<ARow> = w.at("arows").arr().iter().map(arow).collect();
+        // every order of arrival: the list as given and reversed
+        for order in [false, true] {
+            let mut list: Vec<&ARow> = arows.iter().collect();
+            if order {
+                list.reverse();
+            }
+            let got = audiences_owing(&list, &ro, &pe, &Joins { history: &hi, at_head: &ah }, &|_| extra.clone());
+            for (i, want) in w.at("answers").obj() {
+                n += 1;
+                let want = want.strs();
+                let ok = match got.get(i) {
+                    Some(Placed::Placed(_, a)) => aud(a) == want,
+                    Some(Placed::Refused(r)) => want.len() == 2 && want[0] == "refused" && r.as_str() == want[1],
+                    _ => false,
+                };
+                if !ok {
+                    bad += 1;
+                    eprintln!("{}: {i} got {:?}, want {:?}", w.at("name").s(), got.get(i).map(|_| ()), want);
+                }
+            }
+        }
+    }
+    report("a withdrawal goes where its target went (check_removal_audience.py)", n, bad);
     assert_eq!(bad, 0);
 }

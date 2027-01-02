@@ -82,6 +82,16 @@ def legacy(g):
     return [g, ST.offer("w", "a", "d", "member", "g", "group", ("g",), head=("g",), policy=ADM.POL, cosigners=("b", "d"), asserted_at=50)]
 
 
+# A founder `d` of the room is admitted to the AGENT seat by a widening it signs itself. The widening concludes (the key is active at the head, so no
+# acceptance is asked of it), and it cites `d`'s acceptance of a proposal to the MEMBER seat, which accepts nothing of the agent seat (an acceptance is of
+# the seat it names: `paired`). So the joiner's signature is the only consent there is for the agent seat. Where it counts the key holds the seat; in a
+# public room it counts only from an announced key (`public_consent`: the agent seat is asked the joiner rule as the member seat is, `joiner_asked`), so a
+# key no node announces holds no agent seat. `joiner_signature_unread` (the signature counts whatever the key) seats it.
+G_PUBLIC_D = ST.found("g", "a", ("a", "b", "d"), {"moderate": ("a",)}, cosigners=("b", "d"), cohort_subkind="public")
+G_PLAIN_D = ST.found("g", "a", ("a", "b", "d"), {"moderate": ("a",)}, cosigners=("b", "d"))
+AGENT_SEAT = ST.offer("wa", "a", "d", "agent", "g", "group", ("g", "ac"), head=("g",), policy=ADM.POL, cosigners=("b", "d"), asserted_at=50)
+AGENT_CITED = [ADM.prop(), ADM.ac(), AGENT_SEAT]
+
 A_B_C = ["a", "b", "c"]
 A_B_C_D = ["a", "b", "c", "d"]
 # (name, rows, the host's facts, whether the widening `w` concludes, the keys of the room afterwards, model_only)
@@ -111,7 +121,24 @@ JOIN = [
     ("a joiner's signature on the admission of a public room does not count from an unannounced key (the widening seats nobody)", legacy(G_PUBLIC), NO_NODE, False, A_B_C),
     ("a joiner's signature on the admission of a room with no subkind counts as before", legacy(G_PLAIN), NO_NODE, True, A_B_C_D),
 ]
+JOIN += [
+    # (the keys that hold the agent seat afterwards is the sixth field)
+    ("a public room: a member admitted to the agent seat by its own signature, which no acceptance of that seat backs: a key no node announces holds none",
+     [G_PUBLIC_D] + AGENT_CITED, NO_NODE, True, ["a", "b", "d"], []),
+    ("a public room: a binding held at self is no announcement for the agent seat either", [G_PUBLIC_D] + AGENT_CITED, AT_SELF, True, ["a", "b", "d"], []),
+    ("a public room: the same from an announced key: the signature counts, the key holds the agent seat",
+     [G_PUBLIC_D] + AGENT_CITED, ANNOUNCED, True, ["a", "b", "d"], ["d"]),
+    ("a room with no subkind: the signature counts as before, whatever the host states", [G_PLAIN_D] + AGENT_CITED, NO_NODE, True, ["a", "b", "d"], ["d"]),
+]
 LEGACY = {n for n, rows, *_ in JOIN if n.startswith("a joiner's signature")}
+# The acceptance that is not counted is KEPT: its row concludes, the widening that cites it concludes nothing, and the door names the reason
+# `membership_acceptance_unannounced`, as `membership_acceptance_unresolved`, `_mismatch` and `_withdrawn` are (CC 3.1.3.2). "A row is never refused
+# for what another row says" (CC 2.7.3): the names of the cases of JOIN whose key is not announced.
+KEPT = {n for n, rows, facts, want, *_ in JOIN if not want and rows[1:2] and rows[1]["kind"] == "proposal"}
+
+# A refused record seats nobody, so the door never reaches the joiner rule: every acceptance of a proposal of it is named `membership_proposal_unresolved`,
+# whatever the host states of the key (the reason `public_consent_refused_counts` is no plant: see FINDINGS).
+REFUSED_DOOR = [("a refused founding record: its proposal is unresolved, announced key or not", join(G_PAIR), facts) for facts in (ANNOUNCED, NO_NODE)]
 
 # (name, rows, the record read, whether it concludes, the reading of the record)
 REFUSED = "membership_private_refused"
@@ -138,12 +165,24 @@ FOUND = [
      [G_PUBLIC, version(membership="private", cohort_subkind="public")], "v2", True, ("stands", None)),
 ]
 
-# A break nothing notices is a finding, and is reported (never dropped): the joiner's signature on the admission is asked too
-# (`Seats.accepted`), but a widening of a community stands only through an acceptance that passed the door over the same key, so
-# where the signature does not count the acceptance seats the key, and where it counts nothing more is seated. No case can tell.
-# Likewise a refused founding record: it seats nobody, so no proposal of it is vouched and no door is reached (`public_consent_refused_counts`).
-FINDINGS = [("seat", "joiner_signature_unread"), ("seat", "public_consent_refused_counts")]
-PLANTS = [("seat", "public_consent_unread"), ("seat", "joiner_door_unread"),
+# A break nothing notices is a finding, and is reported (never dropped). `joiner_signature_unread` was one: the joiner's signature on the admission is
+# asked too (`Seats.accepted`), and for a widening a key signs itself while it is ALREADY active at the head (no acceptance is asked of an active key)
+# that signature is the only consent an agent seat has where no acceptance of that seat backs it. The AGENT seat is asked the joiner rule as the member seat is, so a member admitted to it by its own
+# signature, from a key no node announces, holds no agent seat (the cases of JOIN with `wa`: no acceptance of the agent seat backs the signature); with the plant it does.
+#
+# `public_consent_refused_counts` (a refused record's consents count) can flip no answer, and its plant is taken out of tools/kernel_crate_plants.sh.
+# The reason: `public_consent` answers `False` for a refused record (its FIRST record states `membership: private` with `cohort_subkind: public`) only
+# when it is asked, and it is asked at two places. (1) The door, `admission`, asks it AFTER the vouch ("the proposal's emitter an active member at the head
+# it names"): a refused record concludes nothing, so it seats nobody, so no member is active in its room and every proposal of it is
+# `membership_proposal_unresolved` before the joiner rule is reached (the cases of FOUND and `REFUSED_DOOR` below). (2) `Seats.accepted`, for an offer
+# that concludes over the room: an offer seats a key that is already active at its head (none is, in a refused room), or through an admitted acceptance (the
+# door, which (1) never opens), or is a roster merge (`accepted` is true before the rule is asked) or carries a landing or a bundle (its scope is
+# not `member` or `agent`, which `joiner_asked` reads). No input reaches the answer. This was also searched, not only argued: 3,822 histories of
+# a refused record (a community's, a family's, one with no duty holders) with a proposal, an acceptance, a widening, an agent admission, a
+# signature by the joiner, a roster merge and a founder's seat, in the host's two states (announced, not), gave the same conclusions, seats and
+# door answers with and without the plant.
+FINDINGS = []
+PLANTS = [("seat", "public_consent_unread"), ("seat", "joiner_door_unread"), ("seat", "joiner_signature_unread"),
           ("seat", "declaration_pair_unread"), ("seat", "declaration_later_unread"), ("seat", "declaration_later_seating_read"),
           ("public_rooms", "joiner_rule_private"), ("public_rooms", "joiner_any_node"), ("public_rooms", "joiner_self_binding"),
           ("public_rooms", "joiner_revoked"), ("public_rooms", "joiner_rule_unread"), ("public_rooms", "decl_pair_unread"),
@@ -156,6 +195,7 @@ def concluded(rows, facts, present=False):
     ST.JOINER_NODES.append(host(facts))
     try:
         S = CK.concluded(CK.kept(list(rows)), lambda r, P, past: ST.seat_rule(r, P, past))
+        S.agents = sorted(ST.Seats(S).holders("agent", "g"))     # the agent seat is asked the joiner rule too (`joiner_asked`)
         return {r["id"]: bool(S.C[r["id"]]) for r in S.rows}, sorted(ST.Seats(S).holders("member", "g")), S
     finally:
         ST.JOINER_NODES.pop()
@@ -176,15 +216,27 @@ def door(rows, S):
 
 def problems():
     bad = []
-    for name, rows, facts, want, members in JOIN:
+    for name, rows, facts, want, members, *more in JOIN:
         seen = set()
+        wid = "wa" if more else "w"
         for o in orders(rows):
             c, held, S = concluded(o, facts, present=name in LEGACY)
-            seen.add((c["w"], tuple(held), tuple(sorted(c.items()))))
-        if {(w, h) for w, h, _ in seen} != {(want, tuple(members))}:
-            bad.append("%s: read as %r, want %r" % (name, sorted({(w, h) for w, h, _ in seen}), (want, tuple(members))))
+            seen.add((c[wid], tuple(held), tuple(sorted(c.items())), tuple(S.agents)))
+            if name in KEPT and not (c["ac"] and door(rows, S).get("ac") == ST.UNANNOUNCED):
+                bad.append("%s: the acceptance is not kept and named at the door: %r, %r" % (name, c, door(rows, S)))
+        if {(w, h) for w, h, _, _ in seen} != {(want, tuple(members))}:
+            bad.append("%s: read as %r, want %r" % (name, sorted({(w, h) for w, h, _, _ in seen}), (want, tuple(members))))
+        if more and {a for *_, a in seen} != {tuple(more[0])}:
+            bad.append("%s: the agent seat is held by %r, want %r" % (name, sorted({a for *_, a in seen}), tuple(more[0])))
         if len({x[2] for x in seen}) != 1:
             bad.append("%s: the conclusions differ with the arrival order" % name)
+    for name, rows, facts in REFUSED_DOOR:
+        got = set()
+        for o in orders(rows):
+            c, held, S = concluded(o, facts)
+            got.add((tuple(sorted(c.items())), tuple(held), door(rows, S)["ac"]))
+        if {(h, d) for _, h, d in got} != {((), "membership_proposal_unresolved")} or not all(not v for k, v in next(iter(got))[0] if k in ("g", "w")):
+            bad.append("%s: read as %r" % (name, sorted(got)))
     for name, rows, rid, want, reading in FOUND:
         seen = set()
         for o in orders(rows):
@@ -203,7 +255,7 @@ def fixture(with_refs):
     """Each case: its rows, the host's facts of `d` as the crate reads them (`nodes`), the conclusion of each row, the keys of the room,
     the door's answer for each acceptance, and the reading of each record."""
     out = []
-    for name, rows, facts, want, members in JOIN:
+    for name, rows, facts, want, members, *more in JOIN:
         c, held, S = concluded(rows, facts, present=name in LEGACY)
         refs = {}
         nodes = []
@@ -218,7 +270,7 @@ def fixture(with_refs):
                               "placed": p[1] if p[0] == "placed" else None})
         out.append({"kind": "join", "name": name, "rows": with_refs(rows, refs), "refs": refs, "stated": facts is not None, "nodes": {"d": nodes},
                     "c": [c[r["id"]] for r in rows], "members": held, "want": want, "model_only": name in LEGACY,
-                    "door": door(rows, S)})
+                    "door": door(rows, S), **({"agents": S.agents} if more else {})})
     for name, rows, rid, want, reading in FOUND:
         c, _held, _S = concluded(rows, None)
         refs = {}
@@ -234,7 +286,7 @@ def main():
     ST.MUT.clear()
     PR.MUT.clear()
     bad = problems()
-    n = len(JOIN) + len(FOUND)
+    n = len(JOIN) + len(FOUND) + len(REFUSED_DOOR)
     caught = 0
     for mod, p in PLANTS:
         M = ST.MUT if mod == "seat" else PR.MUT

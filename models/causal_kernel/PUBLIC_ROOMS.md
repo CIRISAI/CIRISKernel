@@ -1,6 +1,6 @@
 # Public rooms (rules page)
 
-Status: the model and its check are built (`public_rooms.py`, `check_public_rooms.py`, 47 planted breaks); the invariants are checked in TLA+ (`../tla/PublicRooms.tla`); the crate module is built (`crates/ciris-kernel/src/public_rooms.rs`, section 6). This is step 4 of `ROADMAP.md` (section 7). It is derived from the text and from the eight answers of the Constitution session (section 4), and the Constitution's steward may overturn them (#328).
+Status: the model and its check are built (`public_rooms.py`, `check_public_rooms.py`, 52 planted breaks); the invariants are checked in TLA+ (`../tla/PublicRooms.tla`); the crate module is built (`crates/ciris-kernel/src/public_rooms.rs`, section 6). This is step 4 of `ROADMAP.md` (section 7). It is derived from the text and from the eight answers of the Constitution session (section 4), and the Constitution's steward may overturn them (#328).
 
 A quotation is word for word from the Constitution's branch `rc26`, directory `constitution/`, with its CC number. Only the bold and italic marks of the source are left out. The sentences the eight answers add have not landed in `rc26` yet ("The sentences land in 1.0-rc26", the answers' own words); where an answer states one, it is quoted from the answer and says so. Where neither text nor answer decides, the question is in section 4 ("Open") and the model does not decide it.
 
@@ -25,7 +25,7 @@ Each rule has its words, its quotation, its CC number, and the model function wi
 - "anyone on request: a non-member reads the content and the roster by asking a member's node" (CC 4.4.3.4, table)
 - "A public room's roster is public and is read by asking a member's node; every other roster is never enumerable outside its cohort." (CC 3.2)
 - Every row placed in the room is read on ask, and a report filed privately with a duty holder is no row of the room (answer 8, section 4). A node that is not a member's serves no row of the room, whether it holds the row or not (answer 7).
-- Model: `serves(rec, later, row, serving, W)` (the node asked), `may_read(rec, later, row, asker, serving, W)`. A row placed in the room by `audience.place` (`in_room`) is read by anyone where the node asked is a member's; any other row, and every row of a private room, is read by its audience (`audience.receives`). Breaks: `read_ask_any_node`, `serve_any_holder`, `read_public_no_ask`, `read_every_row`, `read_content_only`.
+- Model: `serves(rec, later, row, serving, W)` (the node asked), `ask_row(rec, later, row, asker, serving, W)` (the answer to a request, with its token; `row` None where the node holds none), `may_read` (its yes or no). A row placed in the room by `audience.place` (`in_room`) is read by anyone where the node asked is a member's; any other row, and every row of a private room, is read by its audience (`audience.receives`). Breaks: `read_ask_any_node`, `serve_any_holder`, `read_public_no_ask`, `read_every_row`, `read_content_only`. The answers to a request that is refused, and the row a node does not hold, are P7 and P9.
 
 **P3. Nothing is pushed to a node whose owner has not joined.** A public room's audience is the roster's claimed nodes. Asking is not a push and seats nobody.
 - "Its audience is still the roster's claimed nodes under the audience rule (CC 5.2) — replicated on join, visible to everyone on request." (CC 3.2)
@@ -43,7 +43,7 @@ Each rule has its words, its quotation, its CC number, and the model function wi
 - "if new_member's accepting key has no occurrence on a node with a live federation-scope owner-binding: return false // the joiner's acceptance does not count" (CC 4.4.3.6, `evaluate_subkind_admission`)
 - "The room's rows are served to strangers, and an unannounced joiner's rows could not be (CC 5.4.6)." (CC 4.4.3.6)
 - Model: `acceptance_counts`. The binding's scope is read by `audience.place` (the commons is the federation); the binding's life is the caller's `owners` reading (`seat.live_owner`). A private room has no such rule. Breaks: `joiner_rule_private`, `joiner_any_node`, `joiner_self_binding`, `joiner_revoked`, `joiner_rule_unread`. TLA+: `Inv_JoinerAnnounced`.
-- What follows for a minor is stated in the text and is not read here: "A person a row on record places in a minor band has no such key, since no node carrying their occurrence carries a federation-scope owner-binding. They take part in a public room only through a guardian's seat (CC 3.4.13 Q5)." (CC 4.4.3.6). That is step 5. A person with no age entry takes no seat in a public room until an `adult` entry of the person is on record (answer 3): `public_seat`.
+- What follows for a minor is stated in the text and is not read here: "A person a row on record places in a minor band has no such key, since no node carrying their occurrence carries a federation-scope owner-binding. They take part in a public room only through a guardian's seat (CC 3.4.13 Q5)." (CC 4.4.3.6). That is step 5. The seat a person takes is P8.
 
 **P6. The listing.** One live row for each room. It is shown to a reader only where somebody the reader trusts regards the room.
 - "Discovery is a federation-scoped `scores` row by a `moderate`-holder on `community:listing:v1` (CC 3.1.1)." (CC 3.2)
@@ -96,6 +96,49 @@ Each rule has its words, its quotation, its CC number, and the model function wi
 
 **Not the kernel's.** "Posting into a `public` room is publication: the perceptual-hash tripwire of CC 1.13.3.4 runs on the post exactly as it runs on a promotion into the Commons, never inside a private cohort and never on the device." (CC 3.2, "Publication is the seam") It runs at a node, on bytes. It is part of the gate of step 4, and not read here. Nor is the rate at which a node takes strangers' rows ("costs a node no more than its receiver rates admit", CC 3.2).
 
+**P7. The four names, and what each is.** The kernel's own names are the text's (rc26). Each has a KIND, and the kind is part of the answer.
+
+| The text's name | What it is | Where |
+|---|---|---|
+| `public_seat_band_not_adult` | A REPORT, and no refusal of a row. The person's own node signs no acceptance and reports the name to that person's own surface alone; no other node is told it. | `public_rooms.public_seat`, crate `age::public_seat` (`Seat::BandNotAdult`) |
+| `public_room_not_a_member_node` | A REFUSAL of the request, not of a row. | `public_rooms.ask_row`, crate `NotRead::NotAMembersNode`, `NotServed::NotAMembersNode` |
+| `membership_acceptance_unannounced` | NOT COUNTED. The acceptance row is kept and concluded, and is never refused; the widening that cites it concludes nothing. It sits beside `membership_acceptance_unresolved`, `_mismatch` and `_withdrawn` (CC 3.1.3.2): the door's token (`seat.admission`, crate `Refusal::AcceptanceUnannounced`, `Acceptance::Unannounced`). | `seat.UNANNOUNCED` |
+| `public_room_row_not_placed` | A REFUSAL of the request, not of a row. | `public_rooms.ask_row`, crate `NotRead::PublicRoomRowNotPlaced` |
+
+- "A signer that declines to sign makes no row, and nothing is refused." and "A row is never refused for what another row says: a check that reads another row concludes nothing, is not counted, is contested, or is kept and not served" (CC 2.7.3).
+- "A node outside the roster serves the room's rows to nobody (CC 2.7.5). Asked for them, it refuses the request, `public_room_not_a_member_node`." and "A member's node asked for a row that is not placed in the room refuses the request, `public_room_row_not_placed`. It gives the same answer for a row it does not hold." (CC 3.2)
+- "A person's own node signs an acceptance of a public room's seat only where their band reads `adult` (CC 3.4.11), and their own declaration is enough. Where it does not, the node signs none and reports `public_seat_band_not_adult` to that person's own surface alone." (CC 3.4.13)
+- "An acceptance from any other key is not counted, `membership_acceptance_unannounced`." (CC 4.4.3.6)
+- Found when the kinds were checked: the model answered the seat as `("refused", ...)`, a refusal of a row, and the crate's `NoSeat` was an `Err`; both are now a report (`("reported", ...)`, `Seat`), and the cases say so (`seat (a report, not a refusal)`). The model answered a request for a row with a yes or no and no token at all; it has the tokens now (`ask_row`). The acceptance that is not counted was already kept; a case now says so (`check_public_door.py`: the acceptance row concludes, the widening concludes nothing, and the door names `membership_acceptance_unannounced`).
+- Where the kernel's name stays for a room read by its roster: `not_placed` and `not_audience` (the crate's `NotRead::NotPlaced`, `NotRead::NotAudience`) are those rooms' own words and are as before. The text's `public_room_row_not_placed` is a public room's answer.
+- The renames break the crate's names: `Refusal::AcceptanceNotCounted` is `Refusal::AcceptanceUnannounced`; `Acceptance::NotCounted` is `Acceptance::Unannounced`. No room on the mesh is public, and no host asks these answers yet.
+
+**P8. The public seat follows the band as the person's own node reads it, and no single entry.** The seat is open where the reading of CC 3.4.11 is `adult`, at any level, so their own declaration is enough. "Any `adult` entry" is not the rule (the Constitution session's answer of 2027-01-01 on CIRISConstitution#338; the issue was not readable where this page was written, so these words are the answer's as sent to this lane and are not checked word for word against `rc26`). The rc26 sentence is the one of P7: "only where their band reads `adult` (CC 3.4.11), and their own declaration is enough", and "A person is placed in a band, here and in CC 4.4.3.6, by that reading and by no single entry." (CC 3.4.13).
+- The seat ASKS one function: `public_rooms.public_seat` asks `age.public_seat_ok`, which asks `age.band_of`; in the crate `age::public_seat` asks `age::public_seat_ok`, which asks `age::band_of`. Nothing here works a band out again (the source checks `check_one_reading.py` and `tests/one_reading.rs` hold). The function lives in `age.rs` in the crate because `tests/age.rs` holds that no other source names the age module.
+- The ten cases (the entries on the person's own node; `check_age.py` "seat 1" to "seat 10", replayed by `tests/age.rs` as the question `public_seat`, and asked of `public_rooms.public_seat` by `check_public_rooms.py`):
+
+| Entries on the person's own node | Seat |
+|---|---|
+| nothing | no |
+| own `adult` | yes |
+| own minor band, then own `adult` | yes (the newest of one signer stands) |
+| own `adult`, then own minor band | no |
+| own `16_17` | no |
+| a provider's minor band, own `adult` | no (no declaration raises a witness's band) |
+| a provider's `adult`, own minor band | no (their own lower band lowers the reading) |
+| a provider's `adult` | yes |
+| a provider's minor band that the subject withdrew, own `adult` | no (it still lowers) |
+| a guardian's binding stands, own `adult` | no (a ward's own `adult` raises nothing) |
+
+- The duty seat's bar is a DIFFERENT and stricter rule, and it is not changed: `age.bars_duty_seat` "reads every minor entry held, and only an assured `adult` entry lifts it" (the answer's words; `age.py` and `AGE_BANDS.md` state the rule). So the two differ, and two cases say it (seat 12 and seat 13 of `check_age.py`): a person whose own reading is `adult` after a replaced own minor entry takes the public seat and stays barred from a duty seat.
+- Planted breaks: `seat_any_adult_entry` (any `adult` entry held lets the person in) fails seats 4, 6, 7, 9 and 10 of `check_age.py`; `seat_no_entry_ok`, `seat_private_asked`, `seat_as_refusal`; in the crate `seat_any_adult_entry`, `seat_no_entry_ok`, `seat_private_asked`, `seat_band_unread` (`tools/kernel_crate_plants.sh`).
+
+**P9. A member's node gives the same answer for a row it does not hold.** (Since the answer P3 of 2027-01-02, below in the Asked list, this holds of an asker the roster does not seat.) "An answer that tells a held row from an unknown one tells a stranger of a row placed elsewhere" (the answer's words, as for P8). So, in a public room, a request by one outside the row's audience for a row that is unplaced, placed elsewhere, or not held is answered `public_room_row_not_placed` by a member's node and `public_room_not_a_member_node` by any other node; it does not say which of the three the row is.
+- What it was: the model and the crate could not be asked for a row they do not hold (`may_read` needs the row; `may_read` in the crate needs its placement). For a row held and placed elsewhere they answered `not_audience`, and for a row whose placement is refused `not_placed`: the first and the second told a held row of another placement from the rest. Now: `ask_row(rec, later, row, asker, serving, W)` with `row` None for a row not held (crate `ask_row(reading, room, Option<(&row, &placed)>, asker, node_serves)`), and every case of the three gives the one answer.
+- An asker IN the audience of a row placed elsewhere reads it as before (`read`, "audience"): the row is the asker's own. Asked below.
+- A room read by its roster keeps its own words: a row it does not hold is `not_audience`, as a row the asker is not in the audience of is.
+- The sweep holds it in every world (a stranger's request for a held row placed elsewhere equals the request for a row not held, at every node). Planted breaks: `elsewhere_told_apart`, `unheld_told_apart`, `unplaced_told_apart`, `node_told_apart` (the model; the same names in the crate).
+
 ## 3. The two invariants, checked
 
 `../tla/PublicRooms.tla`: two rooms, two persons who may join and one outsider, three row kinds (`content`, `roster`, `vote`), every order of founding, invitation, announcement, acceptance, removal, posting, push, ask, and a later record. The small run (`PublicRooms.cfg`) has 596,708 distinct states, diameter 25. The large run (`PublicRooms_large.cfg`) has three persons and one outsider and two row kinds (`content`, `vote`; the roster row is in the small run): 14,245,048 distinct states, diameter 30, a few minutes on this machine. Both end `No error has been found`.
@@ -121,10 +164,10 @@ The page asked eight questions where the text was silent. Each is answered by th
 - "There is no non-member holder of community bytes (CC 6.1.5.3)" (CC 4.4.3.4) stands for a public room too. The sentence "The content's holding claims are placed at the community's scope and reach its members only (CC 3.1.3.3)" is said of every other community, and the answer corrects it to say so.
 - Model: `holding`.
 
-**3. What seat does a person with no age entry take in a public room?** None until an `adult` entry of the person is on record, and their own declaration is enough (the Constitution session's answer of 2027-01-01 on CIRISConstitution#338, with "the answer to 12 of the minors"). This is answered on the asking node for its own person.
+**3. What seat does a person with no age entry take in a public room?** None until their band reads `adult` on their own node, and their own declaration is enough (the Constitution session's answers of 2027-01-01 on CIRISConstitution#338, with "the answer to 12 of the minors"; the three follow-ups correct the first reading, "until an `adult` entry is on record", to the band: P8). This is answered on the asking node for its own person.
 - "treat-as-child-unless-assured" (CC 3.4.13, Q5) and "A person a row on record places in a minor band has no such key ... They take part in a public room only through a guardian's seat" (CC 4.4.3.6).
 - How a guardian speaks there for a ward with several guardians stays open; it belongs to the minors step, and no adult is held up by it.
-- Model: `public_seat`.
+- Model: `public_seat` (P8).
 
 **4. Can a room's record ever change who reads its content?** No (the Constitution session's answer of 2027-01-01 on CIRISConstitution#338). `cohort_subkind` is read from the first version only, for every subkind, as the text says of `pair`: "A room of two is a community whose first version states `cohort_subkind: pair`. It is read from the first version only." (CC 3.2). A later version that states another concludes nothing.
 - Model: `reads`, `declaration_refused` (P12, P13). TLA+: `Inv_NeverPublic`.
@@ -143,7 +186,6 @@ The page asked eight questions where the text was silent. Each is answered by th
 
 ### Open (what neither the text nor the answers settle)
 
-- What token does the refusal of a joiner's acceptance from an unannounced key carry? The text names none; the model and the crate use `acceptance_not_counted` (the module's).
 - What token does a later version of a record that states another `cohort_subkind` carry? The text says only that it "concludes nothing"; the crate's `FoundingRefusal::SubkindAfterFounding` and the model use `cohort_subkind_after_founding`.
 - On which nodes does a joiner's key have an occurrence? The rows of the seat rule do not say which node a key is on, so the host states it (`joiner_nodes`); the text's "a key whose occurrence sits on a node" names no row that holds it.
 - Is the founders' own signature on a public room's founding record a joiner's consent that needs an announced key? Built: no; the joiner rule is asked of admissions after the founding.
@@ -151,8 +193,14 @@ The page asked eight questions where the text was silent. Each is answered by th
 - May the other refusals of `public_rooms::declaration` (an `infrastructure` community or a designated body that declares `private`, and `membership_not_a_community`) be read by `founding_refusal`? The text decides them (CC 3.1.3.2), but reading them changes the answer for rooms that are not public; not built.
 
 - How does a guardian speak in a public room for a ward who has several guardians? (The answers: "stays open. It belongs to the minors step".) Not read here.
-- What token does the refusal of a seat to a person with no `adult` entry carry? The answers name none; the model and the crate use `public_seat_no_adult_entry`, and the crate's `not_a_member_node`, `acceptance_not_counted` and `not_placed` are also this page's own words for refusals the text does not name.
-- A person with an `adult` entry and a `minor` entry both on record: which counts for the seat? Answer 3 says "no seat until an `adult` entry is on record"; the model reads any `adult` entry as enough and does not read a later `minor` one. The minors step may say otherwise.
+- A person with an `adult` entry and a `minor` entry both on record: which counts for the seat? Answered by P8: the band as the person's own node reads it (`age.band_of`), and no single entry.
+
+### Asked (questions the text does not decide, written word for word; each is built as the reading nearest the text and is marked here)
+
+- "When a member's node is asked by a stranger for a row that is placed elsewhere and the asker IS in that row's audience (a row addressed to the asker, say), does it read the row as before, or does it refuse it `public_room_row_not_placed` like every other asker?" Answered, as built (the Constitution's session, 2027-01-02, P1). Built: it reads as before (`audience.receives`): the row is the asker's own, and the refusal is of a request that is the room's.
+- "What does a node that is not a member's answer a stranger's request for a row that is not the room's (unplaced, placed elsewhere, not held)?" Answered, as built (2027-01-02, P2). The text gives `public_room_not_a_member_node` for "the room's rows". Built: the same token for every such row, so that the node tells nothing of what it holds (the reading of P9 carried to the node outside the roster).
+- "In a room read by its roster, what does a node answer for a row it does not hold?" Answered (the Constitution's session, 2027-01-02, CIRISConstitution#338; P3). **Derived by the Constitution's session, 2027-01-02, CIRISConstitution#338; the steward may overturn it (#328).** "As built for an asker the roster does not seat: one answer whatever the node holds. For an asker the roster seats, the node says that it holds no such row, and that is no refusal." "The text names no token here; `not_audience` is yours. A member told that they are not in the audience would read it as their removal." Built: a member's node asked for a row it does not hold by an asker the roster seats (the asker's own key on the roster, or the owner of the node that asks) says `("not_held",)` (the crate's `Read::NotHeld`): no refusal and no token. An asker the roster does not seat gets the one answer as before (`not_audience` in a room read by its roster, `public_room_row_not_placed` at a member's node of a public room, `public_room_not_a_member_node` at any other node). A node that is not a member's says its one answer to every asker. Planted breaks `seated_told_refused`, `unseated_told_not_held`. The same is built for a public room and for a room read by its roster. A row the node holds and that is placed elsewhere keeps its refusal for every asker (the answer speaks of a row the node does not hold; a seated asker can tell the two apart: asked, see the report).
+- "Is the report `public_seat_band_not_adult` asked where a room's seat is the guardian's (a minor takes part only through a guardian's seat), and who reports it?" Answered, as built (the Constitution's session, 2027-01-02, P4). Built: `public_seat` is asked on the person's own node for their own seat, and a guardian's seat is the guardian's own person's.
 
 ## 5. What the model calls
 
@@ -161,14 +209,15 @@ The page asked eight questions where the text was silent. Each is answered by th
 | how the roster is seated | `membership_of` | `seat.private_room` |
 | who reads | `reads` | (the subkind of the founding record, read from the first version only) |
 | may a node serve a row | `serves` | (the owners and the roster) |
-| may this asker read the row | `may_read`, `in_room` | `audience.place`, `audience.receives` |
+| what is a request for a row answered | `ask_row` | `audience.place`, `audience.receives` |
+| may this asker read the row | `may_read`, `in_room` | `ask_row` |
 | to whom a row is pushed | `pushed_to` | `copy_row.route` |
 | does an acceptance count | `acceptance_counts` | `audience.place`, `audience.is_owner_binding` |
 | which listings are live, which are shown | `live_listings`, `listing_shown` | `audience.place` (the scope of a regard row) |
 | is a row an item; is a reply shown | `is_item`, `reply_shown` | `audience.place` |
 | what is a viewer's link; does a stream grant stand | `viewer_link`, `stream_grant` | `key_grant.concludes` |
 | where is a holding claim placed, does it count | `holding` | `audience.place` |
-| may a person take a seat | `public_seat` | |
+| may a person take a seat | `public_seat` | `age.public_seat_ok`, `age.band_of` |
 | may this key publish; does a leaving force a key | `publisher_allowed`, `leave_forces_rotation` | |
 | is a declaration refused | `declaration_refused` | |
 
@@ -182,14 +231,16 @@ The page asked eight questions where the text was silent. Each is answered by th
 |---|---|
 | `audience::place`, `audience::receives`, `copy::route`, `key_grant::concludes`, `content::answers` | None. By the answers, a public room's audience is still the roster's claimed nodes, nothing is pushed to a node whose owner has not joined, a viewer is granted no key, and a non-member's reply is no item. |
 | `audience::AudienceRow` | Two new methods with defaults that read as before: `declared_membership`, `declared_subkind`. |
-| `public_rooms` (new) | `reads`, `seating_of`, `declaration`, `serves`, `may_read`, `in_room`, `acceptance_counts`, `live_listings`, `listing_shown`, `is_item`, `reply_shown`, `viewer_link`, `holding`, `public_seat`, `publisher_allowed`, `leave_forces_rotation`. |
+| `public_rooms` (new) | `reads`, `seating_of`, `declaration`, `serves`, `ask_row`, `may_read`, `in_room`, `acceptance_counts`, `live_listings`, `listing_shown`, `is_item`, `reply_shown`, `viewer_link`, `holding`, `publisher_allowed`, `leave_forces_rotation`; the seat is `age::public_seat` (P8). |
+
+P3 (derived, 2027-01-02): `public_rooms::ask_row` reads a new field `Asker::seated` (the host fills it from `public_rooms::seated(roster, asker key, owner of the asker)`) and answers `Read::NotHeld`, a new variant that is no refusal and has no token, for an asker the roster seats who asks a member's node for a row it does not hold. Hosts: a `match` on `Read` needs an arm, and `Asker` has one more field.
 
 What is left to the host or to another step: the viewer's leg of a transport; a guardian's voice for a ward with several guardians (the minors step). Until a host passes the room's reading, a public room reads as its roster's (`Roster`), which is the fail-closed answer.
 
 ### The seat rule asks the module
 
 Two places of the seat rule ask `public_rooms`, in the model (`check_public_door.py`, scene file `public_door.json`) and in the crate (`tests/public_door.rs`). Neither copies the reading.
-- **The joiner rule at the admission door.** `seat.public_consent` / `seat::public_consent` is the one place that asks `acceptance_counts`, of the room's FIRST record. It is read where an acceptance is judged (`seat.admission`, `admission_over`: refusal `acceptance_not_counted`) and where the joiner's signature on an admission is read (`Seats.accepted`). The facts about the key's node are the host's: `seat.JOINER_NODES`, and in the crate the defaulted `CutSpec::joiner_nodes` (a `JoinerNode` for each node the key has an occurrence on). With none stated, no key is known in a public room (fail closed). A room whose first record does not declare it public never asks.
+- **The joiner rule at the admission door.** `seat.public_consent` / `seat::public_consent` is the one place that asks `acceptance_counts`, of the room's FIRST record. It is read where an acceptance is judged (`seat.admission`, `admission_over`: the door names `membership_acceptance_unannounced`) and where the joiner's signature on an admission is read (`Seats.accepted`). The facts about the key's node are the host's: `seat.JOINER_NODES`, and in the crate the defaulted `CutSpec::joiner_nodes` (a `JoinerNode` for each node the key has an occurrence on). With none stated, no key is known in a public room (fail closed). A room whose first record does not declare it public never asks.
 - **The founding refusals.** `seat.founding_refusal` / `seat::founding_refusal` asks `declaration_refused` / `declaration` (`public_declaration`): a founding record with `membership: private` and `cohort_subkind: public` is refused, `membership_private_refused`; a later version of a community's record (scope `record`) that states another `cohort_subkind` concludes nothing (`cohort_subkind_after_founding`, our word).
 
 Built where the text and the answers do not say, each is a question below: the founders' own signatures are not asked; the door asks every acceptance (a member's and an agent's); a later version's other subkind concludes nothing in every room, public or not (answer 4: "for every subkind").

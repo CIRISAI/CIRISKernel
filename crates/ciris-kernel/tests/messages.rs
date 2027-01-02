@@ -4,6 +4,9 @@
 mod common;
 
 mod agent_consent;
+mod agent_deputy;
+mod agent_holder;
+mod agent_keys;
 mod amendment;
 mod audience;
 mod charter;

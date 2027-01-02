@@ -9,6 +9,8 @@ planted breaks of it.
      room x the asker and the node asked. Two sentences must hold in every world: a row is pushed only to a node whose
      owner is on the roster (the model of TLA+ `PublicRooms.tla`, Inv_NoServeToNonMember), and a row of a private room is
      read by no key outside its audience (whoever is asked);
+     The SEAT cases are check_age.py's (the band as the person's own node reads it, ten entries-on-the-node cases among them): each is
+     asked here of `public_rooms.public_seat`, which asks `age.public_seat_ok` and works no band out.
   3. PLANTS: each planted break of public_rooms.py, which must change at least one case or world.
 
     python3 -I check_public_rooms.py      exit 1 on any difference; the last line is RESULT: ok: N cases, K of K planted breaks caught
@@ -21,10 +23,12 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True
 sys.path.insert(0, HERE)
 import audience as AU  # noqa: E402
+import check_age as CA  # noqa: E402
 import check_key_grant as CG  # noqa: E402
 import copy_row as CP  # noqa: E402
 import key_grant as KG  # noqa: E402
 import public_rooms as PR  # noqa: E402
+import seat as ST  # noqa: E402
 
 row, link = CP.row, CP.link
 PUB = {"id": "r1", "kind": "community", "membership": "public", "cohort_subkind": "public"}
@@ -97,6 +101,34 @@ case("read: a row addressed to a key is not the room's to give", lambda: PR.may_
 case("read: a private room's row is read by a member's node", lambda: PR.may_read(PRIV, (), POST2, "n_bob", "n_bob", W), True)
 case("read: not by an outsider, though it asks a member's node", lambda: PR.may_read(PRIV, (), POST2, "n_eve", "n_bob", W), False)
 case("read: a refused record (private seating, public reading) is read by nobody", lambda: PR.may_read(PAIR, (), POST, "n_eve", "n_alice", W), REF)
+# the answer to a request has its token (CC 3.2): a refusal of the request. A member's node gives the same answer for a row it does not hold
+NP, NM, NA = ("refused", PR.NOT_PLACED), ("refused", PR.NOT_A_MEMBER), ("refused", PR.NOT_AUDIENCE)
+UNKNOWN = row("u4", "bogus:thing", signer="alice", scope="community", room="r1", names=["r1"])             # a family no table knows: its placement is refused
+ask = lambda rec, rw, asker, serving: PR.ask_row(rec, (), rw, asker, serving, W)
+case("ask: a member's post, asked of a member's node", lambda: ask(PUB, POST, "n_eve", "n_bob"), ("read", "on_ask"))
+case("ask: the same, asked of a node of an outsider: a refusal of the request, not a member's node", lambda: ask(PUB, POST, "n_eve", "n_eve"), NM)
+case("ask: a row held and placed elsewhere (addressed to a key), asked by a stranger of a member's node", lambda: ask(PUB, ADDR, "n_eve", "n_bob"), NP)
+case("ask: a row filed privately with a duty holder (placed at self), asked by a stranger of a member's node", lambda: ask(PUB, REPORT, "n_bob", "n_alice"), NP)
+case("ask: a row whose placement is refused, asked by a stranger of a member's node", lambda: ask(PUB, UNKNOWN, "n_eve", "n_bob"), NP)
+case("ask: a row the node does not hold: the same answer (CC 3.2)", lambda: ask(PUB, None, "n_eve", "n_bob"), NP)
+# P3 (the Constitution's session, 2027-01-02, derived): an asker the roster seats is told that the member's node holds no such row, and that is no refusal
+NH = PR.NOT_HELD
+case("ask: a row the node does not hold, asked by an asker the roster seats of a member's node: the node says it holds none, no refusal (P3)", lambda: ask(PUB, None, "n_alice", "n_bob"), NH)
+case("ask: the same, the asker another member's node: the same", lambda: ask(PUB, None, "n_bob", "n_alice"), NH)
+case("ask: the same for a room read by its roster: the member is told the node holds none, not that they are not in the audience (P3)", lambda: ask(PRIV, None, "n_bob", "n_alice"), NH)
+case("ask: a room read by its roster, a row the node does not hold, the asker no member: not_audience, as before", lambda: ask(PRIV, None, "n_eve", "n_alice"), NA)
+case("ask: a seated asker, a node of an outsider asked: not a member's node, so that node's one answer", lambda: ask(PUB, None, "n_alice", "n_eve"), NM)
+case("ask: a seated asker, a row held and placed elsewhere: as before, the refusal of the request", lambda: ask(PUB, REPORT, "n_bob", "n_alice"), NP)
+case("ask: a refused record, a seated asker: the record's refusal", lambda: ask(PAIR, None, "n_alice", "n_alice"), REF)
+case("ask: a row the node does not hold, asked of a node of an outsider: the answer of that node", lambda: ask(PUB, None, "n_eve", "n_eve"), NM)
+case("ask: a row held and placed elsewhere, asked of a node of an outsider: the same", lambda: ask(PUB, ADDR, "n_eve", "n_eve"), NM)
+case("ask: a row whose placement is refused, asked of a node of an outsider: the same", lambda: ask(PUB, UNKNOWN, "n_eve", "n_eve"), NM)
+case("ask: a row held and placed elsewhere, read by the key it is addressed to: as before", lambda: ask(PUB, ADDR, "n_alice", "n_bob"), ("read", "audience"))
+case("ask: a private room's row, by a stranger: not the audience, as before", lambda: ask(PRIV, POST2, "n_eve", "n_bob"), NA)
+case("ask: a private room, a row the node does not hold: the same, as before", lambda: ask(PRIV, None, "n_eve", "n_bob"), NA)
+case("ask: a private room, a row whose placement is refused: as before", lambda: ask(PRIV, UNKNOWN, "n_eve", "n_bob"), ("refused", PR.ROSTER_NOT_PLACED))
+case("ask: a refused record is read by nobody", lambda: ask(PAIR, POST, "n_eve", "n_alice"), REF)
+case("ask: a refused record, a row not held: the same", lambda: ask(PAIR, None, "n_eve", "n_alice"), REF)
 # answer 7: a node that is not a member's serves no row of the room, though it holds it
 case("serve: a member's node serves the room's row", lambda: PR.serves(PUB, (), POST, "n_bob", W), True)
 case("serve: a node of an outsider that holds the row does not", lambda: PR.serves(PUB, (), POST, "n_eve", W), False)
@@ -175,14 +207,23 @@ case("holding: a public room's claim is placed at federation scope and counts fr
 case("holding: and from no node of an outsider", lambda: PR.holding(PUB, (), "n_eve", W), ("federation", False))
 case("holding: a private room's claim is placed at the room's scope", lambda: PR.holding(PRIV, (), "n_bob", W), ("room", True))
 case("holding: and counts from no node of an outsider there too", lambda: PR.holding(PRIV, (), "n_eve", W), ("room", False))
-# the seat (answer 3)
-ADULT_SELF, MINOR_SELF = {"band": "adult", "by": "self"}, {"band": "minor", "by": "self"}
-case("seat: a person with no entry takes none in a public room", lambda: PR.public_seat(PUB, (), []), ("refused", PR.NO_ADULT))
-case("seat: an adult entry of their own declaration is enough", lambda: PR.public_seat(PUB, (), [ADULT_SELF]), ("seat",))
-case("seat: a witness's adult entry is enough", lambda: PR.public_seat(PUB, (), [{"band": "adult", "by": "witness"}]), ("seat",))
-case("seat: a minor entry alone is not", lambda: PR.public_seat(PUB, (), [MINOR_SELF]), ("refused", PR.NO_ADULT))
-case("seat: a private room asks for no entry here", lambda: PR.public_seat(PRIV, (), []), ("seat",))
-case("seat: a refused record is not asked", lambda: PR.public_seat(PAIR, (), [ADULT_SELF]), REF)
+# the seat: the band as the person's own node reads it (CC 3.4.13; CC 3.4.11), and no single entry. The cases are check_age.py's
+# (`public_seat` asks), each asked of `public_rooms.public_seat`: "seat" or the report `public_seat_band_not_adult`
+def seat_of(rows, own, room=None):
+    ST.PRESENT.append(False)
+    try:
+        ans = PR.public_seat(PUB if room is None else room, (), CA.A.arrived(rows), own, CA.AS)
+    finally:
+        ST.PRESENT.pop()
+    return ans
+
+
+SEAT_CASES = [(n, rows, a.args[0], want) for n, rows, asks, _ in CA.CASES for a, want in asks if a.fn == "public_seat"]
+for _n, _rows, _own, _want in SEAT_CASES:
+    case("seat: " + _n, (lambda r=_rows, o=_own: seat_of(r, o)[-1]), _want)
+    case("seat (a report, not a refusal): " + _n, (lambda r=_rows, o=_own: seat_of(r, o)[0]), "seat" if _want == "seat" else "reported")
+case("seat: a room read by its roster asks nothing here", lambda: seat_of([CA.reg("T")], "T", PRIV), ("seat",))
+case("seat: a refused record is not asked", lambda: seat_of([CA.me("s1", "T", "adult", 1)], "T", PAIR), REF)
 case("publisher: a member", lambda: PR.publisher_allowed(PUB, (), True), ("allowed",))
 case("publisher: a key that is not a member is refused", lambda: PR.publisher_allowed(PUB, (), False), ("refused", PR.NOT_PUBLISHER))
 case("publisher: a room that is not public is not asked here", lambda: PR.publisher_allowed(PRIV, (), False), ("not_asked",))
@@ -226,6 +267,10 @@ def sweep():
         if pushed == "offer" and not member:
             bad = "pushed to a node whose owner has not joined"
         asked = PR.may_read(rec, (), rw, node, serving, W)
+        if rec is PUB and rw is ADDR and node == "n_eve":
+            # a stranger's request: the answer for a held row placed elsewhere is the answer for a row not held, at every node
+            if PR.ask_row(rec, (), rw, node, serving, W) != PR.ask_row(rec, (), None, node, serving, W):
+                bad = "a request for a held row placed elsewhere is answered otherwise than a row not held"
         if rec is PRIV and asked is True and not member:
             bad = "a private room's row read by an outsider"
         if rec is PUB and rw is ADDR and asked is True and not member:
@@ -248,8 +293,8 @@ def problems():
 # ---- what the crate's test replays: each case above, and each world of the sweep, as the model answers it. The function called, its
 # arguments and its answer are recorded as the case runs. `stream_grant` (which is `key_grant.concludes`) and `pushed_to` (which is
 # `copy_row.route`) are the private answers, held by the crate's own tests of those functions, and are not recorded.
-RECORDED = ("reads", "membership_of", "declaration_refused", "serves", "may_read", "acceptance_counts", "live_listings",
-            "listing_shown", "is_item", "reply_shown", "viewer_link", "holding", "public_seat", "publisher_allowed",
+RECORDED = ("reads", "membership_of", "declaration_refused", "serves", "ask_row", "may_read", "acceptance_counts", "live_listings",
+            "listing_shown", "is_item", "reply_shown", "viewer_link", "holding", "publisher_allowed",
             "leave_forces_rotation")
 
 
@@ -298,13 +343,14 @@ def fixture():
 
 
 PLANTS = ["membership_latest", "reads_pair_defaulted", "reads_later_subkind", "reads_subkind_unread",
-          "read_ask_any_node", "serve_any_holder", "read_public_no_ask", "read_every_row", "read_content_only", "push_public_to_all",
+          "seated_told_refused", "unseated_told_not_held", "read_ask_any_node", "serve_any_holder", "read_public_no_ask", "read_every_row", "read_content_only", "push_public_to_all",
           "joiner_rule_private", "joiner_any_node", "joiner_self_binding", "joiner_revoked", "joiner_rule_unread",
           "listing_superseded_live", "listing_withdrawn_live", "listing_no_duty", "listing_pick_one",
           "regard_outside_trust", "regard_stale", "regard_not_federation", "regard_negative", "regard_withdrawn", "regard_any_room",
           "item_any_signer", "item_any_scope", "reply_shown_to_all", "reply_trust_unread",
           "stream_viewer_granted", "viewer_ask_any_node", "viewer_sends_media", "viewer_relayed",
-          "holding_in_room", "holding_any_node", "seat_no_entry_ok", "seat_self_unread", "seat_private_asked", "publisher_any",
+          "holding_in_room", "holding_any_node", "seat_no_entry_ok", "seat_any_adult_entry", "seat_private_asked", "seat_as_refusal", "publisher_any",
+          "elsewhere_told_apart", "unheld_told_apart", "unplaced_told_apart", "node_told_apart",
           "viewer_leave_rotates", "member_leave_free",
           "decl_private_unread", "decl_later_unread", "decl_not_community_unread", "decl_later_moves", "decl_later_subkind_moves", "decl_pair_unread"]
 

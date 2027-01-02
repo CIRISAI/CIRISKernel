@@ -97,11 +97,11 @@ fn answers(c: &Concluded<'_, TRow>, law: &SeatLaw, spec: &Linked<'_>, probes: &[
                 // asked of (the row that gives the place, the key)
                 let rk = probe.at("key").arr();
                 let (row, key) = (rk[0].s().to_string(), rk[1].s().to_string());
-                let got = kinds_at(c, law, &row, &key);
+                let got = kinds_at(c, law, spec, &row, &key);
                 // the same from the rows alone, as a host reads it that states a seating row's scope itself
                 let concluded: Vec<&TRow> = c.cs().iter().map(|&i| c.g.row(i)).collect();
                 assert_eq!(
-                    kinds_at_in(law, concluded.iter().copied(), &row, &key),
+                    kinds_at_in(law, spec, concluded.iter().copied(), &row, &key),
                     got,
                     "kinds_at_in at {row} for {key}"
                 );
@@ -110,7 +110,9 @@ fn answers(c: &Concluded<'_, TRow>, law: &SeatLaw, spec: &Linked<'_>, probes: &[
             let key = probe.at("key").s().to_string();
             match ask {
                 "stands" => J::Bool(c.g.idx(&key).is_some_and(|i| stands(c, law, spec, i))),
-                "keys" => J::Arr(person_keys(c, law, spec, &key).into_iter().map(J::Str).collect()),
+                "keys" => J::Arr(
+                    person_keys(c, law, spec, &key, &ciris_kernel::seat::Place::Any).into_iter().map(J::Str).collect(),
+                ),
                 "roster" => keys(seats.roster(&Obj::Row(key))),
                 "holders" => keys(seats.holders("moderate", &Obj::Row(key), None)),
                 "founders" => keys(seats.holders("founder", &Obj::Row(key), None)),

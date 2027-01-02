@@ -616,10 +616,11 @@ fn voice_of_key_at_row<R: WindowRow, S: CutSpec<R>>(
     let by: BTreeMap<&R::Id, &R> = rows.iter().map(|q| (q.id(), *q)).collect();
     // (the ends of `k` itself alone: a list's later changes are built on the removals of other keys, [`seat::ends_of_key`])
     let get = |i: &R::Id| by.get(i).copied();
+    let had = seat::had_over(rows, law, spec, k);
     let rs: Vec<&R> = rows
         .iter()
         .copied()
-        .filter(|q| q.self_revocation().is_none() && (!seat::ends_of_key(&get, *q, k) || past(q.id(), r.id())))
+        .filter(|q| q.self_revocation().is_none() && (!seat::ends_of_key(&get, *q, k, &had) || past(q.id(), r.id())))
         .collect();
     // a key that a row in `r`'s own past has seated in this room as a machine signs `r` as itself (`KEY_KIND.md` 5b): the seating is
     // read like an end, at the row's past and nowhere else, so a seating that arrives later takes no voice from a row already signed
@@ -713,7 +714,8 @@ fn table_outcome<R: WindowRow, S: CutSpec<R>, D>(
     let at_row: core::cell::RefCell<BTreeMap<Vec<R::Id>, alloc::rc::Rc<seat::Persons<'_, R>>>> = Default::default();
     // the persons a voice of key `k` on row `rid` reads: every row held but the ends of `k` itself that the row does not have in its past
     let persons_at = |rid: &R::Id, k: &R::Key| -> alloc::rc::Rc<seat::Persons<'_, R>> {
-        let unseen = ends.iter().filter(|e| seat::ends_of_key(&get, **e, k) && !(x.past)(e.id(), rid));
+        let had = seat::had_over(x.rows, x.law, x.spec, k);
+        let unseen = ends.iter().filter(|e| seat::ends_of_key(&get, **e, k, &had) && !(x.past)(e.id(), rid));
         let key: Vec<R::Id> = unseen.map(|e| e.id().clone()).collect();
         if let Some(h) = at_row.borrow().get(&key) {
             return h.clone();
@@ -1213,6 +1215,15 @@ fn rule_with<R: WindowRow, S: CutSpec<R>>(
             Some(o) => o,
             None => &w.counted,
         };
+        // a deputy's act opens the window on the seat it hangs from (CC 4.5.4: "A deputy does every act a holder does alone, within the scope of its
+        // edge"): its signer holds no seat, so the opener's seat is asked of the act, as the seat rule asks it. `window.py` `rule`, MUTATION
+        // `deputy_opener_unread`
+        if w.opener.as_deref() == Some("moderate")
+            && r.under_edge().is_some()
+            && seat::deputy_act_counts(p, law, spec, r, &obj, r.head(), scope, None)
+        {
+            return Some(Ok(true));
+        }
         let (ms, none) = (members_in(&rows, &past, law, spec, &obj, r.head(), scope), BTreeSet::new());
         // any counted signer of the opener seated there opens it: who is presented as its signer changes nothing (G2)
         let any = proposers(r).iter().any(|k| k != r.signer() && ms.contains(k))
@@ -2230,12 +2241,18 @@ impl<I> LoneAdmission<I> {
         }
     }
 
-    /// The reason's token of a [`LoneAdmission::Nothing`].
-    pub fn reason(&self) -> Option<&'static str> {
+    /// The reason of a [`LoneAdmission::Nothing`].
+    pub fn reason_why(&self) -> Option<&LoneReason> {
         match self {
-            LoneAdmission::Nothing(r) => Some(r.as_str()),
+            LoneAdmission::Nothing(r) => Some(r),
             _ => None,
         }
+    }
+
+    /// [`LoneAdmission::reason_why`] as the token string: one reading, two shapes.
+    #[deprecated(note = "use LoneAdmission::reason_why: one reading, typed")]
+    pub fn reason(&self) -> Option<&'static str> {
+        self.reason_why().map(|r| r.as_str())
     }
 }
 
@@ -2605,6 +2622,13 @@ pub struct PolicyRefusal {
     pub cell: &'static str,
     /// Why.
     pub why: Why,
+}
+
+impl PolicyRefusal {
+    /// The refusal's token: the cause's word ([`Why::word`]).
+    pub fn as_str(&self) -> &'static str {
+        self.why.word()
+    }
 }
 
 const NONE: &str = "\u{2014}";
