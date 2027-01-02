@@ -3118,3 +3118,17 @@ withdrawal (`AudienceRow::is_withdrawal`) may name what its target names, as the
 it is owed to everyone the request is owed to (the key it names and its nodes), as the withdrawals of answers were. A target that was refused, or is not held, gives
 the withdrawal nothing to name. No new fact: a host that already presents `is_withdrawal` and `removal_target` gets both, in `audiences` and `audiences_owing`.
 A withdrawal of any row that names a key its target names, and that was refused `named_outside_audience` before, is placed now. Delivery only.
+
+## What a statement under a key's own reference speaks for (`seat::Persons::statement_voice`, `statement_voice_at`, issue #228): what a host sees change
+
+CC 2.6.1.7: "A producer MUST NOT sign any other statement under such a key's own reference. A reader that holds one reads it as it reads a statement of the key signed as the
+identity. Where the key had an identity of its own before it was bound, what it signs under that identity speaks for that identity alone. It gives no authority in anything the
+person has a seat in." The answer is now the function that reads a row of a room naming its signing key (`KEY_IN_ROOM.md` 2a, rule 1), over the statement row's own past. What you
+see change, for `iss == kid`:
+- a key that one person's list has: `SpeaksFor(that person)`, where it was `SeatedKeySignsAsItself`;
+- the same with a first record of its own in the row's past: `SpeaksFor(the key itself)`;
+- a key that two other persons' lists have: `SeatedKeySignsAsItself` (it was `NoVoice`); on one of its two rows, `OwnRow` (it was `NoVoice`);
+and for `iss != kid`, a key that two persons' lists have, signing as one of them: `SpeaksFor(iss)` where it was `NoVoice`. A revoked key, an agent's key and an evicted first key stay
+`NoVoice`; a key signing as an identity it is not a key of stays `KidNotOfIss`. `SeatedKeySignsAsItself` now means only the two-lists case. Where you match this answer in two
+places, match it in both. The rows you hold beyond the statement row's past are not read (`statement_voice_at` reads the row's own past); hand them over as the past only if you
+want them read. A counted row's cosigners are read by `SeatRow::cosigner_author` through the same function, so the two agree.

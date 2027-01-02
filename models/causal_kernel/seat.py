@@ -6707,30 +6707,34 @@ def agent_keys(P):
 
 
 def statement_voice(P, kid, iss, own_row=False):
-    """What a statement speaks for, given the identity it signed as (CC 2.6.1.7: "A statement's key MUST be a key of its
-    `iss`"; a key that a live occurrence of an identity binds MUST sign as that identity, under its own `kid`; it signs
-    under its own reference on two rows only, its proof of possession on an occurrence row and its own revocation of
-    itself (on an occurrence row its proof of possession MUST be so signed; its own revocation of itself MAY be, and is then
-    judged with no other row); any other statement such a key signs under its own reference is no voice of anyone; whether an occurrence
-    binds the key is read in that row's own causal past). `P`: the rows of the statement row's own past, the row
-    included; `kid` the statement's key; `iss` the identity it signed as (equal to `kid` where it signed under its own
-    reference); `own_row`: the row is one of those two rows for this key. The answer is (tag, party): ("speaks_for", p);
-    ("kid_not_of_iss", None): `iss` is not `kid` and `kid` does not speak for `iss` over `P`; ("seated_key_signs_as_itself",
-    None): `iss` is `kid`, `kid` speaks for another party, and the row is not one of the two; ("own_row", None): the
-    same on one of the two, read in its role and no voice of that party; ("no_voice", None): `kid` has no voice over `P`
-    (rep_of is none), whatever `iss`. It follows rep_of with no case of its own: an agent's key, a room key, a revoked
-    key and a key of two persons are what rep_of makes them. MUTATIONS as_itself_speaks (an as-itself statement of a
-    seated key speaks for its person), as_itself_own_party (it speaks for the key itself), own_row_unread (the two rows
-    are not told apart), iss_unread (any `iss` is admitted)."""
+    """What a statement speaks for, given the identity it signed as (CC 2.6.1.7: "A statement's key MUST be a key of its `iss`"; a key that a live occurrence of an
+    identity binds MUST sign as that identity, under its own `kid`; it signs under its own reference on two rows only, its proof of possession on an occurrence row and
+    its own revocation of itself). "A producer MUST NOT sign any other statement under such a key's own reference. A reader that holds one reads it as it reads a statement
+    of the key signed as the identity. Where the key had an identity of its own before it was bound, what it signs under that identity speaks for that identity alone.
+    It gives no authority in anything the person has a seat in." (issue #228). So the statement is read by THE SAME function as a row of a room that names its signing key
+    (lists_at_row, KEY_IN_ROOM.md 2a rule 1): by the first of the key's own record in the row's past, a list that names the key there, a record only held, a list only held.
+    `P`: the rows of the statement row's own past, the row included; `kid` the statement's key; `iss` the identity it signed as (equal to `kid` where it signed under its own
+    reference); `own_row`: the row is one of the two rows a seated key signs under its own reference. The answer is (tag, party): ("speaks_for", p): the person whose list
+    has the key, or the key itself (its own identity, or on no list); ("kid_not_of_iss", None): `iss` is not `kid` and `kid` does not speak for `iss` over `P`;
+    ("seated_key_signs_as_itself", None): `iss` is `kid` and two other persons' lists have it, and the row is not one of the two: nobody's; ("own_row", None): a key that speaks for
+    another party (or two) signing as itself on one of the two, read in its role and no voice of that party; ("no_voice", None): `kid` has no voice over `P` (a revoked key, an
+    agent's key, an evicted first key), whatever `iss`. MUTATIONS as_itself_unread (a statement of a key that a list has, signed under its own reference, is nobody's: up to 0.20.0),
+    as_itself_own_party (it speaks for the key itself), own_row_unread (the two rows are not told apart), iss_unread (any `iss` is admitted), statement_by_every_list (no list is left
+    out: a key of one list that names no other keeps the answer, a key of two lists is nobody's whichever `iss`)."""
     v = rep_of(P, kid)
-    if v is None: return ("no_voice", None)
-    if iss != kid:
-        if "iss_unread" in MUT: return ("speaks_for", iss)
-        return ("speaks_for", iss) if v == iss else ("kid_not_of_iss", None)
-    if v == kid: return ("speaks_for", kid)
-    if "as_itself_speaks" in MUT: return ("speaks_for", v)
-    if "as_itself_own_party" in MUT: return ("speaks_for", kid)
+    two = v is None and len(persons_named(P, kid)) > 1 and not key_record_ended(P, kid)
+    if v is None and not two: return ("no_voice", None)
+    if iss != kid and "iss_unread" in MUT: return ("speaks_for", iss)
+    if "statement_by_every_list" in MUT: L, x = P, v
+    else:
+        L, _ = lists_at_row(P, P, kid, iss)
+        x = _past_rep(L, kid) if len(L) < len(P) else v
+    if "as_itself_unread" in MUT and iss == kid and v != kid and not own_row: return ("seated_key_signs_as_itself", None)
+    if x is not None and x == iss: return ("speaks_for", iss)
+    if iss != kid: return ("kid_not_of_iss", None)
     if own_row and "own_row_unread" not in MUT: return ("own_row", None)
+    if "as_itself_own_party" in MUT and x is not None: return ("speaks_for", kid)
+    if x is not None: return ("speaks_for", x)
     return ("seated_key_signs_as_itself", None)
 
 

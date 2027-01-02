@@ -2083,10 +2083,12 @@ plant "seat: a binding whose statement key is its author seats whatever party th
             return None;' '        if kid != a && person.as_ref() != Some(a) {
             return None;'
 plant "seat: a key seated in another identity's self roster founds its own self roster" src/seat.rs 'if pp.near.named(r.signer()).iter().any(|g| g != r.signer()) {' 'if false && pp.near.named(r.signer()).iter().any(|g| g != r.signer()) {'
-plant "statement: a seated key signing as itself speaks for its person" src/seat.rs '        if own_row {' '        if iss == kid { return StatementVoice::SpeaksFor(v); } if own_row {'
-plant "statement: a seated key signing as itself speaks for itself" src/seat.rs '        if own_row {' '        if iss == kid { return StatementVoice::SpeaksFor(kid.clone()); } if own_row {'
-plant "statement: a seated key's own rows are not told apart from its other statements" src/seat.rs '        if own_row {' '        if false && own_row {'
-plant "statement: any identity is admitted as the one a statement signed as" src/seat.rs '            return if &v == iss { StatementVoice::SpeaksFor(iss.clone()) } else { StatementVoice::KidNotOfIss };' '            return if &v == iss || true { StatementVoice::SpeaksFor(iss.clone()) } else { StatementVoice::KidNotOfIss };'
+plant "statement: a key that a list has, signing as itself, is nobody's (up to 0.20.0)" src/seat.rs '            Some(p) => StatementVoice::SpeaksFor(p),' '            Some(_) => StatementVoice::SeatedKeySignsAsItself,'
+plant "statement: a key that a list has, signing as itself, speaks for itself" src/seat.rs '            Some(p) => StatementVoice::SpeaksFor(p),' '            Some(_) => StatementVoice::SpeaksFor(kid.clone()),'
+plant "statement: a seated key's own rows are not told apart from its other statements" src/seat.rs '            _ if own_row => StatementVoice::OwnRow,' '            _ if false && own_row => StatementVoice::OwnRow,'
+plant "statement: any identity is admitted as the one a statement signed as" src/seat.rs '            return if said.as_ref() == Some(iss) {' '            return if said.as_ref() == Some(iss) || true {'
+plant "statement: the key's own lists are not read, as a row of a room reads them" src/seat.rs '        let said = self.voice_naming(&self.near.listed(kid), kid, iss);' '        let said = self.voice(kid).filter(|v| v == iss || iss == kid);'
+plant "statement: the key's own identity is not asked" src/seat.rs '        let said = self.voice_naming(&self.near.listed(kid), kid, iss);' '        let said = self.voice_naming(&Listed::unasked(), kid, iss);'
 plant "seat: a cosigner presented beside a binding's voices is a voice of it" src/seat.rs '    if s == t.signer() || t.to().contains(s) || t.author() == Some(s) {' '    if s == t.signer() || t.to().contains(s) || t.author() == Some(s) || signed_by(t, s) {'
 plant "seat: only the live owner is linked" src/seat.rs '    let mut out = owners_ever(c, law, spec, key);' '    let mut out: BTreeSet<R::Key> = Seats::new(c, law, spec, None).owner(key).into_iter().collect();'
 # whose withdrawal it is (0.7.11; check_acts_by_person.py's target_by_key, own_key_refused, removed_key_takes_back, same_key_always,

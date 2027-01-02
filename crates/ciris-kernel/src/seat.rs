@@ -9688,8 +9688,8 @@ pub enum StatementVoice<K> {
     SpeaksFor(K),
     /// `iss` is not the key's own and the key does not speak for `iss` over the row's past.
     KidNotOfIss,
-    /// The key signed under its own reference, speaks for another party, and the row is not one of the two it may sign
-    /// on: no voice of anyone.
+    /// The key signed under its own reference, two other persons' lists have it, and the row is not one of the two it may sign on: no voice of anyone (issue #228: a key
+    /// that one person's list has, or that has an identity of its own, is read as [`Persons::statement_voice`] says).
     SeatedKeySignsAsItself,
     /// The same on one of the two rows (its proof of possession, its own revocation of itself): read in its role, no
     /// voice of that party.
@@ -12358,27 +12358,34 @@ impl<'r, R: SeatRow + 'r> Persons<'r, R> {
         self.voice_in(self.far.as_ref().unwrap_or(&self.near), k)
     }
 
-    /// What a statement speaks for, given the identity it signed as. A statement's key MUST be a key of its `iss`; a
-    /// key that a live occurrence of an identity binds MUST sign as that identity, its `iss` the identity's reference
-    /// and its `kid` its own. It signs under its own reference on two rows only: on an occurrence row its proof of
-    /// possession MUST be so signed, and its own revocation of itself MAY be, and is then judged with no other row
-    /// (`own_row` covers both). Any other statement such a key signs under its own
-    /// reference is no voice of anyone ([`StatementVoice::SeatedKeySignsAsItself`]). Whether an occurrence binds the
-    /// key is read in that row's own causal past: `self` is built over the statement row's past, the row included.
-    /// It reads [`Persons::voice`] and nothing else, so an agent's key, a room key, a revoked key and a key of two
-    /// persons are what `voice` makes them. The reference is `seat.statement_voice`.
+    /// What a statement speaks for, given the identity it signed as. A statement's key MUST be a key of its `iss`; a key that a live occurrence of an identity binds MUST
+    /// sign as that identity, its `iss` the identity's reference and its `kid` its own. It signs under its own reference on two rows only (`own_row` covers both): on an
+    /// occurrence row its proof of possession MUST be so signed, and its own revocation of itself MAY be. "A producer MUST NOT sign any other statement under such a key's
+    /// own reference. A reader that holds one reads it as it reads a statement of the key signed as the identity. Where the key had an identity of its own before it was
+    /// bound, what it signs under that identity speaks for that identity alone. It gives no authority in anything the person has a seat in." (CC 2.6.1.7; issue #228.) So it is
+    /// read by THE SAME function as a row of a room that names its signing key ([`lists_at_row`] through [`Persons::voice_naming`]): by the key's own record in the row's past,
+    /// a list that names it there, a record only held, a list only held. [`StatementVoice::SeatedKeySignsAsItself`] is what is left: a key that two other persons' lists have,
+    /// signing under its own reference. Whether an occurrence binds the key is read in that row's own causal past: `self` is built over the statement row's past, the row
+    /// included. A revoked key, an agent's key and an evicted first key have no voice whatever `iss`. The reference is `seat.statement_voice`.
     pub fn statement_voice(&self, kid: &R::Key, iss: &R::Key, own_row: bool) -> StatementVoice<R::Key> {
-        let Some(v) = self.voice(kid) else { return StatementVoice::NoVoice };
+        let core = self.far.as_ref().unwrap_or(&self.near);
+        let two = !core.revoked.contains(kid) && core.named(kid).len() > 1;
+        if self.voice(kid).is_none() && !two {
+            return StatementVoice::NoVoice;
+        }
+        let said = self.voice_naming(&self.near.listed(kid), kid, iss);
         if iss != kid {
-            return if &v == iss { StatementVoice::SpeaksFor(iss.clone()) } else { StatementVoice::KidNotOfIss };
+            return if said.as_ref() == Some(iss) {
+                StatementVoice::SpeaksFor(iss.clone())
+            } else {
+                StatementVoice::KidNotOfIss
+            };
         }
-        if &v == kid {
-            return StatementVoice::SpeaksFor(kid.clone());
-        }
-        if own_row {
-            StatementVoice::OwnRow
-        } else {
-            StatementVoice::SeatedKeySignsAsItself
+        match said {
+            Some(v) if &v == kid => StatementVoice::SpeaksFor(kid.clone()),
+            _ if own_row => StatementVoice::OwnRow,
+            Some(p) => StatementVoice::SpeaksFor(p),
+            None => StatementVoice::SeatedKeySignsAsItself,
         }
     }
 

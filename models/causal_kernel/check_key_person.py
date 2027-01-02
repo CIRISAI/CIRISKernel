@@ -42,7 +42,7 @@ Part 2. Planted breaks (seat.MUT), each of which must change a case's answer:
     self_voice_counted_together  a key's self and voice foundings counted as one family, whatever the room
     (type_one_record, a voice typed by the one record a row names, is planted in check_key_kind.py since the place rule: no case here turns on it)
     reader_void_roster_unread  a change void for the reader by its line still adds its key to the roster the reader reads
-    as_itself_speaks / as_itself_own_party / own_row_unread / iss_unread  statement_voice's four plants (SV)
+    as_itself_unread / as_itself_own_party / own_row_unread / iss_unread / statement_by_every_list  statement_voice's plants (SV), and lists_at_row's own three
     seated_key_founds     a key seated in another identity's self roster authors its own `user` record as a genesis record
     rebinding_unread      Seats.owner reads no re-binding: a re-bound node has two owners, none (consent-set's plant)
     landed_eviction_unread  a self roster's landed lone-path eviction ends nothing (the window an outcome only)
@@ -1797,13 +1797,14 @@ def author_answer(rows, rid, k):
 
 # SV: what a statement speaks for given the identity it signed as (seat.statement_voice): (name, rows, the row whose past
 # is read, kid, iss, own_row, (tag, party)). The row's past is read with the row itself.
+F2 = found("F2", "k2")                                                                        # k2 founds a list of its own first
 AGK = ST.offer("ragk", "AG", "AG", "registered", "AG", "self", identity=("agent",))        # AG's agent registration
 SV_CASES = [
     ("SV: a genesis key signing as itself speaks for itself", [S, at(("S",))], "at", "k1", "k1", False, ("speaks_for", "k1")),
     ("SV: a seated key signing as its identity speaks for it", [S, A2, at(("a2",))], "at", "k2", "k1", False,
      ("speaks_for", "k1")),
-    ("SV: a seated key signing under its own reference: no voice of anyone", [S, A2, at(("a2",))], "at", "k2", "k2", False,
-     ("seated_key_signs_as_itself", None)),
+    ("SV: a seated key signing under its own reference speaks for its person (\"reads it as it reads a statement of the key signed as the identity\")",
+     [S, A2, at(("a2",))], "at", "k2", "k2", False, ("speaks_for", "k1")),
     ("SV: the same on one of the two rows: read in its role, no voice of the identity", [S, A2, at(("a2",))], "at", "k2",
      "k2", True, ("own_row", None)),
     ("SV: a seated key signing as another seated key: not a key of that identity", [S, A2, A3, at(("a3",))], "at", "k2", "k3",
@@ -1820,13 +1821,21 @@ SV_CASES = [
      "at", "k2", "k2", False, ("speaks_for", "k2")),
     ("SV: and signing as the identity it was evicted from, it is not a key of it", [S, A2, A3, E2, at(("e2",))], "at", "k2",
      "k1", False, ("kid_not_of_iss", None)),
-    ("SV: a key of two persons has no voice, signing as itself", [S, A2, T, T2, at(("a2", "b2"))], "at", "k2", "k2", False,
-     ("no_voice", None)),
-    ("SV: a key of two persons has no voice, signing as an identity", [S, A2, T, T2, at(("a2", "b2"))], "at", "k2", "k1",
-     False, ("no_voice", None)),
+    ("SV: a key two other persons' lists have, signing as itself: nobody's (the one case left of seated_key_signs_as_itself)",
+     [S, A2, T, T2, at(("a2", "b2"))], "at", "k2", "k2", False, ("seated_key_signs_as_itself", None)),
+    ("SV: the same on one of the two rows: read in its role", [S, A2, T, T2, at(("a2", "b2"))], "at", "k2", "k2", True, ("own_row", None)),
+    ("SV: a key two persons' lists have, signing as the identity of one of them (\"A statement's key MUST be a key of its `iss`\"): speaks for it",
+     [S, A2, T, T2, at(("a2", "b2"))], "at", "k2", "k1", False, ("speaks_for", "k1")),
+    ("SV: a key two persons' lists have, signing as a stranger: not a key of that identity", [S, A2, T, T2, at(("a2", "b2"))], "at", "k2", "zz",
+     False, ("kid_not_of_iss", None)),
+    ("SV: a key that had an identity of its own before it was bound (its own list, founded first), signing under its own reference: speaks for that identity alone",
+     [F2, S, A2, at(("a2", "F2"))], "at", "k2", "k2", False, ("speaks_for", "k2")),
+    ("SV: and signing as the identity that bound it, it is a key of it", [F2, S, A2, at(("a2", "F2"))], "at", "k2", "k1", False, ("speaks_for", "k1")),
+    ("SV: the key's own list is not in the row's past (a statement is read over its past alone): the list that has the key decides, it speaks for its person",
+     [S, A2, at(("a2",)), F2], "at", "k2", "k2", False, ("speaks_for", "k1")),
     ("SV: a key that revoked itself has no voice", [S, REC, RV, at(("rv",))], "at", "k1", "k1", False, ("no_voice", None)),
-    ("SV: a voice's later room key signing under its own reference: no voice of anyone", VA + [at((HA,))], "at", "rk:a1",
-     "rk:a1", False, ("seated_key_signs_as_itself", None)),
+    ("SV: a voice's later room key signing under its own reference speaks for the voice", VA + [at((HA,))], "at", "rk:a1",
+     "rk:a1", False, ("speaks_for", "rk:a0")),
     ("SV: a voice's later room key signing as the voice speaks for it", VA + [at((HA,))], "at", "rk:a1", "rk:a0", False,
      ("speaks_for", "rk:a0")),
     ("SV: a voice's first room key signing as itself speaks for the voice", VA + [at((HA,))], "at", "rk:a0", "rk:a0", False,
@@ -1836,7 +1845,8 @@ SV_CASES = [
     ("SV: an agent's key signing as an identity is not a key of it", [AGK, at(("ragk",))], "at", "AG", "k1", False,
      ("kid_not_of_iss", None)),
 ]
-SV_PLANTS = ("as_itself_speaks", "as_itself_own_party", "own_row_unread", "iss_unread")
+SV_PLANTS = ("as_itself_unread", "as_itself_own_party", "own_row_unread", "iss_unread", "statement_by_every_list", "own_name_is_nobodys",
+             "own_name_by_list")
 
 
 def sv_answer(rows, rid, kid, iss, own):
