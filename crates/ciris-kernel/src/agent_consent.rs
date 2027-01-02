@@ -425,7 +425,7 @@ impl<'c, 'a, R: AgentConsentRow, S: CutSpec<R>> Cx<'c, 'a, R, S> {
     }
 
     fn person_fn(&self, i: usize) -> impl Fn(&KeyOf<R>) -> KeyOf<R> + '_ {
-        move |k: &KeyOf<R>| match seat::person_at(self.c, i, self.law, self.spec, k) {
+        move |k: &KeyOf<R>| match seat::person_at(self.c, i, self.law, self.spec, k, &seat::Place::Any) {
             Some(Obj::Key(p)) => p,
             _ => k.clone(),
         }
