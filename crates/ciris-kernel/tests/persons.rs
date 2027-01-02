@@ -15,6 +15,7 @@ mod key_person;
 mod key_view;
 mod links;
 mod node_claims;
+mod onion;
 mod owner_lane;
 mod resignation;
 mod self_line;

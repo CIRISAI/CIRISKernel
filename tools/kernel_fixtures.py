@@ -117,6 +117,10 @@ Sources (all under models/):
               a record's declaration, the joiner rule, the live listings, an item and a reply, a viewer's link, a holding claim, the seat, the
               publisher, a leaving; each case as the model answers it (the function, its arguments, the answer). tests/public_rooms.rs replays it
               through public_rooms.
+    onion     causal_kernel/check_onion.py (RELAYS.md): the relays of the Anonymous Tier: a hop key valid or its reused half, a node placed as a relay and what a seat is
+              reported for, a node that relays now, the deal of a period (each case in every order of its rows), the walk's candidates, the guards, a cover packet's
+              exit, the tier available, a transit identity's route, a node listed for referral, what the exit hands the store; each case as the model answers it (the
+              function, its arguments, the answer). tests/onion.rs replays it through relay.
     public_door causal_kernel/check_public_door.py (CIRISConstitution#338, answers 4 and 5; CC 4.4.3.6): where the seat rule asks public_rooms: the joiner rule
               at the admission door (the acceptance of a key on a node with a federation-scope owner-binding, the host's facts of the key), a
               founding record that states private seating and a public reading, a later version that states another subkind; each case's rows, the
@@ -280,6 +284,7 @@ GROUP_CHECKS = {
     "accord_halt.json": ['check_accord_halt'],
     "mesh_config.json": ['check_mesh_config'],
     "public_rooms.json": ['check_public_rooms'],
+    "onion.json": ['check_onion'],
     "public_door.json": ['check_public_door'],
     "key_end_counts.json": ['check_key_view'],
     "acts.json": ['check_acts'],
@@ -2523,6 +2528,8 @@ def main():
     dump("mesh_config.json", under("mesh_config.json", lambda: CMC.fixture()), out)
     import check_public_rooms as CPR
     dump("public_rooms.json", under("public_rooms.json", lambda: CPR.fixture()), out)
+    import check_onion as CRL
+    dump("onion.json", under("onion.json", lambda: CRL.fixture()), out)
     import check_age as CAG
     dump("age.json", under("age.json", lambda: CAG.fixture()), out)
     import check_public_door as CPD
