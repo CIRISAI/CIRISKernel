@@ -64,7 +64,9 @@ fn no_other_code_reads_undefended_without_the_function() {
             let p = e.unwrap().path();
             if p.is_dir() {
                 stack.push(p);
-            } else if p.extension().is_some_and(|x| x == "rs") && std::fs::read_to_string(&p).unwrap().contains("undefended") {
+            } else if p.extension().is_some_and(|x| x == "rs")
+                && std::fs::read_to_string(&p).unwrap().contains("undefended")
+            {
                 named.push(p.file_name().unwrap().to_string_lossy().to_string());
             }
         }
