@@ -116,7 +116,8 @@ pub enum RouteState<I> {
     Wait(I),
 }
 
-/// The route leg: `route` is [`crate::route::in_force`]'s answer; `announced` is the row in force's scope (not `self`).
+/// The route leg: `route` is [`crate::route::in_force`]'s answer; `announced` is the row in force's scope (not `self`). A relay's transit pair and hop key are read from its row at `federation`
+/// alone (CC 3.3.6.2): for a node that is not a seat, `route` is [`crate::route::in_force_at`] at the placement `federation`, and no other placement is read here.
 pub fn route_state<I: Clone>(route: &Answer<I>, announced: bool) -> RouteState<I> {
     match route {
         Answer::Undecided(i) => RouteState::Wait(i.clone()),

@@ -241,28 +241,12 @@ def binds(r, key):
     return key in r["voices"] and r["of"] == key
 
 
-def answer(rows, key=N, key_state="live", pinned=None, past=None, pin_kind="cited"):
-    """The route row in force for `key` over `rows` (module docstring, points 1 to 8). `pinned` is the seat's
-    binding in force, `pin_kind` "cited" (the row the bundle cites: it must be a binding of the key) or "rebind"
-    (a `transport:canonical_rebind` that replaced it: a holders' counted row with no statement by the node, no
-    binding, so it is read as held and not as a binding)."""
-    assert key_state in KEY_STATES, key_state
+def scan(rows, key, past_arg=None, extra=frozenset()):
+    """THE ONE WALK of what replaces what (points 2 to 6, 8, 9): over the binding rows given, each binding's standing, the row the answer waits on, and the bindings left.
+    `extra`: bindings replaced from elsewhere (another placement's `refs.target`, route_place.py). Returns (need, left, status, maybe), `status` from each binding's id to
+    ("gone",), ("expired",), ("replaced",), ("left",), ("maybe", row: an eviction may end it, the row that tells) or ("unknown", row: the past cannot tell)."""
     held = {r["id"]: r for r in rows}
-    if key_state == "revoked" and "revocation_as_lapse" not in MUT:   # MUTATION: a revocation read as a lapse
-        return ("none",)
-    if pinned is not None and "pinned_unread" not in MUT:   # MUTATION pinned_unread: the bundle's row not read
-        p = held.get(pinned)
-        if p is None:
-            return ("undecided", pinned)
-        if pin_kind == "rebind" and "rebind_must_bind" not in MUT:   # MUTATION rebind_must_bind: read as a binding
-            return ("pinned", pinned)
-        if "eviction_beats_pin" in MUT and any(e["kind"] == "evicts" and e["of"] == key and e["concludes"]
-                                               for e in rows):   # MUTATION: an eviction ends a pinned seat
-            return ("none",)
-        return ("pinned", pinned) if binds(p, key) else ("none",)
-    if key_state != "live" and "key_end_unread" not in MUT:  # MUTATION key_end_unread
-        return ("none",)
-    raw = past or past_of(rows)
+    raw = past_arg or past_of(rows)
 
     def past(a, b):
         # a row is never in the past of a row it has in its own: where the walk below `b` meets a row not held, but `a` is known to have `b` in its
@@ -350,17 +334,55 @@ def answer(rows, key=N, key_state="live", pinned=None, past=None, pin_kind="cite
             raise Need(need)
         return False
 
+    status = {}
     for u in bs:
-        if u["id"] in gone or (u["expired"] and "expired_counts" not in MUT):   # MUTATION expired_counts
+        if u["id"] in gone:
+            status[u["id"]] = ("gone",)
+            continue
+        if u["expired"] and "expired_counts" not in MUT:   # MUTATION expired_counts
+            status[u["id"]] = ("expired",)
+            continue
+        if u["id"] in extra:                              # replaced from another placement, by name (`refs.target`)
+            status[u["id"]] = ("replaced",)
             continue
         try:
             if not replaced(u):
                 if u["id"] in maybe:
                     need = need if need is not None else maybe[u["id"]]
+                    status[u["id"]] = ("maybe", maybe[u["id"]])
                 else:
                     left.add(u["id"])
+                    status[u["id"]] = ("left",)
+            else:
+                status[u["id"]] = ("replaced",)
         except Need as e:
             need = need if need is not None else e.id
+            status[u["id"]] = ("unknown", e.id)
+    return need, left, status, maybe
+
+
+def answer(rows, key=N, key_state="live", pinned=None, past=None, pin_kind="cited", extra=frozenset()):
+    """The route row in force for `key` over `rows` (module docstring, points 1 to 8). `pinned` is the seat's
+    binding in force, `pin_kind` "cited" (the row the bundle cites: it must be a binding of the key) or "rebind"
+    (a `transport:canonical_rebind` that replaced it: a holders' counted row with no statement by the node, no
+    binding, so it is read as held and not as a binding)."""
+    assert key_state in KEY_STATES, key_state
+    held = {r["id"]: r for r in rows}
+    if key_state == "revoked" and "revocation_as_lapse" not in MUT:   # MUTATION: a revocation read as a lapse
+        return ("none",)
+    if pinned is not None and "pinned_unread" not in MUT:   # MUTATION pinned_unread: the bundle's row not read
+        p = held.get(pinned)
+        if p is None:
+            return ("undecided", pinned)
+        if pin_kind == "rebind" and "rebind_must_bind" not in MUT:   # MUTATION rebind_must_bind: read as a binding
+            return ("pinned", pinned)
+        if "eviction_beats_pin" in MUT and any(e["kind"] == "evicts" and e["of"] == key and e["concludes"]
+                                               for e in rows):   # MUTATION: an eviction ends a pinned seat
+            return ("none",)
+        return ("pinned", pinned) if binds(p, key) else ("none",)
+    if key_state != "live" and "key_end_unread" not in MUT:  # MUTATION key_end_unread
+        return ("none",)
+    need, left, _, _ = scan(rows, key, past, extra)
     if need is not None:
         return ("undecided", need)
     if len(left) > 1 and "contest_least" not in MUT:        # MUTATION contest_least: the least id is in force

@@ -180,6 +180,8 @@ Sources (all under models/):
     owed      causal_kernel/check_owed.py: which epochs a live key is owed and what a person owes (EDGE_PATH.md B53, E52; OWED.md):
               its case tables, each read in both orders. tests/owed.rs replays it through epoch::grants_owed and owed::owed.
     reader_keys causal_kernel/check_reader_keys.py: which keys are a person's, read for a reader (CC 3.3.6.4; READER_KEYS.md): its cases. tests/key_person.rs replays it through seat::person_keys_for.
+    route_place causal_kernel/route_place.py: which route is in force placement by placement, what a reader dials and what it may try (CC 3.3.6.2): its case table and every world of up to
+              three rows in every held set. tests/route.rs replays it through route::in_force_at, route::candidates and route::may_try.
     route_row causal_kernel/route_row.py: the route row in force for a node key (CC 3.3.6.2, CC 5.3.4): its case
               table, and (route_row_worlds) every history of up to three rows check_route_row.py builds.
               tests/route.rs replays both through route::in_force.
@@ -350,6 +352,7 @@ GROUP_CHECKS = {
     "owed.json": ['check_owed'],
     "token_reasons.json": ['check_token_reasons'],
     "route_row.json": ['check_route_row'],
+    "route_place.json": ['check_route_place'],
     "route_row_worlds.json": ['check_route_row'],
     "amendment_worlds.json": ['check_amendment'],
     "charter.json": ['check_charter'],
@@ -2684,6 +2687,8 @@ def main():
     dump("token_reasons.json", under("token_reasons.json", lambda: TRC.fixture()), out)
     import check_route_row as RRC
     import route_row as RRM
+    import check_route_place as RPC
+    dump("route_place.json", under("route_place.json", lambda: RPC.fixture()), out)
     dump("route_row.json", under("route_row.json", lambda: RRM.fixture()), out)
     dump("route_row_worlds.json", under("route_row_worlds.json", lambda: RRC.worlds_fixture(3)), out)
     import amendment as AMM
