@@ -148,5 +148,5 @@ Each is marked "as built, the text does not say", and is a question for the Cons
 
 ## Checks
 
-`check_owed.py`: 45 cases (31 for grants, 10 for occurrences, 4 for the whole answer), each read with the rows and the keys asked in
+`check_owed.py`: 46 cases (31 for grants, 10 for occurrences, 5 for the whole answer), each read with the rows and the keys asked in
 both orders, and 27 planted breaks, each of which must change a named case.

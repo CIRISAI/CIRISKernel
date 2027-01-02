@@ -2304,6 +2304,60 @@ plant "session: a claim not yet begun holds" src/session.rs '        if now >= u
 plant "session: a superseded claim stays live after its successor begins" src/session.rs '        let ended = concluded.iter().any(|(s, _)| s.supersedes() == Some(r.id()) && now >= s.claimed_at());' '        let ended = false;'
 plant "session: the highest key wins a tie of places" src/session.rs '            Some((p, b)) => (place, r.signer()) < (p, b.signer()),' '            Some((p, b)) => place < p || (place == p && r.signer() > b.signer()),'
 
+# what a person owes, and which key is owed which epoch (tests/owed.rs, owed.json)
+plant "grants owed: a voice that is not seated is any voice" src/epoch.rs 'roster.iter().find(|v| v.voice == voice)' 'roster.iter().find(|_| true)'
+plant "grants owed: a key that is not of the voice is asked" src/epoch.rs 'if !seated.keys.contains(&key) {' 'if false {'
+plant "grants owed: the minter's own key is owed its epochs" src/epoch.rs '        if key == *minter {' '        if false {'
+plant "grants owed: a minter with no epoch key is asked anyway" src/epoch.rs '        if kept.is_empty() {' '        if false {'
+plant "grants owed: an epoch a key holds is granted again" src/epoch.rs 'for m in kept.iter().filter(|m| !reached(m, &key)) {' 'for m in kept.iter() {'
+plant "grants owed: a key whose row waits is owed again" src/epoch.rs '            if waiting(m, &key) {' '            if false {'
+plant "grants owed: a row that concluded nothing reaches its key" src/epoch.rs 'g.recipient() == Some(k) && g.concluded() && !g.waits())' 'g.recipient() == Some(k) && !g.waits())'
+plant "grants owed: a voice holds nothing through the minter's own key" src/epoch.rs '            seated.voice == *minter
+                || seated.keys.contains(minter)
+                || seated.keys.iter()' '            seated.keys.iter()'
+plant "grants owed: a key reached in another voice counts as the voice holding it" src/epoch.rs '|| seated.keys.iter().any(|x| *x != key && reached(m, x))' '|| roster.iter().flat_map(|v| v.keys.iter()).any(|x| *x != key && reached(m, x))'
+plant "grants owed: a new member is granted every earlier epoch" src/epoch.rs 'if holds(m) || (Some(m.epoch) == current && !rotate) {' 'if true {'
+plant "grants owed: the current epoch is owed to nobody but a holder" src/epoch.rs 'if holds(m) || (Some(m.epoch) == current && !rotate) {' 'if holds(m) {'
+plant "grants owed: the current epoch is owed though a rotation is due" src/epoch.rs 'if holds(m) || (Some(m.epoch) == current && !rotate) {' 'if holds(m) || Some(m.epoch) == current {'
+plant "grants owed: a rotation is never due" src/epoch.rs 'let rotate = cur.as_ref().is_some_and(|m| rotation_due(m, &entitled));' 'let rotate = false;'
+plant "grants owed: the current epoch is read from any signer" src/epoch.rs '.filter(|m| m.minter == *minter && m.rows.iter().any(|g| by_minter(*g) || g.signer().is_some_and(entitled)))' '.filter(|m| m.minter == *minter)'
+plant "grants owed: the current epoch is not named" src/epoch.rs 'let current = cur.as_ref().map(|m| m.epoch);' 'let current = None;'
+plant "grants owed: an epoch past the window is granted" src/epoch.rs 'let past = archive == Archive::RotateForward && now.saturating_sub(first) > EPOCH_KEY_RETENTION_MS;' 'let past = false;'
+plant "grants owed: an epoch exactly at the window's end is past it" src/epoch.rs 'now.saturating_sub(first) > EPOCH_KEY_RETENTION_MS' 'now.saturating_sub(first) >= EPOCH_KEY_RETENTION_MS'
+plant "grants owed: the newest epoch ages out" src/epoch.rs '            Some(m.epoch) == current || !past' '            !past'
+plant "grants owed: retain ages epochs out" src/epoch.rs 'archive == Archive::RotateForward && now.saturating_sub(first)' 'now.saturating_sub(first)'
+plant "grants owed: the window counts from the last row of the mint" src/epoch.rs '.min().unwrap_or(i64::MIN);' '.max().unwrap_or(i64::MIN);'
+plant "grants owed: the keys are answered in the order asked" src/epoch.rs '    ask.sort();
+' ''
+plant "grants owed: a key asked twice is answered twice" src/epoch.rs '    ask.dedup();
+' ''
+plant "grants owed: the epochs of an answer descend" src/epoch.rs '                epochs.push(m.epoch);' '                epochs.insert(0, m.epoch);'
+plant "grants owed: a waiting row is not named" src/epoch.rs '.filter(|g| g.waits()).map(|g| g.id().clone())' '.filter(|g| !g.waits()).map(|g| g.id().clone())'
+plant "grants owed: a due rotation is not the reason" src/epoch.rs '} else if rotate && kept.iter().any(' '} else if false && kept.iter().any('
+plant "grants owed: a waiting key is said to hold" src/epoch.rs 'if waited > 0 { Why::Waits } else { Why::Holds }' 'if false { Why::Waits } else { Why::Holds }'
+plant "grants owed: the text's token for a key not of its voice" src/epoch.rs 'Why::KeyNotOfVoice => "key_grant_key_not_of_voice"' 'Why::KeyNotOfVoice => "key_not_of_voice"'
+plant "grants owed: the text's token for a voice not seated" src/epoch.rs 'Why::NotSeat => "key_grant_recipient_not_seat"' 'Why::NotSeat => "recipient_not_seat"'
+plant "owed: a first key with no pair row is owed an occurrence" src/owed.rs '            if d.first && !d.pair_row {' '            if false {'
+plant "owed: a first key with its pair row is owed none" src/owed.rs '            if d.first && !d.pair_row {' '            if d.first {'
+plant "owed: an occurrence held for another contact counts" src/owed.rs 'h.device == d.key && h.contact == *contact' 'h.device == d.key'
+plant "owed: an occurrence held for another device counts" src/owed.rs 'h.device == d.key && h.contact == *contact' 'h.contact == *contact'
+plant "owed: a half-voiced occurrence is owed again" src/owed.rs '            if !mine.is_empty() {' '            if false {'
+plant "owed: the binding cited is the greatest" src/owed.rs 'if p.binding < **b {' 'if p.binding > **b {'
+plant "owed: an occurrence omits the device's own voice" src/owed.rs 'with: if d.first { None } else { Some(d.key.clone()) },' 'with: None,'
+plant "owed: the devices are taken in the order stated" src/owed.rs '    ds.sort_by(|a, b| a.key.cmp(&b.key));
+' ''
+plant "owed: the minters are answered in the order stated" src/owed.rs '    epoch_grants.sort_by(|a, b| (&a.community, &a.minter).cmp(&(&b.community, &b.minter)));
+' ''
+plant "owed: one minter only is asked" src/owed.rs '        .grants
+        .iter()
+        .map(|a| {' '        .grants
+        .iter()
+        .take(1)
+        .map(|a| {'
+plant "owed: one key of a voice only is asked" src/owed.rs 'v.keys.iter().map(|k| (v.voice.clone(), k.clone()))' 'v.keys.iter().take(1).map(|k| (v.voice.clone(), k.clone()))'
+plant "owed: the device list is not carried" src/owed.rs '        device_list: f.device_list.iter().cloned().collect(),' '        device_list: Vec::new(),'
+plant "owed: the occurrences are not carried" src/owed.rs '        occurrences: occurrences_owed(&f.devices, &f.places, &f.held),' '        occurrences: Occurrences { owed: Vec::new(), waits: Vec::new() },'
+
 # 0.6.11: the MLS Commit readings (tests/mls_commit.rs)
 plant "mls commit: a Commit stands without realising a removal concluded in its head's past" src/mls.rs '.map(|at| tree.iter().all(|k| at.contains(k)))' '.map(|_| tree.iter().all(|_| true))'
 plant "mls commit: a held end of a device's key fells the Commits before it" src/mls.rs 'if link_person(c, vc, law, spec, v, d).as_ref() != Some(m)' 'if seat::author_person_at(vc, v, law, spec, d).as_ref() != Some(m)'

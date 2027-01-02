@@ -90,3 +90,4 @@ onion::Exit	vocab		what the exit of a route may hand the store (CC 5.4.6): an an
 onion::Why	name-owed		CC 5.4.6 states in words which node is a relay for a period (owner-bound, announced, with a hop key, not opted out); only `seat_without_hop_key` is a token
 onion::NotNow	name-owed		CC 5.4.6 states in words when a placed relay does not relay now (its owner's device policy, no valid hop key, opted out); no token
 signers::ShapeRefusal	name-owed		CC 3.3.3, CC 2.4.1.2 and CC 3.1.1 state the shape of a location proof, a capacity score and an ownership row in words; only `hard_case:location_proof_resolution_violation` is a token, and hosts serve `edition2_payload_invalid` for the rest today
+epoch::Why	vocab		the reasons a key is owed no epoch: answer states, not refusals (the two the text names, key_grant_recipient_not_seat and key_grant_key_not_of_voice, are its tokens)
