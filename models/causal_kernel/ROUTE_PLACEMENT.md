@@ -37,14 +37,10 @@ The text's own appendix says this was open for the kernel: "The reference kernel
 - **What may be tried** (`may_try`): only where `candidates` is empty and some placement is undecided or contested: the rows there not known to be replaced, under their own name, in the same order, leaving out every row a held eviction may end (a landing that waits, or a past the reader cannot tell). Never "in force".
 - **The host's loop.** "Stop after four, then begin with those not tried" is the host's: it asks `candidates` (and `may_try`) for the whole list and keeps its own count of those tried.
 
-## As built (where the text does not say; marked here and nowhere else)
+## As built (where the text does not say; marked here and nowhere else; point 1 is the text's)
 
-1. **A row that states no `cohort_scope`** is in no placement: `in_force_at`, `candidates` and `may_try` do not read it. `route::in_force` still reads it with the others (the rows on the live mesh may state none). Question for the Constitution below.
+1. A row that states no `cohort_scope` is in no placement: `in_force_at`, `candidates` and `may_try` do not read it. The text says it: "An occurrence that states no `cohort_scope` is placed nowhere, and it waits on a Valid bundle that names it as a seat's binding (CC 2.6.1.11)" (CC 5.4.6). `route::in_force` still reads it with the others (the rows on the live mesh may state none).
 2. **A name not held** at a placement is a row there the reader is owed, so the route there waits for it (R4), except a `refs.target` not held, which may be another placement's and is not waited for.
 3. **A row replaces through rows of the placement only**: a name held at another placement, or a row that is no route row, is not walked through.
 4. **A row held at another placement only settles a wait for it.** The answer at a placement with such a row held is the answer without it, or the answer without it waits on exactly that row.
 5. **The relay's route leg** (`onion`): `onion` reads no route row and no placement; it is given the route answer. The host passes it the answer at `federation` (`in_force_at`), and for a seat the pinned one (R10).
-
-## Asked
-
-"Where a node's occurrence row states no `cohort_scope`, is it read in no placement, or at the placement `self`?"
