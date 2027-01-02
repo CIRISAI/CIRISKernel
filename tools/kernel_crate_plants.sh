@@ -4728,6 +4728,12 @@ plant "name_for: a key on two lists is named by a guess" src/seat.rs '_ => Name:
 plant "name_for: a change held and not concluded is not waited for" src/seat.rs '    if pending {
         return Name::Wait;' '    if false && pending {
         return Name::Wait;'
+# a row asked as an act (tests/act_answer.rs, moderation.json): TAKEDOWN.md T9
+plant "act answer: a row that is no act answers by whether it concluded (act_answer_concluded)" src/seat.rs 'else { return ActAnswer::NotAnAct };' 'else { return if c.concluded(i) { ActAnswer::InForce } else { ActAnswer::NotInForce } };'
+plant "act answer: a takedown notice is no act (act_kind_not_act)" src/seat.rs '        SeatKind::TakedownNotice => Some("takedown"),' '        SeatKind::TakedownNotice => None,'
+plant "act answer: act_in_force of a row that is no act is no longer whether it concluded" src/seat.rs '        ActAnswer::NotAnAct => c.g.idx(act).is_some_and(|i| c.concluded(i)),' '        ActAnswer::NotAnAct => false,'
+plant "act answer: a row that is not held is no act" src/seat.rs '    let Some(i) = c.g.idx(act) else { return ActAnswer::NotInForce };' '    let Some(i) = c.g.idx(act) else { return ActAnswer::NotAnAct };'
+
 if [ "$n" -eq 1 ]; then
   echo "ciris-kernel plants: $caught of $total caught"
 else

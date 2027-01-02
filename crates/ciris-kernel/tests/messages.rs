@@ -3,6 +3,7 @@
 
 mod common;
 
+mod act_answer;
 mod agent_consent;
 mod agent_deputy;
 mod agent_holder;

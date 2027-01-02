@@ -3061,15 +3061,59 @@ fn reviewer_is_author<R: SeatRow, S: CutSpec<R>>(c: &Concluded<'_, R>, law: &Sea
     !who.is_disjoint(&named)
 }
 
-/// Whether act `act` (a quarantine marker, a slashing verdict or a takedown notice; any other row: whether it
-/// concluded) is in force for reader `own` over `c`. A lone act of a community: concluded and not behind the
+/// What [`act_answer`] says of a row (TAKEDOWN.md T9, #251).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ActAnswer {
+    /// A quarantine marker, a slashing verdict or a takedown notice, in force.
+    InForce,
+    /// One of those, not in force; or a row that is not held.
+    NotInForce,
+    /// A held row that is none of the three kinds: a member's plain report, a flag (ask [`content_withhold`] of a content flag, and
+    /// [`crate::moderation::item_state`] for its signer's withdrawal), a post. The function does not read it as an act.
+    NotAnAct,
+}
+
+impl ActAnswer {
+    /// The model's word for the answer.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            ActAnswer::InForce => "in_force",
+            ActAnswer::NotInForce => "not_in_force",
+            ActAnswer::NotAnAct => "not_an_act",
+        }
+    }
+}
+
+/// Whether act `act` is in force for reader `own` over `c`, typed: [`ActAnswer::InForce`] or [`ActAnswer::NotInForce`] for a quarantine
+/// marker, a slashing verdict or a takedown notice, [`ActAnswer::NotAnAct`] for any other held row, and `NotInForce` for a row that is
+/// not held. A lone act of a community: concluded and not behind the
 /// reader's line; in force by the end rule (`removal_in_force` read for its duty: its signer's standing live, or
 /// another duty holder's receipt keeping it); not lifted by the members (a lift counted for the reader, an offer of
 /// scope `act` naming it under `moderation_overturn`); a takedown not reversed by a concluded `reconsideration`
 /// naming it; a quarantine withhold not lifted by a release in force that names it (a withhold outranks a release
 /// whatever their instants); a slashing verdict fires only on a proven ground (`not_proven`: `false`). In an
 /// affiliation the act is the body's, over its officers; with one officer it is decided only by a countersign
-/// naming it, and a concurrent withdrawal by the acting seat leaves nothing decided (rule 4).
+/// naming it, and a concurrent withdrawal by the acting seat leaves nothing decided (rule 4). A quarantine marker is
+/// not ended by its author's plain withdrawal (TAKEDOWN.md T9). The one reading: [`act_in_force`] is this answer.
+pub fn act_answer<R: SeatRow, S: CutSpec<R>>(
+    c: &Concluded<'_, R>,
+    law: &SeatLaw,
+    spec: &S,
+    act: &R::Id,
+    own: Option<&R::Key>,
+) -> ActAnswer {
+    let Some(i) = c.g.idx(act) else { return ActAnswer::NotInForce };
+    let Some(duty) = lone_act_duty(c.g.row(i).seat_kind()) else { return ActAnswer::NotAnAct };
+    if lone_act_in_force(c, law, spec, act, own, duty) {
+        ActAnswer::InForce
+    } else {
+        ActAnswer::NotInForce
+    }
+}
+
+/// Whether act `act` is in force for reader `own` over `c`: [`act_answer`] read as a yes for a quarantine marker, a slashing verdict and a
+/// takedown notice. **Any other row: whether it concluded**, which is "concluded" and not "in force": ask [`act_answer`], which says
+/// [`ActAnswer::NotAnAct`] for it, before anything that cannot be undone. The answers are those of 0.22.0.
 pub fn act_in_force<R: SeatRow, S: CutSpec<R>>(
     c: &Concluded<'_, R>,
     law: &SeatLaw,
@@ -3077,12 +3121,11 @@ pub fn act_in_force<R: SeatRow, S: CutSpec<R>>(
     act: &R::Id,
     own: Option<&R::Key>,
 ) -> bool {
-    let Some(i) = c.g.idx(act) else { return false };
-    if !c.concluded(i) {
-        return false;
+    match act_answer(c, law, spec, act, own) {
+        ActAnswer::InForce => true,
+        ActAnswer::NotInForce => false,
+        ActAnswer::NotAnAct => c.g.idx(act).is_some_and(|i| c.concluded(i)),
     }
-    let Some(duty) = lone_act_duty(c.g.row(i).seat_kind()) else { return true };
-    lone_act_in_force(c, law, spec, act, own, duty)
 }
 
 /// [`act_in_force`] for a lone act read under the duty `duty`, whatever the row's kind: the end rule (E1 to E8), the members' lift, and

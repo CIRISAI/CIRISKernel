@@ -5507,6 +5507,19 @@ def act_in_force(S, act, own=None, duty=None):
     return True
 
 
+def act_answer(S, act, own=None):
+    """The typed answer over the arguments of `act_in_force` (TAKEDOWN.md T9): "in_force" or "not_in_force" for a quarantine marker, a slashing verdict or a takedown
+    notice; "not_an_act" for any other held row (ask `content_withhold` of a flag); "not_in_force" for a row that is not held. `act_in_force` is this answer for the three
+    kinds, and for any other kind whether the row concluded. MUTATIONS act_answer_concluded (a row that is no act answers by whether it concluded), act_kind_not_act (a
+    takedown notice is no act)."""
+    r = S.by.get(act)
+    if r is None: return "not_in_force"
+    if family(r) not in LONE_ACTS or ("act_kind_not_act" in MUT and family(r) == "takedown_notice"):
+        if "act_answer_concluded" in MUT: return "in_force" if S.C.get(act) else "not_in_force"
+        return "not_an_act"
+    return "in_force" if act_in_force(S, act, own) else "not_in_force"
+
+
 def content_withhold(S, flag, own=None):
     """What a `content_class:{class}` flag row is to its item (CC 4.5.13, "A moderator's withhold"): "no" (not a withhold: no head, or its
     signer holds no `moderate` at the head it names, a person from any live device: the member's flag is the proposal; not concluded),

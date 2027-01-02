@@ -58,6 +58,16 @@ Models: `seat.py` (`reconsideration_rule`, `reviewer_is_author`, `recusal_rows`,
    and no objection row names the report or its reporter" and "A removal from the roster, apart from an agent's key, was never a moderator's act and has its own door"
    are no lone act of a duty holder that the kernel holds: a host presents no objection to them, and no case reads them. Plants `in_force_lift_unread`, `lift_reaches_all`
    (`check_act_in_force.py`).
+9. **T9 A row that is no act (#251).** `seat.act_in_force` is read for three kinds of row: a quarantine marker, a slashing verdict and a takedown notice. `seat.act_answer`
+   is the typed answer over the same arguments: `in_force`, `not_in_force`, or `not_an_act` for every other held row (a member's plain report, a flag by a key that is in no
+   room, a content withhold: a flag row is no lone act until its signer is read to hold `moderate`, and that is `content_withhold`'s question, with the signer's own withdrawal
+   read by `moderation.item_state`). A row that is not held is `not_in_force`. `act_in_force` keeps its answers: for the three kinds it is `act_answer == in_force`; for any
+   other kind it is whether the row concluded, which is "concluded" and not "in force" (derived from the code of 0.22.0; no sentence of the text asked for it). Plants
+   `act_answer_concluded`, `act_kind_not_act` (`check_act_in_force.py`).
+   **What ends a quarantine marker.** The text: "a withhold outranks a release whatever their instants, holding until a release names the withhold it lifts". The model ends a
+   marker by a release that names it and is in force, by the end of its signer's `slash` seat (the end rule), and by the members' lift. The model does NOT end it by its author's
+   plain withdrawal of the marker: a `withdraw` row by the author naming it leaves it in force. No sentence of this page says a withdrawal ends a marker; a host that treats one as
+   ending it goes beyond the model (a finding, reported and not changed).
 
 ## Asked
 - **"Reported" and a private report (#189).** CC 4.5.13, "Two acts, not one": "A **report filed privately with the duty holder** (a named moderator) opens no window and

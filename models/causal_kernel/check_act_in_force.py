@@ -46,6 +46,29 @@ CASES = [
 TAKEN = [(n, rows, "c1", lift, want) for n, rows, act, lift, want in CASES if act == "td"]
 PLANTS = ("in_force_lift_unread", "lift_reaches_all")
 
+# ---- the typed answer (TAKEDOWN.md T9, #251): (name, rows, row asked, answer, what `act_in_force` says)
+import seat as ST  # noqa: E402
+FLAG = lambda i, signer, cls="spam": ST.R(i, "content_class:" + cls, signer, ("g", "c1"), obj=LA.OBJ, head=("g",), of="c1")
+FWD = M.flag_withdraw("fw", "p1", "f1")
+QWD = ST.R("wd", "withdraw", "p1", ("qw",), target="qw")     # the author's plain withdrawal of its marker
+IN, OUT, NOT = "in_force", "not_in_force", "not_an_act"
+ANSWERS = [
+    ("Persist 1: a member's plain report is no act", LA.W + [FLAG("f1", "p3")], "f1", NOT, True),
+    ("Persist 2: a flag by a key that is in no room is no act", LA.W + [FLAG("f1", "zz")], "f1", NOT, True),
+    ("Persist 3: a withhold its author took back by a withdrawal is no act here (ask content_withhold)", LA.W + [FLAG("f1", "p1"), FWD], "f1", NOT, True),
+    ("Persist 3: the withdrawal row itself is no act", LA.W + [FLAG("f1", "p1"), FWD], "fw", NOT, True),
+    ("Persist 4: a quarantine marker its author withdrew is in force (the model: a withdrawal does not end it)", LA.W + [LA.QW, QWD], "qw", IN, True),
+    ("a row that is not held is not in force", LA.W, "zz", OUT, False),
+    ("a post is no act", LA.W, "c1", NOT, True),
+    ("a takedown notice in force", LA.W + [TD()], "td", IN, True),
+    ("a takedown notice out of force (its signer laid the duty down)", LA.W + [TD(), LA.LAY], "td", OUT, False),
+    ("a quarantine marker in force", LA.W + [LA.QW], "qw", IN, True),
+    ("a quarantine marker lifted by a release in force that names it", LA.W + [LA.QW, LA.QR], "qw", OUT, False),
+    ("a slashing verdict on a proven ground in force", LA.W + [LA.SP], "sp", IN, True),
+    ("a slashing verdict that is not proven fires nothing", LA.W + [LA.SN], "sn", OUT, False),
+]
+PLANTS = PLANTS + ("act_answer_concluded", "act_kind_not_act")
+
 
 def read(rows, act, lift):
     S = CK.concluded(CK.kept(list(rows)), LA.RULE)
@@ -57,11 +80,24 @@ def taken(rows, row, lift):
     return WD.taken_down(S, row, None, {"td": lift} if lift is not None else None) == ["td"]
 
 
+def asked(rows, row):
+    S = CK.concluded(CK.kept(list(rows)), LA.RULE)
+    return ST.act_answer(S, row), ST.act_in_force(S, row)
+
+
 def misses(plant=None):
     hit = []
-    if plant:
+    if plant in ("act_answer_concluded", "act_kind_not_act"):
+        ST.MUT.add(plant)
+    elif plant:
         M.MUT.add(plant)
     try:
+        for n, rows, row, want, forced in ANSWERS:
+            for order in (lambda r: r, lambda r: r[::-1]):
+                got = asked(order(rows), row)
+                if got != (want, forced):
+                    hit.append("answer: %s: got %s" % (n, got))
+                    break
         for n, rows, act, lift, want in CASES:
             for order in (lambda r: r, lambda r: r[::-1]):
                 if read(order(rows), act, lift) != want:
@@ -72,6 +108,7 @@ def misses(plant=None):
                 hit.append("taken_down: %s: got %s" % (n, taken(rows, row, lift)))
     finally:
         M.MUT.discard(plant)
+        ST.MUT.discard(plant)
     return hit
 
 
@@ -86,7 +123,7 @@ def main():
             problems.append("plant %s not caught" % p)
     for p in problems:
         print(p)
-    print("RESULT: %s: %d cases, %d of %d planted breaks caught" % ("ok" if not problems else "%d problems" % len(problems), len(CASES) + len(TAKEN), caught, len(PLANTS)))
+    print("RESULT: %s: %d cases, %d of %d planted breaks caught" % ("ok" if not problems else "%d problems" % len(problems), len(CASES) + len(TAKEN) + len(ANSWERS), caught, len(PLANTS)))
     return 1 if problems else 0
 
 
@@ -102,6 +139,17 @@ def fixture(with_refs):
             case["lift"] = {"members": sorted(members), "author": author, "objections": [[b, h, False] for b, h in objs], "act_held": held, "secs": secs, "now": now}
         out.append(case)
     return {"cases": out}
+
+
+def answer_fixture(with_refs):
+    """The typed answers for the crate: each case's rows, the row asked, the answer and what `act_in_force` says of it."""
+    out = []
+    for n, rows, row, want, forced in ANSWERS:
+        refs = {}
+        S = CK.concluded(CK.kept(list(rows)), LA.RULE)
+        out.append({"name": n, "rows": with_refs(rows, refs), "refs": refs, "concluded": sorted(r["id"] for r in rows if S.C.get(r["id"])), "row": row,
+                    "want": want, "in_force": forced})
+    return out
 
 
 if __name__ == "__main__":

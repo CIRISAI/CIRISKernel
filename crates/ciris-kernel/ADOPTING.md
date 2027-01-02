@@ -2130,7 +2130,7 @@ key's kind is asked of the row that gives the key its place (`KEY_KIND.md` 4), w
   good seem to reach the record.
 
 - **Whether a device is a person's** is `seat::person_keys`, never whether one row that names it concluded or was delivered.
-- **Before anything that can't be undone** ask `seat::act_in_force` or `seat::author_person_at`: concluded is not in force.
+- **Before anything that can't be undone** ask `seat::act_answer` (`ActAnswer::InForce`, `NotInForce`, or `NotAnAct` for a row that is no quarantine marker, slashing verdict or takedown notice: ask `seat::content_withhold` of a content flag) or `seat::author_person_at`: concluded is not in force. `seat::act_in_force` keeps its answers; for a row that is no act it says whether the row concluded, not whether it is in force. A quarantine marker is not ended by its author's plain withdrawal (TAKEDOWN.md T9).
 - **Writing a change of a list**: `seat::next_change_names` gives the heads and the cited rows; name all of them. Give it the key
   that writes the row (`own`), above all for a removal.
 - **The window tables of a list**: `window::spec_from_policy` needs the `seat` the list counts (`self` over a person's list, `key` over a

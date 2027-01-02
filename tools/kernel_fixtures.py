@@ -2245,6 +2245,7 @@ def moderation_cases():
     import check_act_in_force as AIF
     assert not AIF.misses()
     out["in_force"] = AIF.fixture(with_refs)["cases"]
+    out["act_answers"] = AIF.answer_fixture(with_refs)
     return out
 
 
