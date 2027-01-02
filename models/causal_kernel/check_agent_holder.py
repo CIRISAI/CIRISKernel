@@ -121,15 +121,15 @@ for R in rooms():
         c("the seat states its own end, the held row and its landing in the act's past: the seat has ended",
           B + [R.sag, ST.offer("cs", R.signers[0], "AG", "slash", OBJ, "self", ("sag",) + NM, cosigners=("AG", "o9"), expires_at=100),
                ST.send_held("eh", R.second, "cs", 100, names=("cs",)), ST.send_land("el", R.second, "eh", 101, names=("eh",)), R.act(names=("cs", "el"))],
-          NO + [("stands", "AG", "slash", F)], "4", skip_c=True)
+          NO + [("stands", "AG", "slash", F)], "4")
         c("the landing concurrent with the act: until the landing the seat stands",
           B + [R.sag, ST.offer("cs", R.signers[0], "AG", "slash", OBJ, "self", ("sag",) + NM, cosigners=("AG", "o9"), expires_at=100),
                ST.send_held("eh", R.second, "cs", 100, names=("cs",)), ST.send_land("el", R.second, "eh", 101, names=("eh",)), R.act()], [("c", "a", T)], "4")
-        c("for comparison, a PERSON holds a conferred seat that states its end, the held row and its landing in the act's past: its act counts for nothing (the crate still concludes the act and reads the seat as ended: ASKED 2)",
+        c("for comparison, a PERSON holds a conferred seat that states its end, the held row and its landing in the act's past: its act counts for nothing",
           R.base + [ST.offer("cs", R.signers[0], R.signers[2], "slash", OBJ, "self", ("g",), cosigners=(R.signers[2],), expires_at=100),
                     ST.send_held("eh", R.second, "cs", 100, names=("cs",)), ST.send_land("el", R.second, "eh", 101, names=("eh",)),
                     act("quarantine:withhold", "a", signer=R.signers[2], edge_id=None, head=("cs",), names=("cs", "el"), target=R.target)],
-          NO + [("stands", R.signers[2], "slash", F)], "4", skip_c=True)
+          NO + [("stands", R.signers[2], "slash", F)], "4")
         # the acts, each by the agent as holder
         c("a takedown notice under a conferred `takedown` seat: counts, in force, the content is taken down",
           B + [R.sag, R.lone(scope="takedown"), act("takedown_notice:dmca512", "a", signer="AG", edge_id=None, head=("cs",), names=("cs", "c1") + AGN + ("So9",), of="c1")], OK + [("down", T)], "2")
@@ -150,7 +150,8 @@ D.CASES_HOLDER = CASES
 PLANTS = [(p, r) for p, r in (
     ("agent_duty_owner_unread", "an agent holds a duty by its owner's signature"), ("owner_acceptance_unread", "the owner may sign the agent's acceptance"),
     ("duty_no_member", "a duty seat needs the roster seat (the agent seat)"), ("agent_owner_end_unread", "the binding's end ends the duty seat"),
-    ("lone_any", "a lone conferral needs the lone holder"), ("agent_by_seat_only", "an agent is known by its seat"))]
+    ("lone_any", "a lone conferral needs the lone holder"), ("agent_by_seat_only", "an agent is known by its seat"),
+    ("windows_beside_unread", "a seat's stated end that landed in the act's own past is read, whatever head the act names"))]
 
 
 def main():

@@ -15,7 +15,7 @@ use ciris_kernel::seat::{self, seat_rule, Obj, SeatLaw, Seats};
 use ciris_kernel::window::{self, WindowSpec};
 use ciris_kernel::withdraws;
 use common::*;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 fn node(n: &J) -> JoinerNode {
     JoinerNode {
@@ -148,9 +148,9 @@ pub fn replay(file: &str, what: &str) {
                         cmp(got == want.b(), format!("{} on the roster: crate {got}", a[1].s()));
                     }
                     "locked" => {
-                        // no person holds a duty (an agent's key holds none as a person: `seat.no_duty_holder`)
-                        let agents = q.holders("agent", &room, None);
-                        let got = q.holders("duty", &room, None).iter().all(|k| agents.contains(k));
+                        // the kernel's own answer (`seat.py` `room_locked`: no person holds a duty, and an agent's key holds none as a
+                        // person), asked as a host asks it: nothing is worked out here from the holders
+                        let got = seat::room_locked_in(&c, &law, &spec, &room, &BTreeSet::new());
                         cmp(got == want.b(), format!("the room is locked: crate {got}"));
                     }
                     k => panic!("an ask {k}"),

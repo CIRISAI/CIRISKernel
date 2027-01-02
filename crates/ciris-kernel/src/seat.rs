@@ -13179,10 +13179,14 @@ fn members_at_all<R: SeatRow, S: CutSpec<R>>(
     // a row names. The reference is `seat._with_first_records`
     let first_record =
         |q: usize| !void.contains(g.row(q).id()) && hm.get(g.row(q).id()).and_then(|h| g.idx(h)).is_some_and(at);
+    // the window rows of the row's own past that the heads' pasts lack are read with them (`seat.py` `_windows_beside`): an election's
+    // acceptance counts only where the landing that closes its ballot window is held, and the end a seat's own row states closes by a held
+    // row and its landing, an end as a holder's withdrawal is: read in every row that has it in its past, whatever head that row names
+    // (CC 4.5.13; [`seat_end_closed`]). Without them a holder whose seat's stated end had landed in its act's own past still acted
     let read = |q: usize| {
         at(q)
             || first_record(q)
-            || g.row(q).seat_kind() == SeatKind::Withdraw
+            || matches!(g.row(q).seat_kind(), SeatKind::Withdraw | SeatKind::WindowHeld | SeatKind::WindowLanded)
             || acc.contains(g.row(q).id())
             || ans.contains(g.row(q).id())
     };

@@ -640,11 +640,11 @@ def fixture(with_refs, cases=None, source="models/causal_kernel/check_agent_depu
             ST.JOINER_NODES.append(None if facts is None else host_of(facts))
             try:
                 S = FX.world(rows)
-                c = {} if kw.get("skip_c") else {r["id"]: bool(S.C.get(r["id"])) for r in rows}
+                c = {r["id"]: bool(S.C.get(r["id"])) for r in rows}
             finally:
                 ST.JOINER_NODES.pop()
         out.append({"id": cid, "name": name, "rule": rule, "rows": with_refs(rows, refs), "refs": refs, "nodes": nodes, "c": c,
-                    "asks": [list(a[:-1]) + [g] for a, g in zip(asks, got) if a[0] not in CREATE_ONLY and not (kw.get("skip_c") and a[0] == "c")]})
+                    "asks": [list(a[:-1]) + [g] for a, g in zip(asks, got) if a[0] not in CREATE_ONLY]})
     return {"source": source, "cases": out}
 
 
