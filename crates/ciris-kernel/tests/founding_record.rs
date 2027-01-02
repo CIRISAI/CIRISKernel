@@ -7,7 +7,7 @@
 //! genesis head as the first record (0.8.1); no `registered` offer is needed for a key's
 //! seat-lane revocation to read.
 
-mod common;
+use crate::common;
 use ciris_kernel::cut::CutSpec;
 use ciris_kernel::key_end::{conclude_rule_with_seat, KeyReading, KeyView};
 use ciris_kernel::layers::{conclude, kept, Concluded, Past};

@@ -3,7 +3,7 @@
 //! `location.json`). Every case's rows are concluded by the accept-all rule, each read as listed and reversed. A cell is
 //! written in the fixture as hex (an index can have bit 63 set).
 
-mod common;
+use crate::common;
 use ciris_kernel::layers::{conclude, kept};
 use ciris_kernel::location::{admits_member, h3, in_force, rooms_containing, GeographicRoom, LocationRow};
 use common::*;

@@ -4,7 +4,7 @@
 //! a row or a cited row not held waits) and `may_act` for a key at a roster head. Every case is read in the fixture's row orders: the
 //! answer is the same in each.
 
-mod common;
+use crate::common;
 use ciris_kernel::agent_consent::{
     acts_under, may_act, ActsUnder, AgentConsentRow, Exemption, Fact, GrantPlace, MayAct, Missing, NoConsent, NotBound,
     Verb,

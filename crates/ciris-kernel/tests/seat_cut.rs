@@ -4,7 +4,7 @@
 //! is a voice of which cut. Rows the reference builds for its own checks only, with slots no wire row carries, are
 //! listed apart (MODEL_ONLY) and must be every row where the two differ.
 
-mod common;
+use crate::common;
 use ciris_kernel::cut::CutSpec;
 use ciris_kernel::seat::{Obj, SeatCut, SeatSay, SeatSlot};
 use common::*;

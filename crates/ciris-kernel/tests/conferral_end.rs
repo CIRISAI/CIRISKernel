@@ -3,7 +3,7 @@
 //! rule, with the rows listed in each arrival order the fixture gives and in reverse; then what a past that
 //! cannot tell does, and two ends.
 
-mod common;
+use crate::common;
 use ciris_kernel::conferral::{answers, Answer, ConferralRow, Kind, Refused, Role, Standing, Who, DEPUTY_DEPTH};
 use common::*;
 use std::collections::{BTreeMap, BTreeSet};

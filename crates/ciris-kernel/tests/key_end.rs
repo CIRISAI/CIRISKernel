@@ -1,7 +1,7 @@
 //! Differential: a key's own end, against every world `models/causal_kernel/check_key_end.py` generates, at
 //! every instant it reads (fixture `key_end.json`).
 
-mod common;
+use crate::common;
 use ciris_kernel::derived;
 use ciris_kernel::key_end::{
     bytes_retained, conclude_rule, counts, ended, first_key, live, retained, successor, well_formed, EndRule,

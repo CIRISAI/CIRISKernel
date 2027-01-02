@@ -3,7 +3,7 @@
 //! key) over one causal order of the seat and key lanes, and the voices and conclusion of the counted row `x` with
 //! the key view or, for the documented default, without it.
 
-mod common;
+use crate::common;
 use ciris_kernel::cut::CutSpec;
 use ciris_kernel::key_end::{conclude_rule_with_seat, counts_by, counts_for, successor, KeyReading, KeyView};
 use ciris_kernel::layers::{conclude, kept, Concluded, Past};

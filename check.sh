@@ -30,7 +30,7 @@ case "${1:-}" in
   *) echo "usage: ./check.sh [--list | --plan]   (CHECK_SHARD=<name> runs only that shard)"; exit 2 ;;
 esac
 shard="${CHECK_SHARD:-}"
-shard_names="key_person seat_table heads models_a models_b models_c"
+shard_names="key_person seat_table heads models_a models_b models_c worlds"
 if [ -n "$shard" ]; then
   case " $shard_names " in *" $shard "*) ;; *) echo "CHECK_SHARD=$shard: want one of: $shard_names"; exit 2 ;; esac
 fi
@@ -101,23 +101,31 @@ shard_set heads \
 shard_set models_a \
   tla rchange keyview key_end trustrows election roomkey selfline winrows lean elnow devlinks two fold \
   epoch root keeps polspec cosignend rkvec tassent rootdescent targets retain nextnames keyplane \
-  m_admission m_blind m_blob m_claims m_commit m_config m_consent_state m_copy m_erasure
+  m_admission m_blind m_blob m_claims m_commit m_config m_consent_state m_copy m_erasure \
+  meshconfig publicrooms publicdoor agebands
+# (0.20.0 adds meshconfig, publicrooms and agebands here; agebands took about 4 min on the build box, the others are short.)
 # models_b: the old steps took 2637 s on the runner (44 min); the 8 m_* steps are new: on the build box they took 38 s
 # (family_lone_admit), 32 s (key_grant) and under 8 s each for the rest; not yet timed on the runner.
+# (0.20.0 adds the duty seats' five and the takedown's two here, all short.)
 shard_set models_b \
   agent refpeer inforce roomkeys actsperson quarantine rootseed check elrows dutyseat nodeclaims rosters \
   acts reports namedrows route lockshort charter key_kind fork winperson devlist manifrows deleg recall \
   manifends claims m_family_lone_admit m_half_binding m_kept m_key_grant m_location m_mls m_moderation \
-  m_owner_lane
+  m_owner_lane seatend lockwin countvoice deputyact stepdown takedownreach actinforce
 # models_c: the old steps took 2636 s on the runner (44 min), in many short steps; the 8 m_* steps are new: on the build
 # box each took under 6 s. The whole shard took 31 minutes with 0.18.0. 0.19.0 adds four: keyinroom (3 min on the build box),
 # worlds (6 min: every room of up to three events) and two short ones.
 shard_set models_c \
   agcons refgath content onechat call_groups signpres agentseat resign consent rmerge elclose rmaud cut \
   accord_halt ties manifest audience rootplace loneacts presenter readeralike contactend lonesil amend \
-  readmit lockwld verifyjoin time ranked purge pollcount parents locktab lockcls famtable diverge \
-  conferral authdev m_planes m_recall_union m_regime m_revision m_revoke_all m_signers m_study \
-  m_withdraws keyinroom onereading shapes worlds planted
+  readmit lockwld verifyjoin time ranked purge pollcount parents locktab lockcls famtable diverge conferral \
+  authdev m_planes m_recall_union m_regime m_revision m_revoke_all m_signers m_study m_withdraws onereading \
+  shapes planted kvectors
+# worlds: the two longest steps of what was models_c, apart since the run of 2027-01-02 on the runner, where models_c was cut at its
+# 120 minutes with 38 of its 52 steps passed and none failed: check_worlds took 2372 s there and check_key_in_room 1467 s (64 minutes
+# together); the 36 others that ran took 3339 s (56 minutes), and 14 had not finished.
+shard_set worlds \
+  keyinroom worlds
 
 skipped=0
 declare -A SEEN
@@ -210,6 +218,17 @@ step "check_lock_shortcut (the lock's shortcut, read both ways)" lockshort pytho
 step "check_election_rows (the author's model)" elrows  python3 -I models/causal_kernel/check_election_rows.py
 step "check_lock_table (a family's lock)"  locktab   python3 -I models/causal_kernel/check_lock_table.py
 step "check_lock_classes (the seat model's classes)" lockcls python3 -I models/causal_kernel/check_lock_classes.py
+step "check_seat_end (the end a duty seat's own row states)" seatend python3 -I models/causal_kernel/check_seat_end.py
+step "check_takedown_reach (what a takedown notice reaches, and the table of bases)" takedownreach python3 -I models/causal_kernel/check_takedown_reach.py
+step "check_act_in_force (whether a duty holder's act is in force)" actinforce python3 -I models/causal_kernel/check_act_in_force.py
+step "check_mesh_config (a setting of the mesh, and who may set it)" meshconfig python3 -I models/causal_kernel/check_mesh_config.py
+step "check_public_rooms (a public room: who reads, who is seated, who serves)" publicrooms python3 -I models/causal_kernel/check_public_rooms.py
+step "check_public_door (the seat rule asks public rooms: the joiner at the door, what a record declares)" publicdoor python3 -I models/causal_kernel/check_public_door.py
+step "check_age (the age band and what reads it)" agebands python3 -I models/causal_kernel/check_age.py
+step "check_lock_windows (any other window of a locked room)" lockwin python3 -I models/causal_kernel/check_lock_windows.py
+step "check_counted_voice (a met count is final against its members)" countvoice python3 -I models/causal_kernel/check_counted_voice.py
+step "check_deputy_act (a deputy's act counts under its seat)" deputyact python3 -I models/causal_kernel/check_deputy_act.py
+step "check_stepdown (a second guardian steps down)" stepdown python3 -I models/causal_kernel/check_stepdown.py
 step "check_lock_worlds (ordinary rosters, locked)" lockwld python3 -I models/causal_kernel/check_lock_worlds.py
 step "poll_count (the count of a choice)"  pollcount python3 -I models/causal_kernel/poll_count.py
 step "check_acts (act to policy)"        acts      python3 -I models/causal_kernel/check_acts.py
@@ -271,6 +290,7 @@ step "key_plane_model (writer's keys)"    keyplane  python3 -I models/key_plane/
 step "divergence list (counts)"           diverge   python3 -I tools/divergence_counts.py
 step "plants name text that is there"   targets   python3 -I tools/kernel_plants_targets.py
 step "every break is planted (source)"  planted   python3 -I tools/breaks_planted.py
+step "kernel_vectors (the neutral cases, #224)" kvectors python3 -I tools/kernel_vectors.py --check
 # the three tables about this repository (data/README.md): each is held to the pages and the code it was read from
 step "claims table (data/claims.tsv)"     claims    python3 -I tools/claims_table.py --check
 step "ties table (data/ties.tsv)"         ties      python3 -I tools/ties_table.py --check

@@ -5,7 +5,7 @@
 //! reads each gate is owed, and the crate may read more through `audience::place`.
 #![allow(clippy::type_complexity)]
 
-mod common;
+use crate::common;
 use ciris_kernel::audience::{AudienceRow, Joins, PersonsOf};
 use ciris_kernel::copy::{
     between, owner_confers_reads, route, withdrawn_by, Gone, LinkFacts, Party, Readings, Reason, Route, Sending,

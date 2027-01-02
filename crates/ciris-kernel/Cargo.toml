@@ -1,6 +1,6 @@
 [package]
 name = "ciris-kernel"
-version = "0.19.1"
+version = "0.20.0"
 edition = "2021"
 rust-version = "1.89"
 description = "The CIRIS causal kernel as pure functions over an abstract row graph (no I/O, no clock, no crypto)"
@@ -9,7 +9,36 @@ repository = "https://github.com/CIRISAI/CIRISKernel"
 readme = "README.md"
 include = ["src/**", "Cargo.toml", "README.md", "ADOPTING.md", "FORMAL_GAPS.md", "DIFFERENCES.md", "HELD.md", "LICENSE"]
 publish = false
+autotests = false
 
 [dependencies]
 
 [dev-dependencies]
+
+# The test programs, by subject. The crate is generic over the host's rows, so every program compiles all it uses of it again for the same test row: 110 of them
+# took 26 minutes to build on a runner (0.18.0). A new file of tests is a `mod` of one of these. Not one program for all: that takes more than 5 GB to compile.
+
+[[test]]
+name = "rooms"
+path = "tests/rooms.rs"
+
+[[test]]
+name = "persons"
+path = "tests/persons.rs"
+
+[[test]]
+name = "votes"
+path = "tests/votes.rs"
+
+[[test]]
+name = "messages"
+path = "tests/messages.rs"
+
+[[test]]
+name = "base"
+path = "tests/base.rs"
+
+# alone: it counts allocations, and a global allocator is a program's
+[[test]]
+name = "mls_commit"
+path = "tests/mls_commit.rs"

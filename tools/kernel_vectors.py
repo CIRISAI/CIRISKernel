@@ -2050,6 +2050,12 @@ def ps_forward(rows):
                  "founded_at": ms(at), "nonce": NONCE,
                  "consensus_protocol": r.get("consensus_protocol", ST.DEFAULT_PROTOCOL), "asserted_at": ms(at),
                  "cohort_scope": "community", "community_id": {"$group": gname}, "mls": dict(MLS_V0)}
+            # a world's founding record that states no `duty_holders` is the older presentation, which has no wire form:
+            # a record several persons sign names who holds `moderate` (CC 4.5.4, founding_duty_holders_unnamed). It is
+            # written naming every signer, so that it stands as the world's own row does (#224)
+            dh = dict(r.get("duty_holders") or ()) or ({"moderate": tuple(sorted(voices))} if len(voices) > 1 else {})
+            if dh:
+                p["duty_holders"] = {d: iset(ks) for d, ks in sorted(dh.items())}
             w = {"row_type": "scores", "family": "group:roster", "sub": {"$group": gname}, "authorship": "counted",
                  "payload": p}
             if names:
@@ -2371,7 +2377,9 @@ def vr_forward(rows):
                 "payload": {"group_kind": "community", "group": {"$group": ROOM}, "name": ROOM, "version": 1,
                             "members": {"$set": [{"key": ident(v), "joined_at": ms(0)} for v in members]},
                             "founded_at": ms(0), "nonce": ROOM_NONCE, "consensus_protocol": ST.DEFAULT_PROTOCOL,
-                            "membership": "private", "asserted_at": ms(0), "mls": dict(MLS_V0)},
+                            "membership": "private", "asserted_at": ms(0), "mls": dict(MLS_V0),
+                            # (a record several founders sign names who holds `moderate`: the older presentation has no wire form, #224)
+                            **({"duty_holders": {"moderate": iset([k for v in founders for k in [v]])}} if len(founders) > 1 else {})},
                 "refs": {"also": {"voice": [ref(head[founders[0]])], "cites": refset(record[v] for v in founders)}}},
          founders)
     # 3. the voice rosters' changes and the row asked at, in the world's order

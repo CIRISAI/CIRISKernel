@@ -4,7 +4,7 @@
 //! under [`seat_rule`], the keys the room holds afterwards ([`Seats::holders`]), the door's answer for each acceptance
 //! ([`widening_enabled`], the text's tokens), and the reference by id to two first key records ([`group_of`]).
 
-mod common;
+use crate::common;
 use ciris_kernel::layers::{conclude, kept};
 use ciris_kernel::seat::{
     group_of, live_owner, live_owner_in, live_owner_in_unstated, nodes_of, proposal_state, seat_rule, widening_enabled,

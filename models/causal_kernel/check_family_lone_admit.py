@@ -360,6 +360,7 @@ def part1():
 PLANTS = [
     ("objection_majority", "1 one objection of several is not enough"),
     ("window_default_short", "2 no window: a landing at once seats"),
+    ("lone_landing_unread", "2 a landing that stands seats nobody"),
     ("acceptance_unread", "3 no acceptance needed"),
     ("proposer_end_unread", "4 the proposer's seat ended before the landing and it still seats"),
     ("any_member_opens", "5 any member opens it under founder_only"),

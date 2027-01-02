@@ -307,6 +307,17 @@ fn target_only_assents<'r, R: WindowRow + 'r, S: CutSpec<R>>(
         || (law.acts.is_some() && bound_family(law, get, o).is_some_and(|f| spec.target_assents(f)))
 }
 
+/// Whether opener `o` opens one of the four windows the lock stops (CC 4.5.13; the Constitution session's answers of 2027-01-01 on CIRISConstitution#338,
+/// answer 5): `default_content`, `default_standing`, `default_irreversible` and `community_invite`, by the window's name (before any `@`), or, where the law
+/// binds acts, by the policy row the acts table binds the opener to. The others go on in a locked room: the members' fallback on a report, the members'
+/// check on a holder's act (answer 4). `seat.py` `window_class`.
+fn stopped_window<'r, R: WindowRow + 'r>(o: &'r R, get: &dyn Fn(&R::Id) -> Option<&'r R>, law: &'r SeatLaw) -> bool {
+    const STOPPED: [&str; 4] = ["default_content", "default_standing", "default_irreversible", "community_invite"];
+    let named = |n: &str| STOPPED.contains(&n.split('@').next().unwrap_or(""));
+    o.window().is_some_and(|n| named(n.as_ref()))
+        || (law.acts.is_some() && bound_family(law, get, o).is_some_and(named))
+}
+
 /// An opener's table: where the law binds acts and the caller gives the families, the family the acts table binds it
 /// to ([`bound_family`]); otherwise the table its window name names.
 fn table_of<'r, R: WindowRow + 'r>(
@@ -841,6 +852,26 @@ fn table_outcome<R: WindowRow, S: CutSpec<R>, D>(
             said.entry(k.clone()).or_insert_with(|| o.clone());
         }
     }
+    // each voice of a count needs a key of its own ([`seat::own_key_each`]): for one answer, the persons that can each be given a different key from among those they gave
+    // it by. The keys are the answers' own, and the opener's signers' for what their signature says
+    let mut gave: Vec<(R::Key, String, R::Key)> = answers
+        .iter()
+        .copied()
+        .filter(|a| !is_wd(a))
+        .filter_map(|a| Some((person(a)?, canon(w, says_of(a)?), a.signer().clone())))
+        .collect();
+    if let Some(o) = &w.opener_says {
+        let signed = x.opener_signers.iter().filter_map(|k| Some((own(&x.opener_id, k).ok()?, o.clone(), k.clone())));
+        gave.extend(signed);
+    }
+    let voices_for = |value: &str, among: &dyn Fn(&R::Key) -> bool| -> usize {
+        let mine: BTreeSet<&R::Key> =
+            said.iter().filter(|(s, v)| v.as_str() == value && among(s)).map(|(s, _)| s).collect();
+        let by_key =
+            gave.iter().filter(|(s, v, _)| v == value && mine.contains(s)).map(|(s, _, k)| (s.clone(), k.clone()));
+        let placed = seat::own_key_each(by_key);
+        placed.len() + mine.iter().filter(|s| !gave.iter().any(|(q, v, _)| q == **s && v == value)).count()
+    };
     let met = |cl: &Clause, floor: bool| {
         if cl.over == Base::Opener {
             return if cl.value == "withdraw" {
@@ -853,10 +884,7 @@ fn table_outcome<R: WindowRow, S: CutSpec<R>, D>(
         let keys = if cl.how == How::One { held(&cl.over) } else { base(&cl.over) };
         let machine_out = cl.how != How::One || !matches!(cl.over, Base::Scope(_));
         let voice = |s: &R::Key| keys.contains(s) && !(machine_out && machines.contains(s));
-        let yes = said
-            .iter()
-            .filter(|(s, v)| **v == cl.value && (voice(s) || (floor && tv.contains(*s) && cl.value == "approve")))
-            .count();
+        let yes = voices_for(&cl.value, &|s| voice(s) || (floor && tv.contains(s) && cl.value == "approve"));
         // CC 4.5.13: two comparisons (strictly more than a fraction, at least a fraction), each read by the
         // seat's count, with a floor in voices and a choice of base
         // every count is read in u128: a `usize` and a stated `u64` widen without loss, so no target (a
@@ -871,7 +899,7 @@ fn table_outcome<R: WindowRow, S: CutSpec<R>, D>(
             &How::More(num, den) => more(num, den, n),
             &How::MoreAtLeast(num, den, least) => more(num, den, n) && y >= least as u128,
             How::MoreOfVoted(num, den, least, against) => {
-                let no = said.iter().filter(|(s, v)| *v == against && voice(s)).count();
+                let no = voices_for(against, &|s| voice(s));
                 more(*num, *den, y + no as u128) && y >= *least as u128
             }
             How::One => seat::met_wide(Some(Policy::One), y, n, None),
@@ -1192,6 +1220,14 @@ fn rule_with<R: WindowRow, S: CutSpec<R>>(
         return Some(Ok(any || seated(r, &rows, &past, law, spec, &ms, duties(scope, &ms, &none), &obj)));
     }
     let Some(o) = r.of().and_then(|o| p.get(o)) else { return Some(Ok(false)) };
+    // CC 4.5.13, the lock: a receipt or a landing of one of the four windows the lock stops, with the lock in its causal
+    // past, concludes nothing (`community_locked`): what was proposed before the room locked does not land after it. `seat.py` `window_class`
+    if matches!(k, WinKind::Receipt | WinKind::Landing)
+        && stopped_window(o, &|i: &R::Id| p.get(i), law)
+        && seat::lock_stops_window(p, law, spec, r)
+    {
+        return Some(Ok(false));
+    }
     // a family's lone admission (CC 3.3.4): the receipt and the landing of a membership proposal over a family are judged
     // with the kernel's own table, the proposer alone concluding; everything about a proposal over any other object, or where
     // the acts table has no such window, is as it was

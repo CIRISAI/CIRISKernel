@@ -3,7 +3,7 @@
 //! orders. A scenario with an acceptance that STANDS is the standing's (part 4) where the stub changes the answer: counted apart.
 //! `SEAT_FIXTURE=<path>` reads another dump of the same shape (a scratch file of `seat_cases()`).
 
-mod common;
+use crate::common;
 use ciris_kernel::layers::{conclude, kept, Past};
 use ciris_kernel::seat::{seat_rule, EarlyClose, LockLaw};
 use common::*;

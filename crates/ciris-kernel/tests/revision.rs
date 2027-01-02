@@ -2,7 +2,7 @@
 //! `refs.prev`; who may extend a chain is a person), replayed from `models/causal_kernel/check_revision.py` (fixture
 //! `revision.json`).
 
-mod common;
+use crate::common;
 use ciris_kernel::content::{revision_head, ContentRow, Kind, RevisionHead};
 use ciris_kernel::withdraws::Parties;
 use common::{fixture, report};

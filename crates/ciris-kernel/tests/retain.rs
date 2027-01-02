@@ -1,7 +1,7 @@
 //! K29: what a store may drop beneath its own checkpoint (`head::drops`, `head::may_drop`), against every case
 //! `models/causal_kernel/check_retain.py` runs over `purge.py`'s histories (fixture `retain.json`).
 
-mod common;
+use crate::common;
 use ciris_kernel::head::{drops, may_drop, Entry, Kind, Reading, Retain};
 use common::*;
 use std::collections::BTreeMap;

@@ -62,9 +62,9 @@ Planted breaks, each of which must change a case's answer:
     seat model's holders, which already drop a contested end, and a lone removal is of an agent's seat, which the seat
     model's ends name as no seat; the lane's own skip is kept as a shortcut)
     own_licence_uncountersigned  (b) a one-officer body's own licence stands without the countersign
-    (retired) cut_keeps_voided: the lane's cut keeping a row the seat model voids over the judged rows. Since the
-    reader's Seats voids are read too (reader_void_unread, B12), both read Seats.stale and each alone refuses E6:
-    with either planted E6 is still refused, with both it is honoured. No case decides the judged rows' void alone.
+    cut_keeps_voided+reader_void_unread: the lane's cut keeping a row the seat model voids over the judged rows, and the reader's
+    Seats voids left out too. Both read Seats.stale and each alone refuses E6: with either planted E6 is still refused, with both
+    it is honoured, so the two are planted together (#220).
     end_cuts_counted_row     (d) an end cuts a whole counted row its key signed, not only its voice
     (retired: built_on_cut_kept, a row built on a cut row kept. The seat model voids what rests on a cut row itself:
     a counted act counts only if the counted acts among its heads count, and a regrown lone conferral seats nothing;
@@ -893,7 +893,7 @@ PLANTS = ("edge_any_signer", "roster_unread", "duty_unread", "lock_unread", "quo
           "edge_term_unread", "amendment_as_cut",
           "instant_over_reader", "scope_unread", "termless_edge_walked",
           "growth_held_unread", "lone_batch_unread", "lone_batch_duty_only", "end_scope_keyed", "still_holds_end_past",
-          "one_end_at_a_time", "growth_ends_read", "counted_recount_unread", "behind_grows", "growth_ends_unread", "ahead_unread", "stale_line_ahead", "seating_withdrawal_not_ahead", "reader_void_unread", "ahead_changes_only",
+          "one_end_at_a_time", "growth_ends_read", "counted_recount_unread", "behind_grows", "growth_ends_unread", "ahead_unread", "stale_line_ahead", "seating_withdrawal_not_ahead", "reader_void_unread", "cut_keeps_voided+reader_void_unread", "ahead_changes_only",
           "end_cuts_counted_row", "own_licence_uncountersigned")
 
 
@@ -901,8 +901,9 @@ PLANTS = ("edge_any_signer", "roster_unread", "duty_unread", "lock_unread", "quo
 def planted(plant):
     saved = (set(TR.MUT), set(ST.MUT))
     if plant:
-        TR.MUT.add(plant)
-        ST.MUT.add(plant)
+        for p in plant.split("+"):       # `a+b`: two breaks planted together
+            TR.MUT.add(p)
+            ST.MUT.add(p)
     try:
         yield
     finally:

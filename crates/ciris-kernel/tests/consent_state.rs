@@ -1,7 +1,7 @@
 //! A party's stance toward a target, the per-party boundary fold (`consent_state::stance_fold`, `stance_fold_with_basis`) against
 //! `models/causal_kernel/check_consent_state.py` (fixture `consent_state.json`).
 
-mod common;
+use crate::common;
 use ciris_kernel::consent_state::{
     consent_read, consent_read_why, joint, scope_covers, stance_fold, stance_fold_with_basis, Basis, NotGranted,
     Stance, Word,

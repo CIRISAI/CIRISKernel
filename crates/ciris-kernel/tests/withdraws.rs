@@ -3,7 +3,7 @@
 //! `withdraws::admits`. The takedown (`withdraws::taken_down`) is checked in `seat.rs`, against every takedown
 //! notice of `check_lone_acts.py`'s cases.
 
-mod common;
+use crate::common;
 use ciris_kernel::withdraws::{admits, Parties, Refusal, WithdrawRow};
 use common::*;
 use std::collections::{BTreeMap, BTreeSet};

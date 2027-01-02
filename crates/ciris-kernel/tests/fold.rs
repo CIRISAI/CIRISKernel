@@ -5,7 +5,7 @@
 //! fold.)
 //! The seat fixture (`tests/seat.rs`) carries the fold's other cases, from `attacks.py`.
 
-mod common;
+use crate::common;
 use ciris_kernel::cut::CutSpec;
 use ciris_kernel::layers::{conclude, kept};
 use ciris_kernel::seat::{seat_rule, Conf, Obj, Policy, SeatKind, SeatLaw, SeatRow, Seats};

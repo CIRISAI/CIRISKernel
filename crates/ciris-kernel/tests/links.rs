@@ -2,7 +2,7 @@
 //! `models/causal_kernel/check_links.py` (fixture `links.json`: the named cases, and random rooms whose links arrive in
 //! stages). The spec borrows its links from outside, as an adapter's does.
 
-mod common;
+use crate::common;
 use ciris_kernel::cut::CutSpec;
 use ciris_kernel::layers::{conclude, kept, Concluded};
 use ciris_kernel::seat::{seat_rule, Links, SeatLaw};

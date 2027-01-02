@@ -52,6 +52,14 @@ def world(old=(), cites="last", extra=(), keys=2):
     return [KP.GS, KP.GD1] + o + [p, rc, L] + list(extra)
 
 
+def older_in_past():
+    """The held row cites the newest row o1 (day 8) and has the older o0 (day 2) in its past as a parent, uncited: o0 is no later
+    than the cited one, so it is no sign of life (MUTATION silence_newest_unread: the cites are not read, every row counts)."""
+    rows = world([("o0", 2), ("o1", 8)], cites=("o1",))
+    par = ("o1", "o0")
+    return [dict(r, names=tuple(dict.fromkeys(tuple(r["names"]) + par)), parents=par) if r["id"] == "r" else r for r in rows]
+
+
 def with_past(extra_name):
     """The held row cites o0 but has o1 (later) in its own past as well."""
     rows = world([("o0", 2), ("o1", 8)], cites=("o0",))
@@ -170,6 +178,8 @@ CASES = [
      late_row_repair()[:-2] + late_row_repair()[-3:-2] if False else [x for x in late_row_repair() if x["id"] not in ("r2", "L2")], "contested"),
     ("a late row of the target, then a new held row citing it and a new landing naming the first: the second landing stands",
      late_row_repair(), "landed"),
+    ("the held row cites the newest row and has an older one in its past, uncited: the older is no sign of life, it lands",
+     older_in_past(), "landed"),
     ("a row of another key cited gives no reference", world([("o0", 5)], cites=("o0",), extra=[note("z", 99, tgt="k1")]), "landed"),
 ]
 
@@ -197,7 +207,8 @@ def main():
                 break
     caught = 0
     PLANTS = ("silence_past_unread", "silence_tie_alive", "silence_no_instant_silent", "silence_unheld_counts_all",
-              "silence_line3_unread", "silence_line3_wide", "silence_cited_row_counts", "silence_cite_covers_past")
+              "silence_line3_unread", "silence_line3_wide", "silence_cited_row_counts", "silence_cite_covers_past",
+              "silence_newest_unread")
     for pl in PLANTS:
         WN.MUT.add(pl)
         try:

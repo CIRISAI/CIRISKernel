@@ -2,7 +2,7 @@
 //! built on one another from multiplying. The worlds are `roster_change.json`'s: a member's list with every way a device goes off it, and
 //! the random ones nobody chose.
 
-mod common;
+use crate::common;
 use ciris_kernel::cut::{CutSpec, WithRosters};
 use ciris_kernel::graph::Graph;
 use ciris_kernel::layers::{conclude, kept, Concluded};

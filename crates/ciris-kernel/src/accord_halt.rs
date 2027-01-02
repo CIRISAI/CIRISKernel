@@ -1,4 +1,4 @@
-//! The life of a halt (CC 4.2.1, 4.2.1.1, 4.2.1.3; rules page `models/causal_kernel/ACCORD_HALT.md`, H1 to H11, model `accord_halt.py`).
+//! The life of a halt (CC 4.2.1, 4.2.1.1, 4.2.1.3; rules page `models/causal_kernel/ACCORD_HALT.md`, H1 to H13, model `accord_halt.py`).
 //!
 //! An `accord:invoke:constitutional` row pauses the effectful acts of AI agents, and nothing else reads it. One holder fires it alone. It lapses
 //! when its fuse has run unless a strict majority of the holders confirms it in time, and a strict majority resumes it at any time.
@@ -10,7 +10,7 @@
 //! since (on a count no wall clock moves; time the node cannot account for counts as none), and that a confirmation or a resumption was counted, with
 //! the elapsed time of its halt then. A fact a host leaves out reads so that the agents stay paused.
 
-use alloc::collections::BTreeMap;
+use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::vec::Vec;
 
 use crate::root::{Reader, Root, RootBundle, RootGrant};
@@ -119,6 +119,35 @@ pub struct Record<I> {
     pub counted: Vec<(I, u64)>,
 }
 
+/// A count of voices over the bundles a row names, at the reader's bundles in force (`in_force`): the one reading of "a strict majority of the holders of the
+/// bundle in force" (CC 2.6.1.11, 4.2.1.3) that a halt's confirmation and resumption and a durable `mesh_config` row share. A bundle named and not held waits;
+/// bundles named that are not the ones in force are replaced; else a strict majority at every bundle in force.
+pub(crate) fn count_over<B, G>(
+    root: &Root<'_, B, G>,
+    rd: &Reader<B::Id, B::Key>,
+    in_force: &[B::Id],
+    named: &[B::Id],
+    voices: &[B::Key],
+) -> Count
+where
+    B: RootBundle,
+    G: RootGrant<Id = B::Id, Key = B::Key, Word = B::Word>,
+{
+    if named.iter().any(|b| !root.holds(b)) {
+        return Count::Waits;
+    }
+    let same =
+        !named.is_empty() && named.iter().all(|b| in_force.contains(b)) && in_force.iter().all(|b| named.contains(b));
+    if !same {
+        return Count::Replaced;
+    }
+    if root.majority_at_each(voices, in_force, rd) {
+        Count::Counted
+    } else {
+        Count::Short
+    }
+}
+
 /// The halts and lifecycle rows a node holds, read at one reader of one root.
 pub struct Halts<'r, 'a, B: RootBundle, G: RootGrant> {
     root: &'r Root<'a, B, G>,
@@ -149,20 +178,7 @@ where
         if l.counted.is_some() {
             return Count::Counted;
         }
-        if l.heads.iter().any(|b| !self.root.holds(b)) {
-            return Count::Waits;
-        }
-        let same = !l.heads.is_empty()
-            && l.heads.iter().all(|b| self.heads.contains(b))
-            && self.heads.iter().all(|b| l.heads.contains(b));
-        if !same {
-            return Count::Replaced;
-        }
-        if self.root.majority_at_each(&l.voices, &self.heads, self.rd) {
-            Count::Counted
-        } else {
-            Count::Short
-        }
+        count_over(self.root, self.rd, &self.heads, &l.heads, &l.voices)
     }
 
     /// The elapsed seconds of the halt when each row of `kind` that names it was counted.
@@ -224,5 +240,82 @@ where
             .map(|l| (l.id.clone(), at(&l.halt)))
             .collect();
         Record { latches, counted }
+    }
+}
+
+// ---- the notify and the drill (H12, H13; CC 4.2.1.1) ----------------------------------------------------------------------------------------------
+
+/// The kind of an invocation row held.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum InvocationKind {
+    /// `accord:invoke:notify`.
+    Notify,
+    /// `accord:invoke:drill`.
+    Drill,
+    /// `accord:invoke:constitutional`: a halt. It is never a second row, whatever id or nonce it shares.
+    Constitutional,
+}
+
+/// A notify, drill or halt row held, with the facts the node recorded about it (the kernel reads no clock and no order of arrival).
+#[derive(Clone, Debug)]
+pub struct Invocation<I, K, N> {
+    /// The row's id.
+    pub id: I,
+    /// Its kind.
+    pub kind: InvocationKind,
+    /// The key that signed it (its one statement, verified by the host).
+    pub signer: K,
+    /// Its `invocation_id`.
+    pub invocation_id: N,
+    /// Its `nonce`.
+    pub nonce: N,
+    /// Its `valid_until`, in the unit of `at`.
+    pub valid_until: u64,
+    /// The place of the row in the order in which this node admitted rows.
+    pub seq: u64,
+    /// The instant at which this node admitted the row, in the unit of `valid_until`.
+    pub at: u64,
+}
+
+/// H12: the notify and drill rows that are a second row: kept, and they change nothing (`accord_invocation_replayed`). A row is one when an earlier
+/// row of the same kind, itself not a second row, has the same `invocation_id` or the same `nonce`, and this row was admitted when that earlier row's
+/// `valid_until` had not passed. Read in the order of admission. The reference is `accord_halt.replayed`.
+pub fn replayed<I: Ord + Clone, K: PartialEq, N: PartialEq>(rows: &[Invocation<I, K, N>]) -> BTreeSet<I> {
+    let mut order: Vec<&Invocation<I, K, N>> = rows.iter().collect();
+    order.sort_by_key(|r| r.seq);
+    let (mut out, mut kept): (BTreeSet<I>, Vec<&Invocation<I, K, N>>) = (BTreeSet::new(), Vec::new());
+    for r in order {
+        if r.kind != InvocationKind::Constitutional
+            && kept.iter().any(|e| {
+                e.kind == r.kind && (e.invocation_id == r.invocation_id || e.nonce == r.nonce) && r.at <= e.valid_until
+            })
+        {
+            out.insert(r.id.clone());
+            continue;
+        }
+        kept.push(r);
+    }
+    out
+}
+
+impl<'r, 'a, B, G> Halts<'r, 'a, B, G>
+where
+    B: RootBundle,
+    G: RootGrant<Id = B::Id, Key = B::Key, Word = B::Word>,
+{
+    /// H13: the holders of the bundles in force that have no drill of their own key held, sorted (a holder is named by its least key). A drill counts
+    /// for the holder whose key some bundle in force seats and who signed it; a second row ([`replayed`]), a notify, a halt and a key no bundle in
+    /// force seats count for nobody. The kernel says who has none and nothing about lateness: the reader holds the genesis bundle's publication time
+    /// and the 7 days. The reference is `accord_halt.drill_less`.
+    pub fn drill_less(&self, rows: &[Invocation<B::Id, B::Key, impl PartialEq>]) -> Vec<B::Key> {
+        let seated = self.root.halter_holders(&self.heads);
+        let gone = replayed(rows);
+        let done: BTreeSet<&B::Key> = rows
+            .iter()
+            .filter(|r| r.kind == InvocationKind::Drill && !gone.contains(&r.id))
+            .filter_map(|r| seated.get(&r.signer))
+            .collect();
+        let owed: BTreeSet<&B::Key> = seated.values().collect();
+        owed.difference(&done).map(|k| (*k).clone()).collect()
     }
 }

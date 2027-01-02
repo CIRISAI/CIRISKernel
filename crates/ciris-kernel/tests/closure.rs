@@ -1,9 +1,8 @@
 //! The lazy closure of `graph::Graph` against the eager one the crate first shipped (`tests/common/eager.rs`):
 //! every pair, every frontier and every depth over generated graphs, and rows given out of order.
 
-mod common;
-#[path = "common/dag.rs"]
-mod dag;
+use crate::common;
+use crate::dag;
 use ciris_kernel::graph::Graph;
 use common::eager::EagerGraph;
 use common::report;

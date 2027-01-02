@@ -5,7 +5,7 @@
 //! the reader's line on an end, removals of the member's keys, rows of two rooms, and retractions by a party a
 //! row names (`subject_key_ids`).
 
-mod common;
+use crate::common;
 use ciris_kernel::content::{answers, answers_named, changed_named, Answer, ContentRow, Kind, Seat, SeatAt};
 use ciris_kernel::withdraws::Parties;
 use common::*;

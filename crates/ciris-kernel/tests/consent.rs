@@ -7,7 +7,7 @@
 //! own readings over the model's rows: `key_end::KeyReading` over the key lane, `seat::Persons::voice` and
 //! `seat::Seats::owner` over the seat rows, each over the past the call names.
 
-mod common;
+use crate::common;
 use ciris_kernel::consent::{self, ConsentRow, Kind, Reading};
 use ciris_kernel::graph::Graph;
 use ciris_kernel::key_end::{self, KeyReading, KeyView};

@@ -1,7 +1,7 @@
 //! The kept table and the signer's kept copy (`withdraws::kept`, `withdraws::read_cell`, `withdraws::keeps_copy`) against
 //! `models/causal_kernel/check_kept.py` (fixture `kept.json`), and the pinned table's shape.
 
-mod common;
+use crate::common;
 use ciris_kernel::withdraws::{keeps_copy, kept, read_cell, Parties, WithdrawCell, WithdrawRow, KEPT};
 use common::{fixture, report, J};
 use std::collections::{BTreeMap, BTreeSet};

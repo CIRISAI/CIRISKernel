@@ -1,7 +1,7 @@
 //! Differential: the count of a choice (`src/poll.rs`) against `models/causal_kernel/poll_count.py` (fixture `poll_count.json`):
 //! each case's tally, its winner, the winner from the sum of two parts' tallies in either order, in the orders of the ballots.
 
-mod common;
+use crate::common;
 use ciris_kernel::poll::{add, count, tally, Rule, FLOOR};
 use common::*;
 

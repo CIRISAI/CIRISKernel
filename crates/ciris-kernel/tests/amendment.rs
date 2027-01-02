@@ -6,7 +6,7 @@
 //! unscoped seat, an agent handed the answering, a domain seat, a seat the agent placed itself, and a seat read at a
 //! head before and after its withdrawal.
 
-mod common;
+use crate::common;
 use ciris_kernel::amendment::{profile, AmendmentRow, Answer, Kind, Profile, State, PROFILE_TAG};
 use ciris_kernel::cut::CutSpec;
 use ciris_kernel::graph::Graph;

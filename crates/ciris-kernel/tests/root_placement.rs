@@ -5,7 +5,7 @@
 //! any other family stating none (Invalid); the worlds are held sets of RootPlacement.tla's universe, each row read over
 //! the genesis input its held bundles give it.
 
-mod common;
+use crate::common;
 use ciris_kernel::audience::{
     is_accord_row, place, AudienceRow, Genesis, Joins, Needs, PersonsOf, Placed, Reading, BUNDLE_NAMED_FAMILIES,
 };

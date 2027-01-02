@@ -260,6 +260,20 @@ def check_keys(spec, inst):
     res.append(result(inst, "combined1_add: at one key the addition lands at once", src, verdict_of(base), base,
                       "count over the others only (the 'every other member' reading)", m))
 
+    # S5b the effect of a lone landing is the act its proposal names: an effect row that removes another key than the proposal's target
+    # concludes nothing (lone_any_target)
+    p = RS.lone_open(spec, "p", k3, "evict", (spec.obj,), k1)
+    eff = dict(RS.effect(spec, "E", k3, "L", p), to=(k2,), cuts=(("seat", k2, spec.scope, spec.obj),))
+    worlds = [("a lone landing of the eviction of %s, its effect row removes %s" % (k1, k2),
+               [RS.found(spec, (k1, k2, k3)), p, WN.receipt("r", k3, "p", 0), WN.landing("L", k3, "p", "r", "landed", W), eff])]
+    def p5b(S, rows, name):
+        if k2 not in RS.roster(S, spec): return "%s removed by an effect that names the proposal's other target" % k2
+    base = run(spec, worlds, p5b, windows=wins)
+    with mutated(mut={"lone_any_target"}):
+        m = run(spec, worlds, p5b, orders=False)
+    res.append(result(inst, "a lone landing's effect removes the key its proposal names and no other", src, verdict_of(base), base,
+                      "an effect row of a lone landing may name any key", m))
+
     # S6 the stated bounds
     g1 = RS.found(spec, (k1,))
     claim = ST.offer("own", "k9", "k9", spec.scope, spec.obj, "self", (spec.obj,))

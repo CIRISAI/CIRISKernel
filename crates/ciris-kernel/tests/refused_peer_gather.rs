@@ -4,7 +4,7 @@
 //! (as a set: the order of a round is not the answer's), the ids that answered each, the rows unreadable beside them, the past questions and their
 //! answers, and the final answer. The crate gives each round's answers from the fixture's rows, in the order recorded, and asks again.
 
-mod common;
+use crate::common;
 use ciris_kernel::refused_peer::{Claim, Facts, RoomKey, Take, WaitOn};
 use ciris_kernel::refused_peer_gather::{
     claim, known, prepare, step, touched_by, touched_by_part, yes, Gather, Got, Held, KnownPart, PastAnswer, Prepared,

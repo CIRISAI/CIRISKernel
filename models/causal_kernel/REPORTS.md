@@ -46,6 +46,42 @@ Model: `moderation.py` (`seat_key`, `seat_ends`, `row_counts`, `withhold_reading
     signer did with it since: a count and a withdrawal have no order in the rows, and no arrival order is read. A report that has every one of those
     objections in its past has the lift in its past (R9). `item_answer` also gives what each report makes of the item, with R10 read in.
 
+15. **R15 The item's own room (#177).** A duty holder acts for the room the duty is in. A withhold counts for an item only where it is placed in the
+    item's room, and an approve-to-keep counts only where it is placed in the item's room. CC 4.5.13 (rc24 and rc26): "A `content_class:{class}` row
+    against an item, placed at the room's scope and signed by a holder of `moderate` over that room, is a withhold", and "A `ballot:moderation_action`
+    row whose choice is `for`, signed by a holder of `moderate` over the room, is an approve-to-keep". A flag or a keep of another room is as if not
+    held: it answers nothing, holds nothing and gates nothing. **The host hands in the item's room** (`item_room`) to every reading that takes an item
+    (`item_result`, `item_answer`, `report_word`, `report_result`, `item_state`, `keep_counts`); it is never read as "the same as the flag's". One function
+    lists an item's withholds (`withholds_of`). Plant `item_room_unread`.
+
+16. **R16 A report counts only where its opener counts (#178).** Only a member opens a report's window: the report is the `content_class:reported` proposal, and
+    `window.rule` concludes it only where its signer is a member seated at the head it names ("its opener is the `content_class:reported` proposal", CC 4.5.13, "How the
+    fallback closes"). A report the host hands in that is not held, or did not conclude under that rule, is as if not held: it opens no window, it is left out of
+    `item_result` and of the list of `item_answer`, and nothing is removed for it (`report_counts`, `counted_reports`; plant `report_opener_unread`).
+
+17. **R17 Several keeps, several landings (#179).** A report can have several keeps (two moderators each keep it), and one count can be landed by several members'
+    rows. CC 4.5.13: "An approve-to-keep, and a count of votes, answer every other report of the item that does not have them in its past, a concurrent one
+    included. A report that has a decision in its past is a new matter as to that decision." Each keep is a decision: it answers another report unless ITS row is
+    in that report's past, so a report is answered by the keeps of another report unless it has every one of them in its past (`keeps_answer`). A count of ballots
+    is one decision whoever signed its landing: it answers another report only where none of its landings is in that report's past (`count_answers`). The host
+    states every keep row (`keep_rows`) and every landing (`landings`) it holds; none stated answers every other report. Plants `keeps_first_only`,
+    `landings_first_only`. The second sentence, read for a count landed by several rows, is this page's reading: see "Asked".
+
+18. **R18 An objection signed after the release is no voice (#180).** An objection that has, in its own past, a counting withdrawal of the withhold (R4) was signed
+    knowing the withhold was over: it is no voice of the members' lift of it. Where neither has the other in its past there is no order, and the objection counts as
+    before (R5, R14). `objection_after_release(S, withhold, objection)` answers it over the rows; the host states the answer as the third field of each objection it
+    hands to `lift_standing` and `objections_missing` (`(by, first_held, after_release)`). Plants `after_release_counts`, `release_order_any_withdrawal`.
+    **The freshness window argument of both functions is gone.** CC 4.5.13 at `v1.0-rc26`, "The members' check", no longer has the sentence "An objection counts at a
+    node only where the node first held it within the freshness window `W` of its signed instant" that `v1.0-rc24` has; the host states no signed instant.
+    Changes at the re-pin: rc26 adds "An objection that its signer's person withdrew is no voice of a lift that has the withdrawal in its past." (not built here:
+    it is the objection's own withdrawal, a different row from the withhold's).
+
+19. **R19 The removal of an undefended report is held for the window before the bytes go (#188).** CC 4.5.13, "How the fallback closes" (in rc24 and rc26): "The removal
+    of an undefended report is withheld for the `CommunityStandards` window of CC 4.5.3 before the bytes are deleted, and a lift by the members within that window
+    restores the item, as for a notice of that basis." The answer `removed` says the item is held back at once and its bytes are NOT yet deleted: the host keeps them
+    withheld for `removal_withheld(state)` seconds (the `CommunityStandards` window of `seat.BASES`, 30 days), counted on each holder's own clock from the instant it
+    executes the tombstone, and then deletes them. Every other state names no window. Plant `removal_window_unread`. **The lift is not read:** CC 8.3.4 lists it open.
+
 Votes beside a moderator's keep decide nothing on that report, and still answer a later report that has the keep in its past and not the votes.
 
 A takedown under a legal basis, a contested count and a private report stay as they are.
@@ -54,6 +90,32 @@ A takedown under a legal basis, a contested count and a private report stay as t
 The seat end of a signer is its own lay-down of `moderate`, a counted unseat naming it, or its person's resignation (`seat_ends`). R6 is the end rule of
 `seat.act_in_force` (E1 to E8, receipts included). The item over several reports is the first of these that any
 report reads: taken down, removed, held, gated, shown. Cases and plants: `check_reports.py` (93 cases in both arrival orders; 20 plants).
+
+## Asked
+- **A report by a member who was removed (#178).** A report whose signer was removed from the room, naming the head older than the removal, with the removal
+  concurrent with the report (neither in the other's past). `window.rule` concludes it, for the roster at the head it names has the member; where the removal is in the
+  report's past, H1 refuses it (an older head than a counted change in its own past), and it does not count. For a withhold the text says it counts "only in two
+  cases. The end has the withhold in its past, or a row the reader signed has the withhold in its past and not the end" (CC 4.5.13, "When a moderator's act counts").
+  Pulling one way: a report is a member's proposal, and the test of the ends is stated for a moderator's act. Pulling the other: the same sentence's reason (a row
+  signed by someone who had already lost the seat should not count). **Does a report by a removed member, concurrent with the removal, count by the reader's own row
+  only?** Not built: the model reads the concurrent case as a report that counts.
+
+- **One count, several landings (#179).** The text says a report "that has a decision in its past is a new matter as to that decision" and that a count of votes
+  is a decision. It does not say whether a count landed by two rows is one decision or two. Read as one (this page): a report with either landing in its past is a
+  new matter as to the count. Read as two: the count answers a report unless every landing is in its past, as a keep does. **Is a count landed by two members' rows
+  one decision, new as soon as a report has either landing in its past?** Built as one decision; the other reading is one line (`count_answers`).
+
+- **An objection signed after the withhold was taken back (#180).** CC 4.5.13 says of the lift: "The act is lifted when a strict majority of the members seated at the
+  head the act names, the act's author apart, has objected within the 48-hour window", and of the withdrawal: "A lift leaves the item shown only where it has such a
+  withdrawal in its past." No sentence says that an objection which has the withdrawal in its own past is no voice. Pulling one way: such an objection was signed of
+  an act that was over. Pulling the other: the text counts every member's objection in the window and sets apart only the author, the non-member and (rc26) an
+  objection its signer withdrew. **Is an objection that has the withhold's counting withdrawal in its own past no voice of the lift?** Built as the issue states
+  it (no voice); a host that states the field false for every objection reads the text as it stands.
+
+- **The lift of an undefended report's removal (#188).** CC 4.5.13 says "a lift by the members within that window restores the item, as for a notice of that basis", and
+  CC 8.3.4 lists it as open: "No sentence says which row the objections name, nor whose voice is set apart. The reference kernel answers Removed at the close and
+  reads no lift." **Which row do the objections name (the report, the tombstone of the report, the item), and whose voice is set apart (the reporter, the item's
+  author)?** Not built: `item_answer` answers `Removed` at the close and reads no lift; the host keeps the bytes withheld for the window.
 
 ## Settled with the text's owner
 - A withhold signed after an undefended close stands and is held ("gated" meant only "never removed").

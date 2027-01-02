@@ -240,7 +240,9 @@ def founded_as(r, t, **kw):
 LATER = lambda r, **kw: CK.row("v2" + r, "note", "F", (r,), obj=r, **kw)        # a later version of the community's record: no founding row
 CASES += [
     case("pair stated by the founding row and the host says no: a room of two", founded_as("r1", 10, cohort_subkind="pair", pair_before=False), W("r1", ["r1"])),
-    case("another value stated and the host says yes: not a room of two", founded_as("r1", 10, cohort_subkind="public", pair_before=True), W()),
+    # the other value is one no rule reads (`geographic`, CC 3.2): with `public` the public room's door seats nobody in this room, so neither answer
+    # could differ and the planted break subkind_other_host was not caught (found on 2027-01-02, on the tree of 0.20.0)
+    case("another value stated and the host says yes: not a room of two", founded_as("r1", 10, cohort_subkind="geographic", pair_before=True), W()),
     case("none stated and the host's bridge says yes (a room founded before the member existed): a room of two", founded_as("r1", 10, pair_before=True), W("r1", ["r1"])),
     case("none stated and the host's bridge says no: not a room of two", founded_as("r1", 10, pair_before=False), W()),
     case("a later version states pair, the founding row none and the host no: no change", founded_as("r1", 10, pair_before=False) + [LATER("r1", cohort_subkind="pair")], W()),

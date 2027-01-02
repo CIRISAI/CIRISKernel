@@ -4,7 +4,7 @@
 #![allow(clippy::type_complexity)]
 #![allow(deprecated)] // place_occurrence_in, OccurrenceOwner, OccurrencePlaced: deprecated for `place`, still replayed
 
-mod common;
+use crate::common;
 use ciris_kernel::audience::{
     audiences, bundle_placed, family_in, family_of, follow, history_of, key_room_of_records, place, place_in,
     place_occurrence_in, seats_of, Audience, AudienceRow, FamilyMatch, FamilyPlacement, Follows, History, Joins,

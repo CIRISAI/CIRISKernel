@@ -3,7 +3,7 @@
 //! `models/causal_kernel/check_charter.py` (fixture `charter.json`), with the rows as listed and in reverse. Its
 //! countersign cases (a one-seat affiliation's removal) are in the `seat` fixture, replayed by `tests/seat.rs`.
 
-mod common;
+use crate::common;
 use ciris_kernel::charter::{charters, declared};
 use ciris_kernel::layers::{conclude, kept};
 use ciris_kernel::seat::{for_reader, seat_rule, Obj, Seats};

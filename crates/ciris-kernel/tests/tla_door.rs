@@ -2,9 +2,8 @@
 //! by `tools/tla_door_fixture.py`), through the crate's door: in each state the rows TLC holds are exactly
 //! what `layers::kept` keeps of the rows offered, and what `layers::arrive` holds in two arrival orders of them.
 
-mod common;
-#[path = "common/dag.rs"]
-mod dag;
+use crate::common;
+use crate::dag;
 use ciris_kernel::layers::{arrive, kept};
 use common::*;
 use dag::N;
