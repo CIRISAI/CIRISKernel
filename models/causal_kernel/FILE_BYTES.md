@@ -100,6 +100,8 @@ Asked: `pull_owed(row, ...)` for one row, and `pulls_owed(rows, ...)`, which ask
 
 ## 6. Questions for the Constitution
 
+Answered as built, 2027-01-02 (CIRISConstitution#338; derived from the text of `v1.0-rc26`, the steward may overturn any, #328): all 5 questions below (F1 to F5). No code changed for them.
+
 1. "Does a node's `none` for a blob it has never held end its duty to pull the bytes, or only a `none` that follows its own `here`?"
 2. "A file row that names a stream in `stream_id` carries no `digest` and never carries `bytes`; where its whole size is at most 16,384 bytes, does it carry `bytes` (CC 3.1.3.4 says a file of that size MUST) or not (CC 3.1.3.4 says the row of a chunked file never does)?"
 3. "Does a node sign `none` for a file row that is withdrawn, taken down or lapsed, and for a file row whose audience does not hold the node?"

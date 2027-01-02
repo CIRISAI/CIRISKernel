@@ -349,20 +349,21 @@ key_end::well_formed	crates/ciris-kernel/src/key_end.rs:159		none	KeyEnd.lean:58
 key_end::well_formed_why	crates/ciris-kernel/src/key_end.rs:121		none			unlisted	token_reasons.rs	the reasons of the yes-or-no functions (check_token_reasons.py)	token_reasons.json<-check_token_reasons.py
 key_grant::concludes	crates/ciris-kernel/src/key_grant.rs:407		none			unlisted	key_grant.rs; key_grant_heads.rs; private_room.rs	a key grant concludes (check_key_grant.py); a key grant naming several heads (check_key_grant.py)	key_grant.json<-check_key_grant.py; key_grant_heads.json<-check_key_grant.py; private_room.json<-unmapped; seat.json<-check_acts.py+check_agent_removal.py+check_agent_seat.py+check_charter.py+check_cosigner_end.py+check_count_heads.py+check_counted_voice.py+check_delegation.py+check_deputy_act.py+check_duty_seats.py+check_election.py+check_election_close.py+check_key_in_room.py+check_key_person.py+check_lock_shortcut.py+check_lock_windows.py+check_lock_worlds.py+check_lone_acts.py+check_reader_alike.py+check_readmit.py+check_recall.py+check_removal_in_force.py+check_room_keys.py+check_seat_end.py+check_self_line.py+check_stepdown.py
 key_grant::in_force_at	crates/ciris-kernel/src/key_grant.rs:457		none			unlisted	key_grant.rs; key_grant_heads.rs	a grant is in force at a row (check_key_grant.py lane A); a grant naming several heads is in force at a row (check_key_grant.py lane A)	key_grant.json<-check_key_grant.py; key_grant_heads.json<-check_key_grant.py
-key_plane::Basis::as_str	crates/ciris-kernel/src/key_plane.rs:167		none			unlisted			
-key_plane::Kind::as_str	crates/ciris-kernel/src/key_plane.rs:349		none			unlisted			
-key_plane::LeftOut::as_str	crates/ciris-kernel/src/key_plane.rs:384		none			unlisted			
-key_plane::first_frame	crates/ciris-kernel/src/key_plane.rs:430		none			unlisted	key_plane.rs	what a node hands and takes on the key plane (check_key_plane.py)	key_plane.json<-check_key_plane.py
+key_plane::Basis::as_str	crates/ciris-kernel/src/key_plane.rs:186		none			unlisted			
+key_plane::Kind::as_str	crates/ciris-kernel/src/key_plane.rs:370		none			unlisted			
+key_plane::LeftOut::as_str	crates/ciris-kernel/src/key_plane.rs:405		none			unlisted			
+key_plane::first_frame	crates/ciris-kernel/src/key_plane.rs:451		none			unlisted	key_plane.rs	what a node hands and takes on the key plane (check_key_plane.py)	key_plane.json<-check_key_plane.py
 key_plane::is_revocation	crates/ciris-kernel/src/key_plane.rs:62		none			unlisted	key_plane.rs		
-key_plane::Required::knows	crates/ciris-kernel/src/key_plane.rs:83		none			unlisted			
-key_plane::lists_missing	crates/ciris-kernel/src/key_plane.rs:525		none			unlisted	key_plane.rs	what a node hands and takes on the key plane (check_key_plane.py)	key_plane.json<-check_key_plane.py
-key_plane::moved_closure	crates/ciris-kernel/src/key_plane.rs:253		none			unlisted	key_plane.rs	what a node hands and takes on the key plane (check_key_plane.py)	key_plane.json<-check_key_plane.py
-key_plane::moves_unasked	crates/ciris-kernel/src/key_plane.rs:208		none			unlisted	key_plane.rs	what a node hands and takes on the key plane (check_key_plane.py)	key_plane.json<-check_key_plane.py
+key_plane::Required::knows	crates/ciris-kernel/src/key_plane.rs:102		none			unlisted			
+key_plane::lists_missing	crates/ciris-kernel/src/key_plane.rs:546		none			unlisted	key_plane.rs	what a node hands and takes on the key plane (check_key_plane.py)	key_plane.json<-check_key_plane.py
+key_plane::moved_closure	crates/ciris-kernel/src/key_plane.rs:272		none			unlisted	key_plane.rs	what a node hands and takes on the key plane (check_key_plane.py)	key_plane.json<-check_key_plane.py
+key_plane::moves_unasked	crates/ciris-kernel/src/key_plane.rs:227		none			unlisted	key_plane.rs	what a node hands and takes on the key plane (check_key_plane.py)	key_plane.json<-check_key_plane.py
 key_plane::on_key_plane	crates/ciris-kernel/src/key_plane.rs:55		none			unlisted	key_plane.rs		
-key_plane::required_identities	crates/ciris-kernel/src/key_plane.rs:101		none			unlisted	key_plane.rs	what a node hands and takes on the key plane (check_key_plane.py)	key_plane.json<-check_key_plane.py
-key_plane::required_row	crates/ciris-kernel/src/key_plane.rs:129		none			unlisted	key_plane.rs	what a node hands and takes on the key plane (check_key_plane.py)	key_plane.json<-check_key_plane.py
-key_plane::signer_joins	crates/ciris-kernel/src/key_plane.rs:243		none			unlisted	key_plane.rs	what a node hands and takes on the key plane (check_key_plane.py)	key_plane.json<-check_key_plane.py
-key_plane::wants_disclosure_set	crates/ciris-kernel/src/key_plane.rs:586		none			unlisted	key_plane.rs	what a node hands and takes on the key plane (check_key_plane.py)	key_plane.json<-check_key_plane.py
+key_plane::required_identities	crates/ciris-kernel/src/key_plane.rs:120		none			unlisted	key_plane.rs	what a node hands and takes on the key plane (check_key_plane.py)	key_plane.json<-check_key_plane.py
+key_plane::required_row	crates/ciris-kernel/src/key_plane.rs:148		none			unlisted	key_plane.rs	what a node hands and takes on the key plane (check_key_plane.py)	key_plane.json<-check_key_plane.py
+key_plane::PeerHolds::requires	crates/ciris-kernel/src/key_plane.rs:78		none			unlisted			
+key_plane::signer_joins	crates/ciris-kernel/src/key_plane.rs:262		none			unlisted	key_plane.rs	what a node hands and takes on the key plane (check_key_plane.py)	key_plane.json<-check_key_plane.py
+key_plane::wants_disclosure_set	crates/ciris-kernel/src/key_plane.rs:607		none			unlisted	key_plane.rs	what a node hands and takes on the key plane (check_key_plane.py)	key_plane.json<-check_key_plane.py
 layers::Concluded::all	crates/ciris-kernel/src/layers.rs:145		none			unlisted			
 layers::Past::ancestors	crates/ciris-kernel/src/layers.rs:214		none			unlisted	cycle.rs; fast_paths.rs	conclude over rows with cycles of names, against conclude over what kept keeps; key_end::retained against the per-row reading of ended; the frontier's walk against the pairwise frontier; duplicate ids	
 layers::arrive	crates/ciris-kernel/src/layers.rs:296		none	Causal.lean:145:Causal.door_any_order; Causal.lean:340:Causal.door_perm	models/tla/Door.tla (states replayed through the crate)	Lean, TLA+	causal.rs; consent.rs; held.rs; tables.rs; tla_door.rs	TLC's reachable states of Door.tla, replayed through the crate's door; causal (check.py worlds); recorded rules: other_rules; recorded rules: rosters; recorded rules: witnesses; the consent peer set (check_consent.py case table)	causal.json<-check.py+glob.py+seat.py; consent.json<-check_consent.py; tables.json<-check_rosters.py; tla_door.json<-unmapped
