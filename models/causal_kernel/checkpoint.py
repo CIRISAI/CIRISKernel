@@ -245,6 +245,7 @@ def own_line(S, own, obj):
 
 
 ACK_VOID = None     # seat.void_changes, read for a reader's own counted rows
+ON_REST = None      # seat.acceptance_on_rest: an election's acceptance read on the heads a reader does not hold void (None for any other row)
 
 
 def settle(S, C, obj, own=None, group=False, never_behind=lambda r: False, rescued=frozenset(), void=frozenset()):
@@ -283,6 +284,12 @@ def settle(S, C, obj, own=None, group=False, never_behind=lambda r: False, rescu
             # a roster merge is judged on the line by its own heads: a head the reader holds void does not block it
             heads_ok = all(h in out for h in built[r["id"]]) or (r.get("merge") and "merge_blocked_by_void" not in MUT) \
                 or (r["id"] in rescued and all(h in out or h in void for h in built[r["id"]]))
+            # an election's acceptance is read on the heads the reader does not hold void (CC 2.7.8: "A head the reader holds void is no counted
+            # version there, so the count is over the rest"): the line decides which heads count, never whether the acceptance does. ON_REST
+            # (seat.acceptance_on_rest) says whether it still stands there; it is None for any other row. A head void by its own past (S'') is
+            # not the reader's: an acceptance that names one is read as before (ELECTION.md "An acceptance on a reader's line").
+            if not heads_ok and ON_REST is not None and not any(h in void for h in built[r["id"]]):
+                heads_ok = bool(ON_REST(S, r, frozenset(x["id"] for x in live if x["id"] in S.anc[r["id"]] and x["id"] not in out)))
             if r["id"] in mine or (heads_ok and not any(line_behind(r, c) for c in line)
                                    and not any(group_behind(r, c) for c in marks)):
                 out.add(r["id"])

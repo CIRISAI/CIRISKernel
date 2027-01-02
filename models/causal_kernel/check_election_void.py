@@ -137,11 +137,64 @@ def worlds():
                 yield "generated %s" % (" ".join("%s:%s@%s" % (i, s, "+".join(h)) for i, _k, s, h in spec)), world(spec)
 
 
-# FURTHER FINDING (reported, not mended here): a reader whose own line leaves out one of the heads the answer names (a member admitted by one of two
-# concurrent changes that the reader never acknowledged the other of) reads the acceptance as set aside for itself (Seats.stale, the reader's line, CC 2.7.8),
-# so for that reader the winner holds nothing, though for every other reader, and with no line, it does. The smallest worlds have three changes.
-LINE_FINDINGS = ('generated k1:AB@g k2:ABC@g k3:ABC@k1', 'generated k1:AB@g k2:ABC@k1 k3:ABC@g', 'generated k1:ABC@g k2:AB@g k3:ABC@k2',
-                 'generated k1:ABC@g k2:ABC@g k3:ABC@k1', 'generated k1:ABC@g k2:ABC@g k3:ABC@k2', 'generated k1:ABC@g k2:ABC@k1 k3:ABC@g')
+# AN ACCEPTANCE ON A READER'S LINE (ELECTION.md; CC 2.7.8, CC 4.5.13). Until 0.22.2 a reader whose own line leaves out one of the heads the
+# acceptance names read the acceptance as set aside for itself; six generated worlds of three changes showed it. The rule: the line decides which
+# heads count, never whether the acceptance does. These six now seat the winner for every reader (neither set-aside case holds in any of them:
+# every ballot is for one candidate, so the count on the rest gives the same signer).
+SIX = ('generated k1:AB@g k2:ABC@g k3:ABC@k1', 'generated k1:AB@g k2:ABC@k1 k3:ABC@g', 'generated k1:ABC@g k2:AB@g k3:ABC@k2',
+       'generated k1:ABC@g k2:ABC@g k3:ABC@k1', 'generated k1:ABC@g k2:ABC@g k3:ABC@k2', 'generated k1:ABC@g k2:ABC@k1 k3:ABC@g')
+# the worked case: k1 admits D and k2 admits E, both over g; k3 admits F over k1. F's line (it cosigns k3) holds k2 void: k2's head g is strictly
+# behind k3's head k1. The acceptance names k2 and k3.
+WORKED = [("k1", "D", "AB", ("g",)), ("k2", "E", "ABC", ("g",)), ("k3", "F", "ABC", ("k1",))]
+# (name, the ballot of each of A..F, the reader, who holds the duty for that reader)
+LINE_CASES = [
+    ("the worked case: F holds k2 void; on k3 the roster has no E, whose ballot counts for nothing; the count still gives C: F reads C", "CCCCCC", "F", ("C",)),
+    ("the worked case for the reader with no line: unchanged", "CCCCCC", None, ("C",)),
+    ("the worked case for E, whose line holds nothing void: unchanged", "CCCCCC", "E", ("C",)),
+    ("case 2: B wins by E's ballot (B 3 of 6, C 2, F 1); on the heads left E is no member and B and C tie: set aside for F", "BBCCBF", "F", ()),
+    ("the same for the reader with no line: B", "BBCCBF", None, ("B",)),
+    ("the same for A: B", "BBCCBF", "A", ("B",)),
+    ("B wins without E's ballot too: F reads B", "BBCBBC", "F", ("B",)),
+]
+
+
+def line_world(votes_for):
+    """(the concluded rows with the acceptance built from the answer, the acceptance) of the worked room, each of A..F voting as `votes_for` says."""
+    rows = world(WORKED)
+    S = concluded(rows)
+    tag, d = ST.election_now(S, OBJ)
+    votes = [ballot("b" + k, k, c, of=d["id"], names=tuple(r["id"] for r in rows if r["id"].startswith("l"))) for k, c in zip("ABCDEF", votes_for)]
+    tag, d = ST.election_now(concluded(rows + votes), OBJ)
+    a = CN.built(d, d["winner"])
+    return concluded(rows + votes + [a]), a
+
+
+def line_problems(plant=None):
+    out = []
+    with FX.planted(plant), FX.flags(early="on"):
+        made = {}
+        for name, votes_for, rd, want in LINE_CASES:
+            if votes_for not in made: made[votes_for] = line_world(votes_for)
+            S2, a = made[votes_for]
+            got = tuple(sorted(holder(S2, rd)))
+            if got != want: out.append("%s: the holders for reader %s are %r, expected %r" % (name, rd, got, want))
+        # the function itself, with the changes a reader holds void stated: the two set-aside cases, and no case
+        S2, a = made["CCCCCC"]
+        for name, void, want in (("no head void: it stands", (), True), ("k2 void, k3 left: the count on k3 gives C", ("k2",), True),
+                                 ("k1 and k3 void, k2 left: the count on k2 gives C", ("k1", "k3"), True),
+                                 ("case 1: every head it names is void: set aside", ("k2", "k3"), False),
+                                 ("case 1: every change void: set aside", ("k1", "k2", "k3"), False)):
+            got = ST.acceptance_on_rest(S2, a, frozenset(void))
+            if got != want: out.append("acceptance_on_rest, %s: %r, expected %r" % (name, got, want))
+        S2, a = made["BBCCBF"]
+        for name, void, want in (("case 2: k2 void: the count on k3 gives nobody", ("k2",), False), ("no head void: B", (), True)):
+            got = ST.acceptance_on_rest(S2, a, frozenset(void))
+            if got != want: out.append("acceptance_on_rest, %s: %r, expected %r" % (name, got, want))
+        if ST.acceptance_on_rest(S2, S2.by["k1"], frozenset()) is not None: out.append("acceptance_on_rest answers for a row that is no acceptance")
+    return out
+
+
+LINE_PLANTS = ("acceptance_any_void_head", "acceptance_rest_every_head", "acceptance_rest_unasked", "acceptance_all_void_seats")
 
 
 def voted_worlds():
@@ -185,12 +238,19 @@ def main():
         hit = bool(got["bad"])
         missed += not hit
         print("  plant %-36s %s" % ("+".join(p) if isinstance(p, tuple) else p, "caught: %d problems, %d of %d acceptances seated" % (len(got["bad"]), got["seated"], got["built"]) if hit else "NOT CAUGHT"))
-    for b in base["line"]: print("FINDING (reader's line)", b[:250])
-    if sorted(x.rsplit(": (2)", 1)[0] for x in base["line"]) != sorted(LINE_FINDINGS): base["bad"].append("the worlds where a reader's own line sets the acceptance aside changed: %s" % base["line"])
+    for b in base["line"]: print("a reader's line sets the acceptance aside:", b[:250])
+    if base["line"]: base["bad"].append("a reader's own line sets an acceptance aside in %d worlds: %s" % (len(base["line"]), base["line"][:3]))
+    lp = line_problems()
+    for b in lp: print(b[:300])
+    base["bad"] += lp
+    for p in LINE_PLANTS:
+        got = line_problems(p)
+        missed += not got
+        print("  plant %-36s %s" % (p, "caught: %d line cases" % len(got) if got else "NOT CAUGHT"))
     ok = not base["bad"] and not missed
     print("RESULT: %s: %d worlds, %d open with a winner and the close, %d acceptances built, %d concluded, %d seated for every reader, %d leave the room unlocked with a holder; "
-          "%d of %d planted breaks caught" % ("ok" if ok else "problems", base["worlds"], base["answers"], base["built"], base["concludes"], base["seated"], base["unlocked"],
-                                              len(PLANTS) - missed, len(PLANTS)))
+          "%d line cases; %d of %d planted breaks caught" % ("ok" if ok else "problems", base["worlds"], base["answers"], base["built"], base["concludes"], base["seated"],
+                                                               base["unlocked"], len(LINE_CASES) + 8, len(PLANTS) + len(LINE_PLANTS) - missed, len(PLANTS) + len(LINE_PLANTS)))
     return 0 if ok else 1
 
 

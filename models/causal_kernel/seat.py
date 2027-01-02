@@ -3643,6 +3643,12 @@ def acceptance_view(a, P, past):
     The rules (ELECTION.md R*): its id read in its own past; the room locked there; no standing acceptance of its election
     in that past; its set exactly the ballots, withdrawals, declines and resignations of the election in that past; the
     electorate the persons of the roster at its head less the resigned; the floor min(2, electorate)."""
+    # the heads it is read on: those it names that are among the rows read. A reader that holds one of them void reads the acceptance
+    # without it (acceptance_on_rest, election_standing: the caller leaves the reader's void rows out), "and the roster is read on the rest".
+    # A head void by its own past is every reader's: it is among the rows read here, and the roster over it is nobody's, as before.
+    # (MUTATION acceptance_rest_every_head: the roster is read on every head it names, the ones the reader holds void too)
+    held = {q["id"] for q in P}
+    heads = tuple(h for h in a.get("head", ()) if h in held or "acceptance_rest_every_head" in MUT)
     P = taken(P, "view")            # the acceptance's own past, less the changes void by it (`taken`)
     def f():
         by = {q["id"]: q for q in P}
@@ -3656,7 +3662,6 @@ def acceptance_view(a, P, past):
         if "standing_in_past_unread" not in MUT:                                                    # R17
             st = election_standing(P, past)
             if any(q["id"] in st and q.get("of") == E for q in P if is_election(q)): return None
-        heads = tuple(a.get("head", ()))
         if not heads: return None
         b_ = election_rows(P, past, obj, E, heads)
         roster, expected = b_["roster"], b_["expected"]
@@ -3671,7 +3676,7 @@ def acceptance_view(a, P, past):
         if len(electorate) == 0 or len(folded) < max(floor, 1): return None                        # R12
         return {"E": E, "roster": roster, "electorate": electorate, "cands": electorate, "folded": folded,
                 "declined": frozenset() if "decline_unread" in MUT else frozenset(declined), "floor": floor}
-    return _pm("aview", P, f, (a["id"],))
+    return _pm("aview", P, f, (a["id"], heads))
 
 
 def _window_secs():
@@ -3782,6 +3787,30 @@ def _valid_acceptance(a, rows, past):
             if d["kind"] != "decline" or d.get("of") != E or past(a["id"], d["id"]): continue
             if person_for(d["signer"], v["roster"], _np(rows), by, obj, room=obj, near=own_past(rows, past, d), named=d.get("author")) == me and not past(d["id"], a["id"]): return False
     return True
+
+
+def acceptance_on_rest(S, a, void):
+    """Acceptance a read on the heads a reader does not hold void (CC 2.7.8: "A head the reader holds void is no counted version there, so the
+    count is over the rest"; the coming pin, CC 4.5.13: "A head of that roster that a reader holds void is no counted version for that reader,
+    and the roster is read on the rest"). `void`: the counted changes of the room the reader holds void. The answer is the acceptance's own
+    rule (election_count, the one reading) over its own concluded past less those changes: the roster is the one at the heads left, each
+    ballot's standing is read there ("A ballot of any other person counts for nothing"), and the count over its set gives its signer with the
+    floor met. It is the second of the two cases that set an acceptance aside for a reader; the first, every named head void, is answered
+    here too: with no head left there is no roster and no count. None for a row that is no election's acceptance.
+    MUTATIONS acceptance_any_void_head: set aside where any named head is void (the reading of 0.22.2); acceptance_all_void_seats: case 1 is
+    not asked; acceptance_rest_unasked: case 2 is not asked (an acceptance with a head left stands); acceptance_rest_every_head
+    (acceptance_view): the roster is read on every head it names, the ones the reader holds void too."""
+    if not is_election(a) or not a.get("to"): return None
+    if "acceptance_any_void_head" in MUT: return False                   # MUTATION: set aside where any named head is void (the reading of 0.22.2)
+    left = [h for h in a.get("head", ()) if h not in void]
+    if not left: return "acceptance_all_void_seats" in MUT               # case 1 (MUTATION acceptance_all_void_seats: it is not asked)
+    if "acceptance_rest_unasked" in MUT: return True                     # MUTATION: case 2 is not asked
+    past = lambda x, y: x in S.anc.get(y, ())
+    P = [q for q in S.Cs if q["id"] in S.anc.get(a["id"], ()) and q["id"] not in void]
+    return bool(election_count(a, P, past, {q["id"]: q for q in P}))
+
+
+CP.ON_REST = acceptance_on_rest
 
 
 def election_standing(rows, past, void=frozenset()):

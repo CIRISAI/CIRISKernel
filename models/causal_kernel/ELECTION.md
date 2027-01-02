@@ -158,8 +158,36 @@ The sentences it rests on, as the rules above quote them (CC 4.5.13, "One result
 **RV2. One function.** `seat.taken(rows)` gives that set. `election_now`, `election_id`, `no_duty_holder` (the lock) and `acceptance_view` (the seats' own reading of an acceptance) all ask it; `check_one_reading.py` and `tests/one_reading.rs` fail where an election answer is read over the concluded rows directly.
 **RV3. The property.** Where `election_now` answers `open` with a winner and the close is there (`early`, or a landing), the acceptance built exactly from the answer (1) concludes, (2) is taken by the seats: the winner holds the duty, for every reader, (3) after it `election_now` answers `not_locked` and the room has a holder. `check_election_void.py` runs it over the scene of the report, two moderators who each sign a change at once (one voice each side: neither is void by the T rule, and the acceptance names both and stands), a change over a void head that is rescued, a change over a void head built by the void side's voices, a void seating row, and every pair and triple of changes over the heads of a small room.
 **Stored rows.** An acceptance stored with a void head stays set aside, as before: the seats read it so, and `election_now` now never tells a winner to build one.
-**A further finding, not mended.** A reader whose own line leaves out one of the heads the answer names (a member admitted by one of two concurrent changes that never acknowledged the other) reads the acceptance as set aside for itself (CC 2.7.8): for that reader the winner holds nothing. It is the reader's line, not the void. Six worlds of three changes show it (`LINE_FINDINGS` of the check). Asked of the Constitution: does a reader's line decide whether an election's acceptance counts for it?
+**A reader's line.** What a reader with a line of its own reads of an acceptance is the next section.
 Plants: `now_over_concluded`, `id_over_concluded`, `view_over_concluded`, `taken_void_unread` (the lock reads `seats_of(taken(P))` whose seats drop the same changes, so that place alone changes no answer). Crate: `seat::taken` and its plants in `tools/kernel_crate_plants.sh`.
+
+## An acceptance on a reader's line (the Constitution's answer of 2027-01-02)
+
+The question asked after 0.22.2: does a reader's own line decide whether an election's acceptance counts for it? The answer, in the Constitution's words (given to this lane by the coordinator, who checked each against its text; the last is the sentence of the coming pin, rc27):
+
+- "the line decides which heads count, never whether the acceptance does".
+- CC 2.7.8: "A head the reader holds void is no counted version there, so the count is over the rest".
+- CC 4.5.13 (rc27): "A head of that roster that a reader holds void is no counted version for that reader, and the roster is read on the rest".
+- CC 2.7.9: "A reader's own acknowledged head closes older heads for that reader only".
+- CC 4.5.13: "A ballot of any other person counts for nothing".
+
+**RL1. Read on the rest.** A reader reads an acceptance on the heads it names that the reader does not hold void. The roster is the one at those heads. Each ballot's standing is read there: a ballot of a person who is no member at the heads left counts for nothing. The set, the id, the lock and the close are read as for every reader.
+**RL2. Two cases set it aside, and no other.** (1) Every head it names is void for that reader: there is no roster left and no count. (2) The count over its set, read on the heads that are left, does not give its signer (another key, or nobody, or the floor is not met). The second is that reader's own residual.
+**RL3. Every other reader is untouched.** A reader with no line, and a reader whose line holds none of the named heads void, read the acceptance as before.
+**RL4. Not a reader's void.** A head void by its own past (`void_changes`: the same for every reader) is not read so here: an acceptance stored with such a head stays set aside, as RV says. `election_now` never tells a winner to name one. Whether the sentence of rc27 reaches that head too is a question for the re-pin, not built here.
+
+**What 0.22.2 read, and what changes.** Until 0.22.2 a counted act counted for a reader only where every counted act among the heads it names counted for that reader, and an acceptance was such an act: one head held void set the whole acceptance aside, so for that reader the winner held nothing, though for every other reader it held the duty. Now the acceptance is read on the rest, and it is set aside only in the two cases.
+
+**The worked case** (the Constitution's; `check_election_void.py`, `LINE_CASES`). A room of A, B and C, with A and B its moderators. k1 admits D and k2 admits E, both over the founding row; k3 admits F over k1. F cosigns k3, so F's line holds k2 void: k2's head is strictly behind k3's. Both moderators lay the duty down, everyone votes C, and C's acceptance names k2 and k3. For F the roster the acceptance names is k3's: A, B, C, D and F. E is no member there, so E's ballot counts for nothing. The count over the set still gives C and the floor is met: F reads C as the moderator, as every other reader does. Until 0.22.2 F read no moderator.
+
+**Case 2** (same room). A, B and E vote B, C and D vote C, F votes F: B wins with three of six. For F, E is no member; B and C have two each and nobody is given: the acceptance is set aside for F alone. Every other reader reads B. Where D votes B instead, B wins without E's ballot too, and F reads B.
+
+**Case 1.** No rows of the model make every named head void for a reader while the acceptance stands for another (a reader's own line is a change of the room, and a newest change built on it is void for that reader only through a second head, which only a merge names, and a merge is judged by its own heads). The case is pinned at the function: `acceptance_on_rest` with every named head stated void answers no.
+
+**The six rooms of 0.22.2.** `k1:AB@g k2:ABC@g k3:ABC@k1`, `k1:AB@g k2:ABC@k1 k3:ABC@g`, `k1:ABC@g k2:AB@g k3:ABC@k2`, `k1:ABC@g k2:ABC@g k3:ABC@k1`, `k1:ABC@g k2:ABC@g k3:ABC@k2`, `k1:ABC@g k2:ABC@k1 k3:ABC@g`. In each, one head is void for one reader and every ballot is for one candidate, so neither case holds: all six now seat the winner for every reader.
+
+**One reading.** `seat.acceptance_view` reads an acceptance on the heads it names that are among the rows it is handed; a caller that reads for a reader leaves that reader's void changes out (`election_standing`, and `seat.acceptance_on_rest`, which the line asks through `checkpoint.ON_REST` so that the acceptance itself is not held void for a void head). Both ask the acceptance's own rule (`election_count`, `_valid_acceptance`); neither counts a second time.
+Plants: `acceptance_any_void_head` (the reading of 0.22.2), `acceptance_rest_every_head` (the roster read on every named head), `acceptance_rest_unasked` (case 2 not asked), `acceptance_all_void_seats` (case 1 not asked).
 
 ## Reading in a causal past (the one design choice the text leaves to the model)
 
