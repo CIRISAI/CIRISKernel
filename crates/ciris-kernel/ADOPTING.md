@@ -3101,3 +3101,23 @@ withdrawal (`AudienceRow::is_withdrawal`) may name what its target names, as the
 it is owed to everyone the request is owed to (the key it names and its nodes), as the withdrawals of answers were. A target that was refused, or is not held, gives
 the withdrawal nothing to name. No new fact: a host that already presents `is_withdrawal` and `removal_target` gets both, in `audiences` and `audiences_owing`.
 A withdrawal of any row that names a key its target names, and that was refused `named_outside_audience` before, is placed now. Delivery only.
+
+## A dropped row offered again (`erasure::offered_again`): what a node hands in and asks
+
+A node is offered a row, by a peer, a producer or a replay, while it holds a record that the row or its bytes were dropped.
+Ask one function at every such door instead of reading the records at each:
+`erasure::offered_again(file_with_bytes, has_bytes, &records, own)` answers `Again::Drop` (do not keep the row: a deletion duty
+and no verdict on the row or its signer), `Again::KeepWithoutBytes` (keep the row, and never serve or store its bytes:
+`purge_tombstoned`) or `Again::Keep`. The rules: `models/causal_kernel/OFFERED_AGAIN.md`.
+
+- **Hand in** `file_with_bytes` (a file row that carries its bytes, at most 16,384 bytes; `blob::FileRow::carries_bytes`),
+  `has_bytes` (the row has a blob, in-row bytes or disclosures a cut reaches), `own` (this node is the signer's own) and the
+  records: `Record::Withdrawn(descent)` for each admitted withdrawal of the row (`may_erase` with `Act::Withdraws` answered
+  `Erase`; the descent is `erasure::descent_of(family)`), `Record::Tombstone(plane, notice)` for each standing tombstone
+  (`Plane::Bytes` for a takedown that `withdraws::taken_down` reads in force; `Plane::Statement` for a steward purge that
+  `erasure::purge_counted` counts), and `Record::Lift(notice)` for a counted reversal. The answer does not depend on the order.
+- **A purge's reversal** has no kernel answer yet: state a purge tombstone only while it is not reversed, or state its `Lift`.
+- **Only a file row is dropped** where a record dropped its whole row (CC 3.1.3.4). Any other row of the same kind is kept,
+  its bytes cut: whether the text wants more is question 7 of `EDGE_PATH.md`.
+- **Not read here:** legal hold (it freezes what the node holds, not what it is offered) and a node's own eviction of a
+  stranger's row (CC 5.2: never a refusal, and no record).
