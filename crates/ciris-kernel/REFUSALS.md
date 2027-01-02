@@ -869,9 +869,7 @@ A token the crate serves whose name is not the text's, although the text names t
 | `acceptance_adult_unstated` | `age::Refusal::AcceptanceAdultUnstated` | `duty_acceptance_adult_unstated` | 4.5.4: an acceptance by a person that does not state it is adult takes no duty seat: the same refusal |
 | `family_unknown` | `audience::Refusal::FamilyUnknown`, `blind::Refusal::FamilyUnknown`, `erasure::Reason::FamilyUnknown`, `signers::Refusal::FamilyUnknown` | `namespace_family_unregistered` | 3.1.7: a family with no registry row is refused: the same refusal, read from the family table (audience, blind and erasure serve it) |
 | `named_outside_audience` | `audience::Refusal::NamedOutsideAudience` | `subject_outside_audience` | 2.1: "A row naming a key outside its audience concludes nothing": the same refusal (audience::Refusal::NamedOutsideAudience) |
-| `not_a_member_node` | `public_rooms::NotServed::NotAMembersNode`, `public_rooms::NotRead::NotAMembersNode` | `public_room_not_a_member_node` | 3.2: the same refusal of a request for a public room's rows at a node that is not its member |
 | `not_placed` | `public_rooms::NotRead::NotPlaced` | `public_room_row_not_placed` | 3.2: the same refusal of a request for a row that is not placed in the public room |
-| `public_seat_no_adult_entry` | `public_rooms::NoSeat::NoAdultEntry` | `public_seat_band_not_adult` | 3.4.13: the same report: the node signs no public seat where the person's band is not adult |
 | `recovery_changes_more` | `seat::RecoveryWhy::ChangesMore` | `recovery_changes_other_seat` | 2.6.1.11: a recovery changes more than its holder's key-record citation and commitment: the same detail |
 
 ### Names owed by the text
@@ -880,7 +878,6 @@ A refusal the crate serves and the text states in words only. Each row is a ques
 
 | the crate's token | where | question |
 |---|---|---|
-| `acceptance_not_counted` | `public_rooms::Acceptance::NotCounted` | What is the Constitution's token for this refusal: The key has no occurrence on a node with a live federation-scope owner-binding (acceptance_not_counted)? |
 | `already_member` | `window::LoneReason::AlreadyMember` | What is the Constitution's token for this refusal: the person is a member in the landing's past? |
 | `anonymous` | `onion::Why::Anonymous` | What is the Constitution's token for this refusal: The node is in anonymous mode? |
 | `authority_not_reached` | `trust_rows::Unhonoured::Standing#word`, `trust_rows::Unhonoured::NotReached#word` | What is the Constitution's token for this refusal: The licence is not its authority's act in force ([NOT_AUTHORITY], [LINK_WITHDRAWN])? |

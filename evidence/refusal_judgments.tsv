@@ -313,7 +313,7 @@ profile_digest_mismatch	kernel		2.7.11 names it for the profile load, which the 
 profile_unanchored	kernel		
 public_room_not_a_member_node	kernel		
 public_room_row_not_placed	kernel		
-public_seat_band_not_adult	app		the node signs none and reports it to that person's own surface
+public_seat_band_not_adult	kernel		whether a person's band allows a seat in a public room is a rule over signed rows (the band by `age::band_of`), so the kernel answers it (`age::public_seat`); the node signs none and reports it to that person's own surface, which is the app's
 purge_not_settled	kernel		
 purge_retraction_inadmissible	kernel		
 purge_selection_count_mismatch	kernel		

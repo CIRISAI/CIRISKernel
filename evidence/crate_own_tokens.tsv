@@ -1,9 +1,7 @@
 what	class	text_token	reason
 named_outside_audience	rename	subject_outside_audience	2.1: "A row naming a key outside its audience concludes nothing": the same refusal (audience::Refusal::NamedOutsideAudience)
 family_unknown	rename	namespace_family_unregistered	3.1.7: a family with no registry row is refused: the same refusal, read from the family table (audience, blind and erasure serve it)
-not_a_member_node	rename	public_room_not_a_member_node	3.2: the same refusal of a request for a public room's rows at a node that is not its member
 not_placed	rename	public_room_row_not_placed	3.2: the same refusal of a request for a row that is not placed in the public room
-public_seat_no_adult_entry	rename	public_seat_band_not_adult	3.4.13: the same report: the node signs no public seat where the person's band is not adult
 acceptance_adult_unstated	rename	duty_acceptance_adult_unstated	4.5.4: an acceptance by a person that does not state it is adult takes no duty seat: the same refusal
 planes::Refusal	message		a message for a person, not a token (CC 5.4.3 words it so); the crate serves it as text
 age::Band	vocab		the age bands of CC 3.4.13: a value, not a refusal
@@ -53,7 +51,6 @@ standing::Nobody	name-owed		CC 3.1.2.1 names five reasons an acceptance stands o
 study::Door	name-owed		CC 3.1.5 states the door of a study row in words; no token
 study::Finding	name-owed		CC 3.1.5 states what a study record may not be in words; no token
 window::LoneReason	name-owed		CC 3.1.3.2 states why a lone admission concludes nothing in words; only `membership_proposal_expired`, `membership_declined`, `membership_reply_conflict` and `membership_acceptance_withdrawn` have tokens
-public_rooms::Acceptance	name-owed		CC 4.4.3.6 states which acceptance counts in words
 seat::Refusal	name-owed		`membership_proposal_expiry_invalid`: CC 3.1.3.2 states that a proposal's expiry must be valid, in words; no token
 seat::FoundingRefusal	name-owed		`cohort_subkind_after_founding`: CC 4.5.4 names `duty_holders_after_founding` for a duty map; a cohort's sub-kind after founding is in words only
 trust_rows::Unhonoured	name-owed		CC 4.4.3.34 names `licence_issuer_not_trusted` and `licence_class_not_trusted` (reports); the other reasons a licence is not honoured are in words
