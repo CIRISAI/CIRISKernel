@@ -354,7 +354,7 @@ impl<R: AgentConsentRow, S: CutSpec<R>> Reading<IdOf<R>, KeyOf<R>> for Cx<'_, '_
     }
     fn person(&self, key: &KeyOf<R>, row: &IdOf<R>, _inclusive: bool) -> Option<KeyOf<R>> {
         let i = self.c.g.idx(row)?;
-        match seat::person_at(self.c, i, self.law, self.spec, key)? {
+        match seat::person_at(self.c, i, self.law, self.spec, key, &seat::Place::Any)? {
             Obj::Key(p) => Some(p),
             Obj::Row(_) => None,
         }

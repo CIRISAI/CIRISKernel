@@ -340,7 +340,7 @@ def _refusals(S, room, roster, t, V, commit, vs, first=False):
                 if "revocation_unread" in MUT:
                     ST.MUT.add("person_end_unread")
                 try:
-                    keys[m] = ST.person_keys(S, m)
+                    keys[m] = ST.person_keys(S, m, ST.count_place(list(S.Cs), room))       # the room's own place (ONE_LIST.md)
                 finally:
                     ST.MUT.discard("person_end_unread")
             if d not in keys[m]:
@@ -375,7 +375,7 @@ def members_at(S, room, row):
     if "vouch_unread" in MUT:
         P = list(sub.Cs)
         nodes = ST.Seats(sub).holders(ST.NODE, room)
-        return sorted({d for p in ST.as_persons(roster, P, room) for d in ST.person_keys(sub, p)} - set(nodes))
+        return sorted({d for p in ST.as_persons(roster, P, room) for d in ST.person_keys(sub, p, ST.count_place(list(sub.Cs), room))} - set(nodes))
     return sorted(_live(sub, room, roster, t))
 
 

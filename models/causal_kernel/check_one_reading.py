@@ -148,8 +148,51 @@ def election_reads(path):
     return bad
 
 
+# 4. who is given a room's key is ONE answer (ONE_LIST.md point 3, `room_key_recipients`): a function that composes a person's keys with the nodes (`person_keys` beside `nodes_of`,
+# or beside the node seats, `holders(... NODE ...)`) is a composition by parts. (file, function): why it is none
+PARTS = {
+    ("seat.py", "room_key_recipients"): "THE answer",
+    ("mls.py", "members_at"): "the planted break `vouch_unread`'s own reading: every device of a seated member, less the nodes, is a leaf",
+}
+
+
+def composed_by_parts(source):
+    """The functions of `source` (a module's text) that read a person's keys and the nodes together, each by its first enclosing function."""
+    tree = ast.parse(source)
+    out = {}
+
+    def walk(n, top):
+        if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and top is None: top = n.name
+        if isinstance(n, ast.Call):
+            f = n.func
+            name = f.id if isinstance(f, ast.Name) else f.attr if isinstance(f, ast.Attribute) else None
+            rec = out.setdefault(top or "<module>", set())
+            if name == "person_keys": rec.add("keys")
+            if name == "nodes_of" or (name == "holders" and any(isinstance(a, ast.Name) and a.id == "NODE" or isinstance(a, ast.Attribute) and a.attr == "NODE" for a in n.args)): rec.add("nodes")
+        for c in ast.iter_child_nodes(n): walk(c, top)
+    walk(tree, None)
+    return sorted(k for k, v in out.items() if v == {"keys", "nodes"})
+
+
+CONTROL = "def recipients(S, p):\n    return set(ST.person_keys(S, p)) | set(ST.nodes_of(S, p))\n"
+
+
+def parts_problems():
+    bad = []
+    if composed_by_parts(CONTROL) != ["recipients"]: bad.append("the control (person_keys beside nodes_of) is not found by the guard")
+    found = set()
+    for f in FILES:
+        p = os.path.join(HERE, f)
+        if not os.path.exists(p): continue
+        for fn in composed_by_parts(open(p).read()):
+            if (f, fn) in PARTS: found.add((f, fn))
+            else: bad.append("%s: %s composes a person's keys with the nodes by parts; ask room_key_recipients" % (f, fn))
+    for k in sorted(set(PARTS) - found): bad.append("%s %s is on the parts list and composes nothing" % k)
+    return bad
+
+
 def main():
-    bad, seen, n = consent_problems() + election_reads(os.path.join(HERE, "seat.py")), set(), 0
+    bad, seen, n = consent_problems() + election_reads(os.path.join(HERE, "seat.py")) + parts_problems(), set(), 0
     used = set()
     for f in FILES:
         p = os.path.join(HERE, f)
