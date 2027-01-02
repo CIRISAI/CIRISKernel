@@ -163,3 +163,40 @@ pub fn replay(file: &str, what: &str) {
     assert!(cases >= 1000);
     assert_eq!(bad, 0);
 }
+
+/// A host that states no reading of an agent's consent ([`ciris_kernel::cut::CutSpec::deputy_consent`], default `None`) reads an agent's deputy act as
+/// concluding nothing (no default is permissive: D5), and a person's key as a deputy never asks it. Case A03 (an agent, no seat, an act under M's edge that cites
+/// its owner's grant) under `DictCut`, which states none: the act concludes nothing; under `ElectCut`, which asks the one reading: it concludes.
+#[test]
+fn a_host_that_states_no_consent_reads_an_agents_deputy_act_as_nothing() {
+    let fx = fixture("agent_deputy.json");
+    let mut law: SeatLaw = seat_law(&fx);
+    law.early_close = seat::EarlyClose::Off;
+    let windows = windows_of(fixture("seat.json").at("windows"));
+    let table = |w: &String| windows.get(w).cloned();
+    let case = fx.at("cases").arr().iter().find(|c| c.at("id").s() == "A03").expect("case A03");
+    let refs: BTreeMap<String, String> =
+        case.at("refs").obj().iter().map(|(k, v)| (k.clone(), v.s().to_string())).collect();
+    let rows = rows_with_refs(case.at("rows").arr(), &refs);
+    let said = |spec: &dyn Fn(&[TRow]) -> bool| spec(&rows);
+    let under_dict = said(&|rs: &[TRow]| {
+        let spec = DictCut;
+        let c = conclude(
+            kept(rs, |_| true),
+            |p| window::rule(p, &table, &law, &spec).unwrap_or_else(|| seat_rule(p, &law, &spec, &|_| true)),
+            None,
+        );
+        c.g.idx(&"a".to_string()).is_some_and(|i| c.concluded(i))
+    });
+    let under_elect = said(&|rs: &[TRow]| {
+        let spec = ElectCut;
+        let c = conclude(
+            kept(rs, |_| true),
+            |p| window::rule(p, &table, &law, &spec).unwrap_or_else(|| seat_rule(p, &law, &spec, &|_| true)),
+            None,
+        );
+        c.g.idx(&"a".to_string()).is_some_and(|i| c.concluded(i))
+    });
+    assert!(!under_dict, "a host that states no consent reading: the agent's deputy act concludes nothing");
+    assert!(under_elect, "a host that asks the one reading: the act counts under its owner's grant");
+}

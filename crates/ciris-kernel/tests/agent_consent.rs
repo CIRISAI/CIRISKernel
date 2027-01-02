@@ -6,66 +6,15 @@
 
 use crate::common;
 use ciris_kernel::agent_consent::{
-    acts_under, may_act, ActsUnder, AgentConsentRow, Exemption, Fact, GrantPlace, MayAct, Missing, NoConsent, NotBound,
-    Verb,
+    acts_under, may_act, ActsUnder, Exemption, Fact, MayAct, Missing, NoConsent, NotBound,
 };
 use ciris_kernel::consent_state::Party;
 use ciris_kernel::graph::Graph;
 use ciris_kernel::layers::{conclude, kept, Concluded};
-use ciris_kernel::seat::{seat_rule, Obj};
+use ciris_kernel::seat::seat_rule;
 use ciris_kernel::window;
 use common::*;
 use std::collections::BTreeMap;
-
-// what a row of the fixtures states for the agent-consent read: the model's own dict fields
-impl AgentConsentRow for TRow {
-    fn act_room(&self) -> Option<Obj<String, String>> {
-        self.room.clone()
-    }
-    fn act_verb(&self) -> Option<Verb> {
-        match self.m.get("verb") {
-            Some(J::Str(v)) if v == "accepts" => Some(Verb::Accepts),
-            Some(J::Str(v)) if v == "withdraws" => Some(Verb::Withdraws),
-            Some(J::Str(v)) if v == "recants" => Some(Verb::Recants),
-            _ => None,
-        }
-    }
-    fn act_targets(&self) -> &[String] {
-        &self.targets
-    }
-    fn grant_placed(&self) -> GrantPlace<String> {
-        match self.m.get("placed") {
-            Some(J::Str(p)) if p == "commons" => GrantPlace::Commons,
-            Some(J::Str(p)) if !p.is_empty() && p != "unknown" => GrantPlace::Room(p.clone()),
-            _ => GrantPlace::Unstated,
-        }
-    }
-    fn grant_attested(&self) -> Option<&String> {
-        self.stated_key("attested")
-    }
-    fn key_about(&self) -> Option<&String> {
-        self.stated_key("about")
-    }
-    fn identity_key(&self) -> Option<&String> {
-        self.stated_key("identity_key_id")
-    }
-    fn agent_voice(&self) -> Option<&String> {
-        self.stated_key("agent_voice")
-    }
-}
-
-trait Stated {
-    fn stated_key(&self, k: &str) -> Option<&String>;
-}
-impl Stated for TRow {
-    // a key the row states: a non-empty string; null, absent and "" state none
-    fn stated_key(&self, k: &str) -> Option<&String> {
-        match self.m.get(k) {
-            Some(J::Str(s)) if !s.is_empty() => Some(s),
-            _ => None,
-        }
-    }
-}
 
 struct Law {
     law: ciris_kernel::seat::SeatLaw,

@@ -6,6 +6,15 @@ What the lanes corrected after 0.20.0, and the first answers on Edge's store pat
 (#182) is a release of its own. Each rule was read at `rc26`, and where the text does not decide a point the answer is the closed reading nearest
 the text, marked "as built" on its rules page and asked of the Constitution (CIRISConstitution#338).
 
+### The answers of the Constitution's session of 2027-01-02 (CIRISConstitution#338; derived from the text, the steward may overturn any, #328)
+
+Four differ from what was built, and the rules pages say so in one place each (`DEPUTY_ACT.md`, `PUBLIC_ROOMS.md`):
+
+- **D1.** In the members' check of an act signed by a deputy (the lift, the objections, the base they are counted over) the holder whose seat the act counts under is apart as the author is; where the deputy is a member too, both are (`seat::act_author`). A room of four: M's own act is lifted by two of the three others, and now so is the same act by M's deputy (it took all three).
+- **D5 with D2.** An agent's deputy act concludes only where its owner's grant is in force for it, read in the act's own past, seat or none (`agent_consent::deputy_acts_under`, `CutSpec::deputy_consent`). An act with the end of the owner-binding in its past and no grant of a later owner concludes nothing; the edge stands across that end.
+- **D8.** In a public room a deputy's act counts only from an announced key (`seat::deputy_key_announced`, the one reading the door uses for a joiner).
+- **P3.** A member's node asked for a row it does not hold by an asker the roster seats says so: `public_rooms::Read::NotHeld`.
+
 ### What a host has to change to compile
 
 | Where | Change |
@@ -17,6 +26,10 @@ the text, marked "as built" on its rules page and asked of the Constitution (CIR
 | `seat::Refusal::AcceptanceNotCounted` | renamed `AcceptanceUnannounced` |
 | `public_rooms::Acceptance::NotCounted` | renamed `Unannounced` |
 | `public_rooms::NotRead` | a new variant `PublicRoomRowNotPlaced`: a `match` with no catch-all needs an arm |
+| `public_rooms::Read` | a new variant `NotHeld` (a member's node tells an asker the roster seats that it holds no such row: no refusal, no token; the answer P3 of 2027-01-02, derived): a `match` with no catch-all needs an arm |
+| `public_rooms::Asker` | a new field `seated: bool`: a host fills it from the new `public_rooms::seated(roster, asker_key, owner_of_asker)`. Read only where a member's node holds no such row |
+| `cut::CutSpec::deputy_consent` | new, defaulted `None`. An agent's deputy act is bound by its owner's trace consent, seat or none (D5, derived): a host whose row is an `AgentConsentRow` answers `Some(agent_consent::deputy_acts_under(past, law, self))`. **A host that states none reads an agent's deputy act as concluding nothing** (no default is permissive). A spec that wraps another must forward it (`cut::WithOrder`, `WithRosters` do) |
+| `cut::CutSpec::joiner_nodes` | now also asked of the key that signs a deputy's act in a public room (D8, derived): a host that states none reads every deputy's key there as unannounced, and the act concludes nothing (`seat::DeputyKey::Unannounced`, `deputy_key_unannounced`: the kernel's own word) |
 | `public_rooms::public_seat`, `AgeEntry`, `NoSeat` | gone. Ask `age::public_seat(reading, held, facts, own)`, which reads the held band and answers `public_rooms::Seat` (`Open`, `BandNotAdult`) |
 
 **Words that changed with no change of signature** (a host that compares strings): `not_a_member_node` is `public_room_not_a_member_node`;
