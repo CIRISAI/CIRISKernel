@@ -184,6 +184,7 @@ step "check_purge (checkpoint, purge)"    purge     python3 -I models/causal_ker
 step "check_retain (K29, drop beneath own checkpoint)" retain python3 -I models/causal_kernel/check_retain.py
 step "check_time (two notions of time)"   time      python3 -I models/causal_kernel/check_time.py
 step "check_call_groups (MLS rows of other calls a store may leave out)" call_groups python3 -I models/causal_kernel/check_call_groups.py
+step "check_mls_ended (a Commit of a leaf that has ended)" mls_ended python3 -I models/causal_kernel/check_mls_ended.py
 step "check_key_kind (a key's kind across its records)" key_kind python3 -I models/causal_kernel/check_key_kind.py
 step "check_key_in_room (who a key is in a room)" keyinroom python3 -I models/causal_kernel/check_key_in_room.py
 step "check_one_reading (no reading by hand)" onereading python3 -I models/causal_kernel/check_one_reading.py
