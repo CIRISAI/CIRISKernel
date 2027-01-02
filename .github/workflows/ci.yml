@@ -74,23 +74,26 @@ jobs:
           - shard: key_person
             minutes: 240
           # 56 minutes on 2026-12-31
+          # 2027-01-02: cut at 120 minutes on the release commits of 0.22.1 and 0.22.2 (56 minutes on 2026-12-31)
           - shard: seat_table
-            minutes: 120
+            minutes: 240
           # 29 minutes: check_count_heads (the scene files are made by crate.yml)
           - shard: heads
             minutes: 210
           # 44 minutes each of steps known, plus the 25 model checks added (time not known yet)
+          # 2027-01-02: 115 and 117 minutes on 0.22.1 and 0.22.2
           - shard: models_a
-            minutes: 120
+            minutes: 240
+          # 2027-01-02: cut at 120 minutes on the release commits of 0.22.1 and 0.22.2
           - shard: models_b
-            minutes: 120
+            minutes: 240
           # 2027-01-02: cut at 120 minutes with 38 of 52 steps passed (56 minutes without the two steps that moved to `worlds`, 14 steps
           # not finished, their time on the runner not known yet)
           - shard: models_c
             minutes: 180
           # 64 minutes on 2027-01-02: check_worlds (40) and check_key_in_room (24)
           - shard: worlds
-            minutes: 150
+            minutes: 240
     timeout-minutes: ${{ matrix.minutes }}
     # History of the single job's limit, kept for the record. Raised 45 -> 75 -> 150 -> 350 as steps were added (2026-11-21
     # to 2026-12-18), each time from the clock and each time a budget, not a fix; 350 ended in the split above.

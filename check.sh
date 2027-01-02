@@ -95,13 +95,13 @@ shard_set seat_table \
 # heads: check_count_heads, 29 min on the runner. fixtures, crate, conform and plants are skipped in CI (CHECK_SKIP_CRATE,
 # CHECK_SKIP_PLANTS) and run here only on a local run of this shard.
 shard_set heads \
-  cheads fixtures crate conform plants
+  cheads fixtures fixalone crate conform plants
 # models_a: the old steps took 2637 s on the runner (44 min); the 9 m_* steps are new: on the build box they took 40 s
 # (admission), 113 s (blob), 255 s (commit) and under 3 s each for the rest; not yet timed on the runner.
 shard_set models_a \
   tla rchange keyview key_end trustrows election roomkey selfline winrows lean elnow elvoid devlinks two fold \
   epoch root keeps polspec cosignend rkvec tassent rootdescent targets retain nextnames keyplane \
-  m_admission m_blind m_blob m_claims m_commit m_config m_consent_state m_copy m_erasure m_offered_again m_row_shape m_session m_owed tokenreasons \
+  m_admission m_blind m_blob m_claims m_commit m_config m_consent_state m_copy m_erasure m_offered_again m_row_shape m_session m_held_answer m_owed tokenreasons \
   meshconfig publicrooms publicdoor agebands reftokens relays link filebytes keyplanerules mailbox
 # (0.20.0 adds meshconfig, publicrooms and agebands here; agebands took about 4 min on the build box, the others are short.)
 # models_b: the old steps took 2637 s on the runner (44 min); the 8 m_* steps are new: on the build box they took 38 s
@@ -323,6 +323,7 @@ step "check_erasure (not run before)"   m_erasure python3 -I models/causal_kerne
 step "check_offered_again"              m_offered_again python3 -I models/causal_kernel/check_offered_again.py
 step "check_row_shape"                  m_row_shape python3 -I models/causal_kernel/check_row_shape.py
 step "check_session"                    m_session python3 -I models/causal_kernel/check_session.py
+step "check_held_answer (the five namings; is this row kept)" m_held_answer python3 -I models/causal_kernel/check_held_answer.py
 step "check_owed"                       m_owed python3 -I models/causal_kernel/check_owed.py
 step "check_token_reasons (the reasons of the yes-or-no functions)" tokenreasons python3 -I models/causal_kernel/check_token_reasons.py
 step "check_family_lone_admit (not run before)"  m_family_lone_admit python3 -I models/causal_kernel/check_family_lone_admit.py
@@ -345,10 +346,13 @@ step "check_withdraws (not run before)"  m_withdraws python3 -I models/causal_ke
 # tests and this conformance step, on runners of their own; here all that would be done a second time.
 if [ "${CHECK_SKIP_CRATE:-}" = 1 ] && [ "$mode" != list ]; then
   step_env_skip "kernel_fixtures (fixtures current)" fixtures "CHECK_SKIP_CRATE=1: run elsewhere (in CI, crate.yml's fixtures job)"
+  step_env_skip "kernel_fixtures (each file alone)" fixalone "CHECK_SKIP_CRATE=1: about 30 minutes on four cores, so not on every push; run on a local run of the heads shard"
   step_env_skip "ciris-kernel build (no_std)" crate "CHECK_SKIP_CRATE=1: run elsewhere (in CI, crate.yml's test and nostd jobs)"
   step_env_skip "ciris-kernel conformance" conform "CHECK_SKIP_CRATE=1: run elsewhere (in CI, crate.yml's test and nostd jobs)"
 else
   step "kernel_fixtures (fixtures current)"  fixtures  python3 -I tools/kernel_fixtures.py --check
+  # every file made alone (a partial run, --only) is the file the full run commits: about 30 minutes on four cores, the time of its longest files
+  step "kernel_fixtures (each file alone)"   fixalone  python3 -I tools/kernel_fixtures.py --check-alone
   step "ciris-kernel build (no_std)"         crate     bash tools/kernel_crate_build.sh
   step "ciris-kernel conformance"            conform   bash tools/kernel_conformance.sh
 fi
