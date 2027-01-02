@@ -117,7 +117,7 @@ shard_set models_b \
 # worlds (6 min: every room of up to three events) and two short ones.
 shard_set models_c \
   agcons refgath content onechat call_groups signpres agentseat resign consent rmerge elclose rmaud cut \
-  accord_halt ties manifest audience rootplace loneacts presenter readeralike contactend lonesil amend \
+  accord_halt ties ccimpl manifest audience rootplace loneacts presenter readeralike contactend lonesil amend \
   readmit lockwld verifyjoin time ranked purge pollcount parents locktab lockcls famtable diverge \
   conferral authdev m_planes m_recall_union m_regime m_revision m_revoke_all m_signers m_study \
   m_withdraws keyinroom onereading shapes worlds planted kvectors
@@ -289,6 +289,8 @@ step "kernel_vectors (the neutral cases, #224)" kvectors python3 -I tools/kernel
 # the three tables about this repository (data/README.md): each is held to the pages and the code it was read from
 step "claims table (data/claims.tsv)"     claims    python3 -I tools/claims_table.py --check
 step "ties table (data/ties.tsv)"         ties      python3 -I tools/ties_table.py --check
+# the evidence manifest for the Constitution (#184): every row names a function and a test file that exist, at this version (after the ties table: it reads it)
+step "evidence table (evidence/cc_impl.tsv)" ccimpl  python3 -I tools/cc_impl.py --check
 step "parent paths (data/parent_paths.tsv)" parents python3 -I tools/parent_paths.py --check
 # Model checks that existed in models/causal_kernel/ but no step ran (added to the run 2026-12-31). Their run times are not
 # known yet: the shard table says where each runs, and the times are to be read from the first run and written there.
