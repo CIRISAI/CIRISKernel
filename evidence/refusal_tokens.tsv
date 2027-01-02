@@ -30,7 +30,7 @@ admission_capability_not_admitted	refusal	2.7.11	kernel	missing
 admission_capability_not_held	refusal	2.7.11	kernel	missing		
 admission_capability_unknown	refusal	2.7.11	kernel	missing		
 admission_count_unmet	hold	2.7.11	kernel	missing		
-admission_halted	refusal	2.7.11	kernel	missing		
+admission_halted	refusal	2.7.11	kernel	accord_halt::AdmissionWhy::Halted	causal_kernel/accord_halt.py:96:admission_why; causal_kernel/check_token_reasons.py:46:rec	
 admission_issuer_not_person	refusal	2.7.11	kernel	missing		
 admission_issuer_not_reached	concludes_nothing	2.7.11	kernel	missing		
 admission_lease_out_of_window	refusal	2.7.11	kernel	missing		
@@ -38,7 +38,7 @@ admission_none	refusal	2.7.11	kernel	missing
 admission_owner_row_not_self	refusal	2.7.11	kernel	missing		
 admission_receipt_missing	hold	2.7.11	kernel	missing		
 admission_unit_malformed	refusal	2.7.11	kernel	missing		
-agent_manifest_unverified	refusal	3.1.2.1	kernel	missing		
+agent_manifest_unverified	refusal	3.1.2.1	app			the stop rests on missing manifest, missing signature, signer outside the pinned set, key record held in part or a failed signature check: bytes, a signature check and the agent's own pin; the kernel holds no key material and is not asked; the agent reports the stop itself
 aggregate_source_duplicate	detail	6.1.1	text-only			a detail of another refusal that no code of the crate gives
 aggregation_meta_dominated	refusal	3.1.3	kernel	missing		
 aggregation_meta_multiplicity	refusal	3.1.3	kernel	missing		
@@ -72,22 +72,22 @@ binding_xwing_member	detail	2.6.1.11	text-only			a detail of another refusal tha
 blind_member_sealed	refusal	2.6.1.10	kernel	blind::Refusal::BlindMemberSealed	causal_kernel/blind.py:72:admits; causal_kernel/check_blind.py:23	
 body_number_unrepresentable	refusal	2.6.1.2	transport			
 build_manifest_descriptor_mismatch	refusal	3.1.2.1	kernel	manifest::Token::DescriptorMismatch	causal_kernel/manifest.py:300:R; causal_kernel/check_manifest.py:30; causal_kernel/check_manifest_rows.py:285:case	
-build_manifest_duplicate_function	refusal	3.1.2.1	kernel	missing		
-build_manifest_empty_functions	refusal	3.1.2.1	kernel	missing		
+build_manifest_duplicate_function	refusal	3.1.2.1	storage			the kernel decodes nothing and hashes nothing: the host reads the blob bytes and hands in the codec's token, which manifest::Token::Codec passes through into the refusal of the row (manifest::stands, manifest::stands_held); the kernel has no function that decides the fault itself; the text gives no order between the lines of this table
+build_manifest_empty_functions	refusal	3.1.2.1	storage			the kernel decodes nothing and hashes nothing: the host reads the blob bytes and hands in the codec's token, which manifest::Token::Codec passes through into the refusal of the row (manifest::stands, manifest::stands_held); the kernel has no function that decides the fault itself; the twin for files is manifest::Token::EmptyFiles (file_manifest_empty_files), the table of functions has no such variant; blob bytes, not a row rule; the text gives no order between the lines of this table
 build_manifest_equivocation	refusal	3.1.2.1	kernel	manifest::Token::Equivocation	causal_kernel/manifest.py:388:R; causal_kernel/check_manifest.py:227:f; causal_kernel/check_manifest.py:515:_sup2	
-build_manifest_float	refusal	3.1.2.1	kernel	missing		
-build_manifest_functions_root_mismatch	refusal	3.1.2.1	kernel	missing		
-build_manifest_malformed	refusal	3.1.2.1	kernel	missing	causal_kernel/check_manifest.py:384:f	
-build_manifest_missing_member	refusal	3.1.2.1	kernel	missing	causal_kernel/check_manifest.py:398:f	
-build_manifest_not_a_map	refusal	3.1.2.1	kernel	missing		
-build_manifest_not_deterministic	refusal	3.1.2.1	kernel	missing		
-build_manifest_oversize	refusal	3.1.2.1	kernel	missing		
+build_manifest_float	refusal	3.1.2.1	storage			the kernel decodes nothing and hashes nothing: the host reads the blob bytes and hands in the codec's token, which manifest::Token::Codec passes through into the refusal of the row (manifest::stands, manifest::stands_held); the kernel has no function that decides the fault itself; the text gives no order between the lines of this table
+build_manifest_functions_root_mismatch	refusal	3.1.2.1	storage			recomputing a Merkle root over the function table is a hash over bytes; the kernel hashes nothing, and it takes the codec token from the host (manifest::Token::Codec); the text gives no order between this line and the blob table
+build_manifest_malformed	refusal	3.1.2.1	storage		causal_kernel/check_manifest.py:384:f	the kernel decodes nothing and hashes nothing: the host reads the blob bytes and hands in the codec's token, which manifest::Token::Codec passes through into the refusal of the row (manifest::stands, manifest::stands_held); the kernel has no function that decides the fault itself; the text gives no order between the lines of this table
+build_manifest_missing_member	refusal	3.1.2.1	storage		causal_kernel/check_manifest.py:398:f	the kernel decodes nothing and hashes nothing: the host reads the blob bytes and hands in the codec's token, which manifest::Token::Codec passes through into the refusal of the row (manifest::stands, manifest::stands_held); the kernel has no function that decides the fault itself; the text gives no order between the lines of this table
+build_manifest_not_a_map	refusal	3.1.2.1	storage			the kernel decodes nothing and hashes nothing: the host reads the blob bytes and hands in the codec's token, which manifest::Token::Codec passes through into the refusal of the row (manifest::stands, manifest::stands_held); the kernel has no function that decides the fault itself; the text gives no order between the lines of this table
+build_manifest_not_deterministic	refusal	3.1.2.1	storage			the kernel decodes nothing and hashes nothing: the host reads the blob bytes and hands in the codec's token, which manifest::Token::Codec passes through into the refusal of the row (manifest::stands, manifest::stands_held); the kernel has no function that decides the fault itself; a byte-encoding test; the text gives no order between the lines of this table
+build_manifest_oversize	refusal	3.1.2.1	storage			the kernel decodes nothing and hashes nothing: the host reads the blob bytes and hands in the codec's token, which manifest::Token::Codec passes through into the refusal of the row (manifest::stands, manifest::stands_held); the kernel has no function that decides the fault itself; the text gives no order between the lines of this table
 build_manifest_project_not_granted	refusal	3.1.2.1	kernel	manifest::Token::ProjectNotGranted	causal_kernel/manifest.py:424:grant_lines; causal_kernel/check_manifest.py:261:f; causal_kernel/check_manifest.py:794:i_codec	
 build_manifest_scope_not_granted	concludes_nothing	3.1.2.1	kernel	manifest::Token::ScopeNotGranted	causal_kernel/manifest.py:415:grant_lines; causal_kernel/check_manifest.py:177:f; causal_kernel/check_manifest.py:796:i_codec	
 build_manifest_superseded	concludes_nothing	3.1.2.1	kernel	manifest::Token::Superseded	causal_kernel/manifest.py:352:R; causal_kernel/check_manifest.py:211:f; causal_kernel/check_manifest.py:517:_sup2	
-build_manifest_unknown_member	refusal	3.1.2.1	kernel	missing		
+build_manifest_unknown_member	refusal	3.1.2.1	storage			the kernel decodes nothing and hashes nothing: the host reads the blob bytes and hands in the codec's token, which manifest::Token::Codec passes through into the refusal of the row (manifest::stands, manifest::stands_held); the kernel has no function that decides the fault itself; the text gives no order between the lines of this table
 build_manifest_withdrawn	concludes_nothing	3.1.2.1	kernel	manifest::Token::Withdrawn	causal_kernel/manifest.py:345:R; causal_kernel/check_manifest.py:217:f; causal_kernel/check_manifest.py:521:_sup2	
-build_manifest_wrong_format	refusal	3.1.2.1	kernel	missing	causal_kernel/check_manifest.py:31	
+build_manifest_wrong_format	refusal	3.1.2.1	storage		causal_kernel/check_manifest.py:31	the kernel decodes nothing and hashes nothing: the host reads the blob bytes and hands in the codec's token, which manifest::Token::Codec passes through into the refusal of the row (manifest::stands, manifest::stands_held); the kernel has no function that decides the fault itself; the text gives no order between the lines of this table
 build_row_other_head	refusal	3.1.2.1	kernel	manifest::Token::OtherHead	causal_kernel/manifest.py:463:grant_lines; causal_kernel/check_manifest.py:281:f; causal_kernel/check_manifest.py:1009:oracle	
 build_row_stands_on_nothing	concludes_nothing	3.1.2.1	kernel	manifest::Token::StandsOnNothing	causal_kernel/manifest.py:512:grant_lines; causal_kernel/check_manifest.py:237:f; causal_kernel/check_manifest.py:985:oracle	
 bytes_in_row	refusal	3.1.3.3	kernel	blob::Refusal::BytesInRow; blob::NotOwed::BytesInRow	causal_kernel/blob.py:349:may_offer; causal_kernel/blob.py:431:may_receive; causal_kernel/blob.py:666:pull_owed	
@@ -101,7 +101,7 @@ census_composite_signer_not_seat	refusal	3.1.3	kernel	missing
 census_expected_active_mismatch	concludes_nothing	3.1.3	kernel	missing		
 census_partial_period_closed	concludes_nothing	3.1.3	kernel	missing		
 census_partial_signer_not_seat	refusal	3.1.3	kernel	missing		
-census_return_expired	refusal	3.1.3	kernel	missing		
+census_return_expired	refusal	3.1.3	storage			The row carries expires_at = the period's end; the refusal is a comparison of the node's own clock with it at the time of offer, as for a statement ahead of the clock. The crate takes no clock. A host that wants a typed answer can hand in a flag 'offered after expires_at'.
 census_return_recipient_not_seat	concludes_nothing	6.1.9	kernel	missing		
 census_share_duplicate_token	concludes_nothing	3.1.3	kernel	missing	causal_kernel/arrival.py:106:g3	
 census_share_index_invalid	refusal	3.1.3	kernel	missing		
@@ -127,7 +127,7 @@ delegation_term_required	refusal	2.4.1	kernel	missing
 deputy_depth_exceeded	concludes_nothing	4.5.5	kernel	untyped seat::deputy_act_counts	causal_kernel/seat.py:2672:deputy_chain	
 deputy_sub_delegation_not_granted	concludes_nothing	4.5.5	kernel	untyped seat::deputy_act_counts	causal_kernel/seat.py:2710:deputy_act_reason	
 deputy_under_not_held	concludes_nothing	4.5.4	kernel	untyped seat::deputy_act_counts	causal_kernel/seat.py:2723:deputy_act_reason	
-dial_hint_malformed	refusal	2.6.1.11	kernel	missing		
+dial_hint_malformed	refusal	2.6.1.11	transport			Verify's, not the kernel's: The body of a hint of a known type is bytes of the row, not a rule over signed rows. The kernel is told the row is Invalid.
 duty_acceptance_adult_unstated	concludes_nothing	4.5.4	kernel	missing		
 duty_conferral_counted_required	concludes_nothing	4.5.4	kernel	missing		
 duty_holders_after_founding	refusal	4.5.4	kernel	seat::FoundingRefusal::DutyHoldersAfterFounding#token	causal_kernel/seat.py:2006:lists_holders; causal_kernel/seat.py:2065:founding_refusal; causal_kernel/check_duty_seats.py:485:ELECT	
@@ -152,7 +152,7 @@ fedcode_nodes_not_user	refusal	2.6.8	app			a code a person pastes or scans: thei
 fedcode_payload_too_large	refusal	2.6.8	app			a code a person pastes or scans: their surface refuses it
 fedcode_prefix	refusal	2.6.8	app			a code a person pastes or scans: their surface refuses it
 fedcode_trailing_bytes	refusal	2.6.8	app			a code a person pastes or scans: their surface refuses it
-fedcode_transport_is_federation_key	refusal	2.6.8	kernel	missing		
+fedcode_transport_is_federation_key	refusal	2.6.8	app			The code is unsigned and is no row (CC 2.6.8); the rule compares halves of key bytes in a code. The text says each rule of the code is enforced at the encoder and at the decoder.
 fedcode_truncated	refusal	2.6.8	app			a code a person pastes or scans: their surface refuses it
 fedcode_version	refusal	2.6.8	app			a code a person pastes or scans: their surface refuses it
 federation_accord_dimension_requires_accord_holder	refusal	3.4.7	kernel	missing		
@@ -165,19 +165,19 @@ federation_set_semantics_unsorted	detail|refusal	2.6.1.11|2.6.1.2	transport
 federation_trace_dimension_invalid	refusal	3.4.5	kernel	missing		
 federation_withdraws_not_admitted	refusal	2.4.1.1	kernel	withdraws::Refusal::NotAdmitted	causal_kernel/conferral_end.py:492:refused; causal_kernel/withdraws.py:109	
 file_head_not_the_producers	refusal	3.1.3.4	kernel	missing		
-file_manifest_duplicate_path	refusal	3.1.2.1	kernel	missing		
+file_manifest_duplicate_path	refusal	3.1.2.1	storage			the kernel decodes nothing and hashes nothing: the host reads the blob bytes and hands in the codec's token, which manifest::Token::Codec passes through into the refusal of the row (manifest::stands, manifest::stands_held); the kernel has no function that decides the fault itself; the text gives no order between the lines of this table
 file_manifest_empty_files	refusal	3.1.2.1	kernel	manifest::Token::EmptyFiles	causal_kernel/manifest.py:321:R; causal_kernel/check_manifest.py:781:i_codec	
-file_manifest_float	refusal	3.1.2.1	kernel	missing		
-file_manifest_malformed	refusal	3.1.2.1	kernel	missing		
-file_manifest_missing_member	refusal	3.1.2.1	kernel	missing		
-file_manifest_not_a_map	refusal	3.1.2.1	kernel	missing		
-file_manifest_not_bound_to_head	refusal	3.1.3.4	kernel	missing		
-file_manifest_not_deterministic	refusal	3.1.2.1	kernel	missing		
-file_manifest_oversize	refusal	3.1.2.1	kernel	missing		
-file_manifest_path_not_relative	refusal	3.1.2.1	kernel	missing		
-file_manifest_unknown_member	refusal	3.1.2.1	kernel	missing		
-file_manifest_unsorted	refusal	3.1.2.1	kernel	missing	causal_kernel/check_manifest.py:394:f; causal_kernel/check_manifest_rows.py:286:case	
-file_manifest_wrong_format	refusal	3.1.2.1	kernel	missing	causal_kernel/check_manifest.py:31; causal_kernel/check_manifest.py:768:i_codec	
+file_manifest_float	refusal	3.1.2.1	storage			the kernel decodes nothing and hashes nothing: the host reads the blob bytes and hands in the codec's token, which manifest::Token::Codec passes through into the refusal of the row (manifest::stands, manifest::stands_held); the kernel has no function that decides the fault itself; the text gives no order between the lines of this table
+file_manifest_malformed	refusal	3.1.2.1	storage			the kernel decodes nothing and hashes nothing: the host reads the blob bytes and hands in the codec's token, which manifest::Token::Codec passes through into the refusal of the row (manifest::stands, manifest::stands_held); the kernel has no function that decides the fault itself; the text gives no order between the lines of this table
+file_manifest_missing_member	refusal	3.1.2.1	storage			the kernel decodes nothing and hashes nothing: the host reads the blob bytes and hands in the codec's token, which manifest::Token::Codec passes through into the refusal of the row (manifest::stands, manifest::stands_held); the kernel has no function that decides the fault itself; the text gives no order between the lines of this table
+file_manifest_not_a_map	refusal	3.1.2.1	storage			the kernel decodes nothing and hashes nothing: the host reads the blob bytes and hands in the codec's token, which manifest::Token::Codec passes through into the refusal of the row (manifest::stands, manifest::stands_held); the kernel has no function that decides the fault itself; the text gives no order between the lines of this table
+file_manifest_not_bound_to_head	refusal	3.1.3.4	storage			the chunk digests recompute the root of the sealing head and their count is its tree_size: a hash over bytes; EDGE_PATH E39 (and K43 note) leave the compare to Persist with at most a host flag; the kernel presents a manifest only while the host says it binds; the text gives no order with file_head_not_the_producers
+file_manifest_not_deterministic	refusal	3.1.2.1	storage			the kernel decodes nothing and hashes nothing: the host reads the blob bytes and hands in the codec's token, which manifest::Token::Codec passes through into the refusal of the row (manifest::stands, manifest::stands_held); the kernel has no function that decides the fault itself; a byte-encoding test; the text gives no order between the lines of this table
+file_manifest_oversize	refusal	3.1.2.1	storage			the kernel decodes nothing and hashes nothing: the host reads the blob bytes and hands in the codec's token, which manifest::Token::Codec passes through into the refusal of the row (manifest::stands, manifest::stands_held); the kernel has no function that decides the fault itself; the text gives no order between the lines of this table
+file_manifest_path_not_relative	refusal	3.1.2.1	storage			the kernel decodes nothing and hashes nothing: the host reads the blob bytes and hands in the codec's token, which manifest::Token::Codec passes through into the refusal of the row (manifest::stands, manifest::stands_held); the kernel has no function that decides the fault itself; the text gives no order between the lines of this table
+file_manifest_unknown_member	refusal	3.1.2.1	storage			the kernel decodes nothing and hashes nothing: the host reads the blob bytes and hands in the codec's token, which manifest::Token::Codec passes through into the refusal of the row (manifest::stands, manifest::stands_held); the kernel has no function that decides the fault itself; the text gives no order between the lines of this table
+file_manifest_unsorted	refusal	3.1.2.1	storage		causal_kernel/check_manifest.py:394:f; causal_kernel/check_manifest_rows.py:286:case	the kernel decodes nothing and hashes nothing: the host reads the blob bytes and hands in the codec's token, which manifest::Token::Codec passes through into the refusal of the row (manifest::stands, manifest::stands_held); the kernel has no function that decides the fault itself; the text gives no order between the lines of this table
+file_manifest_wrong_format	refusal	3.1.2.1	storage		causal_kernel/check_manifest.py:31; causal_kernel/check_manifest.py:768:i_codec	the kernel decodes nothing and hashes nothing: the host reads the blob bytes and hands in the codec's token, which manifest::Token::Codec passes through into the refusal of the row (manifest::stands, manifest::stands_held); the kernel has no function that decides the fault itself; the text gives no order between the lines of this table
 fold_source_count_exceeded	refusal	6.1.2.3	storage			
 founding_duty_holder_agent_owner_unsigned	concludes_nothing	4.5.4	kernel	seat::EntryDropped::AgentOwnerUnsigned#token	causal_kernel/seat.py:2007:lists_holders; causal_kernel/seat.py:2042:founding_entries	
 founding_duty_holder_node	concludes_nothing	4.5.4	kernel	seat::EntryDropped::Node#token	causal_kernel/seat.py:2007:lists_holders; causal_kernel/seat.py:2040:founding_entries	
@@ -203,7 +203,7 @@ grant_other_grantee	concludes_nothing	3.1.2.1	kernel	manifest::Token::OtherGrant
 grant_withdrawn	concludes_nothing	3.1.2.1	kernel	manifest::Token::GrantWithdrawn	causal_kernel/manifest.py:431:grant_lines; causal_kernel/check_manifest.py:264:f; causal_kernel/check_manifest.py:902:verify_problems	
 grantee_has_no_owner	concludes_nothing	3.1.2.1	kernel	manifest::Token::GranteeHasNoOwner; manifest::OwnerOf::NoOwner; root::Why::GranteeHasNoOwner	causal_kernel/manifest.py:88; causal_kernel/manifest.py:116:grant_end; causal_kernel/manifest.py:135:owner_of_identity	
 group_dissolved	hold	3.3.4	kernel	untyped seat::seat_rule_with		
-group_id_not_of_founding	refusal	3.3.4	kernel	missing		
+group_id_not_of_founding	refusal	3.3.4	transport			Verify's, not the kernel's: The id is `group-` plus the base64url of a SHA-256 digest over an encoding; the kernel has no crypto (same as the MLS group ids, which are the caller's). A host can hand in a flag `id matches the founding` if the kernel is to order it with the other founding refusals.
 hard_case:admin_action	hard_case	3.1.9.4	text-only			a hard case: a record kind the substrate emits, not a refusal
 hard_case:community_consensus_protocol_change	hard_case	3.4.2	text-only			a hard case: a record kind the substrate emits, not a refusal
 hard_case:community_consensus_protocol_violation	hard_case	3.4.2	text-only			a hard case: a record kind the substrate emits, not a refusal
@@ -239,7 +239,7 @@ holder_not_accord_holder	detail	2.6.1.11	text-only			a detail of another refusal
 holder_not_genesis_key	detail	2.6.1.11	text-only			a detail of another refusal that no code of the crate gives
 holders_seats_overlap	detail	2.6.1.11	text-only			a detail of another refusal that no code of the crate gives
 iat_mismatch	refusal	2.6.1.11	kernel	missing		
-iat_missing	refusal	2.6.1.11	kernel	missing		
+iat_missing	refusal	2.6.1.11	transport			Verify's, not the kernel's: The kernel is handed a pair (key, iat); a claim absent from the header is a fault of the frame that Verify reads before the pair exists.
 identity_amendment_unauthorized	hold	3.1.5	kernel	amendment::Why::Unauthorized	causal_kernel/amendment.py:138:admit; causal_kernel/amendment.py:230:_c	
 invalid_kem_key	detail	3.4.4	text-only			a detail of another refusal that no code of the crate gives
 iss_not_holder	refusal	4.2.1.1	kernel	missing		
@@ -249,7 +249,7 @@ key_grant_recipient_not_seat	concludes_nothing	3.3.2	kernel	epoch::Why::NotSeat;
 key_grant_signer_not_sealer	concludes_nothing	3.3.2	kernel	string key_grant::SIGNER_NOT_SEALER	causal_kernel/key_grant.py:43	
 key_record_bad_attestation_evidence	refusal	4.2.2.1	kernel	missing		
 key_record_bad_pq_custody	refusal	4.2.2.1	kernel	missing		
-key_record_out_of_window	refusal	2.4.1.1	kernel	missing		
+key_record_out_of_window	refusal	2.4.1.1	kernel	key_end::WellFormedWhy::OutOfWindow	causal_kernel/key_end.py:87:WF_WHY; causal_kernel/check_token_reasons.py:29:rec	
 key_revocation_no_standing	concludes_nothing	2.4.1.1	kernel	untyped signers::may_sign		signers::Answer is typed now, but its NotTheSigner serves `not_the_signer` for every family; the text's word is for the revocation family only (CC 2.4.1.1)
 kid_not_of_iss	refusal	2.6.1.7	kernel	seat::StatementVoice::KidNotOfIss	causal_kernel/seat.py:6610:statement_voice; causal_kernel/check_key_person.py:1810:author_answer; causal_kernel/check_key_person.py:2478:_ra_cases	
 leaf_vouch_absent	refusal	5.1	kernel	missing		
@@ -285,12 +285,12 @@ membership_reply_conflict	concludes_nothing	3.1.3.2	kernel	seat::Refusal::ReplyC
 membership_room_key_ended	concludes_nothing	3.1.3.2	kernel	untyped seat::room_key_ended		
 membership_supersede_cannot_add	concludes_nothing	3.1.3.2	kernel	missing		
 missing_encryption_pubkeys	detail	3.4.4	text-only			a detail of another refusal that no code of the crate gives
-missing_version_segment	refusal	3.1.7	kernel	missing		
+missing_version_segment	refusal	3.1.7	transport			Verify's, not the kernel's: A check of a dimension name against the registry's version_segment pattern; EDGE_PATH E08 puts the registry with Verify. The crate's audience::family_of treats {version} as any one segment and folds a name of the wrong segment count into FamilyUnknown.
 mls_welcome_unopened	concludes_nothing	5.4.4	transport			
-namespace_dimension_case_malformed	refusal	3.1.7	kernel	missing		
+namespace_dimension_case_malformed	refusal	3.1.7	transport			Verify's, not the kernel's: A byte-class check of a name segment ([a-z0-9][a-z0-9_.-]*), no row or fact read.
 namespace_family_unregistered	refusal	3.1.7	kernel	missing		
 namespace_private_use_not_federatable	refusal	3.1.7	kernel	missing		
-namespace_vocab_value_unregistered	refusal	3.1.7	kernel	missing		
+namespace_vocab_value_unregistered	refusal	3.1.7	transport			Verify's, not the kernel's: The closed set is read from the registry row, not from a signed row; the crate pins only the family tables (plus a few closed words such as RoomProtocol).
 no_file_row	refusal	3.1.3.3	kernel	blob::Refusal::NoFileRow	causal_kernel/blob.py:353:may_offer; causal_kernel/check_blob.py:116:inst	
 no_row	detail	2.7.11	text-only		causal_kernel/seat.py:10555:law_from_tables	a detail of another refusal that no code of the crate gives
 not_implemented	detail	2.6.1.13	kernel	suites::Why::NotImplemented#name	trust_root/root.py:174:suite_door; trust_root/check_root_suites.py:130:sets	
@@ -316,11 +316,11 @@ public_room_row_not_placed	refusal	3.2	kernel	public_rooms::NotRead::PublicRoomR
 public_seat_band_not_adult	report	3.4.13	kernel	string public_rooms::Seat::token	causal_kernel/public_rooms.py:58; causal_kernel/check_age.py:432:case	whether a person's band allows a seat in a public room is a rule over signed rows (the band by `age::band_of`), so the kernel answers it (`age::public_seat`); the node signs none and reports it to that person's own surface, which is the app's
 purge_not_settled	refusal	4.5.3	kernel	missing		
 purge_retraction_inadmissible	refusal	4.5.3	kernel	missing		
-purge_selection_count_mismatch	refusal	3.3.2	kernel	missing		
+purge_selection_count_mismatch	refusal	3.3.2	storage			The live count of a purge's selection per table is the store's fact, not a row; the kernel would only compare two numbers.
 purge_selection_digest_mismatch	concludes_nothing	2.4.1.1	kernel	missing		
 purge_tombstoned	refusal	4.5.3	kernel	missing		
 purge_unauthorised	hold	2.4.1.1	kernel	missing		
-receipt_no_instant	refusal	2.6.1.11	kernel	missing		
+receipt_no_instant	refusal	2.6.1.11	transport			Verify's, not the kernel's: A receipt is a statement registered in a service's log; its claims are read by Verify. The kernel takes no clock and reads no receipt.
 receipt_quorum_mismatch	detail	2.6.1.11	text-only			a detail of another refusal that no code of the crate gives
 recovery_behind_head	concludes_nothing	2.6.1.11	kernel	root::Why::RecoveryBehindHead	trust_root/root.py:689:recovery_ok; trust_root/check_verify_join.py:123:j	
 recovery_changes_other_seat	detail	2.6.1.11	kernel	root::Why::RecoveryChangesOtherSeat	trust_root/root.py:127:_same_prev; trust_root/root.py:677:recovery_ok; trust_root/check_root_suites.py:102:sets	
@@ -367,10 +367,10 @@ serve_seat_owner_unannounced	refusal	5.4.6	kernel	mailbox::Refusal::SeatOwnerUna
 serve_transit_pair_rotation_before_rebind	concludes_nothing	5.3.4	kernel	missing	causal_kernel/arrival.py:79:w11	
 session_claim_out_of_window	refusal	3.1.3.1	kernel	missing	causal_kernel/session.py:76:_lease	
 session_renewal_mismatch	concludes_nothing	3.1.3.1	kernel	missing	causal_kernel/session.py:56:fold; causal_kernel/session.py:85:_renewal	
-statement_invalid	refusal	2.6.1.11	kernel	missing		
+statement_invalid	refusal	2.6.1.11	transport			Verify's, not the kernel's: EDGE_PATH E17: whether one statement is Valid, Waiting or Invalid is Verify's. The kernel is handed statements whose signatures were checked.
 statement_kid_not_iss	refusal	2.6.1.11	kernel	missing		
 statement_no_role	refusal	2.6.1.11	kernel	missing		
-statement_not_genesis_bundle	refusal	2.6.1.11	kernel	missing		
+statement_not_genesis_bundle	refusal	2.6.1.11	transport			Verify's, not the kernel's: EDGE_PATH E07: the list of signed object types is Verify's; the kernel reads bundles already decoded.
 stream_accountable_pool_below_quorum	refusal	5.3.3.8	transport			
 stream_head_after_seal	refusal	5.3.3.8	transport			
 stream_head_epoch_regressed	refusal	5.3.3.8	transport			
@@ -383,7 +383,7 @@ stream_head_room_mismatch	refusal	5.3.3.8	transport
 subject_outside_audience	concludes_nothing	2.1	kernel	missing		
 suite_refused	refusal	2.6.1.13	kernel	string suites::SuiteRefused::as_str	trust_root/root.py:168:suite_door; trust_root/check_root_suites.py:130:sets	
 takedown_unauthorised	refusal	3.4.7	kernel	missing		
-trace_field_shape_violation	refusal	3.1.5	kernel	missing		
+trace_field_shape_violation	refusal	3.1.5	storage			The shape is the Agent's artifact (per-level fields, types, string and list bounds), pinned by hash and vendored by each substrate; wire shape is the implementer's. A check of bytes against a schema file, not a rule over signed rows.
 trace_run_kind_mock	refusal	3.1.5	kernel	missing		
 trace_signer_not_agent	refusal	3.1.5	kernel	missing		
 transparency_members_partial	detail	2.6.1.11	text-only			a detail of another refusal that no code of the crate gives
@@ -410,5 +410,5 @@ valid_until_not_after_asserted_at	refusal	2.6.1.7	kernel	missing
 version_prev_mismatch	detail	2.6.1.11	kernel	root::Why::VersionPrevMismatch	trust_root/root.py:122:_same_prev; trust_root/root.py:492:inconsistency; trust_root/check_root.py:249:nxt	
 vote_variance	hard_case	3.1.9.4	text-only			a hard case: a record kind the substrate emits, not a refusal
 wait_row	hold	3.1.3.3	kernel	blob::Pending::Row	causal_kernel/blob.py:12; causal_kernel/blob.py:355:may_offer; causal_kernel/blob.py:398:_custody_pick	
-widening_binding_not_held	hold	3.1.3.2	kernel	missing		
+widening_binding_not_held	hold	3.1.3.2	app			The text says both checks are the cosigner's own and no door refuses a widening for them, since no rule of standing reads a binding; a binding is no row.
 write_author_has_no_wrap_target	refusal	5.2	storage			
