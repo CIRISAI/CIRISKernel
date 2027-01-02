@@ -36,7 +36,12 @@ if [ -n "${PLANTS_SINCE:-}" ]; then
   python3 -I "$root/tools/kernel_plants_since.py" "$PLANTS_SINCE" > "$only" || exit 1
   echo "plants new or changed since $PLANTS_SINCE: $(wc -l < "$only")"
 fi
-listed() { [ -z "$only" ] || grep -Fxq -- "$1" "$only"; }  # true for a plant this run is asked for
+# PLANTS_SKIP_FILE: names already run (one to a line), left out of this run; a path from the root of the tree, or a whole one. No such file: nothing left out
+skip="${PLANTS_SKIP_FILE:-}"; case "$skip" in /*|"") ;; *) skip="$root/$skip" ;; esac
+if [ -n "$skip" ] && [ -f "$skip" ]; then echo "plants already run and left out ($PLANTS_SKIP_FILE): $(wc -l < "$skip")"; else skip=""; fi
+listed() {  # true for a plant this run is asked for
+  { [ -z "$only" ] || grep -Fxq -- "$1" "$only"; } && { [ -z "$skip" ] || ! grep -Fxq -- "$1" "$skip"; }
+}
 mine() {  # true when the next plant in the list belongs to this shard
   seen=$((seen + 1))
   [ $(( (seen - 1) % n )) -eq $((k - 1)) ]

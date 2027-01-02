@@ -115,7 +115,8 @@ jobs:
     name: plants (shard ${{ matrix.shard }} of 10)
     if: github.event_name == 'workflow_dispatch' && inputs.plants_since != 'none'
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    # 2027-01-02: 120 cut every shard with 13 to 43 of its 47 breaks run (a break that falls through to the whole suite costs minutes)
+    timeout-minutes: 340
     strategy:
       fail-fast: false
       # at most eight of the organisation's twenty job slots
@@ -133,11 +134,14 @@ jobs:
           PLANTS_SHARD: ${{ matrix.shard }}/10
           PLANTS_SINCE: ${{ inputs.plants_since }}
           PLANTS_TREE_TESTED: 1
+          # names already run, one to a line, are left out where this file is in the tree (a run that was cut is finished, not started again)
+          PLANTS_SKIP_FILE: tools/plants_done.txt
 
   fixtures:
     name: fixtures current (regenerate, then git diff)
     needs: gate
-    if: needs.gate.outputs.run == 'true'
+    # not on a manual run of the planted breaks: that run reads the job `test`, and this job is about 90 minutes of a runner
+    if: needs.gate.outputs.run == 'true' && !(github.event_name == 'workflow_dispatch' && inputs.plants_since != 'none')
     runs-on: ubuntu-latest
     # About 90 minutes with four files made at once as of 0.22.1 (65 minutes in one process with 0.18.0); the limit was 90 and cut the job off on 0.22.1. The log's last lines say what each file took.
     timeout-minutes: 150
