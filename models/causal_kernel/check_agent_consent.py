@@ -65,6 +65,7 @@ ROSE = ROS3 + ("orm",)             # o2 removed
 def A(id, past=(), cites=(), room="g", family="chat:message", head=None, signer="AG", **kw):
     """A row of the agent AG under its seat in room `room`."""
     seat = {"g": "ag", "gf": "agf"}.get(room, "ag")
+    if head not in (None, "unset"): kw["head"] = tuple(head)        # the heads the row names (a tuple)
     kw.setdefault("head", (seat,))
     names = tuple(dict.fromkeys((kw["head"][0], "bAG") + tuple(past) + tuple(cites)))      # a cited row is a parent: in names
     r = CK.row(id, "note", signer, names, family=family, room=room, cites=tuple(cites), **kw)
