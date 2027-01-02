@@ -2,7 +2,7 @@
 //! `moderation::lift_standing`, `moderation::objections_missing`), against `models/causal_kernel/check_moderation.py`
 //! (fixture `moderation.json`). A viewer's case reads rows concluded by the accept-all rule, as listed and reversed.
 
-mod common;
+use crate::common;
 use ciris_kernel::layers::{conclude, kept};
 use ciris_kernel::moderation::{
     held_for, lift_standing, objections_missing, report_state, voices_needed, LiftStanding, ModerationRow, Objection,
@@ -166,7 +166,7 @@ fn objections(case: &J) -> Vec<Objection<String, i64>> {
         .iter()
         .map(|o| {
             let o = o.arr();
-            Objection { by: o[0].s().to_string(), signed: o[1].i(), first_held: o[2].i() }
+            Objection { by: o[0].s().to_string(), first_held: o[1].i(), after_release: o[2].b() }
         })
         .collect()
 }
@@ -265,7 +265,6 @@ fn the_members_lift_standing() {
             &objections(case),
             case.at("act_held").i(),
             &spec(case.at("secs").i()),
-            case.at("fresh").i(),
             case.at("now").i(),
             closes_of(case),
         );
@@ -296,7 +295,6 @@ fn the_objections_missing() {
             &objections(case),
             case.at("act_held").i(),
             &spec(case.at("secs").i()),
-            case.at("fresh").i(),
             case.at("now").i(),
             closes_of(case),
         );
@@ -367,7 +365,8 @@ fn what_an_item_is() {
                 vec![ItemReport::new("rp".to_string(), Readings::new(Some(0), vote))]
             };
             let now = if case.at("window_closed").b() { fx.at("secs").i() } else { 0 };
-            let read = item_state(&c, &law, &DictCut, &item, None, &reports, &w, now, false, "reported");
+            let read =
+                item_state(&c, &law, &DictCut, &item, &"g".to_string(), None, &reports, &w, now, false, "reported");
             let word = match read.item {
                 Item::Held => "held",
                 Item::Gated => "gated",
@@ -428,7 +427,6 @@ fn what_a_report_is_after_a_withhold() {
             let now = case.at("now").i();
             let cannot = case.at("cannot_say").b();
             let own = if case.at("own").is_null() { None } else { Some(case.at("own").s().to_string()) };
-            let opt = |j: &J| if j.is_null() { None } else { Some(j.s().to_string()) };
             let reports: Vec<ItemReport<String, i64>> = case
                 .at("reports")
                 .arr()
@@ -440,23 +438,33 @@ fn what_a_report_is_after_a_withhold() {
                     );
                     rd.keep = r.at("keep").b();
                     let mut ir = ItemReport::new(r.at("id").s().to_string(), rd);
-                    ir.landing = opt(r.at("landing"));
-                    ir.keep_row = opt(r.at("keep_row"));
+                    ir.landings = r.at("landings").strs();
+                    ir.keep_rows = r.at("keep_rows").strs();
                     ir
                 })
                 .collect();
             let item = "c1".to_string();
-            let read = item_state(&c, &law, &DictCut, &item, own.as_ref(), &reports, &w, now, cannot, "reported");
-            let word =
-                match report_word(&c, &law, &DictCut, &item, reports.first().map(|r| &r.id), own.as_ref(), cannot) {
-                    ReportWord::NotAnswered => "not_answered",
-                    ReportWord::Standing => "standing",
-                    ReportWord::TakenBack => "taken_back",
-                    ReportWord::Lifted => "lifted",
-                    ReportWord::OutOfForce => "out_of_force",
-                    ReportWord::CannotSay => "cannot_say",
-                    _ => "other",
-                };
+            let room = case.at("item_room").s().to_string();
+            let read =
+                item_state(&c, &law, &DictCut, &item, &room, own.as_ref(), &reports, &w, now, cannot, "reported");
+            let word = match report_word(
+                &c,
+                &law,
+                &DictCut,
+                &item,
+                &room,
+                reports.first().map(|r| &r.id),
+                own.as_ref(),
+                cannot,
+            ) {
+                ReportWord::NotAnswered => "not_answered",
+                ReportWord::Standing => "standing",
+                ReportWord::TakenBack => "taken_back",
+                ReportWord::Lifted => "lifted",
+                ReportWord::OutOfForce => "out_of_force",
+                ReportWord::CannotSay => "cannot_say",
+                _ => "other",
+            };
             let item_word = match read.item {
                 Item::Held => "held",
                 Item::Gated => "gated",
@@ -499,7 +507,42 @@ fn what_a_report_is_after_a_withhold() {
             let flags: Vec<bool> = (0..g.len()).map(|i| done.contains(Row::id(g.row(i)))).collect();
             let c = Concluded::with(g, Some(flags));
             let own = if case.at("own").is_null() { None } else { Some(case.at("own").s().to_string()) };
-            let got = ciris_kernel::moderation::keep_counts(&c, &law, &DictCut, &"k1".to_string(), own.as_ref());
+            let got = ciris_kernel::moderation::keep_counts(
+                &c,
+                &law,
+                &DictCut,
+                &"k1".to_string(),
+                &case.at("item_room").s().to_string(),
+                own.as_ref(),
+            );
+            n += 1;
+            if got != case.at("want").b() {
+                bad += 1;
+                eprintln!("  {} (reversed {reversed}): crate {got}", case.at("name").s());
+            }
+        }
+    }
+    // #180: an objection that has the withhold's counting withdrawal in its own past is after the release of the act
+    for case in fx.at("releases").arr() {
+        for reversed in [false, true] {
+            let refs = case.at("refs").obj().iter().map(|(k, v)| (k.clone(), v.s().to_string())).collect();
+            let mut rows = rows_with_refs(case.at("rows").arr(), &refs);
+            if reversed {
+                rows.reverse();
+            }
+            let done = case.at("concluded").str_set();
+            let g = Graph::new(rows.iter());
+            let flags: Vec<bool> = (0..g.len()).map(|i| done.contains(Row::id(g.row(i)))).collect();
+            let c = Concluded::with(g, Some(flags));
+            let own = if case.at("own").is_null() { None } else { Some(case.at("own").s().to_string()) };
+            let got = ciris_kernel::moderation::objection_after_release(
+                &c,
+                &law,
+                &DictCut,
+                &"f1".to_string(),
+                &"o2".to_string(),
+                own.as_ref(),
+            );
             n += 1;
             if got != case.at("want").b() {
                 bad += 1;
@@ -562,26 +605,60 @@ fn what_each_report_makes_of_the_item() {
                     rd.keep = r.at("keep").b();
                     rd.taken_down = r.at("taken_down").b();
                     let mut ir = ItemReport::new(r.at("id").s().to_string(), rd);
-                    ir.landing = r.at("landing").opt_s();
-                    ir.keep_row = r.at("keep_row").opt_s();
+                    ir.landings = r.at("landings").strs();
+                    ir.keep_rows = r.at("keep_rows").strs();
                     ir
                 })
                 .collect();
             let item = "c1".to_string();
             let lifts = case.at("lifted").obj();
             let lifted = |f: &String| lifts.iter().find(|(k, _)| *k == f).map(|(_, v)| v.strs());
-            let got =
-                item_answer(&c, &law, &DictCut, &item, own.as_ref(), &reports, &w, now, false, "reported", &lifted);
+            let got = item_answer(
+                &c,
+                &law,
+                &DictCut,
+                &item,
+                &case.at("item_room").s().to_string(),
+                own.as_ref(),
+                &reports,
+                &w,
+                now,
+                false,
+                "reported",
+                &lifted,
+            );
             let each: Vec<String> = got.reports.iter().map(|r| word(r.item).to_string()).collect();
             let name = case.at("name").s();
             n += 1;
-            if word(got.read.item) != case.at("want_item").s() || each != case.at("want_each").strs() {
+            let withheld = if case.at("want_withheld").is_null() { None } else { Some(case.at("want_withheld").i()) };
+            if word(got.read.item) != case.at("want_item").s()
+                || each != case.at("want_each").strs()
+                || got.read.withheld_secs != withheld
+            {
                 bad += 1;
                 eprintln!("  {name}: the item {:?}, each report {each:?}", got.read.item);
             }
-            assert!(got.reports.iter().map(|r| &r.id).eq(reports.iter().map(|r| &r.id)), "{name}: in the order given");
+            // a report whose opener does not count is left out of the answer (#178); the others are in the order given
+            let counted: Vec<&String> =
+                reports.iter().map(|r| &r.id).filter(|id| ciris_kernel::moderation::report_counts(&c, id)).collect();
+            assert!(
+                got.reports.iter().map(|r| &r.id).eq(counted.into_iter()),
+                "{name}: the counted reports, in the order given"
+            );
             if lifts.is_empty() {
-                let plain = item_state(&c, &law, &DictCut, &item, own.as_ref(), &reports, &w, now, false, "reported");
+                let plain = item_state(
+                    &c,
+                    &law,
+                    &DictCut,
+                    &item,
+                    &case.at("item_room").s().to_string(),
+                    own.as_ref(),
+                    &reports,
+                    &w,
+                    now,
+                    false,
+                    "reported",
+                );
                 assert_eq!(plain, got.read, "{name}");
             } else {
                 with_lift += 1;
@@ -591,4 +668,57 @@ fn what_each_report_makes_of_the_item() {
     report("what each report makes of the item (check_reports.py)", n, bad);
     assert_eq!(bad, 0);
     assert!(n >= 26 && with_lift >= 14, "{n} answers, {with_lift} with a lift");
+}
+
+/// The one answer for whether a duty holder's act is in force, the members' lift by objections included (`moderation::in_force`, #208), against
+/// `check_act_in_force.py`'s cases (fixture `moderation.json`, `in_force`), in both orders.
+#[test]
+fn whether_a_duty_holders_act_is_in_force() {
+    use ciris_kernel::graph::Graph;
+    use ciris_kernel::layers::Concluded;
+    use ciris_kernel::moderation::{in_force, LiftFacts};
+    use ciris_kernel::Row;
+    let fx = fixture("moderation.json");
+    let law = law_of(fixture("owner_lane.json").at("law"));
+    let (mut n, mut bad) = (0usize, 0usize);
+    for case in fx.at("in_force").arr() {
+        for reversed in [false, true] {
+            let refs = case.at("refs").obj().iter().map(|(k, v)| (k.clone(), v.s().to_string())).collect();
+            let mut rows = rows_with_refs(case.at("rows").arr(), &refs);
+            if reversed {
+                rows.reverse();
+            }
+            let done = case.at("concluded").str_set();
+            let g = Graph::new(rows.iter());
+            let flags: Vec<bool> = (0..g.len()).map(|i| done.contains(Row::id(g.row(i)))).collect();
+            let c = Concluded::with(g, Some(flags));
+            let act = case.at("act").s().to_string();
+            let facts: Option<LiftFacts<String, i64>> = case.get("lift").map(|l| LiftFacts {
+                members: l.at("members").str_set(),
+                author: l.at("author").s().to_string(),
+                objections: l
+                    .at("objections")
+                    .arr()
+                    .iter()
+                    .map(|o| {
+                        let o = o.arr();
+                        Objection { by: o[0].s().to_string(), first_held: o[1].i(), after_release: o[2].b() }
+                    })
+                    .collect(),
+                act_held: l.at("act_held").i(),
+                window: spec(l.at("secs").i()),
+                now: l.at("now").i(),
+                closes: WindowCloses::default(),
+            });
+            let got = in_force(&c, &law, &DictCut, &act, None, &|_: &String| facts.clone());
+            n += 1;
+            if got != case.at("want").b() {
+                bad += 1;
+                eprintln!("  {} (reversed {reversed}): crate {got}", case.at("name").s());
+            }
+        }
+    }
+    report("whether a duty holder's act is in force (check_act_in_force.py)", n, bad);
+    assert!(n > 0);
+    assert_eq!(bad, 0);
 }

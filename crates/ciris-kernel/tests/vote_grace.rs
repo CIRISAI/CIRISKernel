@@ -3,7 +3,7 @@
 //! candidate over and seats the second choice; with a grace of 9.3e15 seconds at a thousand ticks a second (more than an i64 holds) it
 //! does not, and the winner (the silent candidate) is not the one who signed.
 
-mod common;
+use crate::common;
 use ciris_kernel::layers::{conclude, kept, Past};
 use ciris_kernel::seat::{seat_rule, EarlyClose, LockLaw, Obj, Seats};
 use common::*;

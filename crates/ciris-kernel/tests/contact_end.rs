@@ -3,7 +3,7 @@
 //! reaches the bindings in its past, a binding before, after and concurrent with an end, and a binding whose statement key's own end
 //! voids it (`key_end::counts_by`). Every case is replayed in the fixture's row orders.
 
-mod common;
+use crate::common;
 use ciris_kernel::contact_end::{contact, Contact, Delegations};
 use ciris_kernel::layers::{conclude, kept};
 use ciris_kernel::seat::{live_owner, seat_rule, SeatKind, SeatRow as _};

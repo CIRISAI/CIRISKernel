@@ -5,7 +5,7 @@
 //! `Root::grant_in_force`, `Root::descends`, `Root::withdrawal_counts`, `standing::answers`, `withdraws::admits` and `replies`.
 //! Each world is replayed with its rows as listed, reversed and rotated, and every answer must be the model's.
 
-mod common;
+use crate::common;
 use ciris_kernel::manifest::{stands_held, Answer, Blob, Held, HeldRow, Kind, ManifestRow, Part, Verdict};
 use ciris_kernel::root::{Identity, Reader, Revocation, Root, RootBundle, RootGrant};
 use ciris_kernel::standing::{Kind as SKind, StandingRow};
@@ -481,6 +481,8 @@ fn does_a_manifest_row_stand_from_rows() {
                 key: r.at("key").s().into(),
                 by: r.at("by").s().into(),
                 bound: r.get("bound").and_then(|b| b.opt_s()),
+                past: r.get("past").map(|p| p.strs()).unwrap_or_default(),
+                acknowledged_first: r.get("acknowledged_first").map(|p| p.strs()).unwrap_or_default(),
             })
             .collect();
         let gs = grants(w.at("grants"));

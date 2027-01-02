@@ -232,12 +232,22 @@ pub struct Revocation<I, K> {
     /// The bound: the last bundle of the lineage the key's statements are good on, chosen by the store from
     /// `revoked_after` (a bundle whose payload `iat` is not after it); `None` where the revocation states none.
     pub bound: Option<I>,
+    /// The bundles the revocation row has in its own causal past. A key's statement over a bundle in it stands against
+    /// this revocation, bounded or not (CC 2.4.1.1: "Its voice on any other counted row stands only where the
+    /// revocation has that row in its past, or a settled act was counted over it"); the settled-act half is not read.
+    /// Empty where the store gives none: nothing is spared. The reference is `root.revoke(..., past=)`.
+    pub past: Vec<I>,
+    /// The bundles whose act the READER acknowledged by a row of its own that has no such revocation in its own past (CC
+    /// 2.4.1.1: "An act a reader acknowledged keeps all three for that reader"). A bundle the reader merely held first is NOT
+    /// among them: "Holding a counted row first spares no voice on it." A fact of the store that holds the reader's rows;
+    /// empty where it gives none. The reference is `root.revoke(..., acknowledged_first=)`.
+    pub acknowledged_first: Vec<I>,
 }
 
 impl<I, K: Clone> Revocation<I, K> {
-    /// A self-signed revocation: `by` is `key`.
+    /// A self-signed revocation: `by` is `key`, with no past given.
     pub fn own(key: K, bound: Option<I>) -> Self {
-        Self { by: key.clone(), key, bound }
+        Self { by: key.clone(), key, bound, past: Vec::new(), acknowledged_first: Vec::new() }
     }
 }
 
@@ -456,6 +466,39 @@ where
         self.own_revs().filter(|r| r.bound.is_none()).map(|r| r.key.clone()).collect()
     }
 
+    /// The revocation row `r` has bundle `b` in its own past: a statement over `b` stands against that end (CC 2.4.1.1).
+    /// The reference is `root.Root.spared`.
+    fn spared(&self, r: &Revocation<B::Id, B::Key>, b: &B) -> bool {
+        r.past.contains(b.id()) || r.acknowledged_first.contains(b.id())
+    }
+
+    /// Key `k` is out of the holders the count of `b` is taken over: revoked with no bound, and its statement on `b` (among
+    /// `voices`, those of `b`) is not a voice that stands (every such revocation spares `b`). "A voice that stands counts in that
+    /// row's count, and its holder is among those the count is taken over" (CC 2.4.1.1). The reference is `root.Root.ended_at`.
+    fn ended_in(&self, k: &B::Key, b: &B, voices: &BTreeSet<B::Key>) -> bool {
+        self.unbounded().contains(k)
+            && !(voices.contains(k)
+                && self.own_revs().filter(|r| &r.key == k && r.bound.is_none()).all(|r| self.spared(r, b)))
+    }
+
+    /// [`Root::live`], for the count of `b`: a holder whose voice on `b` stands stays among those the count is taken over.
+    /// The reference is `root.Root.live_at`.
+    fn live_at(&self, hs: impl IntoIterator<Item = B::Key>, b: &B) -> BTreeSet<B::Key> {
+        let v = self.voices(b);
+        hs.into_iter().filter(|k| !self.ended_in(k, b, &v)).collect()
+    }
+
+    /// The keys whose statement on `b` counts as the holder's say: [`Root::voices`], less a key that is out of the holders
+    /// `b`'s count is taken over. Read by rule 6's double signers as the count reads it. The reference is
+    /// `root.Root.counting_voices`.
+    fn counting_voices(&self, b: &B) -> BTreeSet<B::Key> {
+        let v = self.voices(b);
+        if b.prev().is_empty() {
+            return v;
+        }
+        v.iter().filter(|k| !self.ended_in(k, b, &v)).cloned().collect()
+    }
+
     fn live(&self, hs: impl IntoIterator<Item = B::Key>) -> BTreeSet<B::Key> {
         let un = self.unbounded();
         hs.into_iter().filter(|k| !un.contains(k)).collect()
@@ -471,10 +514,14 @@ where
             // the effective bound is the minimum across a key's revocations (CC 2.4.1.1, `revoked_after`): the
             // statement counts only on a bundle at or before every bound. The first bundle's count stands against
             // any bound (CC 2.6.1.11)
-            let bounds: Vec<&B::Id> =
-                self.own_revs().filter(|r| &r.key == k).filter_map(|r| r.bound.as_ref()).collect();
+            // a revocation that has b in its own past spares the statement, bounded or not (CC 2.4.1.1)
             let first = b.prev().is_empty();
-            if !first && !bounds.iter().all(|x| self.by.contains_key(*x) && self.line(x).contains(b.id())) {
+            let stands = self
+                .own_revs()
+                .filter(|r| &r.key == k)
+                .filter_map(|r| r.bound.as_ref().map(|x| (r, x)))
+                .all(|(r, x)| (self.by.contains_key(x) && self.line(x).contains(b.id())) || self.spared(r, b));
+            if !first && !stands {
                 continue; // after the bound
             }
             out.insert(k.clone());
@@ -598,14 +645,25 @@ where
     /// The fold's holder identity at `tips`: keys are one holder where a signed rotation of a concluded bundle on the
     /// tips' lines links them (routine rotations only; a recovery keeps its own reading in the fold). The map from a
     /// key toward its holder's least key ([`Root::find_in`]).
+    /// `recoveries`: a counted recovery on the lines links the key it replaces and the key it seats as well; only the
+    /// common holders of tips whose charters differ ask for it ([`Root::fold`]: "A holder that one tip recovered is
+    /// common too", CC 3.2 T6). The reference is `root.Root.holder_ident(recoveries=...)`.
     fn holder_ident(&self, tips: &[B::Id]) -> BTreeMap<B::Key, B::Key> {
+        self.holder_ident_with(tips, false)
+    }
+
+    fn holder_ident_with(&self, tips: &[B::Id], recoveries: bool) -> BTreeMap<B::Key, B::Key> {
         let lines: BTreeSet<B::Id> = tips.iter().flat_map(|t| self.line(t)).collect();
         let mut own: BTreeMap<B::Key, B::Key> = BTreeMap::new();
         for i in self.order.iter().copied() {
             if !lines.contains(i) || self.counted(i).is_err() {
                 continue;
             }
-            for (old, new) in self.b(i).map(|b| self.signed_rotations(b)).unwrap_or_default() {
+            let mut links = self.b(i).map(|b| self.signed_rotations(b)).unwrap_or_default();
+            if recoveries {
+                links.extend(self.b(i).and_then(|b| b.recovers()));
+            }
+            for (old, new) in links {
                 let (ra, rb) = (Self::find_in(&own, old), Self::find_in(&own, new));
                 if ra != rb {
                     let (lo, hi) = if ra < rb { (ra, rb) } else { (rb, ra) };
@@ -630,7 +688,7 @@ where
     where
         B::Key: 'k,
     {
-        let idn = self.holder_ident(tips);
+        let idn = self.holder_ident_with(tips, true);
         let hs: BTreeSet<B::Key> = held.iter().map(|k| Self::find_in(&idn, k)).collect();
         let vs: BTreeSet<B::Key> =
             voices.into_iter().filter(|k| held.contains(*k)).map(|k| Self::find_in(&idn, k)).collect();
@@ -642,7 +700,7 @@ where
     /// signed rotations of the concluded bundles on the tips' lines (0.5.2). Beside an open sibling bundle a holder
     /// one tip rotated is in force under two keys ([`Root::in_force`]); a caller counting holders counts these.
     pub fn holder_at(&self, k: &B::Key, tips: &[B::Id]) -> B::Key {
-        Self::find_in(&self.holder_ident(tips), k)
+        Self::find_in(&self.holder_ident_with(tips, true), k)
     }
 
     /// The keys a routine rotation left across the branches of `prevs`: each key a bundle in their lines rotated a
@@ -684,7 +742,7 @@ where
         prevs.iter().all(|p| {
             let Some(q) = self.b(p) else { return false };
             let base: BTreeSet<B::Key> = self
-                .live(q.holders().iter().cloned())
+                .live_at(q.holders().iter().cloned(), b)
                 .into_iter()
                 .filter(|k| !gone.contains(k) && within.is_none_or(|w| w.contains(k)))
                 .collect();
@@ -753,10 +811,10 @@ where
         let ps: Vec<&B> = b.prev().iter().filter_map(|p| self.b(p)).collect();
         match ps.len() {
             0 => BTreeSet::new(),
-            1 => self.live(ps[0].holders().iter().cloned()),
+            1 => self.live_at(ps[0].holders().iter().cloned(), b),
             _ => {
                 let gone = self.retired(b.prev());
-                self.live(ps.iter().flat_map(|p| p.holders().iter().cloned()))
+                self.live_at(ps.iter().flat_map(|p| p.holders().iter().cloned()), b)
                     .into_iter()
                     .filter(|k| !gone.contains(k))
                     .collect()
@@ -1433,9 +1491,13 @@ where
             for c in bs {
                 if self.siblings(b, c) && (self.cuts_kept(b, c) || self.cuts_kept(c, b)) {
                     // the holder is the voice, under its key or its recovery key
-                    let oc: BTreeSet<B::Key> = self.voices(c).iter().map(|k| self.owner_opt(k, at)).collect();
-                    let ks: Vec<B::Key> =
-                        self.voices(b).iter().map(|k| self.owner_opt(k, at)).filter(|k| oc.contains(k)).collect();
+                    let oc: BTreeSet<B::Key> = self.counting_voices(c).iter().map(|k| self.owner_opt(k, at)).collect();
+                    let ks: Vec<B::Key> = self
+                        .counting_voices(b)
+                        .iter()
+                        .map(|k| self.owner_opt(k, at))
+                        .filter(|k| oc.contains(k))
+                        .collect();
                     out.entry(b.prev().iter().cloned().collect()).or_default().extend(ks);
                 }
                 // a holder's two rotations at one head (the Constitution's ruling, 0.5.2): siblings each rotating the
@@ -1497,12 +1559,16 @@ where
     }
 
     /// c keeps holder k: under k, or under the key c's own signed rotation moves it to.
-    fn keeps(&self, c: &B, k: &B::Key) -> bool {
-        c.holders().contains(k) || self.rotates_holder(c, k)
+    /// With `key_only` the KEY `k` alone, which a rotation does not keep: read where the bundle that removes `k` is a
+    /// recovery of it (CC 3.2 T6 One say, "another successor that keeps that key"). The reference is `root.Root._keeps`.
+    fn keeps(&self, c: &B, k: &B::Key, key_only: bool) -> bool {
+        c.holders().contains(k) || (!key_only && self.rotates_holder(c, k))
     }
 
     fn cuts_kept(&self, b: &B, c: &B) -> bool {
-        self.b(&b.prev()[0]).is_some_and(|p| p.holders().iter().any(|k| self.removes(b, k) && self.keeps(c, k)))
+        let recovers = |k: &B::Key| b.recovers().is_some_and(|(h, _)| h == k);
+        self.b(&b.prev()[0])
+            .is_some_and(|p| p.holders().iter().any(|k| self.removes(b, k) && self.keeps(c, k, recovers(k))))
     }
 
     /// Of the bundles `ids`, the ones that do not count. RULE 6: on one slot at one head, a voice that acknowledged
@@ -1557,9 +1623,15 @@ where
         for x in &live {
             for y in &live {
                 if self.siblings(x, y)
-                    && self
-                        .b(&x.prev()[0])
-                        .is_some_and(|p| p.holders().iter().any(|k| self.removes(x, k) && needs(y, k)))
+                    && self.b(&x.prev()[0]).is_some_and(|p| {
+                        p.holders().iter().any(|k| {
+                            // a recovery takes the KEY of a holder, and the holder stays: the voice a sibling's own
+                            // rotation of that holder asks of it is no voice the recovery removes (the reference is
+                            // `root.Root.contested`, rule 5)
+                            let recovers = x.recovers().is_some_and(|(h, _)| h == k);
+                            self.removes(x, k) && needs(y, k) && !(recovers && self.rotates_holder(y, k))
+                        })
+                    })
                 {
                     dep.push(y.id().clone());
                 }
@@ -1642,7 +1714,20 @@ where
         let cs = common(seats);
         let charters: BTreeSet<&B::Word> = bs.iter().map(|b| b.charter()).collect();
         if charters.len() > 1 {
-            return (ch, cs); // tips whose charters differ wait
+            // tips whose charters differ do not fold: the holders common to them by identity, a holder one tip
+            // RECOVERED common too and in force under the recovered key, the key the recovery retired out (CC 3.2 T6).
+            // The reference is the differing-regime branch of `root.Root.fold`
+            let (idr, gone) = (self.holder_ident_with(tips, true), self.retired(tips));
+            let ch: BTreeSet<B::Key> = bs
+                .iter()
+                .flat_map(|b| b.holders().iter())
+                .filter(|k| {
+                    let h = Self::find_in(&idr, k);
+                    !gone.contains(*k) && bs.iter().all(|c| c.holders().iter().any(|j| Self::find_in(&idr, j) == h))
+                })
+                .cloned()
+                .collect();
+            return (ch, cs);
         }
         let h = self.fold_field(tips, holders, &ch, None);
         let s = self.fold_field(tips, seats, &cs, Some(&h));
@@ -1911,6 +1996,13 @@ where
     /// wrong one costs one fuse); the counts read [`Root::fold`], the holders common to them.
     pub(crate) fn halters(&self, hs: &[B::Id]) -> BTreeSet<B::Key> {
         self.live(hs.iter().flat_map(|t| self.fold(core::slice::from_ref(t)).0))
+    }
+
+    /// Each live holder key of the bundles in force `hs` ([`Root::halters`]), with the holder it speaks for (the keys of one holder are one, as in
+    /// [`Root::majority_at_each`]). The answer to "whose key is this, and who is owed a drill" (CC 4.2.1.1, H13).
+    pub(crate) fn halter_holders(&self, hs: &[B::Id]) -> BTreeMap<B::Key, B::Key> {
+        let idn = self.holder_ident(hs);
+        self.halters(hs).into_iter().map(|k| (k.clone(), Self::find_in(&idn, &k))).collect()
     }
 
     /// The key fires a halt for the reader at the heads `hs`: a live holder of any bundle in force, or a double signer there.

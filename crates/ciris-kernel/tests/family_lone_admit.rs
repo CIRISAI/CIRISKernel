@@ -8,7 +8,7 @@
 //! window's length lands nothing, a spec that does not answer the standing seats nobody, an acts table without the
 //! word has no such window, a missing or extreme instant never lands, and a community's proposal is as it was.
 
-mod common;
+use crate::common;
 use ciris_kernel::cut::CutSpec;
 use ciris_kernel::layers::{conclude, kept, Concluded};
 use ciris_kernel::seat::{seat_rule, Choice, Obj, SeatLaw, Seats};

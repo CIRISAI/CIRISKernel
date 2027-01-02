@@ -283,7 +283,7 @@ def orders(rows, n=24):
 
 PLANTS = ("contested_self_list", "fold_seated_base_self", "self_line_sibling_safe", "self_line_any_change", "line_not_sibling_safe", "device_list_recount", "marked_behind",
           "line_beside_one_key", "line_beside_void", "line_merge_unread", "line_merge_own_voice", "line_merge_sibling_voices",
-          "list_revoked_unread", "window_list_revoked_unread", "empty_list_revoked_live", "beside_revoked_counted", "self_line_open_draws")
+          "list_revoked_unread", "window_list_revoked_unread", "empty_list_revoked_live", "beside_revoked_counted", "self_line_open_draws", "line_after_cut")
 
 
 def problems():

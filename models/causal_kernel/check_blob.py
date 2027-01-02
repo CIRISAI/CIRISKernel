@@ -271,6 +271,7 @@ HELD = [
 
 # (mutation, the case that kills it)
 PLANTS = [
+    ("undeclared_bound_up_front", "route_bound"),
     ("no_receipt_offered", "offer: no own receipt waits on its signing"),
     ("receive_no_sender_receipt", "receive: the sender has no receipt, a refusal not a wait"),
     ("withdrawn_receipt_counts", "offer: a withdrawn receipt is none"),
@@ -901,6 +902,19 @@ ROUTE_BLOB = [
 ]
 
 
+# the bytes of a blob a row names over a shaped-only link, the whole size more than 16 KiB: a size a row declares is refused at
+# once (CC 5.4.3), a size no row declares is not (the fetch is attempted, its bound is met on arrival). #220: undeclared_bound_up_front
+ROUTE_BOUND = [
+    ("a blob of a declared size over 16 KiB, bytes on a shaped-only link: refused too large", F, True, "refused_too_large"),
+    ("a blob of no declared size, bytes on a shaped-only link: served, no bound is met before it arrives", F, False, "serve"),
+]
+
+
+def route_bound_run(row, declared):
+    lk = link(attributed="bob", shaping="shaped_only", wants="bytes", size=BIG)
+    return CP.route(row, ("peer", "bob"), lk, W(), named=True, declared=declared)[0]
+
+
 def route_blob_run(row):
     return CP.route(row, ("peer", "bob"), dict(OFF, wants="bytes"), W(), named=True, declared=True)[0]
 
@@ -952,19 +966,23 @@ def problems_of_cases():
         got = route_blob_run(row)
         if got != want:
             bad.append("route_blob: %s: model %r, want %r" % (n, got, want))
+    for n, row, declared, want in ROUTE_BOUND:
+        got = route_bound_run(row, declared)
+        if got != want:
+            bad.append("route_bound: %s: model %r, want %r" % (n, got, want))
     return bad + problems_of_custody() + problems_of_keeping()
 
 
 def misses(plant=None):
-    for m in (BL.MUT, BL.PL.MUT, AU.MUT):
+    for m in (BL.MUT, BL.PL.MUT, AU.MUT, CP.MUT):
         m.clear()
     if plant:
-        for m in (BL.MUT, BL.PL.MUT, AU.MUT):
+        for m in (BL.MUT, BL.PL.MUT, AU.MUT, CP.MUT):
             m.add(plant)
     try:
         return problems_of_cases()
     finally:
-        for m in (BL.MUT, BL.PL.MUT, AU.MUT):
+        for m in (BL.MUT, BL.PL.MUT, AU.MUT, CP.MUT):
             m.clear()
 
 
@@ -987,6 +1005,7 @@ def fixture():
                      for n, cu, sc, ro, party, want in LIVE],
             "pairs": [{"pattern": p, "concrete": c, "same": family_reads(p) == family_reads(c)} for p, c in PAIRS],
             "route_blob": [{"name": n, "row": row, "want": w, "w": W()} for n, row, w in ROUTE_BLOB],
+            "route_bound": [{"name": n, "row": row, "declared": d, "want": w, "w": W()} for n, row, d, w in ROUTE_BOUND],
             "persons": PERS,
             "contains": [{"name": n, "a": a, "b": b, "want": w} for n, a, b, w in CONTAINS],
             "custody": [{k: c[k] for k in ("name", "files", "entries", "b", "w", "want")} for c in CUSTODY],

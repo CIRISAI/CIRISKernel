@@ -3,7 +3,7 @@
 //! its holders and seats, the grants as rows and as they resolve for the reader; and stalled recoveries judged by
 //! the seat rule against the root (`seat::recovery_verdict`).
 
-mod common;
+use crate::common;
 use ciris_kernel::cut::CutSpec;
 use ciris_kernel::layers::{conclude, kept, Past};
 use ciris_kernel::root::{Identity, Reader, Revocation, Root, RootBundle, RootGrant, RootReading, RootView};
@@ -232,6 +232,8 @@ fn root_replay() {
                 key: r.at("key").s().into(),
                 by: r.get("by").and_then(|b| b.opt_s()).unwrap_or_else(|| r.at("key").s().into()),
                 bound: r.get("bound").and_then(|b| b.opt_s()),
+                past: r.get("past").map(|p| p.strs()).unwrap_or_default(),
+                acknowledged_first: r.get("acknowledged_first").map(|p| p.strs()).unwrap_or_default(),
             })
             .collect();
         let gs = grants(c.at("grants"));

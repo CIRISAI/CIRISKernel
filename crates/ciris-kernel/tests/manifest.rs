@@ -5,7 +5,7 @@
 //! refused, `other`, the sorted waits, `blob_checked`, `signer_granted`, `grant`, `acceptance` and `supersedes`.
 //! And the words of the answers, by hand.
 
-mod common;
+use crate::common;
 use ciris_kernel::manifest::{
     count_of, grant_end, owner_of_identity, replies, stands, Acceptance, Answer, Blob, Count, Decline, Descent, Grant,
     GrantEnd, Granted, Kind, ManifestRow, OwnerOf, Part, Replies, Reply, Shape, Token, Verdict, View, WaitPart,

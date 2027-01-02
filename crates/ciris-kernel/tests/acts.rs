@@ -1,7 +1,7 @@
 //! The act-to-policy binding, steps 1 and 2: the act each counted row is (`seat::act_of`) and the policy rows each
 //! act may take (`seat::policy_for`), replayed from `models/causal_kernel/check_acts.py` (fixture `acts.json`).
 
-mod common;
+use crate::common;
 use ciris_kernel::seat::{act_of, policy_for, Act, Choice, CommunityKind, ScopeClass, SeatLaw};
 use common::{fixture, report, rows_with_refs, seat_law};
 use std::collections::BTreeMap;

@@ -7,7 +7,7 @@
 //! times at most. It grew 6.3 times from 4 people to 6 at kernel-v0.12.0, which read the persons behind the keys of one past again
 //! for every row, and grows 3.1 and 2.3 times with what is read kept for the pass (`seat::RosterMemo`).
 
-mod common;
+use crate::common;
 use ciris_kernel::cut::CutSpec;
 use ciris_kernel::key_end::{conclude_rule_with_seat, EndRule, KeyEndRow, KeyReading, KeyView, Record};
 use ciris_kernel::key_grant::{self, Axis, By, GrantFacts, KeyGrant, KeyGrantRow, Sealed};

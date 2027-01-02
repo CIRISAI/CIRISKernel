@@ -2,7 +2,7 @@
 //! `key_grant.json`, written by `check_key_grant.py`): the legs, the signer's own end by the end rule, a forward, a reader's own
 //! line, and the seat lane's out-of-force read.
 
-mod common;
+use crate::common;
 use ciris_kernel::key_grant::{concludes, in_force_at, By, KeyGrant, Reader, Sealed, WaitOn};
 use ciris_kernel::layers::{conclude, kept};
 use ciris_kernel::seat::Obj;

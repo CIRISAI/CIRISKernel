@@ -113,6 +113,15 @@ Sources (all under models/):
               (some with a row held and not readable): the store's rows, the host's facts, and every round of prepare, of each part of the known
               set (Person, Contacts, Room, Trusted) and of the arriving row: the questions in order, the ids that answered each, the unreadable
               ids, the in_past answers, and the final answer. Persist's store and the crate replay it.
+    public_rooms causal_kernel/check_public_rooms.py (CIRISConstitution#338, the eight answers): a public room: who reads its content and by asking whom,
+              a record's declaration, the joiner rule, the live listings, an item and a reply, a viewer's link, a holding claim, the seat, the
+              publisher, a leaving; each case as the model answers it (the function, its arguments, the answer). tests/public_rooms.rs replays it
+              through public_rooms.
+    public_door causal_kernel/check_public_door.py (CIRISConstitution#338, answers 4 and 5; CC 4.4.3.6): where the seat rule asks public_rooms: the joiner rule
+              at the admission door (the acceptance of a key on a node with a federation-scope owner-binding, the host's facts of the key), a
+              founding record that states private seating and a public reading, a later version that states another subkind; each case's rows, the
+              host's facts, the conclusion of each row, the keys of the room, the door's answers, the reading of the record. tests/public_door.rs
+              replays it through seat_rule, widening_enabled and founding_reading.
     one_chat causal_kernel/check_one_chat.py (kernel 0.11.0, proofs/TwoRoom.lean): which of two persons' rooms of two is the chat: the full room founded last, then
               the greatest id; the rooms shown, the halves, the rooms still open and what each lacks (a voice, a date, two founding rows,
               a founding row not concluded). tests/one_chat.rs replays it through one_chat::chat.
@@ -161,6 +170,8 @@ Sources (all under models/):
               trust_rows::read_licence and trust_rows::refusal.
     root      trust_root/check_root.py: the trust root's lineage (the count, S'' and T, the fold, the bundles in
               force per reader, grants) and stalled recoveries judged against it. tests/root.rs replays both.
+    age       causal_kernel/check_age.py: the age band and what reads it, each case as a scene (the entries and their withdrawals, the bindings and what
+              each carries, the court attestations, the co-signatures) with the questions asked and the model's answers. tests/age.rs replays it through age.
     root_suites trust_root/check_root_suites.py: the suites in force per reader, the two bundle refusals and the
               door (CC 2.6.1.13). tests/root_suites.rs replays it.
 """
@@ -234,6 +245,7 @@ GROUP_CHECKS = {
     "worlds.json": ['check_worlds'],
     "node_claims.json": ['check_node_claims'],
     "acts_person.json": ['check_acts_by_person'],
+    "takedown_reach.json": ['check_takedown_reach'],
     "key_kind.json": ['check_key_kind'],
     "founding.json": ['check_key_person'],
     "founding_refusal.json": ['check_duty_seats'],
@@ -258,6 +270,9 @@ GROUP_CHECKS = {
     "location.json": ['check_location'],
     "moderation.json": ['check_moderation', 'check_reports'],
     "accord_halt.json": ['check_accord_halt'],
+    "mesh_config.json": ['check_mesh_config'],
+    "public_rooms.json": ['check_public_rooms'],
+    "public_door.json": ['check_public_door'],
     "key_end_counts.json": ['check_key_view'],
     "acts.json": ['check_acts'],
     "policy_spec.json": ['check_policy_spec'],
@@ -838,6 +853,39 @@ def seat_cases():
     cur["law"] = lawof(AS)
     for _name, rows, _concl, _mem, _roster, asks, _wins in AS.CASES:
         record(rows, A.WIN, [(k, sc, AS.OBJ) for k, sc, _ in asks])
+    # the end a duty seat's own row states closes by a held row and a landing (CC 4.5.13): check_seat_end.py's cases, under the seat rule
+    import check_seat_end as SEC
+    for _cid, _name, rows, asks, _rule, fl in SEC.CASES:
+        record(FX.name_landings(rows), A.SEAT, [(k, sc, FX.OBJ) for k, sc, _ in asks if sc not in ("stands", "concludes")],
+               law={"lock": "text", "early_close": fl.get("early", "off")}, facts={"election": True})
+    # a deputy's act counts under the seat it hangs from (CC 4.5.4): check_deputy_act.py's cases, under the window rule
+    import check_deputy_act as DAC
+    cur["law"] = lawof(DAC)
+    for _cid, _name, rows, _asks, _rule, _fl in DAC.CASES:
+        record(rows, A.WIN)
+    # a second guardian's step-down (issue 229): check_stepdown.py's cases, under the seat rule
+    import check_stepdown as SDC
+    cur["law"] = lawof(SDC)
+    # (the rows are check_age's, built for the age model. Its own fields are left out here: the seat rule reads none of them, and a key that no adapter
+    # of the crate's seat test reads fails `tests/adapter_keys.rs`, rightly)
+    age_own = ("band", "expires", "g_adult", "level", "subject", "supersedes", "w_says", "yes")
+    for _cid, _name, rows, _sd, _gs in SDC.CASES:
+        record([{k: v for k, v in r.items() if k not in age_own} for r in rows], A.SEAT)
+    # a met count is final against its members (CC 2.7.5): check_counted_voice.py's cases, under the seat rule
+    import check_counted_voice as CVC
+    cur["law"] = lawof(CVC)
+    for _cid, _name, rows, asks in CVC.CASES:
+        record(rows, A.SEAT, [(k, sc, CVC.C.OBJ) for k, sc, _ in asks])
+    # a window of the room that is no ballot window, grace or report fallback is stopped in a locked room (CC 4.5.13, the cell `window:{state}`):
+    # check_lock_windows.py's cases, under the window rule
+    import check_lock_windows as LWN
+    cur["law"] = lawof(LWN)
+    for _cid, _name, rows, _asks, _rule, _fl in LWN.CASES:
+        record(rows, A.WIN)
+    # the election's ballot window and a candidate's grace are read by the seat rule's lock class (`window_class`), which the window rule never asks
+    # for them: the same cases under the seat rule (check_lock_windows.py R3: `lock_election_window_stopped`)
+    for _cid, _name, rows, _asks, _rule, _fl in LWN.CASES:
+        if _cid in ("W08", "W13"): record(rows, A.SEAT)
     # a count is read at the newest counted heads in its own past; one reader's line; the line before the cut:
     # check_count_heads.py's cases, under the seat rule (each reader an ack's signer)
     import check_count_heads as CH
@@ -1940,7 +1988,9 @@ def window_person_cases():
     import check_window_person as WPC
     import window as WN
     out = {"law": key_person_cases()["law"], "cases": []}
-    out["windows"] = {n: dict(enc(WN.WINDOWS[n]), secs=WN.secs(n)) for n in ("moderation_fallback", "halt_fuse")}
+    # the table of every window an opener of these cases names (a case whose window has no table here is read by the crate as no window at all)
+    named = {r["window"] for _n, rows, _w in WPC.CASES for r in rows if r.get("window")} | {"moderation_fallback", "halt_fuse"}
+    out["windows"] = {n: dict(enc(WN.WINDOWS[n]), secs=WN.secs(n)) for n in sorted(named)}
     for name, rows, want in WPC.CASES:
         allrows = WPC.ROOT + rows
         refs = {}
@@ -2075,6 +2125,15 @@ def key_kind_cases():
     return out
 
 
+def takedown_reach_cases():
+    """check_takedown_reach.py's cases (CC 4.5.3, #190): which rows a takedown notice reaches, and what its basis requires."""
+    import check_takedown_reach as TR
+    assert not TR.misses()
+    out = TR.fixture(with_refs)
+    out["law"] = key_person_cases()["law"]
+    return out
+
+
 def acts_person_cases():
     """check_acts_by_person.py's cases (R1, R3, R3a): any live device acts for its person; a removed one does not."""
     import check_acts_by_person as AP
@@ -2098,7 +2157,11 @@ def moderation_cases():
     out = MDC.fixture(with_refs)
     out["reports"] = reports_cases()
     out["keeps"] = keeps_cases()
+    out["releases"] = releases_cases()
     out["item_answers"] = item_answers_cases()
+    import check_act_in_force as AIF
+    assert not AIF.misses()
+    out["in_force"] = AIF.fixture(with_refs)["cases"]
     return out
 
 
@@ -2112,8 +2175,8 @@ def reports_cases():
         S = CR.conclude(rows)
         out.append({"name": name, "rows": with_refs(rows, refs), "refs": refs, "concluded": sorted(r["id"] for r in rows if S.C.get(r["id"])),
                     "reports": [{"id": rid, "opened": r.get("opened"), "vote": r.get("vote", "none"), "keep": bool(r.get("keep")),
-                                 "landing": r.get("landing"), "keep_row": r.get("keep_row")} for rid, r in reports],
-                    "secs": CR.SECS, "now": CR.NOW[now], "own": own, "cannot_say": name in CR.CANNOT, "want_item": item, "want_word": word,
+                                 "landings": list(r.get("landings") or []), "keep_rows": list(r.get("keep_rows") or [])} for rid, r in reports],
+                    "secs": CR.SECS, "now": CR.NOW[now], "own": own, "cannot_say": name in CR.CANNOT, "want_item": item, "want_word": word, "item_room": CR.ROOM,
                     # what each flag on the item is by itself (seat.content_withhold): no | stands | lifted | out
                     "withholds": {r["id"]: CR.ST.content_withhold(S, r["id"], own) for r in S.Cs if r["kind"].startswith("content_class:")}})
     return out
@@ -2130,9 +2193,22 @@ def item_answers_cases():
         S = CR.conclude(rows)
         out.append({"name": name, "rows": with_refs(rows, refs), "refs": refs, "concluded": sorted(r["id"] for r in rows if S.C.get(r["id"])),
                     "reports": [{"id": rid, "opened": r.get("opened"), "vote": r.get("vote", "none"), "keep": bool(r.get("keep")),
-                                 "taken_down": bool(r.get("taken_down")), "landing": r.get("landing"), "keep_row": r.get("keep_row")} for rid, r in reports],
-                    "secs": CR.SECS, "now": CR.NOW[now], "own": own, "lifted": {f: list(by) for f, by in lifted.items()},
-                    "want_item": item, "want_each": each})
+                                 "taken_down": bool(r.get("taken_down")), "landings": list(r.get("landings") or []), "keep_rows": list(r.get("keep_rows") or [])} for rid, r in reports],
+                    "secs": CR.SECS, "now": CR.NOW[now], "own": own, "item_room": CR.ROOM, "lifted": {f: list(by) for f, by in lifted.items()},
+                    "want_item": item, "want_each": each, "want_withheld": CR.M.removal_withheld(item)})
+    return out
+
+
+def releases_cases():
+    """check_reports.py's RELEASES (#180): does the objection `o2` have a counting withdrawal of the withhold `f1` in its own past."""
+    import check_reports as CR
+    out = []
+    for name, rows, own, want in CR.RELEASES:
+        refs = {}
+        S = CR.conclude(rows)
+        assert CR.M.objection_after_release(S, "f1", "o2", own) == want, name
+        out.append({"name": name, "rows": with_refs(rows, refs), "refs": refs, "concluded": sorted(r["id"] for r in rows if S.C.get(r["id"])),
+                    "own": own, "want": want})
     return out
 
 
@@ -2140,12 +2216,12 @@ def keeps_cases():
     """check_reports.py's keep cases (REPORTS.md R11): does a moderator's approve-to-keep `k1` count at the reader."""
     import check_reports as CR
     out = []
-    for name, rows, own, want in CR.KEEPS:
+    for name, rows, own, want, room in CR.KEEPS:
         refs = {}
         S = CR.conclude(rows)
-        assert CR.M.keep_counts(S, "k1", own) == want, name
+        assert CR.M.keep_counts(S, "k1", room, own) == want, name
         out.append({"name": name, "rows": with_refs(rows, refs), "refs": refs, "concluded": sorted(r["id"] for r in rows if S.C.get(r["id"])),
-                    "own": own, "want": want})
+                    "own": own, "want": want, "item_room": room})
     return out
 
 
@@ -2319,6 +2395,7 @@ def main():
     dump("worlds.json", under("worlds.json", lambda: WLC.fixture(with_refs)), out)
     dump("node_claims.json", under("node_claims.json", lambda: node_claims_cases()), out)
     dump("acts_person.json", under("acts_person.json", lambda: acts_person_cases()), out)
+    dump("takedown_reach.json", under("takedown_reach.json", lambda: takedown_reach_cases()), out)
     dump("key_kind.json", under("key_kind.json", lambda: key_kind_cases()), out)
     dump("founding.json", under("founding.json", lambda: founding_cases()), out)
     dump("founding_refusal.json", under("founding_refusal.json", lambda: founding_refusal_cases()), out)
@@ -2425,6 +2502,14 @@ def main():
     dump("amendment_worlds.json", under("amendment_worlds.json", lambda: AMC.worlds_fixture(2)), out)
     import check_accord_halt as CAH
     dump("accord_halt.json", under("accord_halt.json", lambda: CAH.fixture()), out)
+    import check_mesh_config as CMC
+    dump("mesh_config.json", under("mesh_config.json", lambda: CMC.fixture()), out)
+    import check_public_rooms as CPR
+    dump("public_rooms.json", under("public_rooms.json", lambda: CPR.fixture()), out)
+    import check_age as CAG
+    dump("age.json", under("age.json", lambda: CAG.fixture()), out)
+    import check_public_door as CPD
+    dump("public_door.json", under("public_door.json", lambda: dict(CPD.fixture(with_refs), law=key_person_cases()["law"])), out)
     import check_charter as CHC
     dump("charter.json", under("charter.json", lambda: CHC.fixture(with_refs)), out)
     import check_trust_rows as CTR

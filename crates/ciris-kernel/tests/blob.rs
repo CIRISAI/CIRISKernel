@@ -4,7 +4,7 @@
 //! the words of the answers by hand.
 #![allow(clippy::type_complexity)]
 
-mod common;
+use crate::common;
 use ciris_kernel::audience::{contains, Audience, AudienceRow, Joins, PersonsOf};
 use ciris_kernel::blob::{
     arrived, arrived_for, custody_for, held_here, kept_by_other_row, may_offer, may_offer_under, may_receive, Custody,
@@ -724,6 +724,44 @@ fn a_row_naming_a_blob_serves_unless_it_is_a_custody_row() {
         }
     }
     report("a row naming a blob serves, a custody row does not (check_blob.py route_blob)", n, bad);
+    assert_eq!(bad, 0);
+}
+
+/// `copy::route_blob` on a shaped-only link for the bytes of a blob of more than 16 KiB: a size a row declares is refused at once, a
+/// size no row declares is not (the fetch is attempted; its bound is met on arrival). The reference is `copy_row.route` with `declared`
+/// (check_blob.py ROUTE_BOUND; the break `undeclared_bound_up_front`).
+#[test]
+fn a_blob_of_no_declared_size_meets_no_bound_up_front() {
+    use ciris_kernel::copy::{route_blob, Party, Reason, Route, Want};
+    use ciris_kernel::planes::Refusal;
+    let fx = fixture("blob.json");
+    let (mut n, mut bad) = (0usize, 0usize);
+    for case in fx.at("route_bound").arr() {
+        let row = frow(case.at("row"));
+        let link = LinkFacts {
+            attributed: Some("bob".to_string()),
+            key_matches_row: true,
+            announced: true,
+            shaping: LinkShaping::ShapedOnly { frame_limit: 65_600 },
+            wants: Want::Bytes,
+            whole_size: 20000,
+        };
+        let declared = case.at("declared").b();
+        let got = with_readings(case.at("w"), |rd| {
+            match route_blob(&row, &Party::Peer("bob".to_string()), &link, rd, declared).0 {
+                Route::Serve => "serve".to_string(),
+                Route::Offer => "offer".to_string(),
+                Route::Discard(Reason::Refused(Refusal::TooLarge)) => "refused_too_large".to_string(),
+                other => format!("{other:?}"),
+            }
+        });
+        n += 1;
+        if got != case.at("want").s() {
+            bad += 1;
+            eprintln!("  {}: crate {got}, model {}", case.at("name").s(), case.at("want").s());
+        }
+    }
+    report("a blob of no declared size meets no bound up front (check_blob.py route_bound)", n, bad);
     assert_eq!(bad, 0);
 }
 

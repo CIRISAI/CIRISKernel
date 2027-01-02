@@ -1,7 +1,7 @@
 //! A signer's claim for a key, by what its rows name and by no instant (`derived::claims`): the rule's own
 //! cases, and every order of a mixed set of rows.
 
-mod common;
+use crate::common;
 use ciris_kernel::derived::{claims, claims_withdrawn, Claim};
 use ciris_kernel::graph::Graph;
 use ciris_kernel::layers::Concluded;

@@ -5,7 +5,7 @@
 //! and only an explicit signed act (a member seat the node accepted, an addressed row naming it) gives it standing of its own.
 #![allow(clippy::type_complexity)]
 
-mod common;
+use crate::common;
 use ciris_kernel::audience::{AudienceRow, Joins, PersonsOf};
 use ciris_kernel::blob::{may_receive, CustodyRow, DigestKind, FileRow};
 use ciris_kernel::copy::{route, Gone, LinkFacts, Party, Readings, Route, Sending};

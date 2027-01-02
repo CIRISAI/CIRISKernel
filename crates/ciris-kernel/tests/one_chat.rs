@@ -4,7 +4,7 @@
 //! a date missing; two founding rows for one room; two devices that each hold one room. Every case in the fixture's row orders.
 #![allow(clippy::type_complexity)]
 
-mod common;
+use crate::common;
 use ciris_kernel::layers::{conclude, kept};
 use ciris_kernel::one_chat::{chat, Facts, Missing};
 use ciris_kernel::seat::seat_rule;

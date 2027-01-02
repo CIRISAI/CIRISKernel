@@ -3,7 +3,7 @@
 //! that seat the devices and again naming none of them, in three arrival orders, the rows concluded with the device links the
 //! reader holds (`seat::Links`), as an adapter reads them.
 
-mod common;
+use crate::common;
 use ciris_kernel::cut::CutSpec;
 use ciris_kernel::layers::{conclude, kept, Concluded};
 use ciris_kernel::seat::{

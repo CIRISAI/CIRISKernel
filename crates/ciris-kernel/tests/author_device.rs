@@ -4,7 +4,7 @@
 //! outcome is `contested`, not the outcome the landing states. THAT outcome is the reader-level answer; a caller asks
 //! it before anything that cannot be undone.
 
-mod common;
+use crate::common;
 use ciris_kernel::cut::{Cut, CutSpec};
 use ciris_kernel::layers::{conclude, kept, Concluded};
 use ciris_kernel::seat::{seat_rule, Links, SeatLaw};

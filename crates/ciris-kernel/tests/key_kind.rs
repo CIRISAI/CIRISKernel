@@ -6,7 +6,7 @@
 //! place case in three arrival orders, in one pass, with the device links of a first pass, and with the pass a host of 0.17.0 made
 //! between the two (which changes nothing); and the term of a key.
 
-mod common;
+use crate::common;
 use ciris_kernel::cut::CutSpec;
 use ciris_kernel::key_end::{conclude_rule, ended, live, EndRule};
 use ciris_kernel::layers::{conclude, kept, Concluded};

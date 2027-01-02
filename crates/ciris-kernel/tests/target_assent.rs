@@ -6,7 +6,7 @@
 //! no count met the proposal is refused. The quorum path's standing, the window twin's outcome under the table the cell
 //! gives, and a person's live keys, the rows as listed and in reverse.
 
-mod common;
+use crate::common;
 use ciris_kernel::cut::Cut;
 use ciris_kernel::layers::{conclude, kept};
 use ciris_kernel::seat::{person_keys, quorum_standing, seat_rule, Quorum};

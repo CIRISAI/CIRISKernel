@@ -2,9 +2,8 @@
 //! ends on them: a row on a cycle, or naming one, waits, and `layers::conclude` concludes nothing for it, as
 //! it would for those rows left out by `kept`.
 
-mod common;
-#[path = "common/dag.rs"]
-mod dag;
+use crate::common;
+use crate::dag;
 use ciris_kernel::graph::Graph;
 use ciris_kernel::layers::{conclude, kept};
 use common::report;

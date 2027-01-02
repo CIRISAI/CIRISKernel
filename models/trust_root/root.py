@@ -30,7 +30,9 @@ fold at two tips, the bundle in force for one reader, and the root grants counte
                  several tips are the guarded fold (CC 2.7.8). Tips whose regime differs do not fold: a bundle's
                  regime is its WHOLE charter, compared as one value (without recovery_commitments, which are per
                  holder), and the holders are then those common to the tips (and the seats likewise) until a bundle
-                 names both. A recovery is a rotation of an existing seat, not an addition: the key it seats is in
+                 names both. A holder one tip RECOVERED is common too, in force under the recovered key (CC 3.2 T6,
+                 rc25: the retired key is no voice; ROOT_RECOVERY.md section 1). A recovery is a rotation of an
+                 existing seat, not an addition: the key it seats is in
                  the fold only where the holder's seat itself is in (CC 2.6.1.11).
     in force     per reader, never global: the reader's anchor (a bundle id, or the holders' thumbprints) names its
                  first bundle (else `genesis_bundle_not_anchored`), and any other first bundle is void for it; the
@@ -61,9 +63,8 @@ fold at two tips, the bundle in force for one reader, and the root grants counte
     contested    two recoveries of one seat, neither in the other's past, are contested: neither replaces the seat
                  until a bundle names both, and the old key's seat stays as it was (the causal form of a spent
                  commitment).
-    the costs    a recovery concurrent with an amend that changes the charter leaves the recovering holder no seat in
-                 force until a bundle names both tips; it gives a holder majority nothing it lacks: the same majority
-                 could remove that holder by an amend. While a fork stands, a key one tip rotated away still halts and
+    the costs    (a recovery concurrent with an amend that changes the charter used to leave the recovering holder no seat
+                 in force until a bundle names both tips: no longer, ROOT_RECOVERY.md section 1.) While a fork stands, a key one tip rotated away still halts and
                  still counts as that holder's voice (holders are identity references, CC 2.6.1.11, CC 2.6.1.7: "The
                  holder is one voice under either of its keys"), in the fold and in the common holders alike; a holder
                  that rotated because its old key was taken is exposed until a join names both tips. The halt side
@@ -197,10 +198,17 @@ def bundle(id, family, version, holders, prev=(), charter=C0, seats=(), stmts=No
             "names": tuple(names), "settles": settles, "rotates": tuple(tuple(r) for r in rotates) if rotates else ()}
 
 
-def revoke(key, bound=None, by=None):
+def revoke(key, bound=None, by=None, past=(), acknowledged_first=()):
     """A revocation of `key`; `bound` the last bundle its statements are good on (None: no bound); `by` the key that
-    signed the row (default: `key` itself). Only a key's OWN revocation counts (CC 2.6.1.11, ruling 0.6.13)."""
-    return {"kind": "revoke", "key": key, "bound": bound, "by": key if by is None else by}
+    signed the row (default: `key` itself). Only a key's OWN revocation counts (CC 2.6.1.11, ruling 0.6.13).
+    `past`: the bundles the revocation row has in its own causal past (CC 2.4.1.1: "Its voice on any other counted row
+    stands only where the revocation has that row in its past"); none by default.
+    `acknowledged_first`: the bundles whose act the READER acknowledged by a row of its own that has no such revocation in its
+    own past (CC 2.4.1.1: "An act a reader acknowledged keeps all three for that reader"; "Where that own row does not have
+    the end in its past, the reader held those rows before the end"). A bundle the reader merely held first is NOT among
+    them: "Holding a counted row first spares no voice on it." A fact of the store that holds the reader's rows; none by default."""
+    return {"kind": "revoke", "key": key, "bound": bound, "by": key if by is None else by, "past": tuple(past),
+            "acknowledged_first": tuple(acknowledged_first)}
 
 
 def ack(id, head, names=()):
@@ -378,13 +386,48 @@ class Root:
             # the first bundle's count stands against any bound (CC 2.6.1.11; MUTATION first_bound_read). The
             # effective bound is the MINIMUM across a key's revocations (CC 2.4.1.1): the statement counts only
             # on a bundle at or before every bound (MUTATION bound_any: before any one of them)
-            bounds = [r["bound"] for r in self.own_revokes() if r["key"] == k and r["bound"] is not None]
-            within = lambda x: x in self.by and b["id"] in self.line(x)
-            ok = any(within(x) for x in bounds) if "bound_any" in MUT else all(within(x) for x in bounds)
-            if bounds and (b["prev"] or "first_bound_read" in MUT) and "bound_unread" not in MUT and not ok:
+            # a revocation that has b in its own past spares the statement, bounded or not (CC 2.4.1.1; `spared`)
+            oks = [(r["bound"] in self.by and b["id"] in self.line(r["bound"])) or self.spared(r, b)
+                   for r in self.own_revokes() if r["key"] == k and r["bound"] is not None]
+            ok = any(oks) if "bound_any" in MUT else all(oks)
+            if oks and (b["prev"] or "first_bound_read" in MUT) and "bound_unread" not in MUT and not ok:
                 continue                                                          # after the bound
             out.add(k)
         return frozenset(out)
+
+    def spared(self, r, b):
+        """The revocation row `r` spares a key's statement on bundle `b`, bounded or not (CC 2.4.1.1: "Its voice on any other
+        counted row stands only where the revocation has that row in its past, or a settled act was counted over it"; "An act a
+        reader acknowledged keeps all three for that reader": `acknowledged_first`; "Holding a counted row first spares no
+        voice on it"). The settled-act half is not read: the model has no receipts (ROOT_RECOVERY.md "Not built").
+        MUTATION revocation_past_unread: no revocation has a past; acknowledged_first_unread: the reader's acknowledgement
+        spares nothing; held_first_spares: every bundle is spared (whatever the reader held first)."""
+        if "held_first_spares" in MUT: return True
+        return ("revocation_past_unread" not in MUT and b["id"] in r.get("past", ())) or \
+               ("acknowledged_first_unread" not in MUT and b["id"] in r.get("acknowledged_first", ()))
+
+    def ended_at(self, k, b):
+        """Key k is out of the holders the count of bundle b is taken over: revoked with no bound, and its statement on b is not
+        a voice that stands (every revocation of it spares b, and it made a statement on b). "A voice that stands counts in that
+        row's count, and its holder is among those the count is taken over" (CC 2.4.1.1); out of every count that is not spared
+        (CC 3.2 T8 (viii)). The one function the count (`live_at`) and rule 6 (`counting_voices`) both ask."""
+        if k not in self.unbounded(): return False
+        if "spared_voice_base_unread" in MUT: return True
+        return not (k in self.voices(b) and all(self.spared(r, b) for r in self.own_revokes()
+                                                 if r["key"] == k and r["bound"] is None))
+
+    def live_at(self, holders, b):
+        """`live`, for the count of bundle b: a holder whose voice on b stands stays among those the count is taken over."""
+        if "revoked_counts" in MUT: return frozenset(holders)
+        return frozenset(k for k in holders if not self.ended_at(k, b))
+
+    def counting_voices(self, b):
+        """The keys whose statement on b COUNTS as the holder's say: `voices`, less a key that is out of the holders b's count is
+        taken over (`ended_at`). Read by the count and by rule 6's double signers: "no say only where its own statement counts in
+        the other successor" (CC 8.3.4, CC 3.2 T6 One say). MUTATION revoked_statement_voiced: such a statement is voiced."""
+        v = self.voices(b)
+        if not b["prev"] or "revoked_statement_voiced" in MUT: return v
+        return frozenset(k for k in v if not self.ended_at(k, b))
 
     def consistent(self, b):
         return self.inconsistency(b) is None
@@ -474,10 +517,13 @@ class Root:
         if "rotation_is_removal" in MUT: return False
         return any(r[0] == k for r in self.signed_rotations(b))
 
-    def holder_ident(self, tips):
+    def holder_ident(self, tips, recoveries=False):
         """The fold's holder identity at `tips`: keys are one holder where a signed, concluded rotation on the tips'
         lines links them (routine rotations only; a recovery keeps its own reading in the fold). A function from a key
-        to its holder's least key (MUTATION fold_by_key: every key its own holder, as 0.5.1)."""
+        to its holder's least key (MUTATION fold_by_key: every key its own holder, as 0.5.1).
+        `recoveries`: a counted recovery on the lines links the key it replaces and the key it seats as well. Only the
+        common holders of tips whose regimes differ ask for it (fold): there "A holder that one tip recovered is common
+        too" (CC 3.2 T6, rc25), the holder is the one identity under both keys."""
         if "fold_by_key" in MUT: return lambda k: k
         lines = set().union(*[self.line(t) for t in tips]) if tips else set()
         own = {}
@@ -486,7 +532,9 @@ class Root:
             return k
         for i in self._order:
             if i not in lines or not self.counted(i)[0]: continue
-            for r in self.signed_rotations(self.by[i]):
+            links = list(self.signed_rotations(self.by[i]))
+            if recoveries and self.by[i].get("recovers") is not None: links.append(tuple(self.by[i]["recovers"]))
+            for r in links:
                 a, c = find(r[0]), find(r[1])
                 if a != c: own[max(a, c)] = min(a, c)
         return find
@@ -507,7 +555,7 @@ class Root:
             bases = [self.live(frozenset().union(*[frozenset(self.by[p]["holders"]) for p in prevs]))]
         else:
             gone = self.retired(prevs) if len(prevs) >= 2 else frozenset()
-            bases = [self.live(self.by[p]["holders"]) - gone for p in prevs]
+            bases = [self.live_at(self.by[p]["holders"], b) - gone for p in prevs]
         if within is not None: bases = [x & within for x in bases]
         # a later bundle also needs min(2, seats) voices in each predecessor's base, `seats` the holders that
         # predecessor LISTS (CC 2.6.1.11, 4.5.13; MUTATION one_voice_concludes: the floor dropped)
@@ -570,8 +618,8 @@ class Root:
         if "count_over_own" in MUT: return self.live(b["holders"])
         ps = [self.by[p] for p in b["prev"]]
         if not ps: return frozenset()
-        if len(ps) == 1: return self.live(ps[0]["holders"])
-        return self.live(frozenset().union(*[frozenset(p["holders"]) for p in ps])) - self.retired(b["prev"])
+        if len(ps) == 1: return self.live_at(ps[0]["holders"], b)
+        return self.live_at(frozenset().union(*[frozenset(p["holders"]) for p in ps]), b) - self.retired(b["prev"])
 
     def recovery_ok(self, b):
         """A holder's own key recovery: (True, None), (False, reason), or None where b is no recovery."""
@@ -937,9 +985,18 @@ class Root:
         moves it to (a rotation is no removal, 0.5.2)."""
         return k not in b["holders"] and not self.rotates_holder(b, k) and any(k in self.by[p]["holders"] for p in b["prev"])
 
-    def _keeps(self, c, k):
-        """c keeps holder k: under k, or under the key c's own signed rotation moves it to."""
-        return k in c["holders"] or self.rotates_holder(c, k)
+    def _keeps(self, c, k, key_only=False):
+        """c keeps holder k: under k, or under the key c's own signed rotation moves it to. `key_only`: the KEY k alone,
+        which a rotation does not keep ("A key that a routine rotation left", CC 2.6.1.11): read where the bundle that
+        removes k is a recovery of it (CC 3.2 T6 One say: "where a holder's own statement counts in another successor
+        that keeps that key, its recovery beside it does not count"; the Constitution session's answers of 2027-01-01 on
+        CIRISConstitution#338, follow-up 2). MUTATION rotation_keeps_key: a rotation keeps the key, and the recovery falls."""
+        if "rotation_keeps_key" in MUT: key_only = False
+        return k in c["holders"] or (not key_only and self.rotates_holder(c, k))
+
+    def _recovers_key(self, b, k):
+        """b is a recovery of the holder whose key is k."""
+        return b.get("recovers") is not None and b["recovers"][0] == k
 
     def void_reason(self, i):
         """Why bundle i is void, where it is: `genesis_join_contested` for a join a rival under another charter
@@ -950,8 +1007,8 @@ class Root:
     def _cut(self, b, c):
         """Siblings b and c, one cutting a holder the other keeps."""
         return self._siblings(b, c) and (
-            any(self._removes(b, k) and self._keeps(c, k) for k in self.by[b["prev"][0]]["holders"]) or
-            any(self._removes(c, k) and self._keeps(b, k) for k in self.by[c["prev"][0]]["holders"]))
+            any(self._removes(b, k) and self._keeps(c, k, self._recovers_key(b, k)) for k in self.by[b["prev"][0]]["holders"]) or
+            any(self._removes(c, k) and self._keeps(b, k, self._recovers_key(c, k)) for k in self.by[c["prev"][0]]["holders"]))
 
     def double_signers(self, bs, at=None):
         """RULE 6's double signers, per head: {the head (a successor's prev, as a set): the holders (owner classes,
@@ -962,9 +1019,9 @@ class Root:
         for b in bs:
             for c in bs:
                 if not self._cut(b, c): continue
-                oc = {self.owner(k, at) for k in self.voices(c)}
+                oc = {self.owner(k, at) for k in self.counting_voices(c)}
                 out.setdefault(frozenset(b["prev"]), set()).update(
-                    self.owner(k, at) for k in self.voices(b) if self.owner(k, at) in oc)
+                    self.owner(k, at) for k in self.counting_voices(b) if self.owner(k, at) in oc)
         # a holder's two rotations at one head (the Constitution's ruling, 0.5.2): siblings each rotating the same old
         # key to a different new key are no cut (the holders by identity are the same), but the holder signed both: it
         # is a double signer at that head (owner class, so under any of its keys) and the others who signed both are
@@ -1035,7 +1092,13 @@ class Root:
             dep = set()
             for x in live:
                 for y in live:
-                    if self._siblings(x, y) and any(self._removes(x, k) and needs(y, k) for k in self.by[x["prev"][0]]["holders"]):
+                    # a recovery takes the KEY of a holder, and the holder stays: the voice a sibling's own rotation of
+                    # that holder asks of it is no voice the recovery removes (follow-up 2; MUTATION
+                    # recovery_removes_rotator: it is)
+                    if self._siblings(x, y) and any(
+                            self._removes(x, k) and needs(y, k)
+                            and ("recovery_removes_rotator" in MUT or not (self._recovers_key(x, k) and self.rotates_holder(y, k)))
+                            for k in self.by[x["prev"][0]]["holders"]):
                         dep.add(y["id"])            # y needs a voice x removes
             out |= dep
         # a bounded settler held (it concluded) decides its head: the sibling it names stands, the others at that head
@@ -1150,6 +1213,14 @@ class Root:
                        if all(any(idn(j) == idn(k) for j in c["holders"]) for c in bs))
         cs = frozenset.intersection(*[frozenset(b["seats"]) for b in bs])
         if "fold_common" in MUT or (len({self.regime(t) for t in tips}) > 1 and "charter_folds" not in MUT):
+            if "recovered_holder_unread" in MUT: return (ch, cs)
+            # a holder that one tip RECOVERED is common too, and its voice is the recovered key, since a recovery
+            # retires the key it replaces (CC 3.2 T6, rc25; CIRISKernel#183 place 1): the holder is one identity under
+            # both keys, and the retired key is out. Where no tip recovers, this is `ch` (MUTATION
+            # recovered_holder_unread: as before, a holder one tip recovered is in force under neither key)
+            idr, gone = self.holder_ident(tips, recoveries=True), self.retired(tips)
+            ch = frozenset(k for b in bs for k in b["holders"] if k not in gone
+                           and all(any(idr(j) == idr(k) for j in c["holders"]) for c in bs))
             return (ch, cs)
         if "fold_union" in MUT:
             return (frozenset().union(*[frozenset(b["holders"]) for b in bs]),
@@ -1249,10 +1320,11 @@ class Root:
 
     def majority(self, voices, held, tips, seats):
         """The voices among `held` (the holders in force at `tips`, as keys) are a strict majority of them, counted by
-        holder: the keys of one holder (holder_ident) are one (MUTATION grant_count_by_key: counted by key). It
-        also needs min(2, seats) distinct voices, `seats` the keys the fold LISTS before live() (CC 2.6.1.11, 4.5.13;
+        holder: the keys of one holder (holder_ident) are one (MUTATION grant_count_by_key: counted by key). A recovery links its two keys as well: a holder one tip
+        recovered and another rotated is one voice under either new key (CC 3.2 T6; MUTATION majority_recovery_unread).
+        It also needs min(2, seats) distinct voices, `seats` the keys the fold LISTS before live() (CC 2.6.1.11, 4.5.13;
         MUTATION one_voice_grants: the floor dropped)."""
-        idn = (lambda k: k) if "grant_count_by_key" in MUT else self.holder_ident(tips)
+        idn = (lambda k: k) if "grant_count_by_key" in MUT else self.holder_ident(tips, recoveries="majority_recovery_unread" not in MUT)
         hs = {idn(k) for k in held}
         vs = len({idn(k) for k in voices if k in held})
         floor = 1 if "one_voice_grants" in MUT else min(2, len({idn(k) for k in seats}))

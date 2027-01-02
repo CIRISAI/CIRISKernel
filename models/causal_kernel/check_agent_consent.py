@@ -401,6 +401,12 @@ for nm, rws, rid in EXC:
     name = nm.split(":")[0]
     case("an exception: " + nm + (" (" + rws[-1]["family"] + ")" if name not in ("withdrawal", "acceptance") else ""), rws,
          {rid: ("not_bound", name)})
+# a resignation ends the member's own stay and names no target: the named rows are not read (MUTATION resignation_bound:
+# read as a withdrawal of the first row it names). Found by search: a resignation whose first name is a person's row
+RES_PO = CK.row("respo", "note", "AG", ("po", "ag"), family="membership:resignation", room=G, head=("ag",), cites=(), resigns=True)
+RES_G = CK.row("resg", "note", "AG", ("g", "ag"), family="membership:resignation", room=G, head=("ag",), cites=(), resigns=True)
+case("a resignation that names a person's row first is the member's own stay: not bound", [PO, RES_PO], {"respo": ("not_bound", "withdrawal")})
+case("a resignation that names the room's founding row first is the same", [RES_G], {"resg": ("not_bound", "withdrawal")})
 case("an acceptance by its wire name of another's seat is bound", [OPP, X("macc2", "membership:acceptance", targets=("opp",), past=("opp",))],
      {"macc2": ("nothing", "no_grant")})
 case("identity rows about another identity are bound", [X("k8", "identity:occurrence", identity_key_id="K9")], {"k8": ("nothing", "no_grant")})
@@ -437,12 +443,12 @@ case("a withdrawal of the agent's seat at self scope: not bound by the room firs
      {"a": ("not_bound", "self")})
 
 
-PLANTS = ["self_bound", "no_seat_bound", "person_seat", "family_unset_acts", "room_unset_not_bound", "head_unset_acts",
+PLANTS = ["self_bound", "no_seat_bound", "person_seat", "family_unset_acts", "room_unset_not_bound", "head_unset_acts", "membership_wire_unread",
           "placed_unset_ok", "unheld_past_read", "exempt_by_kind", "exempt_unplaced", "accept_any", "withdraw_any", "key_rows_any",
           "order_revoked_first", "class_unread", "class_room_always", "owner_unread", "not_owner_revokes", "kowner_at_head", "node_owner_at_head", "kowner_none_permissive", "kowner_unconcluded", "may_wait_any_gap", "order_grant_first", "removed_unread", "no_cite_acts", "subject_unread", "author_unread", "placed_any",
           "placed_room_only", "revocation_unread", "revoked_any_time", "revoked_dated", "revoke_cited_only", "revoke_any_signer",
           "revoke_by_key", "revoke_party_at_act", "answer_any_party", "answer_unnamed", "answer_dated", "withdrawn_unread",
-          "recant_any_party", "grants_independent", "misplaced_beside_ok", "member_seat_free", "removal_by_held_word", "withdraw_other_party", "first_grant_only"] + ["exempt_unread:" + e[0] for e in AC.EXEMPT] + [
+          "recant_any_party", "grants_independent", "misplaced_beside_ok", "member_seat_free", "removal_by_held_word", "withdraw_other_party", "first_grant_only", "resignation_bound"] + ["exempt_unread:" + e[0] for e in AC.EXEMPT] + [
     "exempt_unread:acceptance", "exempt_unread:withdrawal"]
 PLANTS = list(dict.fromkeys(PLANTS))
 

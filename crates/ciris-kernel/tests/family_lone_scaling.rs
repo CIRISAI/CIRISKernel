@@ -7,7 +7,7 @@
 //! landing once per view (`seat::LoneMemo`, shared by every build below the first) grows about 12 times from 4 persons to 8; one that
 //! starts again at any nested reading grows at least 3 times for each person, 81 times.
 
-mod common;
+use crate::common;
 use ciris_kernel::layers::{conclude, kept};
 use ciris_kernel::seat::{seat_rule, Obj, SeatLaw, Seats};
 use ciris_kernel::window::{self, LoneAdmission, WindowSpec};

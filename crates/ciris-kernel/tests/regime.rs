@@ -4,7 +4,7 @@
 //! Tips that differ wait at their common members; a member the host does not read ([`Fact::Unread`]) is equal to nothing but itself, so two
 //! versions that leave it unread wait; two tips under one version are equal with nothing read. Every case in six arrival orders.
 
-mod common;
+use crate::common;
 use ciris_kernel::layers::{conclude, kept};
 use ciris_kernel::seat::{members_at_row, Obj};
 use common::*;

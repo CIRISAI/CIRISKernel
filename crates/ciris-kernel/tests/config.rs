@@ -1,6 +1,6 @@
 //! A config key is a slot (`config::config_value`) against `models/causal_kernel/check_config.py` (fixture `config.json`).
 
-mod common;
+use crate::common;
 use ciris_kernel::config::{config_value, ConfigValue};
 use ciris_kernel::graph::Graph;
 use ciris_kernel::layers::Concluded;

@@ -298,6 +298,8 @@ pub struct TRow {
     pub kind: String,
     pub to: Vec<String>,
     pub author: Option<String>,
+    /// Whom each cosigner signs as, by key (`SeatRow::cosigner_author`).
+    pub authors: std::collections::BTreeMap<String, String>,
     pub cosigners: Vec<String>,
     pub identity: Vec<String>,
     pub subjects: Vec<String>,
@@ -350,11 +352,17 @@ pub struct TRow {
     pub set: Vec<String>,
     pub win_cand: Option<String>,
     pub win_held: Option<String>,
+    /// A held row of a seat's end: the seating row it names (the model's `seat`).
+    pub win_seat: Option<String>,
+    /// A deputy's act: the edge it acts under (the model's `under_edge`).
+    pub under_edge: Option<String>,
     /// A membership acceptance's or decline's proposal (`refs.answers`).
     pub answers: Option<String>,
     pub target: Option<String>,
     pub content: Option<String>,
     pub cites: Vec<String>,
+    /// The digests of the bytes the row commits to (`SeatRow::commits_to`), where the scene states them.
+    pub digests: Vec<String>,
     /// A Commit's `prev`, `further` (`refs.further_prev`) and the `leaves` of its tree (mls).
     pub prev: Option<String>,
     pub further: Vec<String>,
@@ -475,6 +483,7 @@ impl TRow {
             to: strs(&m, "to"),
             // an owner-binding's payload `author` (the model's `author`; null or absent states none)
             author: opt(&m, "author"),
+            authors: m.get("authors").map(|v| v.obj().iter().map(|(k, a)| (k.clone(), a.s().to_string())).collect()).unwrap_or_default(),
             cosigners: strs(&m, "cosigners"),
             identity: strs(&m, "identity"),
             subjects: strs(&m, "subjects"),
@@ -532,6 +541,8 @@ impl TRow {
             set: strs(&m, "set"),
             win_cand: if matches!(m.get("cand"), Some(J::Str(_))) { opt(&m, "cand") } else { None },
             win_held: if matches!(m.get("held"), Some(J::Str(_))) { opt(&m, "held") } else { None },
+            win_seat: if matches!(m.get("seat"), Some(J::Str(_))) { opt(&m, "seat") } else { None },
+            under_edge: if matches!(m.get("under_edge"), Some(J::Str(_))) { opt(&m, "under_edge") } else { None },
             // a self roster's vote (the model's `answer` row over a roster) answers the proposal its `of` names
             answers: opt(&m, "answers").or_else(|| {
                 let vote = matches!(m.get("kind"), Some(J::Str(k)) if k == "answer")
@@ -546,6 +557,7 @@ impl TRow {
             target: if m.get("target").is_some_and(|t| matches!(t, J::Str(_))) { opt(&m, "target") } else { None },
             content: opt(&m, "content"),
             cites: strs(&m, "cites"),
+            digests: strs(&m, "digests"),
             prev: opt(&m, "prev"),
             further: strs(&m, "further"),
             trusted: strs(&m, "tt"),
@@ -710,6 +722,9 @@ impl SeatRow for TRow {
     fn author(&self) -> Option<&String> {
         self.author.as_ref()
     }
+    fn cosigner_author(&self, k: &String) -> Option<&String> {
+        self.authors.get(k)
+    }
     fn to(&self) -> &[String] {
         &self.to
     }
@@ -820,6 +835,10 @@ impl SeatRow for TRow {
     fn user_registration(&self) -> bool {
         self.identity.iter().any(|i| i == "user")
     }
+    // the registration row a scene marks `minor_band`: the person's own node places them in a minor band (`age::placed_minor`; issue #105)
+    fn registrant_in_minor_band(&self) -> bool {
+        self.m.get("minor_band").is_some_and(|j| j.b())
+    }
     fn answers(&self) -> Option<&String> {
         self.answers.as_ref()
     }
@@ -915,8 +934,20 @@ impl SeatRow for TRow {
     fn window_held(&self) -> Option<&String> {
         self.win_held.as_ref()
     }
+    fn window_seat(&self) -> Option<&String> {
+        self.win_seat.as_ref()
+    }
+    fn under_edge(&self) -> Option<&String> {
+        self.under_edge.as_ref()
+    }
     fn cites(&self) -> &[String] {
         &self.cites
+    }
+    fn commits_to(&self) -> &[String] {
+        &self.digests
+    }
+    fn detection(&self) -> bool {
+        self.kind.starts_with("detection")
     }
     fn target(&self) -> Option<&String> {
         self.target.as_ref()
@@ -1186,9 +1217,19 @@ impl TRow {
 /// The cut as `cut.py` reads a row's dict fields.
 pub struct DictCut;
 
+thread_local! {
+    /// The host's facts of a joiner's key (`public_door.json`): the nodes it has an occurrence on that hold an owner-binding, per key. What
+    /// [`DictCut`] answers to `joiner_nodes`; a key with none stated has none. A test sets it for a case and clears it (the thread is the test's).
+    pub static JOINER_NODES: std::cell::RefCell<BTreeMap<String, Vec<ciris_kernel::public_rooms::JoinerNode>>> =
+        const { std::cell::RefCell::new(BTreeMap::new()) };
+}
+
 impl CutSpec<TRow> for DictCut {
     type Slot = J;
     type Say = J;
+    fn joiner_nodes(&self, key: &String) -> Vec<ciris_kernel::public_rooms::JoinerNode> {
+        JOINER_NODES.with(|m| m.borrow().get(key).cloned().unwrap_or_default())
+    }
     /// The policy row, and the names check_rosters.py gives its windows of that row.
     fn target_assents(&self, policy: &str) -> bool {
         matches!(policy, "self_roster_evict" | "L:self_evict" | "L:voice_evict")

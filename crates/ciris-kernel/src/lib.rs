@@ -11,6 +11,7 @@
 //!
 //! | Module | KERNEL.md | What |
 //! |---|---|---|
+//! | [`age`] | CC 3.2, CC 3.4.11, CC 3.4.13 | the age band of a person on their own node, and what reads it: the owner, the node, the guardians, the co-signature, a public seat, the gate, the bar on a duty seat, an acceptance's statement |
 //! | [`agent_consent`] | CC 4.5.4, CC 3.3.1 | does an agent act in a room under its owner's trace consent: a row, or a key now; the exemptions, the revocations and their answers |
 //! | [`amendment`] | CC 3.1.5, CC 2.7.11, CC 4.3 | an agent's identity amendments: which count, why not, the profile chain |
 //! | [`ops`] | 4 | select, group and reduce, interval, table cell, bounded repeat |
@@ -53,6 +54,7 @@
 //! | [`refused_peer_gather`] | CC 3.4 | the refused-peer reading over few rows: the questions a store answers, the past it settles, the known set in parts, when to ask again |
 //! | [`one_chat`] | CC 4.4.3.4, proofs/TwoRoom.lean | which of two persons' rooms of two is the chat: the full room founded last, then the greatest id; the rooms shown, the halves, the rooms still open |
 //! | [`contact_end`] | CC 2.6.8, CC 2.4.1.1 | has a contact ended: a live owner-binding by A addressed to C, its withdrawal, the owner's revocation, a key's own end |
+//! | [`public_rooms`] | CC 3.2, CC 4.4.3.4, CC 4.4.3.6, CC 5.1 | a public room: who reads its content and by asking whom, the joiner rule, the listing, its items, a viewer's link, its holding claims, the seat, the publisher; the declarations refused |
 #![no_std]
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
@@ -62,6 +64,7 @@
 extern crate alloc;
 
 pub mod accord_halt;
+pub mod age;
 pub mod agent_consent;
 pub mod amendment;
 pub mod audience;
@@ -89,12 +92,14 @@ pub mod layers;
 pub mod line;
 pub mod location;
 pub mod manifest;
+pub mod mesh_config;
 pub mod mls;
 pub mod moderation;
 pub mod one_chat;
 pub mod ops;
 pub mod planes;
 pub mod poll;
+pub mod public_rooms;
 pub mod quarantine;
 pub mod ranked;
 pub mod refused_peer;

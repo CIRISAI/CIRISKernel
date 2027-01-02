@@ -1,8 +1,7 @@
 //! 0.3, slice 3 of issue #4 (`HELD.md`): answers read at a held row equal the `now` forms at that row's
 //! instant; a recording `Past` logs what a rule reads; a conclusion is unchanged by rows outside its read set;
 //! registered reads wake exactly the answers a new row touches; and a read no row can carry is reported.
-#[path = "common/dag.rs"]
-mod dag;
+use crate::dag;
 
 use ciris_kernel::cut::CutSpec;
 use ciris_kernel::head::{self, Entry, Kind, Reading};

@@ -1,0 +1,51 @@
+//! Test program: everything that reads no seat.
+//! One file a subject (`cargo test --release --test base accord_halt::`). Why these are not programs of their own: Cargo.toml.
+
+mod common;
+#[path = "common/dag.rs"]
+mod dag;
+
+mod accord_halt;
+mod adapter_keys;
+mod bits;
+mod blind;
+mod blob;
+mod causal;
+mod claims;
+mod closure;
+mod config;
+mod consent_state;
+mod content;
+mod cycle;
+mod epoch;
+mod erasure;
+mod fast_paths;
+mod fold;
+mod fold_default;
+mod held;
+mod held_view;
+mod kept;
+mod key_end;
+mod lib_ops;
+mod location;
+mod lock_stated;
+mod lock_table;
+mod manifest;
+mod manifest_ends;
+mod manifest_rows;
+mod mesh_config;
+mod one_reading;
+mod planes;
+mod purge;
+mod retain;
+mod revision;
+mod revoke_all;
+mod root_descent;
+mod root_placement;
+mod root_suites;
+mod route;
+mod signers;
+mod slice3;
+mod study;
+mod tla_door;
+mod trust;
