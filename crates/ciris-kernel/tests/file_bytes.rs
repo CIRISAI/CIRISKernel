@@ -362,7 +362,7 @@ fn the_small_file_bound_is_the_texts_number() {
 fn file_bytes() {
     let fx = fixture("file_bytes.json");
     let (mut n, mut bad) = (0usize, 0usize);
-    let mut note = |name: &str, got: &dyn std::fmt::Debug, want: &dyn std::fmt::Debug, bad: &mut usize| {
+    let note = |name: &str, got: &dyn std::fmt::Debug, want: &dyn std::fmt::Debug, bad: &mut usize| {
         *bad += 1;
         eprintln!("  {name}: crate {got:?}, model {want:?}");
     };
