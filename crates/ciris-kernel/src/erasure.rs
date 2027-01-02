@@ -49,6 +49,17 @@
 //! [`LEGAL_HOLD_VIOLATION_ATTEMPT`] (`hard_case:legal_hold_violation_attempt`) where it was asked to drop anyway. It waits only
 //! where the erasure would stand: a refused act refuses, held or not.
 //!
+//! **A dropped row offered again** ([`offered_again`]; CC 3.1.3.4 "Erasing a small file", CC 2.7.10, CC 4.5.3;
+//! `models/causal_kernel/OFFERED_AGAIN.md`, `offered_again.py`): what a node does with a row it is offered while it holds a
+//! record that the row, or its bytes, were dropped. [`Again::Drop`]: a file row that carries its bytes, whose whole row a
+//! standing record dropped (a withdrawal of descent [`Descent::Row`], or a purge tombstone that reaches the statement): "a
+//! node that holds that record does not keep the dropped row if it is offered again, a deletion duty and not a verdict on the
+//! row". [`Again::KeepWithoutBytes`]: a tombstone stands (`purge_tombstoned`, CC 4.5.3) or a withdrawal cuts the bytes
+//! ([`Descent::BytesAndWords`]), and the row has bytes-plane objects. [`Again::Keep`]: the rest. The signer's own node keeps
+//! what a withdrawal would drop; a tombstone reaches it too. A [`Record::Lift`] names the notice whose tombstone it lifts,
+//! whether it came before or after. The answer is a function of the records held, in no arrival order. Whether a row that
+//! is no file row is refused when offered again is not stated in the text (question 7 of `EDGE_PATH.md`): it is kept.
+//!
 //! A pure function of the row, the act and the caller's readings: no clock, nothing ranked, and with every reading held the
 //! answer does not change when another row arrives except by the monotone readings it is built from.
 
@@ -271,6 +282,75 @@ pub fn may_erase<R: WithdrawRow, P: Past<R::Id>>(
         Erase::Wait(Hold::LegalHold)
     } else {
         Erase::Erase(plane)
+    }
+}
+
+/// A record the node holds about a row it is offered again ([`offered_again`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Record<I> {
+    /// An admitted withdrawal of the row ([`may_erase`]'s `Act::Withdraws` reading), with the family's descent cell.
+    Withdrawn(Descent),
+    /// A tombstone naming the row, executing the notice `I`: [`Plane::Bytes`] for a duty holder's takedown, [`Plane::Statement`]
+    /// for a steward purge (which reaches any plane). The host states only tombstones whose notice stands
+    /// ([`crate::withdraws::taken_down`], [`purge_counted`]).
+    Tombstone(Plane, I),
+    /// A counted reversal naming the notice `I`: the tombstone of that notice no longer stands (CC 4.5.3).
+    Lift(I),
+}
+
+/// The answer of [`offered_again`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Again {
+    /// Keep the row whole.
+    Keep,
+    /// Keep the row, and not its bytes: `purge_tombstoned` (CC 4.5.3), or the family's descent cuts them.
+    KeepWithoutBytes,
+    /// Do not keep the row: a deletion duty, no verdict on the row or its signer (CC 3.1.3.4).
+    Drop,
+}
+
+impl Again {
+    /// The answer's name in `models/causal_kernel/offered_again.py` and the fixture.
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Again::Keep => "keep",
+            Again::KeepWithoutBytes => "keep_without_bytes",
+            Again::Drop => "drop",
+        }
+    }
+}
+
+/// What a node does with a row it is offered again. `file_with_bytes`: the row is a file row that carries its bytes
+/// ([`crate::blob::FileRow::carries_bytes`]). `has_bytes`: the row has bytes-plane objects a cut reaches. `own`: the node is
+/// the signer's own. See the module, "A dropped row offered again".
+pub fn offered_again<I: PartialEq>(file_with_bytes: bool, has_bytes: bool, records: &[Record<I>], own: bool) -> Again {
+    let (mut whole, mut cut) = (false, false);
+    for r in records {
+        match r {
+            Record::Withdrawn(_) if own => {}
+            Record::Withdrawn(d) => match d {
+                Descent::Row => whole = true,
+                Descent::BytesAndWords => cut = true,
+                Descent::Nothing | Descent::Undecided => {}
+            },
+            Record::Tombstone(plane, id) => {
+                if records.iter().any(|q| matches!(q, Record::Lift(l) if l == id)) {
+                    continue;
+                }
+                match plane {
+                    Plane::Statement | Plane::Row => whole = true,
+                    Plane::Bytes => cut = true,
+                }
+            }
+            Record::Lift(_) => {}
+        }
+    }
+    if whole && file_with_bytes {
+        Again::Drop
+    } else if (cut || whole) && has_bytes {
+        Again::KeepWithoutBytes
+    } else {
+        Again::Keep
     }
 }
 

@@ -5,9 +5,9 @@
 
 use crate::common;
 use ciris_kernel::audience::{
-    audiences, bundle_placed, family_in, family_of, follow, history_of, key_room_of_records, place, place_in,
-    seats_of, Audience, AudienceRow, FamilyMatch, FamilyPlacement, Follows, History, Joins,
-    KeyRoom, PersonsOf, Placed, Placement, SeatAct, FAMILIES, FAMILY_MODEL_SHA256,
+    audiences, bundle_placed, family_in, family_of, follow, history_of, key_room_of_records, place, place_in, seats_of,
+    Audience, AudienceRow, FamilyMatch, FamilyPlacement, Follows, History, Joins, KeyRoom, PersonsOf, Placed,
+    Placement, SeatAct, FAMILIES, FAMILY_MODEL_SHA256,
 };
 use ciris_kernel::Wait;
 use common::*;

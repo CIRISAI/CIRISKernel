@@ -3086,3 +3086,23 @@ no seat; a founding record is no acceptance and states nothing; a count reads th
 tables, and the name of the member and of the refusal come with the `rc26` text. `age::acceptance_takes_seat` is the question with its place held. A node whose person is barred (`bars_duty_seat`) signs no such acceptance.
 
 Three points stay open and are not decided here: which band a node other than the minor's own reads for a court order's table; the guardian's statement in a private room, where a roster seats voices; and, with several guardians, whose word a guardian needs to speak for the ward in a public room (`public_speech_ok` takes any one standing guardian).
+
+## A dropped row offered again (`erasure::offered_again`): what a node hands in and asks
+
+A node is offered a row, by a peer, a producer or a replay, while it holds a record that the row or its bytes were dropped.
+Ask one function at every such door instead of reading the records at each:
+`erasure::offered_again(file_with_bytes, has_bytes, &records, own)` answers `Again::Drop` (do not keep the row: a deletion duty
+and no verdict on the row or its signer), `Again::KeepWithoutBytes` (keep the row, and never serve or store its bytes:
+`purge_tombstoned`) or `Again::Keep`. The rules: `models/causal_kernel/OFFERED_AGAIN.md`.
+
+- **Hand in** `file_with_bytes` (a file row that carries its bytes, at most 16,384 bytes; `blob::FileRow::carries_bytes`),
+  `has_bytes` (the row has a blob, in-row bytes or disclosures a cut reaches), `own` (this node is the signer's own) and the
+  records: `Record::Withdrawn(descent)` for each admitted withdrawal of the row (`may_erase` with `Act::Withdraws` answered
+  `Erase`; the descent is `erasure::descent_of(family)`), `Record::Tombstone(plane, notice)` for each standing tombstone
+  (`Plane::Bytes` for a takedown that `withdraws::taken_down` reads in force; `Plane::Statement` for a steward purge that
+  `erasure::purge_counted` counts), and `Record::Lift(notice)` for a counted reversal. The answer does not depend on the order.
+- **A purge's reversal** has no kernel answer yet: state a purge tombstone only while it is not reversed, or state its `Lift`.
+- **Only a file row is dropped** where a record dropped its whole row (CC 3.1.3.4). Any other row of the same kind is kept,
+  its bytes cut: whether the text wants more is question 7 of `EDGE_PATH.md`.
+- **Not read here:** legal hold (it freezes what the node holds, not what it is offered) and a node's own eviction of a
+  stranger's row (CC 5.2: never a refusal, and no record).

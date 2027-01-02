@@ -1,10 +1,11 @@
 //! May a row be erased (`erasure::may_erase`, `erasure::ERASURE_ROUTE`) against `models/causal_kernel/check_erasure.py`
-//! (fixture `erasure.json`). A steward purge's count (`erasure::purge_counted`) is checked in `root.rs`.
+//! (fixture `erasure.json`). A steward purge's count (`erasure::purge_counted`) is checked in `root.rs`. A dropped row
+//! offered again (`erasure::offered_again`) against `models/causal_kernel/check_offered_again.py` (fixture `offered_again.json`).
 
 use crate::common;
 use ciris_kernel::erasure::{
-    may_erase, reach, Act, Descent, Erase, Hold, Plane, Reason, Route, DESCENDS_ON_WITHDRAWAL, ERASURE_ROUTE,
-    LEGAL_HOLD_VIOLATION_ATTEMPT,
+    may_erase, offered_again, reach, Act, Descent, Erase, Hold, Plane, Reason, Record, Route, DESCENDS_ON_WITHDRAWAL,
+    ERASURE_ROUTE, LEGAL_HOLD_VIOLATION_ATTEMPT,
 };
 use ciris_kernel::withdraws::{Parties, WithdrawRow};
 use common::{fixture, report, J};
@@ -219,5 +220,60 @@ fn erasure_route_table() {
         }
     }
     report("the erasure route column (check_erasure.py table)", n, bad);
+    assert_eq!(bad, 0);
+}
+
+fn record(j: &J) -> Record<String> {
+    let a = j.arr();
+    match a[0].s() {
+        "withdrawn" => Record::Withdrawn(match a[1].s() {
+            "row" => Descent::Row,
+            "bytes_and_words" => Descent::BytesAndWords,
+            "nothing" => Descent::Nothing,
+            other => panic!("descent {other}"),
+        }),
+        "tomb" => Record::Tombstone(plane(a[1].s()), a[2].s().to_string()),
+        "lift" => Record::Lift(a[1].s().to_string()),
+        other => panic!("record {other}"),
+    }
+}
+
+/// A dropped row offered again: the case table, and every order of every set of records (the answer is the same in each).
+#[test]
+fn offered_again_replay() {
+    let fx = fixture("offered_again.json");
+    let (mut n, mut bad) = (0, 0);
+    for c in fx.at("cases").arr() {
+        let recs: Vec<Record<String>> = c.at("records").arr().iter().map(record).collect();
+        let got = offered_again(c.at("file_with_bytes").b(), c.at("has_bytes").b(), &recs, c.at("own").b());
+        n += 1;
+        if vec![got.as_str().to_string()] != c.at("want").strs() {
+            bad += 1;
+            eprintln!("{}: crate {got:?}, fixture {:?}", c.at("name").s(), c.at("want").strs());
+        }
+    }
+    for h in fx.at("histories").arr() {
+        let recs: Vec<Record<String>> = h.at("records").arr().iter().map(record).collect();
+        let want = h.at("want");
+        for (file, has, own, key) in
+            [(true, true, false, "file"), (true, true, true, "own_file"), (false, true, false, "other")]
+        {
+            n += 1;
+            let got = offered_again(file, has, &recs, own);
+            if vec![got.as_str().to_string()] != want.at(key).strs() {
+                bad += 1;
+                eprintln!("history {recs:?} ({key}): crate {got:?}, fixture {:?}", want.at(key).strs());
+            }
+        }
+        // the same records in the reverse order give the same answer
+        let mut rev = recs.clone();
+        rev.reverse();
+        n += 1;
+        if offered_again(true, true, &rev, false) != offered_again(true, true, &recs, false) {
+            bad += 1;
+            eprintln!("history {recs:?}: the reverse order differs");
+        }
+    }
+    report("a dropped row offered again (check_offered_again.py)", n, bad);
     assert_eq!(bad, 0);
 }

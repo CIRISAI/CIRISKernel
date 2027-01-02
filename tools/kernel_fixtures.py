@@ -152,6 +152,9 @@ Sources (all under models/):
     erasure   causal_kernel/check_erasure.py: may a row be erased: the family model's erasure route, a withdrawal, a takedown
               (bytes only), a steward purge, the legal-hold freeze (kernel 0.6.10). tests/erasure.rs replays it through
               erasure::may_erase; a steward purge's count is root.json's `purge`, replayed by tests/root.rs.
+    offered_again causal_kernel/check_offered_again.py: a dropped row offered again: drop, keep without its bytes, or keep
+              (CC 3.1.3.4, CC 2.7.10, CC 4.5.3; OFFERED_AGAIN.md): its case table and every order of up to four records.
+              tests/erasure.rs replays it through erasure::offered_again.
     route_row causal_kernel/route_row.py: the route row in force for a node key (CC 3.3.6.2, CC 5.3.4): its case
               table, and (route_row_worlds) every history of up to three rows check_route_row.py builds.
               tests/route.rs replays both through route::in_force.
@@ -303,6 +306,7 @@ GROUP_CHECKS = {
     "revoke_all.json": ['check_revoke_all'],
     "kept.json": ['check_kept'],
     "erasure.json": ['check_erasure'],
+    "offered_again.json": ['check_offered_again'],
     "route_row.json": ['check_route_row'],
     "route_row_worlds.json": ['check_route_row'],
     "amendment_worlds.json": ['check_amendment'],
@@ -2492,6 +2496,8 @@ def main():
     dump("kept.json", under("kept.json", lambda: KPC.fixture()), out)
     import check_erasure as ERC
     dump("erasure.json", under("erasure.json", lambda: ERC.fixture()), out)
+    import check_offered_again as OAC
+    dump("offered_again.json", under("offered_again.json", lambda: OAC.fixture()), out)
     import check_route_row as RRC
     import route_row as RRM
     dump("route_row.json", under("route_row.json", lambda: RRM.fixture()), out)
