@@ -50,6 +50,7 @@ near() {  # near <source file>: the test files that read it. They catch nearly e
     src/standing.rs) echo manifest_ends manifest_rows ;;
     src/ops.rs|src/ranked.rs) echo lib_ops fast_paths ;;
     src/erasure_table.rs) echo erasure ;;
+    src/blob.rs) echo blob file_bytes ;;
     src/suites.rs) echo root_suites ;;
     *) for t in "$root/crates/ciris-kernel/tests/$(basename "$1" .rs)"*.rs; do t="$(basename "$t" .rs)"; grep -qx "mod $t;" "$root"/crates/ciris-kernel/tests/*.rs && echo "$t"; done ;;
   esac
@@ -2148,7 +2149,7 @@ plant "blob: the offer ignores the sender's own receipt" src/blob.rs 'if held_he
 plant "blob: a missing sender receipt is a wait" src/blob.rs 'return Verdict::Refuse(Refusal::SenderNoReceipt);' 'return Verdict::Wait(Pending::OwnReceipt);'
 plant "blob: a withdrawn receipt counts" src/blob.rs '.filter(|c| c.here() && !c.withdrawn() &&' '.filter(|c| c.here() &&'
 plant "blob: the receive's plane is asked of a small size" src/blob.rs 'match planes::plane_bytes(link.whole_size, link.shaping) {' 'match planes::plane_bytes(0, link.shaping) {'
-plant "blob: a small file is asked as a blob" src/blob.rs 'link.whole_size <= planes::SHAPED_FILE_MAX_BYTES' 'false'
+plant "blob: a small file is asked as a blob" src/blob.rs 'is_small(link.whole_size)' 'false'
 plant "blob: a small cited blob is held to be in its row" src/blob.rs 'naming(*f, digest) && f.carries_bytes()' 'naming(*f, digest)'
 plant "copy: one side's grant alone is a contact" src/copy.rs '(Some(x), Some(y)) => BTreeSet::from([x, y]),' '(Some(x), _) => BTreeSet::from([x]),'
 plant "copy: a contact outranks nothing" src/copy.rs '    } else if !contact.is_empty() {' '    } else if false {'
@@ -4185,6 +4186,54 @@ plant 'onion referral: a node not announced is listed (referral_unannounced)' sr
 plant 'onion exit: a pseudonym key offered as an identity is kept (pseudonym_allowed)' src/onion.rs 'identity_type: IdentityType::Rendezvous | IdentityType::Pseudonym,' 'identity_type: IdentityType::Rendezvous,'
 plant 'onion exit: a route whose node holds no seat is kept (route_no_seat_ok)' src/onion.rs 'ExitItem::RendezvousRoute { seat: false } => Exit::NotUsed,' 'ExitItem::RendezvousRoute { seat: false } => Exit::Store,'
 plant 'onion exit: a cover packet is handed to the store (cover_stores)' src/onion.rs 'ExitItem::Cover => Exit::Nothing,' 'ExitItem::Cover => Exit::Store,'
+# file bytes: what a file row carries, the receipt a node signs, the pulls it owes (FILE_BYTES.md; tests/file_bytes.rs)
+plant "file bytes: the small-file bound is exclusive" src/blob.rs 'size <= SMALL_FILE_MAX_BYTES' 'size < SMALL_FILE_MAX_BYTES'
+plant "file bytes: a larger file may carry bytes" src/blob.rs 'Some(_) if !is_small(size) => bad,' 'Some(_) if false => bad,'
+plant "file bytes: a small file may omit its bytes" src/blob.rs 'None if is_small(size) => bad,' 'None if false => bad,'
+plant "file bytes: the length of the bytes is unread" src/blob.rs 'Some(b) if b.len != size || !b.matches_digest => bad,' 'Some(b) if !b.matches_digest => bad,'
+plant "file bytes: the digest match is unread" src/blob.rs 'Some(b) if b.len != size || !b.matches_digest => bad,' 'Some(b) if b.len != size => bad,'
+plant "file bytes: a none with no here before it drops" src/blob.rs 'hs().any(|h| h.instant() <= n.instant()) && !hs()' '!hs()'
+plant "file bytes: a later here does not lift a drop" src/blob.rs '&& !hs().any(|h| h.instant() > n.instant())' ''
+plant "file bytes: on an equal instant the here wins" src/blob.rs 'h.instant() <= n.instant()' 'h.instant() < n.instant()'
+plant "file bytes: a none ends the here of another holder" src/blob.rs 'h.here() && h.holder() == n.holder()' 'h.here()'
+plant "file bytes: a none under a key the node does not hold under drops" src/blob.rs '
+                && holders.contains(c.holder())
+                && !c.withdrawn()' '
+                && !c.withdrawn()'
+plant "file bytes: a withdrawn none drops" src/blob.rs '
+                && !c.withdrawn()
+        })' '
+        })'
+plant "file bytes: a none at another scope drops" src/blob.rs '
+                && c.scope() == scope
+                && c.room() == room' '
+                && c.room() == room'
+plant "file bytes: a none in another room drops" src/blob.rs '
+                && c.room() == room
+                && holders.contains(c.holder())' '
+                && holders.contains(c.holder())'
+plant "file bytes: a receipt is due before the bytes verify" src/blob.rs 'if copy == CopyHeld::Unverified {' 'if false && copy == CopyHeld::Unverified {'
+plant "file bytes: a receipt is due whatever custody says" src/blob.rs 'Custody::NotForAudience => ReceiptDue::Wait(Pending::CustodyNotForAudience),' 'Custody::NotForAudience => ReceiptDue::Sign(ReportState::Here, key),'
+plant "file bytes: a cut copy signs no none" src/blob.rs '    if dropped {
+        return ReceiptDue::Sign(ReportState::None, key);
+    }
+' ''
+plant "file bytes: a row withdrawn, taken down or lapsed is signed none though the bytes are held" src/blob.rs 'return if gone_word(w) && dropped {' 'return if gone_word(w) {'
+plant "file bytes: a row withdrawn, taken down or lapsed signs no none" src/blob.rs 'return if gone_word(w) && dropped {' 'return if false && gone_word(w) && dropped {'
+plant "file bytes: a row that waits on a row not held is read as held" src/blob.rs 'Route::Park(Wait(x)) => Standing::Park(x),' 'Route::Park(Wait(_)) => Standing::Hold,'
+plant "file bytes: a private room's receipt is signed under the node key" src/blob.rs '(Some(Seating::Private), Some(room)) => SignedUnder::RoomKey(room.clone()),' '(Some(Seating::Private), Some(_room)) => SignedUnder::NodeKey,'
+plant "file bytes: a clear scope's receipt is signed under a room key" src/blob.rs '_ => SignedUnder::NodeKey,' '(_, Some(room)) => SignedUnder::RoomKey(room.clone()),
+        _ => SignedUnder::NodeKey,'
+plant "file bytes: a small file is owed a pull" src/blob.rs 'if is_small(facts.size) && b.carries_bytes() {' 'if false && is_small(facts.size) && b.carries_bytes() {'
+plant "file bytes: a row that is no row for the node is owed" src/blob.rs 'Standing::No(w) => return Owed::Not(NotOwed::Route(w)),' 'Standing::No(_) => {}'
+plant "file bytes: a row that waits on a row not held is a final no" src/blob.rs 'Standing::Park(x) => return Owed::Wait(PullWait::Row(x)),' 'Standing::Park(_) => return Owed::Not(NotOwed::Route("wait_row")),'
+plant "file bytes: the allow list is unread" src/blob.rs 'if !facts.allowed {' 'if false && !facts.allowed {'
+plant "file bytes: bytes held whole are owed again" src/blob.rs 'if facts.whole {' 'if false && facts.whole {'
+plant "file bytes: the node's own drop is unread" src/blob.rs 'if held_none(custody, b.digest(), holders, b.scope(), b.room()).is_some() {' 'if false && held_none(custody, b.digest(), holders, b.scope(), b.room()).is_some() {'
+plant "file bytes: the budget is unread" src/blob.rs 'if !facts.within_budget {' 'if false && !facts.within_budget {'
+plant "file bytes: a row over the budget is a final no" src/blob.rs 'return Owed::Wait(PullWait::OverBudget);' 'return Owed::Not(NotOwed::Route("over_budget"));'
+plant "file bytes: the list of pulls owed is not sorted" src/blob.rs 'out.sort();' ''
+plant "file bytes: the list of pulls owed lists a row that is not owed" src/blob.rs '== Owed::Owed)' '!= Owed::Not(NotOwed::BytesInRow))'
 
 if [ "$n" -eq 1 ]; then
   echo "ciris-kernel plants: $caught of $total caught"

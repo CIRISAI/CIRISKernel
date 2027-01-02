@@ -20,6 +20,7 @@ mod cycle;
 mod epoch;
 mod erasure;
 mod fast_paths;
+mod file_bytes;
 mod fold;
 mod fold_default;
 mod held;
