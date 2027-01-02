@@ -86,6 +86,14 @@ DEV_PRIV = [FP, S0, A2, A4]
 DSEAT_P = ST.offer("addp", "a", "k2", "member", "fp", "group", ("fp",), head=("fp",), cosigners=("k2", "a", "b"))
 
 
+FR = ST.found("fr", "a", ["a", "k2", "c"], cosigners=("k2", "c"))                                 # a room that names k2, and not its person k1
+
+
+def MINT(minter, sub, rk, names=()):
+    """An epoch grant of room fr, minted and signed by `minter`, to voice `sub`'s key `rk`."""
+    return G(axis="epoch", minter=minter, signer=minter, sub=sub, rk=rk, room="fr", head=("fr",), names=("a4",) + tuple(names))
+
+
 def GD(sub="k1", rk="k2", names=(), epoch=False, room="f", seat="addd"):
     """A grant to person k1 naming the device k2's key, in a room whose seat is the device's (room f, seat addd; or the private room fp,
     seat addp)."""
@@ -192,6 +200,19 @@ CASES = [
          DEV_PRIV + [ST.offer("addq", "a", "k1", "member", "fp", "group", ("fp",), head=("fp",), cosigners=("k1", "a", "b")),
                      GD(room="fp", seat="addq")],
          "g", SEALER),
+    # a room whose record names the device k2 and not its person k1 (CC 4.5.4: the seat is the person's); who mints there
+    case("a room seats the person's device: a seated key of another person mints to the person's other key", DEV + [FR, MINT("a", "k1", "k3")], "g", SEALER),
+    case("a room seats the person's device: the person's first key mints, for itself", DEV + [FR, MINT("k1", "a", "a")], "g", SEALER),
+    case("a room seats the person's device: the person's other device mints, for itself", DEV + [FR, MINT("k3", "c", "c")], "g", SEALER),
+    case("a room seats the person's device: the device mints while it is on the list", DEV + [FR, MINT("k2", "a", "a")], "g", SEALER),
+    case("a room seats the person's device: the device, taken off the list before the grant, mints nothing",
+         DEV + [FR, RM(names=("fr",)), MINT("k2", "a", "a", names=("rm",))], "g", NOTHING(NSL)),
+    case("a room seats the person's device: the device's removal is concurrent with its grant: it stands",
+         DEV + [FR, RM(names=("fr",)), MINT("k2", "a", "a")], "g", SEALER),
+    case("a room seats the person's device: the device's removal comes after its grant: it stands",
+         DEV + [FR, MINT("k2", "a", "a"), RM(names=("fr", "g"))], "g", SEALER),
+    case("a room seats the person's device: the person's first key mints to the person's other key after the device's removal",
+         DEV + [FR, RM(names=("fr",)), MINT("k1", "k1", "k3", names=("rm",))], "g", SEALER),
     case("epoch: a mint concurrent with the removal of the minter's device stands",
          DEV + [dict(E(signer="k2", names=("a4",)), kg=dict(E()["kg"], minter="k1")), RM()], "g", SEALER),
     # forwards (epoch only)
@@ -620,6 +641,7 @@ def head_problems(n=6):
 
 PLANTS = [
     ("seat_unread", "the voice is not on the room's roster"),
+    ("minter_seat_ended_unread", "a room seats the person's device: the device, taken off the list before the grant, mints nothing"),
     ("seat_key_unread", "a seat names the person's device: a grant to the person, naming the device's key, concludes"),
     ("key_of_voice_unread", "a key of another person"),
     ("author_fallback_unread", "a key no roster seats is its own voice"),

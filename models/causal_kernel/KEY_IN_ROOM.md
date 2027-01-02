@@ -234,6 +234,10 @@ reads the seat in two steps" (CC 4.5.4): "A person's seat is the seat of the per
 So a seat that names the device seats the voice (`key_grant._voice_seated`, by `seat.as_persons` in the grant's own past); before 0.20.0 the grant read the roster's keys as
 they stood, and concluded nothing (`key_grant_recipient_not_seat`) for the person, and nothing (`key_grant_key_not_of_voice`) for the device. The device is never the voice.
 Read at the grant's own past: an eviction of the device in the SEAT's own past makes the seat the device's own (the person is not seated by it); an eviction after the seat
-leaves the seat the person's and ends the device's place, so a wrap to it is `key_grant_key_not_of_voice`. Every other answer of `key_grant` is as before.
+leaves the seat the person's and ends the device's place, so a wrap to it is `key_grant_key_not_of_voice`. The minter of an epoch is read so too (`key_grant._live_in_seat`): "the epoch's minter, an active member occurrence at `asserted_at`" (CC 3.3.2). A key the roster holds
+for a person's seat mints while its place on that person's list stands in the grant's past, since "The evicted key gives no voice for the seat and is owed nothing by it, and another
+key of the list votes and leaves there" (CC 4.5.4); a key of the person that the roster does not hold mints for itself where the person is seated by any of their keys. A device the
+person took off the list before the grant mints nothing, though the seat stays the person's; a removal beside the grant, or after it, leaves it standing.
+Every other answer of `key_grant` is as before.
 
 Nothing is still asked.

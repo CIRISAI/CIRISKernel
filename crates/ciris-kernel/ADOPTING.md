@@ -1429,6 +1429,9 @@ whichever key the room's seat names. A producer names the first key in a seat ("
 further key of the person's list is read as the person's seat, so the voice is seated there too (`ConcludesNothing(key_grant_recipient_not_seat)` before
 0.20.0). Naming the device as the voice concludes nothing (`key_grant_key_not_of_voice`): the device is a key of the voice and never the voice.
 A device the person took off their list before the grant, or a seat given after that removal, is no key of the voice's, as before.
+The same holds for a minter (epoch): a key the roster holds for a person's seat mints while it is on that person's list, and the person's other keys mint for
+themselves, though the room's seat names only one device. A device its person took off the list, in the grant's own past, mints nothing (`key_grant_signer_not_sealer`), and a
+grant of it with the removal beside it stands. Nothing to pass: the seat and list rows of the past are all it reads.
 
 ## An owner binding that names a group (`standing`, `seat`, 0.9.0): what Persist supplies
 
