@@ -137,6 +137,7 @@ plant "KEY_IN_ROOM 12: withdrawal_ends reads only the offer a withdrawal names (
 plant "KEY_IN_ROOM 12: the host's list of ends names no own withdrawal (own_end_unread)" src/seat.rs 'if w.seat_kind() != SeatKind::Withdraw || !lv(w).contains(k) {' 'if true {'
 plant "KEY_IN_ROOM 12: key_evicted_at reads the landed evictions only (key_list_ends_of)" src/seat.rs 'let held = key_list_ends_of(evs, law, spec, k);' 'let held = key_evictions_of(evs, law, spec, k);'
 plant "KEY_IN_ROOM 12: a room key is seated again after its own withdrawal (own_end_final_unread)" src/seat.rs '}) || (voice && {' '}) || (false && voice && {'
+plant "KEY_IN_ROOM 12: the leaf of a room key that left by its own withdrawal is no end of the sender of a Commit (ends_of_device)" src/mls.rs 'seat::key_list_ends_of(c, self.law, self.spec, d).into_iter().map(|e| e.0).collect();' 'seat::key_evictions(c, self.law, self.spec, d).into_iter().collect();'
 plant "a person ends with its revoked genesis key" src/seat.rs '            [g] => Some(g.clone()),' '            [g] if !self.revoked.contains(g) => Some(g.clone()),'
 plant "acts: an affiliation's stated path unread" src/seat.rs '    if !matches!(word, Some("affiliation_member_action" | "cosigned_act")) {' '    if true {'
 plant "acts: a purge read as a standing act" src/seat.rs 'CommunityKind::Accord if sc == Some("selection") =>' 'CommunityKind::Accord if false =>'
@@ -789,7 +790,7 @@ plant "act_of: a ranked offer of any duty the election"  src/seat.rs 'if sc == "
 # electorate_folded, electorate_reads_past, vacancy_unnamed, base_per_seating_electorate, close_base_union, leaver_voice,
 # counted_end_forks_signer; electorate_at_seating moved to the opening's electorate) and with the legacy election ids
 # (E3's closed-or-stood seating as an id); N2 with check_election.py's leaving_before_vacancy_read
-plant "C4: a twin's withdrawal ends nothing" src/seat.rs 'wd_of(o.id()).iter().any(own) || twin_ids.get(o.id()).unwrap_or(&none_ids).iter().any(twin)' 'wd_of(o.id()).iter().any(own)'
+plant "C4: a twin's withdrawal ends nothing" src/seat.rs '|| twin_ids.get(o.id()).unwrap_or(&none_ids).iter().any(twin)' ''
 plant "the fold counts an election's seating as a plain count" src/seat.rs '        if !is_offer || again {
             return again;
         }' '        if !is_offer || again {
@@ -2321,7 +2322,7 @@ plant "mls ended: a stale Commit falls though nobody has realised the end" src/m
 plant "mls ended: settled asks a realiser of every end the Commit lacks" src/mls.rs 'is_some_and(|a| !a.is_disjoint(&lacks[i]))' 'is_some_and(|a| !lacks[i].is_empty() && lacks[i].is_subset(a))'
 plant "mls ended: a Commit of a call realises the end in the room's group" src/mls.rs '        (r.head().iter().filter_map(of).collect(), r.commit_mls().map(|m| m.gen), r.commit_call())' '        (r.head().iter().filter_map(of).collect(), r.commit_mls().map(|m| m.gen), None)'
 plant "mls ended: a removal or resignation is no end of a leaf" src/mls.rs '        if !unseats.is_empty() {' '        if false {'
-plant "mls ended: the removal of a device's key is no end of its leaf" src/mls.rs 'let mut out: BTreeSet<usize> = seat::key_evictions(c, self.law, self.spec, d).into_iter().collect();' 'let mut out: BTreeSet<usize> = BTreeSet::new();'
+plant "mls ended: the removal of a device's key is no end of its leaf" src/mls.rs 'seat::key_list_ends_of(c, self.law, self.spec, d).into_iter().map(|e| e.0).collect();' 'BTreeSet::new();'
 plant "mls ended: the revocation of a device's key is no end of its leaf" src/mls.rs '        out.extend(seat::key_revocations(c, d));' ''
 plant "mls ended: the withdrawal of a vouch is no end of its leaf" src/mls.rs '                out.extend(withdrawals(c, v, self.who));' ''
 plant "mls ended: a withdrawal of the vouch for another room is an end here" src/mls.rs 'if r.is_leaf_vouch() && r.signer() == d && r.vouch_room().as_ref() == Some(room) {' 'if r.is_leaf_vouch() && r.signer() == d {'
