@@ -94,6 +94,32 @@ def MINT(minter, sub, rk, names=()):
     return G(axis="epoch", minter=minter, signer=minter, sub=sub, rk=rk, room="fr", head=("fr",), names=("a4",) + tuple(names))
 
 
+F0 = ST.found("f0", "a", ["a", "k1", "c"], cosigners=("k1", "c"))                                 # the control: the record names k1, the person
+
+
+def _scene():
+    """Persist's scene (CIRISKernel#234): a room founded by A, a person's device D1 (k2) or the person P (k1), and C; P's list is P, D1, E (k3);
+    P and E may take D1 off it. Every minter (A, P, E, D1) mints an epoch to every live key of every voice (A, C, P's keys), the grant naming the
+    founding as its head and the newest row of P's list. All conclude, except D1's own mint after it was taken off the list."""
+    out = []
+    for names_d1 in (False, True):
+        for off in (False, True):
+            room = FR if names_d1 else F0
+            rows = DEV + [room] + ([RM(names=(room["id"],))] if off else [])
+            tip = ("rm",) if off else ("a4",)
+            for mname, m in (("A", "a"), ("P", "k1"), ("E", "k3"), ("D1", "k2")):
+                good = not (off and m == "k2")
+                for vname, sub, rk in (("A", "a", "a"), ("C", "c", "c"), ("P for P", "k1", "k1"), ("P for E", "k1", "k3")) + (
+                        () if off else (("P for D1", "k1", "k2"),)):
+                    g = G(axis="epoch", minter=m, signer=m, sub=sub, rk=rk, room=room["id"], head=(room["id"],), names=("a4",) + tip)
+                    out.append(case("scene: the seat names %s, D1 %s: %s mints to %s" % ("D1" if names_d1 else "P", "off the list" if off else "on the list", mname, vname),
+                                    rows + [g], "g", SEALER if good else NOTHING(NSL)))
+    return out
+
+
+SCENE_CASES = _scene()
+
+
 def GD(sub="k1", rk="k2", names=(), epoch=False, room="f", seat="addd"):
     """A grant to person k1 naming the device k2's key, in a room whose seat is the device's (room f, seat addd; or the private room fp,
     seat addp)."""
@@ -213,6 +239,7 @@ CASES = [
          DEV + [FR, MINT("k2", "a", "a"), RM(names=("fr", "g"))], "g", SEALER),
     case("a room seats the person's device: the person's first key mints to the person's other key after the device's removal",
          DEV + [FR, RM(names=("fr",)), MINT("k1", "k1", "k3", names=("rm",))], "g", SEALER),
+    *SCENE_CASES,
     case("epoch: a mint concurrent with the removal of the minter's device stands",
          DEV + [dict(E(signer="k2", names=("a4",)), kg=dict(E()["kg"], minter="k1")), RM()], "g", SEALER),
     # forwards (epoch only)
