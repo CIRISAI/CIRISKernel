@@ -142,6 +142,40 @@ def all_problems(plant=None):
     finally: ST.MUT.discard(plant)
 
 
+def fixture(with_refs):
+    """The cases for the crate (tools/kernel_fixtures.py writes them to tests/fixtures/one_list.json): `reads` (each of the two worlds read in a place: the person a
+    key speaks for, and the live keys of k1), `counts` (an admission counted in a private room) and `recipients` (who is given a room's key, with the host's two
+    facts as data: the nodes whose owner's allow list does not name the room, and the agents on each node). A place is a room's id, or null for outside."""
+    reads, counts, recipients = [], [], []
+    for name, rows, place, reps, keys in CASES:
+        refs = {}
+        assert rep_problems(name, rows, place, reps, keys) == [], name
+        reads.append({"name": "world %s, place %s" % (name, place or "outside"), "rows": with_refs(rows, refs), "refs": refs, "place": place, "reps": reps,
+                      "person": "k1", "keys": keys})
+    for name, signers, want in COUNT:
+        refs = {}
+        rows = [GP] + SELF + VOICES + [admission(signers)]
+        got = bool(CK.concluded(CK.kept(list(ELW.opened(rows))), KP.RULE).C.get("aq"))
+        assert got == want, name
+        counts.append({"name": name, "rows": with_refs(rows, refs), "refs": refs, "row": "aq", "concludes": want})
+    for name, rows, room, kw, want in RECIPIENTS:
+        refs = {}
+        got = ST.room_key_recipients(CK.concluded(CK.kept(list(ELW.opened(rows))), KP.RULE), room, **kw)
+        assert got == want, name
+        recipients.append({"name": name, "rows": with_refs(rows, refs), "refs": refs, "room": room, "allows": "allows" in kw,
+                           "not_allowed": ["n2"] if "allows" in kw else [], "agents": {"n1": ["ag1"]} if "agents_on" in kw else {}, "want": want})
+    return {"source": "models/causal_kernel/check_one_list.py", "reads": reads, "counts": counts, "recipients": recipients}
+
+
+def rep_problems(name, rows, place, reps, keys):
+    out = []
+    for k, want in reps.items():
+        got = rep(rows, place, k)
+        if got != want: out.append((k, got, want))
+    if keys_of(rows, place, "k1") != keys: out.append(("keys", keys_of(rows, place, "k1"), keys))
+    return out
+
+
 def main():
     bad = all_problems()
     caught = 0

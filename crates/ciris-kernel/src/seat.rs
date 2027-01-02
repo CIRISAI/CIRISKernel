@@ -745,7 +745,9 @@ pub trait SeatRow: Row {
     fn signing_key(&self) -> Option<&Self::Key> {
         None
     }
-    /// An acknowledgement: the object (room) whose head it acknowledges. On a CONTENT row a notice names (`of()`: a
+    /// On a voice's founding record: the one private room it places the voice's list in (CC 3.1.3.2, "The record names the key's one room in `room`"; [`Place::Room`], read by `list_place`); none places it
+    /// outside every private room. An acknowledgement:
+    /// the object (room) whose head it acknowledges. On a CONTENT row a notice names (`of()`: a
     /// takedown, quarantine or slashing notice's content), the room the content is in: the lone-act rule reads
     /// `room()`, else `obj()`, there (persist K32). Default `None`.
     fn room(&self) -> Option<Obj<Self::Id, Self::Key>> {
@@ -9713,7 +9715,7 @@ fn in_place<'r, R: SeatRow + 'r>(
     *place == Place::Any || list_place(law, get, g) == *place
 }
 
-/// The place a room's own readings are made in over the concluded set `c` ([`count_place`] over its rows): what a caller that answers for a room passes to
+/// The place a room's own readings are made in over the concluded set `c` (`count_place` over its rows): what a caller that answers for a room passes to
 /// [`person_keys`] (the Commit's leaves, a withdrawn vouch's device). The reference is `seat.count_place` over the state's rows.
 pub fn room_place<R: SeatRow>(c: &Concluded<'_, R>, law: &SeatLaw, room: &ObjOf<R>) -> Place<R::Id> {
     let rows: Vec<&R> = c.cs().iter().map(|&q| c.g.row(q)).collect();
@@ -11904,6 +11906,61 @@ pub fn live_roster<R: SeatRow + crate::key_end::KeyEndRow, S: CutSpec<R>>(
     hs
 }
 
+/// **WHO IS GIVEN A ROOM'S KEY: ONE answer per room** (`models/causal_kernel/ONE_LIST.md` point 3), over the concluded set `c`, with no instant, built from the persons of
+/// the room's own place (`count_place`) and from nothing else. In a private room that has voices placed in it: the live room keys of the seated voices, each read from
+/// the voice's list placed in that room ([`person_keys`] in that place); a node signs under no key of its own there. Elsewhere: the live keys of the seated identities'
+/// own lists ([`person_keys`] outside every private room), and the nodes their keys own ([`nodes_of`]), less each node whose owner's allow list does not name the room;
+/// where the room is a person's `self`, also the agent keys the person owns on the nodes that serve `self`.
+///
+/// `allows(node, room)`: whether the node owner's allow list names the room (`None`: every node's does). `agents_on(node)`: the keys of the agents owned on the node where
+/// it serves `self` (`None`: no node does). Both are the host's facts of the owner's own rows, which the seat rule does not hold. The reference is `seat.room_key_recipients`.
+#[allow(clippy::type_complexity)]
+pub fn room_key_recipients<R: SeatRow + crate::key_end::KeyEndRow, S: CutSpec<R>>(
+    c: &Concluded<'_, R>,
+    law: &SeatLaw,
+    spec: &S,
+    room: &ObjOf<R>,
+    allows: Option<&dyn Fn(&R::Key, &ObjOf<R>) -> bool>,
+    agents_on: Option<&dyn Fn(&R::Key) -> Vec<R::Key>>,
+) -> BTreeSet<R::Key> {
+    let rows: Vec<&R> = c.cs().iter().map(|&q| c.g.row(q)).collect();
+    let place = count_place(law, &rows, room);
+    let own_room = matches!(kind_of(law, &|i: &R::Id| c.g.idx(i).map(|p| c.g.row(p)), room), Some(CommunityKind::SelfRoster));
+    let persons: BTreeSet<R::Key> = if own_room {
+        // a person's own room: the person whose list it is
+        match room {
+            Obj::Key(k) => core::iter::once(k.clone()).collect(),
+            Obj::Row(i) => c.g.idx(i).map(|p| c.g.row(p).signer().clone()).into_iter().collect(),
+        }
+    } else {
+        let roster = live_roster(c, law, spec, room);
+        let pp = Persons::over_placed(&rows, law, spec, Some(room), kv_of::<R, _>(spec), &place);
+        if pp.keys() {
+            roster
+        } else {
+            pp.base(&roster)
+        }
+    };
+    let mut out: BTreeSet<R::Key> = BTreeSet::new();
+    for p in &persons {
+        out.extend(person_keys(c, law, spec, p, &place));
+    }
+    if matches!(place, Place::Room(_)) {
+        return out; // a private room's keys are room keys: no node signs under its own key there
+    }
+    let mut nodes: BTreeSet<R::Key> = out.iter().flat_map(|k| nodes_of(c, law, spec, k)).collect();
+    if let Some(allows) = allows {
+        nodes.retain(|n| allows(n, room));
+    }
+    out.extend(nodes.iter().cloned());
+    if let (Some(agents_on), true) = (agents_on, own_room) {
+        for n in &nodes {
+            out.extend(agents_on(n));
+        }
+    }
+    out
+}
+
 /// A conferral by a node's owner: the live owner and the offers that seat the delegate ([`owner_confers`]).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Conferral<K, I> {
@@ -12256,7 +12313,7 @@ impl<'r, R: SeatRow + 'r> Persons<'r, R> {
         Self::over_in(rows, law, spec, obj, kv, None, &Place::Any)
     }
 
-    /// [`Persons::over`] read in `place` ([`Place`]): the lists placed there alone. What a count over a room reads ([`count_place`]), and the reading of
+    /// [`Persons::over`] read in `place` ([`Place`]): the lists placed there alone. What a count over a room reads (`count_place`), and the reading of
     /// [`person_keys`] in a place. Given [`Place::Any`] it is [`Persons::over`].
     pub fn over_placed<S: CutSpec<R>>(
         rows: &[&'r R],

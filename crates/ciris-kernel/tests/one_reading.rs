@@ -12,6 +12,7 @@ use std::collections::BTreeMap;
 const BY_HAND: &[&str] = &[
     "Persons::over(",
     "Persons::over_in(",
+    "Persons::over_placed(",
     "person_set_over(",
     "persons_of(",
     "machine_seated_in(",
@@ -48,6 +49,7 @@ const LISTED: &[(&str, &str, &str)] = &[
     ("seat.rs", "lists_holding", "about the lists"),
     ("seat.rs", "listed_by", "about the lists"),
     ("seat.rs", "person_keys", "a person's keys: about the lists"),
+    ("seat.rs", "room_key_recipients", "who is given a room's key: the persons of the room's own place (ONE_LIST.md point 3, step e)"),
     ("seat.rs", "linked_keys", "what links an identity's keys: about the lists"),
     ("seat.rs", "persons_of", "for a host: the persons behind keys, by the lists"),
     ("seat.rs", "statement_voice_at", "for a host: what a statement's key speaks for, in no room"),

@@ -93,3 +93,30 @@ its person (as every earlier case says), or nobody's (as point 1 reads it once a
 Callers that should pass a place, and do not yet (each reads every list together, as before): `mls.py` (`person_keys(S, m)` for a leaf's member, and the
 `vouch_unread` reading: the room's place), `audience.persons_over` (`person_keys(S, p)` and `rep_of(P, k)`: the place of the row's room), and
 `check_roster_change.entitled_problems` (`person_keys(S, "g1")`: outside). None is changed in this step: each is a change of answer to make by itself.
+
+## 9. As built in the crate (step e)
+
+One function answers each question, and everything that read a person's keys asks it (`tests/one_reading.rs` keeps the guard; the scene file is `one_list.json`, written
+by `tools/kernel_fixtures.py` from `check_one_list.py`, replayed by `tests/one_list.rs`).
+
+- `seat::Place<I>`: `Any` (no place: every list of a key together, as before), `Outside`, `Room(id)`. A list's place is read from its founding record by one function
+  (`list_place`): a voice's founding record that names a `room` (`SeatRow::room`) gives `Room`; a self's, and a voice's that names none, gives `Outside`.
+- `seat::count_place(law, rows, obj)` is the place a count over `obj` reads: `Room(obj)` where `obj` is a private room that has a voice placed in it (`seat.voiced_room`),
+  else `Outside`. `seat::room_place(c, law, room)` is the same over a concluded set, for a caller that answers for a room.
+- The roster read (`rosters_read`, and with it the keys of no person, the machines and the founders) takes the place; the memo of a reading keeps the place beside the rows.
+  A key whose lists and first records are all in other places has no standing in the place read (`PersonsCore::elsewhere`, `seat.elsewhere`): its voice is nobody's.
+- `seat::person_keys(c, law, spec, person, place)` and `seat::person_at(c, at, law, spec, k, place)`: the one reading of a person's keys and of a key's person, in a place.
+  A count over a room that has voices placed in it reads the voices' lists placed there (the seat rule's count of a self roster change and the lift's count).
+- `mls::members_for_commit` and the withdrawn-vouch read of `committer_duty` ask `person_keys` in the room's place (`room_place`): a leaf is a device of a member when the member's
+  list PLACED IN THAT ROOM holds it. The model's `mls.py` asks the same (`seat.count_place`).
+- `seat::room_key_recipients(c, law, spec, room, allows, agents_on)`: the one answer for who is given a room's key (point 3), from `person_keys` in the room's place,
+  `live_roster`, `nodes_of` and the host's two facts. It reads the persons of the room itself, so `tests/one_reading.rs` lists it (`Persons::over_placed(` is now one of the
+  hand readings the guard looks for, and `person_keys` and `room_key_recipients` are the two that use it).
+
+What a host has to change: pass a place to `person_keys` and to `person_at` (`Place::Any` reads as before); have `SeatRow::room` give the `room` a voice's founding record names;
+pass `allows` and `agents_on` to `room_key_recipients` from the owner's own rows. Callers that still pass `Place::Any` (every list together, as before): the refused-peer readers, the
+vote read of a person's keys, `person_keys_ever`'s neighbours, `agent_consent`, and the audience's reader of persons (all named in section 8 for the model).
+
+What a stored row reads differently (nothing fails to parse: no row gains a required field): a key removed from one list that begins another list in ANOTHER place is no longer
+live through that other list when it is read in the place of the first (a self's device read in a private room that has a voice placed in it; a voice's device read outside
+every room); a key that begins a self and a voice is a person in each place it is read in, and nobody's in a place it has no record in.
