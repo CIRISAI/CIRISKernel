@@ -8,9 +8,9 @@ use ciris_kernel::layers::{conclude, kept};
 use ciris_kernel::mls::{
     branch_standing, branch_standing_from, commit_delta, commit_delta_from, commit_door, commit_head, commit_head_from,
     committer_duty, device_duty, key_package_served, key_package_spent, key_package_spent_by, leaves_before,
-    members_for_commit, vouch_door, vouches_for_commit, welcome_counts, welcome_starts, AskWhy, At, CommitHead,
-    CommitRow, CommitWait, DeviceFacts, Duty, GroupHead, MessageFacts, Mls, Own, Plan, Presented, VouchDoor,
-    VouchRefusal, WelcomeRow, SUITE_CLASSICAL,
+    members_for_commit, vouch_door, vouches_for_commit, welcome_counts, welcome_over_group, welcome_starts, AskWhy, At,
+    CommitHead, CommitRow, CommitWait, DeviceFacts, Duty, GroupHead, MessageFacts, Mls, Own, Plan, Presented,
+    VouchDoor, VouchRefusal, WelcomeOver, WelcomeRow, SUITE_CLASSICAL,
 };
 use ciris_kernel::seat::Obj;
 use ciris_kernel::withdraws::Parties;
@@ -112,6 +112,12 @@ impl CommitRow for TRow {
             Some(J::Int(i)) => Some(*i as u64),
             _ if STATES_MLS.with(|c| c.get()) => None,
             _ => Some(SUITE_CLASSICAL),
+        }
+    }
+    fn key_package_vouch(&self) -> Option<&String> {
+        match self.m.get("vouch") {
+            Some(J::Str(v)) if self.kind == "key_package" => Some(v),
+            _ => None,
         }
     }
     fn is_acceptance(&self) -> bool {
@@ -680,6 +686,28 @@ fn the_welcome_and_commit_door() {
                 })
                 .collect();
             got.sort();
+            cases += 1;
+            if got != want {
+                miss(case.at("name").s(), format!("{got:?}"), format!("{want:?}"));
+            }
+        }
+    }
+    for case in fx.at("welcome").arr() {
+        let room = Obj::Row(case.at("room").s().to_string());
+        let me = case.at("me").strs();
+        let applied = case.at("applied").str_set();
+        let welcome = case.at("welcome").s().to_string();
+        let want = case.at("want").strs();
+        for order in orders(case.at("rows").arr()) {
+            let rows = rows_of(case, &order);
+            let c = conclude(kept(&rows, |_| true), |_| true, None);
+            let got = match with_who(|who| welcome_over_group(&c, &law, &DictCut, who, &room, &me, &welcome, &applied))
+            {
+                WelcomeOver::Applies(s) => vec!["applies".to_string(), s],
+                WelcomeOver::Wait { start, row } => vec!["wait".to_string(), start, row],
+                WelcomeOver::Applied(s) => vec!["applied".to_string(), s],
+                WelcomeOver::Keeps => vec!["keeps".to_string()],
+            };
             cases += 1;
             if got != want {
                 miss(case.at("name").s(), format!("{got:?}"), format!("{want:?}"));

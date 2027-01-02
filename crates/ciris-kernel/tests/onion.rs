@@ -132,11 +132,19 @@ fn answer(f: &str, a: &[J]) -> J {
             deal_j(&deal(a[0].i() as u64, &listed))
         }
         "period_of" => J::Int(period_of(a[0].i() as u64) as i64),
-        "walk" => layers3(&walk(&deal_of(&a[0]), &a[1].s().to_string(), &set(&a[2]), &set(&a[3]))),
-        "guards" => match guards(&deal_of(&a[0]), &set(&a[1]), &a[2].s().to_string(), &set(&a[3]), &set(&a[4])) {
-            Guards::Contacts(s) => J::Arr(vec![st("contacts"), strs(&s)]),
-            Guards::Seats(s) => J::Arr(vec![st("seats"), strs(&s)]),
-        },
+        "walk" => {
+            let guard = a.get(4).and_then(|g| g.opt_s());
+            layers3(&walk(&deal_of(&a[0]), &a[1].s().to_string(), &set(&a[2]), &set(&a[3]), guard.as_ref()))
+        }
+        "guards" => {
+            let with_layers = |m: &std::collections::BTreeMap<String, usize>| {
+                J::Arr(m.iter().map(|(n, l)| J::Arr(vec![J::Str(n.clone()), J::Int(*l as i64)])).collect())
+            };
+            match guards(&deal_of(&a[0]), &set(&a[1]), &a[2].s().to_string(), &set(&a[3]), &set(&a[4])) {
+                Guards::Contacts(s) => J::Arr(vec![st("contacts"), with_layers(&s)]),
+                Guards::Seats(s) => J::Arr(vec![st("seats"), with_layers(&s)]),
+            }
+        }
         "cover_exit" => strs(&cover_exit(&set(&a[0]), &a[1].s().to_string())),
         "availability" => {
             let v = availability(&deal_of(&a[0]), &set(&a[1]));

@@ -22,6 +22,7 @@ trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/crates"
 cp -a "$root/crates/ciris-kernel" "$work/crates/ciris-kernel"
 cp -a "$root/data" "$work/data"
+cp -a "$root/evidence" "$work/evidence"   # tests/refusal_tokens.rs reads ../../evidence
 export CARGO_TARGET_DIR="$work/target"
 # no wall-clock bound in this run (tests/seat.rs's chain test): shards run side by side on a loaded machine, and a
 # plant counts as caught only by a wrong answer
@@ -2269,7 +2270,7 @@ plant "k06-fix-s F9: a contested deciding row decides" src/seat.rs '            
 
 # 0.6.10 A1: the leaves of a room's MLS group
 plant "mls: a node key is a leaf" src/mls.rs '                Some(m) if nodes.contains(m) || nodes.contains(d) => why |= W_NOT_BY_MEMBER,' '                Some(m) if false && (nodes.contains(m) || nodes.contains(d)) => why |= W_NOT_BY_MEMBER,'
-plant "mls: a member not seated at the head keeps its leaves" src/mls.rs '                Some(m) if !persons.contains(m) => why |= W_ENDED,' '                Some(m) if false && !persons.contains(m) => why |= W_ENDED,'
+plant 'mls: a member not seated at the head keeps its leaves' src/mls.rs '                Some(m) if !persons.contains(m) => why |= W_NOT_BY_MEMBER,' '                Some(m) if false && !persons.contains(m) => why |= W_NOT_BY_MEMBER,'
 plant "mls: a lapsed vouch is a leaf" src/mls.rs '        if !covers_at(Some(from), Some(until), &t) {' '        if false && !covers_at(Some(from), Some(until), &t) {'
 plant "mls: a vouch under a key that is not the member's counts" src/mls.rs '                if !keys.entry(m.clone()).or_insert_with(|| seat::person_keys(c, law, spec, m)).contains(d) {' '                if false && !keys.entry(m.clone()).or_insert_with(|| seat::person_keys(c, law, spec, m)).contains(d) {'
 plant "mls: a withdrawn vouch stays live" src/mls.rs '        if key_end::revoked_at(c, d, Some(t)) || withdrawn(vc, v, who, ends) {' '        if key_end::revoked_at(c, d, Some(t)) {'
@@ -2425,11 +2426,13 @@ plant "grants owed: the current epoch is owed though a rotation is due" src/epoc
 plant "grants owed: a rotation is never due" src/epoch.rs 'let rotate = cur.as_ref().is_some_and(|m| rotation_due(m, &entitled));' 'let rotate = false;'
 plant "grants owed: the current epoch is read from any signer" src/epoch.rs '.filter(|m| m.minter == *minter && m.rows.iter().any(|g| by_minter(*g) || g.signer().is_some_and(entitled)))' '.filter(|m| m.minter == *minter)'
 plant "grants owed: the current epoch is not named" src/epoch.rs 'let current = cur.as_ref().map(|m| m.epoch);' 'let current = None;'
-plant "grants owed: an epoch past the window is granted" src/epoch.rs 'let past = archive == Archive::RotateForward && now.saturating_sub(first) > EPOCH_KEY_RETENTION_MS;' 'let past = false;'
-plant "grants owed: an epoch exactly at the window's end is past it" src/epoch.rs 'now.saturating_sub(first) > EPOCH_KEY_RETENTION_MS' 'now.saturating_sub(first) >= EPOCH_KEY_RETENTION_MS'
+plant 'grants owed: an epoch past the window is granted' src/epoch.rs '                && mine.get(i + 1).is_some_and(|f| now.saturating_sub(first_row(f)) > EPOCH_KEY_RETENTION_MS);' '                && false;'
+plant 'grants owed: an epoch exactly at the window'\''s end is past it' src/epoch.rs 'now.saturating_sub(first_row(f)) > EPOCH_KEY_RETENTION_MS' 'now.saturating_sub(first_row(f)) >= EPOCH_KEY_RETENTION_MS'
 plant "grants owed: the newest epoch ages out" src/epoch.rs '            Some(m.epoch) == current || !past' '            !past'
-plant "grants owed: retain ages epochs out" src/epoch.rs 'archive == Archive::RotateForward && now.saturating_sub(first)' 'now.saturating_sub(first)'
-plant "grants owed: the window counts from the last row of the mint" src/epoch.rs '.min().unwrap_or(i64::MIN);' '.max().unwrap_or(i64::MIN);'
+plant 'grants owed: retain ages epochs out' src/epoch.rs '            let past = archive == Archive::RotateForward
+                && mine.get(i + 1)' '            let past = true
+                && mine.get(i + 1)'
+plant 'grants owed: the window counts from the last row of the mint' src/epoch.rs '.min().unwrap_or(i64::MIN);' '.max().unwrap_or(i64::MIN);'
 plant "grants owed: the keys are answered in the order asked" src/epoch.rs '    ask.sort();
 ' ''
 plant "grants owed: a key asked twice is answered twice" src/epoch.rs '    ask.dedup();
@@ -4343,17 +4346,27 @@ plant 'onion route: a route not announced is live (unannounced_relays)' src/onio
         Answer::InForce(_) if announced => RouteState::Live,'
 plant 'onion route: a pinned route is not a seat (pinned_live)' src/onion.rs 'Answer::Pinned(_) => RouteState::Seat,' 'Answer::Pinned(_) => RouteState::Live,'
 plant 'onion placed: a node in anonymous mode is a relay (anonymous_relays)' src/onion.rs '    if n.anonymous {' '    if n.anonymous && false {'
-plant 'onion placed: an unowned node is a relay (unowned_relays)' src/onion.rs '        if n.owner.is_none() {' '        if n.owner.is_none() && false {'
-plant 'onion placed: a lineage not accepted is a relay (lineage_ignored)' src/onion.rs '        if !n.lineage_accepted {' '        if !n.lineage_accepted && false {'
+plant 'onion placed: an unowned node is a relay (unowned_relays)' src/onion.rs '    if n.owner.is_none() {' '    if n.owner.is_none() && false {'
+plant 'onion placed: a lineage not accepted is a relay (lineage_ignored)' src/onion.rs '    if !n.lineage_accepted {' '    if !n.lineage_accepted && false {'
 plant 'onion placed: the marker is not read (marker_ignored)' src/onion.rs '    if n.opt_out {
         return not(Why::OptedOut, reports);' '    if false {
         return not(Why::OptedOut, reports);'
 plant 'onion placed: a seat'\''s marker is not read (seat_marker_ok)' src/onion.rs '    if n.opt_out {
         return not(Why::OptedOut, reports);' '    if n.opt_out && !seat {
         return not(Why::OptedOut, reports);'
-plant 'onion placed: a seat is read as a node that needs an owner (seat_needs_owner)' src/onion.rs '    if !seat {
-        if n.owner.is_none() {' '    if true {
-        if n.owner.is_none() {'
+plant 'onion placed: a seat stands in place of an owner-binding (seat_in_place_of_owner)' src/onion.rs '    if n.owner.is_none() {
+        return not(Why::Unowned, reports);
+    }
+    if !n.lineage_accepted {
+        return not(Why::LineageNotAccepted, reports);
+    }' '    if !seat {
+        if n.owner.is_none() {
+            return not(Why::Unowned, reports);
+        }
+        if !n.lineage_accepted {
+            return not(Why::LineageNotAccepted, reports);
+        }
+    }'
 plant 'onion placed: a seat'\''s marker is not reported (seat_marker_unreported)' src/onion.rs '        if n.opt_out {
             reports.push(SeatReport::OptedOut);' '        if false {
             reports.push(SeatReport::OptedOut);'
@@ -4379,12 +4392,12 @@ plant 'onion deal: of two relays of one owner the higher rank stays (owner_highe
 plant 'onion deal: of two relays of one owner the kept one is withheld (owner_none_kept)' src/onion.rs '                if i != keep {' '                if i == keep {'
 plant 'onion deal: every relay is dealt to the first layer (all_layer_zero)' src/onion.rs '    position % LAYERS' '    0 * position'
 plant 'onion deal: the highest rank is dealt first (rank_reversed)' src/onion.rs 'dealt.sort_by(|a, b| (a.rank, &a.node).cmp(&(b.rank, &b.node)));' 'dealt.sort_by(|a, b| (b.rank, &b.node).cmp(&(a.rank, &a.node)));'
-plant 'onion walk: the sender is a candidate (sender_kept)' src/onion.rs '*n != sender && aged.contains(*n)' 'aged.contains(*n)'
+plant 'onion walk: the sender is a candidate (sender_kept)' src/onion.rs '*n != sender && Some(*n)' 'Some(*n)'
 plant 'onion walk: an owner not aged is a candidate (age_ignored)' src/onion.rs 'aged.contains(*n) && answering.contains(*n)' 'answering.contains(*n)'
-plant 'onion walk: a relay that does not answer is a candidate (answering_ignored)' src/onion.rs '&& answering.contains(*n)).cloned()' ').cloned()'
+plant 'onion walk: a relay that does not answer is a candidate (answering_ignored)' src/onion.rs '&& answering.contains(*n))' ')'
 plant 'onion guards: the sender is its own guard (guard_sender)' src/onion.rs 'filter(|n| *n != sender && !in_room.contains(*n))' 'filter(|n| !in_room.contains(*n))'
 plant 'onion guards: a contact in a room the route serves is a guard (guard_in_room)' src/onion.rs 'filter(|n| *n != sender && !in_room.contains(*n))' 'filter(|n| *n != sender)'
-plant 'onion guards: with no contact there is no seat (no_last_resort)' src/onion.rs '    Guards::Seats(seats.iter().filter(dealt)' '    Guards::Seats(seats.iter().filter(|_| false)'
+plant 'onion guards: with no contact there is no seat (no_last_resort)' src/onion.rs '    Guards::Seats(seats.iter().filter(|n| *n != sender).filter_map(|n| lay(&n)).collect())' '    Guards::Seats(BTreeMap::new())'
 plant 'onion cover: the guard may be the exit (cover_guard_kept)' src/onion.rs 'reached.iter().filter(|n| *n != guard).cloned().collect()' 'reached.iter().cloned().collect()'
 plant 'onion tier: two relays dealt to a layer are enough (floor_two)' src/onion.rs '    let unavailable = if dealt.iter().any(|x| *x < FLOOR) {' '    let unavailable = if dealt.iter().any(|x| *x < 2) {'
 plant 'onion tier: the liveness is read before the floor (liveness_first)' src/onion.rs '    let unavailable = if dealt.iter().any(|x| *x < FLOOR) {
@@ -4463,17 +4476,18 @@ plant 'required identities: the person'\''s live keys are not required (req_no_p
 plant 'required identities: the person'\''s nodes are not required (req_no_person_nodes)' src/key_plane.rs '        keys.extend((s.nodes_of)(p));
 ' ''
 plant 'required identities: the owner'\''s person is unread (req_owner_person_unread)' src/key_plane.rs 'owner.as_ref().and_then(|o| (s.person.voice)(o))' 'owner.as_ref().and_then(|_o| None::<K>)'
-plant 'required row: a row off the key plane is required (rr_off_plane)' src/key_plane.rs '    if !on_key_plane(fam) {
-        return false;
-    }
-    is_revocation(fam)' '    if false {
-        return false;
-    }
-    is_revocation(fam)'
-plant 'required row: a revocation is required only where it names a required identity (rr_revocation_unread)' src/key_plane.rs '    is_revocation(fam) || row.named().iter().any(|n| req.knows(n))' '    row.named().iter().any(|n| req.knows(n))'
-plant 'required row: the signer counts as a name (rr_signer_counts)' src/key_plane.rs '    is_revocation(fam) || row.named().iter().any(|n| req.knows(n))' '    is_revocation(fam) || row.named().iter().chain(core::iter::once(row.signer())).any(|n| req.knows(n))'
-plant 'required row: only a person is a name (rr_people_only)' src/key_plane.rs '    is_revocation(fam) || row.named().iter().any(|n| req.knows(n))' '    is_revocation(fam) || row.named().iter().any(|n| req.people.contains(n))'
-plant 'key plane: only `key:` is the key plane (plane_key_only)' src/key_plane.rs 'KEY_PLANE_PREFIXES.iter().any(|p| family.starts_with(p))' 'family.starts_with("key:")'
+plant 'required row: a row off the key plane is required (rr_off_plane)' src/key_plane.rs '        return crate::seat::owner_binding(fam) && row.named().iter().any(|n| req.knows(n));' '        return row.named().iter().any(|n| req.knows(n));'
+plant 'required row: the signer counts as a name (rr_signer_counts)' src/key_plane.rs '
+    row.named().iter().any(|n| req.knows(n))
+}' '
+    row.named().iter().chain(core::iter::once(row.signer())).any(|n| req.knows(n))
+}'
+plant 'required row: only a person is a name (rr_people_only)' src/key_plane.rs '
+    row.named().iter().any(|n| req.knows(n))
+}' '
+    row.named().iter().any(|n| req.people.contains(n))
+}'
+plant 'key plane: only `key:` is the key plane (plane_key_only)' src/key_plane.rs '    KEY_PLANE_FAMILIES.iter().any(|f| f.split_once('\'':'\'').is_some_and(|(x, y)| x == a && y == b))' '    a == "key" && !b.is_empty()'
 plant 'moves unasked: a row off the key plane is narrowed too (mv_off_plane_narrowed)' src/key_plane.rs '    if !on_key_plane(fam) {
         return Unasked::ByAudience(Why::OffPlane);
     }' '    if false {
@@ -4492,39 +4506,20 @@ plant 'moves unasked: a serve seat is narrowed too (mv_seat_narrowed)' src/key_p
     }' '    if false {
         return Unasked::Moves(Basis::ServeSeat);
     }'
-plant 'moves unasked: a revocation is narrowed too (mv_revocation_narrowed)' src/key_plane.rs '    if is_revocation(fam) {
-        return Unasked::Moves(Basis::Revocation);
-    }' '    if false {
-        return Unasked::Moves(Basis::Revocation);
-    }'
 plant 'moves unasked: a row asked for is narrowed too (mv_asked_ignored)' src/key_plane.rs '    if asked {
         return Unasked::Moves(Basis::Asked);
     }' '    if false {
         return Unasked::Moves(Basis::Asked);
     }'
 plant 'moves unasked: a row placed for everyone moves because of its tier (mv_everyone_moves)' src/key_plane.rs '    if required_row(row, req) {
-        return Unasked::Moves(Basis::Required);
+        return Unasked::Moves(if is_revocation(fam) { Basis::Revocation } else { Basis::Required });
     }
     Unasked::NotRequired' '    Unasked::Moves(Basis::Required)'
-plant 'signer joins: the signer does not join (join_no_signer)' src/key_plane.rs '    add(row.signer());
-    if by_people {' '    if by_people {'
-plant 'signer joins: a row that names a person brings no party (join_named_never)' src/key_plane.rs 'let by_people = named.iter().any(|n| req.people.contains(*n));' 'let by_people = false;'
-plant 'signer joins: every row brings the parties it names (join_named_always)' src/key_plane.rs 'let by_people = named.iter().any(|n| req.people.contains(*n));' 'let by_people = true;'
-plant 'signer joins: a row that names a required key brings the parties it names (join_named_by_keys)' src/key_plane.rs 'let by_people = named.iter().any(|n| req.people.contains(*n));' 'let by_people = named.iter().any(|n| req.knows(*n));'
-plant 'signer joins: a signer already required joins again (join_known_again)' src/key_plane.rs '        if !out.contains(k) && !req.knows(k) {' '        if !out.contains(k) {'
-plant 'signer joins: the named parties come before the signer (join_named_first)' src/key_plane.rs '    add(row.signer());
-    if by_people {
-        for n in named {
-            add(n);
-        }
+plant 'signer joins: the signer does not join (join_no_signer)' src/key_plane.rs '    alloc::vec![row.signer().clone()]' '    Vec::new()'
+plant 'signer joins: a signer already required joins again (join_known_again)' src/key_plane.rs '    if req.knows(row.signer()) {
+        return Vec::new();
     }
-    out' '    if by_people {
-        for n in named {
-            add(n);
-        }
-    }
-    add(row.signer());
-    out'
+    alloc::vec![' '    alloc::vec!['
 plant 'closure: rows are asked once, in the order given (closure_once)' src/key_plane.rs '        if !changed {
             break;
         }' '        if true {
@@ -4616,8 +4611,6 @@ plant "mailbox: M7 a seat is a last resort where a member has an always-on node 
         return Answer::No(Refusal::NotMemberOwnedAlwaysOn);'
 plant "mailbox: M5 a node the room's consent does not name holds (room_unplaced_holds)" src/mailbox.rs 'Naming::No => Answer::No(Refusal::NotPlaced),' 'Naming::No => Answer::Yes { last_resort: false },'
 plant "mailbox: M5 a consent not yet held is a no (wait_read_as_no)" src/mailbox.rs 'Naming::Waits => Answer::Wait(Wait::RoomConsentNotHeld),' 'Naming::Waits => Answer::No(Refusal::NotPlaced),'
-plant "mailbox: M6 more than two named, each holds (more_than_two_holds)" src/mailbox.rs 'Naming::Yes if named > 2 =>' 'Naming::Yes if false && named > 2 =>'
-plant "mailbox: M6 a grant not yet held is not counted (waiting_ignored)" src/mailbox.rs 'if (f.named)(room, c) != Naming::No {' 'if (f.named)(room, c) == Naming::Yes {'
 plant "mailbox: M8 the retention is not read (retention_unread)" src/mailbox.rs 'ttl_secs.min(RENDEZVOUS_MAILBOX_RETENTION_SECS)' 'ttl_secs'
 plant "mailbox: M8 the envelope's own term is not read (term_unread)" src/mailbox.rs 'ttl_secs.min(RENDEZVOUS_MAILBOX_RETENTION_SECS)' 'ttl_secs.min(RENDEZVOUS_MAILBOX_RETENTION_SECS).max(RENDEZVOUS_MAILBOX_RETENTION_SECS)'
 plant "mailbox: M8 the longer of the two is held (longer_wins)" src/mailbox.rs 'ttl_secs.min(RENDEZVOUS_MAILBOX_RETENTION_SECS)' 'ttl_secs.max(RENDEZVOUS_MAILBOX_RETENTION_SECS)'
@@ -4636,15 +4629,7 @@ plant "mailbox: M11 a peer that may not hold is handed an envelope (forwarder_un
         Ok(()) => h,' '    let _h = may_hold(f, node, scope);
     match may_hand_in(standing, kind) {
         Ok(()) => Answer::Yes { last_resort: false },'
-plant "mailbox: M11 a stranger is handed a scoped body to hold (forwarder_stranger)" src/mailbox.rs '        Err(r) => Answer::No(r),
-    }
-}
-
-/// The peers of' '        Err(_) => h,
-    }
-}
-
-/// The peers of'
+plant 'mailbox: M11 a stranger is handed a scoped body to hold (forwarder_stranger)' src/mailbox.rs '        Err(r) => Answer::No(r),' '        Err(_) => h,'
 plant "mailbox: M11 the listing reads no direct link (forwarders_direct_unread)" src/mailbox.rs 'may_hand_to(f, s, n, scope, kind, direct)' 'may_hand_to(f, s, n, scope, kind, false)'
 # an agent's key as a moderator's deputy (DEPUTY_ACT.md, "An agent as a deputy"): tests/agent_deputy.rs
 plant 'agent deputy: a deputy'\''s edge is re-counted on growth' src/seat.rs '    if lone && r.under().is_some() {
@@ -4802,24 +4787,24 @@ plant "door: a vouch for another leaf key is read" src/mls.rs '            if !p
 plant "door: the last refusal is named, not the first" src/mls.rs '    match why.iter().next() {' '    match why.iter().next_back() {'
 plant "door: a vouch for a 0x004D leaf that ends after the stop is read" src/mls.rs '            if r.vouch_suite() == Some(SUITE_CLASSICAL) && stop.zip(' '            if false && r.vouch_suite() == Some(SUITE_CLASSICAL) && stop.zip('
 plant "door: a vouch presented before its valid_from is lapsed, not absent" src/mls.rs '                        why |= if t < from { W_ABSENT } else { W_LAPSED };' '                        why |= W_LAPSED;'
-plant "door: a member not seated is absent, not ended" src/mls.rs '                Some(m) if !persons.contains(m) => why |= W_ENDED,' '                Some(m) if !persons.contains(m) => why |= W_ABSENT,'
+plant 'door: a member not seated is absent, not a key that is not the member'\''s' src/mls.rs '                Some(m) if !persons.contains(m) => why |= W_NOT_BY_MEMBER,' '                Some(m) if !persons.contains(m) => why |= W_ABSENT,'
 plant "commit door: an external Commit is read" src/mls.rs '    if f.external {' '    if false && f.external {'
 plant "commit door: a group id that is not the row's is read" src/mls.rs '    if !f.group_is_rows {' '    if false && !f.group_is_rows {'
 plant "commit door: a suite that is not the row's is read" src/mls.rs '    if !f.suite_is_rows {' '    if false && !f.suite_is_rows {'
 plant "commit door: an Add that is not cited is read" src/mls.rs '    if !f.adds_cited {' '    if false && !f.adds_cited {'
 plant "device duty: a start whose rows are not held is applied" src/mls.rs '            Some(n) => out.insert(Duty::Wait { start: s.clone(), row: n.clone() }),' '            Some(_) => out.insert(Duty::Go(s.clone())),'
-plant "device duty: the wait names the greatest row not held" src/mls.rs '.filter(|n| !held(n)).min() {' '.filter(|n| !held(n)).max() {'
+plant 'device duty: the wait names the greatest row not held' src/mls.rs '        match r.commit_prev().into_iter().chain(r.commit_further_prev()).filter(|n| !held(n)).min() {' '        match r.commit_prev().into_iter().chain(r.commit_further_prev()).filter(|n| !held(n)).max() {'
 plant "device duty: a start whose rows are held is not applied" src/mls.rs '            None => out.insert(Duty::Go(s.clone())),' '            None => false,'
 plant "device duty: a start nobody acknowledges does not hold the sends" src/mls.rs '            if !acked.contains(&ci) {' '            if false && !acked.contains(&ci) {'
 plant "device duty: a Commit that took its leaf out asks for nothing" src/mls.rs '        if facts.applied.iter().any(|x| took_out(c, x, me)) {' '        if false && facts.applied.iter().any(|x| took_out(c, x, me)) {'
 plant "device duty: the host's ask is not read" src/mls.rs '        if facts.host_asks {' '        if false && facts.host_asks {'
-plant "device duty: a line it cannot follow asks for nothing" src/mls.rs '        if facts.cannot_follow {' '        if false && facts.cannot_follow {'
+plant 'device duty: a line it cannot follow asks for nothing' src/mls.rs 'if facts.cannot_follow || line_broken(c, facts.applied, &standing) {' 'if false && (facts.cannot_follow || line_broken(c, facts.applied, &standing)) {'
 plant "device duty: a device that holds no seat asks" src/mls.rs '    if facts.seated && open.is_empty() {' '    if open.is_empty() {'
 plant "device duty: a device with a withdrawal not answered asks again" src/mls.rs '    if facts.seated && open.is_empty() {' '    if facts.seated {'
 plant "device duty: a withdrawal not answered is not said" src/mls.rs '    for &a in &open {' '    for &a in open.iter().take(0) {'
 plant "committer duty: a lapsed leaf may not send its Update" src/mls.rs '    } else if mine.contains(&W_LAPSED) {' '    } else if false && mine.contains(&W_LAPSED) {'
 plant "committer duty: a leaf whose vouch ended in any way may send an Update" src/mls.rs '    } else if mine.contains(&W_LAPSED) {' '    } else if !mine.is_empty() {'
-plant "committer duty: no leaf is removed" src/mls.rs '    let removes: BTreeSet<R::Key> = plan.tree.difference(&seen).cloned().collect();' '    let removes: BTreeSet<R::Key> = BTreeSet::new();'
+plant 'committer duty: no leaf is removed' src/mls.rs '    let mut removes: BTreeSet<R::Key> = plan.tree.difference(&seen).cloned().collect();' '    let mut removes: BTreeSet<R::Key> = BTreeSet::new();'
 plant "committer duty: the withdrawals are not named" src/mls.rs '        cites.insert(c.g.row(w).id().clone());' '        let _ = w;'
 plant "committer duty: a device that asked is not added again" src/mls.rs '        adds.entry(d.clone()).or_default();' '        let _ = d;'
 plant "committer duty: a device that holds no seat is added" src/mls.rs '        if !seated || ask_answered(c, core::slice::from_ref(d), w, &commits, &standing, None) {' '        if ask_answered(c, core::slice::from_ref(d), w, &commits, &standing, None) {'
@@ -4865,6 +4850,92 @@ plant "name_for: a key on two lists is named by a guess" src/seat.rs '_ => Name:
 plant "name_for: a change held and not concluded is not waited for" src/seat.rs '    if pending {
         return Name::Wait;' '    if false && pending {
         return Name::Wait;'
+plant 'key plane: the prefixes `key:`, `identity:` and `ownership:` are the key plane (plane_prefixes)' src/key_plane.rs '    KEY_PLANE_FAMILIES.iter().any(|f| f.split_once('\'':'\'').is_some_and(|(x, y)| x == a && y == b))' '    matches!(a, "key" | "identity" | "ownership")'
+plant 'required row: a revocation is required of every peer (rr_revocation_all)' src/key_plane.rs '        return row.named().iter().any(|n| req.holds.requires(n));' '        return true;'
+plant 'required row: a revocation is required of a peer that knows the key, not one that holds it (rr_revocation_holds_unread)' src/key_plane.rs '        return row.named().iter().any(|n| req.holds.requires(n));' '        return row.named().iter().any(|n| req.knows(n));'
+plant 'moves unasked: a revocation moves to every peer (mv_revocation_everyone)' src/key_plane.rs '    if asked {
+        return Unasked::Moves(Basis::Asked);
+    }
+    if required_row(row, req) {' '    if is_revocation(fam) {
+        return Unasked::Moves(Basis::Revocation);
+    }
+    if asked {
+        return Unasked::Moves(Basis::Asked);
+    }
+    if required_row(row, req) {'
+plant 'signer joins: a party a row names joins where it names a person (join_named_people)' src/key_plane.rs '    if req.knows(row.signer()) {
+        return Vec::new();
+    }
+    alloc::vec![row.signer().clone()]' '    if req.knows(row.signer()) {
+        return Vec::new();
+    }
+    let mut out = alloc::vec![row.signer().clone()];
+    if row.named().iter().any(|n| req.people.contains(n)) {
+        for n in row.named() {
+            if !out.contains(n) && !req.knows(n) {
+                out.push(n.clone());
+            }
+        }
+    }
+    out'
+plant 'closure: a row that moved adds nothing to what the peer holds (closure_holds_unread)' src/key_plane.rs '            if let PeerHolds::Keys(h) = &mut req.holds {
+                h.insert(r.signer().clone());
+                h.extend(r.named().iter().cloned());
+            }' ''
+plant 'mailbox: M6 a room that places more than two holds for none of them (cap_of_two)' src/mailbox.rs '        Naming::Yes => Answer::Yes { last_resort: false },' '        Naming::Yes if cands.iter().filter(|c| (f.named)(room, c) != Naming::No).count() > 2 => Answer::No(Refusal::NotPlaced),
+        Naming::Yes => Answer::Yes { last_resort: false },'
+plant 'mailbox: M7 the forwarders are in the order the peers are handed in (order_given)' src/mailbox.rs '    out.sort_by(|a, b| (a.0, &a.1).cmp(&(b.0, &b.1)));' ''
+plant 'mailbox: M7 a serve seat is the first forwarder (order_seat_first)' src/mailbox.rs '        Standing::Seat(_) => Rank::LastResort,' '        Standing::Seat(_) => Rank::Direct,'
+plant 'mailbox: M7 a consented contact is the last forwarder (order_contact_last)' src/mailbox.rs '        Standing::SharedRoom(_) | Standing::Contact(_) => Rank::Contact,' '        Standing::SharedRoom(_) | Standing::Contact(_) => Rank::LastResort,'
+plant 'mailbox: M7 peers of one rank are in the order they are handed in (order_no_tie)' src/mailbox.rs '    out.sort_by(|a, b| (a.0, &a.1).cmp(&(b.0, &b.1)));' '    out.sort_by_key(|a| a.0);'
+plant 'grants owed: the window counts from the key'\''s own mint (window_from_own_mint)' src/epoch.rs 'mine.get(i + 1).is_some_and(|f| now.saturating_sub(first_row(f)) > EPOCH_KEY_RETENTION_MS)' 'Some(m).is_some_and(|f| now.saturating_sub(first_row(f)) > EPOCH_KEY_RETENTION_MS)'
+plant 'grants owed: the window counts from the newest mint, not the one that follows (window_from_newest)' src/epoch.rs 'mine.get(i + 1).is_some_and(|f|' 'mine.last().filter(|l| l.epoch != m.epoch).is_some_and(|f|'
+plant 'owed: no binding of a node is owed to a contact (binding_none)' src/owed.rs '        bindings: bindings_owed(&f.nodes, &f.contacts, &f.bindings_held),' '        bindings: Vec::new(),'
+plant 'owed: a binding held for a contact counts for every node (binding_held_any_node)' src/owed.rs '            if !have.contains(&(*n, *c)) {' '            if !held.iter().any(|h| h.contact == **c) {'
+plant 'owed: a binding held by a node counts for every contact (binding_held_any_contact)' src/owed.rs '            if !have.contains(&(*n, *c)) {' '            if !held.iter().any(|h| h.node == **n) {'
+plant 'owed: the bindings owed are in the reverse order (binding_unordered)' src/owed.rs '                out.push(BindingOwed { node: (*n).clone(), contact: (*c).clone() });' '                out.insert(0, BindingOwed { node: (*n).clone(), contact: (*c).clone() });'
+plant 'onion walk: the guard'\''s layer is not fixed to the guard (guard_layer_open)' src/onion.rs '        let hop = |i: usize| if i == gl { BTreeSet::from([g.clone()]) } else { one(&d.layers[i]) };' '        let hop = |i: usize| one(&d.layers[i]);'
+plant 'onion walk: the guard is the hop of the first layer (guard_layer_wrong)' src/onion.rs 'if i == gl {' 'if i == 0 {'
+plant 'onion walk: a guard dealt to no layer leaves the layers open (guard_not_dealt_open)' src/onion.rs '            return [BTreeSet::new(), BTreeSet::new(), BTreeSet::new()];
+        };' '            return [one(&d.layers[0]), one(&d.layers[1]), one(&d.layers[2])];
+        };'
+plant 'onion guards: every candidate is said to be of the first layer (guard_layer_unread)' src/onion.rs 'layer_index(d, *n).map(|l| ((*n).clone(), l));' 'layer_index(d, *n).map(|_l| ((*n).clone(), 0));'
+plant 'door: a member not seated is named ended (seat_end_is_ended)' src/mls.rs '                Some(m) if !persons.contains(m) => why |= W_NOT_BY_MEMBER,' '                Some(m) if !persons.contains(m) => why |= W_ENDED,'
+plant 'device duty: the rows show no line it cannot follow (line_rows_unread)' src/mls.rs 'facts.cannot_follow || line_broken(c, facts.applied, &standing)' 'facts.cannot_follow'
+plant 'device duty: the further Commit must itself be applied (line_further_own_only)' src/mls.rs '.any(|f| c.g.idx(f).is_some_and(|fi| on_line.contains(&fi)))' '.any(|f| applied.contains(f))'
+plant 'device duty: a prev the device applied itself is no line it follows (line_prev_applied_ok)' src/mls.rs '&& !c.g.idx(p).is_some_and(|pi| on_line.contains(&pi))' '&& !c.g.idx(p).is_some_and(|pi| on_line.contains(&pi) && !applied.contains(p))'
+plant 'device duty: a prev that has an applied Commit in its chain is no line it follows (line_prev_chain_unread)' src/mls.rs '&& !c.g.idx(p).is_some_and(|pi| on_line.contains(&pi))' '&& !applied.contains(p)'
+plant 'device duty: a Commit that does not stand shows the line (line_any_commit)' src/mls.rs '    standing.iter().any(|&x| {' '    c.cs().iter().any(|&x| {'
+plant 'welcome: every Welcome that counts is applied over a held group (welcome_always)' src/mls.rs '    if !welcome_starts(c, law, spec, who, room, me).contains(start) {' '    if false && !welcome_starts(c, law, spec, who, room, me).contains(start) {'
+plant 'welcome: no Welcome is applied over a held group (welcome_never)' src/mls.rs '    if !welcome_starts(c, law, spec, who, room, me).contains(start) {' '    if true || !welcome_starts(c, law, spec, who, room, me).contains(start) {'
+plant 'welcome: a member a Welcome names without its asking gives up its group (welcome_named_applies)' src/mls.rs '    if !welcome_starts(c, law, spec, who, room, me).contains(start) {' '    if !welcome_starts(c, law, spec, who, room, me).contains(start)
+        && !c.g.row(ci).commit_cites().iter().any(|k| c.g.idx(k).is_some_and(|ki| me.contains(c.g.row(ki).signer())))
+    {'
+plant 'committer duty: a KeyPackage under no stated vouch is fresh (fresh_vouch_unread)' src/mls.rs 'let Some(vi) = r.key_package_vouch().and_then(|v| c.g.idx(v)) else { continue };' 'let Some(vi) = r.key_package_vouch().and_then(|v| c.g.idx(v)) else {
+                packages.insert(r.id().clone());
+                continue;
+            };'
+plant 'committer duty: a KeyPackage under a vouch that is not in force is fresh (fresh_vouch_not_in_force)' src/mls.rs '            if ways.get(&vi) == Some(&0) {' '            if ways.get(&vi).is_some() {'
+plant 'committer duty: a KeyPackage under a vouch of another device is fresh (fresh_vouch_other_device)' src/mls.rs '                || v.signer() != d
+' '
+'
+plant 'committer duty: the old leaf of a device that asked stays where a later vouch covers it (asked_leaf_kept)' src/mls.rs '    removes.extend(plan.tree.iter().filter(|k| adds.contains_key(*k)).cloned());
+' ''
+plant 'required row: an owner-binding is not required (rr_binding_unread)' src/key_plane.rs '        return crate::seat::owner_binding(fam) && row.named().iter().any(|n| req.knows(n));' '        return false;'
+plant 'required row: a key record is not required (rr_record_unread)' src/key_plane.rs '    row.named().iter().any(|n| req.knows(n))
+}' '    fam != "key:record" && row.named().iter().any(|n| req.knows(n))
+}'
+plant 'peer holds: what is not known requires no revocation (rr_unknown_narrows)' src/key_plane.rs '            PeerHolds::Unknown => true,' '            PeerHolds::Unknown => false,'
+plant 'closure: what the peer holds, not known, becomes a known set (closure_unknown_known)' src/key_plane.rs '            if let PeerHolds::Keys(h) = &mut req.holds {
+                h.insert(r.signer().clone());
+                h.extend(r.named().iter().cloned());
+            }' '            if matches!(req.holds, PeerHolds::Unknown) {
+                req.holds = PeerHolds::Keys(BTreeSet::new());
+            }
+            if let PeerHolds::Keys(h) = &mut req.holds {
+                h.insert(r.signer().clone());
+                h.extend(r.named().iter().cloned());
+            }'
 missing=0
 if [ -n "${PLANTS_ONLY_FILE:-}" ]; then
   while IFS= read -r nm; do

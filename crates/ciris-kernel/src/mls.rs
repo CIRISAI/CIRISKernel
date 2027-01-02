@@ -350,8 +350,8 @@ where
 // The ways a vouch is not in force for a leaf (CC 5.1, "The door of a leaf"), as bits: the door reads them in the order the text names the refusals, whichever of them hold.
 const W_ABSENT: u8 = 1; // no `valid_from` or `valid_until`, or the instant is before `valid_from`
 const W_LAPSED: u8 = 2; // its term is over
-const W_ENDED: u8 = 4; // its member is not seated, its device key is revoked or evicted, it is withdrawn, or a later vouch of the device replaces it
-const W_NOT_BY_MEMBER: u8 = 8; // it names no member, a node's key, a key the room seated as a machine, or a device that is not the member's
+const W_ENDED: u8 = 4; // its device key is revoked or evicted, it is withdrawn, or a later vouch of the device replaces it
+const W_NOT_BY_MEMBER: u8 = 8; // it names no member, its member holds no seat at the head (door 4), a node's key, a key the room seated as a machine, or a device that is not the member's
 
 // For each of `vouches` (rows of `vc`), the ways it is not in force for the members `roster` counts as, over the concluded set `c`, at `t` (none: all absent): a set of bits,
 // empty where it is live. The seat side (persons, node seats, a device's keys and revocation) is read over `c`; the vouches, their withdrawals and their ends over `vc`. They
@@ -400,7 +400,10 @@ where
             match m {
                 None => why |= W_NOT_BY_MEMBER,
                 Some(m) if nodes.contains(m) || nodes.contains(d) => why |= W_NOT_BY_MEMBER,
-                Some(m) if !persons.contains(m) => why |= W_ENDED,
+                // door 4 (derived by the Constitution's session, 2027-01-02, CIRISConstitution#338; the steward may overturn it, #328): what ends a vouch is
+                // listed and closed (its term, its withdrawal in the Commit's past, the removal or revocation of a device's key); the end of a seat in the
+                // room is not among them, so a key of a person who holds no seat at the head is a key that is not the member's
+                Some(m) if !persons.contains(m) => why |= W_NOT_BY_MEMBER,
                 Some(_) => {}
             }
             if first && why != 0 {
@@ -736,6 +739,12 @@ pub trait CommitRow: LeafVouchRow {
     /// On a KeyPackage: the `suite` it states (77 or 61517; M9, required). Default: none, so a Commit citing it does not
     /// stand.
     fn key_package_suite(&self) -> Option<u64> {
+        None
+    }
+    /// On a KeyPackage: the leaf vouch its leaf key stands under (door 5, derived by the Constitution's session, 2027-01-02, CIRISConstitution#338; the
+    /// steward may overturn it, #328): the host states it, as the kernel reads no MLS bytes. A KeyPackage is fresh only where that vouch is a vouch of the
+    /// device for the room, in force at the Commit's instant and not the one withdrawn. Default: none, so the KeyPackage is not fresh (fails closed).
+    fn key_package_vouch(&self) -> Option<&Self::Id> {
         None
     }
     /// Whether the row is an `mls:key_package`. Default: no (fails closed; an adopter presents it, as `is_commit`).
@@ -2724,11 +2733,91 @@ where
         if facts.host_asks {
             out.insert(Duty::Ask(AskWhy::Host));
         }
-        if facts.cannot_follow {
+        // the host states the causes that are no rows (lost state, a message it cannot open); the rows show the one of door 2
+        if facts.cannot_follow || line_broken(c, facts.applied, &standing) {
             out.insert(Duty::Ask(AskWhy::Line));
         }
     }
     out
+}
+
+// Door 2 (derived by the Constitution's session, 2027-01-02, CIRISConstitution#338; the steward may overturn it, #328): the rows show that a device cannot follow
+// its group's line where a Commit that stands names under `refs.further_prev` a Commit the device applied, or one with it in its chain, and under `refs.prev`
+// one the device did not apply and that does not have it in its chain (a chain is by `refs.prev` and `refs.further_prev`). The reference is
+// `mls_door.cannot_follow_line`.
+fn line_broken<R: WelcomeRow>(c: &Concluded<'_, R>, applied: &BTreeSet<R::Id>, standing: &BTreeSet<usize>) -> bool {
+    let mut ch = Desc::new(c);
+    let mut on_line: BTreeSet<usize> = BTreeSet::new();
+    for a in applied {
+        if let Some(i) = c.g.idx(a) {
+            on_line.extend(ch.of(i).iter().copied());
+        }
+    }
+    standing.iter().any(|&x| {
+        let r = c.g.row(x);
+        let Some(p) = r.commit_prev() else { return false };
+        r.is_commit()
+            && !c.g.idx(p).is_some_and(|pi| on_line.contains(&pi))
+            && r.commit_further_prev().iter().any(|f| c.g.idx(f).is_some_and(|fi| on_line.contains(&fi)))
+    })
+}
+
+/// What a device that holds a group does with a Welcome ([`welcome_over_group`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum WelcomeOver<I> {
+    /// The Welcome's Commit is a start for the device and every row it names is held: apply its group, and give up the one held.
+    Applies(I),
+    /// It is a start and names a row that is not held (the least): the device waits to apply; the Welcome is not refused.
+    Wait {
+        /// The start.
+        start: I,
+        /// The least row it names in `refs.prev` or `refs.further_prev` that is not held.
+        row: I,
+    },
+    /// It is a start the device already applied.
+    Applied(I),
+    /// It is no start for the device: it reads the group it holds as it did (a member a Welcome names without its asking).
+    Keeps,
+}
+
+/// **Whether a device that holds a group applies a Welcome** (door 1, derived by the Constitution's session, 2027-01-02, CIRISConstitution#338; the steward may
+/// overturn it, #328): a device gives up the group it holds for a Welcome's group exactly where the Welcome's Commit is a start for it, the four cases of a
+/// reader's start ([`welcome_starts`]) and no other; a member a Welcome names without its asking reads the group as it did. There is no second reading of a
+/// start: this asks [`welcome_starts`]. A Welcome that is not held, or cites no Commit held, is no start. The reference is `mls_door.welcome_over_group`.
+#[allow(clippy::too_many_arguments)]
+pub fn welcome_over_group<R, S>(
+    c: &Concluded<'_, R>,
+    law: &SeatLaw,
+    spec: &S,
+    who: &Parties<'_, R::Key, R::Id>,
+    room: &Obj<R::Id, R::Key>,
+    me: &[R::Key],
+    welcome: &R::Id,
+    applied: &BTreeSet<R::Id>,
+) -> WelcomeOver<R::Id>
+where
+    R: WelcomeRow + Dated<Instant = <R as KeyEndRow>::T>,
+    S: CutSpec<R>,
+{
+    let Some(w) = c.g.idx(welcome).filter(|i| c.cs().binary_search(i).is_ok()).map(|i| c.g.row(i)) else {
+        return WelcomeOver::Keeps;
+    };
+    let Some(ci) = w.is_welcome().then(|| w.welcome_commit()).flatten().and_then(|id| c.g.idx(id)) else {
+        return WelcomeOver::Keeps;
+    };
+    let start = c.g.row(ci).id();
+    if !welcome_starts(c, law, spec, who, room, me).contains(start) {
+        return WelcomeOver::Keeps;
+    }
+    if applied.contains(start) {
+        return WelcomeOver::Applied(start.clone());
+    }
+    let held = |id: &R::Id| c.g.idx(id).is_some_and(|i| c.cs().binary_search(&i).is_ok());
+    let r = c.g.row(ci);
+    match r.commit_prev().into_iter().chain(r.commit_further_prev()).filter(|n| !held(n)).min() {
+        Some(n) => WelcomeOver::Wait { start: start.clone(), row: n.clone() },
+        None => WelcomeOver::Applies(start.clone()),
+    }
 }
 
 // whether the applied Commit left a key of `me` out of the tree the Commit it extends held
@@ -2808,6 +2897,7 @@ where
     };
     let mut adds: BTreeMap<R::Key, BTreeSet<R::Id>> = BTreeMap::new();
     let mut cites: BTreeSet<R::Id> = BTreeSet::new();
+    let mut withdrawn: BTreeMap<R::Key, BTreeSet<usize>> = BTreeMap::new();
     for &w in c.cs() {
         let Some(vi) = c.g.row(w).vouch_withdraws().and_then(|t| c.g.idx(t)) else { continue };
         let v = c.g.row(vi);
@@ -2821,28 +2911,50 @@ where
         }
         cites.insert(c.g.row(w).id().clone());
         adds.entry(d.clone()).or_default();
-    }
-    for (d, packages) in adds.iter_mut() {
-        for &k in c.cs() {
-            let r = c.g.row(k);
-            if r.is_key_package()
-                && r.signer() == d
-                && r.key_package_suite() == Some(plan.suite)
-                && key_package_served(c, law, spec, who, room, plan.commits, r.id())
-            {
-                packages.insert(r.id().clone());
-            }
-        }
+        withdrawn.entry(d.clone()).or_default().insert(vi);
     }
     let named: Vec<R::Id> = plan.names.iter().chain(cites.iter()).cloned().collect();
-    let seen = leaves_before(c, law, spec, who, room, plan.heads, &named, &plan.t)?;
-    let removes: BTreeSet<R::Key> = plan.tree.difference(&seen).cloned().collect();
     let vs: Vec<usize> = c
         .cs()
         .iter()
         .copied()
         .filter(|&i| c.g.row(i).is_leaf_vouch() && c.g.row(i).vouch_room().as_ref() == Some(room))
         .collect();
+    // door 5 (derived by the Constitution's session, 2027-01-02, CIRISConstitution#338; the steward may overturn it, #328): a KeyPackage is fresh where it is
+    // held, served (so no Commit has spent it) and of the Commit's suite, and its leaf key stands under a vouch in force that is not the one withdrawn. There
+    // is no wait for one: a committer that holds the withdrawal and no fresh KeyPackage of the device removes the leaf only.
+    for (d, packages) in adds.iter_mut() {
+        for &k in c.cs() {
+            let r = c.g.row(k);
+            if !(r.is_key_package()
+                && r.signer() == d
+                && r.key_package_suite() == Some(plan.suite)
+                && key_package_served(c, law, spec, who, room, plan.commits, r.id()))
+            {
+                continue;
+            }
+            let Some(vi) = r.key_package_vouch().and_then(|v| c.g.idx(v)) else { continue };
+            let v = c.g.row(vi);
+            if !v.is_leaf_vouch()
+                || v.vouch_room().as_ref() != Some(room)
+                || v.signer() != d
+                || withdrawn.get(d).is_some_and(|w| w.contains(&vi))
+            {
+                continue;
+            }
+            let with_package: Vec<R::Id> = named.iter().cloned().chain(core::iter::once(r.id().clone())).collect();
+            let ways = over_draft(c, law, spec, room, plan.heads, &with_package, |sub, roster| {
+                refusals_in(sub, c, law, spec, who, roster, room, Some(plan.t), true, &vs, false)
+            })?;
+            if ways.get(&vi) == Some(&0) {
+                packages.insert(r.id().clone());
+            }
+        }
+    }
+    let seen = leaves_before(c, law, spec, who, room, plan.heads, &named, &plan.t)?;
+    // the old leaf of a device that asked is removed in the one Commit that names its withdrawal, whatever vouch it may since have
+    let mut removes: BTreeSet<R::Key> = plan.tree.difference(&seen).cloned().collect();
+    removes.extend(plan.tree.iter().filter(|k| adds.contains_key(*k)).cloned());
     let ways = over_draft(c, law, spec, room, plan.heads, &named, |sub, roster| {
         refusals_in(sub, c, law, spec, who, roster, room, Some(plan.t), true, &vs, false)
     })?;

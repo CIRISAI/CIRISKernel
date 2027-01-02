@@ -80,8 +80,9 @@ def may_hold(w, node, scope):
     if mine == "waits":
         return ("no", "mailbox_node_not_placed") if "wait_read_as_no" in MUT else ("wait", "room_consent_not_held")
     if mine != "yes": return ("no", "mailbox_node_not_placed")
-    named = chosen if "waiting_ignored" in MUT else chosen | waiting
-    if len(named) > 2 and "more_than_two_holds" not in MUT: return ("wait", "room_chose_more_than_two")
+    # M6 (derived by the Constitution's session, 2027-01-02, CIRISConstitution#338; the steward may overturn it, #328): every always-on
+    # member-owned node the room's replication consent places holds; two is what the rule asks and there is no cap
+    if "cap_of_two" in MUT and len(chosen | waiting) > 2: return ("wait", "room_chose_more_than_two")
     return ("hold", False)
 
 
@@ -124,6 +125,23 @@ def may_hand_to(w, standing, node, scope, kind, direct=False):
     return ("hand", h[1] if h[0] == "hold" else False)
 
 
+# M7 (derived by the Constitution's session, 2027-01-02, CIRISConstitution#338; the steward may overturn it, #328): the order of the
+# forwarders is the text's and not the host's: a direct link first (rank 0, the link to the recipient itself, which is no peer of the
+# list and is used before any), then a consented contact (a peer that has said yes: a contact or a room both receive), a peer of no
+# standing after them, and a serve seat only as last resort.
+RANK = {"contact": 1, "shared_room": 1, "stranger": 2, "seat": 3}
+
+
 def forwarders_for(w, peers, scope, kind, direct=False):
-    """The peers of [(node, standing)] a sender may hand an envelope to hold: {node: answer}, each as may_hand_to answers it."""
-    return {n: may_hand_to(w, s, n, scope, kind, direct) for n, s in peers}
+    """The peers of [(node, standing)] a sender may hand an envelope to hold, in the text's order: [(node, answer)], each as may_hand_to
+    answers it, by rank (RANK) and, within a rank, by node key; never by the order the peers are handed in. While a direct link stands no
+    scoped body is handed to a forwarder (each answer is `no`). MUTATIONS order_given (the host's order), order_seat_first,
+    order_contact_last, order_no_tie (ties kept in the order given)."""
+    rank = dict(RANK)
+    if "order_seat_first" in MUT: rank["seat"] = 0
+    if "order_contact_last" in MUT: rank["contact"] = rank["shared_room"] = 4
+    out = [(rank[s], n, may_hand_to(w, s, n, scope, kind, direct)) for n, s in peers]
+    if "order_given" in MUT: return [(n, a) for _, n, a in out]
+    if "order_no_tie" in MUT: out.sort(key=lambda t: t[0])
+    else: out.sort(key=lambda t: (t[0], t[1]))
+    return [(n, a) for _, n, a in out]

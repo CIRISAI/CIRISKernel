@@ -168,6 +168,8 @@ Question 1: the yes given by the node's person to the peer's (none, a person's, 
 Arrival, dialling, closing a link and what a host does with a wait. Whether a signature verifies (the door). The host's stranger bucket and the size of a hello. Which key is a person's, and which is a node's.
 
 ## 10. Questions for the Constitution, as listed
+
+Answered as built, 2027-01-02 (CIRISConstitution#338; derived from the text of `v1.0-rc26`, the steward may overturn any, #328): all 7 questions below (L1 to L7). No code changed for them.
 1. **"Does a node answer for an identity key only where the key is its own or the key's person owns the node?"**
 2. **"Is a key whose record says `node` answered for by that node alone?"**
 3. **"Is the refusal of a peer read first for the node's own person's nodes?"**

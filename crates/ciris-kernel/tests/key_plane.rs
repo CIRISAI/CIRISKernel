@@ -113,14 +113,28 @@ fn placed_of(j: &J) -> Placed<String, String> {
     }
 }
 
+fn holds_of(j: Option<&J>) -> PeerHolds<String> {
+    match j {
+        Some(h) if !h.is_null() => PeerHolds::Keys(h.str_set()),
+        _ => PeerHolds::Unknown,
+    }
+}
+
 fn req_of(j: &J) -> Required<String> {
-    Required { people: j.at("people").str_set(), keys: j.at("keys").str_set() }
+    Required { people: j.at("people").str_set(), keys: j.at("keys").str_set(), holds: holds_of(j.get("holds")) }
 }
 
 fn req_j(r: &Required<String>) -> J {
     J::Obj(BTreeMap::from([
         ("people".to_string(), strs(r.people.iter().cloned())),
         ("keys".to_string(), strs(r.keys.iter().cloned())),
+        (
+            "holds".to_string(),
+            match &r.holds {
+                PeerHolds::Unknown => J::Null,
+                PeerHolds::Keys(k) => strs(k.iter().cloned()),
+            },
+        ),
     ]))
 }
 
@@ -160,7 +174,7 @@ fn answer(f: &str, a: &[J]) -> J {
             let nodes = |p: &String| map_of(w, "nodes", p).map(|x| x.str_set()).unwrap_or_default();
             let person = PersonsOf { voice: &voice, keys: &keys };
             let s = SeatReadings { owner_of: &owner, person: &person, nodes_of: &nodes };
-            req_j(&required_identities(&node, &s))
+            req_j(&required_identities(&node, &s, holds_of(w.get("holds"))))
         }
         "required_row" => J::Bool(required_row(&trow(&a[0]), &req_of(&a[1]))),
         "moves_unasked" => {
@@ -310,7 +324,14 @@ fn the_words() {
     assert_eq!(Basis::Required.as_str(), "required");
     assert_eq!(Kind::Halt.as_str(), "halt");
     assert_eq!(LeftOut::Uncounted.as_str(), "uncounted");
-    assert!(on_key_plane("ownership:owner:node:v1") && !on_key_plane("chat:msg"));
+    assert!(on_key_plane("key:record") && on_key_plane("identity:occurrence") && on_key_plane("key:revocation"));
+    assert!(on_key_plane("identity:occurrence_revocation") && on_key_plane("key:record:v1"));
+    assert!(
+        !on_key_plane("ownership:owner:node:v1")
+            && !on_key_plane("identity:canonical_binding")
+            && !on_key_plane("chat:msg")
+    );
+    assert!(!on_key_plane("key:") && !on_key_plane("key") && !on_key_plane("key:other"));
     assert!(is_revocation("key:revocation") && !is_revocation("key:record"));
 }
 
@@ -330,7 +351,11 @@ fn every_arrival_order() {
         row("r4", "key:record", "b", &["b"]),
         row("r5", "key:record", "c", &["c"]),
     ];
-    let req = Required { people: BTreeSet::new(), keys: BTreeSet::from(["n1".to_string()]) };
+    let req = Required {
+        people: BTreeSet::new(),
+        keys: BTreeSet::from(["n1".to_string()]),
+        holds: PeerHolds::Keys(BTreeSet::new()),
+    };
     let placed = |_: &TRow| Placed::Placed(Placement::Commons, Audience::Everyone);
     let asked = |_: &String| false;
     let base = moved_closure(&rows, &placed, Peer::Other, &req, &asked);
