@@ -331,4 +331,51 @@ fn a_consent_read_for_the_signer_is_found() {
     let bad =
         "fn acts_under_in() {\n    // r.signer() in a comment\n    let k = r.signer();\n    let s = r.signer();\n}\n";
     assert_eq!(signer_reads(bad, "acts_under_in"), 2);
+
+/// Rule 4 (CIRISKernel#245): an election's answer is read over the changes the room's roster takes for every reader. Each of these functions asks `taken`, the one set;
+/// one that reads the rows it is given directly reads a change the seats set aside.
+const ELECTION_READERS: &[(&str, &str)] = &[
+    ("seat/vote/count.rs", "now"),
+    ("seat/vote/count.rs", "acceptance_view_why"),
+    ("seat/vote/count.rs", "valid_acceptance"),
+    ("seat/vote.rs", "election_id"),
+    ("seat/vote.rs", "duty_holders"),
+];
+
+/// The functions of `text` that do not ask `self.taken(` in their body.
+fn without_taken(text: &str, names: &[&str]) -> Vec<String> {
+    let mut out = Vec::new();
+    for name in names {
+        let head = format!("fn {name}");
+        let Some(at) = text.find(&head) else {
+            out.push(format!("{name}: not found"));
+            continue;
+        };
+        let body = &text[at..];
+        let end = body[1..].find("\n    pub").or_else(|| body[1..].find("\n    fn ")).map_or(body.len(), |e| e + 1);
+        if !body[..end].contains("self.taken(") {
+            out.push((*name).to_string());
+        }
+    }
+    out
+}
+
+#[test]
+fn an_elections_answer_is_read_over_the_changes_the_roster_takes() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let mut problems = Vec::new();
+    for (file, func) in ELECTION_READERS {
+        let text = std::fs::read_to_string(root.join(file)).unwrap();
+        for f in without_taken(&text, &[func]) {
+            problems.push(format!("{file}: {f} reads an election's rows and does not ask `taken`"));
+        }
+    }
+    assert!(problems.is_empty(), "{} problems:\n{}", problems.len(), problems.join("\n"));
+}
+
+/// The guard itself: a function that reads the rows it is given is found, one that asks `taken` is not.
+#[test]
+fn an_election_read_over_the_concluded_rows_is_found() {
+    let text = "    fn a(&self) {\n        let t = self.taken(p);\n    }\n    pub(super) fn b(&self) {\n        let t = p;\n    }\n";
+    assert_eq!(without_taken(text, &["a", "b"]), ["b".to_string()]);
 }

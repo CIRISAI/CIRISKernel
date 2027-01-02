@@ -3332,13 +3332,30 @@ def _pm(tag, P, f, extra=()):
 _UNTAKEN = [frozenset()]      # the rows the reader's roster does not take: S'' roster_void for every reader, the reader's void
 
 
-def taken(rows):
-    """The rows the reader's roster TAKES (the ruling on r93 and r103: every `counted`, `end` and `holds` is as the roster
-    takes it, never as concluded): rows less the roster's own S'' void (for every reader, None too), the reader's line void
-    and the seat ends behind its line. (A switch that read the rows as concluded is taken out, #220: over 1208 election readings of
-    check_election, check_election_close and check_reader_alike, every reader, no call dropped a row, and a lock read over a
-    reader's void is no world any check builds. Searched, not proved.)"""
+def _void_of(P):
+    """The changes over the rooms of P that are void by their own past, alike for every reader: S'' over the rows P (void_changes: self-forked, and built on a void
+    change unless rescued), for each room a counted act is over, as if one row had them all in its past. None of a reader's line is read: the reader's void and ends
+    are `_RVOID` and `_RENDS`, which `_alike` empties."""
+    def f():
+        out = set()
+        for obj in sorted({r["obj"] for r in P if CP.is_counted_act(r, r.get("obj"))}, key=str):
+            out |= void_changes({"id": ("roster", obj), "obj": obj, "kind": "roster"}, P)
+        return frozenset(out)
+    return _pm("voidp", P, f)
+
+
+def taken(rows, place=None):
+    """THE ONE SET of changes an election's answer is read over (CC 4.5.13, "One result on every node"): the rows the reader's roster TAKES (the ruling on r93
+    and r103: every `counted`, `end` and `holds` is as the roster takes it, never as concluded): the concluded rows less the changes void by their own past, which
+    every reader has alike (`_void_of`, S''), and less nothing of a reader's line. `election_now` (its heads, its seating rows, its id, its set, its cites),
+    `election_id`, the lock (`no_duty_holder`) and the seats' own reading of an acceptance (`acceptance_view`) all ask it; a row of an election's answer read over
+    the concluded rows directly reads a change that the seats set aside (CIRISKernel#245: a winner told to name a change the seats set aside, an acceptance
+    that counts and seats nobody, a room that reads as not locked with no holder). MUTATIONS now_over_concluded, id_over_concluded, view_over_concluded, early_over_concluded (the lock reads `seats_of(taken(P))`, whose own seats drop the same changes, so that place alone has no break that changes an answer): that
+    place reads the concluded rows. (A switch that read the rows as concluded, for every place at once, was taken out, #220.)"""
+    if ((place == "now" and "now_over_concluded" in MUT) or (place == "id" and "id_over_concluded" in MUT) or (place == "view" and "view_over_concluded" in MUT)
+            or (place == "early" and "early_over_concluded" in MUT)): return list(rows)
     out = _UNTAKEN[-1] | _RVOID[-1] | _RENDS[-1]
+    if "taken_void_unread" not in MUT: out = out | _void_of(rows)
     return [q for q in rows if q["id"] not in out]
 
 
@@ -3404,6 +3421,7 @@ def election_id(P, past, obj):
     """The id of room obj's election read in the causal past P of the row that names it: ("election", obj, tips), the tips
     the latest seating rows (those in no other seating row's causal past) in order of id, () where the room was never
     seated (the roster's genesis). None where P holds no community obj. MUTATION id_all_rows: every row moves it."""
+    P = taken(P, "id")
     def f():
         by = {q["id"]: q for q in P}
         if kind_of(by, obj) != "community": return None
@@ -3499,7 +3517,7 @@ def no_duty_holder(P, obj, by=None):
         # a sharper sufficient condition, with no seats built: a duty holder of the founding, no agent, whose seat no row of the past can have
         # ended, still holds, whoever else has left (MUTATION shortcut_off: the full reading only, to compare the two on every world)
         if "shortcut_off" not in MUT and _holder_untouched(P, g, ag): return False
-        Q = seats_of(taken(P))
+        Q = seats_of(taken(P, "lock"))
         hold = Q.holders("duty", obj) - Q.holders(AGENT, obj)
         if "laydown_by_removed_vacates" in MUT and any(q["kind"] == "withdraw" and q.get("scope") for q in P): hold = set()   # MUTATION: any lay-down, a removed key's too, empties the room
         if "agent_holder_counted" not in MUT: hold = hold - Q.placed("duty", obj, "agent")   # MUTATION: a duty seat that is an agent's place holds the duty
@@ -3821,6 +3839,7 @@ def acceptance_view(a, P, past):
     The rules (ELECTION.md R*): its id read in its own past; the room locked there; no standing acceptance of its election
     in that past; its set exactly the ballots, withdrawals, declines and resignations of the election in that past; the
     electorate the persons of the roster at its head less the resigned; the floor min(2, electorate)."""
+    P = taken(P, "view")            # the acceptance's own past, less the changes void by it (`taken`)
     def f():
         by = {q["id"]: q for q in P}
         obj, E = a.get("obj"), a.get("of")
@@ -3931,7 +3950,7 @@ def _valid_acceptance(a, rows, past):
     if early and "early_reader_unread" not in MUT:
         # the electorate for the early close is also read from the newest heads among the rows the reader holds: a person of
         # that roster the acceptance's head leaves out must have a counted ballot in its set too (else its landing is needed)
-        rn = _np(rows)
+        rn = _np(taken(rows, "early"))            # the changes the room's roster takes (`taken`), as the answer reads them
         chg = [q for q in rn if change(q, obj, by)]
         hs = tuple(sorted(q["id"] for q in chg if not any(past(q["id"], x["id"]) for x in chg if x is not q))) or (obj,)
         mem = members_at(rn, past, obj, hs, "member") - members_at(rn, past, obj, hs, AGENT)
@@ -4012,7 +4031,7 @@ def election_now(S, obj):
     It is read alike for every reader (CC 4.5.13 "One result on every node"). MUTATIONS now_ends_unnamed, now_accepts_unnamed, now_ends_in_set,
     now_passed_unread, now_passed_unnamed, now_floor_unread."""
     with _alike():
-        P = list(S.Cs)
+        P = taken(list(S.Cs), "now")            # the changes the room's roster takes for every reader (`taken`): the one set
         by = {q["id"]: q for q in P}
         past = lambda a, b: a in S.anc.get(b, ())
         if kind_of(by, obj) != "community": return "none", "no_community"

@@ -3974,6 +3974,14 @@ plant "deputy: the consent of an agent's deputy act is asked of its seat (deputy
 plant "deputy: a public room's deputy key need not be announced (deputy_announced_unread)" src/seat.rs '    if deputy_key_announced(spec, &|i: &R::Id| p.get(i), obj, r.signer()).is_err() {' '    if false && deputy_key_announced(spec, &|i: &R::Id| p.get(i), obj, r.signer()).is_err() {'
 plant "public rooms: a seated asker is refused for a row the node does not hold (seated_told_refused)" src/public_rooms.rs '        return if node_serves && asker.seated { Read::NotHeld } else { stranger() };' '        return stranger();'
 plant "public rooms: any asker is told a member's node holds no such row (unseated_told_not_held)" src/public_rooms.rs '        return if node_serves && asker.seated { Read::NotHeld } else { stranger() };' '        return if node_serves { Read::NotHeld } else { stranger() };'
+# CIRISKernel#245: what an election's answer is read over is the changes the room's roster takes for every reader (`Ctx::taken`): the concluded rows less the changes void by their own past
+plant "election: the answer is read over the concluded rows, the void by their own past among them (taken_void_unread)" src/seat/vote.rs '        p.iter().copied().filter(|&q| !self.untaken.contains(self.row(q).id()) && !void.contains(&q)).collect()' '        p.iter().copied().filter(|&q| !self.untaken.contains(self.row(q).id())).collect()'
+plant "election: the heads, the set and the electorate of the answer are read over the concluded rows (now_over_concluded)" src/seat/vote/count.rs '        let taken = self.taken(p);
+        let p = taken.as_slice();
+        let Some(gi) = self.community(p, obj) else { return Err(NoElection::NoCommunity) };' '        let taken = p.to_vec();
+        let p = taken.as_slice();
+        let Some(gi) = self.community(p, obj) else { return Err(NoElection::NoCommunity) };'
+plant "election: the early close reads the concluded rows for the electorate (early_over_concluded)" src/seat/vote/count.rs '                self.taken(rows).into_iter().filter(|&q| !is_election(self.law, self.row(q))).collect();' '                rows.iter().copied().filter(|&q| !is_election(self.law, self.row(q))).collect();'
 plant "deputy: a withdrawn edge counts (deputy_withdrawal_unread)" src/seat.rs '        if acts_for_in(p, law, spec, w.signer(), w.id(), obj, &ends, false, cache) {' '        if false && acts_for_in(p, law, spec, w.signer(), w.id(), obj, &ends, false, cache) {'
 plant "deputy: the seat need not be live at the head (deputy_seat_live_unread)" src/seat.rs '    if !acts_for_in(p, law, spec, top.signer(), r.id(), obj, &holds, false, cache) {' '    if false && !acts_for_in(p, law, spec, top.signer(), r.id(), obj, &holds, false, cache) {'
 # a guardian's step-down (issue 229; models/causal_kernel/check_stepdown.py): the owner's seat is read by the one owner reading and its re-binding rule
