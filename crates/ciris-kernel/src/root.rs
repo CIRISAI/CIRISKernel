@@ -730,7 +730,7 @@ where
     /// `b`, or a grant that names `b` and is counted over the holders of the bundles it names, each of them counted, with receipts
     /// held from n - t + 1 of the n members at `b` ([`Root::settled`]). The reference is `root.Root.settled_over`.
     fn settled_over(&self, b: &B) -> bool {
-        if matches!(self.counted_memo.borrow().get(b.id()), Some(Err("cycle"))) {
+        if matches!(self.counted_memo.borrow().get(b.id()), Some(Err(Why::Cycle))) {
             return false; // `b` is being counted right now: an act over it cannot be asked yet
         }
         let built = self.order.iter().filter_map(|i| self.b(i)).any(|c| {
@@ -738,14 +738,14 @@ where
                 return false;
             }
             // one being counted right now is no act yet (its answer would be asked of itself)
-            let mid = matches!(self.counted_memo.borrow().get(c.id()), Some(Err("cycle")));
-            !mid && self.counted(c.id()).is_ok()
+            let mid = matches!(self.counted_memo.borrow().get(c.id()), Some(Err(Why::Cycle)));
+            !mid && self.counted_why(c.id()).is_ok()
                 && self.settled(c.id(), &c.statements().iter().map(|(k, _)| k.clone()).collect::<BTreeSet<_>>(), b)
         });
         built
             || self.grants.values().any(|g| {
                 g.bundles().contains(b.id())
-                    && g.bundles().iter().all(|n| self.counted(n).is_ok())
+                    && g.bundles().iter().all(|n| self.counted_why(n).is_ok())
                     && self.counted_over(g.signers(), g.bundles())
                     && self.settled(g.id(), &g.signers().iter().cloned().collect(), b)
             })
