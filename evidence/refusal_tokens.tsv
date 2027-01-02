@@ -15,7 +15,7 @@ acceptance_by_grantee	concludes_nothing	3.1.2.1	kernel	manifest::Token::Acceptan
 acceptance_not_by_owner	concludes_nothing	3.1.2.1	kernel	manifest::Token::AcceptanceNotByOwner; manifest::OwnerOf::NotByOwner; standing::Nobody::AcceptanceNotByOwner	causal_kernel/manifest.py:116:grant_end; causal_kernel/manifest.py:485:grant_lines; causal_kernel/check_conferral_two.py:241:owner_of_acceptance	
 acceptance_other_binding	concludes_nothing	3.1.2.1	kernel	manifest::Token::AcceptanceOtherBinding; manifest::OwnerOf::OtherBinding; standing::Nobody::AcceptanceOtherBinding	causal_kernel/manifest.py:88; causal_kernel/manifest.py:115:grant_end; causal_kernel/manifest.py:496:grant_lines	
 acceptance_other_grant	concludes_nothing	3.1.2.1	kernel	manifest::Token::AcceptanceOtherGrant		
-acceptance_other_grantee	concludes_nothing	3.1.2.1	kernel	manifest::Token::AcceptanceOtherGrantee; seat::RootReadingWhy::AcceptanceOtherGrantee	causal_kernel/manifest.py:483:grant_lines; causal_kernel/seat.py:1180:root_seat_reason; causal_kernel/check_manifest.py:290:f	
+acceptance_other_grantee	concludes_nothing	3.1.2.1	kernel	manifest::Token::AcceptanceOtherGrantee; seat::RootReadingWhy::AcceptanceOtherGrantee	causal_kernel/manifest.py:483:grant_lines; causal_kernel/seat.py:1208:root_seat_reason; causal_kernel/check_manifest.py:290:f	
 acceptance_other_scope	concludes_nothing	3.1.2.1	kernel	manifest::Token::AcceptanceOtherScope	causal_kernel/manifest.py:487:grant_lines; causal_kernel/check_manifest.py:297:f; causal_kernel/check_manifest_rows.py:164:put	
 acceptance_withdrawn	concludes_nothing	3.1.2.1	kernel	manifest::Token::AcceptanceWithdrawn	causal_kernel/manifest.py:490:grant_lines; causal_kernel/check_manifest.py:311:f; causal_kernel/check_manifest.py:1018:oracle	
 accord_invocation_replayed	concludes_nothing	4.2.1.1	kernel	untyped accord_halt::Halts::record		
@@ -124,13 +124,13 @@ custody_unattested	detail	2.6.1.11	text-only			a detail of another refusal that 
 deferral_response_unlicensed	concludes_nothing	3.1.9.3	kernel	missing		the crate folds it into identity_amendment_unauthorized (amendment::Why::Unauthorized); the response row's own reason is not served
 deferral_response_unseated	concludes_nothing	3.1.9.3	kernel	missing		the crate folds it into identity_amendment_unauthorized (amendment::Why::Unauthorized); the response row's own reason is not served
 delegation_term_required	refusal	2.4.1	kernel	missing		
-deputy_depth_exceeded	concludes_nothing	4.5.5	kernel	untyped seat::deputy_act_counts	causal_kernel/seat.py:2672:deputy_chain	
-deputy_sub_delegation_not_granted	concludes_nothing	4.5.5	kernel	untyped seat::deputy_act_counts	causal_kernel/seat.py:2710:deputy_act_reason	
-deputy_under_not_held	concludes_nothing	4.5.4	kernel	untyped seat::deputy_act_counts	causal_kernel/seat.py:2723:deputy_act_reason	
+deputy_depth_exceeded	concludes_nothing	4.5.5	kernel	untyped seat::deputy_act_counts	causal_kernel/seat.py:2700:deputy_chain	
+deputy_sub_delegation_not_granted	concludes_nothing	4.5.5	kernel	untyped seat::deputy_act_counts	causal_kernel/seat.py:2738:deputy_act_reason	
+deputy_under_not_held	concludes_nothing	4.5.4	kernel	untyped seat::deputy_act_counts	causal_kernel/seat.py:2751:deputy_act_reason	
 dial_hint_malformed	refusal	2.6.1.11	transport			Verify's, not the kernel's: The body of a hint of a known type is bytes of the row, not a rule over signed rows. The kernel is told the row is Invalid.
 duty_acceptance_adult_unstated	concludes_nothing	4.5.4	kernel	missing		
 duty_conferral_counted_required	concludes_nothing	4.5.4	kernel	missing		
-duty_holders_after_founding	refusal	4.5.4	kernel	seat::FoundingRefusal::DutyHoldersAfterFounding#token	causal_kernel/seat.py:2006:lists_holders; causal_kernel/seat.py:2065:founding_refusal; causal_kernel/check_duty_seats.py:485:ELECT	
+duty_holders_after_founding	refusal	4.5.4	kernel	seat::FoundingRefusal::DutyHoldersAfterFounding#token	causal_kernel/seat.py:2034:lists_holders; causal_kernel/seat.py:2093:founding_refusal; causal_kernel/check_duty_seats.py:485:ELECT	
 duty_holders_on_family	refusal	4.5.4	kernel	untyped seat::protocol_part		
 edition2_payload_invalid	refusal	2.6.1.4	kernel	audience::Refusal::PayloadInvalid; blob::BytesRefusal::Edition2PayloadInvalid; manifest::Token::PayloadInvalid	causal_kernel/audience.py:234:placed_room; causal_kernel/audience.py:424:place; causal_kernel/blob.py:572:is_small	
 effect_untrusted_unacknowledged	hold	2.7.11	kernel	missing		
@@ -179,11 +179,11 @@ file_manifest_unknown_member	refusal	3.1.2.1	storage			the kernel decodes nothin
 file_manifest_unsorted	refusal	3.1.2.1	storage		causal_kernel/check_manifest.py:394:f; causal_kernel/check_manifest_rows.py:286:case	the kernel decodes nothing and hashes nothing: the host reads the blob bytes and hands in the codec's token, which manifest::Token::Codec passes through into the refusal of the row (manifest::stands, manifest::stands_held); the kernel has no function that decides the fault itself; the text gives no order between the lines of this table
 file_manifest_wrong_format	refusal	3.1.2.1	storage		causal_kernel/check_manifest.py:31; causal_kernel/check_manifest.py:768:i_codec	the kernel decodes nothing and hashes nothing: the host reads the blob bytes and hands in the codec's token, which manifest::Token::Codec passes through into the refusal of the row (manifest::stands, manifest::stands_held); the kernel has no function that decides the fault itself; the text gives no order between the lines of this table
 fold_source_count_exceeded	refusal	6.1.2.3	storage			
-founding_duty_holder_agent_owner_unsigned	concludes_nothing	4.5.4	kernel	seat::EntryDropped::AgentOwnerUnsigned#token	causal_kernel/seat.py:2007:lists_holders; causal_kernel/seat.py:2042:founding_entries	
-founding_duty_holder_node	concludes_nothing	4.5.4	kernel	seat::EntryDropped::Node#token	causal_kernel/seat.py:2007:lists_holders; causal_kernel/seat.py:2040:founding_entries	
-founding_duty_holder_not_signer	refusal	4.5.4	kernel	seat::FoundingRefusal::DutyHolderNotSigner#token	causal_kernel/seat.py:2005:lists_holders; causal_kernel/seat.py:2080:founding_refusal; causal_kernel/check_duty_seats.py:484:ELECT	
-founding_duty_holders_unnamed	refusal	4.5.4	kernel	seat::FoundingRefusal::DutyHoldersUnnamed#token	causal_kernel/seat.py:2005:lists_holders; causal_kernel/seat.py:2075:founding_refusal; causal_kernel/check_duty_seats.py:484:ELECT	
-founding_duty_unheld	refusal	4.5.4	kernel	seat::FoundingRefusal::DutyUnheld#token	causal_kernel/seat.py:2005:lists_holders; causal_kernel/seat.py:2083:founding_refusal; causal_kernel/check_duty_seats.py:484:ELECT	
+founding_duty_holder_agent_owner_unsigned	concludes_nothing	4.5.4	kernel	seat::EntryDropped::AgentOwnerUnsigned#token	causal_kernel/seat.py:2035:lists_holders; causal_kernel/seat.py:2070:founding_entries	
+founding_duty_holder_node	concludes_nothing	4.5.4	kernel	seat::EntryDropped::Node#token	causal_kernel/seat.py:2035:lists_holders; causal_kernel/seat.py:2068:founding_entries	
+founding_duty_holder_not_signer	refusal	4.5.4	kernel	seat::FoundingRefusal::DutyHolderNotSigner#token	causal_kernel/seat.py:2033:lists_holders; causal_kernel/seat.py:2108:founding_refusal; causal_kernel/check_duty_seats.py:484:ELECT	
+founding_duty_holders_unnamed	refusal	4.5.4	kernel	seat::FoundingRefusal::DutyHoldersUnnamed#token	causal_kernel/seat.py:2033:lists_holders; causal_kernel/seat.py:2103:founding_refusal; causal_kernel/check_duty_seats.py:484:ELECT	
+founding_duty_unheld	refusal	4.5.4	kernel	seat::FoundingRefusal::DutyUnheld#token	causal_kernel/seat.py:2033:lists_holders; causal_kernel/seat.py:2111:founding_refusal; causal_kernel/check_duty_seats.py:484:ELECT	
 further_prev_not_newest	detail	2.6.1.11	kernel	root::Why::FurtherPrevNotNewest	trust_root/root.py:123:_same_prev; trust_root/root.py:499:inconsistency; trust_root/check_root.py:344:nxt	
 genesis_bundle_count_unmet	hold	2.6.1.11	kernel	root::Why::GenesisBundleCountUnmet	trust_root/root.py:128:_same_prev; trust_root/root.py:745:_counted; trust_root/root.py:1548:descend_status	
 genesis_bundle_malformed	refusal	2.6.1.11	kernel	root::Why::GenesisBundleMalformed	trust_root/root.py:122:_same_prev; trust_root/check_root.py:187:nxt; trust_root/check_root.py:1182:SETTLE_REORDERED	
@@ -251,7 +251,7 @@ key_record_bad_attestation_evidence	refusal	4.2.2.1	kernel	missing
 key_record_bad_pq_custody	refusal	4.2.2.1	kernel	missing		
 key_record_out_of_window	refusal	2.4.1.1	kernel	key_end::WellFormedWhy::OutOfWindow	causal_kernel/key_end.py:87:WF_WHY; causal_kernel/check_token_reasons.py:29:rec	
 key_revocation_no_standing	concludes_nothing	2.4.1.1	kernel	untyped signers::may_sign		signers::Answer is typed now, but its NotTheSigner serves `not_the_signer` for every family; the text's word is for the revocation family only (CC 2.4.1.1)
-kid_not_of_iss	refusal	2.6.1.7	kernel	seat::StatementVoice::KidNotOfIss	causal_kernel/seat.py:6610:statement_voice; causal_kernel/check_key_person.py:1810:author_answer; causal_kernel/check_key_person.py:2478:_ra_cases	
+kid_not_of_iss	refusal	2.6.1.7	kernel	seat::StatementVoice::KidNotOfIss	causal_kernel/seat.py:6639:statement_voice; causal_kernel/check_key_person.py:1810:author_answer; causal_kernel/check_key_person.py:2478:_ra_cases	
 leaf_vouch_absent	refusal	5.1	kernel	mls::VouchRefusal::Absent	causal_kernel/mls_door.py:59	
 leaf_vouch_ended	refusal	5.1	kernel	mls::VouchRefusal::Ended	causal_kernel/mls_door.py:59	
 leaf_vouch_not_by_member	refusal	5.1	kernel	mls::VouchRefusal::NotByMember	causal_kernel/mls_door.py:60	
@@ -270,18 +270,18 @@ lifts_on_own_end	refusal	2.4.1.1	kernel	untyped seat::removal_in_force
 lineage_head_lags_roster	report	3.2	kernel	missing		
 link_required	refusal	5.3.3.10	transport			
 machine_key_under_person	detail	2.6.1.7	text-only			a detail of another refusal that no code of the crate gives
-membership_acceptance_mismatch	concludes_nothing	3.1.3.2	kernel	seat::Refusal::AcceptanceMismatch#token	causal_kernel/arrival.py:36:membership; causal_kernel/seat.py:8080:family_lone_reason; causal_kernel/seat.py:10024:admission	
-membership_acceptance_unannounced	concludes_nothing	4.4.3.6	kernel	public_rooms::Acceptance::Unannounced	causal_kernel/seat.py:9992:taken_back	
-membership_acceptance_unresolved	hold	3.1.3.2	kernel	seat::Refusal::AcceptanceUnresolved#token	causal_kernel/seat.py:10049:admission; causal_kernel/seat.py:10059:widening_enabled; causal_kernel/seat.py:10099:proposal_state	
-membership_acceptance_withdrawn	concludes_nothing	3.1.3.2	kernel	seat::Refusal::AcceptanceWithdrawn#token	causal_kernel/seat.py:8072:family_lone_reason; causal_kernel/seat.py:10035:admission; causal_kernel/check_family_lone_admit.py:172:case	
+membership_acceptance_mismatch	concludes_nothing	3.1.3.2	kernel	seat::Refusal::AcceptanceMismatch#token	causal_kernel/arrival.py:36:membership; causal_kernel/seat.py:8190:family_lone_reason; causal_kernel/seat.py:10134:admission	
+membership_acceptance_unannounced	concludes_nothing	4.4.3.6	kernel	public_rooms::Acceptance::Unannounced	causal_kernel/seat.py:10102:taken_back	
+membership_acceptance_unresolved	hold	3.1.3.2	kernel	seat::Refusal::AcceptanceUnresolved#token	causal_kernel/seat.py:10159:admission; causal_kernel/seat.py:10169:widening_enabled; causal_kernel/seat.py:10209:proposal_state	
+membership_acceptance_withdrawn	concludes_nothing	3.1.3.2	kernel	seat::Refusal::AcceptanceWithdrawn#token	causal_kernel/seat.py:8182:family_lone_reason; causal_kernel/seat.py:10145:admission; causal_kernel/check_family_lone_admit.py:172:case	
 membership_binding_ack_unresolved	hold	4.5.5	kernel	missing		
-membership_declined	concludes_nothing	3.1.3.2	kernel	seat::Refusal::Declined#token	causal_kernel/arrival.py:38:membership; causal_kernel/seat.py:8071:family_lone_reason; causal_kernel/seat.py:10035:admission	
+membership_declined	concludes_nothing	3.1.3.2	kernel	seat::Refusal::Declined#token	causal_kernel/arrival.py:38:membership; causal_kernel/seat.py:8181:family_lone_reason; causal_kernel/seat.py:10145:admission	
 membership_founding_member_unsigned	concludes_nothing	4.5.4	kernel	untyped seat::lone_founding		
 membership_not_a_community	refusal	3.1.3.2	kernel	public_rooms::DeclarationRefusal::NotACommunity	causal_kernel/public_rooms.py:55	
-membership_private_refused	refusal	3.1.3.2	kernel	public_rooms::DeclarationRefusal::PrivateRefused; seat::FoundingRefusal::MembershipPrivateRefused#token	causal_kernel/public_rooms.py:54; causal_kernel/seat.py:2087:founding_refusal; causal_kernel/check_public_door.py:144:legacy	
-membership_proposal_expired	concludes_nothing	3.1.3.2	kernel	seat::Refusal::ProposalExpired#token	causal_kernel/seat.py:8073:family_lone_reason; causal_kernel/seat.py:10037:admission; causal_kernel/check_family_lone_admit.py:177:case	
-membership_proposal_unresolved	hold	3.1.3.2	kernel	seat::Refusal::ProposalUnresolved#token	causal_kernel/seat.py:10026:admission; causal_kernel/check_public_door.py:238:problems	
-membership_reply_conflict	concludes_nothing	3.1.3.2	kernel	seat::Refusal::ReplyConflict#token	causal_kernel/arrival.py:32:membership; causal_kernel/seat.py:10036:admission; causal_kernel/check_family_lone_admit.py:169:case	
+membership_private_refused	refusal	3.1.3.2	kernel	public_rooms::DeclarationRefusal::PrivateRefused; seat::FoundingRefusal::MembershipPrivateRefused#token	causal_kernel/public_rooms.py:54; causal_kernel/seat.py:2115:founding_refusal; causal_kernel/check_public_door.py:144:legacy	
+membership_proposal_expired	concludes_nothing	3.1.3.2	kernel	seat::Refusal::ProposalExpired#token	causal_kernel/seat.py:8183:family_lone_reason; causal_kernel/seat.py:10147:admission; causal_kernel/check_family_lone_admit.py:177:case	
+membership_proposal_unresolved	hold	3.1.3.2	kernel	seat::Refusal::ProposalUnresolved#token	causal_kernel/seat.py:10136:admission; causal_kernel/check_public_door.py:238:problems	
+membership_reply_conflict	concludes_nothing	3.1.3.2	kernel	seat::Refusal::ReplyConflict#token	causal_kernel/arrival.py:32:membership; causal_kernel/seat.py:10146:admission; causal_kernel/check_family_lone_admit.py:169:case	
 membership_room_key_ended	concludes_nothing	3.1.3.2	kernel	untyped seat::room_key_ended		
 membership_supersede_cannot_add	concludes_nothing	3.1.3.2	kernel	missing		
 missing_encryption_pubkeys	detail	3.4.4	text-only			a detail of another refusal that no code of the crate gives
@@ -292,7 +292,7 @@ namespace_family_unregistered	refusal	3.1.7	kernel	missing
 namespace_private_use_not_federatable	refusal	3.1.7	kernel	missing		
 namespace_vocab_value_unregistered	refusal	3.1.7	transport			Verify's, not the kernel's: The closed set is read from the registry row, not from a signed row; the crate pins only the family tables (plus a few closed words such as RoomProtocol).
 no_file_row	refusal	3.1.3.3	kernel	blob::Refusal::NoFileRow	causal_kernel/blob.py:353:may_offer; causal_kernel/check_blob.py:116:inst	
-no_row	detail	2.7.11	text-only		causal_kernel/seat.py:10555:law_from_tables	a detail of another refusal that no code of the crate gives
+no_row	detail	2.7.11	text-only		causal_kernel/seat.py:10665:law_from_tables	a detail of another refusal that no code of the crate gives
 not_implemented	detail	2.6.1.13	kernel	suites::Why::NotImplemented#name	trust_root/root.py:174:suite_door; trust_root/check_root_suites.py:130:sets	
 not_in_force	detail	2.6.1.13	kernel	suites::Why::NotInForce#name	trust_root/root.py:174:suite_door; trust_root/check_root_suites.py:132:sets	
 novel_context	hard_case	3.1.9.4	text-only			a hard case: a record kind the substrate emits, not a refusal
