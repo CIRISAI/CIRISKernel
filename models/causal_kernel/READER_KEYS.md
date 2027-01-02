@@ -30,6 +30,22 @@ Before this page the readings of a list took a reader's line where a host gave o
 - A set that never held the removal: every reader reads the answer of today.
 - A later change that names all of today's heads, carried by two keys, brings the list to one head: every reader reads it alike.
 
-## Asked (for the Constitution; nothing is built for counts)
+## Counts (the Constitution's answer of 2027-01-02, CIRISConstitution#338 on CIRISKernel#232)
 
-By whose acknowledgements does a COUNT of a room read a key's person? It is one answer for every reader of the room, and the text does not say (CIRISPersist#1427). Two readers of one room count differently in the smallest case: a list S is founded by `p1`, which adds `p1b` (change `a1b`) and `p1c` (change `a1c`), and the two devices remove `p1` (`evg`, carried by `p1b` and `p1c`); `p1`, off the list, adds `pz` alone at the founding head (`az`). A room counts a vote of `pz`: by the reading of the reader that signed `evg`, `pz` is no key of the person and the vote is nobody's; by the reading of a reader that never held `evg`, `pz` is the person's and the person has a second voice (or the one voice, counted once). "Whose acknowledgements read a key's person in a count of a room, the reader's, the room's, or the count's own signer's?"
+The question was by whose acknowledgements a COUNT reads a key's person. The answer, in its words: "By the ballot's own past, as released." "A counted row reads the key's place on the list in its own past" (CC 4.5.4); "A vote is read in the past of the row it is on. It counts unless that row has the eviction in its past, so an eviction never changes a count made without it" (CC 2.6.1.7). And the row's signer "has acknowledged the changes in the ballot's past ('Any row a member signs over the group acknowledges the counted changes in that row's past', CC 2.7.8), so the list is read there as a reader that kept the removal reads it". A reader's line stays that reader's own in a count too ("That voiding is the reader's own and binds nobody else", CC 2.7.8; "A reader's own acknowledged head closes older heads for that reader only", CC 2.7.9), so two nodes can differ on a count that such a ballot decides, as they differ on every row its signer signs. For a reader that kept nothing it is the first reading.
+
+What is built (`seat.ballot_void`, `seat.rep_of`; the crate's `seat::ballot_void`, `Persons::of_row`, `Persons::vote`):
+
+1. **A count reads each voice in its own row's past, with that row's own acknowledgement.** For each eviction of a self roster in a row's past, the changes void for any key that signed it (`reader_void` over that past) are void in that past, and all of those together. A past that holds no eviction voids nothing, so an eviction never changes a count made without it. With no reader stated this is the whole answer, and it is the answer of every reader that kept nothing of the list.
+2. **For the reader asking, the reader's own line on top** (`reader_state`, the rows concluded again for the reader; the crate's `for_reader`). A count that stands for one reader and not for another is the rule of CC 2.7.9, as it is for every row.
+3. **An election reads no reader** (CC 4.5.13, "One result on every node"): the election's count is asked inside `_alike`, so its ballots are read by (1) alone. A count of keys (a self roster's, a weighted record's) reads no person.
+4. **One function.** The ballot's acknowledgement is asked in one place of the model (`rep_of`) and in the crate where a voice is read in the past of its row: `Persons::of_row` (a counted row), `Persons::vote` (a ballot, a decline, an objection), the lift's count, and the window's two readings. `check_one_reading.py` and `tests/one_reading.rs` name them.
+
+The scene (`check_reader_keys.py`): p1's first device taken off by the two others (`evg`), and another key, pz, added alone by it at the early head (`az`), then pz votes.
+
+- The voice's row has the removal and pz's addition in its past: pz is nobody's, for every reader.
+- Its past has pz's addition and not the removal: pz is the person's; for a reader that kept the removal (it signed it) pz is nobody's. The two nodes differ, as the answer says.
+- pz taken off by the two keys left (`ev2`), and a row after that: pz is nobody's for every reader, the reader whose own line is pz's addition too (its rows are concluded again, and the removal of pz is a change it cannot set aside).
+- The same in an election (ballots) and in a window (an objection): by (1) alone.
+
+"This half is the least settled by the text: on the rows alone pz's addition stands" (the Constitution's words on the first case), so the reading taken is the safer one. The way to one answer for every reader is the list's own: "A change whose count one key met there at once stands, and a key it added is evicted like any other" (CC 2.6.1.7).

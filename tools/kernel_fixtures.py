@@ -1011,6 +1011,10 @@ def seat_cases():
     # roster, the lift's author's device, a window over a self roster
     for _name, rows, _rid, _want, rule in KPC.R74_CASES:
         record(EW.opened(rows), A.WIN if rule is not KPC.RULE else A.SEAT)
+    # a count reads a voice in its own row's past, and for a reader (READER_KEYS.md, Counts): pz's admission, election and window
+    import check_reader_keys as RKS
+    for rows, rule, readers in RKS.scenes():
+        record(rows, A.SEAT if rule == "seat" else A.WIN, readers=readers)
     # the review r78k's rows: the fold's lift and the count's receipt by person (seat.count_persons), the roster pinned
     for _name, rows, _want in KPC.R78K_CASES:
         record(EW.opened(rows), A.WIN)

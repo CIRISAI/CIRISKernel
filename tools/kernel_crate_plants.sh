@@ -5006,6 +5006,35 @@ if [ -n "${PLANTS_ONLY_FILE:-}" ]; then
     grep -Fxq -- "$nm" "$names" || { echo "named but not in the script: $nm"; missing=1; }
   done < "$only"
 fi
+# a count reads each voice in its own row's past, with that row's own acknowledgement of a removal in it (READER_KEYS.md, Counts; CIRISConstitution#338 on CIRISKernel#232; check_reader_keys.py's plants): caught by tests/key_person.rs (a_count_reads_a_voice_in_its_own_past_and_for_a_reader) and the scenes of seat.json
+plant "ballot ack: a counted row reads the list as the rows alone give it (ballot_ack_unread)" src/seat.rs '        let void = ballot_void(near, law, spec);
+        let read' '        let void = BTreeSet::<R::Id>::new();
+        let read'
+plant "ballot ack: a vote on a row of its own reads the list as the rows alone give it (ballot_ack_unread)" src/seat.rs '            let void = ballot_void(near, law, spec);
+            if !void.is_empty() {' '            let void = BTreeSet::<R::Id>::new();
+            if !void.is_empty() {'
+plant "ballot ack: the lift's count reads the list as the rows alone give it (ballot_ack_unread)" src/seat.rs '        let void = ballot_void(&rows, law, spec);' '        let void = BTreeSet::<R::Id>::new();'
+plant "ballot ack: a window's voice on its row reads the list as the rows alone give it (ballot_ack_unread)" src/window.rs '    let void = seat::ballot_void(&near, law, spec);' '    let void = BTreeSet::<R::Id>::new();'
+plant "ballot ack: a window's bases read the list as the rows alone give it (ballot_ack_unread)" src/window.rs '        key.extend(seat::ballot_void(&own_past, x.law, x.spec));' '        let _ = &own_past;'
+plant "ballot ack: no signer of a removal is read (ballot_ack_unread)" src/seat.rs '        for w in signers(*e) {
+            out.extend(reader_void(&sub, law, spec, &w));' '        for w in signers(*e).into_iter().filter(|_| false) {
+            out.extend(reader_void(&sub, law, spec, &w));'
+plant "ballot ack: only an eviction that has a key signing it alone is read (ballot_ack_unread)" src/seat.rs '            q.seat_kind() == SeatKind::Unseat && q.policy().is_some_and(|w| w.as_ref() == "self_roster_evict")
+        })
+        .collect();
+    if ends.is_empty() {' '            q.seat_kind() == SeatKind::Unseat && q.policy().is_some_and(|w| w.as_ref() == "self_roster_evict") && signers(*q).len() == 1
+        })
+        .collect();
+    if ends.is_empty() {'
+plant "ballot ack: a count is read for no reader (reader_exclusion_unread)" src/seat.rs '    let rv: BTreeSet<R::Id> = match own {
+        Some(own) => reader_void(c, law, spec, own),
+        None => BTreeSet::new(),
+    };
+    let pairs = held_pairs(c);' '    let rv: BTreeSet<R::Id> = match own {
+        Some(_) => BTreeSet::new(),
+        None => BTreeSet::new(),
+    };
+    let pairs = held_pairs(c);'
 # The copy with no break passes the whole suite, or a catch by the whole suite means nothing. Asked once, after every break is taken out again, and
 # only where a break fell through to the whole suite; PLANTS_TREE_TESTED says the TREE was tested, never that the copy is whole.
 if [ "$whole" -gt 0 ]; then

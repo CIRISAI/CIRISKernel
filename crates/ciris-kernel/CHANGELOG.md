@@ -17,6 +17,8 @@ What changes to compile:
 | `owed::Facts` | three fields: `nodes`, `contacts`, `bindings_held`; `owed::Owed` a part `bindings` |
 | `mls::CommitRow::key_package_vouch` | a new method; the default states none, so a KeyPackage with none is not fresh |
 
+The Constitution's answer of 2027-01-02 on how a COUNT reads a person's keys (CIRISConstitution#338 on CIRISKernel#232; `READER_KEYS.md`, Counts). Nothing changes to compile. A count reads each voice in its own row's past, and that row's own acknowledgement of a removal in that past voids what a reader that kept the removal voids (`seat::ballot_void`: a change beside a removal, such as a key its removed key added alone at an early head, is void in that past): a ballot, an objection, an answer of a window, a counted admission and the lift's count read it, each through the one place that reads a voice in the past of its row. A past with no removal in it reads as it did. For a reader that kept the removal (`for_reader`) a count that such a voice decides can differ from another reader's, as every row that voice signs does; an election reads no reader (CC 4.5.13).
+
 The Constitution's answers of 2027-01-02 on the key plane, the mailbox, the relays, epoch keys, what a person owes and the door (CIRISKernel#240):
 
 - **K2.** The key plane is the key record, the occurrence and the revocation; an owner-binding and `identity:canonical_binding` are off it.

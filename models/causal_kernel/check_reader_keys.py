@@ -98,6 +98,27 @@ def election_met(names, reader):
         return bool(ST.election_count(S.by["ec"], P, lambda x, y: x in S.anc[y], {q["id"]: q for q in P}))
 
 
+# a window: p2's list is the same shape (a first key p2, devices p2b and p2c, p2 taken off by them, pz2 added alone by p2 at the early head); p1 opens a proposal to the others, which p3 and pz2 refuse
+# (two of three others, and never fewer than two)
+B2B, B2C = K.add("b2b", "S2", "p2b", ("p2",), ("S2",)), K.add("b2c", "S2", "p2c", ("p2", "p2b"), ("b2b",))
+EVP = K.evict("evp", "S2", "p2", ("p2b", "p2c"), ("b2c",))
+AZ2 = K.add("az2", "S2", "pz2", ("p2",), ("S2",))
+WIN_OPEN = K.WN.opener("op", "p1", "proposal@others", "gc", ("gc",))
+# (name, the rows the objection of pz2 names beside the window, the outcome)
+WINDOW_CASES = [
+    ("a window: pz2's objection names the removal and pz2's addition: pz2 is nobody's, one voice of two is short", ("evp", "az2"), "open"),
+    ("a window: pz2's objection names the addition and not the removal: pz2 is p2's, two of three others refuse", ("az2",), "refused"),
+]
+
+
+def window_rows(names):
+    return list(COUNT_WORLD) + [B2B, B2C, EVP, AZ2, WIN_OPEN, K.WN.answer("o1", "pz2", "op", "object", ("op",) + tuple(names)), K.WN.answer("o2", "p3", "op", "object", ("op",))]
+
+
+def window_met(names):
+    return K.window_outcome(window_rows(names))
+
+
 def count_met(rows, names, signers, reader):
     rows = list(rows) + ([EV2] if "ev2" in names else [])
     S = CK.concluded(CK.kept(rows + [admit("adm", signers, names)]), K.RULE)
@@ -143,6 +164,10 @@ def problems():
             n += 1
             got = election_met(names, rd)
             if got != w: bad.append(("election", names, rd, got, w))
+    for name, names, want in WINDOW_CASES:
+        n += 1
+        got = window_met(names)
+        if got != want: bad.append((name, "window", got, want))
     # the audience's persons: the voice of a key for a reader, and the person's keys
     for name, rows, person, want in CASES:
         for rd, w in want.items():
@@ -153,6 +178,18 @@ def problems():
 
 
 PLANTS = ((ST, ("reader_keys_unread", "reader_void_roster_unread", "ballot_ack_unread", "reader_exclusion_unread")), (AU, ("reader_audience_unread",)))
+
+
+def scenes():
+    """The worlds of the counts above, for the scene file of the seat rule (`seat.json`): (rows, the rule that reads them, the readers each is read for)."""
+    out = []
+    for name, names, signers, want in COUNT_CASES:
+        out.append((list(COUNT_WORLD) + ([EV2] if "ev2" in names else []) + [admit("adm", signers, names)], "seat", tuple(r for r in want if r is not None)))
+    for names in (("lm", "ead2", "eevg", "eaz"), ("lm", "ead2", "eaz")):
+        out.append((list(K.ELW.opened(election_rows(names))), "seat", ()))
+    for name, names, want in WINDOW_CASES:
+        out.append((list(K.ELW.opened(window_rows(names))), "window", ()))
+    return out
 
 
 def fixture(with_refs):

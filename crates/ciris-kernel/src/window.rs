@@ -721,8 +721,8 @@ fn table_outcome<R: WindowRow, S: CutSpec<R>, D>(
         let unseen = ends.iter().filter(|e| seat::ends_of_key(&get, **e, k, &had) && !(x.past)(e.id(), rid));
         let mut key: Vec<R::Id> = unseen.map(|e| e.id().clone()).collect();
         // the row's own acknowledgement of the changes in its past (`seat::ballot_void`): the persons are those of the rows less them
-        let near: Vec<&R> = x.rows.iter().copied().filter(|q| q.id() == rid || (x.past)(q.id(), rid)).collect();
-        key.extend(seat::ballot_void(&near, x.law, x.spec));
+        let own_past: Vec<&R> = x.rows.iter().copied().filter(|q| (x.past)(q.id(), rid) || q.id() == rid).collect();
+        key.extend(seat::ballot_void(&own_past, x.law, x.spec));
         if let Some(h) = at_row.borrow().get(&key) {
             return h.clone();
         }
