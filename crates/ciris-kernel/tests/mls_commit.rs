@@ -586,10 +586,7 @@ fn the_welcome_and_commit_door() {
         bad += 1;
         eprintln!("  {name}: got {got}, want {want}");
     };
-    let conclude_rows = |case: &J, order: &[J]| {
-        let rows = rows_with_refs(order, &refs_of(case));
-        conclude(kept(&rows, |_| true), |_| true, None)
-    };
+    let rows_of = |case: &J, order: &[J]| rows_with_refs(order, &refs_of(case));
     for case in fx.at("door").arr() {
         let room = Obj::Row(case.at("room").s().to_string());
         let vouch = case.at("vouch").s().to_string();
@@ -597,7 +594,8 @@ fn the_welcome_and_commit_door() {
         let stop = if case.at("stop").is_null() { None } else { Some(case.at("stop").i()) };
         let want = case.at("want").strs();
         for order in orders(case.at("rows").arr()) {
-            let c = conclude_rows(case, &order);
+            let rows = rows_of(case, &order);
+            let c = conclude(kept(&rows, |_| true), |_| true, None);
             let presented =
                 Presented { vouch: &vouch, presentation_ok: case.at("pres").b(), leaf_is_entry: case.at("leaf").b() };
             let at = match &commit {
@@ -640,7 +638,8 @@ fn the_welcome_and_commit_door() {
         let mut want: Vec<Vec<String>> = case.at("want").arr().iter().map(|d| d.strs()).collect();
         want.sort();
         for order in orders(case.at("rows").arr()) {
-            let c = conclude_rows(case, &order);
+            let rows = rows_of(case, &order);
+            let c = conclude(kept(&rows, |_| true), |_| true, None);
             let mut got: Vec<Vec<String>> = with_who(|who| device_duty(&c, &law, &DictCut, who, &room, &me, &facts))
                 .into_iter()
                 .map(|d| match d {
@@ -680,7 +679,8 @@ fn the_welcome_and_commit_door() {
             suite: case.at("suite").i() as u64,
         };
         for order in orders(case.at("rows").arr()) {
-            let c = conclude_rows(case, &order);
+            let rows = rows_of(case, &order);
+            let c = conclude(kept(&rows, |_| true), |_| true, None);
             let got = with_who(|who| committer_duty(&c, &law, &DictCut, who, &room, &plan));
             let want = case.at("want");
             let ok = match (&got, want) {
