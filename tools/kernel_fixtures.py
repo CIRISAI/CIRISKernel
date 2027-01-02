@@ -261,6 +261,7 @@ GROUP_CHECKS = {
     "window_person.json": ['check_window_person'],
     "family_lone_admit.json": ['check_family_lone_admit'],
     "author_device.json": ['check_author_device'],
+    "agent_deputy.json": ['check_agent_deputy'],
     "links.json": ['check_links'],
     "worlds.json": ['check_worlds'],
     "node_claims.json": ['check_node_claims'],
@@ -1442,6 +1443,15 @@ def device_list_cases():
     return {"law": kp["law"], "windows": kp["landed_windows"], "cases": out}
 
 
+def agent_deputy_cases():
+    """check_agent_deputy.py's cases: an agent's key as a moderator's deputy, in an ordinary, a private and a public room."""
+    import check_agent_deputy as AD
+    assert not AD.consent_problems()
+    out = AD.fixture(with_refs)
+    out.update(seat_law_json())
+    return out
+
+
 def author_device_cases():
     """check_author_device.py's worlds: a landing by the author's second device, with and without the link held."""
     import check_author_device as AD
@@ -2428,6 +2438,7 @@ def main():
     dump("window_person.json", under("window_person.json", lambda: window_person_cases()), out)
     dump("family_lone_admit.json", under("family_lone_admit.json", lambda: family_lone_admit_cases()), out)
     dump("author_device.json", under("author_device.json", lambda: author_device_cases()), out)
+    dump("agent_deputy.json", under("agent_deputy.json", lambda: agent_deputy_cases()), out)
     dump("links.json", under("links.json", lambda: links_cases()), out)
     import check_worlds as WLC
     dump("worlds.json", under("worlds.json", lambda: WLC.fixture(with_refs)), out)

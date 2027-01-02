@@ -2640,13 +2640,15 @@ fn end_never_revived<R: SeatRow>(
     let g = &c.g;
     let r = g.row(i);
     let obj = r.obj();
+    // a deputy's release stands on its delegator's seat: that seat's end is the end that cuts it (`seat.py` `remover_keys`)
+    let who = deputy_top_signer(law, by, r).unwrap_or_else(|| r.signer().clone());
     c.cs().iter().copied().any(|e| {
         if e == i || g.in_past(e, i) || g.in_past(i, e) || !counts(e) {
             return false;
         }
         ends_of(Some(law), by, g.row(e))
             .into_iter()
-            .any(|(k, sc, ob)| k == r.signer() && ob == obj && sc.is_none_or(|s| s == scope || roster_word(s)))
+            .any(|(k, sc, ob)| *k == who && ob == obj && sc.is_none_or(|s| s == scope || roster_word(s)))
     })
 }
 
@@ -3269,13 +3271,13 @@ pub fn seat_key<R: SeatRow, S: CutSpec<R>>(
     let r = c.g.row(act);
     let anc: Vec<usize> = in_past_of(&c.g, c.cs().iter().copied(), act);
     let holds = members_at(&Past::new(&c.g, act, &anc), law, spec, obj, r.head(), "moderate");
-    if holds.contains(r.signer()) {
-        return r.signer().clone();
+    // a deputy's act stands on its delegator's seat (`deputy_top_signer`): the key it is read as is the delegator's
+    let by: BTreeMap<&R::Id, &R> = c.cs().iter().map(|&i| c.g.row(i)).map(|x| (x.id(), x)).collect();
+    let signer = deputy_top_signer(law, &by, r).unwrap_or_else(|| r.signer().clone());
+    if holds.contains(&signer) {
+        return signer;
     }
-    act_signs_held(c, law, spec, act, r.signer())
-        .into_iter()
-        .find(|k| holds.contains(k))
-        .unwrap_or_else(|| r.signer().clone())
+    act_signs_held(c, law, spec, act, &signer).into_iter().find(|k| holds.contains(k)).unwrap_or(signer)
 }
 
 /// The withdrawal `r` is the lay-down, by the person of `key`, of a seat of theirs over `obj` that carries `moderate` (the duty or the member
@@ -3835,6 +3837,15 @@ fn recount_on_growth_c<R: SeatRow, S: CutSpec<R>>(
     }
     let r = g.row(q);
     let lone = r.seat_kind() == SeatKind::Offer && matches!(r.conf(), Some(Conf::Own) | Some(Conf::Seat));
+    // a deputy's edge seats nobody (CC 4.5.5: "A deputy acts under its delegator's seat and holds no seat of its own"), so there is no body for
+    // growth to re-count it over: it counts where the seat it hangs from is live, which the act asks ([`deputy_act_counts`]). `seat.py`
+    // `recount_on_growth`, MUTATION `deputy_edge_recount`
+    if lone && r.under().is_some() {
+        let by: BTreeMap<&R::Id, &R> = c.cs().iter().map(|&i| g.row(i)).map(|x| (x.id(), x)).collect();
+        if deputy_edge(law, &by, r) {
+            return true;
+        }
+    }
     let counted = r.seat_kind() == SeatKind::Offer && r.conf() == Some(Conf::Group) && !r.head().is_empty();
     let mut growth =
         if counted { deciding_growth(c, law, spec, q, o, void) } else { concurrent_growth(c, law, q, o, void) };
@@ -8329,9 +8340,16 @@ fn removal_in_force<R: SeatRow, S: CutSpec<R>>(
         Some(at) => act_signs_held(c, law, spec, at, w.signer()),
         None => own_signs(w),
     };
+    // a deputy's act stands on the seat it hangs from (CC 4.5.4; CC 4.5.13: "A lone removal stands on the `moderate` seat live at the head it
+    // names"): the remover is the delegator of the top edge of its chain, and the deputy has no standing of its own to end (`seat.py` `remover_keys`)
+    let who_k: R::Key = deputy_top_signer(law, by, xr).unwrap_or_else(|| xr.signer().clone());
+    let sgx_own = match g.idx(xr.id()) {
+        Some(at) => act_signs_held(c, law, spec, at, &who_k),
+        None => own_signs(xr),
+    };
     // a signer that speaks for nobody at its act (a removed device) has no standing of its own, though its key names the person
-    let nobody = sgs(xr).is_empty();
-    let m_own: R::Key = sgs(xr).into_iter().find(|k| k != xr.signer()).unwrap_or_else(|| xr.signer().clone());
+    let nobody = sgx_own.is_empty();
+    let m_own: R::Key = sgx_own.into_iter().find(|k| *k != who_k).unwrap_or_else(|| who_k.clone());
     let m = &m_own;
     // the standing at the heads x names, and the duty holders there
     let mut standing: BTreeSet<SeatOf<R>> = BTreeSet::new();
@@ -14872,7 +14890,7 @@ fn holder_or_deputy<R: SeatRow, S: CutSpec<R>>(
 /// (`deputy_under_not_held` where it does not). Read over the act's own past `p`. The Python twin is `seat.deputy_act_reason`. (The seat is
 /// live where the delegator holds the edge's scope at the heads; the model asks it of the very seat row the chain hangs from.)
 #[allow(clippy::too_many_arguments)]
-fn deputy_act_counts<R: SeatRow, S: CutSpec<R>>(
+pub(crate) fn deputy_act_counts<R: SeatRow, S: CutSpec<R>>(
     p: &Past<'_, '_, R>,
     law: &SeatLaw,
     spec: &S,
@@ -14909,6 +14927,16 @@ fn deputy_act_counts<R: SeatRow, S: CutSpec<R>>(
     if !who(r.signer(), r.id(), first.to().iter().cloned().collect()) {
         return false; // `deputy_not_the_signer`
     }
+    // the deputy's own key is not revoked by itself with the revocation in the act's past: a revoked key speaks for nobody (`seat.py` `rep_for_act`
+    // reads the end of the key's record in the act's past; CC 2.4.1.1). The act of a key whose revocation states a moment it spares stands
+    if p.rows().any(|e| {
+        e.key_revocation() == Some(r.signer())
+            && e.signer() == r.signer()
+            && p.past(e.id(), r.id())
+            && !e.revocation_spares(r, true)
+    }) {
+        return false; // `deputy_key_revoked`
+    }
     for (i, e) in chain.iter().enumerate() {
         let accepted = p
             .rows()
@@ -14943,6 +14971,30 @@ fn deputy_act_counts<R: SeatRow, S: CutSpec<R>>(
     let Some(scope) = top.scope() else { return false };
     let holds = members_at_with(p, law, spec, obj, heads, scope.as_ref(), cache);
     acts_for_in(p, law, spec, top.signer(), r.id(), obj, &holds, false, cache) // else `deputy_under_not_held`
+}
+
+/// The key whose seat a deputy's act `r` stands on: the signer of the top edge of the chain it hangs from (its delegator), where the chain of
+/// edges it states ([`SeatRow::under_edge`]) reaches a seat row of the room within `law.depth` edges; `None` for an act that states none, or whose chain
+/// reaches none. "A deputy's act counts under the seat it hangs from" (CC 4.5.4), and "a lone removal stands on the `moderate` seat live at the head it
+/// names" (CC 4.5.13), so the keys such an act stands on are its delegator's, and the deputy has no standing of its own to end. `seat.py`
+/// `remover_keys` (`deputy_chain`).
+fn deputy_top_signer<R: SeatRow>(law: &SeatLaw, by: &BTreeMap<&R::Id, &R>, r: &R) -> Option<R::Key> {
+    let mut at = by.get(r.under_edge()?).copied();
+    let mut top: Option<&R> = None;
+    let mut n = 0usize;
+    while let Some(e) = at {
+        if !deputy_edge(law, by, e) || top.is_some_and(|t| t.id() == e.id()) || n > law.depth {
+            break;
+        }
+        n += 1;
+        top = Some(e);
+        at = e.under().and_then(|u| by.get(u).copied());
+    }
+    // the chain ends at a seat row held, not at a deputy's edge, and is no longer than the depth
+    if n == 0 || n > law.depth || at.is_none() {
+        return None;
+    }
+    top.map(|t| t.signer().clone())
 }
 
 /// The voices of a re-seating row (`p.row()`, a counted offer of [`Policy::Lift`]), or `None` where it is
