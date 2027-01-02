@@ -3343,3 +3343,11 @@ whose own voice the row waits for). Wait on `occurrences.waits`. Do each `epoch_
   `InvitationSeal` and `RoomSeat` stay Persist's read; the text does not rule them.
 - Not read: a holder's forward (the text says MAY), and a scheduled rotation (no schedule is stated).
 - The acceptances owed for duty seats are another lane's; `owed::Owed` is where their part is added.
+
+## The name a producer writes for a key (`seat::name_for`, CIRISKernel#241): what a host asks before it writes a founder or a duty holder
+
+A room names a person by the first key of their list, and a producer MUST name them so (CC 3.3.6.4, CC 4.5.4). A host does not read a list itself: it asks
+`seat::name_for(&concluded, &law, &spec, &key) -> seat::Name<Key>` over the rows it holds, the same reading the kernel reads a seat by, and writes what comes back.
+`Name::Named(k)`: write `k`, which is the key itself where it is a first key, is on no list, or was taken off its list, and the first key of the list that gave it a person's
+place otherwise. `Name::Wait`: a held row that adds the key to a person's list does not conclude yet; write nothing until it does. `Name::CannotSay`: two persons' lists have the key;
+the rows do not say, and the host asks its person. A seat that names a further key is read as its person's all the same (`KEY_IN_ROOM.md` 12); the answer here is for what the host writes.

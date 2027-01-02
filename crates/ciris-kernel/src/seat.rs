@@ -5880,6 +5880,49 @@ fn persons_of_seats<'c, R: SeatRow, S: CutSpec<R>>(
     }
 }
 
+/// What a producer writes for a key: the answer of [`name_for`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Name<K> {
+    /// The name to write: the key itself where it is a first key, is on no list, or was taken off its list (or ended itself); else the first key of the list that gave it a person's place.
+    Named(K),
+    /// A row held that adds the key to a person's list does not conclude yet: the rows do not decide.
+    Wait,
+    /// Two persons' lists have the key: the rows do not say whom it is named by.
+    CannotSay,
+}
+
+/// **The name a producer writes for a key** ("A room names a person by the first key of their list (CC 3.3.6.4), and a producer MUST name them so", CC 4.5.4), for the key and the
+/// rows held: the same reading of whose a seat is that the kernel reads a seat by (the lists read from their own rows, [`persons_of_seats`]), so that no host writes its own reading of a
+/// list. Never a guess: a wait where a held row that adds the key does not conclude, and [`Name::CannotSay`] where two persons' lists have it. `seat.py` `name_for`.
+pub fn name_for<R: SeatRow, S: CutSpec<R>>(
+    c: &Concluded<'_, R>,
+    law: &SeatLaw,
+    spec: &S,
+    key: &R::Key,
+) -> Name<R::Key> {
+    let g = &c.g;
+    let pending = g.rows().iter().enumerate().any(|(i, r)| {
+        r.seat_kind() == SeatKind::Offer
+            && r.conf() == Some(Conf::Group)
+            && r.scope().is_some_and(|s| s.as_ref() == "self")
+            && r.to().contains(key)
+            && !c.concluded(i)
+    });
+    if pending {
+        return Name::Wait;
+    }
+    let rows: Vec<&R> = c.cs().iter().map(|&q| g.row(q)).collect();
+    let core = Persons::core_of(&without_rooms(law, &rows), &[], law, spec, false, kv_of::<R, _>(spec));
+    if core.revoked.contains(key) || core.machines.contains(key) {
+        return Name::Named(key.clone());
+    }
+    match core.named(key).len() {
+        0 => Name::Named(key.clone()),
+        1 => Name::Named(core.member(key)),
+        _ => Name::CannotSay,
+    }
+}
+
 impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
     /// Whose the seat naming `k` over `room` is ([`persons_of_seats`]): the person whose list gave the key the place, or the key's own. `seat.py` `seat_person`.
     fn whose_seat(&self, room: &ObjOf<R>, k: &R::Key) -> R::Key {

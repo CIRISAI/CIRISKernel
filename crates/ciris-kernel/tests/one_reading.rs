@@ -34,6 +34,11 @@ const LISTED: &[(&str, &str, &str)] = &[
     ("seat.rs", "person_by_list", "whose a seat is: a base is read by the list"),
     (
         "seat.rs",
+        "persons_of_seats",
+        "THE answer to whose a seat is (`KEY_IN_ROOM.md` 12): the lists are read from their own rows, and a seat's person at the row that gives it",
+    ),
+    (
+        "seat.rs",
         "seats_read",
         "whose seats a leaving ends (`leaves`, THE answer to it): whose a seat is, as a base reads it",
     ),

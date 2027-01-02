@@ -8,7 +8,7 @@
 use crate::common;
 use ciris_kernel::cut::CutSpec;
 use ciris_kernel::layers::{conclude, kept, Concluded};
-use ciris_kernel::seat::{act_in_force, seat_rule, Links, SeatLaw};
+use ciris_kernel::seat::{act_in_force, name_for, seat_rule, Links, Name, SeatLaw};
 use common::*;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -100,5 +100,59 @@ fn a_duty_seat_that_names_a_device_is_the_persons() {
     report("a duty seat that names a person's device (check_duty_seat_device.py)", cases, bad);
     println!("duty seat that names a device: {cases} readings, {bad} disagreements");
     assert!(cases > 200);
+    assert_eq!(bad, 0);
+}
+
+/// What a producer writes for a key (`seat::name_for`), against `seat.name_for` of the model: a first key, a further key, a key on no list, a key taken off its list, a key on two
+/// lists, and a change held and not yet decided.
+#[test]
+fn a_producer_names_a_person_by_the_first_key_of_their_list() {
+    let fx = fixture("duty_seat_device.json");
+    let law = law_of(fx.at("law"));
+    let (mut cases, mut bad) = (0usize, 0usize);
+    for case in fx.at("names").arr() {
+        let refs: BTreeMap<String, String> =
+            case.at("refs").obj().iter().map(|(k, v)| (k.clone(), v.s().to_string())).collect();
+        let rows = rows_with_refs(case.at("rows").arr(), &refs);
+        let undecided: BTreeSet<String> = case.at("undecided").strs().into_iter().collect();
+        let key = case.at("key").s().to_string();
+        let want = case.at("want").arr();
+        let want = match want[0].s() {
+            "named" => Name::Named(want[1].s().to_string()),
+            "wait" => Name::Wait,
+            _ => Name::CannotSay,
+        };
+        for order in 0..3usize {
+            let mut rs = rows.clone();
+            match order {
+                1 => rs.reverse(),
+                2 => {
+                    let n = rs.len() / 2;
+                    rs.rotate_left(n)
+                }
+                _ => {}
+            }
+            let spec = DictCut;
+            let c = conclude(
+                kept(&rs, |_| true),
+                |p| {
+                    if undecided.contains(&p.row().id) {
+                        false
+                    } else {
+                        seat_rule(p, &law, &spec, &|_| true)
+                    }
+                },
+                None,
+            );
+            let got = name_for(&c, &law, &spec, &key);
+            cases += 1;
+            if got != want {
+                bad += 1;
+                eprintln!("  {} (order {order}): crate {got:?}, model {want:?}", case.at("name").s());
+            }
+        }
+    }
+    report("what a producer writes for a key (check_duty_seat_device.py)", cases, bad);
+    assert!(cases >= 21);
     assert_eq!(bad, 0);
 }

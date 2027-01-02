@@ -53,6 +53,23 @@ def world(name, seat_past=(), act_past=(), own=False):
     return [S3, A3B, A3C] + extra + [found, POST, AGX] + mem + seats
 
 
+def scene_rows():
+    """The scene behind CIRISKernel#241, as the host read it: the founding is written and signed by the device p3b, the room's members are p3b, p2 and p4 (p3, the person's
+    first key, is named nowhere in the room), the duties are named on p3b in the founding's map, the device's own record is issued under the person's name and begins no list of its own (so it is not a row here), and the list row
+    that adds p3b (a3b) is named by each act."""
+    found = ST.found("g", "p3b", ("p3b", "p2", "p4"), {"moderate": ("p3b",), "takedown": ("p3b",), "slash": ("p3b",)}, cosigners=("p2", "p4"))
+    agx = ST.offer("agx", "p3b", "AGX", "agent", "g", "group", ("g",), head=("g",), policy="community_invite", cosigners=("p2", "p4", "AGX"))
+    return [S3, A3B, found, POST, agx]
+
+
+def scene_act(kind, who):
+    nm = ("a3b",)
+    if kind == "td": return A.act("td", A.TDK, who, ("g",), nm + ("c4",), of="c4")
+    if kind == "qw": return A.act("qw", "quarantine:withhold", who, ("g",), nm, target="p4")
+    if kind == "sl": return A.act("sl", "slashing:proven_rogue", who, ("g",), nm, target="p4")
+    return ST.unseat("rm", who, "AGX", "agent", "g", "group", ("agx",) + nm, head=("agx",), policy="community_remove")
+
+
 def act(kind, who, names, author=None):
     """The act by key `who`; `author`: the person the row names (the wire's `iss`), as a key that two lists hold says whose it is (KEY_IN_ROOM.md 2a)."""
     nm = ("a3b", "a3c") + tuple(names)
@@ -91,6 +108,9 @@ case("the seat is given to p3b while p3b had a first record of its own (the reco
 for rc, f, what in (("p1", T, "another duty holder's receipt keeps it in force"), ("p3c", F, "a receipt by the person's own other device keeps nothing: one person never receipts their own act"),
                     ("p3", F, "nor does one by the first key"), ("p2", F, "nor does one of a member who holds no duty")):
     case("the person's lone takedown from a seat that names p3b, the seat laid down after it: %s" % what, {"p3": (T, f), "p3b": (T, f), "p3c": (T, f)}, name="p3b", receipt=rc, kinds=("td",))
+case("the scene of CIRISKernel#241: the room is founded by the device p3b, which the founding's map names for `moderate`, `takedown` and `slash`; the person's first key p3 is named nowhere "
+     "in the room; The person's first key acts by the device's seat, as the device does",
+     {"p3": (T, T), "p3b": (T, T), "p2": (F, F)}, scene=True)
 for rc, f, what in (("p3", T, "a receipt by the person whose seat names p3b keeps it in force: a duty holder other than the signer, by whichever key"),
                     ("p3c", T, "and one by that person's third device"), ("p4", F, "one by a member who holds no duty keeps nothing")):
     case("p1's lone takedown from the founding seat, laid down after it, a duty holder's seat naming p3b: %s" % what, {"p1": (T, f)}, name="p3b", receipt=rc, kinds=("td",))
@@ -100,6 +120,7 @@ PLANTS = (("duty_seat_by_name", "a duty seat stands on a member by its stated na
 
 
 def rows_of(kw, who, kind):
+    if kw.get("scene"): return scene_rows() + [scene_act(kind, who)]
     w = world(kw["name"], kw.get("seat_past", ()), kw.get("act_past", ()), kw.get("own", False))
     rows = w + [act(kind, who, kw.get("act_past", ()), who if kw.get("own") and who == "p3b" else None)]
     if kw.get("receipt"):          # the signer lays its seat down after the act, and a receipt of the act is signed by `receipt`: kept only by another duty holder
@@ -132,6 +153,38 @@ def check(verbose=False, plant=None):
     return bad
 
 
+# what a producer writes for a key (`seat.name_for`): a first key, a further key, a key on no list, a key taken off its list, a key on two lists, a change held and not yet counted
+S5 = ST.offer("S5", "p5", ("p5",), "self", "@", "self")
+A5B = A.add("a5b", "S5", "p3b", ("p5",), ("S5",))                          # p3b is on a second person's list too
+AHELD = ST.offer("aX", "p3", "p7", "self", "S3", "group", ("S3",), head=("S3",), policy="self_roster_add", counted="self", cosigners=())   # p3 adds p7 to its list without p7's own yes: held, and it does not conclude
+NAMES = [
+    ("a first key is its own name", [S3, A3B], "p3", ("named", "p3")),
+    ("a further key is named by the first key of the list that gave it its place", [S3, A3B], "p3b", ("named", "p3")),
+    ("a third key of the list too", [S3, A3B, A3C], "p3c", ("named", "p3")),
+    ("a key on no list is its own name", [S3, A3B], "p9", ("named", "p9")),
+    ("a key taken off its list is its own name", [S3, A3B, A3C, E3B], "p3b", ("named", "p3b")),
+    ("a key on two persons' lists: the rows do not say whom it is named by", [S3, S5, A3B, A5B], "p3b", ("cannot_say",)),
+    ("a key a row held adds to a person's list, which does not conclude yet: wait", [S3, AHELD], "p7", ("wait",)),
+]
+NAME_PLANTS = ("name_by_key", "name_wait_unread", "name_two_lists_guessed", "name_first_key_unread")
+
+
+def names_check(plant=None):
+    bad = []
+    if plant: ST.MUT.add(plant)
+    try:
+        for title, rows, key, want in NAMES:
+            for o, rs in enumerate(orders(rows, 2)):
+                ST.forget_memos()
+                S = ST.concluded_linked(CK.kept(list(rs)), A.RULE)
+                kp = CK.kept(list(rs))
+                got = ST.name_for(kp, key, [q['id'] for q in kp if S.C.get(q['id']) and q['id'] != 'aX'])          # (aX is the row a host has held and not yet decided)
+                if got != want: bad.append("%s: %s (order %d), wanted %s" % (title, got, o, want))
+    finally:
+        if plant: ST.MUT.discard(plant)
+    return bad
+
+
 def fixture(with_refs):
     """The cases the crate answers with public calls: each act of each case, whether its row concludes (`concl`) and is in force (`force`, `seat::act_in_force`)."""
     out = []
@@ -142,7 +195,13 @@ def fixture(with_refs):
                 rs = with_refs(rows_of(kw, who, kind), refs)
                 for query, w in (("concl", c), ("force", f)):
                     out.append({"name": "%s [%s signs %s]" % (title, who, kind), "rows": rs, "refs": refs, "query": query, "row": kind, "want": w})
-    return {"cases": out}
+    names = []
+    for title, rows, key, want in NAMES:
+        refs = {}
+        ST.forget_memos()
+        names.append({"name": title, "rows": with_refs(list(rows), refs), "refs": refs, "key": key, "want": list(want),
+                      "undecided": ["aX"] if want == ("wait",) else []})
+    return {"cases": out, "names": names}
 
 
 def main():
@@ -154,7 +213,14 @@ def main():
         print("  plant %-26s %s" % (m, "caught by %d readings, first: %s" % (len(n), n[0][:110]) if n else "NOT CAUGHT"))
         caught += bool(n)
         if not n: bad.append("planted break %s is not caught" % m)
-    print("RESULT: %s: %d cases, %d of %d planted breaks caught" % ("ok" if not bad else "%d problems" % len(bad), len(CASES), caught, len(PLANTS)))
+    bad += names_check()
+    for m in NAME_PLANTS:
+        n = names_check(m)
+        print("  plant %-26s %s" % (m, "caught by %d readings, first: %s" % (len(n), n[0][:110]) if n else "NOT CAUGHT"))
+        caught += bool(n)
+        if not n: bad.append("planted break %s is not caught" % m)
+    for b in bad[:10]: print("  DIFF", b)
+    print("RESULT: %s: %d cases, %d of %d planted breaks caught" % ("ok" if not bad else "%d problems" % len(bad), len(CASES), caught, len(PLANTS) + len(NAME_PLANTS)))
     return 1 if bad else 0
 
 

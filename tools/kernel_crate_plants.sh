@@ -4710,4 +4710,9 @@ plant "duty seat: the remover's seat stands by its stated name" src/seat.rs 'if 
 plant "duty seat: the receipt holders are read by the seat's stated name" src/seat.rs '.map(|k| if machines.contains(k) { k.clone() } else { persons.member(k) })' '.map(|k| k.clone())'
 plant "duty seat: a duty seat follows the folded roster by its stated name" src/seat.rs 'c.contains(&r.k) || c.contains(&self.whose_seat(&r.obj, &r.k))' 'c.contains(&r.k)'
 plant "duty seat: whose a seat is is read by the list as it stands now" src/seat.rs 'seats_given(&all_rows, law, spec, room, &near, kv) }' 'BTreeMap::new() }'
+plant "name_for: a further key is written by itself" src/seat.rs '1 => Name::Named(core.member(key)),' '1 => Name::Named(key.clone()),'
+plant "name_for: a key on two lists is named by a guess" src/seat.rs '_ => Name::CannotSay,' '_ => Name::Named(core.member(key)),'
+plant "name_for: a change held and not concluded is not waited for" src/seat.rs '    if pending {
+        return Name::Wait;' '    if false && pending {
+        return Name::Wait;'
 [ $total -gt 0 ] && [ $caught -eq $total ]

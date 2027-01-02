@@ -6906,6 +6906,25 @@ def seat_person(S, rec):
     finally: LISTS_ONLY.pop()
 
 
+def name_for(P, k, concluded=None):
+    """WHAT A PRODUCER WRITES FOR A KEY (CC 3.3.6.4: "A room names a person by the first key of their list, and a producer MUST name them so"): from the rows held (`P`; `concluded`: the ids
+    of those that conclude, all of them where not given), one answer from the one reading of whose a seat is (`_member_rep`, the lists read from their own rows): ("named", key) where the key is
+    a first key or on no list, or a key taken off its list or one that ended itself (its own name); ("named", first key) where one person's list gave it a person's place; ("wait",) where a
+    row held that adds it to a person's list does not conclude yet (its count is not met, or the list's founding is not held); ("cannot_say",) where two persons' lists have it. Never a
+    guess. MUTATION name_by_key: the key itself, as a host that reads no list writes it."""
+    if "name_by_key" in MUT: return ("named", k)
+    ok = {q["id"] for q in P} if concluded is None else set(concluded)
+    if "name_wait_unread" not in MUT and any(q["kind"] == "offer" and k in q.get("to", ()) and q.get("conf") == "group" and q.get("scope") == "self" and q["id"] not in ok for q in P):
+        return ("wait",)
+    LISTS_ONLY.append(True)
+    try: rows = without_rooms([q for q in P if q["id"] in ok])
+    finally: LISTS_ONLY.pop()
+    if key_record_ended(rows, k): return ("named", k)
+    names = persons_named(rows, k)
+    if len(names) > 1 and "name_two_lists_guessed" not in MUT: return ("cannot_say",)
+    return ("named", names[0] if names and "name_first_key_unread" not in MUT else k)
+
+
 def _names_listed(P, k):
     """The persons whose lists name key k over P, as a member of a base is read: none for a key that ended itself."""
     return [] if key_record_ended(P, k) else [n if "genesis_unread" not in MUT else person_key(P, n) for n in persons_named(P, k)]
