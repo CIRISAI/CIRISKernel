@@ -271,6 +271,7 @@ GROUP_CHECKS = {
     "worlds.json": ['check_worlds'],
     "node_claims.json": ['check_node_claims'],
     "acts_person.json": ['check_acts_by_person'],
+    "duty_seat_device.json": ['check_duty_seat_device'],
     "takedown_reach.json": ['check_takedown_reach'],
     "key_kind.json": ['check_key_kind'],
     "founding.json": ['check_key_person'],
@@ -2216,6 +2217,15 @@ def acts_person_cases():
     return out
 
 
+def duty_seat_device_cases():
+    """check_duty_seat_device.py's cases (CC 4.5.4, "A seat that names a further key of a person's list"): a duty seat that names a person's device is the person's."""
+    import check_duty_seat_device as DD
+    assert not DD.check()
+    out = DD.fixture(with_refs)
+    out["law"] = key_person_cases()["law"]
+    return out
+
+
 def location_cases():
     """check_location.py's cases (CC 3.3.3, CC 3.2): H3 containment, a proof in force, geographic admission, the rooms."""
     import check_location as LC
@@ -2470,6 +2480,7 @@ def main():
     dump("worlds.json", under("worlds.json", lambda: WLC.fixture(with_refs)), out)
     dump("node_claims.json", under("node_claims.json", lambda: node_claims_cases()), out)
     dump("acts_person.json", under("acts_person.json", lambda: acts_person_cases()), out)
+    dump("duty_seat_device.json", under("duty_seat_device.json", lambda: duty_seat_device_cases()), out)
     dump("takedown_reach.json", under("takedown_reach.json", lambda: takedown_reach_cases()), out)
     dump("key_kind.json", under("key_kind.json", lambda: key_kind_cases()), out)
     dump("founding.json", under("founding.json", lambda: founding_cases()), out)

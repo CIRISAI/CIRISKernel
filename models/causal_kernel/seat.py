@@ -4366,7 +4366,19 @@ class Seats:
         # a duty seat stands only where its holder holds the roster's seat over the same community at this reading. The
         # walk is run again without the duty seats of keys that are not members, until none is left (a seat under one falls too)
         while "duty_no_member" not in MUT:
-            mem = {(S.by[oid]["obj"], k) for oid, k, sc, _, _, _ in self.live if roster_seat(S.by[oid], holds, sc)}
+            # (a duty seat that names a further key of a person's list is that person's seat: CC 4.5.4, "A seat that names a further key of a person's list". Whose a seat
+            # is, is read at the row that gives it, by the one reading of a seat's person (_member_rep); a seat's stated name is not compared with a person.
+            # MUTATION duty_seat_by_name: the stated name is)
+            machines = {(S.by[oid]["obj"], k) for oid, k, sc, _, _, _ in self.live
+                        if sc == AGENT or ("agent_by_seat_only" not in MUT and "agent" in kat(oid, k))}
+            def of_seat(o, k):
+                if "duty_seat_by_name" in MUT or (o["obj"], k) in machines: return k         # (a machine's seat is the key's own, whoever lists it)
+                LISTS_ONLY.append(True)
+                try: return _member_rep(list(Cs), k, o["obj"])          # (all the rows held: the list as the row that gives the seat knows it, or as it was told later, is read inside)
+                finally: LISTS_ONLY.pop()
+            duty_objs = {o["obj"] for o, _, sc in base if duty_held(S.by, o, sc)}
+            mem = {(S.by[oid]["obj"], of_seat(S.by[oid], k)) for oid, k, sc, _, _, _ in self.live
+                   if roster_seat(S.by[oid], holds, sc) and S.by[oid]["obj"] in duty_objs}
             # an agent's key holds a duty "by its own statement and its owner's signature" (CC 4.5.4, an agent's key):
             # the one live owner of the agent's key, by an owner-binding in the conferral's past, signed it; the
             # duty seat stands while that binding does (an end of the binding stops the seat, which has it in its
@@ -4400,7 +4412,7 @@ class Seats:
                 owners.get(k, set()) if "agent_owner_end_unread" not in MUT else owner_bindings(S, k, o))
             # MUTATION resign_keeps_duty: a key that ended its own stay still reads as a member for its duty seats
             keep = [(o, k, sc) for o, k, sc in base if not duty_held(S.by, o, sc) or (
-                ((o["obj"], k) in mem or ("resign_keeps_duty" in MUT and (k, o["obj"]) in gone))
+                ((o["obj"], of_seat(o, k)) in mem or ("resign_keeps_duty" in MUT and (k, o["obj"]) in gone))
                 and ((o["obj"], k) not in agents or bound(o, k)))]
             if len(keep) == len(base): break
             base[:] = keep
@@ -4475,7 +4487,7 @@ class Seats:
         if rec.get("landed") or "duty_no_member" in MUT or "duty_fold_unread" in MUT \
                 or not duty_held(self.S.by, self.S.by[rec["offer"]], rec["scope"]): return True
         fold = self.tips_fold("member", rec["obj"])
-        return fold is None or rec["k"] in fold or rec["k"] in (self.tips_fold(AGENT, rec["obj"]) or ())
+        return fold is None or rec["k"] in fold or rec["k"] in (self.tips_fold(AGENT, rec["obj"]) or ()) or seat_person(self.S, rec) in fold   # (a seat that names a further key of a person's list is that person's)
 
     def stands(self, k, s, o, root=None):
         if not any(self._has(r, s) and (root is None or root in r["roots"]) and self._member(r) for r in K.sel(self.recs, k=k, obj=o)): return False
@@ -5023,7 +5035,7 @@ def removal_in_force(S, x, unseats, now, not_ends=frozenset(), lone_ids=frozense
     # a family has no duty holder: a member's seat is the standing the lone removal is read on, and a member's receipt keeps it
     if scope == "moderate": scope = removing_standing(S.by, obj)
     Ms = remover_keys(S, x)
-    standing, duty, agents = set(), None, None
+    standing, duty, agents, seat_of = set(), None, None, {}
     # the seats at each head x names, with the acceptances in x's own past that complete an offer there (a seat is
     # two consents: the ruling of 2026-11-26 on acceptances, (a))
     Px = [q for q in S.Cs if q["id"] in S.anc.get(x["id"], ())]
@@ -5032,12 +5044,15 @@ def removal_in_force(S, x, unseats, now, not_ends=frozenset(), lone_ids=frozense
         sub = sub + _windows_beside(Px, sub)
         # (and the withdrawals of x's past, as members_at reads them)
         Q = seats_at_heads(sub, Px, lambda a, b: a in S.anc.get(b, ()), {q["id"]: q for q in Px}, obj)
-        standing |= {(r["offer"], r["scope"]) for r in Q.recs if r["k"] in Ms and r["obj"] == obj and Q._has(r, scope)}
+        mach = Q.holders(AGENT, obj) | Q.placed("member", obj, False)
+        standing |= {(r["offer"], r["scope"]) for r in Q.recs if r["obj"] == obj and Q._has(r, scope) and (r["k"] if "removal_standing_by_name" in MUT else seat_person(S, r, mach)) in Ms}
         d = Q.holders("member" if scope == "member" and "family_receipt_unread" not in MUT else "duty", obj)
+        # (whose each holder's seat is, for the remover's own: a seat that names a device of the remover's person is the remover's)
+        seat_of.update({r["k"]: (r["k"] if "remover_receipt_by_name" in MUT else seat_person(S, r, mach)) for r in Q.recs if r["obj"] == obj})
         duty = d if duty is None else duty & d
         a = Q.holders(AGENT, obj)
         agents = a if agents is None else agents & a
-    duty = (duty or frozenset()) - (frozenset() if "remover_receipt" in MUT else Ms)
+    duty = frozenset(k for k in (duty or frozenset()) if "remover_receipt" in MUT or seat_of.get(k, k) not in Ms)
     # an agent's receipt is no receipt (CC 2.4.1.1: never the act's own signer's and never a node's; keeping
     # another's act in force is a voice, which an agent does not have): only a person duty holder receipts, for
     # every lone removal, a mutual pair's included (MUTATION agent_receipt_kept)
@@ -5054,8 +5069,12 @@ def removal_in_force(S, x, unseats, now, not_ends=frozenset(), lone_ids=frozense
     found = [(E, sc) for E, sc in standing_ends(S, x, standing, unseats, not_ends)
              if not all(E["id"] == h or E["id"] in S.anc.get(h, ()) for h in x.get("head", ())) and not again(E, sc)]
     ended = frozenset().union(*(sc for _, sc in found)) if found else frozenset()
-    live = {(r["offer"], r["scope"]) for r in now.recs if r["k"] in Ms and r["obj"] == obj}
-    if any(now.stands(M, scope, obj) for M in Ms) and ("reseat_revives" in MUT or any(s in live and s not in ended for s in standing)):
+    mach_now = now.holders(AGENT, obj) | now.placed("member", obj, False)
+    live = {(r["offer"], r["scope"]) for r in now.recs if r["obj"] == obj and (r["k"] if "removal_standing_by_name" in MUT else seat_person(S, r, mach_now)) in Ms}
+    fold = now.tips_fold(scope, obj)
+    stands_now = any(now._has(r, scope) and now._member(r) and (fold is None or r["k"] in fold)
+                     for r in now.recs if r["obj"] == obj and (r["k"] if "removal_standing_by_name" in MUT else seat_person(S, r, mach_now)) in Ms)        # (a seat stands as its person's: the remover's, from any live device)
+    if stands_now and ("reseat_revives" in MUT or any(s in live and s not in ended for s in standing)):
         return True                                             # MUTATION reseat_revives: any standing now keeps it
     ends = [E for E, _ in found]
     if not ends: return kept(None)
@@ -6333,6 +6352,15 @@ def one_head_state(S, hm):
     return T
 
 
+LISTS_ONLY = [False]      # the seat build asks whose a duty seat is: a list is read from its own rows, and no room's (the build of a room is no input to it)
+
+
+def without_rooms(P):
+    """P less the rows over a room (a community, a family, an affiliation, an infrastructure community): what a person's list is read from."""
+    by = {q["id"]: q for q in P}
+    return [q for q in P if kind_of(by, q.get("obj")) in SELF_KINDS or kind_of(by, q.get("obj")) is None]
+
+
 def rosters_of(P, k, keep=lambda g: True):
     """The self rosters k holds a live seat of over P (a row's concluded past), in their own scope: their ids, sorted.
     `keep(g)`: a self roster still in play (person_of's rule 4). A key that revoked itself is in none."""
@@ -6357,7 +6385,7 @@ def rosters_of(P, k, keep=lambda g: True):
     # (the seats of LISTS are wanted, and a list is read from its own rows. What the build reads of rooms on the way nobody uses, so it reads each act there by
     # its own past alone, _DEEP: read from everything held, a lone removal's receipt would ask who is a person again, over these same rows, without end)
     deep, _DEEP[0] = _DEEP[0], True
-    try: Q = seats_of(P)
+    try: Q = seats_of(without_rooms(P) if LISTS_ONLY[-1] else P)
     finally: _DEEP[0] = deep
     # (a key whose place on the list is a machine's, its adding row being its word or having it in its past, is none of the list's person's
     # keys: KEY_KIND.md 5c. MUTATION agent_speaks: it is)
@@ -6898,12 +6926,42 @@ def _member_rep(P, k, room=None):
     own = {g["id"] for g in P if g["signer"] == k and is_self_founding(g)} if "own_record_takes_seat" not in MUT else set()     # MUTATION: a record of its own, held beside, counts
     # (MUTATION own_name_unread: clause 1 is not read, so a list that adds the key later can take a seat that was given to a name)
     if "own_name_unread" not in MUT and any(past(o, s["id"]) for o in own for s in gives): return k
-    for rows in ([[q for q in P if past(q["id"], s["id"])] for s in gives]                                            # the list, as the row that gives the seat knows it
+    # (MUTATION seat_eviction_unread: an eviction in the past of the row that gives the seat is not read there, so the seat is the person's whose list had the key)
+    for rows in ([[q for q in P if past(q["id"], s["id"]) and ("seat_eviction_unread" not in MUT or q["id"] not in ends)] for s in gives]                # the list, as the row that gives the seat knows it
                  + [[q for q in P if q["id"] not in own and (q["id"] not in ends or past(q["id"], s["id"]))] for s in gives]      # or as it was told later, less the key's ends
                  + [[q for q in P if q["id"] not in own]]):                                                                            # or as it stands (added after a removal)
         names = _names_listed(rows, k)
         if names: return names[0] if len(names) == 1 else k
     return k
+
+
+def seat_person(S, rec, machines=()):
+    """Whose the seat `rec` (a record of Seats.recs) is: the person whose list gave its key the place, read at the row that gives it (_member_rep, KEY_IN_ROOM.md 4), or the
+    key's own. The ONE reading of whose a seat is, for a caller that holds a seat and a person: none compares a seat's stated name with a person ("A person's seat is the seat of
+    the person whose list gave the key that place, unless the row's past has the eviction that ends it", CC 4.5.4). MUTATION duty_seat_by_name: the stated name."""
+    if "duty_seat_by_name" in MUT or rec["k"] in machines: return rec["k"]       # (a machine's seat is the key's own, whoever lists it: `machines` are those of the seats read)
+    LISTS_ONLY.append(True)
+    try: return _member_rep(list(S.Cs), rec["k"], rec["obj"])
+    finally: LISTS_ONLY.pop()
+
+
+def name_for(P, k, concluded=None):
+    """WHAT A PRODUCER WRITES FOR A KEY (CC 3.3.6.4: "A room names a person by the first key of their list, and a producer MUST name them so"): from the rows held (`P`; `concluded`: the ids
+    of those that conclude, all of them where not given), one answer from the one reading of whose a seat is (`_member_rep`, the lists read from their own rows): ("named", key) where the key is
+    a first key or on no list, or a key taken off its list or one that ended itself (its own name); ("named", first key) where one person's list gave it a person's place; ("wait",) where a
+    row held that adds it to a person's list does not conclude yet (its count is not met, or the list's founding is not held); ("cannot_say",) where two persons' lists have it. Never a
+    guess. MUTATION name_by_key: the key itself, as a host that reads no list writes it."""
+    if "name_by_key" in MUT: return ("named", k)
+    ok = {q["id"] for q in P} if concluded is None else set(concluded)
+    if "name_wait_unread" not in MUT and any(q["kind"] == "offer" and k in q.get("to", ()) and q.get("conf") == "group" and q.get("scope") == "self" and q["id"] not in ok for q in P):
+        return ("wait",)
+    LISTS_ONLY.append(True)
+    try: rows = without_rooms([q for q in P if q["id"] in ok])
+    finally: LISTS_ONLY.pop()
+    if key_record_ended(rows, k): return ("named", k)
+    names = persons_named(rows, k)
+    if len(names) > 1 and "name_two_lists_guessed" not in MUT: return ("cannot_say",)
+    return ("named", names[0] if names and "name_first_key_unread" not in MUT else k)
 
 
 def _names_listed(P, k):
@@ -9927,9 +9985,12 @@ def acts_for(k, base, P, obj=None, past=None, rid=None, person=False):
     finally: _DEEP[0] = deep
     # a key of the base speaks for itself while it counts as a voice at the act (a key its own roster evicted, and no
     # act of it that the eviction does not reach, is none); any other key by its person
-    if k in base: return v is not None
     near = [q for q in P if q["id"] == rid or past(q["id"], rid)]
-    return v is not None and v in as_persons(base, P, obj, room=obj, near=near)
+    # (a key that a seat of the base names is the seat's own only where the seat is its own name: a seat that names a further key of a person's list is that person's, and
+    # the key acts there as one of the person's keys, while it is live on the list; a key the room has seated as a machine acts as itself. MUTATION seat_name_acts: the key named acts by the name, whoever's the seat is)
+    persons = as_persons(base, P, obj, room=obj, near=near)
+    if k in base and (k in persons or machine_here(P, near, obj, k) or "seat_name_acts" in MUT): return v is not None
+    return v is not None and v in persons
 
 
 _DEEP = [False]      # inside a reading of the held rows: a seat build it triggers reads the past of its own acts only

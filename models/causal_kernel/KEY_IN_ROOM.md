@@ -241,3 +241,39 @@ person took off the list before the grant mints nothing, though the seat stays t
 Every other answer of `key_grant` is as before.
 
 Nothing is still asked.
+
+## 12. A duty seat that names a further key (2027-01-02, CIRISKernel#241)
+
+A room names a person by the first key of their list, and a producer MUST name them so. Where a duty seat (`moderate`, `takedown`, `slash`) names a further key of a person's
+list, the person holds the duty. The rule is the Constitution's, CC 4.5.4, "A seat that names a further key of a person's list (normative)", at the tag v1.0-rc26:
+
+"A room names a person by the first key of their list (CC 3.3.6.4), and a producer MUST name them so. A reader that meets a further key there reads the seat in two steps. *Its
+kind.* A first record of the key in the row's past decides, as above. With none there, the seat is a person's where that past has the addition that gave the key a person's place
+on a list (CC 2.4.1.1), and no eviction that ends the place (CC 3.3.6.4). Otherwise the first records the reader holds decide, and where it holds none, such an addition it holds.
+So no later addition makes a machine's seat a person's. *Whose it is.* A person's seat is the seat of the person whose list gave the key that place, unless the row's past has the
+eviction that ends it. No later eviction changes that, and no record the key signs later as itself does. The evicted key gives no voice for the seat and is owed nothing by it, and
+another key of the list votes and leaves there. So an eviction from a list adds no member to a room and takes none from it. Where the row has the eviction in its past, the name is
+the key's own, and the seat is read as above. A seat that names the first key of a list is the person's at every row, before that key's eviction and after it."
+
+So a person's lone takedown, withhold, slashing and lone removal of an agent's key from such a seat, signed by their first key or by any live device of the list, concludes and is
+in force exactly as from a seat that names the first key. A receipt of such an act is kept by another duty holder, whichever of their keys their seat names, and never by the same
+person's other key. Where the seat row's own past has the device's eviction, or a first record of the device's own, the name is the device's own: the person has nothing by it, and the
+device acts for itself. A device taken off the list after the seat leaves the seat the person's: the first key and the other devices act, and the evicted one does not.
+
+**What was built.** One reading of whose a seat is, asked by every place that holds a seat and a person: in the model `seat.seat_person` (over `_member_rep`, the list read from its
+own rows and never from the room's seats); in the crate `seat::persons_of_seats` and `Persons::member`. It is asked where a duty seat stands on a member (the seat's person, not its
+stated name, is the member), where a duty seat follows the folded roster at several tips, where a lone act's signer is one of the keys the duty's base names (`seat.acts_for`,
+`seat::acts_by`: a key that a seat names acts by the name only where the seat is its own), and in the end rule of a lone act (`removal_in_force`: the remover's standing now and at the
+head the act names, the receipts that keep it, who is a holder other than the remover). `check_duty_seat_device.py` holds it (the cases of the text above, in every arrival order; the
+plants `duty_seat_by_name`, `removal_standing_by_name`, `remover_receipt_by_name`, `seat_eviction_unread`, `seat_goes_with_key`, `seat_name_acts`), the crate replays it
+(`tests/duty_seat_device.rs`), and `check_one_reading.py` and `tests/one_reading.rs` fail where code reads the stated key of a seat and is not on their list, each line with its reason.
+
+**What was mended.** Kernel 0.19.1 and 0.20.0 read such a seat by its stated name: the person's lone act from it was read as not in force (in the model it did not conclude either), and a
+person's receipt from such a seat kept nothing. Not yet asked: a seat that is given before the row that adds the device to the list is held (the list told later), read at the seat
+row's own past alone.
+
+**The scene of the report, and what a producer writes.** The scene behind CIRISKernel#241 is a case of the check and of the replay: a room founded by the device, its map naming the device for
+`moderate`, `takedown` and `slash`, the person's first key named nowhere in the room. The person's first key and the device both act and are in force. For a producer, `seat.name_for`
+(model) and `seat::name_for(&concluded, &law, &spec, &key) -> Name<Key>` (crate) answer what to write for a key from the same reading: the key itself where it is a first key, is on no list or
+was taken off its list; the first key of the list that gave it a person's place; a wait where a held row that adds it does not conclude; and "cannot say" where two persons' lists have it.
+
