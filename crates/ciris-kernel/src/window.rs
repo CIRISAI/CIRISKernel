@@ -120,39 +120,108 @@ pub trait WindowRow: SeatRow {
     fn named_as_parent(&self) -> &[Self::Id] {
         &[]
     }
+    /// On a CONTENT row (a message, a file placement, a reaction, an edit or a retraction of one): the ids it names under `refs.prev` and
+    /// `refs.further_prev`, the earlier rows of its series. They are named for the fold and are no parents (CC 2.7.3): the row does not wait
+    /// for them and they are not in its past. Stated on no other row: a row that is no content row names a predecessor as a parent. Default
+    /// empty, which reads every such name as a parent, as before 0.22.3.
+    fn content_prev(&self) -> &[Self::Id] {
+        &[]
+    }
+    /// On a CONTENT row: the id it names under `refs.answers`, the message a reply or a reaction answers. No parent (CC 2.7.3). Not
+    /// [`SeatRow::answers`], which is the proposal a membership acceptance answers and is a parent. Default `None`, which reads the name as a
+    /// parent, as before 0.22.3.
+    fn replies_to(&self) -> Option<&Self::Id> {
+        None
+    }
+    /// On an `identity:occurrence` placed wider than a family or a room: the id it names under `refs.head`. Its reader is not owed the
+    /// roster, so the head is no parent (CC 2.7.3); a further head is one. `None` on every other row. Default `None`, which reads the head
+    /// as a parent, as before 0.22.3.
+    fn wide_occurrence_head(&self) -> Option<&Self::Id> {
+        None
+    }
+    /// A row that ends a seat, or a `membership:keeps` row, where the row states it by none of [`SeatKind::Unseat`], [`SeatRow::resigns`],
+    /// [`SeatRow::key_revocation`], [`WindowRow::self_revocation`] or the policy `self_roster_evict`: the rows it names under
+    /// `refs.trusted_through` are then no parents (CC 2.7.3). A `keeps` row has no kind of its own in the seat lane, so its row type says so
+    /// here. Default `false`.
+    fn ends_or_keeps(&self) -> bool {
+        false
+    }
 }
 
-/// Whether `id`, one of `r`'s names, is a parent of `r` ([`Row::is_parent`]): every name is, except an id that is only
-/// there as a row the end holds good (`trusted_through`, of a removal from a self roster or a voice's list) or as a row a
-/// waiting row (a [`WinKind::Receipt`], and only that: on any other row `refs.also.cites` names the answers a change of a
-/// list landed by, which are parents) cites. Such an id is a reference: nothing waits for it, and it is not in the row's past, so a row's
-/// conclusion reads only its own past and no reader concludes otherwise for holding it. An id that is also a head, the
-/// target, the request, waiting row or answers a landing names, a row it is `of`, its object, or named by
-/// [`WindowRow::named_as_parent`], stays a parent; so does everything a landing names.
+/// Whether `id`, one of `r`'s names, is a parent of `r` ([`Row::is_parent`]), by the one reading of CC 2.7.3
+/// ([`crate::naming::is_parent`]): every name is, except an id the row names only under one of the five namings that make no row wait:
+///
+/// - `refs.trusted_through` on a row that ends a seat, a key revocation or a `keeps` row ([`SeatRow::trusted_through`]): an unseat of any
+///   scope, a resignation, a key revocation, a row of policy `self_roster_evict`, or a row that says [`WindowRow::ends_or_keeps`]. Before
+///   0.22.3 only an end of a list was read so (an unseat of scope `self` or `key`, a key's own revocation, the policy): a removal from a
+///   room's seat, a resignation and an owner's revocation of a key waited for the rows they hold good, which the text never asked.
+/// - `refs.also.cites` on a waiting row (a [`WinKind::Receipt`], and only that: on any other row the ids of [`WindowRow::cited`] and of
+///   [`SeatRow::cites`] are parents);
+/// - `refs.prev` and `refs.further_prev` on a content row ([`WindowRow::content_prev`]);
+/// - `refs.answers` on a content row ([`WindowRow::replies_to`]);
+/// - `refs.head` on an `identity:occurrence` placed wider than a family or a room ([`WindowRow::wide_occurrence_head`]).
+///
+/// Such an id is a reference: nothing waits for it, and it is not in the row's past, so a row's conclusion reads only its own past and no
+/// reader concludes otherwise for holding it. An id that is also a head, the target, the proposal an acceptance answers, a row it is `of`,
+/// its object, or named by [`WindowRow::named_as_parent`], stays a parent; so does everything a landing names.
 ///
 /// Whether the row is a removal from a device list is read from the row alone, since the kind of its object is its
-/// founding row's and may not be held yet: its policy is `self_roster_evict`, or it is an unseat of scope `self` or
-/// `key`. A row that claims it gains nothing: the rows it does not wait for are read only as references, and add authority
-/// only once held.
+/// founding row's and may not be held yet. A row that claims it gains nothing: the rows it does not wait for are read only as references,
+/// and add authority only once held.
 pub fn is_parent_of<R: WindowRow>(r: &R, id: &R::Id) -> bool {
+    crate::naming::is_parent(namer_of(r), &roles_of(r, id))
+}
+
+/// The kind of row `r` for the rule of parents, from the facts it states. A landing is none of the four: its every name is a parent.
+fn namer_of<R: WindowRow>(r: &R) -> crate::naming::Namer {
     if r.landing().is_some() {
-        return true;
+        return crate::naming::Namer::default();
     }
-    let list_end = r.policy().is_some_and(|p| p.as_ref() == "self_roster_evict")
-        || r.self_revocation().is_some()
-        || (r.seat_kind() == SeatKind::Unseat
-            && r.scope().is_some_and(|s| s.as_ref() == "self" || s.as_ref() == "key"));
-    let only_a_reference = (list_end && r.trusted_through().contains(id))
-        || (r.win_kind() == Some(WinKind::Receipt) && r.cited().is_some_and(|c| c.contains(id)));
-    if !only_a_reference {
-        return true;
+    crate::naming::Namer {
+        content: !r.content_prev().is_empty() || r.replies_to().is_some(),
+        held_row: r.win_kind() == Some(WinKind::Receipt),
+        ends_or_keeps: r.policy().is_some_and(|p| p.as_ref() == "self_roster_evict")
+            || r.self_revocation().is_some()
+            || r.key_revocation().is_some()
+            || r.seat_kind() == SeatKind::Unseat
+            || r.resigns()
+            || r.ends_or_keeps(),
+        wide_occurrence: r.wide_occurrence_head().is_some(),
     }
-    r.head().contains(id)
-        || r.target() == Some(id)
-        || r.answers() == Some(id)
+}
+
+/// Every role row `r` names `id` under, from the fields it states.
+fn roles_of<R: WindowRow>(r: &R, id: &R::Id) -> Vec<crate::naming::Role> {
+    use crate::naming::Role;
+    let mut roles = Vec::new();
+    if r.content_prev().contains(id) {
+        roles.push(Role::Prev);
+    }
+    if r.replies_to() == Some(id) {
+        roles.push(Role::Answers);
+    }
+    if r.trusted_through().contains(id) {
+        roles.push(Role::TrustedThrough);
+    }
+    if r.cited().is_some_and(|c| c.contains(id)) || r.cites().contains(id) {
+        roles.push(Role::Cites);
+    }
+    if r.wide_occurrence_head() == Some(id) {
+        roles.push(Role::Head);
+    } else if r.head().contains(id) {
+        roles.push(Role::FurtherHeads);
+    }
+    if r.target() == Some(id) {
+        roles.push(Role::Target);
+    }
+    if r.answers() == Some(id)
         || r.of() == Some(id)
         || r.obj() == Some(Obj::Row(id.clone()))
         || r.named_as_parent().contains(id)
+    {
+        roles.push(Role::Other);
+    }
+    roles
 }
 
 /// How a clause counts.

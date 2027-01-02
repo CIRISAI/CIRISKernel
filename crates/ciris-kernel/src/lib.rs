@@ -131,6 +131,7 @@ pub mod manifest;
 pub mod mesh_config;
 pub mod mls;
 pub mod moderation;
+pub mod naming;
 pub mod one_chat;
 pub mod onion;
 pub mod ops;

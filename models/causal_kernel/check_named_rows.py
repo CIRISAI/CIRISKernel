@@ -276,12 +276,18 @@ def group_problems():
 # ---- which ids a row waits for (the crate's `parents`), the wire form, every arrival order. (name, rows, row, kept at the end)
 ZZ = note("zz", "k2", ("a2",))
 ROOM_U = dict(ST.unseat("ru", "k1", "k2", "member", "S", "seat", ("a3",), head=("a3",)), tt=("zz",))      # a room's removal, not a list's
+RESIGN_U = dict(ST.resignation("rs", "k2", "S", ("a3",)), tt=("zz",))                                      # a resignation with tips
+KEEPS_U = ST.keeps("kp", "k1", "k2", "S", ("a3",), ("ru",), tt=("zz",))                                   # a `keeps` row: it cites the end, its tips are trusted
 CLAIM_U = dict(ST.unseat("cu", "k1", "k2", "self", "G", "group", ("a3",), head=("a3",)), tt=("zz",))       # claims scope self, on a community
 WAITS = [
     ("a list's removal naming a row only as trusted: kept without it", BASE + [end(("zz",))], "e2", True),
     ("the same row a head too (trusted and head at once): waited for", [S, A2, dict(E2, tt=("a3",))], "e2", False),
-    ("a row of a room with `trusted_through`: waits as today", BASE + [ROOM_U], "ru", False),
+    ("a removal from a room's seat naming a row only as trusted: kept without it (CC 2.7.3, naming 2; it waited before 0.22.3)", BASE + [ROOM_U], "ru", True),
     ("the same once the trusted row arrives: kept", BASE + [ROOM_U, ZZ], "ru", True),
+    ("a resignation naming a row only as trusted: kept without it", BASE + [RESIGN_U], "rs", True),
+    ("a `keeps` row naming a tip not held: kept without it", BASE + [ROOM_U, KEEPS_U], "kp", True),
+    ("a `keeps` row waits for the end it cites (a `keeps` row is no held row)", BASE + [KEEPS_U], "kp", False),
+    ("a room's removal that names the trusted row as a head too: waited for", [S, A2, dict(ROOM_U, tt=("a3",))], "ru", False),
     ("a row that claims scope self and is no list's: kept, reading the trusted row only as a reference", BASE + [CLAIM_U], "cu", True),
 ]
 
@@ -539,7 +545,7 @@ def run():
 
 
 PLANTS = ["trusted_rows_waited_for", "cited_row_waited_for", "unheld_trusted_reaches", "late_trusted_unnoticed",
-          "trusted_past_before_kept", "group_removals_judged_alone", "tt_exempt_everywhere", "silence_unheld_counts_all", "silence_line3_wide", "cites_on_every_row", "revoke_tt_waited"]
+          "trusted_past_before_kept", "group_removals_judged_alone", "list_ends_only", "silence_unheld_counts_all", "silence_line3_wide", "cites_on_every_row", "revoke_tt_waited"]
 
 
 def main():
@@ -566,7 +572,7 @@ def main():
             WN.MUT.add(pl)
             hit = bool(table_problems()[0])
             WN.MUT.discard(pl)
-        elif pl == "tt_exempt_everywhere":
+        elif pl == "list_ends_only":
             WN.MUT.add(pl)
             hit = bool(wait_problems()[0])
             WN.MUT.discard(pl)
