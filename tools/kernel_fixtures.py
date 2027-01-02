@@ -358,6 +358,8 @@ GROUP_CHECKS = {
     "room_keys.json": ['check_room_keys'],
 }
 ONLY = {n for a in sys.argv if a.startswith("--only=") for n in a.split("=", 1)[1].split(",")}
+NAMES_MODE = "--names" in sys.argv          # print the name of every file this tool makes, and make none
+NAMES = []
 
 
 def stated_lock(module):
@@ -415,15 +417,18 @@ def apart(name, make):
 
 
 def under(name, make):
-    """The fixture group `name`, made under the lock its checks state; `--only=a.json,b.json` makes only those (the others are None)."""
+    """The fixture group `name`, made under the lock its checks state; `--only=a.json,b.json` makes only those (the others are None).
+
+    Every file is made in a process of its own, forked where main() comes to it (`apart`), at `--jobs=1` as at `--jobs=n`. A check may leave tables changed
+    behind it (a policy it registers, a window, a memo), and the header of a later file is dumped from those tables: made in one process, a file read what
+    the makers before it had left, so a partial run (`--only`) wrote other bytes for the same file than the full run. Forked, a file starts from what main()
+    holds at its place (the modules imported so far, in that order) and nothing a maker did, whichever files are made."""
+    if NAMES_MODE:
+        NAMES.append(name)
+        return None
     if ONLY and name not in ONLY:
         return None
-    if JOBS > 1:
-        return apart(name, make)
-    since = time.time()
-    obj = made(name, make)
-    TOOK[name] = time.time() - since
-    return obj
+    return apart(name, make)
 
 
 def made(name, make):
@@ -2451,7 +2456,72 @@ def root_chain_cases():
             "cases": chains, "reread": reread, "lock": "text", "early_close": "on"}
 
 
+def first_difference(have, want, path=""):
+    """Where JSON `have` (the committed file) and `want` (what a run made) first differ: the path of keys, and the two values, cut short."""
+    if type(have) is not type(want):
+        return path or "/", have, want
+    if isinstance(have, dict):
+        for k in sorted(set(have) | set(want)):
+            if k not in have or k not in want or have[k] != want[k]:
+                if k in have and k in want:
+                    return first_difference(have[k], want[k], path + "/" + k)
+                return path + "/" + k, have.get(k, "(absent)"), want.get(k, "(absent)")
+    if isinstance(have, list):
+        for i, (a, b) in enumerate(zip(have, want)):
+            if a != b:
+                return first_difference(a, b, "%s[%d]" % (path, i))
+        return path + "[%d]" % min(len(have), len(want)), "(%d items)" % len(have), "(%d items)" % len(want)
+    return path or "/", have, want
+
+
+def check_alone():
+    """`--check-alone[=n]`: every file made ALONE (`--check --only=<file>`, a process of its own, n at a time) must be the bytes the full run committed. A partial
+    run then writes what the full run writes, for every file. Stops at the first file that differs and says which key differs."""
+    import subprocess
+    import tempfile
+    n = max([int(a.split("=", 1)[1]) for a in sys.argv if a.startswith("--check-alone=")] or [os.cpu_count() or 1])
+    me = os.path.abspath(__file__)
+    names = subprocess.run([sys.executable, "-I", "-B", me, "--names"], capture_output=True, text=True, check=True).stdout.split()
+    keep = tempfile.mkdtemp(prefix="fixtures.alone.")
+    todo, live, bad, since = list(names), {}, [], time.time()
+    env = dict(os.environ, KERNEL_FIXTURES_KEEP=keep)
+    try:
+        while (todo or live) and not bad:
+            while todo and len(live) < n:
+                name = todo.pop(0)
+                live[subprocess.Popen([sys.executable, "-I", "-B", me, "--check", "--only=" + name], env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                      text=True)] = name
+            time.sleep(0.2)
+            for pr in [q for q in live if q.poll() is not None]:
+                name, text = live.pop(pr), pr.stdout.read()
+                if pr.returncode:
+                    bad.append((name, text))
+                    break
+    finally:
+        for pr in live:      # the processes this run started, and no others
+            pr.kill()
+            pr.wait()
+    for name, text in bad:
+        print("kernel_fixtures --check-alone: %s made alone is not the committed file" % name)
+        path, made_text = os.path.join(OUT, name), os.path.join(keep, "fixtures", name)
+        try:
+            with open(path, encoding="utf-8") as f, open(made_text, encoding="utf-8") as g:
+                if name.endswith(".json"):
+                    where, a, b = first_difference(json.load(f), json.load(g))
+                    print("  differs at %s\n    committed: %.200s\n    alone:     %.200s" % (where, a, b))
+                else:
+                    print("  the text differs")
+        except (OSError, ValueError):
+            print("  %s" % text.strip()[-400:])
+    print("kernel_fixtures --check-alone: %d files, %d differ, %.0f s" % (len(names), len(bad), time.time() - since))
+    import shutil
+    shutil.rmtree(keep, ignore_errors=True)
+    return 1 if bad else 0
+
+
 def main():
+    if "--check-alone" in sys.argv or any(a.startswith("--check-alone=") for a in sys.argv):
+        return check_alone()
     out = {}
     dump("lib.json", under("lib.json", lambda: lib_cases()), out)
     dump("reexpress.json", under("reexpress.json", lambda: reexpress_cases()), out)
@@ -2532,7 +2602,9 @@ def main():
     dump("root_placement.json", under("root_placement.json", lambda: root_placement_cases()), out)
     import conferral_end as CE
     dump("conferral_end.json", under("conferral_end.json", lambda: CE.fixture()), out)
-    if not ONLY or ONLY & {"conferral_end.json", "conferral_end.tsv"}:
+    if NAMES_MODE:
+        NAMES.append("conferral_end.tsv")
+    elif not ONLY or ONLY & {"conferral_end.json", "conferral_end.tsv"}:
         out["conferral_end.tsv"] = CE.table()      # the same cases as a plain table, for the Constitution
     import conferral_content as CN
     dump("conferral_content.json", under("conferral_content.json", lambda: CN.fixture()), out)
@@ -2648,6 +2720,9 @@ def main():
     dump("room_keys.json", under("room_keys.json", lambda: enc(RKV.fixture())), out)
     import check_delegation  # noqa: F401  (here, in its place among the imports)
     dump("root_chains.json", under("root_chains.json", lambda: root_chain_cases()), out)
+    if NAMES_MODE:
+        print("\n".join(NAMES))
+        return 0
     out = gathered(out)
     if FAILED or ONLY - set(out):
         print("kernel_fixtures: not made: %s" % ", ".join(sorted(set(FAILED) | (ONLY - set(out)))))
