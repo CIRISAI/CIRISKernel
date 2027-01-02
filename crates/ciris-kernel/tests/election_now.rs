@@ -14,6 +14,8 @@ fn the_election_as_it_stands() {
     let fx = fixture("election_now.json");
     let mut law = seat_law(&fx);
     let (mut cases, mut bad, mut open, mut won) = (0usize, 0usize, 0usize, 0usize);
+    // the worlds with a change void by its own past (CIRISKernel#245): their own report
+    let (mut void_cases, mut void_bad) = (0usize, 0usize);
     for case in fx.at("cases").arr() {
         law.lock = lock_of(case);
         law.early_close = early_of(case);
@@ -62,6 +64,10 @@ fn the_election_as_it_stands() {
                 }
                 _ => false,
             };
+            if name.starts_with("void scene") {
+                void_cases += 1;
+                void_bad += usize::from(!same);
+            }
             if !same {
                 bad += 1;
                 if bad <= 12 {
@@ -71,6 +77,8 @@ fn the_election_as_it_stands() {
         }
     }
     report("the election as it stands (check_election_now.py)", cases, bad);
+    report("the election read over the changes the room's roster takes (check_election_void.py)", void_cases, void_bad);
+    assert!(void_cases >= 30, "{void_cases} readings of the worlds with a void change");
     assert_eq!(bad, 0);
     assert!(cases >= 600 && open >= 300 && won >= 200, "{cases} readings, {open} open, {won} with a winner");
 }
