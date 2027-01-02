@@ -4377,6 +4377,60 @@ plant 'disclosure set: a placement that waits is read as a yes (ds_placement_wai
         Placed::Undecided(_) => return SetWant::Unplaced("undecided"),' '        Placed::Wait(_) => {}
         Placed::WaitBundle => return SetWant::WaitBundle,
         Placed::Undecided(_) => return SetWant::Unplaced("undecided"),'
+# the mailbox (MAILBOX.md): the plants of check_mailbox.py, caught by tests/mailbox.rs
+plant "mailbox: M1 a phone is a mailbox (phone_holds)" src/mailbox.rs 'if (f.class)(node) == Some(Class::Phone) {' 'if false && (f.class)(node) == Some(Class::Phone) {'
+plant "mailbox: M2 federation: a node that is no serve seat holds (federation_any_node)" src/mailbox.rs '    if !(f.seat)(node) {
+        return Answer::No(Refusal::NotServeSeat);' '    if false && !(f.seat)(node) {
+        return Answer::No(Refusal::NotServeSeat);'
+plant "mailbox: M3 a serve seat with no announced owner holds (seat_unannounced_holds)" src/mailbox.rs 'if (f.announced_owner)(node).is_none() {' 'if false && (f.announced_owner)(node).is_none() {'
+plant "mailbox: M4 a node with no occurrence row is not always-on (class_default_phone)" src/mailbox.rs '(f.class)(node).unwrap_or(Class::Server).always_on()' '(f.class)(node).unwrap_or(Class::Phone).always_on()'
+plant "mailbox: M4 a laptop is always-on (laptop_always_on)" src/mailbox.rs 'matches!(self, Class::Server | Class::Embedded | Class::Service)' 'matches!(self, Class::Server | Class::Embedded | Class::Service | Class::Laptop)'
+plant "mailbox: M4 an agent is always-on (agent_always_on)" src/mailbox.rs 'matches!(self, Class::Server | Class::Embedded | Class::Service)' 'matches!(self, Class::Server | Class::Embedded | Class::Service | Class::Agent)'
+plant "mailbox: M4 an embedded node is not always-on (embedded_unread)" src/mailbox.rs 'matches!(self, Class::Server | Class::Embedded | Class::Service)' 'matches!(self, Class::Server | Class::Service)'
+plant "mailbox: M4 a service is not always-on (service_unread)" src/mailbox.rs 'matches!(self, Class::Server | Class::Embedded | Class::Service)' 'matches!(self, Class::Server | Class::Embedded)'
+plant "mailbox: M4 a node no member owns holds for a room (room_any_owner)" src/mailbox.rs '    if !cands.contains(node) {
+        return Answer::No(Refusal::NotMemberOwnedAlwaysOn);' '    if false && !cands.contains(node) {
+        return Answer::No(Refusal::NotMemberOwnedAlwaysOn);'
+plant "mailbox: M7 a room with no always-on member has no last resort (no_last_resort)" src/mailbox.rs '    if cands.is_empty() {' '    if false && cands.is_empty() {'
+plant "mailbox: M7 the last resort is not said (last_resort_flag_unset)" src/mailbox.rs 'Answer::Yes { .. } => Answer::Yes { last_resort: true },' 'Answer::Yes { .. } => Answer::Yes { last_resort: false },'
+plant "mailbox: M7 a seat is a last resort where a member has an always-on node (last_resort_with_member)" src/mailbox.rs '    if !cands.contains(node) {
+        return Answer::No(Refusal::NotMemberOwnedAlwaysOn);' '    if !cands.contains(node) && (f.seat)(node) {
+        return Answer::Yes { last_resort: true };
+    }
+    if !cands.contains(node) {
+        return Answer::No(Refusal::NotMemberOwnedAlwaysOn);'
+plant "mailbox: M5 a node the room's consent does not name holds (room_unplaced_holds)" src/mailbox.rs 'Naming::No => Answer::No(Refusal::NotPlaced),' 'Naming::No => Answer::Yes { last_resort: false },'
+plant "mailbox: M5 a consent not yet held is a no (wait_read_as_no)" src/mailbox.rs 'Naming::Waits => Answer::Wait(Wait::RoomConsentNotHeld),' 'Naming::Waits => Answer::No(Refusal::NotPlaced),'
+plant "mailbox: M6 more than two named, each holds (more_than_two_holds)" src/mailbox.rs 'Naming::Yes if named > 2 =>' 'Naming::Yes if false && named > 2 =>'
+plant "mailbox: M6 a grant not yet held is not counted (waiting_ignored)" src/mailbox.rs 'if (f.named)(room, c) != Naming::No {' 'if (f.named)(room, c) == Naming::Yes {'
+plant "mailbox: M8 the retention is not read (retention_unread)" src/mailbox.rs 'ttl_secs.min(RENDEZVOUS_MAILBOX_RETENTION_SECS)' 'ttl_secs'
+plant "mailbox: M8 the envelope's own term is not read (term_unread)" src/mailbox.rs 'ttl_secs.min(RENDEZVOUS_MAILBOX_RETENTION_SECS)' 'ttl_secs.min(RENDEZVOUS_MAILBOX_RETENTION_SECS).max(RENDEZVOUS_MAILBOX_RETENTION_SECS)'
+plant "mailbox: M8 the longer of the two is held (longer_wins)" src/mailbox.rs 'ttl_secs.min(RENDEZVOUS_MAILBOX_RETENTION_SECS)' 'ttl_secs.max(RENDEZVOUS_MAILBOX_RETENTION_SECS)'
+plant "mailbox: M8 the retention is a day (retention_day)" src/mailbox.rs 'pub const RENDEZVOUS_MAILBOX_RETENTION_SECS: u64 = 7_200;' 'pub const RENDEZVOUS_MAILBOX_RETENTION_SECS: u64 = 86_400;'
+plant "mailbox: M8 the instant is received plus the term (until_term_only)" src/mailbox.rs 'received.saturating_add(hold_secs(ttl_secs))' 'received.saturating_add(ttl_secs)'
+plant "mailbox: M8 an envelope is held at the instant it ends (until_inclusive)" src/mailbox.rs 'now < held_until(received, ttl_secs)' 'now <= held_until(received, ttl_secs)'
+plant "mailbox: M9 a stranger's group key wrap is refused (ask_refused)" src/mailbox.rs 'if kind.is_ask() || !standing.is_stranger() {' 'if (kind.is_ask() && kind != Kind::GroupKeyWrap) || !standing.is_stranger() {'
+plant "mailbox: M9 a stranger hands in a scoped body (stranger_body)" src/mailbox.rs 'if kind.is_ask() || !standing.is_stranger() {' 'if kind.is_ask() || !standing.is_stranger() || true {'
+plant "mailbox: M10 a peer that has said yes hands in no scoped body (contact_body_refused)" src/mailbox.rs 'if kind.is_ask() || !standing.is_stranger() {' 'if kind.is_ask() {'
+plant "mailbox: M11 a scoped body is handed to a forwarder while a direct link stands (direct_unread)" src/mailbox.rs 'if kind == Kind::ScopedBody && direct {' 'if false && kind == Kind::ScopedBody && direct {'
+plant "mailbox: M11 a peer that may not hold is handed an envelope (forwarder_unheld)" src/mailbox.rs '    let h = may_hold(f, node, scope);
+    if !matches!(h, Answer::Yes { .. }) {
+        return h;
+    }
+    match may_hand_in(standing, kind) {
+        Ok(()) => h,' '    let _h = may_hold(f, node, scope);
+    match may_hand_in(standing, kind) {
+        Ok(()) => Answer::Yes { last_resort: false },'
+plant "mailbox: M11 a stranger is handed a scoped body to hold (forwarder_stranger)" src/mailbox.rs '        Err(r) => Answer::No(r),
+    }
+}
+
+/// The peers of' '        Err(_) => h,
+    }
+}
+
+/// The peers of'
+plant "mailbox: M11 the listing reads no direct link (forwarders_direct_unread)" src/mailbox.rs 'may_hand_to(f, s, n, scope, kind, direct)' 'may_hand_to(f, s, n, scope, kind, false)'
 
 if [ "$n" -eq 1 ]; then
   echo "ciris-kernel plants: $caught of $total caught"
