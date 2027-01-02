@@ -1,0 +1,174 @@
+# The re-pin to the Constitution's rc26 (CIRISKernel#182): what is pinned, what differs, what reads it
+
+Written 2027-01-01 by the tables-and-windows lane. The Constitution's `origin/rc26` is commit `ed588ed0c5eabc8912d5eea782e1bd5d1bafa8ca`; every "now" below is read from it
+with `git show origin/rc26:PATH` in the Constitution's checkout (read only). **Nothing in `data/` or the generated `*_table.rs` files has been changed by this page**: a re-pin copies every cell
+at once, and some cells change a rule (section "Rules that change"). The mechanical changes are built in the model and the crate without the copy (section "Built").
+`data/lock_table.tsv` is the kernel's own table (the Constitution vendors it from here): not re-pinned, not read here.
+
+## 1. What is pinned to what
+
+| File or place | Pinned to now | rc26 | Cells that differ |
+|---|---|---|---|
+| `data/governance_policy.tsv`, `data/governance_policy.json`, `data/governance_policy_vectors.json` | rc24 `c44b7c16` (`policy_sha256` `48f8195b…`, as `data/README.md` says) | `policy_sha256` `55fc802e…` | section 2B: 4 + 9 + 11 |
+| `data/governance_policy_acts.tsv`, `data/consensus_protocols.tsv` | rc24 | the same bytes | 0 |
+| `data/family_model.json` | `a290a6dc…` (`data/README.md` says rc23-pre10 for this file; 202 families) | `5a52fabc…`, 202 families | 49 (section 2A) |
+| `data/family_placement.json`, `crates/ciris-kernel/src/{audience,signers,kept,erasure}_table.rs` | rc24 `c44b7c16`, model sha `9042a4ae…` | `5a52fabc…` | 9 cells of the generated Rust (section 2C); `tools/family_placement.py` run into a scratch copy, output kept out of the tree |
+| `data/transitions.json` | rc23-era, 184 families (`PROVENANCE.md`: unchanged since `v1.0-rc19`; `CHANGELOG`: not re-pinned, #106) | 202 families | summary, section 2E: nothing reads it |
+| `data/divergences.json`, `data/divergences.tsv`, `data/divergences/` | rc23-era | 126 lines against 89 | summary, section 2E: `tools/divergence_counts.py` counts only |
+| `data/witnesses.tsv` | `formal/derivation/order/witnesses.tsv` (parent), not in the rc26 manifests | not diffed | none found at rc26 under that path; the file is `formal/causal_kernel/witnesses.py` there now (not compared) |
+| `constants.tsv` values in `planes.rs` (`SHAPED_*`, `LARGE_ROW_BYTES`), `root.rs` (`HALT_FUSE_SECS`), `seat.rs` (`LONE_ADMIT_FLOOR_SECS`), `mesh_config.rs` (`EMERGENCY_TTL_MS`) | `v1.0-rc23-pre10` `dccf056` (the doc comments say so) | `constitution/constants.tsv` at rc26 | section 2D: 4 rows, none of which a constant here reads |
+| `models/causal_kernel/mesh_config.py` (`REGISTRY`), `src/mesh_config.rs` (`REGISTRY`) | rc26 (written from `constitution/mesh_config_keys.tsv` at rc26) | the same | 0 |
+| `WIRE_MAP.md`, `WIRE_MAP_CONSENT.md`, `VECTORS.md` (the wire tables) | `origin/rc23-next` `d5d42bf`; `PROVENANCE.md` says the extract is `v1.0-rc23-pre15` `ee06cae`, 0.9.0 pins rc24 `e74fe24` for its generated tables | `constitution/signed_object_v2.tsv` (925 lines) and `signed_object.tsv` | no copy here; section 2E gives the counts against `d5d42bf` |
+| Records of a pin, prose only | `PROVENANCE.md` (67 x `v1.0-rc23-pre15`), `README.md` (8), `data/README.md` (`rc23`, `rc24`, `v1.0-rc23-pre7`, `v1.0-rc23-pre10`), `kernel/KERNEL.md` (`v1.0-rc23-pre7`), `ROADMAP.md` (`rc24`, `rc25`, `rc26`), the headers of the four `*_table.rs` (rc24), `tools/family_placement.py` (defaults), `tools/kernel_vectors.py` | | to be rewritten with the copy; `data/README.md`'s line for `data/family_model.json` and the header of `data/family_placement.json` disagree today (rc23-pre10 against rc24) |
+| `data/lock_table.tsv` | the kernel's own | | not a copy; the duty lane owns its change |
+
+Not in this repository as copies, so not pinned: `signed_object*.tsv`, `protocol_admissibility.tsv`, `mesh_config_keys.tsv`, `manifests/*.cddl`.
+
+## 2. The cells
+
+### 2A. The family model: `data/family_model.json` (pinned `a290a6dc…`) against rc26 (`5a52fabc…`): 202 families on both sides, no family added or removed
+
+| Family | Cell | Was | Now | Read by |
+|---|---|---|---|---|
+| `accord:human_dignity` | emitter_class | seat:holder | shut | nothing reads it (no model, no crate table) |
+| `accord:human_dignity` | signer_rule | {"who": "seat_role(holder)", "via": "none", "conditions": []} | {"who": "nobody", "via": "none", "conditions": []} | crate `signers_table.rs` (`signers::may_sign`); models `check_signers_presented.py`, `seat.py` kind rules |
+| `act:ack` | body | {"rule": "act-ack", "members": [{"member": "author", "type": "identity-ref", "presence": "optional", "when": … | {"rule": "act-ack", "members": [{"member": "author", "type": "identity-ref", "presence": "optional", "when": … | nothing reads it (no model, no crate table) |
+| `act:ack` | descends_on_withdrawal | row | nothing | crate `erasure_table.rs` (`erasure::DESCENDS_ON_WITHDRAWAL`); `erasure.py`, `check_erasure.py` |
+| `age_assurance:{level}:{band}:{version}` | signer_rule | {"who": "seat_role(attest)", "via": "delegates_to(infra:attest_assurance)", "conditions": ["not_subject"]} | {"who": "seat_role(attest)", "via": "delegates_to(assure:age)", "conditions": ["not_subject"]} | crate `signers_table.rs` (`signers::may_sign`); models `check_signers_presented.py`, `seat.py` kind rules |
+| `ballot:moderation_action` | names_head | roster | none | nothing reads it (no model, no crate table) |
+| `ballot:moderation_action` | standing_act | exercise | none | nothing reads it (no model, no crate table) |
+| `ballot:moderator` | names_head | roster | none | nothing reads it (no model, no crate table) |
+| `ballot:moderator` | standing_act | exercise | none | nothing reads it (no model, no crate table) |
+| `ballot:moderator_acceptance` | names_head | none | roster | nothing reads it (no model, no crate table) |
+| `ballot:moderator_acceptance` | standing_act | acceptance | acceptance | nothing reads it (no model, no crate table) |
+| `ballot:moderator_decline` | names_head | none | none | nothing reads it (no model, no crate table) |
+| `custody:{kind}` | body | {"rule": "custody-ack", "members": [{"member": "author", "type": "identity-ref", "presence": "required", "whe… | {"rule": "custody-ack", "members": [{"member": "author", "type": "identity-ref", "presence": "required", "whe… | nothing reads it (no model, no crate table) |
+| `deferral:request` | body | {"rule": "deferral-request", "members": [{"member": "author", "type": "identity-ref", "presence": "required",… | {"rule": "deferral-request", "members": [{"member": "author", "type": "identity-ref", "presence": "required",… | nothing reads it (no model, no crate table) |
+| `deferral:response:{outcome}` | body | {"rule": "deferral-response", "members": [{"member": "author", "type": "identity-ref", "presence": "required"… | {"rule": "deferral-response", "members": [{"member": "author", "type": "identity-ref", "presence": "required"… | nothing reads it (no model, no crate table) |
+| `delivery_ack:{stream_id}` | body | {"rule": "delivery-ack", "members": [{"member": "author", "type": "identity-ref", "presence": "required", "wh… | {"rule": "delivery-ack", "members": [{"member": "author", "type": "identity-ref", "presence": "required", "wh… | nothing reads it (no model, no crate table) |
+| `group:roster` | authorship | counted | verb=withdraw & act=own => authored ; counted | `tools/kernel_vectors.py` (the door check of a row's authorship, reads `data/family_model.json`) |
+| `group:roster` | body | {"rule": "group-roster", "members": [{"member": "group_kind", "type": "\"family\" / \"community\"", "presence… | {"rule": "group-roster", "members": [{"member": "group_kind", "type": "\"family\" / \"community\"", "presence… | nothing reads it (no model, no crate table) |
+| `group:roster` | subject_may_withdraw | false | {"*": true} | crate `kept_table.rs` (`withdraws::kept`); `withdraws.py`, `check_kept.py`, `check_withdraws.py` |
+| `identity:occurrence` | body | {"rule": "identity-occurrence", "members": [{"member": "author", "type": "identity-ref", "presence": "require… | {"rule": "identity-occurrence", "members": [{"member": "author", "type": "identity-ref", "presence": "require… | nothing reads it (no model, no crate table) |
+| `identity:occurrence` | emitter_class | self | owner\|self | nothing reads it (no model, no crate table) |
+| `identity:occurrence` | signer_rule | {"who": "self", "via": "none", "conditions": []} | {"who": ["self", "owner_of_subject"], "via": "none", "conditions": []} | crate `signers_table.rs` (`signers::may_sign`); models `check_signers_presented.py`, `seat.py` kind rules |
+| `identity_amendment` | body | {"rule": "identity-amendment", "members": [{"member": "author", "type": "identity-ref", "presence": "required… | {"rule": "identity-amendment", "members": [{"member": "author", "type": "identity-ref", "presence": "required… | nothing reads it (no model, no crate table) |
+| `identity_amendment` | read_by | ["state", "stands", "may", "missing"] | ["state", "stands", "may", "missing"] | nothing reads it (no model, no crate table) |
+| `key_grant:{axis}` | body | {"rule": "key-grant", "members": [{"member": "author", "type": "identity-ref", "presence": "required", "when"… | {"rule": "key-grant", "members": [{"member": "author", "type": "identity-ref", "presence": "required", "when"… | nothing reads it (no model, no crate table) |
+| `key_grant:{axis}` | subject_rule | {"kind": ["attested = recipient voice, recipient_key one live key of it (AV-84 exception)", "cardinality 0"],… | {"kind": ["attested = recipient voice, recipient_key one live key of it (AV-84 exception)", "cardinality 0"],… | nothing reads it (no model, no crate table) |
+| `location_proof:{version}` | lifecycle | {"withdraws_by": "{attester}", "retraction_class": "peer", "supersedes": "same_attester", "expires": "valid_u… | {"withdraws_by": "{attester}", "retraction_class": "peer", "supersedes": "same_attester", "expires": "valid_u… | nothing reads it (no model, no crate table) |
+| `membership:{stage}` | body | {"rules": ["membership-change", "membership-reply"], "members": [{"member": "dimension", "type": "tstr", "pre… | {"rules": ["membership-change", "membership-reply"], "members": [{"member": "dimension", "type": "tstr", "pre… | nothing reads it (no model, no crate table) |
+| `mesh_config:{key}` | emitter_class | steward | seat:holder | nothing reads it (no model, no crate table) |
+| `mesh_config:{key}` | signer_rule | {"who": "steward (this node's trust root)", "via": "delegates_to(trust:confers)", "conditions": []} | {"who": "seat_role(holder)", "via": "none", "conditions": []} | crate `signers_table.rs` (`signers::may_sign`); models `check_signers_presented.py`, `seat.py` kind rules |
+| `objection:{state}` | subject_may_withdraw | true | false | crate `kept_table.rs` (`withdraws::kept`); `withdraws.py`, `check_kept.py`, `check_withdraws.py` |
+| `observation:access_assumption` | authorship | authored | verb=withdraw => authored ; subject | `tools/kernel_vectors.py` (the door check of a row's authorship, reads `data/family_model.json`) |
+| `observation:reachability` | authorship | authored | verb=withdraw => authored ; subject | `tools/kernel_vectors.py` (the door check of a row's authorship, reads `data/family_model.json`) |
+| `observation:result:{kind}` | authorship | authored | verb=withdraw => authored ; subject | `tools/kernel_vectors.py` (the door check of a row's authorship, reads `data/family_model.json`) |
+| `observation:result:{kind}` | because | {"subject_rule": ["unbuilt"], "freshness": ["unbuilt"], "lifecycle": ["unbuilt"], "replication": ["unbuilt"],… | {"subject_rule": ["unbuilt"], "projection": ["unbuilt"]} | nothing reads it (no model, no crate table) |
+| `observation:result:{kind}` | blind | ["body.note"] | ["body.note"] | crate `audience_table.rs` (`audience::BLIND`); the value is the same, only the note changed |
+| `observation:result:{kind}` | body | {"members": [{"member": "witness_relation", "type": "\"self\"", "presence": "unstated", "in_cddl": true, "cc_… | {"rule": "observation-result", "members": [{"member": "author", "type": "identity-ref", "presence": "required… | nothing reads it (no model, no crate table) |
+| `observation:result:{kind}` | departs | ["subject_rule", "freshness", "lifecycle", "replication", "projection", "erasure_route", "governance"] | ["subject_rule", "projection"] | nothing reads it (no model, no crate table) |
+| `observation:result:{kind}` | erasure_route | null | purge (steward purge on a cosigned notice); legal_hold: none in code | crate `erasure_table.rs` (`erasure::may_erase`); `erasure.py`, `check_erasure.py` |
+| `observation:result:{kind}` | freshness | null | {"judged_at": "receipt", "W": null} | nothing reads it (no model, no crate table) |
+| `observation:result:{kind}` | governance | null | none | nothing reads it (no model, no crate table) |
+| `observation:result:{kind}` | lifecycle | null | {"withdraws_by": "{attester, subject}", "retraction_class": "peer", "supersedes": "same_attester", "expires":… | nothing reads it (no model, no crate table) |
+| `observation:result:{kind}` | replication | null | {"tier": ["local", "federation"], "audience": {"self_collective": "owner's nodes", "targeted": "cohort_plus_s… | nothing reads it (no model, no crate table) |
+| `observation:result:{kind}` | subject_rule | null | {"kind": "none", "cardinality": "0", "must_be_registered": "attested yes", "for_key_id": "none", "in_audience… | nothing reads it (no model, no crate table) |
+| `provenance:file_manifest:{target}` | lifecycle | {"withdraws_by": "{attester}", "retraction_class": "peer", "supersedes": "same_attester", "expires": "expires… | {"withdraws_by": "{attester}", "retraction_class": "peer", "supersedes": "same_attester", "expires": "expires… | nothing reads it (no model, no crate table) |
+| `revocation:{entity_type}:{reason}` | body | {"rule": "entity-revocation", "members": [{"member": "author", "type": "identity-ref", "presence": "required"… | {"rule": "entity-revocation", "members": [{"member": "author", "type": "identity-ref", "presence": "required"… | nothing reads it (no model, no crate table) |
+| `transport:canonical_rebind` | body | {"rule": "canonical-rebind", "members": [{"member": "refs", "type": "refs", "presence": "required", "when": "… | {"rule": "canonical-rebind", "members": [{"member": "cohort_scope", "type": "\"self\" / \"family\" / \"commun… | nothing reads it (no model, no crate table) |
+| `trust:{job}:{version}` | body | {"rule": "trust-accepts", "members": [{"member": "author", "type": "identity-ref", "presence": "required", "w… | {"rule": "trust-accepts", "members": [{"member": "author", "type": "identity-ref", "presence": "required", "w… | nothing reads it (no model, no crate table) |
+| `window:{state}` | body | {"rule": "window-step", "members": [{"member": "author", "type": "identity-ref", "presence": "required", "whe… | {"rule": "window-step", "members": [{"member": "author", "type": "identity-ref", "presence": "required", "whe… | nothing reads it (no model, no crate table) |
+
+Count: 49 cells.
+
+
+### 2B. The policy tables (pinned rc24, policy `48f8195b…`) against rc26 (policy `55fc802e…`)
+
+| File | Cell | Was | Now | Read by |
+|---|---|---|---|---|
+| `governance_policy.tsv`, `.json` | `family_lone_admit` enact | `1/1` (rule `fraction 1/1`) | `—` (rule `none`) | `window.spec_from_policy` (`window.rs` twin), `seat.py` `POLICY`, `tables::law_from_tables`. **Built**: a row with no Enact never lands by assents (section 3) |
+| `governance_policy.tsv`, `.json` | `moderation_action` enact | `role:moderate at 1` (rule `role_at`, roles `moderate`, count 1) | `—` (rule `none`) | `window.py` `WINDOWS["moderation_action"] = _row_table(...)` at import (the `role_at` branch of `spec_from_policy`), `seat.py`, `tables::law_from_tables`, `check_policy_spec.py`, `check_acts.py`, `check_window_rows.py`. **Rule change** (section 4, R1) |
+| `governance_policy.tsv`, `.json` | `moderation_action` corridor | `role` | `community` | `spec_from_policy` (`min_count` key: `community` is 2 voices, `role` is its own entry); `seat.py`. **Rule change** (R1) |
+| `governance_policy.tsv`, `.json` | `moderation_action` note | "a holder of `moderate` acts alone in the window; …" | "a holder of `moderate` rules alone by an act of the duty, a withhold or an approve-to-keep, and no vote of a holder resolves the window; …" | nothing reads a note; it states R1 |
+| `governance_policy.json` | `_meta.policy_sha256` | `48f8195b…` | `55fc802e…` | `policy_spec.json` fixture (`policy_sha256`), `tests/policy_spec.rs` (the pinned hash) |
+| `governance_policy.json` | `counted_columns.counted_at` | "named: the set of the roster the proposal names" | "named: the set at the roster head the counted row names (CC 2.7.4)" | the words of the `named` value; `spec_from_policy` reads the word `named`, not its gloss. Not a change of any answer (the seat lane reads the head the row names already, `KEY_IN_ROOM`, `WINDOW_BOUND`) |
+| `governance_policy.json` | `decider` | one line: `enact_votes = enact_num * base // enact_den + 1` | two lines: `enact_votes = base` where the fraction is the whole base, else the old line | `spec_from_policy` `frac`. **Built** (section 3). `tables::law_from_tables` already read n/n as the whole set |
+| `governance_policy.json` | `families[family_lone_admit].enact`, `.enact_rule` | `{1,1}`, `fraction` | `null`, `none` | as the tsv row above |
+| `governance_policy.json` | `families[moderation_action].enact`, `.enact_rule`, `.corridor`, `.note` | as the tsv row above | as the tsv row above | as the tsv row above |
+| `governance_policy_vectors.json` | `_meta.policy_sha256` | `48f8195b…` | `55fc802e…` | none (the parent's `check_door.py`, not carried) |
+| `governance_policy_vectors.json` | `rule_vectors[family_lone_admit]`, 5 vectors (votes 2, 3, 5, 9, 100) | rule `fraction 1/1`, a vote count | rule `none`, votes `null` | none (for reading) |
+| `governance_policy_vectors.json` | `rule_vectors[moderation_action]`, 5 vectors (votes 1) | rule `role_at moderate 1`, votes 1 | rule `none`, votes `null` | none (for reading) |
+
+Count of policy cells: 4 (tsv) + 9 (json) + 11 (vectors: the hash, 5 and 5) = 24.
+
+### 2C. The generated Rust tables (rc24 `9042a4ae…` against rc26 `5a52fabc…`), read from `tools/family_placement.py` run in a scratch copy
+
+| Table | Family | Was | Now | Read by |
+|---|---|---|---|---|
+| `signers_table.rs` | `accord:human_dignity` | `Rule(SeatRole("holder"))` | `Undecided` (rc26: `who: nobody`, "no holder signs the leaf, and a row under it is out of role", CC 3.4.1) | `signers::may_sign`. **Rule change** (R2) |
+| `signers_table.rs` | `age_assurance:{level}:{band}:{version}` | `DelegatesTo("infra:attest_assurance")` | `DelegatesTo("assure:age")` (CC 3.4.11) | `signers::may_sign`; `check_age.py`. **Rule change** (R3) |
+| `signers_table.rs` | `identity:occurrence` | `who: [SelfKey]` | `who: [SelfKey, OwnerOfSubject]` (CC 3.3.6) | `signers::may_sign`. **Rule change** (R4) |
+| `signers_table.rs` | `mesh_config:{key}` | `Undecided` | `Rule(SeatRole("holder"))`, via none (CC 4.2.1) | `signers::may_sign`. **Mechanical, agrees with `mesh_config`** (section 3) |
+| `kept_table.rs` | `group:roster` | `Barred` | `PerSelector([("*", true)])` (rc26 authorship `verb=withdraw & act=own => authored ; counted`) | `withdraws::kept`. **Rule change** (R5) |
+| `kept_table.rs` | `objection:{state}` | `May` | `Barred` ("Only the key that signed an answer withdraws it.", CC 3.3.6.4) | `withdraws::kept`. **Rule change** (R6) |
+| `erasure_table.rs` | `observation:result:{kind}` route | `Undecided` | `Purge` ("purge (steward purge on a cosigned notice)", CC 2.4.1.1) | `erasure::may_erase`. **Rule change** (R7) |
+| `erasure_table.rs` | `act:ack` descent | `Row` | `Nothing` ("A private room's widening names the duty holder's receipt and waits for it, and so does an effect that cannot be undone.", CC 2.7.10) | `erasure` descent. **Rule change** (R8) |
+| `audience_table.rs`, `data/family_placement.json` | header, `FAMILY_MODEL_SHA256`, `source` (branch, commit, sha256) | rc24 | rc26 | `family_placement.py --check` |
+
+Count: 8 cells of a table, and the pin lines (section 2C has no other change: every placement and blind list is the same).
+
+### 2D. `constitution/constants.tsv` (pinned `v1.0-rc23-pre10` `dccf056`) against rc26
+
+| Row | Was | Now | Read by |
+|---|---|---|---|
+| `phone_relay_default` | "relays while charging on an unmetered network…" | "relays while charging on Wi-Fi that is not metered…" (CC 5.4.6) | nothing reads it |
+| `file_manifest_max_bytes` | absent | 8,388,608 bytes (8 MiB): a file-tree manifest blob is never longer, and its length is checked before it is decoded (CC 3.1.2.1) | no constant here holds it; the kernel reads no blob length (the bytes are Verify's). **Rule change** if the kernel is to answer it (R9) |
+| `default_trust_score_floor` | score ≥ 0.7 … (CC 4.4.3.33) | row gone | nothing reads it |
+| `retirement_objection_window_secs` | absent | 300 s: the objection window of a planned retirement, unless the decider's record names a longer one (CC 7.5.5) | no constant here. **Rule change** if a planned retirement is built (R10) |
+
+Count: 4 rows. `mesh_config_keys.tsv`: 0 cells (the registry here is rc26's). `governance_policy_acts.tsv`, `consensus_protocols.tsv`: 0 cells.
+
+### 2E. Tables here or cited that nothing in the kernel reads cell by cell
+
+- `data/transitions.json` (184 families, rc19-era): at rc26, 202 families; 24 families added (`act:ack`, `admission:unit`, `ballot:moderation_action`, `ballot:moderator_decline`, `contribution:{subject_kind}`, `delivery_ack:{stream_id}`, `duty_seat:end`, `holon:claim`, `holon:stake`, `location_proof:{version}`, `mls:commit`, `mls:key_package`, `mls:leaf_vouch`, `mls:welcome`, `observation:result:{kind}`, `provenance:file_manifest:{target}`, `regard:{subject_kind}`, `stream:head`, `study:comparison`, `study:link`, `study:statement`, `study:use`, `view_consent:{class}`, `window:{state}`), 6 removed (`cosign:{state}`, `delivery_receipt:{stream_id}`, `lineage_witness:{stage}`, `transparency_log:consistency`, `transparency_log:cosigned:{tree_size}`, `transparency_log:inclusion`), 52 transitions added, 18 removed, 48 cells changed among the kept. Read by nothing (`key_plane_model.py` is not carried; `PROVENANCE.md` lists it only as the source). 148 cells counted here (30 families, 70 transitions, 48 cells).
+- `data/divergences.json`, `.tsv`, `divergences/`: 57 lines of the list differ from rc26's `manifests/divergences.tsv` (126 lines). Read by `tools/divergence_counts.py`, which counts. 57 cells counted here.
+- `signed_object_v2.tsv` (wire member table) against `d5d42bf`, which `WIRE_MAP.md` cites: 2 member rows removed, 476 added (33 objects new: `build_approval`, `capacity_*`, `chunk_manifest`, `config`, `consent`, `consent_replication`, `content_body`, `content_class`, `duty_lay_down`, `duty_seat_end`, `file_manifest`, `holon_stake`, `location_proof`, `mesh_config`, `mls_commit`, `mls_key_package`, `mls_welcome`, `moderation_ballot`, `moderator_acceptance`, `moderator_ballot`, `moderator_decline`, `observation_result`, `quarantine`, `reconsideration`, `slashing`, `study_*`, `trace`, `view_consent`), 34 changed. Not a copy; the wire pages read it in prose. 512 cells counted here.
+
+### Count
+
+Cells that differ, counted by file: family model 49; policy 24; generated tables 8 (each also a cell of 2A, counted once there); constants 4; transitions 148; divergences 57; wire members 512; 794 in all, of which 8 generated-table cells are counted once, inside the 49. **Of these, the cells a model or the crate reads: 8 generated-table cells, the policy cells of two families, the `decider` gloss and the constants row none reads.** The rest are read by nothing.
+
+## 3. Built (mechanical, model first; no copy of any table made)
+
+Each has a case where an answer changes and the existing cases keep theirs (`check_policy_spec.py` ends `ok: 21 families, 8 give a table; … 40 of 40 plants caught`, the same line as before).
+
+1. **An Enact that is the whole base is every voice** (`decider`, rc26). `window.spec_from_policy` read "strictly more than 2/2 of the base", which no number of voices meets; it now reads 1/1 and 2/2 as the whole base with the row's floor (`("atleast", n, d, floor)`), for the Enact only. Crate: `window.rs` `frac(..., enact: true)`, `How::AtLeast`. Cases W1, W2 (changed answers: a table, where a never-met clause stood), W3 (2/3 unchanged). Plant `whole_base_unread` (model, crate plant in `tools/kernel_crate_plants.sh`).
+2. **A row with no Enact never lands by assents** (`family_lone_admit` at rc26, "assents don't shorten its window"). A two-path row whose `enact_rule` is `none` has no Enact clause at once and none at the close; a mirror with none is still refused. Cases W4, W5 (answers change: refused `enact_rule unknown` before, a table without the clause now), W6 (unchanged). Plant `enact_none_unread`. The vendored `family_lone_admit` row still has 1/1 and still refuses on its cancel cell; the real row is read when the table is copied.
+3. **The `mesh_config:{key}` signer cell** is `seat_role(holder)`, via none, at rc26. `mesh_config.py` and `mesh_config.rs` read the signer as a holder of a bundle the row names in `refs.head`: the same rule. No change to `mesh_config`. The generated `signers_table.rs` changes from `Undecided` with the copy.
+4. **`election_open`.** Nothing reads it: no model (`seat.py`, `window.py`), no crate source, no fixture. The policy row is gone since rc24 and the README keeps the history. What the text has in its place: CC 4.5.13 "The moderator election", "nothing signed opens an election"; the election is named by the rows every node holds (`ELECTION.md`). One stale phrase fixed: `WIRE_MAP.md` (the `policy` line of the wire table) named `election_open` for an opening.
+5. **`cosigned_by_key` is required.** For a host: `StandingRow::cosigned_by_key()` has no default; a host states it for every row it presents (a binding the node's key did not sign: false). Before, an impl that said nothing read every binding as cosigned, so an owner the key never agreed to could be in force. Model: `check_conferral_two.half_of` raises `Unstated` for a binding row that states no `half`; every builder of a binding row states it (`half: False`); plant `half_default_unread`, caught by one case. The seat lane states `half: False` (it reads each signature itself). Adapters that must state it: `src/seat.rs` `StandsOn` (states true), `tests/conferral_two.rs` `SRow` and `tests/manifest_ends.rs` `SRow` (both read `half` from the fixture, required for a binding), `tests/manifest_rows.rs` `HRow` (states true: the model's rows there are all cosigned). External hosts: Persist's `PRow` (told 2026-12-28). There is no crate plant for a required method: the compiler refuses an adapter that leaves it out.
+   Fixtures to regenerate (done in this tree): `conferral_two.json`, `manifest_ends.json`, `manifest_rows.json`, `policy_spec.json`.
+
+## 4. Rules that change (not built: the maintainer decides each with the Constitution's text)
+
+| | Cell | What rc26 says | What the kernel does now |
+|---|---|---|---|
+| R1 | `moderation_action` (enact `none`, corridor `community`) | "a holder of `moderate` rules alone by an act of the duty, a withhold or an approve-to-keep, and no vote of a holder resolves the window; on the moderators' absence a strict majority of the members who voted, never fewer than two voices; any member proposes and any member lands the fallback" (policy row note) | `window.py` builds `WINDOWS["moderation_action"]` from the `role_at` branch at import: a moderator's ballot `for` lands, `against` refuses, at once. Copying the row refuses that branch (`enact_rule unknown`) and the model fails to import. The scenes of `window_adversary.tsv` and the moderation model read the old ruling of 2026-11-28 |
+| R2 | `accord:human_dignity` signer `nobody` (CC 3.4.1) | "no holder signs the leaf, and a row under it is out of role" | a holder signs it (`SeatRole("holder")`) |
+| R3 | `age_assurance:…` via `delegates_to(assure:age)` (CC 3.4.11) | a delegation under a root the reader trusts, by `assure:age` | `infra:attest_assurance` |
+| R4 | `identity:occurrence` signer `[self, owner_of_subject]` (CC 3.3.6) | "an agent's identity: its owner only, and a row a key of the agent authors adds no key" | `self` only |
+| R5 | `group:roster` withdrawal: authored on `verb=withdraw & act=own`, else counted (CC 2.4.1.1, 3.1.3) | the subject may withdraw where one party authors it | `Barred` (every row counted) |
+| R6 | `objection:{state}` not withdrawable by the subject (CC 3.3.6.4) | "Only the key that signed an answer withdraws it." | `May` |
+| R7 | `observation:result:{kind}` erasure route `purge` (CC 2.4.1.1) | steward purge on a cosigned notice | `Undecided` |
+| R8 | `act:ack` descends `nothing` (CC 2.7.10) | "A private room's widening names the duty holder's receipt and waits for it, and so does an effect that cannot be undone." | `Row` |
+| R9 | `file_manifest_max_bytes` 8 MiB (CC 3.1.2.1) | a file-tree manifest blob is never longer, and its length is checked before it is decoded | no kernel answer; a byte fact is Verify's |
+| R10 | `retirement_objection_window_secs` 300 s (CC 7.5.5) | the objection window of a planned retirement | no planned retirement here |
+| R11 | `observation:*` families' `authorship` (`verb=withdraw => authored ; subject`), 3 families, and `group:roster` | who authors a withdrawal of an observation | `tools/kernel_vectors.py`'s door check reads `authorship` (the value now has arms)  |
+| R12 | the 15 `body` cells, 3 `lifecycle`, 2 `subject_rule`, `freshness`, `governance`, `replication` of `observation:result:{kind}` and the `read_by`, `names_head`, `standing_act`, `emitter_class` cells of the ballot and window families | wire members and reading words of families the kernel does not read by these columns | nothing reads them; listed so the copy is not a surprise |
+
+The copy itself (`data/*.tsv|json`, `family_placement.py`, the four tables, the pin lines of section 1) is one step after R1 to R8 are decided, because the tables cannot be copied cell by cell: a copy takes all of them.
+
+## 5. Scene files to regenerate after the copy
+
+`policy_spec.json`, `window_bound.json`, `tables.json`, `seat.json` (its law comes from the policy tables), `acts.json`, and with R1 the moderation and window scenes (`moderation.json`, `window*.json`); with R2 to R8 the fixtures of `signers`, `kept`, `erasure` and `audience` (`kept.json`, `withdraws.json`, `erasure.json`, `signers.json` and `audience.json`), and `lock_table`'s check (`check_lock_table.py` reads `data/family_model.json`'s family list: it holds, the list of 202 is the same). Run as `--only=` with an equals sign, one list, after the last edit.
