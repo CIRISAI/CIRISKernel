@@ -2143,11 +2143,12 @@ pub(crate) fn lone_reason<R: WindowRow, S: CutSpec<R>>(
     let Some(l) = landing else { return lone_reason_over(c, law, spec, pi, landing, memo, rows) };
     let mut past: Vec<R::Id> = rows.iter().map(|&q| g.row(q).id().clone()).collect();
     past.sort();
-    if let Some(w) = memo.reason_get(g.row(pi).id(), g.row(l).id(), &past) {
+    let (of_proposal, of_landing) = (g.row(pi).id().clone(), g.row(l).id().clone());
+    if let Some(w) = memo.reason_get(&of_proposal, &of_landing, &past) {
         return w;
     }
     let w = lone_reason_over(c, law, spec, pi, landing, memo, rows);
-    memo.reason_put(g.row(pi).id().clone(), g.row(l).id().clone(), past, w);
+    memo.reason_put(of_proposal, of_landing, past, w);
     w
 }
 

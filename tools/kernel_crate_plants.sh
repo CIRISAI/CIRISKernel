@@ -2404,6 +2404,17 @@ plant "owed: one minter only is asked" src/owed.rs '        .grants
 plant "owed: one key of a voice only is asked" src/owed.rs 'v.keys.iter().map(|k| (v.voice.clone(), k.clone()))' 'v.keys.iter().take(1).map(|k| (v.voice.clone(), k.clone()))'
 plant "owed: the device list is not carried" src/owed.rs '        device_list: f.device_list.iter().cloned().collect(),' '        device_list: Vec::new(),'
 plant "owed: the occurrences are not carried" src/owed.rs '        occurrences: occurrences_owed(&f.devices, &f.places, &f.held),' '        occurrences: Occurrences { owed: Vec::new(), waits: Vec::new() },'
+plant "grants owed: the index of a mint is kept by no epoch" src/epoch.rs '(m.epoch, (hit, wait))' '(0, (hit, wait))'
+plant "grants owed: the index leaves out the rows that wait" src/epoch.rs '                    if g.waits() {
+                        wait.insert(k);' '                    if false {
+                        wait.insert(k);'
+plant "owed: the index of held rows is kept by no contact" src/owed.rs 'held_by.entry((&h.device, &h.contact))' 'held_by.entry((&h.device, &h.device))'
+plant "owed: the index of held rows is kept by no device" src/owed.rs 'held_by.entry((&h.device, &h.contact))' 'held_by.entry((&h.contact, &h.contact))'
+plant "lone reason: the past is left out of the key" src/window.rs '    past.sort();
+' '    past.truncate(1);
+'
+plant "lone reason: the landing is left out of the key" src/window.rs '(g.row(pi).id().clone(), g.row(l).id().clone());' '(g.row(pi).id().clone(), g.row(pi).id().clone());'
+plant "lone reason: the proposal is left out of the key" src/window.rs '(g.row(pi).id().clone(), g.row(l).id().clone());' '(g.row(l).id().clone(), g.row(l).id().clone());'
 
 # 0.6.11: the MLS Commit readings (tests/mls_commit.rs)
 plant "mls commit: a Commit stands without realising a removal concluded in its head's past" src/mls.rs '.map(|at| tree.iter().all(|k| at.contains(k)))' '.map(|_| tree.iter().all(|_| true))'
