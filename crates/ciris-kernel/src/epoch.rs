@@ -372,9 +372,28 @@ pub fn grants_owed<G: OwedGrant>(
             Some(m.epoch) == current || !past
         })
         .collect();
-    let reached =
-        |m: &Mint<'_, G>, k: &G::Key| m.rows.iter().any(|g| g.recipient() == Some(k) && g.concluded() && !g.waits());
-    let waiting = |m: &Mint<'_, G>, k: &G::Key| m.rows.iter().any(|g| g.recipient() == Some(k) && g.waits());
+    // For each kept epoch, the keys a concluding row of its mint names, and the keys a waiting row names: one read of the rows of each
+    // mint, so a key is asked in the time of a search and not of a scan. Keyed by the epoch (one mint of the minter has one epoch), which
+    // is all a mint's rows say here: the rows are those `mints` gave for this room and minter.
+    type Named<'a, K> = (BTreeSet<&'a K>, BTreeSet<&'a K>);
+    let named: BTreeMap<u64, Named<'_, G::Key>> = kept
+        .iter()
+        .map(|m| {
+            let (mut hit, mut wait) = (BTreeSet::new(), BTreeSet::new());
+            for g in &m.rows {
+                if let Some(k) = g.recipient() {
+                    if g.waits() {
+                        wait.insert(k);
+                    } else if g.concluded() {
+                        hit.insert(k);
+                    }
+                }
+            }
+            (m.epoch, (hit, wait))
+        })
+        .collect();
+    let reached = |m: &Mint<'_, G>, k: &G::Key| named.get(&m.epoch).is_some_and(|n| n.0.contains(k));
+    let waiting = |m: &Mint<'_, G>, k: &G::Key| named.get(&m.epoch).is_some_and(|n| n.1.contains(k));
     let mut ask: Vec<(G::Key, G::Key)> = targets.to_vec();
     ask.sort();
     ask.dedup();

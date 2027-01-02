@@ -2134,12 +2134,35 @@ pub(crate) fn lone_reason<R: WindowRow, S: CutSpec<R>>(
     memo: &seat::LoneMemo<R::Id>,
 ) -> Option<LoneReason> {
     let g = &c.g;
-    let o = g.row(pi);
-    let Some(obj) = o.obj() else { return Some(LoneReason::NotAProposal) };
     let rows: Vec<usize> = match landing {
         Some(l) => c.cs().iter().copied().filter(|&q| g.in_past(q, l)).collect(),
         None => c.cs().to_vec(),
     };
+    // Over a landing's own past the reason reads that past alone, so it is kept by the proposal, the landing and the past's rows (a
+    // landing is judged over the pasts of the views of every build nested in another, and those pasts repeat)
+    let Some(l) = landing else { return lone_reason_over(c, law, spec, pi, landing, memo, rows) };
+    let mut past: Vec<R::Id> = rows.iter().map(|&q| g.row(q).id().clone()).collect();
+    past.sort();
+    if let Some(w) = memo.reason_get(g.row(pi).id(), g.row(l).id(), &past) {
+        return w;
+    }
+    let w = lone_reason_over(c, law, spec, pi, landing, memo, rows);
+    memo.reason_put(g.row(pi).id().clone(), g.row(l).id().clone(), past, w);
+    w
+}
+
+fn lone_reason_over<R: WindowRow, S: CutSpec<R>>(
+    c: &Concluded<'_, R>,
+    law: &SeatLaw,
+    spec: &S,
+    pi: usize,
+    landing: Option<usize>,
+    memo: &seat::LoneMemo<R::Id>,
+    rows: Vec<usize>,
+) -> Option<LoneReason> {
+    let g = &c.g;
+    let o = g.row(pi);
+    let Some(obj) = o.obj() else { return Some(LoneReason::NotAProposal) };
     let refs: Vec<&R> = rows.iter().map(|&q| g.row(q)).collect();
     let [k] = o.to() else { return Some(LoneReason::NotAProposal) };
     // only the member seat: a proposal stating another role lands nothing by the window

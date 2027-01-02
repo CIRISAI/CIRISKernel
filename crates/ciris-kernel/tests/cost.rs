@@ -13,10 +13,11 @@ mod common;
 mod dag;
 
 use ciris_kernel::audience::{family_in, FamilyMatch, FamilyPlacement, FAMILIES};
+use ciris_kernel::cut::WithRosters;
 use ciris_kernel::epoch::{grants_owed, mints, next_epoch, rotation_due, Archive, EpochGrant, OwedGrant, VoiceKeys};
 use ciris_kernel::layers::{conclude, kept};
 use ciris_kernel::owed::{occurrences_owed, Device, Held, Place};
-use ciris_kernel::seat::{seat_rule, Obj, SeatLaw, Seats};
+use ciris_kernel::seat::{person_keys, seat_rule, Obj, RosterMemo, SeatLaw, Seats};
 use ciris_kernel::session::{holder, SessionRow};
 use ciris_kernel::window::{self, LoneAdmission, WindowSpec};
 use common::*;
@@ -25,6 +26,14 @@ use std::time::{Duration, Instant};
 
 fn budget() -> Duration {
     Duration::from_secs(std::env::var("COST_BUDGET_SECS").ok().and_then(|s| s.parse().ok()).unwrap_or(20))
+}
+
+/// The sizes a bench runs: the list in the environment variable `var` (comma separated), else `default`.
+fn sizes_from_env(var: &str, default: &[usize]) -> Vec<usize> {
+    std::env::var(var)
+        .ok()
+        .map(|v| v.split(',').filter_map(|x| x.trim().parse().ok()).collect())
+        .unwrap_or_else(|| default.to_vec())
 }
 
 /// Run `f(n)` (it returns the time it measured, for the part it times) for each size, ascending, while the last took less than the
@@ -133,7 +142,7 @@ fn lone(removed: bool) {
         if removed { "a chain of n lone admissions, each removed again" } else { "a chain of n lone admissions" };
     // one run of the chain gives the three timings: run the sizes once, keep the parts, print a line for each
     let mut all: Vec<(usize, [Duration; 3])> = Vec::new();
-    for n in [10usize, 20, 30, 100, 300] {
+    for n in sizes_from_env("COST_CHAIN_SIZES", &[10, 20, 30, 100, 300]) {
         let t = lone_chain(&law, n, removed);
         let total: Duration = t.iter().sum();
         all.push((n, t));
@@ -448,4 +457,66 @@ fn cost_session() {
             std::hint::black_box(holder(&rows, n as i64 + 1));
         })
     });
+}
+
+// ---- a device list with n one-day changes, each built on the one before (CIRISKernel#203) -----------------------------------------
+
+/// One person `g1`'s list `S`, a key `k1` on it, and `n` one-day additions of a device (`q0`, `q1`, ...), each named by the landing of the one
+/// before: the shape of `roster_change.json`'s `chains`, grown to any length.
+fn device_list(n: usize) -> Vec<String> {
+    let (hs, hr) = (format!("{:064x}", 0x2e19), format!("{:064x}", 0xfaf7));
+    let (os, or) = (format!("[-16,\"{hs}\"]"), format!("[-16,\"{hr}\"]"));
+    let mut rows = vec![
+        format!("{{\"conf\":\"self\",\"family\":\"offer\",\"id\":\"S\",\"kind\":\"offer\",\"names\":[],\"obj\":{os},\"on\":[[\"seat\",\"g1\",\"self\",\"S\"]],\"scope\":\"self\",\"signer\":\"g1\",\"to\":[\"g1\"]}}"),
+        format!("{{\"conf\":\"group\",\"cosigners\":[\"k1\"],\"counted\":\"self\",\"family\":\"offer\",\"head\":[\"S\"],\"id\":\"d1\",\"kind\":\"offer\",\"names\":[\"S\"],\"obj\":{os},\"on\":[[\"seat\",\"k1\",\"self\",\"S\"]],\"policy\":\"self_roster_add\",\"scope\":\"self\",\"signer\":\"g1\",\"to\":[\"k1\"]}}"),
+        format!("{{\"conf\":\"self\",\"consensus_protocol\":\"majority\",\"cosigners\":[],\"family\":\"offer\",\"id\":\"rm1\",\"kind\":\"offer\",\"names\":[],\"obj\":{or},\"on\":[[\"seat\",\"g1\",\"member\",\"rm1\"]],\"scope\":\"member\",\"signer\":\"g1\",\"to\":[\"g1\"]}}"),
+    ];
+    for i in 0..n {
+        let (head, names) = if i == 0 {
+            ("d1".to_string(), "\"d1\",\"rm1\"".to_string())
+        } else {
+            (format!("L{}", i - 1), format!("\"L{}\"", i - 1))
+        };
+        rows.push(format!("{{\"conf\":\"group\",\"cosigners\":[\"n{i}\"],\"counted\":\"self\",\"family\":\"offer\",\"head\":[\"{head}\"],\"id\":\"q{i}\",\"kind\":\"offer\",\"names\":[{names}],\"obj\":{os},\"on\":[[\"seat\",\"n{i}\",\"self\",\"S\"]],\"policy\":\"self_roster_add\",\"scope\":\"self\",\"signer\":\"k1\",\"slot\":[\"win\",\"q{i}\"],\"to\":[\"n{i}\"],\"window\":\"self_roster_add\"}}"));
+        rows.push(format!("{{\"at\":0,\"family\":\"receipt\",\"id\":\"r{i}\",\"kind\":\"receipt\",\"names\":[\"q{i}\"],\"of\":\"q{i}\",\"signer\":\"k1\"}}"));
+        rows.push(format!("{{\"at\":86400,\"cuts\":[[\"win\",\"q{i}\"]],\"family\":\"landing\",\"id\":\"L{i}\",\"kind\":\"landing\",\"names\":[\"r{i}\"],\"of\":\"q{i}\",\"receipt\":\"r{i}\",\"says\":\"landed\",\"signer\":\"k1\"}}"));
+    }
+    rows
+}
+
+#[test]
+#[ignore]
+fn cost_device_list() {
+    let law = seat_law(&fixture("roster_change.json"));
+    let hex = |h: u64| format!("{h:064x}");
+    let refs: BTreeMap<String, String> =
+        [(format!("-16|{}", hex(0x2e19)), "S".to_string()), (format!("-16|{}", hex(0xfaf7)), "rm1".to_string())]
+            .into_iter()
+            .collect();
+    let mut all: Vec<(usize, [Duration; 2])> = Vec::new();
+    for n in sizes_from_env("COST_LIST_SIZES", &[5, 10, 20, 30, 100]) {
+        let js: Vec<J> = device_list(n).iter().map(|t| parse(t)).collect();
+        let rows = rows_with_refs(&js, &refs);
+        let memo = RosterMemo::default();
+        let hands = WithRosters::new(&DictCut, &memo);
+        let t0 = Instant::now();
+        let c = conclude(kept(&rows, |_| true), |p| seat_rule(p, &law, &hands, &|_| true), None);
+        let t1 = Instant::now();
+        let keys = person_keys(&c, &law, &hands, &"g1".to_string());
+        let t2 = Instant::now();
+        assert_eq!(keys.len(), n + 2, "n = {n}: g1, k1 and the {n} devices");
+        all.push((n, [t1 - t0, t2 - t1]));
+        if t1 - t0 + (t2 - t1) > budget() {
+            break;
+        }
+    }
+    let sizes: Vec<usize> = all.iter().map(|(n, _)| *n).collect();
+    for (k, name) in ["layers::conclude", "seat::person_keys"].iter().enumerate() {
+        let mut it = all.iter();
+        bench(name, "a person's list with n one-day changes, each built on the one before", &sizes, |n| {
+            let (m, t) = it.next().expect("size");
+            assert_eq!(*m, n);
+            t[k]
+        });
+    }
 }

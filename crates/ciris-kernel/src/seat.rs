@@ -1013,20 +1013,26 @@ pub const PROPOSAL_MAX_DAYS: i64 = 30;
 #[derive(Debug)]
 pub struct LoneMemo<I> {
     done: Rc<RefCell<LoneJudged<I>>>,
+    reasons: Rc<RefCell<LoneReasons<I>>>,
 }
 
 /// (landing, the view's rows and whether each counts) -> whether the landing stands.
 type LoneJudged<I> = BTreeMap<(I, Vec<(I, bool)>), bool>;
 
+/// (the proposal, the landing, the ids of the concluded rows in the landing's own causal past) -> the reason against the landing over
+/// that past, if any ([`crate::window::lone_reason`]). The reason over a landing's own past is a function of these three and of
+/// nothing in the view outside that past: it concludes the rows of the past afresh and reads only them.
+type LoneReasons<I> = BTreeMap<(I, I, Vec<I>), Option<crate::window::LoneReason>>;
+
 impl<I> Default for LoneMemo<I> {
     fn default() -> Self {
-        LoneMemo { done: Rc::new(RefCell::new(BTreeMap::new())) }
+        LoneMemo { done: Rc::new(RefCell::new(BTreeMap::new())), reasons: Rc::default() }
     }
 }
 
 impl<I> Clone for LoneMemo<I> {
     fn clone(&self) -> Self {
-        LoneMemo { done: Rc::clone(&self.done) }
+        LoneMemo { done: Rc::clone(&self.done), reasons: Rc::clone(&self.reasons) }
     }
 }
 
@@ -1034,6 +1040,16 @@ impl<I: Ord + Clone> LoneMemo<I> {
     /// What was judged of landing `l` in the view `view` (the rows read, ascending, each with whether it counts), if anything.
     pub(crate) fn get(&self, l: &I, view: &[(I, bool)]) -> Option<bool> {
         self.done.borrow().get(&(l.clone(), view.to_vec())).copied()
+    }
+
+    /// The reason kept for proposal `pi` over landing `l` and the rows `past` (ascending ids), if one was kept.
+    pub(crate) fn reason_get(&self, pi: &I, l: &I, past: &[I]) -> Option<Option<crate::window::LoneReason>> {
+        self.reasons.borrow().get(&(pi.clone(), l.clone(), past.to_vec())).copied()
+    }
+
+    /// Keep the reason for proposal `pi` over landing `l` and the rows `past`.
+    pub(crate) fn reason_put(&self, pi: I, l: I, past: Vec<I>, why: Option<crate::window::LoneReason>) {
+        self.reasons.borrow_mut().insert((pi, l, past), why);
     }
 
     /// Keep that landing `l` stands, or does not, in the view `view`.

@@ -92,12 +92,17 @@ pub fn occurrences_owed<K: Ord + Clone, I: Ord + Clone>(
     let mut ds: Vec<&Device<K>> = devices.iter().collect();
     ds.sort_by(|a, b| a.key.cmp(&b.key));
     let (mut owed, mut waits) = (Vec::new(), BTreeSet::new());
+    // the held rows by what they are about (a device and a place): one read of them, not one for each pair
+    let mut held_by: BTreeMap<(&K, &K), Vec<&Held<K, I>>> = BTreeMap::new();
+    for h in held {
+        held_by.entry((&h.device, &h.contact)).or_default().push(h);
+    }
     for (contact, binding) in bindings {
         for d in &ds {
             if d.first && !d.pair_row {
                 continue;
             }
-            let mine: Vec<&Held<K, I>> = held.iter().filter(|h| h.device == d.key && h.contact == *contact).collect();
+            let mine: &[&Held<K, I>] = held_by.get(&(&d.key, contact)).map_or(&[], |v| v.as_slice());
             if mine.iter().any(|h| h.half.is_none()) {
                 continue;
             }
