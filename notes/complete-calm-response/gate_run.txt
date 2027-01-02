@@ -15,5 +15,11 @@ Two runs of the kernel's proof gate, 2 January 2027.
    lean: Lean (version 4.14.0, x86_64-unknown-linux-gnu, commit 410fab728470, Release)
    proofs: 35 files, 827 theorems reported, 5341 declarations audited, plant caught, rc=0
 
+3. On the merge of main at 266bcd080cc8f9a39c756c95268231ccfd91b1bd (kernel 0.21.0) and capped-counter,
+   made in a scratch worktree and not pushed:
+   command: bash proofs/build.sh
+   proofs: 35 files, 827 theorems reported, 5341 declarations audited, plant caught, rc=0
+   Kernel 0.21.0 changes no file of proofs/, so main there still prints 34 files, 763 and 5066.
+
 Without the file, main at 34f78bedcf5c55df7e1a209d5554fdc207d89d8b prints:
    proofs: 34 files, 763 theorems reported, 5066 declarations audited, plant caught, rc=0

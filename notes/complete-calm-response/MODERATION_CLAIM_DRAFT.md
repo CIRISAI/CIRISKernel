@@ -2,7 +2,14 @@
 
 Draft of 2 January 2027 for the research lead. None of the text drafted below has been put into the paper
 or into any page of the kernel. The Lean file it cites is on branch `capped-counter` of CIRISKernel (commit
-`43bf739f`), pushed on the lead's word and not merged. Every word is the lead's to change or drop.
+`43bf739f`), pushed on the lead's word; pull request 243 is open for it and it is not merged. Every word is
+the lead's to change or drop.
+
+**Corrected since the first copy of 2 January.** Limit 5 of section 3 said "The moderator election is not
+built in the kernel". That is the paper's sentence (CIRIS_Web4.md section 14), true at the paper's pin,
+`kernel-v0.11.2`, and not true now: the kernel has had the election and the lock since 0.13.0. The first copy
+repeated the paper without checking the kernel. Limit 5 is rewritten, row 12 is added to the table of section
+2, and item (e) is added to section 4.
 
 ## 1. What was asked, and what the search found
 
@@ -73,8 +80,10 @@ Kleppmann's keynotes and posts. The kernel's attack table names "Matrix; Keyline
 
 ## 2. What the kernel establishes, claim by claim
 
-Status words are the kernel's own. "Proved" is Lean, built here at kernel commit `34f78be` (`main`, kernel
-0.20.0) and again with `CappedCounter.lean` added (branch `capped-counter`, commit `43bf739f`). "Run" is the
+Status words are the kernel's own. "Proved" is Lean, built here at kernel commit `34f78be` (kernel 0.20.0)
+and again with `CappedCounter.lean` added (branch `capped-counter`, commit `43bf739f`). `main` has since
+moved to `266bcd08` (kernel 0.21.0); that release changes no file of `proofs/`, and neither `kernel/KERNEL.md`
+nor the attack table. "Run" is the
 kernel's Python models and the crate's conformance against them, not re-run for this draft. "Conceded" and
 "open" are the kernel's. `CappedCounter.lean` is the new file; it is on that branch and not in `main`.
 
@@ -91,6 +100,7 @@ kernel's Python models and the crate's conformance against them, not re-run for 
 | 9 | The receipts that settle an act are also enough against a cut counted at an older head, when every member at that head is a member still | proved | `CappedCounter.countsFrom_final_subset` (new) |
 | 10 | Two keys of equal standing that remove each other: neither removal concludes and both stay | run | `check_attacks.py` test 14; KERNEL.md section 6, rule 5 |
 | 11 | The moderation readings: a report's state, what one viewer is shown, the members' lift | run | `check_moderation.py`; the crate's `moderation` module |
+| 12 | A room with no moderator left locks, and its members elect one by a count (CC 4.5.13, CC 4.5.4) | run | `check_election.py`, `check_election_close.py`, `check_election_now.py`, `check_election_rows.py`; `models/causal_kernel/ELECTION.md`; in the crate since 0.13.0 by its changelog |
 
 Set against the four statements of section 1:
 
@@ -123,9 +133,14 @@ Each of these has to be in the text beside the claim.
    liveness and not safety.
 4. **Late against back-dated.** The kernel cannot tell them apart. A row that is truly old, by a key since
    removed, and not in the removal's past is not counted, exactly as a back-dated one is not.
-5. **Rooms.** The moderator election is not built in the kernel, and a public room has three unmet bounds
-   (CIRIS_Web4.md section 14). Windows read the node's own clock, and three attacks on windows are conceded
-   (9, 10, 11). So the claim is about acts decided by a count, not about moderation of a room as a whole.
+5. **Rooms.** What is proved is about acts decided by a count. The moderator election, the lock and the
+   moderation readings are run and not proved here (rows 11 and 12), and the text claims nothing for
+   moderation of a room as a whole. The paper's section 14 says "The moderator election is not built in the
+   kernel". That was so at the paper's pin, `kernel-v0.11.2`. The crate's changelog has "The moderator
+   election and the lock, as CC 4.5.13 and CC 4.5.4 state them at `53f85465`" under 0.13.0, and the checks
+   of row 12 are in `./check.sh`; they were not re-run for this draft. The same section of the paper lists a
+   public room's three unmet bounds. Those were not checked against the kernel as it is now. Windows read
+   the node's own clock, and three attacks on windows are conceded (9, 10, 11).
 6. **Evidence.** The attack table's classes were written by the authors of the rules. There is no
    independent implementation and no outside attack. The Lean definitions and the crate agree by run, not by
    proof.
@@ -177,6 +192,12 @@ have it.**
 **(d) Optional, the kernel README's Lineage.** The sentence on Matrix, Keyhive and p2panda-auth could name
 Dougal's ERA beside them. That is not done: it waits on the lead's word on this draft. The two later papers
 are named after the sentence on "Keeping CALM" on branch `capped-counter`, with the Lean file.
+
+**(e) Section 14, the item "The moderator election is not built in the kernel": out of date.** The paper is
+pinned to `kernel-v0.11.2`; the election came into the kernel in 0.13.0 and `main` is at 0.21.0. The item
+has to change when the pin moves. No replacement is drafted here: it needs the kernel's election read
+against the text at the edition the paper will then pin, and that was not done. The passages above cite
+theorems as they stand at 0.20.0 and 0.21.0, so they too assume the pin moves.
 
 **A decision for the lead.** Passage (a) cites the kernel's own theorems. The reading in the Free
 Termination paper's words (row 4 of section 2) is checked only in `CappedCounter.lean`. That file is now in
