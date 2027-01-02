@@ -5135,7 +5135,7 @@ pub(crate) fn public_consent<'r, R: SeatRow + 'r, S: CutSpec<R>>(
     }
 }
 
-/// Why a deputy's act counts for nothing in a public room, besides the reasons of [`deputy_act_counts`]: the kernel's own word, until the text names one
+/// Why a deputy's act counts for nothing in a public room, besides the reasons of `deputy_act_counts`: the kernel's own word, until the text names one
 /// (D8 of the Constitution's session, 2027-01-02, CIRISConstitution#338, derived: "No sentence says it of a deputy and no token names it. Both are
 /// owed."). `seat.py` `deputy_act_reason`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -719,10 +719,7 @@ pub fn deputy_acts_under<R: AgentConsentRow, S: CutSpec<R>>(p: &Past<'_, '_, R>,
     flags[i] = true;
     let c = Concluded::with(g.clone(), Some(flags));
     let asked = crate::cut::DeputyAsked { inner: spec };
-    matches!(
-        acts_under_in(&c, law, &asked, p.row().id(), true),
-        ActsUnder::Acts(_) | ActsUnder::NotBound(_)
-    )
+    matches!(acts_under_in(&c, law, &asked, p.row().id(), true), ActsUnder::Acts(_) | ActsUnder::NotBound(_))
 }
 
 fn acts_under_in<R: AgentConsentRow, S: CutSpec<R>>(

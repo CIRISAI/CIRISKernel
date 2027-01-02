@@ -1932,7 +1932,9 @@ impl ciris_kernel::agent_consent::AgentConsentRow for TRow {
     fn grant_placed(&self) -> ciris_kernel::agent_consent::GrantPlace<String> {
         match self.m.get("placed") {
             Some(J::Str(p)) if p == "commons" => ciris_kernel::agent_consent::GrantPlace::Commons,
-            Some(J::Str(p)) if !p.is_empty() && p != "unknown" => ciris_kernel::agent_consent::GrantPlace::Room(p.clone()),
+            Some(J::Str(p)) if !p.is_empty() && p != "unknown" => {
+                ciris_kernel::agent_consent::GrantPlace::Room(p.clone())
+            }
             _ => ciris_kernel::agent_consent::GrantPlace::Unstated,
         }
     }
@@ -1962,4 +1964,3 @@ impl Stated for TRow {
         }
     }
 }
-
