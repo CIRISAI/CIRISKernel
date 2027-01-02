@@ -9941,7 +9941,7 @@ pub(crate) fn persons_in_past<R: SeatRow, S: CutSpec<R>>(
     keys: &BTreeSet<R::Key>,
 ) -> BTreeSet<R::Key> {
     let rows: Vec<&R> = c.cs().iter().copied().filter(|&q| c.g.in_past(q, at)).map(|q| c.g.row(q)).collect();
-    Persons::over(&rows, law, spec, Some(room), kv_of::<R, _>(spec)).base(keys)
+    Persons::of_row(&rows, law, spec, room, None, None).base(keys)
 }
 
 // the person `k` is over the concluded rows in `at`'s past, by the self rosters `keep` leaves in play for it
