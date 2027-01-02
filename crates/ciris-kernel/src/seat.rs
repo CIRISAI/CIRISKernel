@@ -6021,6 +6021,8 @@ fn persons_of_seats<'c, R: SeatRow, S: CutSpec<R>>(
         seated: BTreeSet::new(),
         named: BTreeMap::new(),
         given,
+        at: None,
+        rowed: None,
         _rows: core::marker::PhantomData,
     }
 }
@@ -8045,7 +8047,20 @@ impl<'c, 'a, R: SeatRow, S: CutSpec<R>> Seats<'c, 'a, R, S> {
         };
         let sg = signs_by_past(&rows, &in_past, self.law, self.spec);
         let lv = leaves_by_past(&rows, &in_past, self.law, self.spec, &sg);
-        ids.extend(completing(&rows, self.law, &by, o, &at, &in_past, &sg, &lv).iter().filter_map(|q| g.idx(q.id())));
+        let acc: BTreeSet<usize> =
+            completing(&rows, self.law, &by, o, &at, &in_past, &sg, &lv).iter().filter_map(|q| g.idx(q.id())).collect();
+        // the rows read beside the tip: the acceptances that complete a seat there, and the window rows the node holds (`seat.py` `_tip_rows`)
+        let beside: Vec<usize> = self
+            .c
+            .cs()
+            .iter()
+            .copied()
+            .filter(|&q| {
+                !ids.contains(&q)
+                    && read_with_heads(HeadsRule::TIP, g.row(q), false, false, true, acc.contains(&q), false)
+            })
+            .collect();
+        ids.extend(beside);
         // a device list's change (or a voice's list's) stands by its answers, which are after it: the answers held to the changes
         // of this line are read with it, as [`members_at`] reads them
         if is_self_kind(kind_of(self.law, &|i: &R::Id| g.idx(i).map(|j| g.row(j)), o)) {
@@ -8781,11 +8796,10 @@ fn removal_in_force<R: SeatRow, S: CutSpec<R>>(
         let mut acc_ids: Vec<R::Id> = acc
             .iter()
             .copied()
-            .chain(
-                px.iter()
-                    .copied()
-                    .filter(|&q| g.row(q).seat_kind() != SeatKind::Accept && beside_heads(g.row(q), &obj)),
-            )
+            .chain(px.iter().copied().filter(|&q| {
+                (g.row(q).seat_kind() != SeatKind::Accept && beside_heads(g.row(q), &obj))
+                    || matches!(g.row(q).seat_kind(), SeatKind::WindowHeld | SeatKind::WindowLanded)
+            }))
             .map(|a| g.row(a).id().clone())
             .collect();
         acc_ids.sort();
@@ -8802,7 +8816,15 @@ fn removal_in_force<R: SeatRow, S: CutSpec<R>>(
                     .iter()
                     .copied()
                     .filter(|&q| {
-                        at(q) || acc.contains(&q) || (g.in_past(q, x) && g.row(q).seat_kind() == SeatKind::Withdraw)
+                        read_with_heads(
+                            HeadsRule::REMOVAL,
+                            g.row(q),
+                            at(q),
+                            false,
+                            g.in_past(q, x),
+                            acc.contains(&q),
+                            false,
+                        )
                     })
                     .map(|q| g.row(q))
                     .collect();
@@ -14106,11 +14128,16 @@ fn members_at_all<R: SeatRow, S: CutSpec<R>>(
     // row and its landing, an end as a holder's withdrawal is: read in every row that has it in its past, whatever head that row names
     // (CC 4.5.13; [`seat_end_closed`]). Without them a holder whose seat's stated end had landed in its act's own past still acted
     let read = |q: usize| {
-        at(q)
-            || first_record(q)
-            || matches!(g.row(q).seat_kind(), SeatKind::Withdraw | SeatKind::WindowHeld | SeatKind::WindowLanded)
-            || acc.contains(g.row(q).id())
-            || ans.contains(g.row(q).id())
+        let r = g.row(q);
+        read_with_heads(
+            HeadsRule::SEATS_AT,
+            r,
+            at(q),
+            first_record(q),
+            true,
+            acc.contains(r.id()),
+            ans.contains(r.id()),
+        )
     };
     let sc = concluded_in(g.order(), anc.iter().filter(|&&q| read(q)).map(|&q| g.row(q)));
     let sc = signed_beside(sc, &rows, &in_past, law, spec, obj, &at_row, &sg);
@@ -14123,6 +14150,50 @@ fn members_at_all<R: SeatRow, S: CutSpec<R>>(
         *c.recount_heads.borrow_mut() = given;
     }
     out
+}
+
+/// What a reading beside a row's heads reads of the rows of a set, besides the heads' own pasts: the rules that differ between the places that ask are in [`HeadsRule`]; every
+/// other class is read by every place.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) struct HeadsRule {
+    /// Every first record of a list one of whose first records the heads' pasts hold (`KEY_KIND.md` 5d; `seat._with_first_records`).
+    first_records: bool,
+    /// The withdrawals of the set (a leaving, a laying down: no counted change, so no head is read through; `ends_at_heads_unread`).
+    withdrawals: bool,
+    /// The answers of the changes the heads' pasts hold (a change stands by its answers, which are after it; `answers_unread`).
+    answers: bool,
+}
+
+impl HeadsRule {
+    /// `seat.seats_at`, and every count, lift and lone act that reads the seats at the heads a row names.
+    pub(crate) const SEATS_AT: HeadsRule = HeadsRule { first_records: true, withdrawals: true, answers: true };
+    /// `seat.removal_in_force`: the seats at each head the lone act names read with the withdrawals of its past; no first record, no answer (the model reads none there).
+    pub(crate) const REMOVAL: HeadsRule = HeadsRule { first_records: false, withdrawals: true, answers: false };
+    /// `seat.Seats._tip_rows`: a tip's line reads no first record and no withdrawal; the answers only of a list's own changes (the caller says which).
+    pub(crate) const TIP: HeadsRule = HeadsRule { first_records: false, withdrawals: false, answers: true };
+}
+
+/// **Which rows a reading of the seats at a row's heads reads** (`seat.py` `seats_at`, `seats_at_heads`, `_with_first_records`, `_windows_beside`): the ONE place. A row `q` of
+/// the set is read where it is in the heads' pasts (`at`), or is one of the classes `rule` reads beside them: a first record of a list read, a withdrawal, an answer of a change at
+/// the heads (`answer`), an acceptance that completes a seat there (`accepts`, [`completing`]), and the window rows (the held and landed rows of a seat's stated end or an
+/// election's ballot window: an election's acceptance counts only where the landing that closes its ballot window is held, CC 4.5.13), every one of them. `in_scope`: the row is among
+/// those the reading's own row holds in its past (the withdrawals and window rows of a reading are those of its row's past). A change void for the reading is no head (`at` is false
+/// for it); the caller says so. Any other code that collects rows at heads by hand is found by `tests/one_reading.rs`.
+pub(crate) fn read_with_heads<R: SeatRow>(
+    rule: HeadsRule,
+    q: &R,
+    at: bool,
+    first_record: bool,
+    in_scope: bool,
+    accepts: bool,
+    answer: bool,
+) -> bool {
+    at || (rule.first_records && first_record)
+        || (in_scope
+            && ((rule.withdrawals && q.seat_kind() == SeatKind::Withdraw)
+                || matches!(q.seat_kind(), SeatKind::WindowHeld | SeatKind::WindowLanded)))
+        || accepts
+        || (rule.answers && answer)
 }
 
 /// The acceptances among `rows` (a counted row's own past, by index) that complete a seat placed at a head
@@ -14959,7 +15030,15 @@ fn rows_at_heads<'r, R: SeatRow, S: CutSpec<R>>(
         rows.iter().copied().filter(|q| at(q)).filter_map(|q| founding_family(law, q)).collect();
     let first_record = |q: &R| !families.is_empty() && founding_family(law, q).is_some_and(|f| families.contains(&f));
     let sub = rows.iter().copied().filter(|q| {
-        at(q) || first_record(q) || q.seat_kind() == SeatKind::Withdraw || acc.contains(q.id()) || ans.contains(q.id())
+        read_with_heads(
+            HeadsRule::SEATS_AT,
+            *q,
+            at(q),
+            first_record(q),
+            true,
+            acc.contains(q.id()),
+            ans.contains(q.id()),
+        )
     });
     Some(signed_beside(concluded_in(spec.order(), sub), rows, past, law, spec, obj, &at, &sg))
 }

@@ -185,6 +185,34 @@ def names_check(plant=None):
     return bad
 
 
+# the rows read beside a row's heads (KEY_IN_ROOM.md 13): the window rows of a seat's stated end, in a lone act's own past. The answer is the same whether the seats at the head
+# read them or not (`removal_in_force` reads them in the model; the crate read none before CIRISKernel#242), so the three copies that read none could not differ: pinned here
+import election_fixtures as FX  # noqa: E402
+import window as WN  # noqa: E402
+_END = 100
+_G = dict(ST.found("g", "A", ("A", "B", "C"), {"moderate": ("A",), "slash": ("A",)}, cosigners=("B", "C")), expires_at=_END)
+_SH = ST.send_held("sh", "B", "g", _END, names=("g",))
+_SL = ST.send_land("sl", "B", "sh", _END + 1, names=("sh",))
+_QW = lambda names: ST.R("qw", "quarantine:withhold", "A", ("g",) + tuple(names), obj="g", head=("g",), window="moderation_overturn", target="B")
+RAW = [("a holder's withhold with the landing that closes its seat in its past: concludes nothing", [_G, _SH, _SL, _QW(("sh", "sl"))], (False, False)),
+       ("the landing beside it: concludes, and is not in force (the seat is closed for the reader that holds the landing)", [_G, _SH, _SL, _QW(())], (True, False))]
+
+
+def raw_check(plant=None):
+    bad = []
+    old = ST._windows_beside
+    if plant == "windows_beside_unread": ST._windows_beside = lambda P, sub: []
+    try:
+        for title, rows, want in RAW:
+            ST.forget_memos()
+            S = CK.concluded(CK.kept(list(rows)), lambda r, P, past: WN.rule(r, P, past))
+            c = bool(S.C.get("qw"))
+            got = (c, c and bool(ST.act_in_force(S, "qw", None)))
+            if got != want: bad.append("%s: %s, wanted %s" % (title, got, want))
+    finally: ST._windows_beside = old
+    return bad
+
+
 def fixture(with_refs):
     """The cases the crate answers with public calls: each act of each case, whether its row concludes (`concl`) and is in force (`force`, `seat::act_in_force`)."""
     out = []
@@ -213,7 +241,7 @@ def main():
         print("  plant %-26s %s" % (m, "caught by %d readings, first: %s" % (len(n), n[0][:110]) if n else "NOT CAUGHT"))
         caught += bool(n)
         if not n: bad.append("planted break %s is not caught" % m)
-    bad += names_check()
+    bad += names_check() + raw_check()
     for m in NAME_PLANTS:
         n = names_check(m)
         print("  plant %-26s %s" % (m, "caught by %d readings, first: %s" % (len(n), n[0][:110]) if n else "NOT CAUGHT"))

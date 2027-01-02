@@ -101,9 +101,49 @@ def seat_key_reads(path):
     return out
 
 
+# (file, function): why it asks for the rows read beside a row's heads itself. The model's one place is `seats_at` (with `seats_at_heads`, `_with_first_records`, `_windows_beside`);
+# the rest are the readings that read fewer classes by rule (KEY_IN_ROOM.md 13).
+HEADS = {
+    ("seat.py", "seats_at"): "THE one place",
+    ("seat.py", "seats_at_heads"): "the acceptances and withdrawals beside the heads: what `seats_at` hands it",
+    ("seat.py", "_members_meet"): "a planted break's own reading (meet_tips)",
+    ("seat.py", "removal_in_force"): "the seats at each head a lone act names: no first record, no answer",
+    ("seat.py", "_tip_rows"): "a tip's line: no first record, no withdrawal",
+    ("seat.py", "_windows_beside"): "the window rows themselves",
+}
+
+
+def heads_calls(path, text=None):
+    """The functions that call `completing` or `_windows_beside`, the two that collect rows beside a row's heads."""
+    tree = ast.parse(text if text is not None else open(path).read())
+    stack, out = [], set()
+
+    def walk(n):
+        named = isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))
+        if named: stack.append(n.name)
+        if isinstance(n, ast.Call):
+            f = n.func
+            name = f.id if isinstance(f, ast.Name) else f.attr if isinstance(f, ast.Attribute) else None
+            if name in ("completing", "_windows_beside"): out.add(stack[0] if stack else "<module>")
+        for c in ast.iter_child_nodes(n): walk(c)
+        if named: stack.pop()
+    walk(tree)
+    return out
+
+
 def main():
     bad, seen, n = [], set(), 0
     used = set()
+    hused = set()
+    # the control: a hand-made collection of the rows beside heads is found
+    if heads_calls(None, 'def f(P, sub):\n    return sub + _windows_beside(P, sub)\n') != {'f'}: bad.append('the control (a hand-made collection) is not found')
+    for f in FILES:
+        p = os.path.join(HERE, f)
+        if not os.path.exists(p): continue
+        for fn in heads_calls(p):
+            if (f, fn) in HEADS: hused.add((f, fn))
+            else: bad.append("%s: %s collects rows beside a row's heads by hand (completing, _windows_beside): ask seats_at" % (f, fn))
+    for k in sorted(set(HEADS) - hused - {("seat.py", "_windows_beside")}): bad.append("%s %s is on the heads list and collects no rows beside heads" % k)
     for f in FILES:
         p = os.path.join(HERE, f)
         if not os.path.exists(p): continue

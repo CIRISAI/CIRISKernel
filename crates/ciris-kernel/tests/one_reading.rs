@@ -302,3 +302,77 @@ fn a_comparison_of_a_seats_stated_name_is_found() {
     let found = seat_key_reads("fn a() {\n    // r.k == m\n}\npub fn b() {\n    rs.iter().filter(|r| r.k == m);\n    let t = x.kind;\n}\nmod tests {\n    fn c() { r.k }\n}\n");
     assert_eq!(found.into_iter().collect::<Vec<_>>(), [("b".to_string(), 1)]);
 }
+
+/// What collects the rows a reading reads beside a row's heads: the window rows as a pair of kinds, and the acceptances that complete a seat there ([`completing`]). The rows
+/// read with a row's heads are ONE function's (`read_with_heads`, with the rules that differ as `HeadsRule`: the model's `seat.seats_at`); a place that
+/// names the class by hand is a fifth copy, and a copy drifts (CIRISKernel#242).
+const HEADS_BY_HAND: &[&str] = &["SeatKind::WindowHeld | SeatKind::WindowLanded", "completing(&rows", "completing(&px_rows", "completing(rows,"];
+
+/// (file, function): why it names the class itself. The four places that ask `read_with_heads` compute the acceptances (`completing`) for it, each over the rows it has.
+const HEADS_LISTED: &[(&str, &str, &str)] = &[
+    ("seat.rs", "read_with_heads", "THE one place"),
+    ("seat.rs", "members_at_all", "the acceptances at the heads `members_at` reads"),
+    ("seat.rs", "rows_at_heads", "the acceptances at the heads of a machine's seat and of `members_in_scopes`"),
+    ("seat.rs", "removal_in_force", "the acceptances at each head a lone act names, and the window rows in its key of the memo"),
+    ("seat.rs", "tip_ids", "the acceptances at a tip"),
+];
+
+fn heads_by_hand(text: &str) -> BTreeMap<String, Vec<String>> {
+    let mut out: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    let mut at = String::from("(none)");
+    for line in text.lines() {
+        if line.starts_with("mod tests") {
+            break;
+        }
+        let code = line.trim_start();
+        if code.starts_with("//") {
+            continue;
+        }
+        let code = code.split("//").next().unwrap_or(code);
+        let mut head = code;
+        for p in ["pub(crate) ", "pub(super) ", "pub(in crate::seat) ", "pub "] {
+            head = head.strip_prefix(p).unwrap_or(head);
+        }
+        if let Some(rest) = head.strip_prefix("fn ") {
+            at = rest.chars().take_while(|c| c.is_alphanumeric() || *c == '_').collect();
+        }
+        for h in HEADS_BY_HAND {
+            if code.contains(h) && !head.starts_with("fn completing") {
+                out.entry(at.clone()).or_default().push((*h).to_string());
+            }
+        }
+    }
+    out
+}
+
+#[test]
+fn the_rows_read_with_a_rows_heads_are_one_functions() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let (mut files, mut problems, mut used) = (Vec::new(), Vec::new(), Vec::new());
+    sources(&root, &mut files);
+    files.sort();
+    for f in &files {
+        let name = f.strip_prefix(&root).unwrap().to_string_lossy().replace('\\', "/");
+        for (func, what) in heads_by_hand(&std::fs::read_to_string(f).unwrap()) {
+            match HEADS_LISTED.iter().position(|(file, x, _)| *file == name && *x == func) {
+                Some(i) => used.push(i),
+                None => problems.push(format!("{name}: {func} collects rows at heads by hand ({})", what.join(" "))),
+            }
+        }
+    }
+    for (i, (file, func, _)) in HEADS_LISTED.iter().enumerate() {
+        if !used.contains(&i) {
+            problems.push(format!("{file}: {func} is on the list and collects no rows at heads"));
+        }
+    }
+    assert!(problems.is_empty(), "{} problems:\n{}", problems.len(), problems.join("\n"));
+}
+
+/// The guard itself: a hand-made collection of the window rows is found, in a comment it is not.
+#[test]
+fn a_hand_made_collection_of_rows_at_heads_is_found() {
+    let found = heads_by_hand(
+        "fn a() {\n    // SeatKind::WindowHeld | SeatKind::WindowLanded\n}\nfn b() {\n    let w = matches!(k, SeatKind::WindowHeld | SeatKind::WindowLanded);\n}\n",
+    );
+    assert_eq!(found.keys().collect::<Vec<_>>(), ["b"]);
+}
