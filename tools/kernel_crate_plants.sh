@@ -4231,8 +4231,8 @@ plant 'onion route: a route not announced is live (unannounced_relays)' src/onio
         Answer::InForce(_) if announced => RouteState::Live,'
 plant 'onion route: a pinned route is not a seat (pinned_live)' src/onion.rs 'Answer::Pinned(_) => RouteState::Seat,' 'Answer::Pinned(_) => RouteState::Live,'
 plant 'onion placed: a node in anonymous mode is a relay (anonymous_relays)' src/onion.rs '    if n.anonymous {' '    if n.anonymous && false {'
-plant 'onion placed: an unowned node is a relay (unowned_relays)' src/onion.rs '        if n.owner.is_none() {' '        if n.owner.is_none() && false {'
-plant 'onion placed: a lineage not accepted is a relay (lineage_ignored)' src/onion.rs '        if !n.lineage_accepted {' '        if !n.lineage_accepted && false {'
+plant 'onion placed: an unowned node is a relay (unowned_relays)' src/onion.rs '    if n.owner.is_none() {' '    if n.owner.is_none() && false {'
+plant 'onion placed: a lineage not accepted is a relay (lineage_ignored)' src/onion.rs '    if !n.lineage_accepted {' '    if !n.lineage_accepted && false {'
 plant 'onion placed: the marker is not read (marker_ignored)' src/onion.rs '    if n.opt_out {
         return not(Why::OptedOut, reports);' '    if false {
         return not(Why::OptedOut, reports);'
@@ -4361,13 +4361,7 @@ plant 'required identities: the person'\''s live keys are not required (req_no_p
 plant 'required identities: the person'\''s nodes are not required (req_no_person_nodes)' src/key_plane.rs '        keys.extend((s.nodes_of)(p));
 ' ''
 plant 'required identities: the owner'\''s person is unread (req_owner_person_unread)' src/key_plane.rs 'owner.as_ref().and_then(|o| (s.person.voice)(o))' 'owner.as_ref().and_then(|_o| None::<K>)'
-plant 'required row: a row off the key plane is required (rr_off_plane)' src/key_plane.rs '    if !on_key_plane(fam) {
-        return false;
-    }
-    if is_revocation(fam) {' '    if false {
-        return false;
-    }
-    if is_revocation(fam) {'
+plant 'required row: a row off the key plane is required (rr_off_plane)' src/key_plane.rs '        return crate::seat::owner_binding(fam) && row.named().iter().any(|n| req.knows(n));' '        return row.named().iter().any(|n| req.knows(n));'
 plant 'required row: the signer counts as a name (rr_signer_counts)' src/key_plane.rs '
     row.named().iter().any(|n| req.knows(n))
 }' '
@@ -4520,15 +4514,7 @@ plant "mailbox: M11 a peer that may not hold is handed an envelope (forwarder_un
         Ok(()) => h,' '    let _h = may_hold(f, node, scope);
     match may_hand_in(standing, kind) {
         Ok(()) => Answer::Yes { last_resort: false },'
-plant "mailbox: M11 a stranger is handed a scoped body to hold (forwarder_stranger)" src/mailbox.rs '        Err(r) => Answer::No(r),
-    }
-}
-
-/// The peers of' '        Err(_) => h,
-    }
-}
-
-/// The peers of'
+plant 'mailbox: M11 a stranger is handed a scoped body to hold (forwarder_stranger)' src/mailbox.rs '        Err(r) => Answer::No(r),' '        Err(_) => h,'
 plant "mailbox: M11 the listing reads no direct link (forwarders_direct_unread)" src/mailbox.rs 'may_hand_to(f, s, n, scope, kind, direct)' 'may_hand_to(f, s, n, scope, kind, false)'
 # an agent's key as a moderator's deputy (DEPUTY_ACT.md, "An agent as a deputy"): tests/agent_deputy.rs
 plant 'agent deputy: a deputy'\''s edge is re-counted on growth' src/seat.rs '    if lone && r.under().is_some() {
@@ -4667,7 +4653,7 @@ plant "commit door: a group id that is not the row's is read" src/mls.rs '    if
 plant "commit door: a suite that is not the row's is read" src/mls.rs '    if !f.suite_is_rows {' '    if false && !f.suite_is_rows {'
 plant "commit door: an Add that is not cited is read" src/mls.rs '    if !f.adds_cited {' '    if false && !f.adds_cited {'
 plant "device duty: a start whose rows are not held is applied" src/mls.rs '            Some(n) => out.insert(Duty::Wait { start: s.clone(), row: n.clone() }),' '            Some(_) => out.insert(Duty::Go(s.clone())),'
-plant "device duty: the wait names the greatest row not held" src/mls.rs '.filter(|n| !held(n)).min() {' '.filter(|n| !held(n)).max() {'
+plant 'device duty: the wait names the greatest row not held' src/mls.rs '        match r.commit_prev().into_iter().chain(r.commit_further_prev()).filter(|n| !held(n)).min() {' '        match r.commit_prev().into_iter().chain(r.commit_further_prev()).filter(|n| !held(n)).max() {'
 plant "device duty: a start whose rows are held is not applied" src/mls.rs '            None => out.insert(Duty::Go(s.clone())),' '            None => false,'
 plant "device duty: a start nobody acknowledges does not hold the sends" src/mls.rs '            if !acked.contains(&ci) {' '            if false && !acked.contains(&ci) {'
 plant "device duty: a Commit that took its leaf out asks for nothing" src/mls.rs '        if facts.applied.iter().any(|x| took_out(c, x, me)) {' '        if false && facts.applied.iter().any(|x| took_out(c, x, me)) {'
@@ -4678,7 +4664,7 @@ plant "device duty: a device with a withdrawal not answered asks again" src/mls.
 plant "device duty: a withdrawal not answered is not said" src/mls.rs '    for &a in &open {' '    for &a in open.iter().take(0) {'
 plant "committer duty: a lapsed leaf may not send its Update" src/mls.rs '    } else if mine.contains(&W_LAPSED) {' '    } else if false && mine.contains(&W_LAPSED) {'
 plant "committer duty: a leaf whose vouch ended in any way may send an Update" src/mls.rs '    } else if mine.contains(&W_LAPSED) {' '    } else if !mine.is_empty() {'
-plant "committer duty: no leaf is removed" src/mls.rs '    let removes: BTreeSet<R::Key> = plan.tree.difference(&seen).cloned().collect();' '    let removes: BTreeSet<R::Key> = BTreeSet::new();'
+plant 'committer duty: no leaf is removed' src/mls.rs '    let mut removes: BTreeSet<R::Key> = plan.tree.difference(&seen).cloned().collect();' '    let mut removes: BTreeSet<R::Key> = BTreeSet::new();'
 plant "committer duty: the withdrawals are not named" src/mls.rs '        cites.insert(c.g.row(w).id().clone());' '        let _ = w;'
 plant "committer duty: a device that asked is not added again" src/mls.rs '        adds.entry(d.clone()).or_default();' '        let _ = d;'
 plant "committer duty: a device that holds no seat is added" src/mls.rs '        if !seated || ask_answered(c, core::slice::from_ref(d), w, &commits, &standing, None) {' '        if ask_answered(c, core::slice::from_ref(d), w, &commits, &standing, None) {'
@@ -4761,4 +4747,8 @@ plant 'committer duty: a KeyPackage under a vouch of another device is fresh (fr
 '
 plant 'committer duty: the old leaf of a device that asked stays where a later vouch covers it (asked_leaf_kept)' src/mls.rs '    removes.extend(plan.tree.iter().filter(|k| adds.contains_key(*k)).cloned());
 ' ''
+plant 'required row: an owner-binding is not required (rr_binding_unread)' src/key_plane.rs '        return crate::seat::owner_binding(fam) && row.named().iter().any(|n| req.knows(n));' '        return false;'
+plant 'required row: a key record is not required (rr_record_unread)' src/key_plane.rs '    row.named().iter().any(|n| req.knows(n))
+}' '    fam != "key:record" && row.named().iter().any(|n| req.knows(n))
+}'
 [ $total -gt 0 ] && [ $caught -eq $total ]

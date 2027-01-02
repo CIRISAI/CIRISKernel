@@ -84,7 +84,9 @@ case("row: an occurrence revocation is a revocation, required of a holder", "req
 case("row: an occurrence revocation of a key nothing is held of is not required", "required_row", [row("v2", OCCREV, "s", ["s"]), REQ], False)
 case("row: an occurrence naming the person is required", "required_row", [row("o1", OCC, "s", ["pa"]), REQ], True)
 # K2: the key plane is the key record, the occurrence and the revocation; an owner-binding is not of it
-case("row: an owner-binding naming a device key is off the key plane", "required_row", [row("w1", OWN, "s", ["a2"]), REQ], False)
+case("row: an owner-binding naming a required key is off the key plane but still required (K8)", "required_row", [row("w1", OWN, "s", ["a2"]), REQ], True)
+case("row: an owner-binding naming no required key is not required", "required_row", [row("w2", OWN, "s", ["zz"]), REQ], False)
+case("row: a key record naming a node of the person is required (K8)", "required_row", [row("k9", REC, "s", ["n2"]), REQ], True)
 case("row: a row off the key plane is left to its audience", "required_row", [row("c1", CHAT, "s", ["n1"]), REQ], False)
 case("row: the signer alone makes no row required", "required_row", [row("k3", REC, "a1", ["s"]), REQ], False)
 case("row: identity:canonical_binding is off the key plane", "required_row", [row("i1", "identity:canonical_binding", "s", ["n1"]), REQ], False)
@@ -273,7 +275,7 @@ def fixture():
 
 
 PLANTS = [
-    "plane_key_only", "plane_prefixes",
+    "plane_key_only", "plane_prefixes", "rr_binding_unread", "rr_record_unread",
     "req_no_self", "req_no_owner", "req_no_person", "req_no_person_keys", "req_no_person_nodes", "req_owner_person_unread",
     "rr_off_plane", "rr_revocation_all", "rr_revocation_holds_unread", "rr_signer_counts", "rr_people_only",
     "mv_off_plane_narrowed", "mv_keys_as_everyone", "mv_wait_as_no", "mv_bundle_as_everyone", "mv_undecided_as_everyone",

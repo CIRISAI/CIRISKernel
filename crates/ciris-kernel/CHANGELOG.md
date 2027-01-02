@@ -1,5 +1,40 @@
 # Changelog — ciris-kernel
 
+## [Unreleased]
+
+The Constitution's answers of 2027-01-02 (CIRISConstitution#338, derived from the text of `v1.0-rc26`; the steward may overturn any, #328), built
+as page, model, crate and scene file. Twelve differ from what 0.21.0 reads or add a condition (CIRISKernel#240); the rest are marked "answered as built"
+on their pages.
+
+### What a host has to change to compile
+
+| Where | Change |
+|---|---|
+| `key_plane::Required` | a third field, `holds`: the keys of which the peer holds the key's record, a row the key signed, or a row that names it. `required_identities` leaves it empty. Empty, no revocation is required of the peer (a revocation is no longer read as required for every peer) |
+| `key_plane::KEY_PLANE_PREFIXES` | gone: `KEY_PLANE_FAMILIES` (the key record, the occurrence, the revocation) |
+| `mailbox::Wait::RoomChoseMoreThanTwo` | gone (no cap of two); its word `room_chose_more_than_two` is no longer served |
+| `mailbox::forwarders_for` | the peers come in the text's order (`mailbox::rank_of`, `Rank`); the host follows it |
+| `onion::walk` | a fifth argument, `guard: Option<&K>` (`None` reads as before) |
+| `onion::Guards` | each candidate carries the layer it is dealt to: `BTreeMap<K, usize>` (was `BTreeSet<K>`) |
+| `owed::Facts` | three fields: `nodes`, `contacts`, `bindings_held`; `owed::Owed` a part `bindings` |
+| `mls::CommitRow::key_package_vouch` | a new method; the default states none, so a KeyPackage with none is not fresh |
+
+### What reads differently
+
+- **K2.** The key plane is the key record, the occurrence and the revocation; an owner-binding and `identity:canonical_binding` are off it.
+- **K3.** A revocation moves unasked only to a peer that holds the key's record, a row the key signed, or a row that names it.
+- **K5.** A row that moved brings its signer; a party it names does not join.
+- **M1.** Every always-on member-owned node the room's consent places holds the mailbox: no cap of two.
+- **M7.** The forwarders are named in the text's order: a direct link first, a consented contact, a serve seat as last resort.
+- **R5.** A serve seat is owner-bound under an accepted lineage as any node is (`unowned`, `lineage_not_accepted`).
+- **R8.** A guard is the hop of the layer it is dealt to; `walk`, asked with the guard, gives the two other hops from the two other layers.
+- **O1.** The window of a past epoch's key counts from the first row of the mint of the epoch that follows.
+- **O5.** A later node's binding is owed to each accepted contact (`owed::bindings_owed`); a later device's occurrence was already owed.
+- **Door 4.** The vouch of a member who holds no seat is `leaf_vouch_not_by_member` (was `leaf_vouch_ended`).
+- **Door 5.** A KeyPackage is fresh also where its leaf key stands under a vouch in force that is not the one withdrawn; the old leaf of a device that asked is removed in the Commit.
+- **Door 1.** `mls::welcome_over_group`: a device gives up the group it holds for a Welcome's group exactly where the Welcome's Commit is a start.
+- **Door 2.** `device_duty` asks `line` from the rows where they show it; the host's `cannot_follow` stays for the rest.
+
 ## [0.21.0] (2027-01-02)
 
 What the lanes corrected after 0.20.0, and the first answers on Edge's store path. The tables are still pinned to `rc25`; the re-pin to `rc26`

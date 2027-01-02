@@ -102,6 +102,13 @@ def required_row(row, req):
     required identity), rr_people_only."""
     fam = row["family"]
     if not key_plane(fam) and "rr_off_plane" not in MUT:
+        # K8 (derived by the Constitution's session, 2027-01-02, CIRISConstitution#338; the steward may overturn it, #328): the node's required
+        # set holds, for its own person's nodes, each one's record AND binding; an owner-binding is off the key plane (K2) and still required
+        # where it names one of them. MUTATION rr_binding_unread
+        if fam.startswith("ownership:") and "rr_binding_unread" not in MUT:
+            return any(_knows(req, n) for n in (row.get("named") or ()))
+        return False
+    if fam.startswith("key:record") and "rr_record_unread" in MUT:
         return False
     names = list(row.get("named") or ())
     if revocation(fam):

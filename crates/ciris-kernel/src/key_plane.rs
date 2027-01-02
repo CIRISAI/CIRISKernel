@@ -129,7 +129,9 @@ pub fn required_identities<K: Ord + Clone>(node: &K, s: &SeatReadings<'_, K>) ->
 pub fn required_row<R: AudienceRow>(row: &R, req: &Required<R::Key>) -> bool {
     let fam = row.family();
     if !on_key_plane(fam) {
-        return false;
+        // K8 (derived by the Constitution's session, 2027-01-02, CIRISConstitution#338; the steward may overturn it, #328): the node's required set holds,
+        // for its own person's nodes, each one's record and binding. An owner-binding is off the key plane (K2) and still required where it names one.
+        return crate::seat::owner_binding(fam) && row.named().iter().any(|n| req.knows(n));
     }
     if is_revocation(fam) {
         // K3: only where the peer holds the key's record, a row the key signed, or a row that names it

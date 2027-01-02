@@ -2783,6 +2783,7 @@ pub enum WelcomeOver<I> {
 /// overturn it, #328): a device gives up the group it holds for a Welcome's group exactly where the Welcome's Commit is a start for it, the four cases of a
 /// reader's start ([`welcome_starts`]) and no other; a member a Welcome names without its asking reads the group as it did. There is no second reading of a
 /// start: this asks [`welcome_starts`]. A Welcome that is not held, or cites no Commit held, is no start. The reference is `mls_door.welcome_over_group`.
+#[allow(clippy::too_many_arguments)]
 pub fn welcome_over_group<R, S>(
     c: &Concluded<'_, R>,
     law: &SeatLaw,
