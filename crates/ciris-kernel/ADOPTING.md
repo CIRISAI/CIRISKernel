@@ -3409,3 +3409,15 @@ A room names a person by the first key of their list, and a producer MUST name t
 `Name::Named(k)`: write `k`, which is the key itself where it is a first key, is on no list, or was taken off its list, and the first key of the list that gave it a person's
 place otherwise. `Name::Wait`: a held row that adds the key to a person's list does not conclude yet; write nothing until it does. `Name::CannotSay`: two persons' lists have the key;
 the rows do not say, and the host asks its person. A seat that names a further key is read as its person's all the same (`KEY_IN_ROOM.md` 13); the answer here is for what the host writes.
+
+## One list per reading: who is given a room's key (`seat::room_key_recipients`), and the place a list is read in (CIRISKernel#230)
+
+`seat::room_key_recipients(c, law, spec, room, allows, agents_on)` is the ONE answer a host asks for "who is given this room's key". In a private room that has voices placed in it, it is the live room
+keys of the seated voices, each read from the voice's list placed in that room; elsewhere it is the live keys of the seated identities' own lists, with the nodes their keys own, less each node whose owner's
+allow list does not name the room (`allows(node, room)`), and, at a person's `self`, the agents the person owns on the nodes that serve `self` (`agents_on(node)`). The two facts are the owner's own rows, which the
+kernel does not hold: the host supplies them (`None`: every node's allow list names the room; no node serves `self`). Nothing in the crate composes that set by parts (`tests/one_reading.rs`
+guards it); `mls` and `audience` do not ask it because they ask other questions: `mls` whether a device is a key of ONE member (`person_keys` in the room's place), `audience` takes a person's keys from the host. The host is the one to ask.
+
+To compile: `seat::person_keys(c, law, spec, person, place: &Place<R::Id>)` and `seat::person_at(c, at, law, spec, k, place: &Place<R::Id>)` take a place (`Place::Any` reads every list together, as before; `Place::Room(id)` a private
+room's voices; `Place::Outside` every other list; `seat::room_place(c, law, room)` is the place of a room's own readings), and `SeatRow::room` must return the `room` a voice's founding record names (a voice with none is placed outside).
+

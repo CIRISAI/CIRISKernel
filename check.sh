@@ -120,7 +120,7 @@ shard_set models_c \
   accord_halt ties ccimpl manifest audience rootplace loneacts presenter readeralike contactend lonesil \
   amend readmit lockwld verifyjoin time ranked purge pollcount parents locktab lockcls famtable diverge \
   conferral authdev m_planes m_recall_union m_regime m_revision m_revoke_all m_signers m_study m_withdraws \
-  onereading shapes planted kvectors
+  onereading elsemach shapes planted kvectors
 # worlds: the two longest steps of what was models_c, apart since the run of 2027-01-02 on the runner, where models_c was cut at its
 # 120 minutes with 38 of its 52 steps passed and none failed: check_worlds took 2372 s there and check_key_in_room 1467 s (64 minutes
 # together); the 36 others that ran took 3339 s (56 minutes), and 14 had not finished.
@@ -194,6 +194,7 @@ step "check_mls_door (the Welcome and Commit door)" mls_door python3 -I models/c
 step "check_key_kind (a key's kind across its records)" key_kind python3 -I models/causal_kernel/check_key_kind.py
 step "check_key_in_room (who a key is in a room)" keyinroom python3 -I models/causal_kernel/check_key_in_room.py
 step "check_one_reading (no reading by hand)" onereading python3 -I models/causal_kernel/check_one_reading.py
+step "check_elsewhere_machine (a key elsewhere, a machine, in a count)" elsemach python3 -I models/causal_kernel/check_elsewhere_machine.py
 step "check_shapes (an act in every shape)"  shapes     python3 -I models/causal_kernel/check_shapes.py
 step "check_worlds (every small room)"     worlds     python3 -I models/causal_kernel/check_worlds.py
 step "check_key_end (a key's own end)"    key_end   python3 -I models/causal_kernel/check_key_end.py

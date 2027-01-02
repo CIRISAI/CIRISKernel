@@ -133,11 +133,15 @@ those voices in the room it counts (the fixture's expected answers are unchanged
 gated on a place being read (`PLACE[-1] is not ANY`). A place is read by four things only: `count_persons`, `person_keys`, `person_of` and `room_key_recipients`. So a lone act of a duty holder, whose a
 seat is, an authored row, a statement's voice, a removal's subject, a key grant and a Commit's members (each reads no place) cannot be decided by it. The pins of `check_one_list.py` (`PINS`, the scene
 file's `pins`, replayed by `tests/one_list.rs`) state that for the authored row and the statement's voice, over the self-and-voice world and the two-voices world: the model and the crate answer the same
-(every key of the person is the person's), with no mirror written. What is NOT shown by a case: a count in which a key that two lists name is also seated as a machine in the counted room; there a
-machine is no voice of any count and no member of its base either way, so the two readings are not known to differ, and no case was built that makes them.
+(every key of the person is the person's), with no mirror written. The count is shown by `check_elsewhere_machine.py`: every world of `check_key_in_room.py` (278 worlds of machines, two-list keys and counts), each read with a voice placed in its room so that its counts read by place, once with the rule
+and once with the rule off: the rule is reached (a key elsewhere, named by two lists) in 11 of them, and no answer differs. So the crate, which has no such rule, is not known to differ in a count either.
 
 `room_key_recipients` is the one composer of a person's keys with the nodes (guarded in the model by `check_one_reading.py` part 4, in the crate by `tests/one_reading.rs`
 `who_is_given_a_rooms_key_is_not_composed_by_parts`, each with a control the guard finds). Its callers now: none in the crate's own code beside the test replay. `mls` asks a narrower question, whether device d is a key of member m
 (`person_keys` of ONE person in the room's place, which is not the set of the whole room: widening it to the recipients would let a device of another member pass, and change the answer of the vouch
 check), and `audience` is given a person's keys by the host (`PersonsOf`), so neither composes the recipients. The model's `mls.members_at` with `vouch_unread` composes by parts and is on the guard's list as a planted break's own reading.
+
+Who asks `room_key_recipients`: the HOST, for "who is given this room's key" (the coordinator's ruling of 2027-01-02). The two readers in the crate that read a person's keys do not, because they ask other questions:
+`mls` asks whether device d is a key of member m (`person_keys` of one person, in the room's place), and `audience` is given a person's keys by the host. The guard (model: `check_one_reading.py` part 4; crate:
+`tests/one_reading.rs`) fails a composition of a person's keys with the nodes by parts anywhere else, with a control it finds. ADOPTING.md says the same to a host.
 
